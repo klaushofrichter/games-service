@@ -3185,3 +3185,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   what the rim is: about 1/8 inch thick and 1 inch wide, carrying the screen on the rubber strips, stable thanks to the
   top's firm surface layer.
   Correction (Klaus): the top's surface is a thin wood-look-alike layer, not real wood; the page says so.
+  Correction (Klaus, through Cluster): the opening is cut the other way round — first the smaller opening from below,
+  right through, with a jig saw (RYOBI ONE+ HP PBLJS01, B09K5SKV61, now in the tools); then the router widens it from
+  the top to the screen's size, leaving the 1-inch rim at the bottom. "Mark the opening" draws the smaller opening on
+  the underside and the screen's outline on the top.
+  The jig saw also cuts the two shortened rails (Klaus, through Cluster); the step and the tools say so.
