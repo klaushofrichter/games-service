@@ -28,7 +28,7 @@ Part B adds games from other repositories, public or private; Part C, rarely nee
 | Works locally (Part A) | Needs a cloud service (Part C, or not at all) |
 | --- | --- |
 | Board and phones over plain `http://` on the LAN, joining by QR code | Remote players outside the room |
-| The built-in games (Coin Flip, Hold'em, Pachisi, Roulette), AI players, statistics | Installing extra-game repositories through a console (Part B adds games without one) |
+| The built-in games (Coin Flip, FreeCell, Hold'em, Pachisi, Roulette), AI players, statistics | Installing extra-game repositories through a console (Part B adds games without one) |
 | Game logs, saves, the Game Viewer, simulations, the board control API | Uploading logs, table metrics, the admin console |
 
 Without a cloud service the table runs in *development mode*: nothing to pair, no pairing code, games start at once.
@@ -140,7 +140,7 @@ from its log to the same result. Every built-in game id works the same way.
 3. On the board, choose a game, add AI players with *+ AI player* if you like, and start. Each phone shows its
    player's private part of the game (cards, bets, controls).
 
-No phone at hand (a developer trying a game alone): on the board, open *Advanced* (hammer and wrench) › *Developer* ›
+No phone at hand (a developer trying a game alone): on the board, open *Advanced* (hammer and wrench) › *Developer settings* ›
 *Play from the board*. The board then shows one player's deck beside it, like a remote player's page; enter a name
 there instead of scanning the QR code. It lasts until the Table Host restarts, or set `BOARD_DECK=1` in `.env`, then
 `docker compose -f deploy/local/docker-compose.yml up -d`.
@@ -149,7 +149,7 @@ there instead of scanning the QR code. It lasts until the Table Host restarts, o
 the board to another screen on the same network, and remember it there (D-190). With this compose file every device on
 the network gets the board anyway (see *Security notes*); on a table without `ALLOW_REMOTE_BOARD=1` the link is the way.
 
-**Check:** a phone (or the deck beside the board) joined, and a game started and ended. *How to play* on the board and on the phones explains each
+**Check:** a phone (or the deck beside the board) joined, and a game started and ended. **Rules** on each phone explains each
 game.
 
 ### Everyday
@@ -257,10 +257,10 @@ docker compose -f deploy/local/docker-compose.yml up -d --build
 
 1. The board now shows a 6-character **pairing code**. Open **`http://localhost:8081/admin`**, sign in with the
    `ADMIN_TOKEN` from `deploy/local/.env`, and approve the code. The notice on the board disappears.
-2. The console's game repositories list `klaushofrichter/extra-games`; tick it for the table, and the table installs
+2. The console's game repositories list `klaushofrichter/extra-games` and `klaushofrichter/synth-game`; tick them for the table, and the table installs
    those games within a minute (the cloud service needs to reach `api.github.com`). More repositories: list them in
    `GAME_REPOS` in `deploy/local/.env` (`owner/name@branch`, comma-separated; it replaces the default, so include
-   `klaushofrichter/extra-games@production` to keep it). A private one also needs
+   `klaushofrichter/extra-games@production,klaushofrichter/synth-game@production` to keep them). A private one also needs
    `GAME_REPO_TOKEN` there: a GitHub token that can read it (fine-grained, *Contents: read*). This is only the console
    route; Part B2 needs neither.
 3. *Invite* on the board creates a link for a remote player.

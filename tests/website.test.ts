@@ -81,8 +81,8 @@ describe("the public website (D-176)", () => {
     expect(html).not.toMatch(/loopy|starforge/i);
   });
 
-  it("shows the PREVIEW / DRAFT sash on the public page only, unless it is turned off (D-177)", async () => {
-    await start();
+  it("shows the PREVIEW / DRAFT sash on the public page only when it is asked for (D-177; off since D-333)", async () => {
+    await start({ previewBanner: true });
     const sash = '<div class="preview-sash" role="note"';
     expect(await (await get("/")).text()).toContain(sash);
     expect(await (await get("/?signed-out=1")).text()).toContain(sash);
@@ -91,7 +91,7 @@ describe("the public website (D-176)", () => {
       expect(await readFile(new URL(`../apps/cloud/public/${page}`, import.meta.url), "utf8"), page).not.toContain("preview-sash");
     }
     await cloud!.close();
-    await start({ previewBanner: false });
+    await start();
     const off = await (await get("/")).text();
     expect(off).not.toContain(sash);
     expect(off).not.toMatch(/\{\{\w+\}\}/);
@@ -145,7 +145,7 @@ describe("the public website (D-176)", () => {
     // page and "/#x" elsewhere, the logo to the top of the landing page, and the page itself marked.
     const nav = (page: string) => [...cut(page, '<nav class="main"', "</nav>").matchAll(/<a( class="on")? href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)].map((m) => ({ on: !!m[1] && !!m[3], href: m[2]!, label: m[4]! }));
     const home = nav(pages["/"]!);
-    expect(home.map((a) => a.href)).toEqual(["#room", "#games", "#lobby", "/build", "#download", "#install", "#table", "/faq"]);
+    expect(home.map((a) => a.href)).toEqual(["#room", "#games", "#lobby", "/build", "#download", "#install", "#table", "/build-the-table", "/faq"]);
     expect(home.some((a) => a.on)).toBe(false);
     expect(pages["/"]).toContain('<a class="logo" href="#"><img src="/favicon.svg" alt="">Game Table</a>');
     for (const path of ["/build", "/faq"]) {
@@ -155,15 +155,17 @@ describe("the public website (D-176)", () => {
       expect(links.filter((a) => a.on).map((a) => a.href), path).toEqual([path]);
       expect(pages[path], path).toContain('<a class="logo" href="/"><img src="/favicon.svg" alt="">Game Table</a>');
     }
-    // Build the table (D-329): served with the shared top bar, but not linked from it, the foot or another page yet,
-    // and search engines are asked to leave it out until it is.
+    // Build the table (D-329, D-333): in the top bar (marked on its own page) and the foot of every page, and on the
+    // landing page's table section.
     const table = pages["/build-the-table"]!;
     expect(nav(table).map((a) => a.label)).toEqual(home.map((a) => a.label));
-    expect(nav(table).some((a) => a.on)).toBe(false);
-    for (const page of [pages["/"]!, pages["/build"]!, pages["/faq"]!, table]) expect(page).not.toContain('href="/build-the-table');
-    expect(table).toContain('<meta name="robots" content="noindex">');
-    expect(table.lastIndexOf('<meta name="robots"')).toBeLessThan(table.indexOf("</head>"));
-    for (const page of [pages["/"]!, pages["/build"]!, pages["/faq"]!]) expect(page).not.toContain('name="robots"');
+    expect(home.map((a) => a.label)).toContain("Build the table");
+    expect(nav(table).find((a) => a.on)?.label).toBe("Build the table");
+    for (const page of [pages["/"]!, pages["/build"]!, pages["/faq"]!, table]) expect(page.match(/href="\/build-the-table"/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(pages["/"]!).toContain('<a class="btn" href="/build-the-table">');
+    expect(table).not.toContain("tb-draft");
+    // Search engines may list every page (D-333): none carries a robots meta.
+    for (const page of [pages["/"]!, pages["/build"]!, pages["/faq"]!, table]) expect(page).not.toContain('name="robots"');
     // The shop links: the disclosure is on the page, and any Amazon link is marked as sponsored and opens apart.
     expect(table).toContain("as an Amazon Associate we earn from qualifying purchases");
     // Every Amazon link carries the Associates tracking ID (D-331), is marked as sponsored and opens apart. Links in the
@@ -175,7 +177,7 @@ describe("the public website (D-176)", () => {
       expect(a, a).toContain('target="_blank"');
       expect(href!.startsWith("https://amzn.to/") || new URL(href!.replaceAll("&amp;", "&")).searchParams.get("tag") === "game-table-20", href).toBe(true);
     }
-    expect(table.match(/class="tb-shot/g)).toHaveLength(14); // fourteen photos, in a stack (D-330, D-332)
+    expect(table.match(/class="tb-shot/g)).toHaveLength(13); // thirteen photos, in a stack (D-330, D-332, D-333)
     expect(table).toContain('class="tb-hero"'); // and one as the banner
     // A page's own styles and script follow the shared ones; no page carries another's.
     const own = (page: string) => (page.match(/<style>/g)!.length > 1 ? cut(page, "<style>", "</style>", 1) : "");

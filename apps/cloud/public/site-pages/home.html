@@ -1,6 +1,6 @@
 <!--
 title: Game Table: board games around one screen
-description: An open platform for board and card games around a touchscreen lying flat on the table, with phones as private hands. Free, MIT licensed, and made for developers who build games with AI.
+description: An open platform for board and card games around a touchscreen lying flat on the table, with each player's phone as their private screen. Free, MIT licensed, and made for developers who build games with AI.
 -->
 <style>
 /* ---------- hero ---------- */
@@ -287,9 +287,6 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
 /* ---------- the table ---------- */
 .hw { overflow: hidden; }
 .hw .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 60px; align-items: center; }
-.soon { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #1b1407; background: var(--brass); padding: 6px 12px; border-radius: 999px; }
-.soon::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #1b1407; animation: pulse 1.6s infinite; }
-@keyframes pulse { 50% { opacity: .25; } }
 .explode { position: relative; height: 470px; perspective: 1400px; }
 .layers { position: absolute; left: 50%; top: 50%; width: 460px; height: 290px; margin: -145px 0 0 -230px; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-32deg); }
 .layer { position: absolute; inset: 0; border-radius: 16px; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); display: grid; place-items: center; }
@@ -362,7 +359,7 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
     <div class="hero-text">
       <p class="eyebrow rv">Open source · MIT · Free games</p>
       <h1 class="rv" style="--d:.08s">Gather round<br><em>one screen.</em></h1>
-      <p class="lede rv" style="--d:.16s">Game Table turns a touchscreen lying flat on the table into a board that everyone in the room shares. Phones are the private hands. And the games? <b style="color:var(--ink)">You build them, with your AI, in hours.</b></p>
+      <p class="lede rv" style="--d:.16s">Game Table turns a touchscreen lying flat on the table into a board that everyone in the room shares. Each player's phone is their own private screen. And the games? <b style="color:var(--ink)">You build them, with your AI, in hours.</b></p>
       <div class="ctas rv" style="--d:.24s">
         <a class="btn primary" href="/build">Build a game <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         <a class="btn" href="#download">Play at home</a>
@@ -479,9 +476,9 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
       <p class="eyebrow rv">Made for the room</p>
       <h2 class="rv" style="--d:.06s">Real people, one table, no one staring at a TV.</h2>
       <div class="points">
-        <div class="point rv" style="--d:.1s"><span class="n">1</span><div><h3>The board lies flat in the middle</h3><p>A touchscreen everyone can reach: dice roll, cards slide, pieces move under your finger. Each seat has its own edge, and the board turns its text toward whoever is playing.</p></div></div>
-        <div class="point rv" style="--d:.16s"><span class="n">2</span><div><h3>Your phone is your hand</h3><p>Scan the QR code and you have a seat. No app and no account. Your cards, dice cup and bets stay on your phone; the table sees only what it should.</p></div></div>
-        <div class="point rv" style="--d:.22s"><span class="n">3</span><div><h3>Empty seats? Add an AI</h3><p>Every game ships with AI players, some with several styles. They play at the board's pace and wait for the animations, so they feel like people at the table. Some bring in strong engines: Backgammon has wildbg, and Chess can ask Stockfish or the Lichess cloud.</p></div></div>
+        <div class="point rv" style="--d:.1s"><span class="n">1</span><div><h3>The board lies flat in the middle</h3><p>A touchscreen everyone can reach: dice roll, cards slide, pieces move under your finger. Each seat sits along an edge, and the board turns its text toward whoever is playing.</p></div></div>
+        <div class="point rv" style="--d:.16s"><span class="n">2</span><div><h3>Your phone is your own screen</h3><p>Scan the QR code and you have a seat. No app and no account. Your cards, dice cup and bets stay on your phone; the table sees only what it should.</p></div></div>
+        <div class="point rv" style="--d:.22s"><span class="n">3</span><div><h3>Empty seats? Add an AI</h3><p>Every game for several players ships with AI players, some with several styles. They play at the board's pace and wait for the animations, so they feel like people at the table. Some bring in strong engines: Backgammon has wildbg, and Chess can ask Stockfish or the Lichess cloud.</p></div></div>
       </div>
       <div class="remote-note rv" style="--d:.28s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><span><b style="color:var(--ink)">Someone couldn't make it?</b> Send an invite link. They see the same board in their browser with their own deck beside it, connected straight to your table. Up to four can join from afar, as players or as watchers.</span></div>
     </div>
@@ -511,7 +508,7 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
 <section class="awards-sec" id="awards">
   <div class="wrap">
     <div class="section-head">
-      <p class="eyebrow rv">Statistics and awards</p>
+      <p class="eyebrow rv">Awards and results</p>
       <h2 class="rv" style="--d:.06s">Every game ends with a story.</h2>
       <p class="lede rv" style="--d:.12s">When the last hand is played, the board opens the awards: who showed the best hand, who bet the most, whose king never left its square. It's a fun extra for classic games, and the table usually has something to say about it.</p>
     </div>
@@ -556,7 +553,7 @@ awards: [
       </div>
       <figure class="aw-shot rv" style="--d:.16s">
         <span class="aw-ribbon">Real screenshot</span>
-        <img src="/site/statistics.webp" width="1220" height="1020" loading="lazy" alt="The statistics window on the board after a game of Hold'em: award cards for Best of All, Rich, The Best Pot, The Shark, Firestarter and Careful, then a table of points, hands won, biggest pot, bets, folds and best hand for six players.">
+        <img src="/site/statistics.webp" width="1220" height="1020" loading="lazy" alt="The Awards and Results window on the board after a game of Hold'em: award cards for Best of All, Rich, The Best Pot, The Shark, Firestarter and Careful, then a table of points, hands won, biggest pot, bets, folds and best hand for six players.">
         <figcaption>The board after eight hands of Hold'em with six AI players. The window turns to face any edge of the table.</figcaption>
       </figure>
     </div>
@@ -705,16 +702,16 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
       <div class="legend"><div style="--c:rgba(255,255,255,.4)">Touch glass, flush with the top</div><div style="--c:#2f6457">Display, 1080p or 4K</div><div style="--c:#3a4440">Linux mini PC, 16 GB</div><div style="--c:#5a3a22">Wooden table frame</div></div>
     </div>
     <div>
-      <span class="soon rv">In the workshop</span>
-      <h2 class="rv" style="--d:.06s;margin-top:18px">The table, with the screen built in.</h2>
-      <p class="lede rv" style="--d:.12s;margin-top:20px">We're building a real game table: a large touchscreen set flush into the tabletop, with a small Linux PC underneath. Photos and a build guide will be here in a few weeks.</p>
+      <h2 class="rv" style="--d:.06s">The table, with the screen built in.</h2>
+      <p class="lede rv" style="--d:.12s;margin-top:20px">We built a real game table: a large touchscreen set flush into the tabletop, with a small Linux PC underneath. The build guide has the photos, the parts, the tools and the steps.</p>
+      <p class="rv" style="--d:.15s;margin-top:22px"><a class="btn" href="/build-the-table">Build the table →</a></p>
       <div class="specs rv" style="--d:.18s">
         <div class="spec"><b>Touchscreen</b><span>16:9, 1080p or 4K, lying flat</span></div>
         <div class="spec"><b>Computer</b><span>A Linux mini PC, 16 GB RAM</span></div>
         <div class="spec"><b>Network</b><span>The same network as the phones</span></div>
-        <div class="spec"><b>Software</b><span>Debian 12, Docker and a kiosk browser</span></div>
+        <div class="spec"><b>Software</b><span>Debian 13, Game Table in kiosk mode</span></div>
       </div>
-      <p class="rv muted" style="--d:.22s">Want to build your own now? The table PC kit installs Docker, the table and a full-screen kiosk that opens the board at boot.</p>
+      <p class="rv muted" style="--d:.22s">Prefer Docker? The table PC kit (Debian 12) installs Docker, the table and a kiosk browser that opens the board at boot.</p>
       <p class="rv" style="--d:.26s;margin-top:22px"><a class="btn" href="https://github.com/klaushofrichter/games-service/tree/main/deploy/table-pc" target="_blank" rel="noopener noreferrer">Table PC kit on GitHub →</a></p>
     </div>
   </div>
@@ -732,7 +729,7 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
     <div class="grid">
       <ul class="show-list rv" style="--d:.05s">
         <li><b>Remote players from anywhere.</b> An invite link brings a player or a watcher to your table from any browser, not just from your home network. The service introduces them, then they connect straight to the table.</li>
-        <li><b>Many tables, approved by you.</b> A new table shows a pairing code on its board for you to approve, or starts with an access code you issued: a token for one table, valid for a week, a year or for good. Disconnect a table, or revoke its code, at any time.</li>
+        <li><b>Many tables, approved by you.</b> A new table shows a pairing code on its board for you to approve, or starts with an access code you issued: a token for one table, valid for a week, a month, a year or for good. Disconnect a table, or revoke its code, at any time.</li>
         <li><b>The games each table gets.</b> Add extra-game repositories from GitHub, and tick which tables get them, one by one or with their access code.</li>
         <li><b>Game logs for analysis.</b> Every game and simulation sends its log to the service. Filter by game, table and date, download the zips, or give a pipeline or a Claude session a download token. You choose how long logs are kept.</li>
         <li><b>This website.</b> The service serves this page, the developer guide and <code>llms.txt</code>.</li>
@@ -819,7 +816,7 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
     if (!e.isIntersecting) return;
     counters.unobserve(e.target);
     const el = e.target, to = Number(el.dataset.count), suffix = el.dataset.suffix || "";
-    // A hero number's unit goes in a <small> beside it (.num b small); elsewhere ("250+") it stays plain.
+    // A hero number's unit goes in a <small> beside it (.num b small); elsewhere ("330+") it stays plain.
     const unit = el.closest(".num") && suffix.trim();
     const show = (n) => { el.textContent = unit ? n : n + suffix; if (unit) { const u = document.createElement("small"); u.textContent = unit; el.append(" ", u); } };
     if (still || to === 0) return void show(to);
@@ -840,13 +837,13 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
     { id: "holdem", name: "Hold'em", players: "2–8 players", src: "built-in", wide: true, phone: "holdem-phone",
       text: "Fixed-limit Texas Hold'em. Your two cards stay on your phone; the board shows the shared cards and the pot. AI players in two styles, side pots, awards." },
     { id: "backgammon", name: "Backgammon", players: "2 players", src: "extra", phone: "backgammon-phone",
-      text: "Roll, then tap or drag your checkers on the board, hit blots and bear off first. Matches to 100 points with the doubling cube; AI at six strengths, the strongest from wildbg, a neural-network engine." },
+      text: "Roll, then tap or drag your checkers on the board, hit blots and bear off first. Matches of up to 100 points with the doubling cube; AI at six strengths, the strongest from wildbg, a neural-network engine." },
     { id: "roulette", name: "Roulette", players: "1–6 players", src: "built-in", phone: "roulette-phone",
       text: "European single-zero roulette. Everyone bets at once from their phone, then the wheel spins. Three AI styles." },
     { id: "liars-dice", name: "Liar's Dice", players: "2–6 players", src: "extra", phone: "liars-dice-phone",
       text: "Everyone rolls in secret under their phone. Bid how many dice show a face, or call the last bid a lie." },
     { id: "chess", name: "Chess", players: "2 players", src: "extra", phone: "chess-phone",
-      text: "Tap a piece on the board, then its square, or drag it there. Clocks from bullet to classical, or none. AI players use the game's own engine at an Elo from 400 to 2200, or Stockfish (via stockfish.online) or the Lichess cloud over the internet, with the own engine stepping in when they don't answer in time; the board says which engine made each move." },
+      text: "Tap a piece on the board, then its square, or drag it there. Clocks from bullet to 30 minutes, or none, or none. AI players use the game's own engine at an Elo from 400 to 2200, or Stockfish (via stockfish.online) or the Lichess cloud over the internet, with the own engine stepping in when they don't answer in time; the board says which engine made each move." },
     { id: "pachisi", name: "Pachisi", players: "2–4 players", src: "built-in", phone: "pachisi-phone",
       text: "Race your tokens around the board and home. Roll a 6 to leave the start, touch a token to move it, land on someone to send them back." },
     { id: "mexican-train", name: "Mexican Train", players: "2–8 players", src: "extra", phone: "mexican-train-phone",
@@ -908,7 +905,7 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
     { h: "Fill the table with AI players", p: "Tap + AI player and the seat plays itself, in the style you pick. AI players wait for the board's animations, like a person would.",
       cap: "Hold'em", sub: "Everyone taps Ready", qr: false,
       seats: [["Anna", "anna", "Ready"], ["Ben", "ben", "Ready"], ["Otto (AI)", "otto", "Ready"], ["Ida (AI)", "cleo", "Ready"], ["Sam", "sam", "Ready"], null], flash: [2, 3] },
-    { h: "A phone goes away, the seat stays", p: "Ben's battery died. His seat waits for him, the board says so, and the table can wait, swap in an AI, or remove him.",
+    { h: "A phone goes away, the seat stays", p: "Ben's battery died. His seat waits for him, the board says so, and the table can wait, hand the seat to an AI player, or remove them.",
       cap: "Hand 4 of 20", sub: "Ben's phone is away · 0:42", qr: false,
       seats: [["Anna", "anna", "Playing"], ["Ben", "ben", "Away", "away"], ["Otto (AI)", "otto", "Playing"], ["Ida (AI)", "cleo", "Playing"], ["Sam", "sam", "Playing"], null] },
     { h: "Exchange a player mid-game", p: "Tap a name in Settings and hand the seat to someone at the table, a remote friend, a watcher or an AI. The game keeps going with its score.",

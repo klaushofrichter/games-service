@@ -65,7 +65,7 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 | Term | What it is | In the code | Avoid |
 | --- | --- | --- | --- |
 | **Player** | Anyone with a seat in the lobby or a game: a person at the table, a remote player or an AI player. | `players`, `PlayerInfo` | user |
-| **Seat** | A place at the table, on an edge (2, 4, 6 or 8 per layout). A player takes a seat; a game's rules know players by seat number. | `seat`, `seats` | position, slot |
+| **Seat** | A place at the table, on an edge (1, 2, 4, 6 or 8 per layout). A player takes a seat; a game's rules know players by seat number. | `seat`, `seats` | position, slot |
 | **Seat plate** | The box on the board with a player's name, colour and status, at their seat; games may restyle it. | `seatPlates()`, `.kit-plate` (in a game), `.seat` (in the lobby) | player box, name tag |
 | **Badge** | A small tab on a seat plate's top edge naming something lasting about that player, such as *Winner*; a convention games follow, not platform code yet (developer guide, *Badges on seat plates*; D-235). | — | label, tag, ribbon |
 | **AI player** | A seat played by the game's AI, shown as "(AI)". | `kind: "ai"` | bot, CPU, computer |
