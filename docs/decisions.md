@@ -3189,3 +3189,4 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   right through, with a jig saw (RYOBI ONE+ HP PBLJS01, B09K5SKV61, now in the tools); then the router widens it from
   the top to the screen's size, leaving the 1-inch rim at the bottom. "Mark the opening" draws the smaller opening on
   the underside and the screen's outline on the top.
+  The jig saw also cuts the two shortened rails (Klaus, through Cluster); the step and the tools say so.
