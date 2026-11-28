@@ -3211,3 +3211,6 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
      and the foot (under Build). `SITE_UNLISTED` is empty.
   6. "Search engines can see the pages now": the table page's `noindex` goes; no other page had one. The site has
      no `robots.txt` (404, so nothing is blocked) and no sitemap, and none is added.
+  7. The landing page's table section names the table's software as it is: Debian 13 and Game Table in kiosk mode
+     (it said "Debian 12, Docker and a kiosk browser"; the table runs the app with `--kiosk`, no Docker). The table
+     PC kit's own README, a Docker set-up, keeps its Debian 12 recommendation.
