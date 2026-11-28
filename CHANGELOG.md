@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- Website and guides: a review of everything published, fixed: the terms cover the table page's affiliate links;
+  the table's mini PC is an AMD Ryzen 5 3501U; facts on the landing page, glossary words, and the install guides'
+  and runbook's steps corrected (D-334).
 - Website: "Build the table" is linked from the top bar, the landing page and the foot; its carousel starts with the
   table from its end (13 photos); the phone stand has its shop link; the PREVIEW / DRAFT sash is off by default
   (`PREVIEW_BANNER=1` brings it back); search engines may list it (D-333).

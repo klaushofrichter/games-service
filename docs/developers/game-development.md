@@ -90,7 +90,7 @@ replay, statistics, rules for players, settings and remote play.
   manifest chooses the corner).
 - **It brings its rules for players.** `how-to-play.md` in the game's folder (section 11): every phone shows it
   behind its **Rules** button, with the table's settings on top. The table starts a game without the file, and the
-  button then has nothing to show; a game for others to play has it.
+  phones then show no Rules button; a game for others to play has it.
 
 **Expected**, and what makes a game feel at home here:
 
@@ -108,7 +108,7 @@ A game is one folder; the folder name is the game's id (`a-z`, `0-9`, `-`).
 
 | File | Required | What it is |
 | --- | --- | --- |
-| `manifest.json` | yes | The game's facts and options, checked against the schema in `packages/protocol/src/index.ts` (`manifestSchema`). |
+| `manifest.json` | yes | The game's facts and settings, checked against the schema in `packages/protocol/src/index.ts` (`manifestSchema`). |
 | `rules.ts` | yes | `export default defineGame({ … })`: the rules. Runs on the Table Host only; never sent to browsers. |
 | `board.js` | no | The board UI module. Without it the board shows the public view as JSON. |
 | `deck.js` | no | The phone UI module. Without it the phone shows the seat's view as JSON. |
@@ -157,7 +157,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `edges` | Edges seats may be on; must include `north` and `south`. |
 | `localSeat` | Optional edge for a single person at the table when everyone else is remote or AI (they are moved there at the start). For games whose board has a front, like chess. |
 | `dynamicPlayers` | `true`: people who join during a game get a free seat and `onSeatJoined` is called. Default `false`: newcomers wait for the next game. |
-| `settings` | Game options set on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default?, label?, when?, random?, hints?, labels? }`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
+| `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default?, label?, when?, random?, hints?, labels? }`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
 | `ai` | `{ supported, options, timeoutSeconds = 20 (1–600), worker = false, hostConfig = [], notice? }`. `options` uses the settings format (e.g. a play style), plus `random: true` on an enum to give each new AI player a random value (D-226); each AI player has its own values, shown beside its name in the board's settings. `notice` (up to 600 characters, plain text, `https://` links become links) shows under the AI player's options on the board: credit and licence for an engine the AI uses (D-224). Section 7. |
 | `simulation` | `{ supported, headless }`: AI-only games for testing, without a board. |
 | `boardIntents` | Intent names players may also send by touching the board (section 9). |
@@ -282,7 +282,7 @@ The platform owns everything about players. A game must not reimplement any of t
 | Someone remote watches | They see the board only, take no seat and have no phone page; remote players and watchers together use at most the table's remote places (4 by default). | Nothing. |
 | An AI player's options change during the game (Settings › Players, its options beside its name, or the exchange window) | From its next move. | Nothing (options reach `ai()` as its `options`). |
 | Removing a player during a game | **Not possible.** The game always has the same players' seats. | — |
-| A timeout that hands a seat to an AI | **Does not exist.** Replacing a player is always a choice made at the table. | — |
+| A timeout that hands a seat to an AI | **Not up to the game.** Only the table's own rule above (off by default) does it; otherwise replacing a player is a choice made at the table. | — |
 | The table loses its service connection, or an AI runs over its time | The game pauses (timers stop, nobody moves) and resumes by itself or from the board. | Nothing. |
 
 What this means for a game:
@@ -346,9 +346,9 @@ What this means for a game:
 ```
 
 - **`text`** is the result screen's headline and the log's result. Use `count` and `list` for natural texts.
-- **`table`** (optional): per-player statistics, shown on the result screen and in the statistics window. Put the
+- **`table`** (optional): per-player statistics, shown on the result screen and in the Awards and Results window. Put the
   player's name in the first column, so the platform can mark a seat that changed hands.
-- **`awards`** (optional): the statistics window's trophies. `mostAward(base, scores, value?)` and
+- **`awards`** (optional): the Awards and Results window's trophies. `mostAward(base, scores, value?)` and
   `leastAward(base, scores, value?)` build one from `[{ seat, score }]` and return `null` when nobody stands out: one
   player or everyone tied, and for `mostAward` also a best score of 0 or less. The platform drops awards that nobody or every player holds; in a game for one player an award is what that player earned, and is kept (list only the earned ones, as FreeCell does).
   **Offer 12 or more** (D-231): only those where someone stands out are shown, so a game needs many to have a few
@@ -359,7 +359,7 @@ What this means for a game:
   with *; a note explains it.
 
 The board keeps the game's final screen until someone taps **Awards and Results**, so the end can be seen. That
-opens the awards and statistics (`isOver`'s awards and table), whose *Done* leads to the results in the lobby; a game
+opens Awards and Results (`isOver`'s awards and table), whose *Done* leads to the results in the lobby; a game
 without awards or a table shows **Show result** instead, straight to the results (D-216). If the board UI replays
 moves (section 9), the button waits for it.
 
@@ -389,8 +389,8 @@ export function mount(root, ctx) {
   with names, colours and whose turn it is).
 - **Lists that scroll:** the table's screen is touched with fingers, and the browser's thin scrollbar is hard to hit.
   `touchScroll(element)` from the board kit gives an element that scrolls up and down a wide bar of its own and lets
-  one finger or two drag the content, whichever way the board is turned; call it again after drawing the content
-  anew. The platform's own windows use it.
+  one finger or two drag the content, whichever way the board is turned; call it once: it follows the content when
+  it is drawn anew. The platform's own windows use it.
 - **Facing:** a game on the table's board faces `north` or `south` (the turn button switches), or any of the four
   edges with `"facing": "any"` (the corner arrows, D-227); remote boards turn to
   their player. Draw for `info.frontEdge` / `info.rotation` (degrees: south 0, west 90, north 180, east −90). Text
@@ -419,7 +419,7 @@ export function mount(root, ctx) {
 - **Settings:** the object `mount` returns may have `settings({ info, setPrefs, confirm, remember })`: the board asks
   the game that runs on it, which knows its view and can act (*Settings: the table's and the game's* below says what
   belongs where). It returns items `{ type: "toggle" | "choice" | "swatches" | "button" |
-  "text", label, value, options, onChange }`: a `choice` takes `options: [{ value, label, hint? }]` (a pulldown above three; the chosen option's `hint` shows under it),
+  "text" | "number", label, value, options, onChange }`: a `choice` takes `options: [{ value, label, hint? }]` (a pulldown above three; the chosen option's `hint` shows under it),
   `swatches` takes `options: ["#rrggbb", …]`, a `button` shows `action` (or `label`) and calls `onChange()`, a
   `text` only shows its `value` (e.g. a board's seed), and a `number` shows its `value` and opens the board's number pad
   (digits, Clear, Enter; `min`, `max`), calling `onChange(n)`. Any other item may carry a `hint`, shown under its label. During a game the manifest's locked settings show no `hints`: the game's items say what a value means now. `setPrefs(patch)` stores display choices for this game (`info.prefs`), never
@@ -664,10 +664,10 @@ Tests use Vitest and run against the real host code.
   access code. The table keeps its identity and key in `~/.gametable-local`. To see the board on an iPad or a TV
   while the table runs on your computer, use the board's settings › *Board on another screen…* (a QR code and link
   for any screen on the same network, D-190). A table in Docker instead:
-  [`docs/runbooks/local-docker.md`](../runbooks/local-docker.md). On Windows 11, for playing rather than developing:
+  [`docs/runbooks/local-docker.md`](https://games.skylar.technology/docs/local-docker.md). On Windows 11, for playing rather than developing:
   `scripts/windows/game-table.ps1` downloads the released games and starts a table without the service
-  ([`docs/runbooks/windows.md`](../runbooks/windows.md), D-255). Packages for Windows, macOS and Linux, for players
-  rather than developers: [`docs/install/`](../install/) (D-256).
+  ([`docs/runbooks/windows.md`](https://github.com/klaushofrichter/games-service/blob/main/docs/runbooks/windows.md), D-255). Packages for Windows, macOS and Linux, for players
+  rather than developers: [`docs/install/`](https://github.com/klaushofrichter/games-service/tree/main/docs/install) (D-256).
 
   ```
   scripts/local-table.sh                                   # latest main, against the live service

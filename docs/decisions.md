@@ -3214,3 +3214,30 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   7. The landing page's table section names the table's software as it is: Debian 13 and Game Table in kiosk mode
      (it said "Debian 12, Docker and a kiosk browser"; the table runs the app with `--kiosk`, no Docker). The table
      PC kit's own README, a Docker set-up, keeps its Debian 12 recommendation.
+- **D-334 · 2026-11-28 · Klaus** — **A review of everything the site publishes, and the terms for the shop links.**
+  Klaus: "review all public files for correctness and consistency". Three reviewers read the website's pages, the
+  terms, the invite page, `llms.txt`, the developer guide, the local runbook and the install guides against the code;
+  what they found, checked, is fixed here.
+  - **Terms** (dated 28 November 2026): "no tracking across sites" becomes "Game Table itself does no tracking
+    across sites", and a new section *Links to shops* says the Amazon links are affiliate links, that the shop's own
+    terms, privacy policy and cookies apply there, and that Amazon reports only which purchases qualified.
+  - **The table page:** the mini PC is an ORIGIMAGIC with an AMD Ryzen 5 3501U (4 cores, 8 threads; Cluster read it
+    on the table; the shop's listing names an Intel processor); the table's height says that shorter legs make a
+    coffee table and help the screen's colours (Klaus), and the screen's viewing-angle note points there; the
+    support bars are screwed to the table's rails (not "the frame", which also meant the trim and the bezel); the
+    tools add a straight edge and drill bits, and the hacksaw cuts the trim to length (no mitre box: the corners are
+    filed); the last step no longer lays the screen in twice; a stale "not linked yet" comment goes.
+  - **The landing page:** AI players for every game *for several players* (FreeCell, FM-1 Synth and GE150 Pro have
+    none); Chess's clocks "from bullet to 30 minutes"; a seat sits *along* an edge; access codes also for a month;
+    330+ decision records; Backgammon matches *of up to* 100 points; the table PC kit offered as "Prefer Docker?"
+    (Debian 12), since the table itself runs Game Table in kiosk mode.
+  - **Words of the glossary:** a player's phone is their own (private) screen, not their "hand"; the end-of-game
+    window is *Awards and Results*; "hand the seat to an AI player", not "swap"; the invite page promises "your own
+    phone screen", not cards. The FAQ's "the board's settings" stays: that is the board's menu's name.
+  - **The guides:** the Linux guide creates the start script that reads the table's GitHub token and points the
+    icon at it; the runbook names synth-game beside extra-games as the default repositories, lists FreeCell among
+    the built-in games, says **Rules** on the phones, and *Developer settings*; the developer guide says a game
+    without `how-to-play.md` shows no Rules button, that only the table's own rule hands a seat to an AI after a
+    time, that `touchScroll()` is called once, lists the `number` item, links the runbook and guides by absolute
+    URLs (its relative links broke on the website's copy), and says settings and Awards and Results; one menu path,
+    *Advanced › This computer › Quit the table…*, in all three install guides; the glossary's seat layouts include 1.
