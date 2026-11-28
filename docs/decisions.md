@@ -3177,3 +3177,10 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   Measurements (Klaus): the table is 39 1/2 by 19 3/4 inches and 30 inches high (to be shortened a little later); the
   top is 1 inch thick; the side panels are 4 1/2 inches high. The Bluetooth keyboard note is left out: the page says
   what is there, not what didn't work.
+  Notes on choosing the parts (Klaus), under the parts list: the screen's size (24 inches; four players comfortable,
+  six just fit, eight tight), its viewing angles face up (ours fades from top and bottom; OLED may do better), Full HD
+  versus 4K, the back cover (HP's maintenance manual, linked plainly; the menu-button board lies on the computer), and
+  the power button reached with a toothpick; the computer's fan (a fanless one is better but about twice the price);
+  the outlet, the phone stand and the volume knob are optional, the knob recommended. The "Cut the opening" step says
+  what the rim is: about 1/8 inch thick and 1 inch wide, carrying the screen on the rubber strips, stable thanks to the
+  top's firm surface layer.
