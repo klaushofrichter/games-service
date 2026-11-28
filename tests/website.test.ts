@@ -175,7 +175,7 @@ describe("the public website (D-176)", () => {
       expect(a, a).toContain('target="_blank"');
       expect(href!.startsWith("https://amzn.to/") || new URL(href!.replaceAll("&amp;", "&")).searchParams.get("tag") === "game-table-20", href).toBe(true);
     }
-    expect(table.match(/class="tb-shot/g)).toHaveLength(10); // ten photos (some still to come), in a stack (D-330)
+    expect(table.match(/class="tb-shot/g)).toHaveLength(14); // fourteen photos, in a stack (D-330, D-332)
     expect(table).toContain('class="tb-hero"'); // and one as the banner
     // A page's own styles and script follow the shared ones; no page carries another's.
     const own = (page: string) => (page.match(/<style>/g)!.length > 1 ? cut(page, "<style>", "</style>", 1) : "");

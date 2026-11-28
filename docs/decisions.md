@@ -3190,3 +3190,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the top to the screen's size, leaving the 1-inch rim at the bottom. "Mark the opening" draws the smaller opening on
   the underside and the screen's outline on the top.
   The jig saw also cuts the two shortened rails (Klaus, through Cluster); the step and the tools say so.
+- **D-332 · 2026-11-28 · Klaus** — **The table page's photos: Klaus's own, fourteen of them.** "I have new pictures.
+  You can remove the pictures that are in the current carousel, but keep the hero. These are more pictures than
+  planned, but for now put them all in."
+  - The carousel holds fourteen photos (`/site/table-photo-01.webp` … `-14`), in the order Klaus sent them; the
+    earlier `table-build-2..4` go, and `table-build-1` stays as the banner only.
+  - Photos of every shape show whole in the carousel (contained on the dark ground, not cropped to 4:3).
+  - WebP, 1280 px wide as sent, without their metadata (no place or camera details). Captions come from Klaus later;
+    the alt texts say what each shows.

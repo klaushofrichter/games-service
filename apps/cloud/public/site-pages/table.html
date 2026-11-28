@@ -25,7 +25,7 @@ description: How to build a Game Table: a wooden table with a touchscreen set fl
 .tb-track.dragging { transition: none; }
 .tb-shot { flex: 0 0 100%; margin: 0; }
 .tb-shot button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
-.tb-shot img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; pointer-events: none; }
+.tb-shot img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #0b1714; pointer-events: none; } /* whole photos, whatever their shape */
 .tb-shot.empty { display: grid; place-items: center; aspect-ratio: 4 / 3; color: var(--faint); font-size: 16px; }
 .tb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line-2); background: rgba(10,29,25,.72); backdrop-filter: blur(6px); color: var(--ink); font-size: 26px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
 .tb-nav:hover { border-color: var(--brass-deep); }
@@ -89,12 +89,16 @@ description: How to build a Game Table: a wooden table with a touchscreen set fl
       <div class="tb-stack" id="tb-gallery" role="region" aria-roledescription="carousel" aria-label="Photos of the table" tabindex="0">
         <div class="tb-frame">
           <div class="tb-track">
-            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-build-1.webp"><img src="/site/table-build-1.webp" alt="The table from above: a chess game on the touchscreen set into the wooden top, a phone in a stand beside it" width="1600" height="1200"></button></figure>
-            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-build-2.webp"><img src="/site/table-build-2.webp" alt="The whole table: the screen in an aluminium frame in the top, the cables running down behind the legs" loading="lazy" width="1600" height="1200"></button></figure>
-            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-build-3.webp"><img src="/site/table-build-3.webp" alt="The table's side: a power outlet with a USB port and a round volume knob set into the wood" loading="lazy" width="1600" height="1200"></button></figure>
-            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-build-4.webp"><img src="/site/table-build-4.webp" alt="Under the table: the screen's back held by two wooden strips, the soundbar along the top, the mini PC on a small board at the lower left, and the power strip at the lower right, with the cables clipped along the frame" loading="lazy" width="1600" height="1200"></button></figure>
-            <figure class="tb-shot empty" data-caption="">Photo to come</figure>
-            <figure class="tb-shot empty" data-caption="">Photo to come</figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-01.webp"><img src="/site/table-photo-01.webp" alt="The outlet in the table's side, and inside the table: the cables, the soundbar and the power strip under the top" width="1280" height="1047"></button></figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-02.webp"><img src="/site/table-photo-02.webp" alt="A chess game on the table, seen from above, with a phone on the wooden top beside the screen" loading="lazy" width="1280" height="742"></button></figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-03.webp"><img src="/site/table-photo-03.webp" alt="A corner of the aluminium frame, mitred at 45 degrees, around the screen's edge" loading="lazy" width="1280" height="960"></button></figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-04.webp"><img src="/site/table-photo-04.webp" alt="A game of roulette on the table, seen from above, with a phone beside it" loading="lazy" width="1280" height="668"></button></figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-05.webp"><img src="/site/table-photo-05.webp" alt="The table from its end: the screen in its frame in the top, a phone beside it, and the power outlet under the top" loading="lazy" width="1280" height="929"></button></figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-06.webp"><img src="/site/table-photo-06.webp" alt="A Mexican Train game on the table, seen at an angle, with a phone beyond it" loading="lazy" width="1280" height="1240"></button></figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-07.webp"><img src="/site/table-photo-07.webp" alt="Close up: the frame's corner beside a phone showing its dominoes" loading="lazy" width="1280" height="960"></button></figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-08.webp"><img src="/site/table-photo-08.webp" alt="Inside the table from the side: the mini PC, the screen's flat cables to the small button board, the soundbar, and the outlet and volume knob in the side" loading="lazy" width="1280" height="1258"></button></figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-09.webp"><img src="/site/table-photo-09.webp" alt="Inside the table: the mini PC, the screen's flat cables and the soundbar along the side" loading="lazy" width="1280" height="960"></button></figure>
+            <figure class="tb-shot" data-caption=""><button type="button" data-full="/site/table-photo-10.webp"><img src="/site/table-photo-10.webp" alt="Under the table: the screen's back held by two wooden bars, the soundbar along the top, the mini PC on a small board at the lower left, and the power strip at the lower right" loading="lazy" width="1280" height="692"></button></figure>
             <figure class="tb-shot empty" data-caption="">Photo to come</figure>
             <figure class="tb-shot empty" data-caption="">Photo to come</figure>
             <figure class="tb-shot empty" data-caption="">Photo to come</figure>
