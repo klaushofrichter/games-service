@@ -156,7 +156,7 @@ describe("the public website (D-176)", () => {
       expect(pages[path], path).toContain('<a class="logo" href="/"><img src="/favicon.svg" alt="">Game Table</a>');
     }
     // Build the table (D-329, D-333): in the top bar (marked on its own page) and the foot of every page, and on the
-    // landing page's table section. Search engines are still asked to leave it out (one line: the robots meta).
+    // landing page's table section.
     const table = pages["/build-the-table"]!;
     expect(nav(table).map((a) => a.label)).toEqual(home.map((a) => a.label));
     expect(home.map((a) => a.label)).toContain("Build the table");
@@ -164,9 +164,8 @@ describe("the public website (D-176)", () => {
     for (const page of [pages["/"]!, pages["/build"]!, pages["/faq"]!, table]) expect(page.match(/href="\/build-the-table"/g)!.length).toBeGreaterThanOrEqual(2);
     expect(pages["/"]!).toContain('<a class="btn" href="/build-the-table">');
     expect(table).not.toContain("tb-draft");
-    expect(table).toContain('<meta name="robots" content="noindex">');
-    expect(table.lastIndexOf('<meta name="robots"')).toBeLessThan(table.indexOf("</head>"));
-    for (const page of [pages["/"]!, pages["/build"]!, pages["/faq"]!]) expect(page).not.toContain('name="robots"');
+    // Search engines may list every page (D-333): none carries a robots meta.
+    for (const page of [pages["/"]!, pages["/build"]!, pages["/faq"]!, table]) expect(page).not.toContain('name="robots"');
     // The shop links: the disclosure is on the page, and any Amazon link is marked as sponsored and opens apart.
     expect(table).toContain("as an Amazon Associate we earn from qualifying purchases");
     // Every Amazon link carries the Associates tracking ID (D-331), is marked as sponsored and opens apart. Links in the

@@ -3209,5 +3209,5 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
      workshop" tag goes with it, and its table section no longer says the guide comes "in a few weeks".
   5. "Build the table" is linked from the top bar (after "The table"), the landing page's table section (a button)
      and the foot (under Build). `SITE_UNLISTED` is empty.
-  Open: whether search engines may list the page. Until Klaus says so, `table.html` keeps
-  `<meta name="robots" content="noindex">`; dropping it is that one line (and its line in `tests/website.test.ts`).
+  6. "Search engines can see the pages now": the table page's `noindex` goes; no other page had one. The site has
+     no `robots.txt` (404, so nothing is blocked) and no sitemap, and none is added.
