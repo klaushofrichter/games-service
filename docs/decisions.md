@@ -3184,3 +3184,4 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the outlet, the phone stand and the volume knob are optional, the knob recommended. The "Cut the opening" step says
   what the rim is: about 1/8 inch thick and 1 inch wide, carrying the screen on the rubber strips, stable thanks to the
   top's firm surface layer.
+  Correction (Klaus): the top's surface is a thin wood-look-alike layer, not real wood; the page says so.
