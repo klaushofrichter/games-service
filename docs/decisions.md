@@ -3198,3 +3198,16 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - Photos of every shape show whole in the carousel (contained on the dark ground, not cropped to 4:3).
   - WebP, 1280 px wide as sent, without their metadata (no place or camera details). Captions come from Klaus later;
     the alt texts say what each shows.
+- **D-333 · 2026-11-28 · Klaus** — **The table page goes on the site: linked, its photos sorted, and no more
+  PREVIEW / DRAFT.** Klaus, through Cluster's session, five changes:
+  1. The carousel starts with photo 5 (the table from its end); photo 9 goes, page and file. Thirteen photos.
+  2. The phone stand has its shop link (B07DBXZZN3, with the tracking ID, sponsored).
+  3. The cable clips' "link to come" goes; the spot stays empty.
+  4. "Remove the Preview/Draft badge from all pages": the PREVIEW / DRAFT sash (D-177) is off by default
+     (`PREVIEW_BANNER=1` brings it back; the browser check turns it on to keep its place checked), and the table
+     page's steps lose their "Draft" label (their note on what is still to come stays). The landing page's "In the
+     workshop" tag goes with it, and its table section no longer says the guide comes "in a few weeks".
+  5. "Build the table" is linked from the top bar (after "The table"), the landing page's table section (a button)
+     and the foot (under Build). `SITE_UNLISTED` is empty.
+  Open: whether search engines may list the page. Until Klaus says so, `table.html` keeps
+  `<meta name="robots" content="noindex">`; dropping it is that one line (and its line in `tests/website.test.ts`).

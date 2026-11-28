@@ -39,12 +39,12 @@ const SITE_PAGES_DIR = fileURLToPath(new URL("../public/site-pages/", import.met
  * The website's pages (D-312, D-320), each a file of its own in public/site-pages/ (D-323): the landing page, the
  * developers' page and the questions and answers. shell.html there is what they share: the styles of the one look,
  * the top bar, the foot and the script every page uses. A page's file has its title and description, the styles and
- * the script only it needs, and its `<main>`, so no page carries another's. "/build-the-table" (D-329) is served but
- * not linked yet.
+ * the script only it needs, and its `<main>`, so no page carries another's. "/build-the-table" (D-329) is linked from
+ * the top bar, the landing page's table section and the foot since D-333.
  */
 export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table" } as const;
-/** Pages that are served but not linked from the top bar or the foot yet (D-329). */
-export const SITE_UNLISTED: SitePath[] = ["/build-the-table"];
+/** Pages that are served but not linked from the top bar or the foot yet (D-329; none since D-333). */
+export const SITE_UNLISTED: SitePath[] = []; // "/build-the-table" is linked since D-333
 export type SitePath = keyof typeof SITE_PAGES;
 
 /** The top bar's links, the same on every page (D-323). "#x" is a place on the landing page; the others are pages. */
@@ -56,6 +56,7 @@ const SITE_NAV: [href: string, label: string][] = [
   ["#download", "Download"],
   ["#install", "Docker"],
   ["#table", "The table"],
+  ["/build-the-table", "Build the table"],
   ["/faq", "FAQ"],
 ];
 /** The logo and the links as a page shows them: a place is "#x" on the landing page and "/#x" elsewhere; the page itself is marked. */
@@ -200,7 +201,7 @@ export interface CloudOptions {
   dataDir?: string;
   /** How often the database snapshot is written (default hourly). */
   snapshotMs?: number;
-  /** The PREVIEW / DRAFT sash on the public website while the service is not live (D-177; default on, PREVIEW_BANNER=0). */
+  /** The PREVIEW / DRAFT sash on the public website (D-177); off unless asked for (D-333: PREVIEW_BANNER=1). */
   previewBanner?: boolean;
 }
 
@@ -708,7 +709,7 @@ export function startCloud(o: CloudOptions) {
               ? `<a id="admin-link" href="/auth/google/login">Admin</a>`
               : `<a id="admin-link" href="/admin">Admin</a>`;
         // The version label is part of the public page (and checked by the deploy's smoke test).
-        const preview = o.previewBanner === false ? "" : `<div class="preview-sash" role="note" aria-label="Preview: Game Table is not live yet"><span>PREVIEW / DRAFT<small>NOT LIVE YET</small></span></div>`;
+        const preview = o.previewBanner !== true ? "" : `<div class="preview-sash" role="note" aria-label="Preview: Game Table is not live yet"><span>PREVIEW / DRAFT<small>NOT LIVE YET</small></span></div>`;
         const html = (await sitePage(p as SitePath)).replace("{{admin}}", admin).replace("{{note}}", note).replace("{{preview}}", preview).replace("{{version}}", versionLabel());
         return sendHtml(req, res, html);
       }

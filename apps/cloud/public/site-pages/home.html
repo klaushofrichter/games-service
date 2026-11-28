@@ -287,9 +287,6 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
 /* ---------- the table ---------- */
 .hw { overflow: hidden; }
 .hw .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 60px; align-items: center; }
-.soon { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #1b1407; background: var(--brass); padding: 6px 12px; border-radius: 999px; }
-.soon::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #1b1407; animation: pulse 1.6s infinite; }
-@keyframes pulse { 50% { opacity: .25; } }
 .explode { position: relative; height: 470px; perspective: 1400px; }
 .layers { position: absolute; left: 50%; top: 50%; width: 460px; height: 290px; margin: -145px 0 0 -230px; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-32deg); }
 .layer { position: absolute; inset: 0; border-radius: 16px; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); display: grid; place-items: center; }
@@ -705,9 +702,9 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
       <div class="legend"><div style="--c:rgba(255,255,255,.4)">Touch glass, flush with the top</div><div style="--c:#2f6457">Display, 1080p or 4K</div><div style="--c:#3a4440">Linux mini PC, 16 GB</div><div style="--c:#5a3a22">Wooden table frame</div></div>
     </div>
     <div>
-      <span class="soon rv">In the workshop</span>
-      <h2 class="rv" style="--d:.06s;margin-top:18px">The table, with the screen built in.</h2>
-      <p class="lede rv" style="--d:.12s;margin-top:20px">We're building a real game table: a large touchscreen set flush into the tabletop, with a small Linux PC underneath. Photos and a build guide will be here in a few weeks.</p>
+      <h2 class="rv" style="--d:.06s">The table, with the screen built in.</h2>
+      <p class="lede rv" style="--d:.12s;margin-top:20px">We built a real game table: a large touchscreen set flush into the tabletop, with a small Linux PC underneath. The build guide has the photos, the parts, the tools and the steps.</p>
+      <p class="rv" style="--d:.15s;margin-top:22px"><a class="btn" href="/build-the-table">Build the table →</a></p>
       <div class="specs rv" style="--d:.18s">
         <div class="spec"><b>Touchscreen</b><span>16:9, 1080p or 4K, lying flat</span></div>
         <div class="spec"><b>Computer</b><span>A Linux mini PC, 16 GB RAM</span></div>
