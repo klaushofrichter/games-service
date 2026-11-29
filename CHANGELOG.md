@@ -8,6 +8,10 @@ history.
 
 ## [Unreleased]
 
+- Packages: when the table downloads a game repository, it names the repository's games and their versions instead of
+  a commit (D-339).
+- Packages: with `--kiosk`, two fingers no longer zoom the board and a sideways swipe doesn't leave it; games still get
+  every touch (D-338).
 - Website and guides: a review of everything published, fixed: the terms cover the table page's affiliate links;
   the table's mini PC is an AMD Ryzen 5 3501U; facts on the landing page, glossary words, and the install guides'
   and runbook's steps corrected (D-334).

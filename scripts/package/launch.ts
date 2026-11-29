@@ -463,7 +463,19 @@ export function kioskBrowser(): string | null {
 /** How the kiosk browser is started: nothing but the board, a profile of its own (so it is no window of the person's browser). */
 export function kioskArgs(url: string, profile: string): string[] {
   // --password-store=basic: after an automatic login the keyring stays locked, and Chrome would ask for its password.
-  return ["--kiosk", `--user-data-dir=${profile}`, "--no-first-run", "--noerrdialogs", "--password-store=basic", "--autoplay-policy=no-user-gesture-required", url];
+  // --disable-pinch: two fingers no longer zoom the board (D-338); the page still gets every touch, so games that use
+  // two fingers work. --overscroll-history-navigation=0: a sideways swipe doesn't go back a page.
+  return [
+    "--kiosk",
+    `--user-data-dir=${profile}`,
+    "--no-first-run",
+    "--noerrdialogs",
+    "--password-store=basic",
+    "--autoplay-policy=no-user-gesture-required",
+    "--disable-pinch",
+    "--overscroll-history-navigation=0",
+    url,
+  ];
 }
 
 /**
@@ -576,6 +588,16 @@ async function writeGamesList(home: string, gamesDir: string, from: Map<string, 
   return list;
 }
 
+/** A downloaded repository's games with their versions, "chess 2026.11.23.1, liars-dice 2026.11.28.1" (D-339). */
+export async function gameVersions(dir: string): Promise<string> {
+  const out: string[] = [];
+  for (const e of (await readdir(join(dir, "games"), { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+    const m = await readJson<{ id?: string; version?: string; test?: boolean }>(join(dir, "games", e.name, "manifest.json"));
+    if (m?.version && !m.test) out.push(`${m.id ?? e.name} ${m.version}`);
+  }
+  return out.join(", ");
+}
+
 async function showVersion(home: string) {
   const pkg = await readJson<PackageManifest>(join(bundled, "MANIFEST.json"));
   if (pkg) {
@@ -656,8 +678,8 @@ async function main() {
       continue;
     }
     try {
-      const commit = await fetchGames(r, o.branch, reposDir, token);
-      say(`${r} (${o.branch}) at ${commit}`);
+      await fetchGames(r, o.branch, reposDir, token);
+      say(`${r} (${o.branch}): ${(await gameVersions(repoDir(reposDir, r).dir)) || "no games"}`);
       have.push(r);
     } catch (e) {
       const why = (e as Error).message;
