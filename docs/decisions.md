@@ -3241,3 +3241,9 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     time, that `touchScroll()` is called once, lists the `number` item, links the runbook and guides by absolute
     URLs (its relative links broke on the website's copy), and says settings and Awards and Results; one menu path,
     *Advanced › This computer › Quit the table…*, in all three install guides; the glossary's seat layouts include 1.
+- **D-335 · 2026-11-29 · Claude** — **The coin flip check waits for the third spin instead of sleeping.** Release #465's
+  required `e2e` failed in the local Docker runbook's step: the board had played `coin-spin` twice, not three times,
+  1.5 s after the last picks. The check slept a fixed time; on a slow runner the last pick, its flip and the sound can
+  take longer. It now polls up to 15 s for the third spin and the landings, then asserts exactly three spins as
+  before, so a spin that never comes (the D-092 bug) still fails. Not related to that release's text changes: the
+  runbook step runs the same commands. Check: `scripts/e2e/play.py coinflip`.
