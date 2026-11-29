@@ -251,11 +251,19 @@ instead. On github.com › Settings › Developer settings › *Fine-grained tok
 umask 077; printf 'GAME_TABLE_GH_TOKEN=%s\n' 'github_pat_…' > ~/.config/game-table-token
 ```
 
-and at the top of `~/apps/game-table-start.sh`, before the table is started:
+Then start the table through a small script that reads the token first:
 
 ```sh
+cat > ~/apps/game-table-start.sh <<'END'
+#!/bin/sh
 GH_TOKEN=$(sed -n 's/^GAME_TABLE_GH_TOKEN=//p' ~/.config/game-table-token); export GH_TOKEN
+exec ~/apps/game-table/game-table "$@"
+END
+chmod +x ~/apps/game-table-start.sh
 ```
+
+and let the icon's `Exec=` line start that script instead of the table, with the same options:
+`Exec=/home/YOU/apps/game-table-start.sh --kiosk --repos all --pointer off`.
 
 The starter uses `GH_TOKEN` when it is set and asks the GitHub CLI nothing. The token can read those repositories and
 nothing else, and is the one thing on this computer to replace when it runs out or the computer changes hands.
@@ -387,7 +395,7 @@ still keeps every phone out.
 | `--screensaver 10` | The table's screen goes dark, with a clock, after 10 minutes without input; `--screensaver 0`: never. Without the option: what the board's settings say (an hour to begin with) |
 | `--pointer off` | Hide the mouse pointer on the board, and on the deck beside it, in fullscreen: for a touchscreen. `--pointer on` shows it. Without the option: what the board's settings say (shown to begin with) |
 | `--sound 50` | The volume of the table's screen in percent: `--sound 0` is silent, `--sound 100` full. Without the option: what the board's settings say (full to begin with) |
-| `--kiosk` | The board in a browser that shows nothing else, full screen: the starter opens Chrome, Chromium or Edge in kiosk mode itself (with a profile of its own; `GAME_TABLE_BROWSER` names another browser) and closes it when the table ends; closing the browser ends the table. Leave it with **Advanced › Quit the table…** on the board. Without such a browser the board opens as usual |
+| `--kiosk` | The board in a browser that shows nothing else, full screen: the starter opens Chrome, Chromium or Edge in kiosk mode itself (with a profile of its own; `GAME_TABLE_BROWSER` names another browser) and closes it when the table ends; closing the browser ends the table. Leave it with **Advanced › This computer › Quit the table…** on the board. Without such a browser the board opens as usual |
 | `--service`, `--code ABCD-EFGH` | Join the Game Table service, see below |
 | `--version` | The package's version, and every game on the table with its version and source |
 | `--smoke-test` | Check the installation: start, check that the board answers and the games are there, stop; fails if a named repository is missing |

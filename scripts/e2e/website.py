@@ -44,7 +44,8 @@ def check_links(page, what):
     r = page.evaluate(LINKS)
     assert r["links"] > 0, f"{what}: no links found"
     assert not r["bad"], f"{what}: links without a place to go: {r['bad']}"
-proc = start_cloud(8189, ADMIN_TOKEN="w" * 20, PUBLIC_URL=BASE, APP_VERSION="2026.10.21.9")
+# The sash is off on the site since D-333; turned on here, so its place in the corner stays checked for when it is wanted.
+proc = start_cloud(8189, ADMIN_TOKEN="w" * 20, PUBLIC_URL=BASE, APP_VERSION="2026.10.21.9", PREVIEW_BANNER="1")
 
 try:
     with sync_playwright() as p:
