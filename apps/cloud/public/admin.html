@@ -533,14 +533,22 @@ $("#signin-form").addEventListener("submit", async (e) => {
 });
 $("#signout").addEventListener("click", signOut);
 
+// One approval at a time (D-340): the button waits for the answer, an empty box asks for the code, and a code that
+// was approved already says so instead of an error.
 async function pair(code) {
+  code = code.replace(/[\s-]/g, "").toUpperCase();
+  const button = $("#pair-form button");
+  if (button.disabled) return;
+  if (!code) return msg("#pair-msg", "Enter the pairing code shown on the table's board.");
   const picked = [...document.querySelectorAll("#pair-repos input:checked")].map((i) => i.value);
+  button.disabled = true;
   try {
-    await api("POST", `/admin/api/tables/pair/${encodeURIComponent(code.toUpperCase())}`, { repos: picked });
-    msg("#pair-msg", `Table ${code.toUpperCase()} approved${picked.length ? ` with games from ${picked.join(", ")}` : ""}. It connects within a few seconds.`, true);
+    const r = await api("POST", `/admin/api/tables/pair/${encodeURIComponent(code)}`, { repos: picked });
+    msg("#pair-msg", r.already ? `Table ${code} (${r.name}) is approved already.` : `Table ${code} approved${picked.length ? ` with games from ${picked.join(", ")}` : ""}. It connects within a few seconds.`, true);
     $("#pair-code").value = ""; document.querySelectorAll("#pair-repos input").forEach((i) => (i.checked = false)); refresh();
   }
   catch (e) { msg("#pair-msg", e.message); }
+  finally { button.disabled = false; }
 }
 $("#pair-form").addEventListener("submit", (e) => { e.preventDefault(); pair($("#pair-code").value.trim()); });
 

@@ -200,8 +200,10 @@ An access code approves a table at once, without a pairing code (D-113). Create 
 codes*: a label, a validity (one week, one month, one year or forever) and the games it brings (built-in only, all
 repositories, or chosen ones). The console shows the code, like `ABCD-EFGH`, once; the service keeps only a hash.
 
-- **On the table:** `TABLE_CODE=ABCD-EFGH` in the environment (the table PC's `.env`), `--code ABCD-EFGH` on the
-  command line (also `scripts/local-table.sh --code …`), or *Access code* in the board's Advanced window (the tools button), which has a keypad.
+- **On the table:** `TABLE_CODE=ABCD-EFGH` in the environment of a Table Host run from the repository or Docker (the
+  table PC's `.env`), `--code ABCD-EFGH` on the command line (also `scripts/local-table.sh --code …`, and the packaged
+  `game-table` starter, which takes only `--code`: it ignores a `TABLE_CODE` in its environment), or *Access code* in
+  the board's Advanced window (the tools button), which has a keypad.
   A code given at start wins and can't be changed on the board. The board shows what the service said about it.
 - **One table per code:** the first table that uses a code keeps it; any other is refused (*in use*) and waits with
   its pairing code. *Release* frees a code for a new table, for example after reinstalling the PC, and disconnects
