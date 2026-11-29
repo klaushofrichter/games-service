@@ -60,6 +60,7 @@ describe("the starter", () => {
     expect(args[0]).toBe("--kiosk");
     expect(args).toContain("--user-data-dir=/home/x/kiosk-browser"); // a profile of its own: no window of the person's browser
     expect(args.at(-1)).toBe("http://localhost:8080/board/");
+    expect(args).toEqual(expect.arrayContaining(["--disable-pinch", "--overscroll-history-navigation=0"])); // no zoom or swipe-back (D-338)
     // The browser: the one named, or none when that is not there (the board then opens as usual).
     vi.stubEnv("GAME_TABLE_BROWSER", process.execPath);
     expect(kioskBrowser()).toBe(process.execPath);
