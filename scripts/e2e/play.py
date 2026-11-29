@@ -335,9 +335,12 @@ def coinflip(browser, board):
             shot(board, "board")
             shot(decks[0], "deck")
     # D-092: the board played the coin's sounds (spin and landing) for each round
-    # (the last flip's spin needs the final step's events, which used to be dropped when a step ended the game)
-    time.sleep(1.5)
-    played = board.evaluate("() => window.gameTableSounds ?? []")
+    # (the last flip's spin needs the final step's events, which used to be dropped when a step ended the game).
+    # Waited for, not slept for: on a slow runner the last pick, its flip and its sound can take more than a second
+    # or two (D-335).
+    sounds = lambda: board.evaluate("() => window.gameTableSounds ?? []")
+    wait(lambda: sounds().count("coin-spin") >= 3 and sounds().count("coin-land") >= 2, 15, "the third flip's spin and the landings")
+    played = sounds()
     assert played.count("coin-spin") == 3 and played.count("coin-land") >= 2, played
     # D-091: the last screen stays until someone moves on; D-216: the one way on is Awards and Results, whose Done
     # leads to the results.
