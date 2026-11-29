@@ -3263,3 +3263,9 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   off; touch events still reach the page, so two-finger gestures in games keep working) and
   `--overscroll-history-navigation=0` (a sideways swipe doesn't go back a page). Only the kiosk browser the starter
   opens; a board in someone's own browser is unchanged. Check: `tests/start-options.test.ts`.
+- **D-339 · 2026-11-29 · Klaus** — **The starter names a repository's games and versions, not its commit.** "The
+  startup script for the table on the game PC shows when it loads additional repositories. The hash is shown. Can we
+  show instead the version string?" A repository has no version of its own; its games do (calendar versions). So
+  the line for each repository it downloads now reads `owner/repo (branch): chess 2026.11.23.1, liars-dice
+  2026.11.28.1, …` (test games left out), instead of `owner/repo (branch) at <commit>`. `--version` still lists every
+  game with its commit. Check: `tests/start-options.test.ts`.
