@@ -463,7 +463,19 @@ export function kioskBrowser(): string | null {
 /** How the kiosk browser is started: nothing but the board, a profile of its own (so it is no window of the person's browser). */
 export function kioskArgs(url: string, profile: string): string[] {
   // --password-store=basic: after an automatic login the keyring stays locked, and Chrome would ask for its password.
-  return ["--kiosk", `--user-data-dir=${profile}`, "--no-first-run", "--noerrdialogs", "--password-store=basic", "--autoplay-policy=no-user-gesture-required", url];
+  // --disable-pinch: two fingers no longer zoom the board (D-338); the page still gets every touch, so games that use
+  // two fingers work. --overscroll-history-navigation=0: a sideways swipe doesn't go back a page.
+  return [
+    "--kiosk",
+    `--user-data-dir=${profile}`,
+    "--no-first-run",
+    "--noerrdialogs",
+    "--password-store=basic",
+    "--autoplay-policy=no-user-gesture-required",
+    "--disable-pinch",
+    "--overscroll-history-navigation=0",
+    url,
+  ];
 }
 
 /**
