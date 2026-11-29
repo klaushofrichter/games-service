@@ -3247,3 +3247,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   take longer. It now polls up to 15 s for the third spin and the landings, then asserts exactly three spins as
   before, so a spin that never comes (the D-092 bug) still fails. Not related to that release's text changes: the
   runbook step runs the same commands. Check: `scripts/e2e/play.py coinflip`.
+- **D-336 · 2026-11-29 · Claude** — **The game-data check expects a reset connection across its restart.** Release
+  #465's `e2e` failed in `scripts/e2e/game_data.py`: the check restarts the table under the open board and phone and
+  already ignores the refused connections and dropped sockets that causes, but a request still in flight when the
+  table stopped was reset instead (`net::ERR_CONNECTION_RESET`). That message joins the expected ones for this
+  check's pages only; any other browser error still fails it.
