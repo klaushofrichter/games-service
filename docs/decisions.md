@@ -3252,3 +3252,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   already ignores the refused connections and dropped sockets that causes, but a request still in flight when the
   table stopped was reset instead (`net::ERR_CONNECTION_RESET`). That message joins the expected ones for this
   check's pages only; any other browser error still fails it.
+- **D-337 · 2026-11-29 · Klaus** — **The table page's parts list stays short: the table's height moves to the notes.**
+  "This is too much text for the parts section. Move the discussion about shortening the legs to the section below
+  where we discuss the screen in a new table section." The Table row keeps its measurements (30 inches high); a new
+  note *The table*, after *The screen*, says that shorter legs make a coffee table and help the screen's colours, and
+  the screen's viewing-angle note points to it.
