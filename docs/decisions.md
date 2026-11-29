@@ -3269,3 +3269,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the line for each repository it downloads now reads `owner/repo (branch): chess 2026.11.23.1, liars-dice
   2026.11.28.1, …` (test games left out), instead of `owner/repo (branch) at <commit>`. `--version` still lists every
   game with its commit. Check: `tests/start-options.test.ts`.
+- **D-340 · 2026-11-29 · Claude** — **Approving a table twice in the console is no error.** Cluster, after Klaus approved
+  the game PC's online table: a red "not found" showed right under the approval and worried him. The approval had
+  worked; a second submit (Enter and a click) went out with the box already emptied, and an empty code matched no
+  route. Now the console sends one approval at a time (the button waits for the answer), asks for the code when the
+  box is empty, and ignores spaces and dashes in it; the service answers a code whose table is approved already with
+  "approved already" (200, `already: true`, the table's name) and a malformed code with what a pairing code is (400).
+  Also: the README says the packaged `game-table` starter takes an access code only as `--code` (it ignores
+  `TABLE_CODE` in its environment), as Cluster found on the game PC. Check: `tests/cloud.test.ts`.

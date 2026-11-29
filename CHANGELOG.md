@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Console: approving a table twice says it is approved already instead of "not found"; one approval at a time (D-340).
 - Packages: when the table downloads a game repository, it names the repository's games and their versions instead of
   a commit (D-339).
 - Packages: with `--kiosk`, two fingers no longer zoom the board and a sideways swipe doesn't leave it; games still get
