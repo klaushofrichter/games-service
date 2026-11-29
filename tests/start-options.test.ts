@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SCREEN_OPTIONS, screenOptions, screenOptionsGiven } from "../apps/table-host/src/screen-options.ts";
-import { kioskArgs, kioskBrowser, parseArgs, readmeText } from "../scripts/package/launch.ts";
+import { gameVersions, kioskArgs, kioskBrowser, parseArgs, readmeText } from "../scripts/package/launch.ts";
 import { testHost } from "./helpers.ts";
 
 describe("the options for the table's screen", () => {
@@ -88,5 +88,20 @@ describe("the starter", () => {
       const table = squash(guide.slice(guide.indexOf("\n## Options")));
       expect(options.filter((o) => !table.includes(o)), os).toEqual([]);
     }
+  });
+});
+
+describe("a downloaded repository's games (D-339)", () => {
+  it("are named with their versions, test games left out", async () => {
+    const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = await mkdtemp(join(tmpdir(), "gv-"));
+    for (const [id, m] of Object.entries({ chess: { id: "chess", version: "2026.11.23.1" }, "liars-dice": { id: "liars-dice", version: "2026.11.28.1" }, probe: { id: "probe", version: "2026.1.1.1", test: true } })) {
+      await mkdir(join(dir, "games", id), { recursive: true });
+      await writeFile(join(dir, "games", id, "manifest.json"), JSON.stringify(m));
+    }
+    expect(await gameVersions(dir)).toBe("chess 2026.11.23.1, liars-dice 2026.11.28.1");
+    expect(await gameVersions(join(dir, "nothing"))).toBe("");
   });
 });

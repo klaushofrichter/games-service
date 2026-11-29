@@ -588,6 +588,16 @@ async function writeGamesList(home: string, gamesDir: string, from: Map<string, 
   return list;
 }
 
+/** A downloaded repository's games with their versions, "chess 2026.11.23.1, liars-dice 2026.11.28.1" (D-339). */
+export async function gameVersions(dir: string): Promise<string> {
+  const out: string[] = [];
+  for (const e of (await readdir(join(dir, "games"), { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+    const m = await readJson<{ id?: string; version?: string; test?: boolean }>(join(dir, "games", e.name, "manifest.json"));
+    if (m?.version && !m.test) out.push(`${m.id ?? e.name} ${m.version}`);
+  }
+  return out.join(", ");
+}
+
 async function showVersion(home: string) {
   const pkg = await readJson<PackageManifest>(join(bundled, "MANIFEST.json"));
   if (pkg) {
@@ -668,8 +678,8 @@ async function main() {
       continue;
     }
     try {
-      const commit = await fetchGames(r, o.branch, reposDir, token);
-      say(`${r} (${o.branch}) at ${commit}`);
+      await fetchGames(r, o.branch, reposDir, token);
+      say(`${r} (${o.branch}): ${(await gameVersions(repoDir(reposDir, r).dir)) || "no games"}`);
       have.push(r);
     } catch (e) {
       const why = (e as Error).message;
