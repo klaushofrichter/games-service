@@ -62,6 +62,7 @@ jobs:
         with:
           node-version: 26
       - name: Build the package folder
+        timeout-minutes: 10
         if: (inputs.os || 'all') == 'all' || inputs.os == matrix.os
         shell: bash
         run: |
@@ -70,6 +71,7 @@ jobs:
         env:
           PACKAGE_REF: ${{ inputs.ref || github.ref_name }}
       - name: Windows installer (Inno Setup)
+        timeout-minutes: 10
         if: matrix.os == 'windows' && ((inputs.os || 'all') == 'all' || inputs.os == 'windows')
         shell: pwsh
         run: |
@@ -78,6 +80,7 @@ jobs:
           & $iscc /Qp "/DSource=$PWD\dist\windows" "/DVersion=$((Get-Date).ToUniversalTime().ToString('yyyy.MM.dd.HHmm'))" "/DOutputDir=$PWD\dist" scripts\package\windows.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: macOS package (pkgbuild, productbuild)
+        timeout-minutes: 10
         if: matrix.os == 'macos' && ((inputs.os || 'all') == 'all' || inputs.os == 'macos')
         run: |
           mkdir -p pkgroot
@@ -136,6 +139,7 @@ jobs:
           $want = ((Get-Content $sums | Where-Object { $_ -match ' game-table-windows\.exe$' }) -split ' ')[0]
           if ((Get-FileHash $f).Hash -eq $want) { throw "a wrong sum was accepted" }
       - name: Install and start, as on a clean computer
+        timeout-minutes: 10
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }} # --sign-in takes the GitHub CLI path without a browser
@@ -167,6 +171,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: package-macos }
       - name: Install and start, as on a clean computer
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -197,6 +202,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: package-linux }
       - name: Install and start, as on a clean computer
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -215,6 +221,7 @@ jobs:
   publish:
     needs: [build, test-windows, test-macos, test-linux]
     if: inputs.publish && !cancelled() && needs.build.result == 'success' && !contains(needs.*.result, 'failure')
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -246,6 +253,7 @@ jobs:
   # are. Actions > local-table-packages > Run workflow with "notes_only".
   notes:
     if: ${{ inputs.notes_only }}
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: write

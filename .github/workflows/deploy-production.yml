@@ -23,6 +23,7 @@ env:
 
 jobs:
   deploy:
+    timeout-minutes: 30
     runs-on: [self-hosted, k3s]
     steps:
       - uses: actions/checkout@v7
@@ -67,6 +68,7 @@ jobs:
           echo "Deploying $VERSION"
 
       - name: Build both images and push the SHA tags
+        timeout-minutes: 15
         env:
           VERSION: ${{ steps.ver.outputs.version }}
           GH_TOKEN: ${{ github.token }}

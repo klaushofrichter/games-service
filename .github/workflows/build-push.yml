@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   test:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -25,10 +26,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+        timeout-minutes: 5
       - run: npm run typecheck
 
   images:
     needs: test
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,6 +47,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
+        timeout-minutes: 5
         with:
           context: .
           file: deploy/${{ matrix.image }}.Dockerfile
