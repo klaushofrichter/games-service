@@ -3277,3 +3277,27 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   "approved already" (200, `already: true`, the table's name) and a malformed code with what a pairing code is (400).
   Also: the README says the packaged `game-table` starter takes an access code only as `--code` (it ignores
   `TABLE_CODE` in its environment), as Cluster found on the game PC. Check: `tests/cloud.test.ts`.
+- **D-341 · 2026-11-29 · Klaus** — **Timeouts on every job and on the long steps.** "Timeouts on the tests": a hung
+  job now fails in reasonable time instead of running for GitHub's default six hours. Every job in
+  `.github/workflows/` has a `timeout-minutes` of about 2–3 times its longest successful run, rounded up, at least 10
+  minutes; test suites, soaks, browser checks, browser installs and builds have a step limit of about 2–3 times their
+  longest, at least 5 minutes. Measured from up to the last 50 successful runs of each workflow (GitHub's API: job and step
+  times, the wait for a runner not counted, as GitHub does not count it either). Existing limits stay
+  (`local-table-packages.yml`, `windows-table.yml`). The deploy has 30 minutes, 25 times its longest, since a deploy
+  cut short is worse than a slow one; only its image build has a step limit (before anything reaches the cluster), not
+  the steps from the manifest on (the rollout and smoke test wait by themselves, at most 5 and 2 minutes).
+
+  | Job | Longest run (min) | Job limit (min) | Long steps: longest → limit (min) |
+  | --- | --- | --- | --- |
+  | production-checks: test | 1.5 | 10 | npm test 0.7 → 5; image build 0.4 → 5 |
+  | production-checks: e2e | 16.1 | 45 | run-all.sh 14.8 → 40; Playwright install 0.8 → 5; Docker runbook 0.8 → 10 |
+  | production-checks: windows | 1.1 | 10 | windows-check.ps1 0.6 → 5 |
+  | production-checks: codeql-scan | 1.4 | 15 | analyze 0.9 → 10 |
+  | production-checks: codeql | 0.1 | 10 |  |
+  | build-push: test | 1.1 | 10 | npm test 0.8 → 5 |
+  | build-push: images | 0.6 | 10 | build-push 0.4 → 5 |
+  | deploy-production: deploy | 1.2 | 30 | image build 0.5 → 15 |
+  | local-table-packages: build | 2.0 | 30 (kept) | package folder 0.6, Inno Setup 1.1, pkgbuild 0.4 → 10 |
+  | local-table-packages: test-windows / -macos / -linux | 1.9 / 1.4 / 1.0 | 20 (kept) | install and start 1.4 → 10 |
+  | local-table-packages: publish / notes | 0.5 / 0.2 | 10 |  |
+  | windows-table: windows | 3.3 | 30 (kept) | install and start 2.9 → 10 |

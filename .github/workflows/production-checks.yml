@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   test:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,6 +27,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node scripts/check-game-versions.ts --base "origin/${{ github.base_ref }}"
       - run: npm test
+        timeout-minutes: 5
       # noEmit over apps, packages, games, tests and scripts: vitest strips types, so nothing else checks them.
       - run: npm run typecheck
       # Dependabot notices a vulnerable dependency; noticing is not blocking. `high`, so a moderate advisory whose
@@ -34,6 +36,7 @@ jobs:
       - run: node scripts/npm-audit.mjs
       # Every artifact is built by the PR checks, not only by the deploy: both images, run the way the cluster runs them.
       - name: Build both images
+        timeout-minutes: 5
         run: |
           docker build -f deploy/cloud.Dockerfile --build-arg APP_VERSION=ci -t games-cloud:ci .
           docker build -f deploy/table-host.Dockerfile --build-arg APP_VERSION=ci -t games-table-host:ci .
@@ -64,6 +67,7 @@ jobs:
 
   e2e:
     # On GitHub's runners, never the self-hosted one (Playwright OOM-kills at its 512Mi).
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -77,11 +81,14 @@ jobs:
       - run: npm ci
       - run: pip install -r scripts/e2e/requirements.txt
       - run: python -m playwright install --with-deps chromium
+        timeout-minutes: 5
       - run: scripts/e2e/run-all.sh e2e-out
+        timeout-minutes: 40
       # The local Docker runbook (docs/runbooks/local-docker.md, D-165), as written: its setup script and compose file,
       # the image built from this checkout, the board and a phone over plain http on the runner's LAN address, more
       # games from a folder (Part B), and the cloud profile (Part C).
       - name: Local Docker runbook
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           # Job logs are not always at hand: name the failing line in an annotation.
@@ -119,6 +126,7 @@ jobs:
     # A Windows PC with Docker Desktop (D-208): deploy/local/setup.ps1 in Windows PowerShell 5.1 and PowerShell 7, its
     # .env as Docker Compose reads it, and the Table Host running natively on Node. GitHub's Windows runners have no
     # Linux containers, so the images themselves are built and run by the Linux jobs above.
+    timeout-minutes: 10
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -128,8 +136,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: pwsh -NoProfile -File scripts/windows-check.ps1
+        timeout-minutes: 5
 
   codeql-scan:
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -145,6 +155,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
       - uses: github/codeql-action/analyze@v4
+        timeout-minutes: 10
         with:
           # No upload: the gate below decides, with the accepted findings in .github/codeql-accepted.tsv.
           upload: never
@@ -156,6 +167,7 @@ jobs:
   codeql:
     if: always()
     needs: codeql-scan
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - env:
