@@ -946,12 +946,18 @@ export function startCloud(o: CloudOptions) {
           // The console ticks the extra-game repositories this table gets as it approves it (D-097).
           const repos = repoIds((await jsonBody(req)).repos);
           const t = [...tables.values()].find((x) => x.status === "pending" && x.pairingCode === match![1]);
+          // Approving twice (Enter and a click) is no error worth a red line (D-340): the table is approved already.
+          const done = t ? null : [...tables.values()].find((x) => x.status === "approved" && x.pairingCode === match![1]);
+          if (done) return json(res, 200, { tableId: done.tableId, status: done.status, repos: done.repos, already: true, name: done.name });
           if (!t) return json(res, 404, { error: "no table waiting with that pairing code" });
           t.status = "approved";
           t.repos = repos;
           t.codeId = null;
           saveTable(t);
           return json(res, 200, { tableId: t.tableId, status: t.status, repos: t.repos });
+        }
+        if (m === "POST" && p.startsWith("/admin/api/tables/pair/")) {
+          return json(res, 400, { error: "a pairing code is the 6 letters and digits shown on the table's board" });
         }
         if (m === "PUT" && (match = p.match(/^\/admin\/api\/tables\/([\w-]+)\/repos$/))) {
           const t = tableById(match[1]);

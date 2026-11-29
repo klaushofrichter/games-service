@@ -98,6 +98,13 @@ describe("cloud service", () => {
       expect((await t.ok("GET", "/state")).cloud.status).toBe("pending");
 
       expect((await admin("POST", `/admin/api/tables/pair/${pending.pairingCode}`)).status).toBe(200);
+      // A second approval (Enter and a click) says it is approved already; a malformed code says what a code is (D-340).
+      const again = await admin("POST", `/admin/api/tables/pair/${pending.pairingCode}`);
+      expect(again.status).toBe(200);
+      expect(again.body).toMatchObject({ already: true, status: "approved" });
+      const bad = await admin("POST", "/admin/api/tables/pair/");
+      expect(bad.status).toBe(400);
+      expect(bad.body.error).toMatch(/6 letters and digits/);
       await until(() => t.host.table.cloud.status === "online");
 
       // play a game; its log is uploaded
