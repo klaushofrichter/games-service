@@ -303,10 +303,11 @@ Single records are removed in the console (D-115):
 - **Tables age out** (D-353): a table that was paired (approved, or disconnected) and has not been in touch for 180
   days is removed by a housekeeping pass at start and daily, which logs each one (id, name, last seen); a pairing
   request nobody approved goes after 7 days. From 30 days before, the console's row says *will be removed on …*; a
-  table that checks in before then is kept. Its game logs stay (they follow log retention) and its access code stays
-  valid until its own expiry, free for the next table. If that PC connects again it is a new table: with a still-valid
-  access code it pairs by itself, otherwise its board says it was removed after 180 days without contact and shows a
-  new pairing code.
+  table that checks in before then is kept. Its game logs stay (they follow log retention). An approved table's access
+  code stays valid until its own expiry, free for the next table; a table an admin had disconnected has its code
+  revoked as well (the console shows it *revoked … when the disconnected table was removed after 180 days*), so it
+  can't pair itself again. If that PC connects again it is a new table: with a still-valid access code it pairs by
+  itself, otherwise its board says it was removed after 180 days without contact and shows a new pairing code.
 - **Game logs:** *Delete* on a log, or *Delete all simulation logs*. Retention (90 days) and the budget remove old ones
   by themselves.
 - **Download tokens:** listed by label and expiry (never the token itself) with *Revoke*.

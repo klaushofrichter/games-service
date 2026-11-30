@@ -2,7 +2,9 @@
 and its database is aged by hand: the table's last contact 200 days back, and a second table (only in the database)
 last seen 160 days ago. At its next start the service's housekeeping pass removes the first table; the table host,
 refused, says hello as a new table, and its board says why it pairs again. The console states the policy and marks
-the second table "will be removed on …". Approving the new pairing code brings the table back.
+the second table "will be removed on …". A third table, disconnected by an admin and approved with an access code,
+is removed too, and its code is revoked: the console says why, and the code approves no table any more. Approving the
+new pairing code brings the table back.
   python3 scripts/e2e/retention.py out/
 """
 import json, os, sqlite3, sys, tempfile, time
@@ -29,14 +31,15 @@ def stop(proc):
     proc.wait(15)
 
 
-def age_database(table_id):
-    """While the service is stopped: the paired table last seen 200 days ago, and an old one 160 days ago."""
+def age_database(*table_ids):
+    """While the service is stopped: the given tables last seen 200 days ago, and an old one 160 days ago."""
     now = int(time.time() * 1000)
     db = sqlite3.connect(os.path.join(DATA, "state.db"))
-    (value,) = db.execute("SELECT value FROM records WHERE kind = 'table' AND key = ?", (table_id,)).fetchone()
-    t = json.loads(value)
-    t.update(lastSeen=now - 200 * DAY, createdAt=now - 300 * DAY)
-    db.execute("UPDATE records SET value = ? WHERE kind = 'table' AND key = ?", (json.dumps(t), table_id))
+    for table_id in table_ids:
+        (value,) = db.execute("SELECT value FROM records WHERE kind = 'table' AND key = ?", (table_id,)).fetchone()
+        t = json.loads(value)
+        t.update(lastSeen=now - 200 * DAY, createdAt=now - 300 * DAY)
+        db.execute("UPDATE records SET value = ? WHERE kind = 'table' AND key = ?", (json.dumps(t), table_id))
     old = dict(t, tableId="t_e2e_old_cellar_0001", name="Old cellar", status="approved", tokenHash=None, lastSeen=now - 160 * DAY, codeId=None, repos=[], metrics={})
     db.execute("INSERT INTO records (kind, key, value) VALUES ('table', ?, ?)", (old["tableId"], json.dumps(old)))
     db.commit()
@@ -51,11 +54,19 @@ try:
     call(CLOUD, "POST", f"/admin/api/tables/pair/{code}", {}, {"authorization": f"Bearer {ADMIN}"})
     wait(lambda: a("GET", "/state")["cloud"]["status"] == "online", 20, "the table to be online")
     table_id = call(CLOUD, "GET", "/admin/api/tables", None, {"authorization": f"Bearer {ADMIN}"})[0]["tableId"]
+    # A table approved with an access code, then disconnected by an admin.
+    auth = {"authorization": f"Bearer {ADMIN}"}
+    access = call(CLOUD, "POST", "/admin/api/codes", {"label": "Attic", "validity": "forever"}, auth)
+    attic = "t_e2e_attic_disconnected_01"
+    assert call(CLOUD, "POST", "/api/tables/hello", {"tableId": attic, "name": "Attic", "accessCode": access["code"]})["status"] == "approved"
+    call(CLOUD, "POST", f"/admin/api/tables/{attic}/revoke", {}, auth)
     stop(cloud)
-    remove_at = age_database(table_id)
+    remove_at = age_database(table_id, attic)
     cloud = cloud_up()  # the housekeeping pass at start removes the table
     tables = call(CLOUD, "GET", "/admin/api/tables", None, {"authorization": f"Bearer {ADMIN}"})
-    assert table_id not in [t["tableId"] for t in tables], tables
+    assert table_id not in [t["tableId"] for t in tables] and attic not in [t["tableId"] for t in tables], tables
+    back = call(CLOUD, "POST", "/api/tables/hello", {"tableId": attic, "name": "Attic", "accessCode": access["code"]})
+    assert back["status"] == "pending" and back["code"] == {"status": "revoked"} and back["removed"]["days"] == 180, back
     cloud_state = wait(lambda: (lambda c: c.get("removed") and c)(a("GET", "/state")["cloud"]), 30, "the table to hear it was removed")
     assert cloud_state["status"] == "pending" and cloud_state["removed"] == {"days": 180}, cloud_state
     new_code = cloud_state["pairingCode"]
@@ -87,6 +98,10 @@ try:
         assert pill.inner_text() == f"will be removed on {day}", pill.inner_text()
         assert console.locator("tr:has-text('Den') [data-removal]").count() == 0
         console.locator("#tables").screenshot(path=os.path.join(OUT, "retention-console.png"))
+        revoked = console.locator(f"[data-code-row='{access['id']}']")
+        revoked.wait_for()
+        assert "revoked when the disconnected table was removed after 180 days" in revoked.inner_text(), revoked.inner_text()
+        revoked.screenshot(path=os.path.join(OUT, "retention-code.png"))
 
         # Approved again with its new pairing code, it is an ordinary table: the board's notice goes.
         console.fill("#pair-code", new_code)

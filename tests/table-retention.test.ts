@@ -90,7 +90,7 @@ describe("table retention: the housekeeping pass", () => {
     expect((await row(id)).removal).toBe("warn");
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     now = seen + 180 * DAY;
-    expect(cloud.housekeeping()).toEqual([{ tableId: id, name: "Kitchen", status: "approved", lastSeen: seen }]);
+    expect(cloud.housekeeping()).toEqual([{ tableId: id, name: "Kitchen", status: "approved", lastSeen: seen, revokedCodes: [] }]);
     expect(log.mock.calls.flat().join("\n")).toContain(`removed table ${id} "Kitchen" (approved): last seen ${new Date(seen).toISOString()}`);
     expect(await row(id)).toBeUndefined();
     // The console states the policy.
@@ -163,6 +163,7 @@ describe("table retention: the housekeeping pass", () => {
     // The code is free again (valid until its own expiry), and the old token is gone.
     const code = ((await admin("GET", "/admin/api/codes")).body as any[]).find((c) => c.id === created.id);
     expect(code.state).toBe("active");
+    expect(code.revokedAt).toBeNull();
     expect(code.table).toBeNull();
     expect((await heartbeat(token)).status).toBe(401);
     const back = await hello({ tableId: id, name: "Cabin", accessCode: created.code }, token);
@@ -170,6 +171,46 @@ describe("table retention: the housekeeping pass", () => {
     expect(back.body.tableToken).toBeTruthy();
     expect(back.body.tableToken).not.toBe(token);
     expect((await row(id)).code.id).toBe(created.id);
+  });
+
+  it("revokes the access code of a disconnected table it removes, so it can't pair itself again", async () => {
+    const created = (await admin("POST", "/admin/api/codes", { label: "Garage", validity: "forever" })).body;
+    const id = tid();
+    const token = (await hello({ tableId: id, name: "Garage", accessCode: created.code })).body.tableToken;
+    expect((await heartbeat(token)).status).toBe(200);
+    expect((await admin("POST", `/admin/api/tables/${id}/revoke`)).status).toBe(200);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    now += 180 * DAY;
+    expect(cloud.housekeeping()).toMatchObject([{ tableId: id, status: "revoked", revokedCodes: [created.id] }]);
+    expect(log.mock.calls.flat().join("\n")).toContain(`removed table ${id} "Garage" (revoked)`);
+    expect(log.mock.calls.flat().join("\n")).toContain(`its access code ${created.id} is revoked`);
+    // The console shows it revoked, and why.
+    const code = ((await admin("GET", "/admin/api/codes")).body as any[]).find((c) => c.id === created.id);
+    expect(code).toMatchObject({ state: "revoked", revokedAt: now, revokedReason: "revoked when the disconnected table was removed after 180 days", table: null });
+    // Back with that code: refused, so it asks to be paired, and its board says why.
+    const back = await hello({ tableId: id, name: "Garage", accessCode: created.code });
+    expect(back.status).toBe(202);
+    expect(back.body).toMatchObject({ status: "pending", removed: { days: 180 }, code: { status: "revoked" } });
+    expect(await row(id)).toMatchObject({ status: "pending" });
+    // Nor does the code approve another table.
+    expect((await hello({ tableId: tid(), name: "Other", accessCode: created.code })).body).toMatchObject({ status: "pending", code: { status: "revoked" } });
+  });
+
+  it("leaves a code an admin revoked as it was, and removes a disconnected table without a code all the same", async () => {
+    const created = (await admin("POST", "/admin/api/codes", { label: "Shed", validity: "forever" })).body;
+    const withCode = tid();
+    expect((await hello({ tableId: withCode, name: "Shed", accessCode: created.code })).body.status).toBe("approved");
+    expect((await admin("POST", `/admin/api/codes/${created.id}/revoke`)).status).toBe(200); // disconnects the table
+    const revokedAt = now;
+    const without = tid();
+    await paired(without, "Porch");
+    expect((await admin("POST", `/admin/api/tables/${without}/revoke`)).status).toBe(200);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    now += 180 * DAY;
+    const removed = cloud.housekeeping();
+    expect(removed.map((t) => [t.tableId, t.status, t.revokedCodes])).toEqual([[withCode, "revoked", []], [without, "revoked", []]]);
+    const code = ((await admin("GET", "/admin/api/codes")).body as any[]).find((c) => c.id === created.id);
+    expect(code).toMatchObject({ state: "revoked", revokedAt, revokedReason: null });
   });
 
   it("a removed table whose code has run out shows a new pairing code and says why", async () => {
@@ -255,6 +296,27 @@ describe("table retention: the table's side", () => {
     expect((await admin("POST", `/admin/api/tables/pair/${b.host.table.cloud.pairingCode}`)).status).toBe(200);
     await until(() => b.host.table.cloud.status === "online");
     expect(b.host.table.cloud.removed).toBeUndefined();
+  });
+
+  it("a disconnected table removed while it was off is refused with its revoked code, and its board says why", async () => {
+    const created = (await admin("POST", "/admin/api/codes", { label: "Loft", validity: "forever" })).body;
+    const dataDir = await mkdtemp(join(tmpdir(), "gametable-retention-"));
+    const a = await testHost({ cloudUrl: base, cloudPollMs: 30, cloudHeartbeatMs: 50, dataDir, accessCode: created.code });
+    hosts.push(a);
+    await until(() => a.host.table.cloud.status === "online");
+    const id = a.host.table.tableId;
+    expect((await admin("POST", `/admin/api/tables/${id}/revoke`)).status).toBe(200);
+    await until(() => a.host.table.cloud.status === "revoked");
+    await a.close();
+    hosts.length = 0;
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    now += 181 * DAY;
+    expect(cloud.housekeeping()).toMatchObject([{ tableId: id, revokedCodes: [created.id] }]);
+    const b = await testHost({ cloudUrl: base, cloudPollMs: 30, cloudHeartbeatMs: 50, dataDir, accessCode: created.code });
+    hosts.push(b);
+    await until(() => b.host.table.cloud.status === "pending" && b.host.table.cloud.removed && b.host.table.cloud.code?.status === "revoked");
+    expect(b.host.table.cloud.removed).toEqual({ days: 180 });
+    expect(b.host.table.cloud.pairingCode).toMatch(/^[A-Z0-9]{6}$/);
   });
 
   it("the board words it beside the pairing code", () => {

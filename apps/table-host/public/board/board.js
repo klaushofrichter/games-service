@@ -1483,7 +1483,7 @@ const CODE_HELP = {
   accepted: "The service approved this table with this code.",
   unknown: "The service does not know this code. Check it, or ask an admin for a new one.",
   expired: "This code has run out. Ask an admin for a new one, or approve the table with its pairing code.",
-  revoked: "An admin revoked this code.",
+  revoked: "This code was revoked. Ask an admin for a new one, or approve the table with its pairing code.",
   "in-use": "Another table already uses this code. An admin can release it in the console.",
 };
 const codeMask = (hint) => `${hint}••-••••`;

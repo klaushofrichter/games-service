@@ -14,6 +14,7 @@ history.
 - Service: tables age out (D-353). A paired table without contact for 180 days is removed (its game logs stay), a
   pairing request nobody approved after 7; the console marks a table "will be removed on …" 30 days before. A removed
   table pairs again by itself with a still-valid access code; otherwise its board says why and shows a pairing code.
+  A table an admin had disconnected has its access code revoked when it is removed, so it can't pair itself again.
 - CI: every job has a time limit (`timeout-minutes`, about 2–3 times its longest run, at least 10 minutes), and so do
   the long steps, so a hung job fails instead of running for six hours (D-341).
 - Console: approving a table twice says it is approved already instead of "not found"; one approval at a time (D-340).

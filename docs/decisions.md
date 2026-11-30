@@ -3669,7 +3669,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - **Warning:** from **30 days** before its removal the console's row says *will be removed on <date>*; a table that
     checks in again in the meantime is kept, since its `lastSeen` moves. The Tables section states the policy.
   - **On removal** the table's record goes, as with *Delete* (D-115): its access code is freed and stays valid until
-    its own expiry; its invites and remote sessions end. Its game logs stay and follow log retention.
+    its own expiry (a disconnected table's code is revoked instead, below); its invites and remote sessions end. Its
+    game logs stay and follow log retention.
   - **Coming back:** a removed table that connects again is a new table. With a still-valid access code it pairs again
     by itself; otherwise its board shows, where it shows the pairing code, "This table was removed from the service
     after 180 days without contact. Pair it again with pairing code ABC234 · or enter an access code in Advanced". The
@@ -3680,16 +3681,25 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     the service log with the table's id, name and last contact. The periods are constants in
     `apps/cloud/src/retention.ts`, overridable with `TABLE_RETENTION_DAYS`, `PAIRING_REQUEST_DAYS` and
     `TABLE_WARNING_DAYS` (whole days; the service refuses to start with a warning not shorter than the retention).
-  - **Not covered:** a table an admin disconnected that still holds a valid access code pairs again by itself once it
-    has been removed and says hello again; revoke its code to keep it out. A table's hello while disconnected is not
-    contact (it does not move `lastSeen`).
-  *Implementation (Claude):* `apps/cloud/src/{retention,server,main,store}.ts` (the service's clock is one function,
-  `clock()`, everywhere in `server.ts`; `startCloud()` returns `housekeeping()` for the tests),
-  `apps/cloud/public/admin.html` (the policy line, the row's note; "last seen" counts days past 48 hours),
+  - **A disconnected table's access code is revoked** when the pass removes it. Asked whether the pass should revoke
+    the code of a table an admin had disconnected, so that it can't pair itself again, Klaus: "remove the code (yes)".
+    The pass revokes the code bound to it the way *Revoke* in the console does, with a reason the console shows
+    (*revoked when the disconnected table was removed after 180 days*), and its log line names the code. Back with
+    that code, the table is refused and asks to be paired again, its board saying it was removed. A code an admin had
+    revoked already keeps its date and gets no reason. A table that just went quiet (approved, not disconnected)
+    keeps its code as before: freed, valid until its own expiry.
+  - **Not covered:** a table's hello while disconnected is not contact (it does not move `lastSeen`).
+  *Implementation (Claude):* `apps/cloud/src/{retention,server,main,store,access-codes}.ts` (the service's clock is
+  one function, `clock()`, everywhere in `server.ts`; `startCloud()` returns `housekeeping()` for the tests;
+  `revokeCode()` serves the console's *Revoke* and the pass; a code's `revokedReason`), `apps/cloud/public/admin.html`
+  (the policy line, the row's note; "last seen" counts days past 48 hours; a code's revocation reason),
   `packages/protocol/src/index.ts` (`CloudStatus.removed`), `apps/table-host/src/{cloud,table,main}.ts`,
-  `apps/table-host/public/board/board.js` (`cloudNotice()`), README, cookbook, FAQ. Checks:
-  `tests/table-retention.test.ts` (the warning window, removal at 180 days, also of a disconnected table, pairing
-  requests at 7 days, a check-in keeps a table, logs kept, back with a valid code and with an expired one, the memory
-  of a removal for a year, the pass at start from the `lastSeen` written at shutdown, a table host removed while off
-  pairing again with the board's notice) and `scripts/e2e/retention.py` (a database aged by hand: the board's notice,
-  the console's policy line and note, approving it again).
+  `apps/table-host/public/board/board.js` (`cloudNotice()`; a revoked code's help no longer says an admin did it),
+  README, cookbook, FAQ. Checks: `tests/table-retention.test.ts` (the warning window, removal at 180 days, also of a
+  disconnected table, whose code is revoked with its reason and refused when it comes back, while an approved table's
+  stays valid; a code an admin revoked kept as it was; pairing requests at 7 days, a check-in keeps a table, logs
+  kept, back with a valid code and with an expired one, the memory of a removal for a year, the pass at start from
+  the `lastSeen` written at shutdown, a table host removed while off pairing again with the board's notice, a
+  disconnected one refused with its revoked code) and `scripts/e2e/retention.py` (a database aged by hand: the board's
+  notice, the console's policy line and note, a disconnected table's code revoked with its reason and refused,
+  approving it again).

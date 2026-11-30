@@ -364,7 +364,7 @@ function codeRow(c) {
   return `<tr class="${c.pastValidity ? "flag" : ""}" data-code-row="${esc(c.id)}">
     <td><div><span class="codehint">${esc(c.hint)}••-••••</span> ${state}</div><div>${esc(c.label) || `<span class="faint">no label</span>`}</div><div class="faint" style="font-size:12px">by ${esc(c.createdBy)}, ${day(c.createdAt)}</div></td>
     <td class="games">${scopeText(c.scope)}</td>
-    <td>${c.expiresAt ? day(c.expiresAt) : "forever"}${c.revokedAt ? `<div class="faint" style="font-size:13px">revoked ${day(c.revokedAt)}</div>` : ""}</td>
+    <td>${c.expiresAt ? day(c.expiresAt) : "forever"}${c.revokedAt ? `<div class="faint" style="font-size:13px">revoked ${day(c.revokedAt)}${c.revokedReason ? `: ${esc(c.revokedReason)}` : ""}</div>` : ""}</td>
     <td>${table}</td>
     <td>${ago(c.lastUsedAt)}${c.lastRefusedAt ? `<div class="faint" style="font-size:12px" title="Another table, or a use after expiry or revocation">refused ${ago(c.lastRefusedAt)}</div>` : ""}</td>
     <td style="text-align:right;white-space:nowrap"><button data-code-edit="${esc(c.id)}">Edit</button>

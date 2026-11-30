@@ -468,6 +468,16 @@ export function startCloud(o: CloudOptions) {
     tableSockets.get(t.tableId)?.close(4001, "revoked");
     saveTable(t);
   };
+  /**
+   * Revoke a code: it approves no table any more, and the table it approved is disconnected (Reconnect in the console
+   * still works). `reason` when the service does it by itself (D-353), for the console.
+   */
+  const revokeCode = (c: AccessCode, reason?: string) => {
+    if (!c.revokedAt) Object.assign(c, { revokedAt: clock(), ...(reason ? { revokedReason: reason } : {}) });
+    saveCode(c);
+    const t = c.tableId ? tables.get(c.tableId) : undefined;
+    if (t?.codeId === c.id && t.status === "approved") disconnect(t);
+  };
   const online = (t: TableRecord) => !!t.lastSeen && clock() - t.lastSeen < 60_000;
   /** A code as the console shows it: never the code itself, which exists only in the answer that created it. */
   const codeView = (c: AccessCode) => {
@@ -483,6 +493,7 @@ export function startCloud(o: CloudOptions) {
       createdAt: c.createdAt,
       createdBy: c.createdBy,
       revokedAt: c.revokedAt,
+      revokedReason: c.revokedReason ?? null,
       state: codeState(c, clock()),
       table: t ? { tableId: t.tableId, name: t.name, status: t.status, online: online(t), lastSeen: t.lastSeen } : null,
       boundAt: c.boundAt,
@@ -685,8 +696,9 @@ export function startCloud(o: CloudOptions) {
     for (const [id, t] of tables) if (t.status === "pending" && (t.lastHello ?? t.createdAt) < clock() - PENDING_TTL_MS) tables.delete(id);
   };
   /**
-   * Remove a table's record (D-115, D-353): its access code is freed (it stays valid until its own expiry), its invites
-   * and remote sessions end, and its socket closes. Its logs stay (they follow log retention) unless `withLogs`.
+   * Remove a table's record (D-115, D-353): its access code is freed (it stays valid until its own expiry, unless the
+   * housekeeping pass revoked it first), its invites and remote sessions end, and its socket closes. Its logs stay
+   * (they follow log retention) unless `withLogs`.
    */
   const removeTable = (t: TableRecord, withLogs = false) => {
     for (const x of codes.values()) if (x.tableId === t.tableId) unbindCode(x);
@@ -704,24 +716,35 @@ export function startCloud(o: CloudOptions) {
   };
   /**
    * The daily housekeeping pass (D-353), also at start: paired tables without contact for the retention period and
-   * pairing requests older than theirs are removed, each one logged. It reads lastSeen from memory, which is newer
-   * than the store's (D-348). Returns what it removed, for the tests.
+   * pairing requests older than theirs are removed, each one logged. A table an admin had disconnected loses its
+   * access code too, which is revoked, so that it can't pair itself again; an approved table's code is only freed.
+   * It reads lastSeen from memory, which is newer than the store's (D-348). Returns what it removed, for the tests.
    */
   const housekeeping = () => {
     const now = clock();
-    const removed: { tableId: string; name: string; status: TableRecord["status"]; lastSeen: number | null }[] = [];
+    const removed: { tableId: string; name: string; status: TableRecord["status"]; lastSeen: number | null; revokedCodes: string[] }[] = [];
     for (const t of [...tables.values()]) {
       if (fate(t, now, retention) !== "remove") continue;
       const seen = t.lastSeen === null ? "never" : new Date(t.lastSeen).toISOString();
+      const revokedCodes: string[] = [];
       if (t.status === "pending") {
         console.log(`[cloud] removed pairing request ${t.tableId} "${t.name}": waiting since ${new Date(t.createdAt).toISOString()}, nobody approved it in ${retention.pendingDays} days`);
       } else {
-        console.log(`[cloud] removed table ${t.tableId} "${t.name}" (${t.status}): last seen ${seen}, no contact for ${retention.days} days; its logs stay`);
+        if (t.status === "revoked") {
+          for (const c of codes.values()) {
+            if (c.tableId !== t.tableId && c.id !== t.codeId) continue;
+            const was = !!c.revokedAt;
+            revokeCode(c, `revoked when the disconnected table was removed after ${retention.days} days`);
+            if (!was) revokedCodes.push(c.id);
+          }
+        }
+        const codeNote = revokedCodes.length ? `; its access code ${revokedCodes.join(", ")} is revoked` : "";
+        console.log(`[cloud] removed table ${t.tableId} "${t.name}" (${t.status}): last seen ${seen}, no contact for ${retention.days} days; its logs stay${codeNote}`);
         removedTables.set(t.tableId, { removedAt: now, days: retention.days });
         store.put("removed", t.tableId, removedTables.get(t.tableId));
       }
       removeTable(t);
-      removed.push({ tableId: t.tableId, name: t.name, status: t.status, lastSeen: t.lastSeen });
+      removed.push({ tableId: t.tableId, name: t.name, status: t.status, lastSeen: t.lastSeen, revokedCodes });
     }
     for (const [id, r] of removedTables) if (r.removedAt < now - REMOVED_MEMORY_DAYS * 86400_000) forgetRemoved(id);
     return removed;
@@ -1270,10 +1293,7 @@ export function startCloud(o: CloudOptions) {
             return json(res, 200, codeView(c));
           }
           if (m === "POST" && match[2] === "revoke") {
-            // Revoking stops the code and disconnects the table it approved; Reconnect in the console still works.
-            c.revokedAt ??= clock();
-            saveCode(c);
-            if (holds?.status === "approved") disconnect(holds);
+            revokeCode(c);
             return json(res, 200, codeView(c));
           }
           if (m === "POST" && match[2] === "release") {

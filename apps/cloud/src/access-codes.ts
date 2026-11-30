@@ -30,6 +30,8 @@ export interface AccessCode {
   createdAt: number;
   createdBy: string;
   revokedAt: number | null;
+  /** Why the service revoked it by itself (D-353); absent when an admin revoked it. */
+  revokedReason?: string | null;
   /** The table this code is bound to (the first one that used it), or null. */
   tableId: string | null;
   boundAt: number | null;
