@@ -3389,3 +3389,25 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   net::ERR_SOCKET_NOT_CONNECTED": a request made while the check restarts the table on purpose, which Chromium reports
   this way when the socket closed before the request was sent. Like D-336's reset, it is expected there; the check
   now ignores it during that check only. *Implementation (Claude):* `scripts/e2e/game_data.py`.
+
+- **D-346 · 2026-11-30 · Klaus** — **Games in the top bar leads to the landing page's games; the directory opens in a
+  browser that played remotely.** Klaus: "the "games" link does not work. https://games.skylar.technology/games - I
+  think this should be https://games.skylar.technology/#games, and there should be a prominent link in the #games
+  section to the Games directory ./games (the page that does not work), it shows "Open the invite link again to
+  reconnect."", "I can't access the individual game pages?", and ""Free games" should be "Included Games" in the
+  headline". *Why the pages failed:* a browser that was once a remote player keeps the remote service worker (scope
+  "/", D-056), which sends every request under `/games` to the invite page, for the board's game files; with no invite
+  page open it answered "Open the invite link again to reconnect." instead of the website's `/games` (D-344).
+  - The worker leaves a page opened in the browser's own window alone (a top-level navigation); the board's and the
+    deck's frames and their requests still go to the table. A browser with the old worker gets the new one on its next
+    visit (it may take one more reload).
+  - The top bar's Games goes to `#games` on the landing page; the directory and the game pages mark it as theirs.
+    The games section has a button "Open the game directory →" under its lede, and its eyebrow reads "Included games"
+    (its lede now says six games come from extra-games).
+  *Implementation (Claude):* `apps/cloud/public/remote-sw.js`, `apps/cloud/src/server.ts` (`SITE_NAV`, `siteNav`),
+  `site-pages/home.html`. Checks: `tests/website.test.ts` (the nav, the button, the eyebrow), `scripts/e2e/website.py`
+  (with the remote worker installed, `/games` and `/games/skat` open as pages; it failed before the fix). Klaus: "add a
+  test that checks the links in the landing page": in that same browser the check follows every link of the landing
+  page to a page of the website (top bar, text, game cards and pages, foot), as a click would: each answers, is a page
+  of the website, and has the place a link names; the links were only fetched before, which a service worker answers
+  differently.

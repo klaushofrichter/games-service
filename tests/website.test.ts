@@ -147,10 +147,10 @@ describe("the public website (D-176)", () => {
     const nav = (page: string) => [...cut(page, '<nav class="main"', "</nav>").matchAll(/<a( class="on")? href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)].map((m) => ({ on: !!m[1], current: !!m[3], href: m[2]!, label: m[4]! }));
     const home = nav(pages["/"]!);
     // D-344: Games leads to the game directory; The lobby, Docker and Build the table moved to the foot.
-    expect(home.map((a) => a.href)).toEqual(["#room", "/games", "/build", "#download", "#table", "/faq"]);
+    expect(home.map((a) => a.href)).toEqual(["#room", "#games", "/build", "#download", "#table", "/faq"]);
     expect(home.some((a) => a.on)).toBe(false);
     expect(pages["/"]).toContain('<a class="logo" href="#"><img src="/favicon.svg" alt="">Game Table</a>');
-    for (const path of ["/build", "/faq", "/games"]) {
+    for (const path of ["/build", "/faq"]) {
       const links = nav(pages[path]!);
       expect(links.map((a) => a.label), path).toEqual(home.map((a) => a.label));
       expect(links.map((a) => a.href), path).toEqual(home.map((a) => (a.href.startsWith("#") ? `/${a.href}` : a.href)));
@@ -158,11 +158,16 @@ describe("the public website (D-176)", () => {
       expect(links.filter((a) => a.current).map((a) => a.href), path).toEqual([path]);
       expect(pages[path], path).toContain('<a class="logo" href="/"><img src="/favicon.svg" alt="">Game Table</a>');
     }
-    // A game's page marks Games (its directory), without calling itself that page.
-    const game = nav(pages["/games/skat"]!);
-    expect(game.map((a) => a.label)).toEqual(home.map((a) => a.label));
-    expect(game.filter((a) => a.on).map((a) => a.href)).toEqual(["/games"]);
-    expect(pages["/games/skat"]).not.toContain('aria-current="page"');
+    // Games leads to the landing page's games (D-346); the directory and a game's page mark it, without calling
+    // themselves that place. The landing page's games section has a button to the directory.
+    for (const path of ["/games", "/games/skat"]) {
+      const game = nav(pages[path]!);
+      expect(game.map((a) => a.label), path).toEqual(home.map((a) => a.label));
+      expect(game.filter((a) => a.on).map((a) => a.href), path).toEqual(["/#games"]);
+      expect(pages[path], path).not.toContain('aria-current="page"');
+    }
+    expect(cut(pages["/"]!, '<section id="games">', "</section>")).toContain('<a class="btn primary" href="/games">');
+    expect(pages["/"]).toContain('<p class="eyebrow rv">Included games</p>');
     // Build the table (D-329, D-333): in the foot of every page (the top bar no longer, D-344), and on the landing
     // page's table section. The lobby and Docker are in the foot too, and the admin sign-in (D-344).
     const table = pages["/build-the-table"]!;
