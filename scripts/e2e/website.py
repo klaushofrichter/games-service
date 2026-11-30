@@ -133,7 +133,7 @@ try:
             assert clear["github"] > 4 or not page.locator(".top .gh").is_visible(), f"the sash covers the top bar at {width}px: {clear}"
             # The top bar (D-344): six links, Games to the directory; on a phone a row of its own that scrolls sideways.
             assert page.locator("nav.main a").all_inner_texts() == ["How it plays", "Games", "Build a game", "Download", "The table", "FAQ"]
-            assert page.locator("nav.main a >> text=Games").is_visible() and page.get_attribute("nav.main a >> text=Games", "href") == "/games"
+            assert page.locator("nav.main a >> text=Games").is_visible() and page.get_attribute("nav.main a >> text=Games", "href") == "#games"
             if width >= 1000:
                 page.evaluate("window.scrollTo(0, 0)")
                 page.wait_for_timeout(400)
@@ -201,7 +201,7 @@ try:
                 page.wait_for_selector("#build h2")
                 page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
                 assert page.title().startswith("Build a game") and page.locator("#hero, #games-grid, #demo").count() == 0
-                assert page.get_attribute("nav.main a.on", "href") == "/build" and page.get_attribute("nav.main a >> text=Games", "href") == "/games"
+                assert page.get_attribute("nav.main a.on", "href") == "/build" and page.get_attribute("nav.main a >> text=Games", "href") == "/#games"
                 # The demo game (D-185): Mexican Train, its board and what it customises.
                 # FreeCell's card designs (D-311): six pictures, one on at a time, the flowers first; the round moves on
                 # by itself every 3 s while they are in view, and stands still while they are not. Coming back to the
@@ -315,7 +315,7 @@ try:
             page.goto(BASE + "/games")
             page.wait_for_selector(".gcard")
             page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
-            assert page.get_attribute("nav.main a.on", "href") == "/games"
+            assert page.get_attribute("nav.main a.on", "href") == "/#games"
             games = page.eval_on_selector_all(".gcard", "(cs) => cs.map((c) => c.getAttribute('href'))")
             assert len(games) == 13, games
             for y in range(0, page.evaluate("document.body.scrollHeight"), 500):
@@ -336,7 +336,7 @@ try:
                 page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
                 n = page.locator(".slide").count()
                 assert 3 <= n <= 12, f"{href}: {n} screenshots"
-                assert page.get_attribute("nav.main a.on", "href") == "/games"
+                assert page.get_attribute("nav.main a.on", "href") == "/#games"
                 for y in range(0, page.evaluate("document.body.scrollHeight"), 700):
                     page.evaluate(f"window.scrollTo(0, {y})")
                     page.wait_for_timeout(60)
@@ -370,6 +370,19 @@ try:
                     page.wait_for_timeout(300)
                     page.screenshot(path=os.path.join(OUT, f"website-{href.split('/')[-1]}-{width}.png"))
             page.close()
+        # A browser that was a remote player keeps the remote service worker (scope "/", D-056): the website's own
+        # /games and /games/<id> still open as pages, not as requests to a table (D-346).
+        page = b.new_page()
+        page.goto(BASE + "/")
+        page.evaluate("navigator.serviceWorker.register('/remote-sw.js', { scope: '/' }).then(() => navigator.serviceWorker.ready)")
+        page.wait_for_function("!!navigator.serviceWorker.controller || navigator.serviceWorker.ready")
+        page.reload()
+        page.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
+        for path in ["/games", "/games/skat"]:
+            page.goto(BASE + path)
+            assert "Open the invite link" not in page.content(), f"{path}: the remote service worker answered"
+            page.wait_for_selector(".gcard" if path == "/games" else "#scorecard", timeout=5000)
+        page.close()
         page = b.new_page()
         page.goto(BASE + "/?signed-out=1")
         page.wait_for_selector("text=You are signed out")
