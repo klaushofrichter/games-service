@@ -3311,3 +3311,14 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   still asks to remove them. The window's Remove now also says why when the developer setting protects that player
   (D-118), as the chip did. *Implementation (Claude):* `apps/table-host/public/board/board.js` (`playerChip`, the chip's
   tap, `configureAi`); `scripts/e2e/play.py` (an AI player's chip opens the window and removes it).
+
+- **D-343 · 2026-11-30 · Klaus** — **Skat on the website.** Klaus: "Please add Skat to the list of games that is shown on
+  the landing page. In the extra info about that game mention the large playing cards, consistent card fling." Skat
+  (extra-games) joins the games on the landing page (3–4 players, extra-games), the marquee, the extra-games repository
+  card, the build page's example repository and the README. Its text names the large cards on the board and in up to
+  four rows on the phone, the fling that carries a card from the phone into the trick in one motion, landing where it
+  stops (extra-games E-063), and the three AI styles. The board and phone screenshots come from
+  `scripts/site-screenshots.py`: Klaus at the table passes in the bidding and plays from his phone until a trick lies on
+  the board and tricks on the piles. *Implementation (Claude):* `apps/cloud/public/site-pages/home.html`, `build.html`,
+  `README.md`, `scripts/site-screenshots.py`, `apps/cloud/public/site/skat.webp`, `skat-phone.webp`;
+  `scripts/e2e/website.py` (six games under extra-games).
