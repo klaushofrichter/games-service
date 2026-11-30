@@ -11,6 +11,12 @@ import { esc } from "./auth.ts";
 const DATA_DIR = fileURLToPath(new URL("../public/site-games/", import.meta.url));
 
 export interface GameLink { href: string; label: string; note: string; sponsored?: boolean }
+/**
+ * A point of interest for developers (D-351): something in the game that another game can reuse. `links` are paths in
+ * the game's repository (from its root; a folder ends with "/") or places in the developer guide ("#anchor", one of
+ * GUIDE's). `text` may mark code with backticks.
+ */
+export interface DevPoint { text: string; links: string[] }
 export interface GamePage {
   id: string;
   /** Where the game comes from, as the landing page's cards name it. */
@@ -23,7 +29,24 @@ export interface GamePage {
   keeps?: string;
   /** Links to other websites about the game, beside its repository. */
   links: GameLink[];
+  /** Points of interest for developers (D-351), shown at the end of the page; none: no such section. */
+  dev?: DevPoint[];
 }
+
+/** The developer guide (docs/developers/game-development.md) on GitHub, and the sections the points link to by anchor. */
+export const GUIDE_URL = "https://github.com/klaushofrichter/games-service/blob/main/docs/developers/game-development.md";
+export const GUIDE: Record<string, string> = {
+  "#4-the-manifest": "The manifest",
+  "#5-the-rules-rulests": "The rules",
+  "#6-players-and-seats": "Players and seats",
+  "#7-ai-players": "AI players",
+  "#8-the-end-of-a-game": "The end of a game",
+  "#9-the-board-ui-boardjs": "The board UI",
+  "#settings-the-tables-and-the-games": "Settings: the table's and the game's",
+  "#slinging-things-from-the-phone-to-the-board": "Slinging things from the phone to the board",
+  "#data-the-game-keeps-on-the-table": "Data the game keeps on the table",
+  "#12-logs-replay-and-the-game-viewer": "Logs, replay and the Game Viewer",
+};
 
 const W = "https://en.wikipedia.org/wiki/";
 /** The thirteen public games, in the order of the landing page's list. */
@@ -33,42 +56,83 @@ export const GAME_PAGES: GamePage[] = [
     line: "Fixed-limit Texas Hold'em: two private cards on your phone, five shared on the board.",
     lede: "Fixed-limit Texas Hold'em for two to eight. Your two cards stay on your phone; the board shows the shared cards, the pot and every bet, turned toward each seat. AI players in two styles fill the empty seats, side pots are handled, and the game ends with its awards. Points only, never money.",
     links: [{ href: `${W}Texas_hold_%27em`, label: "Texas hold 'em on Wikipedia", note: "The game's history, the betting rounds and the hand rankings." }],
+    dev: [
+      { text: "Side pots: when players are all in for different amounts, the pot is split in layers by what each put in; odd chips go to the first winner left of the dealer.", links: ["games/holdem/rules.ts"] },
+      { text: "Secret and shared cards: each phone's view holds only its own two cards, the board's view the shared cards, the pot and the bets; hands are shown only at a showdown.", links: ["games/holdem/rules.ts", "#5-the-rules-rulests"] },
+      { text: "Seven awards for Awards and Results, made with the SDK's `mostAward`.", links: ["#8-the-end-of-a-game"] },
+      { text: "*Next hand* on the board ends the pause after a hand at once and shows the seconds left (`skipTimers`).", links: ["games/holdem/board.js", "#9-the-board-ui-boardjs"] },
+    ],
   },
   {
     id: "backgammon", from: "extra",
     line: "Roll, move your checkers on the board, bear off first. AI at six strengths, wildbg among them.",
     lede: "The classic race for two, played on the board itself: roll, then tap or drag your checkers, hit blots and bear off first. Matches up to 100 points with the doubling cube and the Crawford rule, and AI players at six strengths: three of the game's own and three from wildbg, a neural-network engine.",
     links: [{ href: `${W}Backgammon`, label: "Backgammon on Wikipedia", note: "The rules, the doubling cube and the game's long history." }],
+    dev: [
+      { text: "wildbg, an open-source neural-network engine, ported to TypeScript for three of the six AI strengths. The AI runs in a worker thread with a time limit, so a long search never holds the table.", links: ["games/backgammon/wildbg/", "#7-ai-players"] },
+      { text: "The doubling cube and the Crawford rule; a double is offered, taken or passed on the board as well as on the phone.", links: ["games/backgammon/rules.ts"] },
+      { text: "Checkers are tapped or dragged on the board; the points a checker can reach light up, and a whole match can be played on the board alone (board intents).", links: ["games/backgammon/board.js", "#9-the-board-ui-boardjs"] },
+    ],
   },
   {
     id: "roulette", from: "built-in",
     line: "European single-zero roulette: everyone bets at once from their phone.",
     lede: "European single-zero roulette for one to six. Everyone bets at once from their phone, chips in their colour appear on the board's layout, then the wheel spins. AI players bet in three styles. Points only, never money.",
     links: [{ href: `${W}Roulette`, label: "Roulette on Wikipedia", note: "The wheel, the bets and what each pays." }],
+    dev: [
+      { text: "Everyone plays at once: all phones bet during a betting window that the rules time with a timer (`turnModel: \"simultaneous\"`).", links: ["games/roulette/rules.ts", "#4-the-manifest"] },
+      { text: "People who join during a game get a seat and the starting points at once (`dynamicPlayers`, `onSeatJoined`).", links: ["games/roulette/rules.ts", "#6-players-and-seats"] },
+      { text: "Fifteen awards; only those where someone stands out are shown.", links: ["#8-the-end-of-a-game"] },
+      { text: "Sounds made in code with Web Audio (chips, the spin, the countdown, the result): no sound files.", links: ["games/roulette/board.js"] },
+    ],
   },
   {
     id: "liars-dice", from: "extra",
     line: "Roll in secret under your phone, bid, or call the last bid a lie.",
     lede: "Everyone rolls in secret under their phone. Bid how many dice of a face are on the table, or call the last bid a lie: the cups lift on the board and the dice are counted. Lose a die when you are wrong; the last player with dice wins. Two to six players, AI players in two styles.",
     links: [{ href: `${W}Liar%27s_dice`, label: "Liar's dice on Wikipedia", note: "The game's variants and where it comes from." }],
+    dev: [
+      { text: "Secret dice: each phone's view holds only its own cup; the board's view has none until a call, when every cup opens on the board.", links: ["games/liars-dice/rules.ts", "#5-the-rules-rulests"] },
+      { text: "After a call, *Next round* on the board with a bar counting down, or no limit at all: one timer the board may end early (`skipTimers`).", links: ["games/liars-dice/board.js", "#9-the-board-ui-boardjs"] },
+      { text: "Dice faces, bid texts and sounds in one module that the board and the phones both import.", links: ["games/liars-dice/assets/dice.js"] },
+    ],
   },
   {
     id: "chess", from: "extra",
     line: "Tap or drag your pieces on the board; clocks, and AI players from Elo 400 to 2200.",
     lede: "Classic chess for two, on the board: tap a piece, then its square, or drag it there. Chess clocks from bullet to 30 minutes, or none. AI players use the game's own engine at an Elo from 400 to 2200, or Stockfish or the Lichess cloud over the internet, and the board says which engine made each move.",
     links: [{ href: `${W}Chess`, label: "Chess on Wikipedia", note: "The rules, the openings and the game's history." }],
+    dev: [
+      { text: "External engines: an AI player can ask Stockfish online or the Lichess cloud (and its endgame tablebase); without a good answer in time it plays with the game's own engine. Only the AI asks, in its worker: the move is logged, so replays need no network.", links: ["games/chess/online.ts", "#7-ai-players"] },
+      { text: "Its own engine: an alpha-beta search whose strength is set as an approximate Elo, 400 to 2200.", links: ["games/chess/engine.ts"] },
+      { text: "Chess clocks, kept by the rules on the game's time (`ctx.now()`).", links: ["games/chess/rules.ts"] },
+      { text: "Pieces are tapped or dragged on the board; while one is carried, its squares light up.", links: ["games/chess/board.js"] },
+      { text: "Twelve awards read from the moves at the end: every piece is followed from its starting square.", links: ["games/chess/stats.ts", "#8-the-end-of-a-game"] },
+    ],
   },
   {
     id: "pachisi", from: "built-in",
     line: "Race your tokens round the board and home; land on someone to send them back.",
     lede: "Race your tokens around the board and home, for two to four. Roll a 6 to leave the start, touch a token on the board to move it, and land on someone to send them back. AI players at two levels.",
     links: [{ href: `${W}Pachisi`, label: "Pachisi on Wikipedia", note: "The cross and circle game from India, and its relatives." }],
+    dev: [
+      { text: "Tap a token on the board instead of on the phone: a move on the board is a board intent, checked by the rules like any other.", links: ["games/pachisi/board.js", "#9-the-board-ui-boardjs"] },
+      { text: "The tokens are drawn by `board.js` and imported by the phone, so both show the same; icons or numbers is a display choice in the board's settings.", links: ["games/pachisi/deck.js", "#settings-the-tables-and-the-games"] },
+      { text: "Four columns in the Game Viewer (turn, die, token, captures), filled by `describe`.", links: ["games/pachisi/rules.ts", "#12-logs-replay-and-the-game-viewer"] },
+    ],
   },
   {
     id: "mexican-train", from: "extra",
     line: "Dominoes up to double twelve: your own train, and the Mexican train everyone shares.",
     lede: "Dominoes for two to eight, up to double twelve. Build your own train of matching tiles from the hub, help yourself to the Mexican train everyone shares, and get rid of your tiles first; your tiles stay on your phone. It is also the demo game for developers: it customises nearly everything the platform lets a game change, down to the board's background.",
     links: [{ href: `${W}Mexican_Train`, label: "Mexican Train on Wikipedia", note: "The rules of the domino game and its variants." }],
+    dev: [
+      { text: "Animated backgrounds: its own screensaver-style scenes (aurora, lava lamp, plasma, fireflies, starfield, clouds) at a third of the board's resolution and at most 30 frames a second; one still frame with reduced motion.", links: ["games/mexican-train/assets/scenes.js"] },
+      { text: "Custom seat plates: the platform's plates restyled in the game's own CSS, glass tinted in the player's colour, with a zoom and a glow on their turn.", links: ["games/mexican-train/board.css"] },
+      { text: "Music that composes itself, and sound effects, all synthesised with Web Audio: no files to license.", links: ["games/mexican-train/assets/audio.js"] },
+      { text: "Tiles sized to the room, trains winding toward their players: the layout is pure geometry, tested apart from the page.", links: ["games/mexican-train/assets/layout.js"] },
+      { text: "The looks in the board's settings (background, motion, music, tile faces), kept as display choices, never rules.", links: ["games/mexican-train/board.js", "#settings-the-tables-and-the-games"] },
+    ],
   },
   {
     id: "last-card", from: "extra",
@@ -77,6 +141,12 @@ export const GAME_PAGES: GamePage[] = [
     links: [
       { href: `${W}Last_card`, label: "Last Card on Wikipedia", note: "The shedding game this one follows." },
       { href: `${W}Crazy_Eights`, label: "Crazy Eights on Wikipedia", note: "The family of games it belongs to." },
+    ],
+    dev: [
+      { text: "The sling: push a card off the top of your phone; it comes in at your edge of the board and flies onto the pile.", links: ["games/last-card/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { text: "Tap to play: a game setting lets players tap a card to play it as well.", links: ["games/last-card/deck.js"] },
+      { text: "Every hand on the board as a fan of card backs facing its player, with the number of cards; *Last card!* pops up beside the plate.", links: ["games/last-card/board.js"] },
+      { text: "Sound effects made with Web Audio when they play: no files.", links: ["games/last-card/assets/sounds.js"] },
     ],
   },
   {
@@ -88,6 +158,13 @@ export const GAME_PAGES: GamePage[] = [
       { href: "https://www.thebluerings.com/skat-cheat-sheet-standard-deck/", label: "Skat cheat sheet (standard deck)", note: "Card points, the order of the tricks, game values and the bidding ladder on one page, by The Blue Rings." },
       { href: "https://skatgame.net/intro/Reference2.pdf", label: "Skat reference card (PDF)", note: "A compact reference to the rules and the scoring, from skatgame.net." },
     ],
+    dev: [
+      { text: "Large cards: 232 × 348 on the board, and on the phone up to four rows, as large as the screen allows.", links: ["games/skat/board.js", "games/skat/deck.js"] },
+      { text: "Card fling: push a card off your phone and it flies into the trick on the board (the platform's sling).", links: ["games/skat/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { text: "A strong AI: Perfect-Information Monte Carlo, many possible deals each solved with every hand open by a double-dummy solver (a TypeScript port of skatdds), in a worker thread; a bar on the seat plate shows it thinking.", links: ["games/skat/ai/", "#7-ai-players"] },
+      { text: "Seeded deals: a seed setting drawn anew for every game (`random: true`); the same seed deals the same cards, hand after hand.", links: ["games/skat/rules.ts", "#4-the-manifest"] },
+      { text: "Played from all four edges (`facing: \"any\"`): the cards face their players, the texts turn with the board.", links: ["games/skat/board.js", "#9-the-board-ui-boardjs"] },
+    ],
   },
   {
     id: "freecell", from: "built-in",
@@ -95,6 +172,12 @@ export const GAME_PAGES: GamePage[] = [
     lede: "A solitaire for one, played on the board itself: drag the cards with a finger, or tap them. Every deal can be solved, a hint shows the way, and undo takes anything back. Six card designs, chosen on the phone. It is the example of a game for one player on the board.",
     keeps: "The card design you chose.",
     links: [{ href: `${W}FreeCell`, label: "FreeCell on Wikipedia", note: "The game's rules, its history and why nearly every deal can be won." }],
+    dev: [
+      { text: "A game for one, played on the board: every move is a board intent, and cards are dragged with pointer events whichever way the board faces.", links: ["games/freecell/board.js", "#9-the-board-ui-boardjs"] },
+      { text: "Card designs chosen on the phone during the game and kept in the table's game data: the board changes at once, and the next game starts with them.", links: ["games/freecell/deck.js", "#data-the-game-keeps-on-the-table"] },
+      { text: "Numbered deals and a solver: only deals that can be solved, a hint, and any deal played again by its number.", links: ["games/freecell/engine.ts"] },
+      { text: "A house rule that can change during the game: an item in the board's settings that the rules take and the table remembers.", links: ["games/freecell/board.js", "#settings-the-tables-and-the-games"] },
+    ],
   },
   {
     id: "fm1-synth", from: "synth",
@@ -104,6 +187,12 @@ export const GAME_PAGES: GamePage[] = [
     links: [
       { href: "https://github.com/joakimeriksson/fm1-emu", label: "fm1-emu on GitHub", note: "Joakim Eriksson's emulator of the FM-1 and the SMK-37, which this game is built on." },
       { href: "https://joakimeriksson.github.io/fm1-emu/smk37/", label: "The SMK-37 in fm1-emu", note: "The emulator's page for the SMK-37." },
+    ],
+    dev: [
+      { text: "Multitouch: every finger on its own, for a chord or a key held while another finger turns a knob.", links: ["games/fm1-synth/assets/synth.js"] },
+      { text: "Outside data: the firmware catalogs come from upstream fm1-emu, the firmwares are downloaded from their authors' sites when chosen, and those that are gone are left out.", links: ["games/fm1-synth/assets/packages.js"] },
+      { text: "Game data on the table: starred and hidden firmwares, shared by everyone who plays at that table.", links: ["games/fm1-synth/assets/catalog.js", "#data-the-game-keeps-on-the-table"] },
+      { text: "An emulator in the board's browser: Rust compiled to WebAssembly, the sound in an AudioWorklet; the rules keep only what the table shares.", links: ["games/fm1-synth/assets/emu/"] },
     ],
   },
   {
@@ -116,12 +205,23 @@ export const GAME_PAGES: GamePage[] = [
       { href: "https://www.mooeraudio.com/", label: "Mooer Audio", note: "The maker of the pedal." },
       { href: "https://www.amazon.com/dp/B0FKH1X1YP?tag=game-table-20", label: "MOOER GE150 Pro Li on Amazon (sponsored link)", note: "The battery-powered version of the pedal. This is an affiliate link: as an Amazon Associate we earn from qualifying purchases, at no extra cost to you.", sponsored: true },
     ],
+    dev: [
+      { text: "A real device: the pedal is connected to the table's computer by USB and driven from the board over WebHID, only on the table's own board.", links: ["games/ge150-pro/board.js"] },
+      { text: "Hardware with pure rules: the phone's commands go into a numbered queue in the game's state; the board carries out each once and confirms it.", links: ["games/ge150-pro/rules.ts"] },
+      { text: "Saved configurations kept in the table's game data, shared by everyone who plays at that table.", links: ["#data-the-game-keeps-on-the-table"] },
+      { text: "The pedal's protocol as a library, tested against a simulated pedal in the browser checks.", links: ["src/ge150/", "scripts/e2e/fake_pedal.js"] },
+    ],
   },
   {
     id: "coin-flip", from: "built-in",
     line: "Everyone guesses heads or tails, then the coin flips. The game to copy for your own.",
     lede: "Everyone guesses heads or tails on their phone, then the coin flips on the board; most right guesses wins. One to eight players. It is the smallest complete game, and the one to copy when you start your own.",
     links: [{ href: `${W}Coin_flipping`, label: "Coin flipping on Wikipedia", note: "Heads or tails, and why a fair coin is fair." }],
+    dev: [
+      { text: "One of the simplest complete games: rules, board and phone in about 400 lines. The one to copy when you start your own.", links: ["games/coin-flip/"] },
+      { text: "1 to 8 players, and people who join during a game get a free seat and play along at once (`dynamicPlayers`, `onSeatJoined`).", links: ["games/coin-flip/rules.ts", "#6-players-and-seats"] },
+      { text: "Four columns in the Game Viewer (round, guess, coin, score), filled by `describe`.", links: ["games/coin-flip/rules.ts", "#12-logs-replay-and-the-game-viewer"] },
+    ],
   },
 ];
 
@@ -215,6 +315,34 @@ function linkList(d: SiteGameData, page: GamePage): string {
     .join("\n          ");
 }
 
+/** Where a point's link leads: a file or folder in the game's repository, or a section of the developer guide. */
+export function devLinkHref(link: string, repo: string): string {
+  if (link.startsWith("#")) return GUIDE_URL + link;
+  return `${GH}${repo}/${link.endsWith("/") ? "tree" : "blob"}/main/${link.replace(/\/$/, "")}`;
+}
+
+/** The section "Points of interest for developers" (D-351): a list of what another game can reuse, or nothing. */
+function devSection(page: GamePage, repo: string): string {
+  if (!page.dev?.length) return "";
+  const inline = (t: string) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*([^*]+)\*/g, "<i>$1</i>");
+  const folder = `games/${page.id}/`;
+  const link = (l: string) => {
+    const label = l.startsWith("#") ? `Guide: ${esc(GUIDE[l] ?? l)}` : `<code>${esc(l === folder ? l.slice(0, -1) : l.startsWith(folder) ? l.slice(folder.length) : l)}</code>`;
+    return ext(devLinkHref(l, repo), `${label} <span aria-hidden="true">↗</span>`);
+  };
+  const items = page.dev.map((p) => `<li><p>${inline(p.text)}</p><span class="dev-links">${p.links.map(link).join("")}</span></li>`);
+  return `<div class="wrap dev-sec" id="developers">
+    <div class="section-head">
+      <p class="eyebrow rv">For developers</p>
+      <h2 class="rv" style="--d:.06s">Points of interest for developers</h2>
+    </div>
+    <p class="dev-note rv">What this game does that another game can reuse, and where to find it: in the game's code, and in the <a href="${GUIDE_URL}" target="_blank" rel="noopener noreferrer">developer guide</a>.</p>
+    <ul class="dev-list rv">
+      ${items.join("\n      ")}
+    </ul>
+  </div>`;
+}
+
 /** The parts of a game's page, for the {{…}} places of game.html. */
 export async function gameParts(id: string): Promise<Record<string, string> | null> {
   const page = gamePage(id);
@@ -238,6 +366,7 @@ export async function gameParts(id: string): Promise<Record<string, string> | nu
     rulesTitle: d.rules.title,
     rules: d.rules.html,
     links: linkList(d, page),
+    developers: devSection(page, d.repo),
     sponsored: page.links.some((l) => l.sponsored)
       ? `<p class="disclosure">The Amazon link above is a sponsored (affiliate) link: as an Amazon Associate we earn from qualifying purchases. It costs you nothing extra, and it does not change what we write.</p>`
       : "",

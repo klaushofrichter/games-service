@@ -228,6 +228,23 @@ describe("the public website (D-176)", () => {
     expect(() => assembleSitePage(shell, "<!--\ndescription: only this\n-->\n<main>\n<p>x</p>\n</main>\n", "/build")).toThrow(/site-pages\/build\.html: title/);
   });
 
+  it("has the lobby and the common functions under the game directory's cards (D-350)", async () => {
+    await start();
+    const html = await (await get("/games")).text();
+    const dir = html.indexOf('id="directory"');
+    const common = html.indexOf('<section class="common" id="common">');
+    expect(dir).toBeGreaterThan(0);
+    expect(common).toBeGreaterThan(dir); // below the cards
+    const section = html.slice(common, html.indexOf("</section>", common));
+    expect(section).toContain('<p class="eyebrow rv">Lobby and common functions</p>');
+    const cards = [...section.matchAll(/<div class="cfeat rv spot"[^>]*>.*?<h3>([^<]+)<\/h3>/g)].map((m) => m[1]);
+    expect(cards.length).toBeGreaterThanOrEqual(8);
+    expect(cards.length).toBeLessThanOrEqual(12);
+    // Klaus's points, in the words the code bears out: AI players run as code on the Table Host, not an LLM; seats
+    // change in the lobby; colours are the board's; remote play needs the service; the edges; Advanced.
+    for (const text of ["No LLM is involved", "Table Host", "Lichess cloud", "wildbg", "tap a player's seat plate", "never during a game", "Picking one someone else has swaps the two", "With the Game Table service", "north or south", "Skat turns to all four edges", "<i>Quit the table</i>"]) expect(section).toContain(text);
+  });
+
   it("keeps the pages small: none as large as the one page for all was, the questions a fraction of the landing page (D-323)", async () => {
     await start();
     const size: Record<string, { text: number; gzip: number }> = {};

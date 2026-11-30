@@ -3501,3 +3501,114 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `scripts/e2e/*.py`, `scripts/package/launch.ts`,
   `.github/workflows/production-checks.yml`; tests: `tests/site-games.test.ts`, `tests/store.test.ts` (a heartbeat
   that changes only `lastSeen` is not written, and `lastSeen` survives a restart; the logs' running total).
+
+- **D-350 · 2026-11-30 · Klaus** — **The game directory lists the lobby and the common functions.** Klaus: "on the game
+  directory page … I would like to see underneath the games list and screenshots a list of Lobby features and common
+  functions, including: * all games offer AI players, so that a single participant on the table can always play, or so
+  that games that require a minimum of players such Skat can be played with less humans. * Players can switch places
+  by tapping the name cards * Game options include color selection if a game support this, and game specific
+  settings. Players can leave the table and be exchanged with AI players * Developer options include control the
+  connectivity and exit the application * Remote players can be invited to the board when the game service is enabled,
+  and converted to watchers and vice versa * Most games support orientation of the game to any of the tables edges,
+  nicknamed North, South, West and East. * ... and more? We should clarify that the AI players are not driven by LLMs
+  but by a game engine in code, locally on the game board. Some games may offer external game engines, such as Chess."
+  - **Where:** `/games` has a section *Lobby and common functions* under the game cards (`#common`): twelve short
+    cards in the directory's style (a grid of three, two below 1080 px, one below 640 px; `.rv` reveals).
+  - **Checked against the code; the wording differs from the draft where the code does:**
+    - *All games offer AI players:* the ten games for several players do (manifest `ai.supported`); FreeCell, FM-1
+      Synth and GE150 Pro are for one and have none. "A single participant can always play": a game needs one person at
+      the table (D-004), and AI players (and remote players) take the other seats, so one person can play any game;
+      AI players alone only with the developer setting (D-118).
+    - *Not LLMs, locally on the game board:* the AI runs in the game's rules on the **Table Host**, the table's
+      computer, not on the board (which may be an iPad, D-190). Backgammon's wildbg strengths are a neural network
+      ported to TypeScript, run there too; Skat's strong and expert solve sample deals with a double-dummy solver.
+      Chess's online engines (Stockfish at stockfish.online, the Lichess cloud) are the only calls out; its own engine
+      moves after 10 s without an answer (its manifest's notice).
+    - *Switch places by tapping the name cards:* in the lobby only, on the table's board: tap a player's seat plate,
+      then another seat; the player moves, or the two swap (`onSeatTap`, `Table.moveSeat`). Not during a game (D-159),
+      not on a remote board.
+    - *Colour selection if a game supports this:* player colours are the board's, for every game (D-106, D-117), in
+      its settings; picking a taken colour swaps. A game's own settings are set before it starts and remembered
+      (D-325); AI players' styles can change during a game.
+    - *Leave and be exchanged with AI players:* a seat that is left or whose phone goes waits; the table exchanges
+      the player for a person at the table, a remote player, a watcher or an AI player (D-159), or by the table rule
+      after 3 or 5 minutes away (D-236).
+    - *Developer options: control the connectivity and exit the application:* *Advanced* (the tools button) has no
+      connectivity switch; whether a table uses the Game Table service is chosen when it starts. It has simulations,
+      game logs, game data, the developer settings (games without a player at the table, play from the board, live
+      status), the table's access code for the service, versions, and *Quit the table* only where the table was
+      started for it (`TABLE_QUIT`, D-315).
+    - *Remote players … converted to watchers and vice versa:* invites need the Game Table service; a watcher can be
+      given a seat, and a remote player who is exchanged or leaves stays on as a watcher (D-168); four remote places
+      by default.
+    - *Most games … any of the table's edges:* the lobby and its windows turn to any edge with the corner arrows
+      (D-080); during a game the table's board faces north or south (D-101) except Skat, which turns to all four
+      (`facing: "any"`, D-227); a remote player's board turns to them.
+    - *… and more:* the rules on every phone, Awards and Results, game logs and the Game Viewer, sound and volume, the
+      screensaver (D-298) and the board on another screen (D-190).
+  *Implementation (Claude):* `apps/cloud/public/site-pages/games.html`. Checks: `tests/website.test.ts` (the section
+  under the cards, its points), `scripts/e2e/website.py` (unchanged: no sideways scroll at 375 px, links).
+
+- **D-351 · 2026-11-30 · Klaus** — **A game's page: the other games' links on top too, an endless carousel, and points of
+  interest for developers.** Klaus: "on a game page like https://games.skylar.technology/games/holdem we have a
+  left/directory/right navigation at the bottom. I also would like to see that navigation on the top of the page, just
+  between the summary box and the screenshots carrousel." — "The carrousel should be an endless loop, right now when
+  going next after the last screenshot is scrolls visibly through all screenshots to the first" — "I would like to add a
+  section "Points of interest for Developers" at the end of each game page. This should be a simple list that points to
+  some items that can be reused for other games. Example: coin-flip: one of the most simple games; supports eight
+  players. skat: large cards on the board; card fling from the phone to the board. chess: integration of external
+  player engines. Mexican Train: background animation; custom player name cards. ... etc. If there is nothing special
+  or noteworthy this section can be left out." — "Freecell: Custom card faces to be selected during the game on the
+  deck; A single player game. GE150PRO: integration of an actual hardware device via USB. Synth: Multitouch; Import of
+  external data sources (Firmwares); game data storage (favorites)." — "The agent should consider additional 'special'
+  items."
+  - **On top:** the previous game, *All games* and the next game, the same links as at the end, between the hero (with
+    the score card) and the carousel (`#pager-top`; the one at the end is `#pager-end`).
+  - **Endless:** a copy of the last picture stands before the first and a copy of the first after the last (hidden
+    from screen readers, inert). Next on the last picture moves one step onto the copy of the first and, once the track
+    has settled, jumps without motion to the first; Previous on the first the same way to the last; a swipe past either
+    end too. Dots, the arrow keys, Home/End and the counter count only the real pictures. With reduced motion every
+    step, a wrap included, is a jump (`scroll-behavior: auto` on the track as well). No library.
+  - **Points of interest for developers:** a section at the end of the page, before the links to the other games,
+    headed *Points of interest for developers*: two to five points per game, each linked to the file or folder in the
+    game's repository (`main`) and, where the platform has it, to its section of the developer guide. They are data:
+    `dev` in `GAME_PAGES` (`apps/cloud/src/site-games.ts`); a game without points has no section (today every public
+    game has some). Each point was checked against the game's code, manifest and decisions; where the code differs
+    from the draft, the page follows the code:
+    - Coin Flip: "1 to 8 players" (the manifest), and newcomers during a game get a seat and play along at once.
+    - FreeCell: the card designs are chosen on the phone during the game and kept in the table's game data (the board
+      changes at once); "a single player game" is said as a game for one, played on the board.
+    - GE150 Pro: the pedal is on USB, and the board drives it over WebHID (not WebUSB).
+    - FM-1 Synth: "import of external data" is the firmware catalogs taken from upstream fm1-emu and the firmwares
+      downloaded from their authors' sites when chosen (gone ones left out); the "favorites" are the starred and the
+      hidden (unliked) firmwares in the table's game data.
+    - Mexican Train: the "custom player name cards" are the platform's seat plates restyled in the game's own CSS.
+    - Added from the code (Klaus's last request): Hold'em's side pots, secret and shared cards, awards and *Next hand*;
+      Roulette's simultaneous bets, joining during a game, awards and sounds made in code; Pachisi's tap on the board,
+      tokens shared by board and phone, Game Viewer columns; Backgammon's wildbg port in a worker, the doubling cube
+      and moves on the board; Liar's Dice's secret dice, the reveal's countdown and shared dice module; Chess's own
+      engine, clocks on game time, moves on the board and its awards; Last Card's tap to play, hands on the board and
+      sounds; Skat's PIMC AI with the double-dummy solver, seeded deals and facing all four edges; Mexican Train's music,
+      layout and look settings; FM-1 Synth's emulator in WebAssembly; GE150 Pro's command queue, configurations in the
+      table's game data and the protocol library with its simulated pedal.
+    - Considered and left out: Hold'em's `saveGame` (rarely needed, not described in the guide), Skat's Pause/Resume and
+      card designs (five points are enough), Backgammon's awards (twelve with the platform's two), language labels and
+      badges (no game has them yet).
+  *Implementation (Claude):* `apps/cloud/public/site-pages/game.html` (the top links, the section, the carousel),
+  `apps/cloud/src/site-games.ts` (`dev`, `GUIDE`, `devLinkHref`, the section), `scripts/site-games.ts` (checks that
+  the linked files are in the checkout it reads a game from). Checks: `tests/site-games.test.ts` (the top links on every
+  game's page, the same as at the end and between the score card and the carousel; the section only with points, after
+  the rules; every link a guide section that exists or a path; the built-in games' paths exist),
+  `scripts/e2e/website.py` (both links' rows; Next from the last picture and Previous from the first wrap in one step,
+  never showing the pictures between, with the dot and the counter right; keys and dots; no sideways scroll at 375 px;
+  pictures of the section for Skat and GE150 Pro; `WEBSITE_PORT` picks the port).
+
+- **D-354 · 2026-11-30 · Claude** — **The coin-flip check says why the third flip's sound is missing.** The local
+  Docker runbook's `play.py coinflip` failed once more at "the third flip's spin and the landings" after its 15 s
+  wait (D-335), on a release whose code had passed the same step before; ten runs here with the Docker settings
+  (production, AI delay 800 ms) and under CPU load passed. The wait could not tell a game that never ended from a
+  board that did not play the sound. It is now two waits, each naming its failure with the table's phase, the board's
+  game text, the sounds played and the browser errors, plus a picture; and the board kit records a sound it drops,
+  and why (no audio, or the audio context not running within a second), in `window.gameTableSoundsDropped`.
+  *Implementation (Claude):* `scripts/e2e/play.py` (`coinflip`), `apps/table-host/public/shared/board-kit.js`
+  (`playSound`).

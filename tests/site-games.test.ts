@@ -6,8 +6,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { GAME_PAGES, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
-import { licenceOf, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
+import { devLinkHref, GAME_PAGES, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
+import { licenceOf, missingDevLinks, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const SITE = join(ROOT, "apps/cloud/public/site");
@@ -45,6 +45,8 @@ const EXTERNAL = new Set([
   "https://www.amazon.com/dp/B0FKH1X1YP?tag=game-table-20",
   "https://github.com/joakimeriksson/fm1-emu",
   "https://joakimeriksson.github.io/fm1-emu/smk37/",
+  // The GE150 Pro editor, in the game's rules (ge150pro-game E-036; checked live 2026-11-30).
+  "https://klaushofrichter.github.io/ge150pro-editor/",
 ]);
 
 describe("the games' pages (D-344)", () => {
@@ -141,5 +143,61 @@ describe("the games' pages (D-344)", () => {
       }
     }
     expect(found).toBe(1); // GE150 Pro's
+  });
+
+  it("has the other games' links above the pictures as well as at the end, the same ones (D-351)", async () => {
+    await start();
+    for (const { id } of GAME_PAGES) {
+      const html = await (await get(`/games/${id}`)).text();
+      const navs = [...html.matchAll(/<nav class="pager[^"]*" id="(pager-top|pager-end)"[^>]*>(.*?)<\/nav>/g)];
+      expect(navs.map((m) => m[1]), id).toEqual(["pager-top", "pager-end"]);
+      const hrefs = navs.map((m) => [...m[2]!.matchAll(/href="([^"]+)"/g)].map((h) => h[1]));
+      expect(hrefs[0], id).toHaveLength(3);
+      expect(hrefs[0], id).toEqual(hrefs[1]);
+      const i = GAME_PAGES.findIndex((g) => g.id === id);
+      const at = (k: number) => `/games/${GAME_PAGES[(k + GAME_PAGES.length) % GAME_PAGES.length]!.id}`;
+      expect(hrefs[0], id).toEqual([at(i - 1), "/games", at(i + 1)]);
+      // Between the score card and the carousel.
+      const top = html.indexOf('id="pager-top"');
+      expect(top, id).toBeGreaterThan(html.indexOf('id="scorecard"'));
+      expect(top, id).toBeLessThan(html.indexOf('id="carousel"'));
+    }
+  });
+
+  it("ends a game's page with its points of interest for developers, only where it has some, each linked (D-351)", async () => {
+    await start();
+    // The developer guide's places, as GitHub names a heading's anchor.
+    const guide = await readFile(join(ROOT, "docs/developers/game-development.md"), "utf8");
+    const anchors = new Set([...guide.matchAll(/^#{2,4} (.+)$/gm)].map((m) => "#" + m[1]!.toLowerCase().replace(/[^\p{L}\p{N} -]/gu, "").replace(/ /g, "-")));
+    for (const a of Object.keys(GUIDE)) expect(anchors.has(a), a).toBe(true);
+    for (const page of GAME_PAGES) {
+      const html = await (await get(`/games/${page.id}`)).text();
+      const at = html.indexOf('id="developers"');
+      if (!page.dev?.length) {
+        expect(at, page.id).toBe(-1);
+        continue;
+      }
+      expect(page.dev.length, page.id).toBeLessThanOrEqual(5);
+      expect(at, `${page.id}: after the rules, before the links at the end`).toBeGreaterThan(html.indexOf('id="rules"'));
+      expect(at, page.id).toBeLessThan(html.indexOf('id="pager-end"'));
+      const sec = html.slice(at, html.indexOf('id="pager-end"'));
+      expect(sec, page.id).toContain("<h2 class=\"rv\" style=\"--d:.06s\">Points of interest for developers</h2>");
+      expect(sec.match(/<li>/g)?.length, page.id).toBe(page.dev.length);
+      const repo = SOURCE[page.from].repo;
+      for (const p of page.dev) {
+        expect(p.text.length, page.id).toBeGreaterThan(20);
+        expect(p.links.length, `${page.id}: ${p.text}`).toBeGreaterThan(0);
+        for (const l of p.links) {
+          if (l.startsWith("#")) expect(GUIDE[l], l).toBeDefined();
+          else expect(l, page.id).toMatch(/^[a-z0-9_.-]+(\/[a-zA-Z0-9_.-]+)*\/?$/);
+          expect(sec, l).toContain(`href="${devLinkHref(l, repo)}"`);
+        }
+      }
+      // The built-in games' files are here; the others' are checked by scripts/site-games.ts against their checkouts.
+      if (page.from === "built-in") expect(await missingDevLinks(page.id, ROOT), page.id).toEqual([]);
+    }
+    expect(devLinkHref("#7-ai-players", "x/y")).toBe(`${GUIDE_URL}#7-ai-players`);
+    expect(devLinkHref("games/skat/ai/", "klaushofrichter/extra-games")).toBe("https://github.com/klaushofrichter/extra-games/tree/main/games/skat/ai");
+    expect(devLinkHref("games/skat/rules.ts", "klaushofrichter/extra-games")).toBe("https://github.com/klaushofrichter/extra-games/blob/main/games/skat/rules.ts");
   });
 });
