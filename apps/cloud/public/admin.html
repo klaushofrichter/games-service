@@ -213,8 +213,9 @@ function msg(id, text, ok) { const el = $(id); el.textContent = text; el.classNa
 
 // A repository's fetch from GitHub (Refresh, Add) takes a few seconds. Its Refresh stays disabled until the answer
 // comes, through the 10-second redraws, so it can't start twice; after 30 s without one the console gives up, says
-// so, and Refresh works again (the service gives up on GitHub itself after 60 s) (D-232).
-const REPO_FETCH_MS = 30_000;
+// so, and Refresh works again (the service gives up on GitHub itself after 60 s) (D-232). The service says how long:
+// half its own time (GAME_REPO_FETCH_MS, which the browser check shortens).
+const REPO_FETCH_MS = Number("{{repoFetchMs}}") || 30_000;
 const repoBusy = new Set();
 const repoFetchError = (err, what) =>
   err.name === "TimeoutError" ? `${what} didn't finish in ${REPO_FETCH_MS / 1000} s (GitHub may be unreachable); try again.` : err.message;

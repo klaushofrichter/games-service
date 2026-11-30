@@ -126,7 +126,7 @@ export interface LogFilter {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A `from` or `to` value: an ISO date or date-time. null when absent; throws on anything else. */
-export function parseBound(v: unknown, end: boolean): number | null {
+function parseBound(v: unknown, end: boolean): number | null {
   if (v === undefined || v === null || v === "") return null;
   if (typeof v !== "string" || Number.isNaN(Date.parse(v))) throw Object.assign(new Error(`${end ? "to" : "from"} must be a date like 2026-10-15`), { status: 400 });
   const t = Date.parse(DAY.test(v) ? `${v}T00:00:00Z` : v);

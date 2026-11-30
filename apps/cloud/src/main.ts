@@ -118,6 +118,8 @@ const cloud = await startCloud({
   gameRepoToken: env.GAME_REPO_TOKEN || undefined,
   // GitHub's REST API; only the browser checks change it (scripts/e2e/extra.py serves a fake GitHub).
   githubApiUrl: env.GAME_REPO_API_URL || undefined,
+  // How long a repository's download may take, in ms (default 60 s; the console gives up after half): the checks shorten it.
+  gameRepoFetchMs: env.GAME_REPO_FETCH_MS ? Number(env.GAME_REPO_FETCH_MS) : undefined,
   dataDir: env.DATA_DIR || undefined,
   // Cap on stored game logs, in MB (default 256); the volume's free space limits them too (D-114).
   maxLogBytes: env.LOG_STORAGE_MB ? Number(env.LOG_STORAGE_MB) * 1024 * 1024 : undefined,
