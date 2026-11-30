@@ -30,11 +30,9 @@ const SERVICE_URL = "https://games.skylar.technology";
 const CONSOLE_URL = "https://games-console.skylar.technology";
 const UA = { "User-Agent": "game-table-launcher" };
 /** Repositories anyone can see: games.json links them; private ones are named only. */
-const PUBLIC_LINKS: Record<string, string> = {
-  "games-service": `https://github.com/${OWNER}/games-service`,
-  [`${OWNER}/extra-games`]: `https://github.com/${OWNER}/extra-games`,
-  [`${OWNER}/synth-game`]: `https://github.com/${OWNER}/synth-game`,
-};
+const PUBLIC_LINKS: Record<string, string> = Object.fromEntries(
+  [["games-service", `${OWNER}/games-service`], ...PUBLIC_REPOS.map((r) => [r, r])].map(([label, repo]) => [label, `https://github.com/${repo}`]),
+);
 
 /** Where a downloaded repository's games came from: <reposDir>/<owner>/<name>.json. */
 interface Download {
@@ -483,8 +481,7 @@ export function kioskArgs(url: string, profile: string): string[] {
  * null where there is none to start (no such browser, no active desktop): the board is then opened as usual.
  */
 function openKiosk(url: string, profile: string): ChildProcess | null {
-  if (!isWin && !isMac && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return null;
-  if (!isWin && !isMac && !desktopActive()) return null;
+  if (desktop() !== "active") return null;
   const browser = kioskBrowser();
   if (!browser) {
     note("--kiosk: no Chrome, Chromium or Edge was found here (GAME_TABLE_BROWSER names another); the board opens in the usual browser instead.");
@@ -504,10 +501,11 @@ function openKiosk(url: string, profile: string): ChildProcess | null {
 
 function openBrowser(url: string) {
   const manual = () => note(`Couldn't open a browser here: open ${url} in a browser on this computer, or show the board on another screen.`);
-  if (!isWin && !isMac && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return manual();
+  const d = desktop();
+  if (d === "none") return manual();
   // A locked or inactive desktop (a start from another session, SSH or an agent): opening a browser there took over
   // the running Chrome's profile and the old Chrome went down (mini PC review, 2026-11-02). Only an active one.
-  if (!isWin && !isMac && !desktopActive()) {
+  if (d === "inactive") {
     note(`The desktop isn't active (locked, or this start comes from another session), so no browser is opened.`);
     return manual();
   }
@@ -519,6 +517,16 @@ function openBrowser(url: string) {
   } catch {
     manual();
   }
+}
+
+/**
+ * Whether a browser can be opened here: always on Windows and macOS; on Linux only with a display ("none" without one:
+ * a server, Raspberry Pi OS Lite) and an active desktop ("inactive": locked, or a start from another session).
+ */
+function desktop(): "active" | "inactive" | "none" {
+  if (isWin || isMac) return "active";
+  if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return "none";
+  return desktopActive() ? "active" : "inactive";
 }
 
 /**
@@ -569,7 +577,7 @@ async function readJson<T>(file: string): Promise<T | null> {
  * games.json in the user's folder: every game on the table this start, with its version and where it came from (the
  * package, or a repository's branch, commit and download time). Public repositories are linked, private ones named.
  */
-async function writeGamesList(home: string, gamesDir: string, from: Map<string, string>, reposDir: string) {
+async function writeGamesList(home: string, gamesDir: string, from: Map<string, string>, downloads: Map<string, Download | null>) {
   const pkg = await readJson<PackageManifest>(join(bundled, "MANIFEST.json"));
   const games = [];
   for (const [id, label] of [...from].sort(([a], [b]) => a.localeCompare(b))) {
@@ -578,7 +586,7 @@ async function writeGamesList(home: string, gamesDir: string, from: Map<string, 
     if (label === "games-service") {
       source = { repository: PUBLIC_LINKS["games-service"], package: pkg?.package.version ?? "dev", commit: pkg?.gamesService.commit ?? "" };
     } else {
-      const d = await readJson<Download>(repoDir(reposDir, label).info);
+      const d = downloads.get(label);
       source = { repository: PUBLIC_LINKS[label] ?? label, branch: d?.branch ?? "", commit: d?.commit ?? "", downloaded: d?.downloaded ?? "" };
     }
     games.push({ id, name: m?.name ?? id, version: m?.version ?? "", ...(m?.test ? { test: true } : {}), ...source });
@@ -615,40 +623,12 @@ async function showVersion(home: string) {
   say(`Details: ${join(home, "games.json")}`);
 }
 
-async function main() {
-  // Output cut short (--version | head -1) ends quietly instead of with an EPIPE stack trace.
-  for (const s of [process.stdout, process.stderr]) s.on("error", (e: NodeJS.ErrnoException) => (e.code === "EPIPE" ? process.exit(0) : undefined));
-  const o = parseArgs(process.argv.slice(2));
-  const major = Number(process.versions.node.split(".")[0]);
-  if (major < 26) fail(`Node.js 26 is needed (this is ${process.versions.node}).`);
-  const home = resolve(o.home || defaultHome());
-  if (o.showVersion) {
-    await showVersion(home);
-    return;
-  }
-  const tools = join(home, "tools");
-  const reposDir = join(home, "repos");
-  const dataDir = join(home, "data");
-  for (const d of [home, tools, reposDir, dataDir]) await mkdir(d, { recursive: true });
-  // Before any download: a taken port would only stop the start after all of it (feedback, 2026-11-01).
-  if (!(await portFree(o.port))) {
-    fail((await portHolder(o.port)) === "table"
-      ? `Port ${o.port} is in use by another Game Table that is still running. Close it (its window, or Ctrl+C), or start with --port ${o.port + 1}.`
-      : `Port ${o.port} is in use by another program (not a Game Table). Start with another port, like --port ${o.port + 1}, and give it at every start.`);
-  }
-
-  // The runtime, copied into the user's folder once per package version: the package may be read-only
-  // (an app bundle), and the built-in games reach the SDK by a relative path, so all games sit inside this copy.
-  const version = (await readFile(join(bundled, "VERSION"), "utf8").catch(() => "dev")).trim();
-  const runtime = join(home, "runtime");
-  const stamp = join(runtime, ".package-version");
-  if (!existsSync(stamp) || (await readFile(stamp, "utf8")).trim() !== version) {
-    say(`Setting up Game Table ${version} in ${runtime} ...`);
-    await rm(runtime, { recursive: true, force: true });
-    await cp(bundled, runtime, { recursive: true });
-    await writeFile(stamp, version + "\n");
-  }
-
+/**
+ * The repositories of this start, downloaded (D-284): the public ones and the private ones asked for (or, with
+ * --repos all, every game repository the sign-in can read). `have`: those whose games are here, `missing`: those named
+ * that could not be downloaded.
+ */
+async function fetchRepos(o: Options, home: string, tools: string, reposDir: string): Promise<{ have: string[]; missing: string[] }> {
   const all = wantsAll(o);
   let priv = all ? [] : await choosePrivate(o, join(home, "private-repos.txt"));
   let token: string | null = null;
@@ -694,7 +674,11 @@ async function main() {
       }
     }
   }
+  return { have, missing };
+}
 
+/** All games in one folder inside the runtime, with where each came from (.sources.json, games.json). */
+async function buildGamesFolder(home: string, runtime: string, reposDir: string, have: string[]) {
   // All games in one folder inside the runtime: games-service's own first, then each repository's.
   const gamesDir = join(runtime, "table-games");
   await rm(gamesDir, { recursive: true, force: true });
@@ -715,18 +699,22 @@ async function main() {
     say(`Games from ${label}: ${ids.join(", ") || "(none)"}`);
   }
   // Which repository each game came from, for the lobby (D-287): the table host reads it beside the games.
-  // With the branch and commit it was downloaded at, for a local table's notice (D-289).
-  const sourcesJson: Record<string, { repo: string; private: boolean; branch?: string; commit?: string }> = {};
+  // With the branch and commit it was downloaded at, for a local table's notice (D-289), and in games.json.
   const downloads = new Map<string, Download | null>();
+  for (const r of have) downloads.set(r, await readJson<Download>(repoDir(reposDir, r).info));
+  const sourcesJson: Record<string, { repo: string; private: boolean; branch?: string; commit?: string }> = {};
   for (const [id, label] of from) {
     if (label === "games-service") continue;
-    if (!downloads.has(label)) downloads.set(label, await readJson<Download>(repoDir(reposDir, label).info));
     const d = downloads.get(label);
     sourcesJson[id] = { repo: label, private: !PUBLIC_REPOS.includes(label), ...(d?.branch ? { branch: d.branch } : {}), ...(d?.commit ? { commit: d.commit.slice(0, 7) } : {}) };
   }
   await writeFile(join(gamesDir, ".sources.json"), JSON.stringify(sourcesJson, null, 2) + "\n");
-  const gamesList = await writeGamesList(home, gamesDir, from, reposDir);
+  const gamesList = await writeGamesList(home, gamesDir, from, downloads);
+  return { gamesDir, gamesList };
+}
 
+/** The table host's environment for this start. */
+async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: string): Promise<NodeJS.ProcessEnv> {
   const keyFile = join(dataDir, "table-key");
   if (!existsSync(keyFile)) await writeFile(keyFile, randomBytes(16).toString("hex") + "\n", { mode: 0o600 });
   const ip = await routeAddress();
@@ -753,6 +741,76 @@ async function main() {
   if (process.env.PUBLIC_URL) env.PUBLIC_URL = process.env.PUBLIC_URL;
   else if (ip) env.PUBLIC_URL = `http://${ip}:${o.port}`;
   else delete env.PUBLIC_URL;
+  return env;
+}
+
+/** --smoke-test: what is wrong with the table that started (nothing: an empty list). */
+async function smokeTest(o: Options, up: boolean, output: () => string, gamesList: Awaited<ReturnType<typeof writeGamesList>>, missing: string[]): Promise<string[]> {
+  const problems: string[] = [];
+  if (!up) return ["the table did not answer on /health"];
+  try {
+    const b = await fetch(`http://127.0.0.1:${o.port}/board/`);
+    if (!b.ok) problems.push(`/board/ answered ${b.status}`);
+  } catch (e) {
+    problems.push(`/board/ failed: ${(e as Error).message}`);
+  }
+  let line: string | undefined;
+  for (let i = 0; i < 20 && !line; i++) {
+    line = output().split("\n").find((l) => /table-host\] games:/.test(l));
+    if (!line) await new Promise((ok) => setTimeout(ok, 500));
+  }
+  if (!line) problems.push("the host printed no games line");
+  else {
+    const listed = line.replace(/^.*?games:\s*/, "").replace(/\s+\(.*$/, "").split(/,\s*/);
+    for (const g of o.expectGames) if (!listed.includes(g)) problems.push(`game ${g} is not on the table`);
+  }
+  for (const g of o.expectGames) {
+    const entry = gamesList.games.find((x) => x.id === g);
+    if (!entry || !entry.version || !("commit" in entry) || !entry.commit) problems.push(`games.json has no version and commit for ${g}`);
+  }
+  if (!existsSync(join(bundled, "MANIFEST.json"))) problems.push("the package has no MANIFEST.json");
+  // A named repository that is not on the table fails the check, so an agent can't report success without it.
+  for (const r of missing) problems.push(`${r} could not be downloaded, so its games are not on the table`);
+  return problems;
+}
+
+async function main() {
+  // Output cut short (--version | head -1) ends quietly instead of with an EPIPE stack trace.
+  for (const s of [process.stdout, process.stderr]) s.on("error", (e: NodeJS.ErrnoException) => (e.code === "EPIPE" ? process.exit(0) : undefined));
+  const o = parseArgs(process.argv.slice(2));
+  const major = Number(process.versions.node.split(".")[0]);
+  if (major < 26) fail(`Node.js 26 is needed (this is ${process.versions.node}).`);
+  const home = resolve(o.home || defaultHome());
+  if (o.showVersion) {
+    await showVersion(home);
+    return;
+  }
+  const tools = join(home, "tools");
+  const reposDir = join(home, "repos");
+  const dataDir = join(home, "data");
+  for (const d of [home, tools, reposDir, dataDir]) await mkdir(d, { recursive: true });
+  // Before any download: a taken port would only stop the start after all of it (feedback, 2026-11-01).
+  if (!(await portFree(o.port))) {
+    fail((await portHolder(o.port)) === "table"
+      ? `Port ${o.port} is in use by another Game Table that is still running. Close it (its window, or Ctrl+C), or start with --port ${o.port + 1}.`
+      : `Port ${o.port} is in use by another program (not a Game Table). Start with another port, like --port ${o.port + 1}, and give it at every start.`);
+  }
+
+  // The runtime, copied into the user's folder once per package version: the package may be read-only
+  // (an app bundle), and the built-in games reach the SDK by a relative path, so all games sit inside this copy.
+  const version = (await readFile(join(bundled, "VERSION"), "utf8").catch(() => "dev")).trim();
+  const runtime = join(home, "runtime");
+  const stamp = join(runtime, ".package-version");
+  if (!existsSync(stamp) || (await readFile(stamp, "utf8")).trim() !== version) {
+    say(`Setting up Game Table ${version} in ${runtime} ...`);
+    await rm(runtime, { recursive: true, force: true });
+    await cp(bundled, runtime, { recursive: true });
+    await writeFile(stamp, version + "\n");
+  }
+
+  const { have, missing } = await fetchRepos(o, home, tools, reposDir);
+  const { gamesDir, gamesList } = await buildGamesFolder(home, runtime, reposDir, have);
+  const env = await buildEnv(o, version, dataDir, gamesDir);
 
   say("");
   say(`Game Table ${version} on this computer`);
@@ -796,33 +854,7 @@ async function main() {
   }
 
   if (o.smokeTest) {
-    const problems: string[] = [];
-    if (!up) problems.push("the table did not answer on /health");
-    else {
-      try {
-        const b = await fetch(`http://127.0.0.1:${o.port}/board/`);
-        if (!b.ok) problems.push(`/board/ answered ${b.status}`);
-      } catch (e) {
-        problems.push(`/board/ failed: ${(e as Error).message}`);
-      }
-      let line: string | undefined;
-      for (let i = 0; i < 20 && !line; i++) {
-        line = output.split("\n").find((l) => /table-host\] games:/.test(l));
-        if (!line) await new Promise((ok) => setTimeout(ok, 500));
-      }
-      if (!line) problems.push("the host printed no games line");
-      else {
-        const listed = line.replace(/^.*?games:\s*/, "").replace(/\s+\(.*$/, "").split(/,\s*/);
-        for (const g of o.expectGames) if (!listed.includes(g)) problems.push(`game ${g} is not on the table`);
-      }
-      for (const g of o.expectGames) {
-        const entry = gamesList.games.find((x) => x.id === g);
-        if (!entry || !entry.version || !("commit" in entry) || !entry.commit) problems.push(`games.json has no version and commit for ${g}`);
-      }
-      if (!existsSync(join(bundled, "MANIFEST.json"))) problems.push("the package has no MANIFEST.json");
-      // A named repository that is not on the table fails the check, so an agent can't report success without it.
-      for (const r of missing) problems.push(`${r} could not be downloaded, so its games are not on the table`);
-    }
+    const problems = await smokeTest(o, up, () => output, gamesList, missing);
     child.kill();
     say("--- table host output ---");
     say(output.trimEnd());
