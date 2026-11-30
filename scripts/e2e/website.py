@@ -382,6 +382,30 @@ try:
             page.goto(BASE + path)
             assert "Open the invite link" not in page.content(), f"{path}: the remote service worker answered"
             page.wait_for_selector(".gcard" if path == "/games" else "#scorecard", timeout=5000)
+        # Every link of the landing page to a page of this website (the top bar, the text, the games, the foot) opens
+        # as a page when followed, in that same browser: it answers, it is the website's page (its top bar and its
+        # <main>), and a place it names ("/#games") is on it. Fetching them, as LINKS does, can't see what a service
+        # worker does to a page opened in the window.
+        page.goto(BASE + "/")
+        hrefs = page.eval_on_selector_all("a[href]", """(as) => [...new Set(as.map((a) => new URL(a.getAttribute('href'), location.href))
+          .filter((u) => u.origin === location.origin && !(u.pathname === '/' && u.hash)).map((u) => u.pathname + u.hash))]""")
+        pages = [h for h in hrefs if not h.startswith("/site/") and not h.startswith("/download")]
+        assert any(h == "/games" for h in pages) and sum(h.startswith("/games/") for h in pages) == 13, pages
+        for href in pages:
+            page.goto("about:blank")  # (a link to a place on the page open already would not load it again)
+            r = page.goto(BASE + href)
+            assert r is not None and r.ok, f"the landing page's link {href} answers {r and r.status}"
+            if "html" not in (r.headers.get("content-type") or ""):
+                continue
+            assert "Open the invite link" not in page.content(), f"{href}: the remote service worker answered"
+            if href.startswith("/admin"):
+                continue
+            assert page.locator("h1, h2").count() >= 1, f"{href} is not a page of the website"
+            if not href.startswith("/terms"):
+                assert page.locator("nav.main").count() == 1 and page.locator("main").count() == 1, f"{href} has no top bar"
+            place = href.split("#", 1)[1] if "#" in href else ""
+            if place:
+                assert page.locator(f"[id='{place}']").count() == 1, f"{href}: no place {place}"
         page.close()
         page = b.new_page()
         page.goto(BASE + "/?signed-out=1")

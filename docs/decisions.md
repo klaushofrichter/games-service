@@ -3406,4 +3406,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     (its lede now says six games come from extra-games).
   *Implementation (Claude):* `apps/cloud/public/remote-sw.js`, `apps/cloud/src/server.ts` (`SITE_NAV`, `siteNav`),
   `site-pages/home.html`. Checks: `tests/website.test.ts` (the nav, the button, the eyebrow), `scripts/e2e/website.py`
-  (with the remote worker installed, `/games` and `/games/skat` open as pages; it failed before the fix).
+  (with the remote worker installed, `/games` and `/games/skat` open as pages; it failed before the fix). Klaus: "add a
+  test that checks the links in the landing page": in that same browser the check follows every link of the landing
+  page to a page of the website (top bar, text, game cards and pages, foot), as a click would: each answers, is a page
+  of the website, and has the place a link names; the links were only fetched before, which a service worker answers
+  differently.
