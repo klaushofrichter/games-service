@@ -339,7 +339,27 @@ def coinflip(browser, board):
     # Waited for, not slept for: on a slow runner the last pick, its flip and its sound can take more than a second
     # or two (D-335).
     sounds = lambda: board.evaluate("() => window.gameTableSounds ?? []")
-    wait(lambda: sounds().count("coin-spin") >= 3 and sounds().count("coin-land") >= 2, 15, "the third flip's spin and the landings")
+
+    def explain(what):
+        # Name the cause when it fails (D-354): the table's phase and the game's round, what the board shows, the
+        # sounds it played, its audio state, and a picture.
+        st = api("GET", "/state")
+        shown = board.evaluate("""() => ({ text: document.querySelector('#game-layer')?.innerText.replace(/\\s+/g, ' ').slice(0, 300),
+          dropped: window.gameTableSoundsDropped ?? [] })""")
+        shot(board, "coinflip-stuck")
+        raise AssertionError(f"{what}; phase {st['phase']}; players {[(p['name'], p.get('ready'), p.get('connected')) for p in st['players']]}; "
+                             f"board shows {shown}; sounds {sounds()}; browser errors {errors[-5:]}")
+
+    # First the game: the third pick ends it (the AI waits for the board to show the second flip first, D-141).
+    try:
+        wait(lambda: api("GET", "/state")["phase"] == "finished", 15, "the game to end after the third pick")
+    except AssertionError:
+        explain("the game did not end after the third pick")
+    # Then the board: the third flip's spin comes with the step that ended the game.
+    try:
+        wait(lambda: sounds().count("coin-spin") >= 3 and sounds().count("coin-land") >= 2, 15, "the third flip's spin and the landings")
+    except AssertionError:
+        explain("the game ended, but the board did not play the third flip's spin (or the landings)")
     played = sounds()
     assert played.count("coin-spin") == 3 and played.count("coin-land") >= 2, played
     # D-091: the last screen stays until someone moves on; D-216: the one way on is Awards and Results, whose Done

@@ -3602,3 +3602,13 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/e2e/website.py` (both links' rows; Next from the last picture and Previous from the first wrap in one step,
   never showing the pictures between, with the dot and the counter right; keys and dots; no sideways scroll at 375 px;
   pictures of the section for Skat and GE150 Pro; `WEBSITE_PORT` picks the port).
+
+- **D-354 · 2026-11-30 · Claude** — **The coin-flip check says why the third flip's sound is missing.** The local
+  Docker runbook's `play.py coinflip` failed once more at "the third flip's spin and the landings" after its 15 s
+  wait (D-335), on a release whose code had passed the same step before; ten runs here with the Docker settings
+  (production, AI delay 800 ms) and under CPU load passed. The wait could not tell a game that never ended from a
+  board that did not play the sound. It is now two waits, each naming its failure with the table's phase, the board's
+  game text, the sounds played and the browser errors, plus a picture; and the board kit records a sound it drops,
+  and why (no audio, or the audio context not running within a second), in `window.gameTableSoundsDropped`.
+  *Implementation (Claude):* `scripts/e2e/play.py` (`coinflip`), `apps/table-host/public/shared/board-kit.js`
+  (`playSound`).
