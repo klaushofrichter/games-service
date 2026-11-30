@@ -1,0 +1,25 @@
+{
+ "id": "coin-flip",
+ "name": "Coin Flip",
+ "version": "2026.10.23.1",
+ "repo": "klaushofrichter/games-service",
+ "path": "games/coin-flip",
+ "licence": "MIT",
+ "players": {
+  "min": 1,
+  "max": 8
+ },
+ "ai": {
+  "supported": true,
+  "options": []
+ },
+ "settings": [
+  "Rounds",
+  "Seconds to guess (0 = no limit)"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Coin Flip",
+  "html": "<p>Guess heads or tails correctly more often than anyone else. For 1 to 8 players.</p>\n<h3>In short</h3>\n<ul><li>Tap <strong>Heads</strong> or <strong>Tails</strong> on your phone before the time runs out.</li><li>Every right guess scores one point.</li><li>Most points after the last round wins.</li></ul>\n<h3>What you see</h3>\n<ul><li><strong>The board</strong> shows the round, the coin, a countdown, and who has picked already (but not what). While the coin is in the air it shows everyone&#39;s pick, and ✓ or ✗ once it lands.</li><li><strong>Your phone</strong> has two big buttons, <strong>Heads</strong> and <strong>Tails</strong>, your score, the countdown and how your last pick went.</li></ul>\n<p><img src=\"/site/rules/coin-flip/assets/round.svg\" alt=\"Pick, flip, score\" loading=\"lazy\"></p>\n<h3>How a round works</h3>\n<ol><li>Tap <strong>Heads</strong> or <strong>Tails</strong>. You cannot change your pick.</li><li>The coin flips when everyone has picked, or when time runs out.</li><li>Everyone who guessed right gets 1 point. If you did not pick in time, you get nothing this round.</li><li>The next round starts right away.</li></ol>\n<p>The coin is fair: heads and tails are equally likely every time.</p>\n<h3>Settings</h3>\n<div class=\"md-table\"><table><thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead><tbody><tr><td>Rounds</td><td>3</td><td>Number of flips (1–20)</td></tr><tr><td>Seconds to guess (0 = no limit)</td><td>15</td><td>Time to pick each round, in steps of 5</td></tr></tbody></table></div>\n<p>With no limit, the coin waits until everyone has picked.</p>\n<p>AI players pick heads or tails at random.</p>\n<h3>Players joining and leaving</h3>\n<ul><li>New players can sit down during the game. They start with 0 points.</li><li>If your phone goes away or you leave, your seat waits for you: when there is a time limit, the coin flips without your pick. The board can exchange you for another person or an AI player.</li></ul>\n<h3>End of the game</h3>\n<p>After the last round, the player with the most correct guesses wins. Players with the same top score share the win. If nobody guessed right, there is no winner.</p>\n<p>The result screen shows for each player: correct guesses, how often they picked heads and tails, and their heads percentage.</p>"
+ }
+}

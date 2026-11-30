@@ -1,0 +1,36 @@
+{
+ "id": "mexican-train",
+ "name": "Mexican Train",
+ "version": "2026.11.28.1",
+ "repo": "klaushofrichter/extra-games",
+ "path": "games/mexican-train",
+ "licence": "MIT",
+ "players": {
+  "min": 2,
+  "max": 8
+ },
+ "ai": {
+  "supported": true,
+  "options": [
+   {
+    "label": "Play style",
+    "values": [
+     "Planner",
+     "Steady"
+    ]
+   }
+  ]
+ },
+ "settings": [
+  "Rounds",
+  "First turn of a round: play a run of tiles on your own train",
+  "Double blank counts 50 points",
+  "Seconds per turn (0 = no limit)",
+  "Seconds to show the scores after a round"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Mexican Train",
+  "html": "<p>Get rid of your tiles: after the last round, the player with the fewest points wins.</p>\n<h3>In short</h3>\n<ul><li>Each round starts from a double in the middle, the <strong>engine</strong>: double twelve, then one lower each round.</li><li>Build <strong>your own train</strong> toward your seat; each tile must match the number at its open end.</li><li>The <strong>Mexican train</strong>, and any train with a <strong>marker</strong>, are open to everyone.</li><li>Can&#39;t play? <strong>Draw</strong>. Still nothing? You pass, and a marker goes on your train.</li><li>Play your last tile to end the round; everyone scores the pips left in their hand.</li></ul>\n<h3>Your phone</h3>\n<p>Your tiles are on your phone only; nobody else sees them. On your turn the tiles that fit <strong>glow</strong>. Tap one, then tap a highlighted train to play it there. If a tile fits only one train, tapping it a second time plays it there. The big number on each train is the number its next tile must match.</p>\n<h3>A turn</h3>\n<p>Everyone gets 15 tiles (12 with five or six players, 10 with seven or eight); the rest is the boneyard to draw from. Each round, the next player starts. The lowest total wins; a tie shares the win.</p>\n<p><img src=\"/site/rules/mexican-train/assets/how-to-play.svg\" alt=\"The engine in the middle, your train, the Mexican train and a train with a marker\" loading=\"lazy\"></p>\n<p>On your turn you play <strong>one tile</strong> on:</p>\n<ul><li>your own train,</li><li>the Mexican train, or</li><li>any train with a marker.</li></ul>\n<p>Playing on your own train takes your marker off it.</p>\n<p>If no tile fits, tap <strong>Draw a tile</strong>. A tile that fits after drawing must be played; if it doesn&#39;t fit either, you pass and a marker goes on your train, so anyone may play on it until you play there again.</p>\n<h3>Doubles</h3>\n<p>A double is laid across its train, and you <strong>play again</strong> right away. Before anyone plays anywhere else, the double must be <strong>covered</strong>: the next tile goes on it. If you can&#39;t cover it, draw; if that doesn&#39;t help, you pass with a marker on your train, and the next player must try to cover it.</p>\n<h3>First turn of a round</h3>\n<p>With the setting <strong>First turn of a round: play a run of tiles on your own train</strong> (on unless the table changes it), your first turn of every round may be a whole run: as long as you keep playing on your own train, it stays your turn. Once the run has started, only your own train is open to you. Tap <strong>Done</strong> to end it; it also ends when no tile fits your train.</p>\n<h3>End of a round</h3>\n<p>A round ends when someone plays their last tile, or when nothing is left to draw and nobody can play. Everyone counts the pips left in their hand; that is their score for the round. With <strong>Double blank counts 50 points</strong>, a double blank left in a hand counts 50.</p>\n<p>The next round starts from the next lower double. <strong>Rounds</strong> sets how many there are: 13 goes all the way from double twelve down to double blank.</p>\n<h3>Time</h3>\n<p><strong>Seconds per turn (0 = no limit)</strong> gives each turn a limit. When your time runs out, the table plays a tile that fits for you, or draws one. <strong>Seconds to show the scores after a round</strong> sets how long the scores stay on the board before the next round is dealt; the board&#39;s <strong>Next round</strong> button deals it at once.</p>\n<h3>AI players and changing players</h3>\n<p>AI players come in two styles: <em>planner</em> and <em>steady</em>. A game keeps its players. If someone has to go, the board can exchange them for another person or an AI player (tap their name in the board&#39;s settings, or <strong>Exchange</strong> at their seat when their phone is away): the newcomer plays on with the same tiles and score.</p>\n<h3>The table</h3>\n<p>The <strong>board settings</strong> (the gear) choose the background (or a new one each round), the music, how the tiles look and whether the train ends show big numbers. They change only the look, never the game.</p>"
+ }
+}

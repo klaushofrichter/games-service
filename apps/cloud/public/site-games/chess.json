@@ -1,0 +1,41 @@
+{
+ "id": "chess",
+ "name": "Chess",
+ "version": "2026.11.23.1",
+ "repo": "klaushofrichter/extra-games",
+ "path": "games/chess",
+ "licence": "MIT",
+ "players": {
+  "min": 2,
+  "max": 2
+ },
+ "ai": {
+  "supported": true,
+  "options": [
+   {
+    "label": "Engine (online ones fall back to the own engine)",
+    "values": [
+     "Own engine",
+     "Stockfish (stockfish.online)",
+     "Lichess cloud"
+    ]
+   },
+   {
+    "label": "Strength (Elo, approximate)",
+    "min": 400,
+    "max": 2200,
+    "step": 100
+   }
+  ]
+ },
+ "settings": [
+  "Time control (minutes + seconds per move)",
+  "White plays from",
+  "Show the AI's evaluation of its moves"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Chess",
+  "html": "<p>Checkmate the other king: attack it so that it cannot escape.</p>\n<h3>In short</h3>\n<ul><li>White moves first, then you take turns. Make your move <strong>on the board</strong>: tap or drag one of your pieces to its square.</li><li>Your phone shows both clocks and every move, and lets you offer a draw or resign.</li><li>With a clock, your time runs only while it is your turn; run out and you lose.</li><li>Checkmate wins. Stalemate, a position seen three times, or too little material to mate is a draw.</li></ul>\n<p><img src=\"/site/rules/chess/assets/how-to-move.svg\" alt=\"Tap a piece, then its square\" loading=\"lazy\"></p>\n<h3>The pieces</h3>\n<div class=\"md-table\"><table><thead><tr><th>Piece</th><th>Moves</th></tr></thead><tbody><tr><td>King</td><td>One square any way</td></tr><tr><td>Queen</td><td>Any distance, straight or diagonal</td></tr><tr><td>Rook</td><td>Any distance, straight</td></tr><tr><td>Bishop</td><td>Any distance, diagonal</td></tr><tr><td>Knight</td><td>An L: two one way, one to the side; jumps</td></tr><tr><td>Pawn</td><td>One forward (two from its start); takes one diagonally forward</td></tr></tbody></table></div>\n<p>A piece takes an opponent&#39;s piece by moving onto its square. Only the knight jumps over others.</p>\n<h3>Special moves</h3>\n<ul><li><strong>Castling:</strong> the king moves two squares toward a rook and the rook jumps over it. Neither may have moved, the squares between must be empty, and the king may not be in check, pass through check or land in check. Tap the king, then the square two to its side.</li><li><strong>En passant:</strong> a pawn that moves two squares past an opponent&#39;s pawn beside it can be taken as if it had moved one, but only right away.</li><li><strong>Promotion:</strong> a pawn reaching the far rank becomes a queen, rook, bishop or knight; the board asks which.</li></ul>\n<h3>Check and the end</h3>\n<p>A king under attack is in <strong>check</strong>: you must get it out of check. No way out is <strong>checkmate</strong>, and the game is lost. The game is also over when:</p>\n<ul><li>a player <strong>resigns</strong> (on the phone: Resign, then confirm),</li><li>both agree to a <strong>draw</strong> (once both sides have moved, offer it on your phone and confirm; the other player taps <strong>Accept draw</strong> or <strong>Decline</strong>, and making a move declines it too),</li><li>the side to move has no legal move but is not in check (<strong>stalemate</strong>: a draw),</li><li>the same position comes up for the third time, or fifty moves go by without a capture or pawn move (a draw),</li><li>neither side has enough pieces to mate (a draw),</li><li>a clock runs out: that player loses, unless the other could not checkmate by any series of legal moves (then a draw): that is when it has only its king, a lone knight or bishop against a bare king, or only bishops on one square colour against a king with nothing but bishops on that colour. Anything more wins, even a bishop against a rook.</li></ul>\n<h3>Clocks</h3>\n<p><strong>Time control (minutes + seconds per move)</strong> sets the clocks: &quot;10+5&quot; gives each player ten minutes, and five seconds come back after each of your moves. &quot;no clock&quot; (the default) plays without. The settings offer bullet (1+0), blitz (3+2, 5+3), rapid (10+0, 10+5) and classical (15+10, 30+0). A pause on the table stops both clocks.</p>\n<h3>Seats and colours</h3>\n<p>With one player at the table and the other remote or an AI, the player at the table sits south, facing the board the right way; a remote player&#39;s board turns to them by itself. <strong>White plays from</strong> decides who gets white: the south seat (the default), the north seat, or chance. The board is turned so that White&#39;s first rank is in front of White. All pieces stand the same way, toward the edge the board faces; the board&#39;s turn-around button turns them for the other side of the table.</p>\n<h3>AI players and changing players</h3>\n<p>An AI player&#39;s strength is set as an approximate Elo rating (400 for a beginner, 2200 for a strong club player) in its settings on the board. Its <strong>Engine</strong> is the game&#39;s own (the default), Stockfish at stockfish.online, or the Lichess cloud: the online ones need the table on the internet, and when they don&#39;t answer within a few seconds, or know nothing about the position (Lichess knows mostly openings, and plays endgames of 7 pieces or fewer perfectly from its tablebase), the game&#39;s own engine moves at the Elo chosen. Stockfish searches as deep as the Elo asks (6 to 15; even at 6 it is a strong player) but no deeper than the clock allows: in a fast game it searches less deep, so it answers in time.</p>\n<p>In the move lists, on the board and on the phones, each AI move carries a small tag for the engine that made it: <strong>SF</strong> Stockfish, <strong>LC</strong> Lichess cloud, <strong>TB</strong> Lichess tablebase, <strong>own</strong> the game&#39;s own engine.</p>\n<p>An AI player&#39;s panel beside the board says which engine made its last move, with the depth of its search: <strong>Stockfish</strong>, <strong>Lichess cloud</strong>, <strong>Lichess tablebase</strong>, or <strong>Own engine</strong> (also when it stood in for a service). With <strong>Show the AI&#39;s evaluation of its moves</strong> on (off by default), it also shows how the AI rates the position after its move, from White&#39;s side: +1.00 is about a pawn better for White, −0.50 half a pawn better for Black, #3 White mates in three moves, #−3 Black does.</p>\n<p>A game keeps its two players. If someone has to go, the board can exchange them for another person or an AI player (tap their name in the board&#39;s settings, or <strong>Exchange</strong> at their seat when their phone is away): the newcomer plays on with the same colour, position and clock. While a phone is away, that player&#39;s clock keeps running.</p>\n<blockquote>Tip: tap a picked-up piece again to put it back, or tap another of your pieces instead. A piece dragged to a square it can&#39;t go to slides back, with a low &quot;not a good move&quot; sound. The board moves only the pieces of the player to move, and only when that player sits at this board: a remote player moves on their own board, an AI player by itself.</blockquote>"
+ }
+}

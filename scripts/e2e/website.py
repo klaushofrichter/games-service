@@ -1,7 +1,8 @@
 """Browser check of the public website (D-176): the page at "/" of a cloud service, at a desktop and a phone width.
 No console errors and no horizontal scrolling; every image loads; the admin link sits in the top right corner; the
 game cards open the close-up and the filters narrow them; the lobby demo steps through its scenes; the signed-out note
-shows after logout's redirect. Screenshots of the hero and each section.
+shows after logout's redirect. The game directory and every game's page (D-344): 3 to 12 screenshots in a carousel that
+keys, buttons and swipes move, the Amazon link's tag and rel. Screenshots of the hero and each section.
 Starts its own cloud service (port 8189).
   python3 scripts/e2e/website.py out/
 """
@@ -127,14 +128,17 @@ try:
                 const half = band.offsetHeight * new DOMMatrix(getComputedStyle(band.parentElement).transform).a / 2;
                 const gap = (sel) => { const a = document.querySelector(sel).getBoundingClientRect();
                     return Math.min(...[[a.left, a.top], [a.right, a.top], [a.left, a.bottom], [a.right, a.bottom]].map(([x, y]) => ((y - cy) - (x - cx)) / Math.SQRT2 - half)); };
-                return { admin: gap('#admin-link'), github: gap('.top .gh') };
+                return { github: gap('.top .gh') };
             }""")
-            assert clear["admin"] > 4 and (clear["github"] > 4 or not page.locator(".top .gh").is_visible()), f"the sash covers the top bar at {width}px: {clear}"
+            assert clear["github"] > 4 or not page.locator(".top .gh").is_visible(), f"the sash covers the top bar at {width}px: {clear}"
+            # The top bar (D-344): six links, Games to the directory; on a phone a row of its own that scrolls sideways.
+            assert page.locator("nav.main a").all_inner_texts() == ["How it plays", "Games", "Build a game", "Download", "The table", "FAQ"]
+            assert page.locator("nav.main a >> text=Games").is_visible() and page.get_attribute("nav.main a >> text=Games", "href") == "/games"
             if width >= 1000:
                 page.evaluate("window.scrollTo(0, 0)")
                 page.wait_for_timeout(400)
-                box = page.locator("#admin-link").bounding_box()
-                assert box and box["x"] > width * 0.8 and box["y"] < 60, f"the admin link is not in the top right corner: {box}"
+                # The admin sign-in is in the foot (D-344), not in the top bar.
+                assert page.locator("footer #admin-link").count() == 1 and page.locator("header #admin-link").count() == 0
                 assert page.get_attribute("#admin-link", "href") == "/admin"
                 page.screenshot(path=os.path.join(OUT, "website-hero.png"))
                 # The games: filters and the close-up.
@@ -155,6 +159,7 @@ try:
                 page.click(".game:not(.hide) >> nth=2")
                 page.wait_for_selector("#lightbox.open")
                 assert page.get_attribute("#lb-link", "href").endswith("/ge150pro-game/tree/main/games/ge150-pro"), page.get_attribute("#lb-link", "href")
+                assert page.get_attribute("#lb-page", "href") == "/games/ge150-pro", "the close-up leads to the game's page (D-344)"
                 page.keyboard.press("Escape")
                 # FreeCell (D-308), the built-in game for one: its close-up has no phone (the phone shows nothing of it).
                 page.click(".game:not(.hide) >> nth=0")
@@ -196,7 +201,7 @@ try:
                 page.wait_for_selector("#build h2")
                 page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
                 assert page.title().startswith("Build a game") and page.locator("#hero, #games-grid, #demo").count() == 0
-                assert page.get_attribute("nav.main a.on", "href") == "/build" and page.get_attribute("nav.main a >> text=Games", "href") == "/#games"
+                assert page.get_attribute("nav.main a.on", "href") == "/build" and page.get_attribute("nav.main a >> text=Games", "href") == "/games"
                 # The demo game (D-185): Mexican Train, its board and what it customises.
                 # FreeCell's card designs (D-311): six pictures, one on at a time, the flowers first; the round moves on
                 # by itself every 3 s while they are in view, and stands still while they are not. Coming back to the
@@ -252,8 +257,8 @@ try:
                 page.locator("#debug").scroll_into_view_if_needed()
                 page.wait_for_timeout(600)
                 page.screenshot(path=os.path.join(OUT, "website-debug.png"))
-                # back on the landing page, by the top bar
-                page.click("nav.main a >> text=The lobby")
+                # back on the landing page, by the foot (The lobby left the top bar, D-344)
+                page.click("footer a >> text=The lobby")
                 page.wait_for_url("**/#lobby")
                 page.wait_for_selector("#demo")
                 page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
@@ -300,6 +305,70 @@ try:
                 page.click("#lb-close")
                 page.wait_for_selector("#lightbox.open", state="detached")
                 assert not page.evaluate("document.documentElement.classList.contains('lb-open')"), "the page stays locked"
+            page.close()
+        # The game directory and the games' pages (D-344), at both widths: every picture loads, nothing sticks out
+        # sideways, every link has a place to go, each game has 3 to 12 screenshots, and the carousel moves by keys,
+        # buttons and dots.
+        for width, height in [(1440, 900), (375, 812)]:
+            page = b.new_page(viewport={"width": width, "height": height})
+            watch(page, f"games {width}")
+            page.goto(BASE + "/games")
+            page.wait_for_selector(".gcard")
+            page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
+            assert page.get_attribute("nav.main a.on", "href") == "/games"
+            games = page.eval_on_selector_all(".gcard", "(cs) => cs.map((c) => c.getAttribute('href'))")
+            assert len(games) == 13, games
+            for y in range(0, page.evaluate("document.body.scrollHeight"), 500):
+                page.evaluate(f"window.scrollTo(0, {y})")
+                page.wait_for_timeout(100)
+            page.wait_for_timeout(600)
+            broken = page.evaluate("[...document.images].filter((i) => i.complete && i.naturalWidth === 0 && i.getAttribute('src')).map((i) => i.src)")
+            assert not broken, f"games: images that did not load: {broken}"
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            assert wide <= 0, f"the game directory scrolls sideways by {wide}px at {width}px"
+            check_links(page, f"/games at {width}px")
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f"website-games-{width}.png"))
+            for href in games:
+                page.goto(BASE + href)
+                page.wait_for_selector("#scorecard")
+                page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
+                n = page.locator(".slide").count()
+                assert 3 <= n <= 12, f"{href}: {n} screenshots"
+                assert page.get_attribute("nav.main a.on", "href") == "/games"
+                for y in range(0, page.evaluate("document.body.scrollHeight"), 700):
+                    page.evaluate(f"window.scrollTo(0, {y})")
+                    page.wait_for_timeout(60)
+                wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+                assert wide <= 0, f"{href} scrolls sideways by {wide}px at {width}px"
+                check_links(page, f"{href} at {width}px")
+                # Every slide's picture loads (they are lazy: brought into view one by one with the Next button).
+                page.locator("#carousel").scroll_into_view_if_needed()
+                for k in range(n):
+                    assert page.inner_text("#cr-count") == f"{k + 1} / {n}" or width < 640
+                    page.wait_for_function(f"(() => {{ const i = document.querySelectorAll('.slide img')[{k}]; return i.complete && i.naturalWidth > 0; }})()", timeout=10000)
+                    page.click(".cr-btn[data-step='1']")
+                    page.wait_for_timeout(450)
+                # Around to the first again; the arrow keys and a dot move it too.
+                assert page.locator(".cr-dots button[aria-current=true]").count() == 1
+                assert page.evaluate("[...document.querySelectorAll('.cr-dots button')].findIndex((d) => d.getAttribute('aria-current') === 'true')") == 0
+                page.focus("#track")
+                page.keyboard.press("ArrowRight")
+                page.wait_for_timeout(500)
+                assert page.evaluate("[...document.querySelectorAll('.cr-dots button')].findIndex((d) => d.getAttribute('aria-current') === 'true')") == 1, f"{href}: ArrowRight"
+                page.click(".cr-dots button >> nth=2")
+                page.wait_for_timeout(500)
+                left = page.evaluate("document.querySelector('#track').scrollLeft / document.querySelector('#track').clientWidth")
+                assert abs(left - 2) < 0.05, f"{href}: the third dot shows the third picture ({left})"
+                if href == "/games/ge150-pro":
+                    amazon = page.locator("a[href*='amazon.com']")
+                    assert amazon.count() == 1 and amazon.get_attribute("rel") == "sponsored noopener noreferrer" and "tag=game-table-20" in amazon.get_attribute("href")
+                    assert "sponsored" in amazon.inner_text().lower() and page.locator("text=as an Amazon Associate we earn from qualifying purchases").count() >= 1
+                if href in ("/games/skat", "/games/ge150-pro"):
+                    page.evaluate("window.scrollTo(0, 0)")
+                    page.wait_for_timeout(300)
+                    page.screenshot(path=os.path.join(OUT, f"website-{href.split('/')[-1]}-{width}.png"))
             page.close()
         page = b.new_page()
         page.goto(BASE + "/?signed-out=1")
