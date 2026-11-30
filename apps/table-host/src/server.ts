@@ -90,7 +90,7 @@ const REMOTE_DENIED = /^\/(join|simulation|logs|saves|game-data|invites|remote|q
  * skipping a game's wait (D-136) are moves of the running game, so remote players with board control may tap them too.
  * The table's rules (D-236, D-237) go with the game settings.
  */
-const REMOTE_ACTIONS = /^\/(layout|exchange|rules|game\/(select|start|end|close|play-now|skip-timer|settings)|players\/[\w-]+\/(color|ai-options)|watchers\/[\w-]+(\/play)?)$/;
+const REMOTE_ACTIONS = /^\/(layout|exchange(\/hold)?|rules|game\/(select|start|end|close|play-now|skip-timer|settings)|players\/[\w-]+\/(color|ai-options)|watchers\/[\w-]+(\/play)?)$/;
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -424,13 +424,17 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       const kind = String(body.kind);
       if (kind !== "ai" && kind !== "local" && kind !== "remote" && kind !== "watcher") throw new TableError(400, "kind must be ai, local, remote or watcher");
       if (remote && kind === "local") throw new TableError(403, "a remote board can exchange for a remote player or an AI");
-      table.assertExchange(seat, kind); // before asking the service for an invite that could not be used
+      table.assertExchange(seat, kind, body.aiOptions !== undefined); // before asking the service for an invite that could not be used
       const url = kind === "remote" ? (await newInvite()).url : undefined;
       // The last player at the table goes (D-223): the board asked, and games without one are allowed from now on. The
       // developer setting is the table's own board's to change, not a remote one's; a refused exchange leaves it.
       const lastLocalOk = body.allowNoLocalPlayer === true && !remote;
-      return json(res, 200, { ...table.exchange(seat, kind, url, body.watcher, { lastLocalOk }), state: table.state() });
+      // How the incoming AI player plays (D-352), chosen in the exchange window; checked like /players/{id}/ai-options.
+      return json(res, 200, { ...table.exchange(seat, kind, url, body.watcher, { lastLocalOk, aiOptions: body.aiOptions }), state: table.state() });
     }
+    // The board's exchange window is open (D-352): the running game holds until it closes ({id, open: false}), its
+    // board goes, or its lease runs out (the window renews it while open).
+    if (m === "POST" && path === "/exchange/hold") return (table.holdForExchange(body.id, body.open !== false, remote ? remote.session : "local", body.seat), ok());
     if (m === "DELETE" && path === "/exchange") return (table.cancelExchange(), ok());
     if (m === "DELETE" && (match = path.match(/^\/players\/([\w-]+)$/))) return (table.removePlayer(match[1], "evicted"), ok());
     if (m === "POST" && path === "/game/select") {

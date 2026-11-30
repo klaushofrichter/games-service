@@ -318,14 +318,17 @@ export interface LobbyState {
   /**
    * Why the running game is paused and what the board may offer. "ai": an AI player is past its time for a move
    * (D-112); the board offers "Play now" for it (`ai`), and the game goes on by itself if the AI answers first.
+   * "exchange" (D-352): a board has its exchange window open; the game holds until it is closed (`exchange`: whose seat).
    */
   pause: {
-    reason: "cloud" | "ai" | "player";
+    reason: "cloud" | "ai" | "player" | "exchange";
     since: number;
     canSave: boolean;
     ai?: { playerId: string; name: string; seat: number; since: number };
     /** "player" (D-119): the players the game can't go on without, whose phones are away, and the game's reason. */
     players?: { playerId: string; name: string; seat: number; since: number; text: string; left?: boolean }[];
+    /** "exchange" (D-352): the seat being exchanged and its player's name. */
+    exchange?: { seat: number; name: string | null };
   } | null;
   /**
    * During a game (D-119): players the game can't go on without, with the game's reason. Removing one ends the game;

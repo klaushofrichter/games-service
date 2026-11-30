@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- Board: exchanging a player for an AI player chooses its play style or level (the game's AI options, preset as for a
+  new AI player); `POST /exchange` takes `aiOptions`. While the exchange window is open the game holds (no moves, timers
+  stopped) and goes on when it closes, its board goes, or a minute after the board stops answering (D-352).
 - CI: every job has a time limit (`timeout-minutes`, about 2–3 times its longest run, at least 10 minutes), and so do
   the long steps, so a hung job fails instead of running for six hours (D-341).
 - Console: approving a table twice says it is approved already instead of "not found"; one approval at a time (D-340).

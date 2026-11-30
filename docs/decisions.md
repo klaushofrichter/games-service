@@ -28,6 +28,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-167 | D-168 | Watching is a mode of its own |
 | D-171 | D-172 | Rejoining by name |
 | D-172 | D-222 | A seat handed to an AI player comes back to the person who joins with their name |
+| D-159 | D-352 | The exchange window chooses the incoming AI player's options, and the game holds while it is open |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -3612,3 +3613,46 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   and why (no audio, or the audio context not running within a second), in `window.gameTableSoundsDropped`.
   *Implementation (Claude):* `scripts/e2e/play.py` (`coinflip`), `apps/table-host/public/shared/board-kit.js`
   (`playSound`).
+
+- **D-352 · 2026-11-30 · Klaus** — **The exchange window chooses how an incoming AI player plays, and the game holds
+  while the window is open.** Klaus: "This is probably a lobby item: * when exchanging a player with an AI player, we
+  want to be able to select the level of the incoming AI player if the game supports it. * When there is an exchange,
+  the game should not proceed until the Game setting window that allows for the selection of the exchange player is
+  closed." It amends D-159 (the AI player came with the defaults, after a plain confirmation, and the game went on
+  while the window was open).
+  - **AI options.** In the exchange window (Settings › Players › a name, *Exchange …* on the away card or the
+    player-wait card, the in-game Lobby), *An AI player* in a game with AI options opens a form with the manifest's
+    `ai.options` (play style, level, …) and the game's `ai.notice` (D-224), preset as for a new AI player: the defaults,
+    and for a `random` option a drawn value no other AI player at the table has while any is left (D-226, D-237);
+    *Exchange* confirms it (with D-223's note for the last player at the table). A game without AI options keeps the
+    plain confirmation. For a seat an AI player already has, *How … plays* (its current values on the button) opens the
+    same form preset to its current values, and the window closes once saved. `POST /exchange {seat, kind: "ai",
+    aiOptions}` takes them, checked like `POST /players/{id}/ai-options` (a 400 changes nothing); options left out are
+    drawn or defaulted as before; for an AI seat they change its options (logged as `aiOptions`, from its next move),
+    and without them that is still a 409. Remote boards follow board control as before.
+  - **The hold.** While an exchange window is open during a game, the game holds: a pause with the reason
+    `exchange` (no moves from phones or the board, no AI moves, timers stopped, game time stands still, `pause` and
+    `resume` in the log like any pause; replay is unaffected). The board shows a card at the seat ("… is being
+    exchanged"; the board that has the window open shows it under the window, which says "The game holds while this
+    window is open"), and the phones a banner. Any other pause (the service, a player away, an AI over its time) gives
+    way while it holds and is looked at again when it ends; *Continue* doesn't end it. The window ends the hold when it
+    closes: exchanged, cancelled, closed, or the game ended. An exchange for a person (someone at the table, a remote
+    player, a watcher) that waits for them holds while the window shows the code; its new *Close* closes the window and
+    lets the game go on while the seat still waits for them (today's behaviour of an open exchange, D-159), and *Cancel
+    the exchange* ends it. *Why the board renews it:* a hold must not outlive its window. The board posts
+    `POST /exchange/hold {id, seat}` when the window opens and every 15 s while it is open, and `{id, open: false}`
+    when it closes (also on `pagehide`, a reload). The table lets go when the board that holds goes (the last local
+    board's connection, or a remote session's last board), or 60 s after the last renewal (a board gone without a
+    word); several windows (another board) hold until the last one closes.
+  *Implementation (Claude):* `apps/table-host/src/table.ts` (`exchange` with `aiOptions`, `checkAiOptions` shared with
+  `setAiOptions`, `holdForExchange`, `releaseHold`, `applyHold`, `EXCHANGE_HOLD_MS`), `server.ts` (`/exchange`'s
+  `aiOptions`, `/exchange/hold`, remote boards with control), `runtime.ts` (pause reason `exchange`), protocol `pause`
+  (`reason: "exchange"`, `exchange: {seat, name}`), `moves.ts` and `log-format.md` (the move list's text), `board.js`
+  (`openExchange`, `newAiOptions`, `renderExchangeHold`; the settings form no longer redraws a `random` enum option
+  that has a value), `deck.js` (the banner); the developer guide's exchange row. Checks: `tests/exchange-hold.test.ts`
+  (options set, invalid refused, an AI seat's options; the hold stops timers and AI moves and resumes with the time
+  left; two windows; a board's disconnect and the lease release it; another pause takes over; it ends with the game;
+  the log replays), `scripts/e2e/exchange_ai.py` (Roulette: the window holds the board and phone, the betting time
+  stands still; Ann for an AI player with *erratic*; the AI seat's form shows its style and saves *aggressive*; Close
+  keeps an open exchange; a reload lets go); `exchange.py`, `away.py` and `seat_loss.py` wait for the game to go on
+  after the window closes.

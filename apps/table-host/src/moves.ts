@@ -101,10 +101,12 @@ function genericText(r: LogRecord, names: Record<number, string>): string {
     case "pause":
       return r.reason === "cloud" ? "Game paused: the connection to the service was lost"
         : r.reason === "player" ? "Game paused: waiting for a player to come back"
+        : r.reason === "exchange" ? "Game held: the board is exchanging a player"
         : `Game paused: waiting for ${names[r.seat ?? -1] ?? "an AI player"}, over its time`;
     case "resume":
       return r.reason === "cloud" ? "Game resumed: the service is back"
         : r.reason === "player" ? "Game resumed: everyone is back"
+        : r.reason === "exchange" ? "Game resumed: the exchange window was closed"
         : r.reason === "playNow" ? "Game resumed: Play now (the AI's quick move)" : "Game resumed: the AI answered";
     case "error":
       return `Error in ${r.where}${r.seat === undefined ? "" : ` (seat ${r.seat})`}: ${r.error.message}`;

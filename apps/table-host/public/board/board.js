@@ -637,7 +637,8 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
       let v = values[f.key] ?? f.default;
       // A setting that doesn't apply now (D-245): disabled and blank; a random one that does, with a fresh value.
       if (!settingActive(f, now, fields)) return padInput(f, "", true);
-      if (f.random && (v === undefined || v === f.default)) v = now[f.key] = randomFor(f);
+      // (A number: an AI option's `random` value, D-226, is drawn by the table or the exchange window, D-352.)
+      if (f.random && f.type !== "enum" && (v === undefined || v === f.default)) v = now[f.key] = randomFor(f);
       // Numbers on the number pad, text on the board's keyboard (D-250, D-252): the board has no keyboard of its own.
       if (f.type === "int" || f.type === "number" || f.type === "string") return padInput(f, v);
       if (f.type === "enum") return pickWrap(`<select name="${f.key}">${f.values.map((x) => `<option value="${esc(x)}" ${String(v) === x ? "selected" : ""}>${esc(labelFor(f, x))}</option>`).join("")}</select>`);
@@ -813,6 +814,27 @@ async function configureAi(playerId) {
     selectedPlayer = null;
     render();
   }
+}
+
+/**
+ * How a new AI player would play (D-352): the game's defaults, and for an option the game draws (`random`, D-226) a
+ * value drawn here, one no other AI player at the table has while any is left when the table wants different styles
+ * (D-237), as the table draws it for a new AI player.
+ */
+function newAiOptions(g, exceptPlayerId) {
+  const others = state.players.filter((q) => q.kind === "ai" && q.seat !== null && q.id !== exceptPlayerId);
+  const out = {};
+  for (const o of g?.aiOptions ?? []) {
+    if (!o.random || !o.values?.length) {
+      out[o.key] = o.default;
+      continue;
+    }
+    const taken = new Set(state.rules?.distinctAiStyles === false ? [] : others.map((q) => String(q.aiOptions?.[o.key])));
+    const free = o.values.filter((v) => !taken.has(v));
+    const pool = free.length ? free : o.values;
+    out[o.key] = pool[Math.floor(Math.random() * pool.length)];
+  }
+  return out;
 }
 
 /** How an AI player in the running game plays, from its next move on (D-159, D-226). */
@@ -2058,9 +2080,10 @@ function renderFinished() {
 function renderPause() {
   const p = state.phase === "paused" ? state.pause : null;
   pauseLayer.hidden = !p;
-  pauseLayer.classList.toggle("ai-wait", p?.reason === "ai" || p?.reason === "player");
+  pauseLayer.classList.toggle("ai-wait", p?.reason === "ai" || p?.reason === "player" || p?.reason === "exchange");
   if (!p) return putHtml(pauseLayer, "");
   if (p.reason === "ai") return renderAiWait(p);
+  if (p.reason === "exchange") return renderExchangeHold(p);
   if (p.reason === "player") return renderPlayerWait(p);
   const online = state.cloud.status === "online" || state.cloud.status === "disabled";
   putHtml(pauseLayer, `<div class="panel" style="transform:rotate(${ROT[viewEdge()]}deg)">
@@ -2126,6 +2149,20 @@ function renderPlayerWait(p) {
   </div>`);
 }
 
+/**
+ * A board has its exchange window open (D-352): the game holds, its board visible. A card near the seat being exchanged
+ * says so; the game goes on when that window is closed.
+ */
+function renderExchangeHold(p) {
+  const x = p.exchange;
+  const who = state.players.find((q) => q.seat === x?.seat);
+  putHtml(pauseLayer, `${seatCardOpen("exchange-hold", `data-exchange-hold="${esc(String(x?.seat ?? ""))}"`, x?.seat)}
+    <div class="who">${whoLine(who?.color, x?.name ?? who?.name ?? "A player")}</div>
+    <div class="what"><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span> is being exchanged</div>
+    <p>The game holds while the exchange window is open, and goes on when it is closed.</p>
+  </div>`);
+}
+
 /** "Exchange …" for away players (D-144, D-159): opens the exchange dialog (an AI, someone at the table, a remote player). */
 function exchangeButtons(list) {
   if (viewOnly()) return "";
@@ -2149,7 +2186,31 @@ function openExchange(playerId) {
   o.className = "overlay exchange";
   let waiting = false; // an exchange for a person is open
   let error = "";
-  const close = () => (unsub(), o.remove());
+  // While this window is open the game holds (D-352): the table holds it for this window's id, renewed every 15 s (the
+  // table lets go after a minute without, or when this board goes), and lets go when the window closes.
+  const holdId = `x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  // One after another, so a window closed at once can't have its "closed" overtaken by its "open".
+  let holding = Promise.resolve();
+  const hold = (open) => (holding = holding.then(() => api("POST", "/exchange/hold", { id: holdId, seat, open }, { quiet: [400, 404, 409] }).catch(() => {})));
+  hold(true);
+  const renew = setInterval(() => hold(true), 15_000);
+  // A reload or a closed tab: let go at once (a board that just goes is let go when its connection drops).
+  const unload = () => {
+    try {
+      fetch("/api/v1/exchange/hold", { method: "POST", keepalive: true, headers: { ...(KEY ? { "x-table-key": KEY } : {}), "content-type": "application/json" }, body: JSON.stringify({ id: holdId, open: false }) });
+    } catch {}
+  };
+  window.addEventListener("pagehide", unload);
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    clearInterval(renew);
+    window.removeEventListener("pagehide", unload);
+    hold(false);
+    unsub();
+    o.remove();
+  };
   const draw = () => {
     if (!state || !inRunningGame()) return close();
     const now = state.players.find((q) => q.seat === seat);
@@ -2176,12 +2237,13 @@ function openExchange(playerId) {
         `<button class="choice" data-ex="remote" ${online && room ? "" : "disabled"}><b>A remote player</b><span>${!online ? "Needs the connection to the Game Table service" : room ? "An invite link to send" : "All remote places are taken (players and watchers)"}</span></button>`,
         ...(state.watchers ?? []).map((w) => `<button class="choice" data-ex="watcher" data-watcher="${esc(w.id)}"><b>${esc(w.name)}, watching</b><span>Takes the seat from their own window</span></button>`),
         g?.ai && cur.kind !== "ai"
-          ? `<button class="choice" data-ex="ai"><b>An AI player</b><span>${state.developer?.protectedPlayer === cur.id && !REMOTE ? `Takes over at once. ${esc(cur.name)} is the last player at the table, so this also switches on the developer setting “Games without a player at the table”` : "Takes over at once"}</span></button>`
+          ? `<button class="choice" data-ex="ai"><b>An AI player</b><span>${g.aiOptions?.length ? `Choose how it plays (${esc(g.aiOptions.map((f) => (f.label ?? f.key).toLowerCase()).join(", "))}); it takes over at once` : "Takes over at once"}${state.developer?.protectedPlayer === cur.id && !REMOTE ? `. ${esc(cur.name)} is the last player at the table, so this also switches on the developer setting “Games without a player at the table”` : ""}</span></button>`
           : "",
-        cur.kind === "ai" && (g?.aiOptions?.length ?? 0) ? `<button class="choice" data-ex="ai-options"><b>How ${esc(cur.name)} plays</b><span>Change this AI player's settings</span></button>` : "",
+        cur.kind === "ai" && (g?.aiOptions?.length ?? 0) ? `<button class="choice" data-ex="ai-options"><b>How ${esc(cur.name)} plays</b><span>${esc(aiPlays(cur)?.full ?? "Change this AI player's settings")}</span></button>` : "",
       ].join("");
       setPanel(o, `<div class="panel exchange-panel">${head}
         <p class="muted">The seat keeps its cards and score; from now on another player plays it.${cur.kind === "human" && cur.connected ? ` ${esc(cur.name)}'s phone is connected: ${esc(cur.name)} loses the seat.` : ""}</p>
+        <p class="muted exchange-held">The game holds while this window is open.</p>
         <div class="choices">${choices}</div>
         ${error ? `<p class="exchange-error">${esc(error)}</p>` : ""}
         <div class="actions settings-actions"><button class="primary" data-close-overlay>Cancel</button></div></div>`);
@@ -2198,7 +2260,8 @@ function openExchange(playerId) {
           : `${x.url ? `<div class="join-big"><img src="/qr.svg?exchange=1&s=${x.since}" alt="QR code of the invite">${linkLine(x.url)}</div>` : ""}
           <p class="muted">Send this invite to the remote player, or let them scan the code. When they open it, they take over ${esc(cur.name)}'s seat.</p>`}
         <p class="exchange-wait"><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span> Waiting for the new player to join…</p>
-        <div class="actions settings-actions"><button data-ex-cancel>Cancel</button></div></div>`);
+        <p class="muted exchange-held">The game holds while this window is open. Close it to play on: the seat still waits for the new player.</p>
+        <div class="actions settings-actions"><button data-ex-cancel>Cancel the exchange</button><button class="primary" data-close-overlay>Close</button></div></div>`);
     }
   };
   const unsub = onState(draw);
@@ -2214,9 +2277,15 @@ function openExchange(playerId) {
     const kind = b.dataset.ex;
     if (!kind) return;
     const cur = state.players.find((q) => q.seat === seat) ?? first;
+    const g = games.find((q) => q.id === state.game?.id);
+    const aiFields = g?.aiOptions ?? [];
+    // An AI player's seat: the same choices, preset to how it plays now (D-352); it plays so from its next move.
     if (kind === "ai-options") {
-      close();
-      return void editAiOptions(cur.id);
+      const opts = await formDialog(`${cur.name} · ${g?.name ?? ""}`, "How this AI player plays from its next move on.", aiFields, { ...newAiOptions(g, cur.id), ...(cur.aiOptions ?? {}) }, "Save", null, g?.aiNotice);
+      if (!opts || closed) return;
+      const r = await api("POST", "/exchange", { seat, kind: "ai", aiOptions: opts }).catch((err) => ((error = err?.message ?? "That did not work"), null));
+      if (r) return close();
+      return void draw();
     }
     // The last player at the table (D-223): without one, the next game starts only with the developer setting "Games
     // without a player at the table", so the board says so, and switches it on with the exchange.
@@ -2226,10 +2295,18 @@ function openExchange(playerId) {
       const then = REMOTE
         ? "Without a player at the table, the next game can start only once the table's board allows games without one (the tools button › Advanced › Developer settings)."
         : "Without a player at the table, the next game needs the developer setting “Games without a player at the table”, so it is switched on now (Developer settings).";
-      if (!(await confirmDialog(`Exchange ${cur.name}, the last player at the table, for ${what}?`, `${kind === "ai" ? `An AI player takes over ${cur.name}'s seat for the rest of this game. ` : ""}${then}`, "Exchange"))) return;
-    } else if (kind === "ai" && !(await confirmDialog(`Exchange ${cur.name} for an AI player?`, `An AI player takes over ${cur.name}'s seat for the rest of this game.`, "Exchange"))) return;
+      if (!(kind === "ai" && aiFields.length) && !(await confirmDialog(`Exchange ${cur.name}, the last player at the table, for ${what}?`, `${kind === "ai" ? `An AI player takes over ${cur.name}'s seat for the rest of this game. ` : ""}${then}`, "Exchange"))) return;
+    } else if (kind === "ai" && !aiFields.length && !(await confirmDialog(`Exchange ${cur.name} for an AI player?`, `An AI player takes over ${cur.name}'s seat for the rest of this game.`, "Exchange"))) return;
+    // A game with AI options (D-352): the confirmation is where the incoming AI player's play style or level is chosen,
+    // preset as for a new AI player.
+    let aiOptions;
+    if (kind === "ai" && aiFields.length) {
+      const lastNote = last ? ` ${REMOTE ? "Without a player at the table, the next game can start only once the table's board allows games without one." : "Without a player at the table, the next game needs the developer setting “Games without a player at the table”, so it is switched on now."}` : "";
+      aiOptions = await formDialog(`Exchange ${cur.name} for an AI player`, `An AI player takes over ${cur.name}'s seat for the rest of this game. How it plays:${lastNote}`, aiFields, newAiOptions(g, cur.id), "Exchange", null, g?.aiNotice);
+      if (!aiOptions || closed) return;
+    }
     error = "";
-    const r = await api("POST", "/exchange", { seat, kind, ...(kind === "watcher" ? { watcher: b.dataset.watcher } : {}), ...(last && !REMOTE ? { allowNoLocalPlayer: true } : {}) }).catch((err) => ((error = err?.message ?? "That did not work"), null));
+    const r = await api("POST", "/exchange", { seat, kind, ...(aiOptions ? { aiOptions } : {}), ...(kind === "watcher" ? { watcher: b.dataset.watcher } : {}), ...(last && !REMOTE ? { allowNoLocalPlayer: true } : {}) }).catch((err) => ((error = err?.message ?? "That did not work"), null));
     if (r && kind === "ai") {
       toast(`An AI player took over ${cur.name}'s seat`);
       return close();

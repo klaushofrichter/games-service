@@ -64,8 +64,9 @@ since the start with paused time left out (games use it for clocks; replay uses 
   D-144); its moves follow as ordinary intents `by: "ai"`. Not an input; replay skips it. Only in older logs: since
   D-159 an exchange is a `seatChanged` input.
 - `pause`: the game stood still, `reason` `cloud` (the connection to the service was lost), `ai` (an AI player, `seat`,
-  ran over its time) or `player` (waiting for a player who went away). `resume`: it went on, `reason` `cloud`, `ai` (the
-  AI answered), `playNow` (the AI's quick move was played) or `player` (everyone is back). Not inputs; replay skips them.
+  ran over its time), `player` (waiting for a player who went away) or `exchange` (the board's exchange window was open,
+  D-352). `resume`: it went on, `reason` `cloud`, `ai` (the AI answered), `playNow` (the AI's quick move was played),
+  `player` (everyone is back) or `exchange` (the exchange window was closed). Not inputs; replay skips them.
 - `snapshot`: the complete state after `inputs` accepted inputs (only if the table was set to take snapshots).
 - `end`: `reason` as above, `summary` (`text` and `highlights`, the game's own result; null when interrupted) and
   `stateHash` (a fingerprint of the final state; null if it could not be rebuilt).
