@@ -12,11 +12,12 @@ happened in a game, why a rule misbehaved, or why an AI made a move.
 | `run.json` | Metadata: which game and version, which table, when, who played, settings, how it ended, counts, verification. |
 | `game-001.jsonl` | Every record of game 1, one JSON object per line, in order. A simulation has `game-002.jsonl` and so on. |
 | `game-001.state.json` | The game's complete state when the log ended (the rules' own state object). Absent if it could not be rebuilt. |
-| `game-001.moves.jsonl` | The move list: every record of game 1 as a readable row, player moves numbered (see *Moves* below). Absent in simulations and older logs. |
+| `game-001.moves.jsonl` | The move list: every record of game 1 as a readable row, player moves numbered (see *Moves* below). Absent in simulations. |
 
 ## run.json
 
-- `format`: `gametable-log/2`. `kind`: `game` (people at the table) or `simulation` (AI players only).
+- `format`: `gametable-log/3` (the log format, as in the `start` record's `logFormat`). `kind`: `game` (people at the
+  table) or `simulation` (AI players only).
 - `id`, `tableName`, `tableId` (null without the service), `platform` (`version` of the table software, `protocol`).
 - `gameId`, `gameName`, `gameVersion`, and `gameSource` for a game from another repository (repository, commit, bundle).
 - `startedAt`, `endedAt` (ISO 8601, UTC), `durationMs`, `timeZone` of the table (for local times of day).
@@ -27,9 +28,8 @@ happened in a game, why a rule misbehaved, or why an AI made a move.
 - `players`: `seat`, `name`, `kind` (`human` or `ai`), `location` (`local` at the table, `remote` over the internet,
   null for AI players) and `aiOptions` (AI players' play style and similar).
 - `endReason` (one game) or `endReasons` (a simulation: how many games ended each way): `finished` (the game ended by
-  its rules), `terminated` (ended from the lobby, saved and exited, or stopped by the simulation), `seatLeft` (a player
-  left and the game could not go on), `interrupted` (the table stopped during the game; the log was closed at its next
-  start). `result`: the end-of-game text.
+  its rules), `terminated` (ended from the lobby, saved and exited, or stopped by the simulation), `interrupted` (the
+  table stopped during the game; the log was closed at its next start). `result`: the end-of-game text.
 - `counts`: `intents` (moves sent, accepted or not), `rejected` (moves the rules refused), `timers` (timer firings),
   `errors` (exceptions thrown by the game's code).
 - `verify`: the log was replayed after the game: `checked` games, `ok` games that replayed to the same final state,
@@ -39,10 +39,10 @@ happened in a game, why a rule misbehaved, or why an AI made a move.
 ## Records (`game-NNN.jsonl`)
 
 Every record has `t` (its type) and `at` (milliseconds: epoch time in a played game, virtual time from 0 in a
-simulation). Inputs (`intent`, `timer`, `seatJoined`, `seatChanged`, `seatLeft`) also have `gt`: the game time the rules saw, ms
+simulation). Inputs (`intent`, `timer`, `seatJoined`, `seatChanged`) also have `gt`: the game time the rules saw, ms
 since the start with paused time left out (games use it for clocks; replay uses it). Seats are numbers from 0; the `start` record maps them to players, and `run.json` lists the players.
 
-- `start`: `gameId`, `version`, `seed` (all randomness in the rules comes from it), `settings`, `seats` (`seat`,
+- `start`: `logFormat` (3: the format described here), `gameId`, `version`, `seed` (all randomness in the rules comes from it), `settings`, `seats` (`seat`,
   `playerId`, `name`, `kind`, `edge` of the board), `aiOptions` per seat, `simulation`.
 - `intent`: a move. `seat`, `by` (`human` from a phone, `board` by touching the board, `ai`), `intent` (`name`,
   `payload`), `accepted`. A refused move has `reason`. An accepted one has `events` (what the game announced, e.g. a
@@ -50,8 +50,8 @@ since the start with paused time left out (games use it for clocks; replay uses 
   was played because the AI ran out of time or failed), `worker`, `error`. A move the rules threw on has `error`
   (`message`, `stack`) and `accepted: false`; the game went on without it.
 - `timer`: a timer the game set fired (`id`), with `events`, or `error`.
-- `seatJoined`: a player took a seat during the game (`seat` as in `start`). `seatLeft`: a player left (`seat`);
-  `ended` says whether the game ended because of it. Only in older logs: since D-159 a running game keeps its players.
+- `seatJoined`: a player took a seat during the game (`seat` as in `start`). Nobody leaves a running game: who plays a
+  seat is exchanged instead (`seatChanged`).
 - `seatChanged`: another player took over a seat (D-159, the board's exchange): `seat` as in `start` with the new
   player's `playerId`, `name` and `kind`, `aiOptions` when the new player is an AI, and the game's `events` (its
   `onSeatChanged`) or `error`. The seat's cards and score stay.
@@ -60,9 +60,6 @@ since the start with paused time left out (games use it for clocks; replay uses 
   `boardView`, `isOver`, `canContinueWithout`; `seat` if it was one player's view). Only the first 20 are recorded; `counts.errors` has all.
 - `disconnected`: a player's phone went away (`seat`); `waiting` is the game's text when it could not go on without
   them (the game was paused until they were back). `reconnected`: the phone came back. Not inputs; replay skips them.
-- `aiTakeover`: the board handed an away player's seat to an AI player (`seat`, the AI's `name` and `aiOptions`,
-  D-144); its moves follow as ordinary intents `by: "ai"`. Not an input; replay skips it. Only in older logs: since
-  D-159 an exchange is a `seatChanged` input.
 - `pause`: the game stood still, `reason` `cloud` (the connection to the service was lost), `ai` (an AI player, `seat`,
   ran over its time), `player` (waiting for a player who went away) or `exchange` (the board's exchange window was open,
   D-352). `resume`: it went on, `reason` `cloud`, `ai` (the AI answered), `playNow` (the AI's quick move was played),
@@ -74,19 +71,23 @@ since the start with paused time left out (games use it for clocks; replay uses 
 ## Reading a log
 
 The state after any record can be rebuilt exactly: start the game's rules with the `start` record's seed, settings
-and seats, and feed the `intent`, `timer`, `seatJoined`, `seatChanged` and `seatLeft` records in order (the refused ones too). The
+and seats, and feed the `intent`, `timer`, `seatJoined` and `seatChanged` records in order (the refused ones too). The
 table does this to verify every log. To understand a game without the rules, follow the records: who moved what, what
 was refused and why, which events followed, and compare with `game-NNN.state.json` at the end.
+
+**Older logs.** A log whose `start` record has no `logFormat` (run.json `gametable-log/1` or `/2`) was written before
+the log change of 30 November 2026. Its records may differ from this description (inputs without `gt`, `seatLeft` and
+`aiTakeover` records); the table keeps it as a file, but no longer replays, verifies or shows it move by move.
 
 ## Moves (`game-NNN.moves.jsonl`)
 
 The same game as rows a person or an LLM can follow, one JSON object per line, as the table's Game Viewer shows it.
 **Player moves are numbered from 1** (`n`), refused ones too, in the order they were sent: "move 43" means the row with
-`n: 43`. Every other record (a timer, a player joining or leaving, a pause) is a row with `n: null` between the moves.
+`n: 43`. Every other record (a timer, a player joining or taking over a seat, a pause) is a row with `n: null` between the moves.
 Each row has:
 
 - `line`: the record's line in `game-NNN.jsonl` (the `start` record is line 1), to find the raw record.
-- `kind`: `move`, `timer`, `seatJoined`, `seatChanged`, `seatLeft`, `disconnected`, `reconnected`, `aiTakeover`, `aiOptions`, `pause`, `resume`, `error`,
+- `kind`: `move`, `timer`, `seatJoined`, `seatChanged`, `disconnected`, `reconnected`, `aiOptions`, `pause`, `resume`, `error`,
   `snapshot`, `start`, `end`, or `gap`: no record for at least two minutes without a pause to explain it (its `line` is
   the record after the silence).
 - `at` (as in the record) and `t` (milliseconds since the start); `seat` and `player` (name); for moves `by`, `intent`,

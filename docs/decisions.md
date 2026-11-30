@@ -29,6 +29,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-171 | D-172 | Rejoining by name |
 | D-172 | D-222 | A seat handed to an AI player comes back to the person who joins with their name |
 | D-159 | D-352 | The exchange window chooses the incoming AI player's options, and the game holds while it is open |
+| D-032, D-090, D-116, D-126, D-159 | D-355 | Logs from before 30 November 2026 are kept but no longer replayed; saves from before can't be resumed; `onSeatLeft` is never called |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -3703,3 +3704,57 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   disconnected one refused with its revoked code) and `scripts/e2e/retention.py` (a database aged by hand: the board's
   notice, the console's policy line and note, a disconnected table's code revoked with its reason and refused,
   approving it again).
+
+- **D-355 · 2026-11-30 · Klaus** — **One cut-over of the game logs for every game: new logs record their format, older
+  ones are no longer replayed.** Klaus: "I am OK to have breaking changes in the games logs, as long as these are
+  homogeneous across all games", and later "you can cut-over regarding the logs any time today" / "go after the
+  cut-over for the logs". Until now the platform and the games carried code only so that logs from earlier versions
+  still replayed (inputs without game time, players leaving a running game, settings and state fields that older
+  versions lacked). That code goes, the same day for every game, platform first; games in other repositories follow
+  (Loopy, Starforge, Traders, the extra games). It amends D-032 and D-116 (every finished game is still replayed and
+  verified, but only logs of the current format), D-090 (Coin Flip's `roundMs`), D-126 (logs without `gt`) and D-159
+  (`seatLeft` records and `onSeatLeft`).
+  - **The format.** `LOG_FORMAT = 3` in `packages/protocol` (with `isCurrentLogFormat`): every new log's `start`
+    record has `logFormat: 3`, and its run.json `format: "gametable-log/3"` (`RUN_FORMAT`; 1 and 2 were run.json's
+    earlier formats, D-116). A log without `logFormat`, or with an older one, is from before the change. Games never
+    read it.
+  - **What an old log still is:** listed (`GET /logs`, the Game Viewer's list, the console), downloaded as its zip,
+    uploaded to the service and pruned as before.
+  - **What it no longer is:** replayed (`replayLog` refuses it with `OldLogError`), verified (`POST /logs/{id}/verify`
+    answers `ok: false` with the note as `reason`, `code: "old-log"`), opened in the Game Viewer (its row is dimmed,
+    marked *old*, and a tap shows the note; `GET /history/{id}…` answers 409 with the note and `code: "old-log"`),
+    turned into moves (`buildMoves` returns no rows and the note; a game the table stopped in before the update is
+    packed at the next start without a replayed state or move list, `verify.skipped` the note), read move by move
+    by `scripts/game-log.ts` (it stops with the note), or resumed as a saved game.
+  - **The note**, the same for every game (`OLD_LOG_NOTE`): "This game was recorded before the log change of 30
+    November 2026 and can't be replayed." For saves (`OLD_SAVE_NOTE`): "This game was saved before the log change of
+    30 November 2026 and can't be resumed." `GET /saves` gives every save `resumable` and, for an old one, `note`;
+    `DELETE /saves/{id}` deletes a save (resuming saves is not built yet, D-032's later phase; the flag is what it
+    will check).
+  - **Cut from the platform:** optional `gt` on inputs and replay's game time 0 for logs without it (D-126); the
+    `seatLeft` record, `GameRuntime.seatLeft()`, its replay and the `seatLeft` end reason (D-159; nothing called it
+    outside replay since); the `aiTakeover` record type and move-list kind (D-144, written only before D-159); the
+    `seatLeft` row kind of move lists and statistics; the README's "only in older logs" passages.
+  - **Cut from the built-in games** (each with a new version): `onSeatLeft` in Coin Flip, Hold'em, Pachisi, Roulette
+    and Quartet (with Coin Flip's "player left" step description); Coin Flip's `roundMs` setting from before D-090;
+    Hold'em's optional `callOnly` and `stats` (now always in the state); Quartet's `turn`, which was always
+    `passes % players` (now derived). FreeCell and Card Sling had none. Gameplay is unchanged. The test game
+    `partners` (`tests/fixtures/seat-games`) lost its `onSeatLeft` too.
+  - **The SDK keeps `onSeatLeft` (and `SeatLeftEnd`, `StepInfo.kind` `"seatLeft"`) for one release, marked
+    `@deprecated` and never called.** Games in other repositories type-check against games-service's `main`; removing
+    the hook from `GameDefinition` would fail every game that still defines it (an excess property) until its own
+    change lands. They drop it now; the next release removes it from the types.
+  - **For game repositories:** drop `onSeatLeft` and any code kept only for old logs or saves (stand-ins for state
+    fields, settings read only from old logs, `describe` branches for `seatLeft`); no game needs to read `logFormat`;
+    a game's state may change shape freely with a new version. Simplify derivable state where it is clearly safe.
+  - **Release note:** "Games from before the update can no longer be replayed or resumed; finish or delete saved games
+    first."
+  *Implementation (Claude):* `packages/protocol/src/index.ts`, `packages/sdk/src/index.ts`,
+  `apps/table-host/src/{runtime,logs,game-log,moves,history,stats,table,server}.ts`, `log-format.md`,
+  `apps/table-host/public/board/{viewer.js,board.css}`, `scripts/game-log.ts`, the games, the developer guide,
+  `llms.txt`, the glossary, CHANGELOG. Checks: `tests/log-cutover.test.ts` (the format in every new log and run.json;
+  an old log refused by replay, moves, a step's state, verify, every Game Viewer endpoint and the CLI, with the note,
+  while it is still listed and downloaded; old and new saves in the list, deleting one; an interrupted old game packed
+  without replay; an AI-only simulation of every built-in game that supports one verifies, Quartet played and
+  replayed), `tests/game-time.test.ts`, `tests/game-viewer.test.ts`, the games' tests (FreeCell's replay checks);
+  `scripts/e2e/logs.py`.

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { leastAward, mostAward } from "../packages/sdk/src/index.ts";
 import { withStatistics } from "../apps/table-host/src/stats.ts";
 import type { LogRecord } from "../apps/table-host/src/runtime.ts";
+import { LOG_FORMAT } from "../packages/protocol/src/index.ts";
 import { loadGame, start } from "./harness.ts";
 import { testHost, until } from "./helpers.ts";
 
@@ -26,9 +27,9 @@ describe("award helpers", () => {
 
 const seat = (s: number, name: string, kind: "human" | "ai" = "human") => ({ seat: s, playerId: `p${s}`, name, kind, edge: "south" as const });
 function log(...rest: LogRecord[]): LogRecord[] {
-  return [{ t: "start", at: 0, gameId: "g", version: "1", seed: 1, settings: {}, seats: [seat(0, "Ann"), seat(1, "Ben"), seat(2, "Bot", "ai")], aiOptions: {}, simulation: false }, ...rest];
+  return [{ t: "start", logFormat: LOG_FORMAT, at: 0, gameId: "g", version: "1", seed: 1, settings: {}, seats: [seat(0, "Ann"), seat(1, "Ben"), seat(2, "Bot", "ai")], aiOptions: {}, simulation: false }, ...rest];
 }
-const move = (at: number, s: number): LogRecord => ({ t: "intent", at, seat: s, by: s === 2 ? "ai" : "human", intent: { name: "x", payload: null }, accepted: true });
+const move = (at: number, s: number): LogRecord => ({ t: "intent", at, gt: at, seat: s, by: s === 2 ? "ai" : "human", intent: { name: "x", payload: null }, accepted: true });
 
 describe("withStatistics", () => {
   it("keeps the game's awards that some, not all, players hold; drops unknown seats", () => {
@@ -88,7 +89,7 @@ describe("withStatistics", () => {
 
 describe("a game for one", () => {
   it("keeps the awards its player earned (D-308): there is nobody to stand out from", () => {
-    const solo: LogRecord[] = [{ t: "start", at: 0, gameId: "g", version: "1", seed: 1, settings: {}, seats: [seat(0, "Ann")], aiOptions: {}, simulation: false }];
+    const solo: LogRecord[] = [{ t: "start", logFormat: LOG_FORMAT, at: 0, gameId: "g", version: "1", seed: 1, settings: {}, seats: [seat(0, "Ann")], aiOptions: {}, simulation: false }];
     const out = withStatistics({ text: "t", highlights: {}, awards: [{ ...A, id: "earned", seats: [0] }, { ...A, id: "none", seats: [] }] }, solo)!;
     expect(out.awards!.map((a) => [a.id, a.seats])).toEqual([["earned", [0]]]);
   });

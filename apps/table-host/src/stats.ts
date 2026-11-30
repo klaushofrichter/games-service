@@ -80,7 +80,7 @@ function paceOf(log: readonly LogRecord[], players: { seat: number; name: string
       pausedSince = null;
       continue;
     }
-    if (r.t === "start" || r.t === "timer" || r.t === "seatJoined" || r.t === "seatLeft" || r.t === "seatChanged") {
+    if (r.t === "start" || r.t === "timer" || r.t === "seatJoined" || r.t === "seatChanged") {
       last = r.at;
       paused = 0;
       continue;

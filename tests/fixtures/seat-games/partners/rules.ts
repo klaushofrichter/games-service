@@ -1,7 +1,6 @@
 // Test game for players lost during a game (D-119). Seats score points for their team (seat % 2 with four seats, each
 // seat its own team with two). "teams": the game can't go on without a full team, so the table waits for a player
-// whose phone is away (canContinueWithout), and removing one ends the game with that reason. "free": it goes on
-// without them, and onSeatLeft ends it with its own reason below two players.
+// whose phone is away (canContinueWithout). "free": it goes on without them.
 import { defineGame, type Intent } from "@game-table/sdk";
 
 interface State {
@@ -43,11 +42,6 @@ export default defineGame<State>({
   },
   canContinueWithout(state) {
     return state.mode === "teams" ? { wait: FULL_TEAM } : true;
-  },
-  onSeatLeft(state, seat) {
-    const seats = state.seats.filter((s) => s !== seat);
-    if (seats.length < 2) return { end: { text: "Partners needs at least two players.", highlights: { left: seat } } };
-    return { state: { ...state, seats } };
   },
   ai(_view, _seat, _ctx, options): Intent | null {
     return options.behaviour === "play" ? { name: "point" } : null;

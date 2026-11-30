@@ -10,9 +10,10 @@ import { promisify } from "node:util";
 import JSZip from "jszip";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadGames } from "../apps/table-host/src/games.ts";
-import { LogStore } from "../apps/table-host/src/logs.ts";
+import { LogStore, RUN_FORMAT } from "../apps/table-host/src/logs.ts";
+import { OLD_LOG_NOTE } from "../packages/protocol/src/index.ts";
 import { buildMoves, GAP_MS, pageMoves, stateAt } from "../apps/table-host/src/moves.ts";
-import { GameRuntime, replayLog, type Clock } from "../apps/table-host/src/runtime.ts";
+import { GameRuntime, replayLog, type Clock, type LogRecord } from "../apps/table-host/src/runtime.ts";
 import { runSimulation } from "../apps/table-host/src/simulation.ts";
 import { testHost } from "./helpers.ts";
 
@@ -240,7 +241,7 @@ describe("scripts/game-log.ts (D-120)", { timeout: 60_000 }, () => {
     try {
       const logs = new LogStore(dir);
       const rt = playedCoinFlip();
-      const file = await logs.save({ id: "cli-test", tableName: "t", gameId: "coin-flip", gameVersion: coin.manifest.version, simulation: false, startedAt: new Date().toISOString(), endedAt: "", games: 1, format: "gametable-log/2", timeZone: "Europe/Berlin" }, [rt.log], [rt.state]);
+      const file = await logs.save({ id: "cli-test", tableName: "t", gameId: "coin-flip", gameVersion: coin.manifest.version, simulation: false, startedAt: new Date().toISOString(), endedAt: "", games: 1, format: RUN_FORMAT, timeZone: "Europe/Berlin" }, [rt.log], [rt.state]);
       const run = async (...args: string[]) => (await promisify(execFile)(process.execPath, [join(import.meta.dirname, "..", "scripts", "game-log.ts"), file, ...args])).stdout;
       const info = JSON.parse(await run("info", "--json"));
       expect(info).toMatchObject({ id: "cli-test", thisGame: { moves: 5, movesFile: "built now", described: true }, rules: expect.stringMatching(/states available/) });
@@ -253,6 +254,10 @@ describe("scripts/game-log.ts (D-120)", { timeout: 60_000 }, () => {
       expect(one.state.after.history).toHaveLength(1);
       expect(JSON.parse(await run("state", "3", "--before")).history).toHaveLength(0);
       await expect(run("move", "99")).rejects.toThrow(/no move 99/);
+      // A log from before the log change (D-355): refused with the note.
+      const { logFormat: _f, ...start } = rt.log[0] as Record<string, unknown>;
+      const old = await logs.save({ id: "cli-old", tableName: "t", gameId: "coin-flip", gameVersion: coin.manifest.version, simulation: false, startedAt: new Date().toISOString(), endedAt: "", games: 1, format: "gametable-log/2" }, [[start as LogRecord, ...rt.log.slice(1)]], [rt.state]);
+      await expect(promisify(execFile)(process.execPath, [join(import.meta.dirname, "..", "scripts", "game-log.ts"), old, "info"])).rejects.toThrow(OLD_LOG_NOTE);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

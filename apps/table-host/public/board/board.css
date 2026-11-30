@@ -427,7 +427,7 @@ button.copy:hover, button.copy.done { color: var(--brass); border-color: var(--b
 .vtable .by { font-size: .8em; }
 .vtable tbody tr[data-line], .vtable tbody tr[data-log] { cursor: pointer; }
 .vtable tbody tr[data-line]:hover, .vtable tbody tr[data-log]:hover, .vtable tbody tr:focus-visible { background: rgba(214, 169, 74, 0.08); outline: none; }
-.vtable tr.timer td.what, .vtable tr.pause td.what, .vtable tr.resume td.what, .vtable tr.start td.what, .vtable tr.end td.what, .vtable tr.seatJoined td.what, .vtable tr.seatLeft td.what, .vtable tr.disconnected td.what, .vtable tr.reconnected td.what { color: var(--ink-soft); font-style: italic; }
+.vtable tr.timer td.what, .vtable tr.pause td.what, .vtable tr.resume td.what, .vtable tr.start td.what, .vtable tr.end td.what, .vtable tr.seatJoined td.what, .vtable tr.disconnected td.what, .vtable tr.reconnected td.what { color: var(--ink-soft); font-style: italic; }
 .vtable tr.gap td { color: var(--brass); font-style: italic; background: rgba(214, 169, 74, 0.06); }
 .vtable tr.rejected td.what, .vtable tr.error td.what { color: #f0a597; }
 .vtable .sub { font-size: .92em; color: var(--ink-soft); margin-top: 4px; }
@@ -439,6 +439,7 @@ button.copy:hover, button.copy.done { color: var(--brass); border-color: var(--b
 .flag.rej, .flag.err { border-color: var(--ruby); color: #f0a597; }
 .flag.fb { border-color: var(--brass-deep); color: var(--brass); }
 .flag.auto { border-color: var(--jade); color: var(--jade); }
+.vtable tr.old td { opacity: .6; } /* a log from before the log change (D-355): listed, not opened */
 .viewer-panel .pager-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; font-size: .8em; flex: none; }
 .viewer-panel .step { flex: 1; min-height: 0; overflow: auto; padding-right: 6px; }
 .viewer-panel .step .big { font-size: 1.15em; margin: 10px 0 6px; }

@@ -2,10 +2,10 @@
 // moves numbered from 1. Built from the log alone; with the game's rules installed, the log is also replayed so the game's
 // own `describe` can say what each step meant and the state before and after any step can be shown.
 import type { GameDefinition, GameEvent, Intent, StepDescription, StepInfo } from "../../../packages/sdk/src/index.ts";
-import type { Manifest } from "../../../packages/protocol/src/index.ts";
-import { feedInput, GameRuntime, isInput, VirtualClock, type AiMoveMeta, type InputRecord, type LogRecord } from "./runtime.ts";
+import { OLD_LOG_NOTE, type Manifest } from "../../../packages/protocol/src/index.ts";
+import { assertCurrentLog, feedInput, GameRuntime, isCurrentLog, isInput, VirtualClock, type AiMoveMeta, type InputRecord, type LogRecord } from "./runtime.ts";
 
-type RowKind = "start" | "move" | "timer" | "seatJoined" | "seatLeft" | "disconnected" | "reconnected" | "aiTakeover" | "seatChanged" | "aiOptions" | "pause" | "resume" | "error" | "snapshot" | "gap" | "end";
+type RowKind = "start" | "move" | "timer" | "seatJoined" | "disconnected" | "reconnected" | "seatChanged" | "aiOptions" | "pause" | "resume" | "error" | "snapshot" | "gap" | "end";
 
 export interface MoveRow {
   /** Player moves (intents, refused ones too) are numbered from 1; every other row has null. */
@@ -86,8 +86,6 @@ function genericText(r: LogRecord, names: Record<number, string>): string {
       return r.error ? `timer ${r.id} · the rules threw: ${r.error.message}` : `timer ${r.id}${r.events?.length ? ` · ${r.events.map((e) => e.name).join(", ")}` : ""}`;
     case "seatJoined":
       return `${r.seat.name} took seat ${r.seat.seat}`;
-    case "seatLeft":
-      return `${who(r.seat)} left${r.ended ? " · the game ended" : ""}`;
     case "disconnected":
       return `${who(r.seat)}'s phone went away${r.waiting ? ` · the game waits: ${r.waiting}` : ""}`;
     case "reconnected":
@@ -96,8 +94,6 @@ function genericText(r: LogRecord, names: Record<number, string>): string {
       return `${r.seat.name} took over ${who(r.seat.seat)}'s seat (exchanged on the board)`;
     case "aiOptions":
       return `${who(r.seat)}'s AI options changed: ${compact(r.aiOptions)}`;
-    case "aiTakeover":
-      return `${r.name} took over ${who(r.seat)}'s seat (the board handed it to an AI player)`;
     case "pause":
       return r.reason === "cloud" ? "Game paused: the connection to the service was lost"
         : r.reason === "player" ? "Game paused: waiting for a player to come back"
@@ -119,7 +115,7 @@ function genericText(r: LogRecord, names: Record<number, string>): string {
 
 /** The seat a record belongs to, for the player column. */
 function seatOf(r: LogRecord): number | null {
-  if (r.t === "intent" || r.t === "seatLeft" || r.t === "disconnected" || r.t === "reconnected" || r.t === "aiTakeover" || r.t === "aiOptions") return r.seat;
+  if (r.t === "intent" || r.t === "disconnected" || r.t === "reconnected" || r.t === "aiOptions") return r.seat;
   if (r.t === "seatJoined" || r.t === "seatChanged") return r.seat.seat;
   if (r.t === "pause" || r.t === "error") return r.seat ?? null;
   return null;
@@ -130,10 +126,8 @@ const KIND: Record<LogRecord["t"], RowKind> = {
   intent: "move",
   timer: "timer",
   seatJoined: "seatJoined",
-  seatLeft: "seatLeft",
   disconnected: "disconnected",
   reconnected: "reconnected",
-  aiTakeover: "aiTakeover",
   seatChanged: "seatChanged",
   aiOptions: "aiOptions",
   pause: "pause",
@@ -162,6 +156,8 @@ class Stepper {
 export function buildMoves(log: LogRecord[], game?: Game): MoveList {
   const start = log[0];
   if (!start || start.t !== "start") return { rows: [], moves: 0, described: false, note: "the log does not begin with a start record" };
+  // A log from before the log change (D-355) is not turned into moves.
+  if (!isCurrentLog(log)) return { rows: [], moves: 0, described: false, note: OLD_LOG_NOTE };
   let note: string | undefined;
   let usable = game;
   if (game && game.manifest.version !== start.version) {
@@ -221,7 +217,7 @@ export function buildMoves(log: LogRecord[], game?: Game): MoveList {
       if (describe) {
         const info: StepInfo<unknown> = {
           kind: r.t,
-          seat: r.t === "timer" ? null : r.t === "seatJoined" || r.t === "seatChanged" ? r.seat.seat : r.seat,
+          seat: r.t === "timer" ? null : r.t === "intent" ? r.seat : r.seat.seat,
           ...(r.t === "intent" ? { intent: r.intent, by: r.by } : {}),
           ...(r.t === "timer" ? { timer: r.id } : {}),
           accepted: r.t === "intent" ? r.accepted : !r.error,
@@ -261,6 +257,7 @@ export function buildMoves(log: LogRecord[], game?: Game): MoveList {
 export function stateAt(log: LogRecord[], game: Game, line: number): { before: unknown; after: unknown } {
   const start = log[0];
   if (!start || start.t !== "start") throw new Error("the log does not begin with a start record");
+  assertCurrentLog(log);
   const stepper = new Stepper(game, start);
   // Line L is log[L - 1]: feed every input before it.
   for (let i = 1; i < line - 1 && i < log.length; i++) {
@@ -324,6 +321,7 @@ export function pageMoves(list: MoveList, q: MoveQuery = {}) {
  * otherwise. Never fails the packing: if the list cannot be built, the zip goes without it.
  */
 export function movesFor(game: Game | undefined, log: LogRecord[]): MoveRow[] | undefined {
+  if (!isCurrentLog(log)) return undefined;
   try {
     return buildMoves(log, game).rows;
   } catch (e) {
