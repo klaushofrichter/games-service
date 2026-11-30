@@ -8,7 +8,7 @@ Fails (exit 1) on any browser console error or uncaught exception.
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import BASE, api, errors, join_deck, open_board, pick_game, reset, watch, wait
+from common import api, BASE, errors, join_deck, open_board, pick_game, reset, start_game, wait, watch
 
 GAME = sys.argv[1] if len(sys.argv) > 1 else "roulette"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "e2e-out"
@@ -419,10 +419,7 @@ def endings(browser, board):
     board.click("[data-close-overlay]")
     board.evaluate("() => (window.gameTableSounds = [])")
     api("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 1, "roundSeconds": 0}})
-    for d in decks:
-        d.click("#ready")
-    wait(lambda: all(p["ready"] for p in api("GET", "/state")["players"] if p["seat"] is not None), 5, "everyone ready")
-    api("POST", "/game/start")
+    start_game(decks, api, 5)
     for d, g in zip(decks, ["heads", "tails"]):
         d.wait_for_selector(f"[data-guess={g}]:not([disabled])")
         d.click(f"[data-guess={g}]")
@@ -509,10 +506,7 @@ def endings(browser, board):
     # a game ended from the lobby goes straight to the result, no held screen
     board.click("[data-again]")
     wait(lambda: api("GET", "/state")["phase"] == "ready", 5, "ready again")
-    for d in decks:
-        d.click("#ready")
-    wait(lambda: all(p["ready"] for p in api("GET", "/state")["players"] if p["seat"] is not None), 5, "everyone ready")
-    api("POST", "/game/start")
+    start_game(decks, api, 5)
     board.wait_for_selector("#lobby-button:not([hidden])")
     board.click("#lobby-button")
     # D-108: the terms open in a window on the board (✕ and Close), not in a new tab
@@ -771,9 +765,7 @@ def tabs(browser, board):
     assert d.locator(".tabs").count() == 0, "no tabs outside a game"
     api("POST", "/ai", {})
     api("POST", "/game/select", {"gameId": "pachisi", "settings": {"turnSeconds": 60, "tokens": 4}})
-    d.click("#ready")
-    wait(lambda: all(p["ready"] for p in api("GET", "/state")["players"] if p["seat"] is not None), 10, "everyone ready")
-    api("POST", "/game/start")
+    start_game([d], api)
     d.wait_for_selector(".tabs #tab-game[aria-selected=true]")
     d.wait_for_selector(".pc-who")
     assert d.locator("#top .who").count() == 0, "no full header during a game"

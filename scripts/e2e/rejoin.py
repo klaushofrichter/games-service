@@ -9,7 +9,7 @@ phone opens it, joins with his name, takes his seat back and can guess again.
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, start_table, wait, watch
+from common import errors, join_deck, players, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -17,12 +17,7 @@ BASE = "http://127.0.0.1:8097"
 KEY = "rejoink"
 
 
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
-
-def players():
-    return {pl["name"]: pl for pl in a("GET", "/state")["players"]}
+a = table_api(BASE, KEY)
 
 
 proc = start_table(8097, TABLE_KEY=KEY, PUBLIC_URL=BASE, GRACE_MS="1500")
@@ -42,16 +37,13 @@ try:
         watch(ben, "Ben")
         join_deck(ben, url, "Ben")
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 20, "roundSeconds": 0}})
-        ann.click("#ready")
-        ben.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in players().values()), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([ann, ben], a)
         ben.wait_for_selector("[data-guess=heads]")
 
         # Ben's phone goes away for good (its session too): his seat waits (D-144, D-159); the game goes on.
-        ben_seat = players()["Ben"]["seat"]
+        ben_seat = players(a)["Ben"]["seat"]
         ben_ctx.close()
-        wait(lambda: not players()["Ben"]["connected"], 10, "Ben away")
+        wait(lambda: not players(a)["Ben"]["connected"], 10, "Ben away")
         assert a("GET", "/state")["phase"] == "active"
         assert not any(board.locator("aside.join").nth(i).is_visible() for i in range(board.locator("aside.join").count())), "the lobby's QR panel is not on the screen during a game"
 
@@ -74,13 +66,13 @@ try:
 
         # Back into his own seat: Settings › Players › Ben (the name), someone at the table (D-159). Ben "scans" its
         # code, joins with his name and plays his seat again.
-        board.click(f".overlay.settings [data-exchange='{players()['Ben']['id']}']")
+        board.click(f".overlay.settings [data-exchange='{players(a)['Ben']['id']}']")
         board.click(".overlay.exchange [data-ex=local]")
         board.wait_for_selector(".overlay.exchange .join-big img")
         ben.goto(a("GET", "/state")["exchange"]["url"])
         ben.fill("input[name=name]", "Ben")
         ben.click("button[type=submit]")
-        wait(lambda: players().get("Ben", {}).get("seat") == ben_seat and players()["Ben"]["connected"], 10, "Ben in his seat again")
+        wait(lambda: players(a).get("Ben", {}).get("seat") == ben_seat and players(a)["Ben"]["connected"], 10, "Ben in his seat again")
         board.wait_for_selector(".overlay.exchange", state="detached", timeout=5000)
         assert a("GET", "/state")["phase"] == "active"
         ben.wait_for_selector("[data-guess=heads]", timeout=10000)

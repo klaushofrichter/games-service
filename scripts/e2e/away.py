@@ -8,7 +8,7 @@ leaves from her phone (D-158), and the board shows "Ann left the game" at once.
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, start_table, wait, watch
+from common import errors, join_deck, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -16,8 +16,7 @@ BASE = "http://127.0.0.1:8131"
 KEY = "awayk"
 
 
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
+a = table_api(BASE, KEY)
 
 
 proc = start_table(8131, TABLE_KEY=KEY, PUBLIC_URL=BASE, GRACE_MS="1500")
@@ -34,10 +33,7 @@ try:
         ben = ben_ctx.new_page()
         join_deck(ben, a("GET", "/join")["url"], "Ben")
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 5, "roundSeconds": 0}})
-        ann.click("#ready")
-        ben.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in a("GET", "/state")["players"]), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([ann, ben], a)
         ben.wait_for_selector("[data-guess=heads]")
         ben_ctx.close()
         board.wait_for_selector("#away-layer .away-card", timeout=25000)

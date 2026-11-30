@@ -8,7 +8,7 @@ Starts its own cloud service and table host.
 """
 import io, json, os, sys, tempfile, urllib.request, zipfile
 from playwright.sync_api import sync_playwright
-from common import api, call, errors, join_deck, start_cloud, start_table, wait, watch
+from common import call, errors, join_deck, pair_table, start_cloud, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -23,8 +23,7 @@ def table_up():
     return start_table(8112, TABLE_KEY="k", TABLE_NAME="Den", CLOUD_URL=CLOUD, DATA_DIR=TABLE_DATA, PUBLIC_URL=TABLE)
 
 
-def state():
-    return api("GET", "/state", base=TABLE, key="k")
+a = table_api(TABLE)
 
 
 def service_logs():
@@ -34,9 +33,7 @@ def service_logs():
 cloud = start_cloud(8111, PUBLIC_URL=CLOUD, ADMIN_TOKEN=ADMIN, DATA_DIR=tempfile.mkdtemp(prefix="e2e-logs-cloud-"))
 host = table_up()
 try:
-    code = wait(lambda: state()["cloud"].get("pairingCode"), 20, "the pairing code")
-    call(CLOUD, "POST", f"/admin/api/tables/pair/{code}", headers=AUTH)
-    wait(lambda: state()["cloud"]["status"] == "online", 20, "the table to be online")
+    pair_table(CLOUD, ADMIN, a, settle=0)
     with sync_playwright() as p:
         br = p.chromium.launch()
         board = br.new_page(viewport={"width": 1920, "height": 1080})
@@ -67,23 +64,19 @@ try:
         # 2. A game with a phone: Ann and an AI, one round.
         phone = br.new_page(viewport={"width": 390, "height": 844})
         watch(phone, "phone")
-        join_deck(phone, api("GET", "/join", base=TABLE, key="k")["url"], "Ann")
-        api("POST", "/ai", {}, base=TABLE, key="k")
-        api("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 1, "roundSeconds": 0}}, base=TABLE, key="k")
-        phone.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in state()["players"]), 10, "everyone ready")
-        api("POST", "/game/start", {}, base=TABLE, key="k")
+        join_deck(phone, a("GET", "/join")["url"], "Ann")
+        a("POST", "/ai", {})
+        a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 1, "roundSeconds": 0}})
+        start_game([phone], a)
         phone.wait_for_selector("[data-guess=heads]:not([disabled])")
         phone.click("[data-guess=heads]")
         played = wait(lambda: next((l for l in service_logs() if not l["simulation"]), None), 30, "the game's log at the service")
         assert played["endReason"] == "finished" and [pl["name"] for pl in played["players"]][0] == "Ann", played
 
         # 3. A game the table stops in the middle of: its log arrives after the next start, marked interrupted.
-        api("POST", "/game/close", {}, base=TABLE, key="k")
-        api("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 5, "roundSeconds": 0}}, base=TABLE, key="k")
-        phone.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in state()["players"]), 10, "everyone ready again")
-        api("POST", "/game/start", {}, base=TABLE, key="k")
+        a("POST", "/game/close", {})
+        a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 5, "roundSeconds": 0}})
+        start_game([phone], a)
         phone.wait_for_selector("[data-guess=tails]:not([disabled])")
         phone.click("[data-guess=tails]")
         wait(lambda: os.listdir(os.path.join(TABLE_DATA, "logs", "running")), 10, "the running log on disk")

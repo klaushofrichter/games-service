@@ -6,7 +6,7 @@
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import BASE, api, errors, join_deck, reset, wait, watch
+from common import api, BASE, errors, join_deck, reset, start_game, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -68,9 +68,7 @@ with sync_playwright() as p:
             api("POST", "/game/select", {"gameId": game, "settings": g["settings"]})
             time.sleep(0.3)
             check(d, f"deck {phone} lobby ({game} selected)")
-            d.click("#ready")
-            wait(lambda: all(p["ready"] for p in api("GET", "/state")["players"] if p["kind"] == "human"), 5, "the deck to be ready")
-            api("POST", "/game/start", {})
+            start_game([d], api, 5)
             d.wait_for_selector(g["deck"])
             d.wait_for_timeout(200)
             check(d, f"deck {phone} in {game}")

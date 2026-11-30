@@ -5,9 +5,9 @@ their seat waiting while they watch, and an exchange for them as a watcher gives
 A cloud service and a Table Host of their own (ports 8187/8188).
   python3 scripts/e2e/watch_lobby.py out/
 """
-import os, sys, time
+import os, sys
 from playwright.sync_api import sync_playwright
-from common import call, errors, join_deck, start_cloud, start_table, wait, watch
+from common import errors, join_deck, open_invite, pair_table, players as players_at, start_cloud, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -17,37 +17,19 @@ cloud = start_cloud(8187, ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]")
 host = start_table(8188, PUBLIC_URL=TABLE, TABLE_KEY="k", CLOUD_URL=CLOUD, AI_DELAY_MS="300")
 
 
-def api(m, p, b=None):
-    return call(TABLE, m, "/api/v1" + p, b, {"x-table-key": "k"})
-
-
-def state():
-    return api("GET", "/state")
+api = table_api(TABLE)
 
 
 def players():
-    return {p["name"]: p for p in state()["players"]}
+    return players_at(api)
 
 
 def watchers():
-    return [w["name"] for w in state()["watchers"]]
-
-
-def open_invite(ctx, url, name):
-    page = ctx.new_page()
-    watch(page, name)
-    page.goto(url)
-    page.fill("#join input[name=name]", name)
-    page.click("#join button[type=submit]")
-    page.wait_for_selector("#play:not([hidden])", timeout=30000)
-    return page
+    return [w["name"] for w in api("GET", "/state")["watchers"]]
 
 
 try:
-    code = wait(lambda: state()["cloud"].get("pairingCode"), 15, "the pairing code")
-    call(CLOUD, "POST", f"/admin/api/tables/pair/{code}", {}, {"authorization": f"Bearer {ADMIN}"})
-    wait(lambda: state()["cloud"]["status"] == "online")
-    time.sleep(1.0)
+    pair_table(CLOUD, ADMIN, api)
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--disable-features=WebRtcHideLocalIpsWithMdns"])
         board = b.new_page(viewport={"width": 1920, "height": 1080})
@@ -98,10 +80,7 @@ try:
         board.wait_for_selector("#watchers-button", state="hidden", timeout=10000)
 
         # In a game, Rita leaves: her seat waits, she watches; an exchange for her as a watcher gives it back.
-        ann.click("#ready")
-        rita.frame_locator("#deck").locator("#ready").click()
-        wait(lambda: all(x["ready"] for x in players().values()), 10, "everyone ready")
-        api("POST", "/game/start", {})
+        start_game([ann, rita.frame_locator("#deck")], api)
         rdeck = rita.frame_locator("#deck")
         rdeck.locator("[data-guess=heads]").wait_for(timeout=20000)
         seat = players()["Rita"]["seat"]

@@ -5,7 +5,7 @@ data channel to the table. Also checks the board-control switch and reconnecting
 """
 import os, re, sys, time
 from playwright.sync_api import sync_playwright
-from common import call, errors, join_deck, pick_game, start_cloud, start_table, wait, watch
+from common import errors, join_deck, open_invite, pair_table, pick_game, start_cloud, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -16,15 +16,15 @@ cloud = start_cloud(8095, ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]")
 host = start_table(8096, PUBLIC_URL=TABLE, TABLE_KEY="k", TABLE_NAME="Living room", CLOUD_URL=CLOUD)
 
 
+a = table_api(TABLE)
+
+
 def state():
-    return call(TABLE, "GET", "/api/v1/state", headers={"x-table-key": "k"})
+    return a("GET", "/state")
 
 
 try:
-    code = wait(lambda: state()["cloud"].get("pairingCode"), 15, "the pairing code")
-    call(CLOUD, "POST", f"/admin/api/tables/pair/{code}", {}, {"authorization": f"Bearer {ADMIN}"})
-    wait(lambda: state()["cloud"]["status"] == "online")
-    time.sleep(1.0)  # signaling socket opens right after
+    pair_table(CLOUD, ADMIN, a)
 
     with sync_playwright() as p:
         # Chromium hides host candidates behind mDNS names by default; the table's WebRTC stack
@@ -46,12 +46,7 @@ try:
         board.screenshot(path=os.path.join(OUT, "remote-invite-dialog.png"))
 
         remote_ctx = b.new_context(viewport={"width": 1440, "height": 900})
-        remote = remote_ctx.new_page()
-        watch(remote, "remote")
-        remote.goto(f"{CLOUD}/i/{invite}")
-        remote.fill("#join input[name=name]", "Rita")
-        remote.click("#join button[type=submit]")
-        remote.wait_for_selector("#play:not([hidden])", timeout=30000)
+        remote = open_invite(remote_ctx, f"{CLOUD}/i/{invite}", "Rita", "remote")
         deck = remote.frame_locator("#deck")
         rboard = remote.frame_locator("#board")
         deck.locator("text=Rita").first.wait_for(timeout=20000)
@@ -88,7 +83,7 @@ try:
 
         # the remote board turns so Rita's own seat is at the bottom of her screen
         rita = players[0]
-        call(TABLE, "POST", "/api/v1/seats/move", {"playerId": rita["id"], "seat": 2}, {"x-table-key": "k"})  # a north seat
+        a("POST", "/seats/move", {"playerId": rita["id"], "seat": 2})  # a north seat
         bframe = remote.frame(url=re.compile(r".*/board/.*"))
         wait(lambda: "rotate(-180deg)" in bframe.evaluate("() => document.getElementById('surface').style.transform"), 10)
         assert state()["frontEdge"] == "south", "turning the remote view must not turn the table"
@@ -104,7 +99,7 @@ try:
         # ... and the versions of the platform and the games (D-182).
         rboard.locator(".overlay.advanced .versions .vlist .v:text-matches('^dev')").wait_for()
         rv = rboard.locator(".overlay.advanced .versions").inner_text()
-        assert all(g["version"] in rv for g in call(TABLE, "GET", "/api/v1/games", headers={"x-table-key": "k"})), rv
+        assert all(g["version"] in rv for g in a("GET", "/games")), rv
         rboard.locator(".overlay.advanced [data-close-overlay]").click()
         assert not rboard.locator("#view-button").is_visible(), "the full-width view is only for east and west seats (D-101)"
 
@@ -133,9 +128,9 @@ try:
         assert len(ritas) == 1 and ritas[0]["connected"], state()["players"]
 
         # a sideways seat (east): the remote surface turns a quarter and still fits the frame
-        call(TABLE, "POST", "/api/v1/layout", {"seats": 8}, {"x-table-key": "k"})
+        a("POST", "/layout", {"seats": 8})
         rita_id = [x for x in state()["players"] if x["name"] == "Rita"][0]["id"]
-        call(TABLE, "POST", "/api/v1/seats/move", {"playerId": rita_id, "seat": 6}, {"x-table-key": "k"})
+        a("POST", "/seats/move", {"playerId": rita_id, "seat": 6})
         bframe = remote.frame(url=re.compile(r".*/board/.*"))
         wait(lambda: "rotate(90deg)" in bframe.evaluate("() => document.getElementById('surface').style.transform"), 10)
         box = bframe.evaluate("() => { const r = document.getElementById('surface').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight]; }")
@@ -157,10 +152,10 @@ try:
         wait(lambda: "rotate(90deg)" in bframe.evaluate("() => document.getElementById('surface').style.transform"), 5)
 
         # a real game: Ana at the table, Rita remote, Pachisi; Rita plays from her deck in the invite page
-        call(TABLE, "POST", "/api/v1/layout", {"seats": 4}, {"x-table-key": "k"})
+        a("POST", "/layout", {"seats": 4})
         local = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True).new_page()
         watch(local, "Ana")
-        join_deck(local, call(TABLE, "GET", "/api/v1/join", headers={"x-table-key": "k"})["url"], "Ana")
+        join_deck(local, a("GET", "/join")["url"], "Ana")
         pick_game(rboard, "pachisi")  # the remote board picks the game
         rboard.locator(".dialog button.primary").click()          # settings dialog: defaults
         wait(lambda: state()["phase"] == "ready")
@@ -175,7 +170,7 @@ try:
         taps = {"Ana": 0, "Rita": 0}  # D-102: moves made by tapping a token on a board
         token_moves = {"Ana": 0, "Rita": 0}  # every other token move is a tap
         for _ in range(160):
-            v = call(TABLE, "GET", "/api/v1/game/board", headers={"x-table-key": "k"})["view"]
+            v = a("GET", "/game/board")["view"]
             if v["over"] or (moves["Rita"] >= 4 and moves["Ana"] >= 4 and min(taps.values()) >= 2):
                 break
             who = seats.get(v["turn"])
@@ -192,7 +187,7 @@ try:
                 assert set(seats_offered) == {v["turn"]}, seats_offered
                 before = v["players"]
                 here.locator(".pc-token.tap").first.click(force=True)  # it bobs
-                wait(lambda: call(TABLE, "GET", "/api/v1/game/board", headers={"x-table-key": "k"})["view"]["players"] != before, 5)
+                wait(lambda: a("GET", "/game/board")["view"]["players"] != before, 5)
                 taps[who] += 1
                 token_moves[who] += 1
             else:
@@ -251,17 +246,14 @@ try:
         # head; the game's corner (Coin Flip: bottom-right) is her bottom right, Show result and Statistics read
         # upright, the tools stay at her bottom left, and the statistics window opens upright (the overlay root is not
         # turned with the surface).
-        call(TABLE, "POST", "/api/v1/game/end", {}, {"x-table-key": "k"})
+        a("POST", "/game/end", {})
         wait(lambda: state()["phase"] == "finished")
-        call(TABLE, "POST", "/api/v1/game/select", {"gameId": "coin-flip", "settings": {"rounds": 1, "roundSeconds": 5}}, {"x-table-key": "k"})
+        a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 1, "roundSeconds": 5}})
         north = state()["seatEdges"].index("north")
-        call(TABLE, "POST", "/api/v1/seats/move", {"playerId": rita_id, "seat": north}, {"x-table-key": "k"})
+        a("POST", "/seats/move", {"playerId": rita_id, "seat": north})
         bframe = remote.frame(url=re.compile(r".*/board/.*"))
         wait(lambda: "rotate(-180deg)" in bframe.evaluate("() => document.getElementById('surface').style.transform"), 10)
-        local.click("#ready")
-        deck.locator("#ready").click()
-        wait(lambda: all(p["ready"] for p in state()["players"] if p["kind"] == "human"))
-        call(TABLE, "POST", "/api/v1/game/start", {}, {"x-table-key": "k"})
+        start_game([local, deck], a)
         wait(lambda: state()["phase"] == "active")
         local.locator("[data-guess=heads]").click()
         deck.locator("[data-guess=tails]").click()

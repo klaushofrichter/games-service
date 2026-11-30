@@ -9,7 +9,7 @@ games without a player at the table (D-223). The board can't remove a player of 
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, start_table, wait, watch
+from common import errors, join_deck, players, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -17,12 +17,7 @@ BASE = "http://127.0.0.1:8137"
 KEY = "exk"
 
 
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
-
-def players():
-    return {p["name"]: p for p in a("GET", "/state")["players"]}
+a = table_api(BASE, KEY)
 
 
 proc = start_table(8137, TABLE_KEY=KEY, PUBLIC_URL=BASE)
@@ -38,15 +33,12 @@ try:
         ben = br.new_page(viewport={"width": 390, "height": 844})
         join_deck(ben, a("GET", "/join")["url"], "Ben")
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 20, "roundSeconds": 0}})
-        ann.click("#ready")
-        ben.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in players().values()), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([ann, ben], a)
         ben.wait_for_selector("[data-guess=heads]")
-        ben_seat, ben_color = players()["Ben"]["seat"], players()["Ben"]["color"]
+        ben_seat, ben_color = players(a)["Ben"]["seat"], players(a)["Ben"]["color"]
         # A running game keeps its players.
         try:
-            a("DELETE", f"/players/{players()['Ben']['id']}")
+            a("DELETE", f"/players/{players(a)['Ben']['id']}")
             raise AssertionError("the board removed a player of the running game")
         except AssertionError:
             raise
@@ -58,7 +50,7 @@ try:
         board.reload()
         board.wait_for_selector("#settings-button")
         board.click("#settings-button")
-        board.click(f".overlay.settings [data-exchange='{players()['Ben']['id']}']")
+        board.click(f".overlay.settings [data-exchange='{players(a)['Ben']['id']}']")
         board.wait_for_selector(".overlay.exchange [data-ex=ai]", timeout=5000)
         board.click(".overlay.exchange [data-close-overlay]")
         board.click(".overlay.settings [data-close-overlay]")
@@ -73,7 +65,7 @@ try:
         board.click("#settings-button")
         board.wait_for_selector(".overlay.settings [data-exchange]")
         board.screenshot(path=os.path.join(OUT, "exchange-settings.png"))
-        board.click(f".overlay.settings [data-exchange='{players()['Ben']['id']}']")
+        board.click(f".overlay.settings [data-exchange='{players(a)['Ben']['id']}']")
         board.wait_for_selector(".overlay.exchange [data-ex=local]")
         board.screenshot(path=os.path.join(OUT, "exchange-choices.png"))
         board.click(".overlay.exchange [data-ex=local]")
@@ -89,9 +81,9 @@ try:
         cleo.click("button[type=submit]")
         cleo.wait_for_selector("#tab-table")  # straight into the game
         board.wait_for_selector(".overlay.exchange", state="detached", timeout=5000)
-        cl = players()["Cleo"]
+        cl = players(a)["Cleo"]
         assert cl["seat"] == ben_seat and cl["color"] == ben_color, cl
-        assert "Ben" not in players()
+        assert "Ben" not in players(a)
         ben.wait_for_selector("text=Your seat went to someone else", timeout=5000)  # Ben's phone: told why it lost the seat
         cleo.wait_for_selector("[data-guess=heads]", timeout=5000)
         # Cleo for an AI player.
@@ -100,14 +92,14 @@ try:
         board.click(f".overlay.settings [data-exchange='{cl['id']}']")
         board.click(".overlay.exchange [data-ex=ai]")
         board.locator("button", has_text="Exchange").last.click()
-        wait(lambda: players().get("Cleo (AI)", {}).get("seat") == ben_seat, 10, "Cleo (AI) in the seat")
+        wait(lambda: players(a).get("Cleo (AI)", {}).get("seat") == ben_seat, 10, "Cleo (AI) in the seat")
         assert a("GET", "/state")["phase"] == "active"
         # D-223: Ann is now the last player at the table. Exchanging her asks first, says the developer setting goes on,
         # and switches it on with the exchange, so the next game can start without anyone at the table.
         assert a("GET", "/state")["developer"]["allowNoLocalPlayer"] is False
         if not board.locator(".overlay.settings").count():
             board.click("#settings-button")
-        board.click(f".overlay.settings [data-exchange='{players()['Ann']['id']}']")
+        board.click(f".overlay.settings [data-exchange='{players(a)['Ann']['id']}']")
         # The choice itself says so before it is picked (D-272).
         board.wait_for_selector(".overlay.exchange [data-ex=ai]")
         assert "switches on the developer setting" in board.inner_text(".overlay.exchange [data-ex=ai]")
@@ -116,7 +108,7 @@ try:
         assert "“Games without a player at the table”, so it is switched on now" in board.inner_text(".dialog")
         board.screenshot(path=os.path.join(OUT, "exchange-last-player.png"))
         board.locator("button", has_text="Exchange").last.click()
-        wait(lambda: "Ann (AI)" in players(), 10, "Ann (AI) in the seat")
+        wait(lambda: "Ann (AI)" in players(a), 10, "Ann (AI) in the seat")
         assert a("GET", "/state")["developer"]["allowNoLocalPlayer"] is True, "the developer setting stayed off"
         assert a("GET", "/state")["phase"] == "active"
         br.close()

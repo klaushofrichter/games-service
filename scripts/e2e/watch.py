@@ -6,7 +6,7 @@ A cloud service and a Table Host of their own (ports 8197/8198).
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import call, errors, join_deck, start_cloud, start_table, wait, watch
+from common import errors, join_deck, pair_table, players, start_cloud, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -16,19 +16,11 @@ cloud = start_cloud(8197, ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]")
 host = start_table(8198, PUBLIC_URL=TABLE, TABLE_KEY="k", CLOUD_URL=CLOUD, AI_DELAY_MS="300")
 
 
-def api(m, p, b=None):
-    return call(TABLE, m, "/api/v1" + p, b, {"x-table-key": "k"})
-
-
-def players():
-    return {p["name"]: p for p in api("GET", "/state")["players"]}
+api = table_api(TABLE)
 
 
 try:
-    code = wait(lambda: api("GET", "/state")["cloud"].get("pairingCode"), 15, "the pairing code")
-    call(CLOUD, "POST", f"/admin/api/tables/pair/{code}", {}, {"authorization": f"Bearer {ADMIN}"})
-    wait(lambda: api("GET", "/state")["cloud"]["status"] == "online")
-    time.sleep(1.0)
+    pair_table(CLOUD, ADMIN, api)
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--disable-features=WebRtcHideLocalIpsWithMdns"])
         board = b.new_page(viewport={"width": 1920, "height": 1080})
@@ -38,9 +30,7 @@ try:
         join_deck(ann, api("GET", "/join")["url"], "Ann")
         api("POST", "/ai", {})
         api("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 20, "roundSeconds": 0}})
-        ann.click("#ready")
-        wait(lambda: all(x["ready"] for x in players().values()), 10, "everyone ready")
-        api("POST", "/game/start", {})
+        start_game([ann], api)
         ann.wait_for_selector("[data-guess=heads]")
 
         # Invite a watcher: during a game the seats are full, so the lobby's button invites a watcher.
@@ -109,20 +99,20 @@ try:
         wb.locator(".overlay.watchers [data-close-overlay]").click()
 
         # Exchange the AI player for Wanda: her page opens a deck, and she plays.
-        ai = next(x for x in players().values() if x["kind"] == "ai")
+        ai = next(x for x in players(api).values() if x["kind"] == "ai")
         board.click("#settings-button")
         board.click(f".overlay.settings [data-exchange='{ai['id']}']")
         board.click(".overlay.exchange [data-ex=watcher]")
         wanda.wait_for_selector("#play:not(.watching)", timeout=20000)
         deck = wanda.frame_locator("#deck")
         deck.locator("[data-guess=heads]").wait_for(timeout=20000)
-        wait(lambda: players().get("Wanda", {}).get("seat") == ai["seat"], 10, "Wanda in the AI's seat")
+        wait(lambda: players(api).get("Wanda", {}).get("seat") == ai["seat"], 10, "Wanda in the AI's seat")
         board.wait_for_selector(".overlay.exchange", state="detached", timeout=10000)
         assert board.locator("#watchers-button").is_hidden()
         wanda.screenshot(path=os.path.join(OUT, "watch-playing.png"))
 
         # Back to an AI player: Wanda watches again.
-        board.click(f".overlay.settings [data-exchange='{players()['Wanda']['id']}']")
+        board.click(f".overlay.settings [data-exchange='{players(api)['Wanda']['id']}']")
         board.click(".overlay.exchange [data-ex=ai]")
         board.click(".dialog-backdrop [data-x=yes]")
         wanda.wait_for_selector("#play.watching #watch-note:not([hidden])", timeout=20000)
