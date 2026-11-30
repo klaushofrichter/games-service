@@ -1,7 +1,7 @@
 {
  "id": "backgammon",
  "name": "Backgammon",
- "version": "2026.11.23.1",
+ "version": "2026.11.30.1",
  "repo": "klaushofrichter/extra-games",
  "path": "games/backgammon",
  "licence": "MIT",

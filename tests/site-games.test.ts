@@ -45,6 +45,8 @@ const EXTERNAL = new Set([
   "https://www.amazon.com/dp/B0FKH1X1YP?tag=game-table-20",
   "https://github.com/joakimeriksson/fm1-emu",
   "https://joakimeriksson.github.io/fm1-emu/smk37/",
+  // The GE150 Pro editor, in the game's rules (ge150pro-game E-036; checked live 2026-11-30).
+  "https://klaushofrichter.github.io/ge150pro-editor/",
 ]);
 
 describe("the games' pages (D-344)", () => {
