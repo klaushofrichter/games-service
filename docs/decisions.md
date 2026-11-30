@@ -3383,6 +3383,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   home,build}.html`, `apps/cloud/public/site-games/`, `apps/cloud/public/site/games/`, `apps/cloud/public/site/rules/`,
   `scripts/site-games.ts`, `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `scripts/check-site-links.mjs`;
   `tests/site-games.test.ts`, `tests/website.test.ts`, `scripts/e2e/website.py`.
+
 - **D-345 · 2026-11-30 · Claude** — **The game-data check also expects a socket gone across its restart.** The browser
   check of #483 (website pages, unrelated) failed in `scripts/e2e/game_data.py` on the board's "Failed to load resource:
   net::ERR_SOCKET_NOT_CONNECTED": a request made while the check restarts the table on purpose, which Chromium reports
