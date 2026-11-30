@@ -4,10 +4,7 @@
 // Validity only matters for binding: a bound table keeps working after its code expires, and the console flags it.
 // Only a hash of each code is kept; the code itself is shown once, when it is created.
 import { createHash, randomBytes, randomInt } from "node:crypto";
-
-/** The same easy-to-read alphabet as join and invite codes (D-026): no 0/O, no 1/I. */
-export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const CODE_LENGTH = 8;
+import { ACCESS_CODE_LENGTH as CODE_LENGTH, CODE_ALPHABET, normalizeAccessCode } from "../../../packages/protocol/src/index.ts";
 
 export type Validity = "week" | "month" | "year" | "forever";
 export const VALIDITIES: Validity[] = ["week", "month", "year", "forever"];
@@ -50,11 +47,7 @@ export const newCode = (n = CODE_LENGTH) => Array.from({ length: n }, () => CODE
 export const newCodeId = () => `c_${randomBytes(6).toString("hex")}`;
 
 /** Upper case, without spaces and dashes, so "abcd-efgh" and "ABCD EFGH" are the same code. Null if it can't be one. */
-export function normalizeCode(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  const s = v.toUpperCase().replace(/[\s-]/g, "");
-  return s.length === CODE_LENGTH && [...s].every((c) => CODE_ALPHABET.includes(c)) ? s : null;
-}
+export const normalizeCode = normalizeAccessCode;
 
 /** ABCD-EFGH: easier to read out and type. */
 export const formatCode = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;

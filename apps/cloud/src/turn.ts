@@ -3,7 +3,7 @@
 // Cloudflare TURN key (CF_TURN_KEY_ID, CF_TURN_API_TOKEN) and asks Cloudflare for short-lived credentials, which go to
 // both ends with each connection; the key never leaves the service. WebRTC uses the relay only when a direct
 // connection fails. Without the key, or when Cloudflare can't be reached, the plain STUN list is used, as before.
-import type { IceServer } from "./server.ts";
+import type { IceServer } from "../../../packages/protocol/src/index.ts";
 
 export interface CloudflareTurn {
   keyId: string;

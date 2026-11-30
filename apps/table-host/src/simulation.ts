@@ -9,7 +9,7 @@ import { aiDefaults, logId, TableError } from "./table.ts";
 import type { LogStore } from "./logs.ts";
 import { baseMeta, countRecords, verifyGame, verifySummary } from "./game-log.ts";
 
-export interface SimulationRequest {
+interface SimulationRequest {
   players: number;
   games: number;
   seed: number;
@@ -18,7 +18,7 @@ export interface SimulationRequest {
   aiOptions?: Record<string, unknown> | Record<string, unknown>[];
 }
 
-export interface SimulationResult {
+interface SimulationResult {
   logId: string;
   games: { summary: unknown; steps: number; reason: string; aiOptions: Record<number, Record<string, unknown>> }[];
   /** How many games ended each way, e.g. { finished: 9, terminated: 1 } (D-116). */
@@ -27,7 +27,7 @@ export interface SimulationResult {
   verified: boolean;
 }
 
-export interface SimulationOptions {
+interface SimulationOptions {
   tableId?: string | null;
   /** A snapshot of the state every N inputs in the log (D-116). */
   snapshotEvery?: number;

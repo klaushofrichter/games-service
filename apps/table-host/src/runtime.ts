@@ -45,12 +45,12 @@ export type LogRecord =
   // only if the game could be replayed then).
   | { t: "end"; at: number; reason: EndReason; summary: GameSummary | null; stateHash: string | null };
 
-export type EndReason = "finished" | "terminated" | "seatLeft" | "interrupted";
+type EndReason = "finished" | "terminated" | "seatLeft" | "interrupted";
 export type PauseReason = "cloud" | "ai" | "player";
 export type ResumeReason = "cloud" | "ai" | "playNow" | "player";
 
 /** An exception thrown by the game's code, as recorded in its log (D-116). */
-export interface LoggedError {
+interface LoggedError {
   message: string;
   stack?: string;
 }
@@ -121,7 +121,7 @@ export function stateHash(state: unknown): string {
 
 type Listener = (kind: "changed" | "over", events: GameEvent[]) => void;
 
-export interface RuntimeOptions {
+interface RuntimeOptions {
   simulation?: boolean;
   aiOptions?: Record<number, Record<string, unknown>>;
   replay?: boolean;

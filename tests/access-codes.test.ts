@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startCloud } from "../apps/cloud/src/server.ts";
 import { check, expiryFor, normalizeCode, parseScope, stale, type AccessCode } from "../apps/cloud/src/access-codes.ts";
-import { normalizeAccessCode } from "../apps/table-host/src/cloud.ts";
+import { readFileSync } from "node:fs";
+import { CODE_ALPHABET, normalizeAccessCode } from "../packages/protocol/src/index.ts";
 import { testHost, until } from "./helpers.ts";
 
 const ADMIN = "admin-token-for-tests-123";
@@ -48,6 +49,10 @@ afterEach(async () => {
 });
 
 describe("access codes: the pieces", () => {
+  it("the board's code keypad has the protocol's alphabet (board.js keeps a copy)", () => {
+    const board = readFileSync(new URL("../apps/table-host/public/board/board.js", import.meta.url), "utf8");
+    expect(board.match(/^const CODE_ALPHABET = "([A-Z0-9]+)";$/m)?.[1]).toBe(CODE_ALPHABET);
+  });
   it("normalises typed codes the same way on the service and the table", () => {
     for (const f of [normalizeCode, normalizeAccessCode]) {
       expect(f("abcd-efgh")).toBe("ABCDEFGH");

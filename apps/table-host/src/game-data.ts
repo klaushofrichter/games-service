@@ -16,7 +16,7 @@ export const GAME_DATA_LIMITS = { keys: 64, bytes: 256 * 1024, entry: 48 * 1024 
 const KEY = /^[A-Za-z][\w.-]{0,63}$/;
 const GAME_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** The export file's format, and the files' own. */
-export const GAME_DATA_FORMAT = 1;
+const GAME_DATA_FORMAT = 1;
 
 export class GameDataError extends Error {
   status: number;
@@ -33,7 +33,7 @@ export interface GameRef {
 }
 
 /** A game's file, and its export. */
-export interface GameDataFile {
+interface GameDataFile {
   format: number;
   gameId: string;
   /** The game's name and version when it last wrote: for the list, and for a game that is no longer installed. */
@@ -49,7 +49,7 @@ export interface GameDataFile {
   tableName?: string;
 }
 
-export interface GameDataEntry {
+interface GameDataEntry {
   gameId: string;
   gameName: string;
   gameVersion: string;
@@ -61,6 +61,16 @@ export interface GameDataEntry {
 
 const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const size = (v: unknown) => Buffer.byteLength(JSON.stringify(v) ?? "", "utf8");
+/** What one entry adds to its game's data as JSON: `"key":value` (keys are ASCII). */
+const entryBytes = (key: string, valueBytes: number) => key.length + 3 + valueBytes;
+/** The data's size as JSON, `{…}` with commas between the entries, from the entries' sizes (as `size(data)`). */
+const dataBytes = (s: EntrySizes) => 2 + s.total + Math.max(0, s.entries.size - 1);
+
+/** The JSON size of each entry of a game's data and their sum (entryBytes), so a change need not measure all of it. */
+interface EntrySizes {
+  entries: Map<string, number>;
+  total: number;
+}
 
 export class GameData {
   private dir: string | null;
@@ -69,6 +79,8 @@ export class GameData {
   private writes = new Map<string, Promise<void>>();
   /** Games with a write waiting its turn: it will write the newest state, so further changes need no write of their own. */
   private queued = new Set<string>();
+  /** Each game's entry sizes, made when first needed; dropped when the game's data is replaced as a whole. */
+  private sizes = new Map<string, EntrySizes>();
 
   /** `dir` null keeps everything in memory (simulations and tests that need no files). */
   constructor(dir: string | null = null) {
@@ -187,23 +199,51 @@ export class GameData {
     return data && Object.hasOwn(data, key) ? data[key] : null;
   }
 
+  /** The sizes of a game's entries (EntrySizes), measured once. */
+  private sizesOf(f: GameDataFile): EntrySizes {
+    let s = this.sizes.get(f.gameId);
+    if (!s) {
+      s = { entries: new Map(), total: 0 };
+      for (const [k, v] of Object.entries(f.data)) {
+        const b = size(v);
+        s.entries.set(k, b);
+        s.total += entryBytes(k, b);
+      }
+      this.sizes.set(f.gameId, s);
+    }
+    return s;
+  }
+
   /** Set one entry; `null` (or undefined) removes it. Returns the value as kept. */
   set(game: GameRef, key: unknown, value: unknown): unknown {
     if (typeof key !== "string" || !KEY.test(key)) throw new GameDataError(400, "a key is a letter, then up to 63 letters, digits, dots, dashes or underscores");
     const f = this.fileFor(game);
+    const sizes = this.sizesOf(f);
+    const before = sizes.entries.get(key);
     const next = { ...f.data };
     if (value === null || value === undefined) {
       if (!(key in next)) return null;
       delete next[key];
+      if (before !== undefined) {
+        sizes.entries.delete(key);
+        sizes.total -= entryBytes(key, before);
+      }
     } else {
       let json: string | undefined;
       try {
         json = JSON.stringify(value);
       } catch {}
       if (json === undefined) throw new GameDataError(400, "game data is JSON: text, numbers, lists and objects");
-      if (Buffer.byteLength(json, "utf8") > GAME_DATA_LIMITS.entry) throw new GameDataError(413, `one entry is at most ${GAME_DATA_LIMITS.entry / 1024} KB; split it over several keys`);
+      const bytes = Buffer.byteLength(json, "utf8");
+      if (bytes > GAME_DATA_LIMITS.entry) throw new GameDataError(413, `one entry is at most ${GAME_DATA_LIMITS.entry / 1024} KB; split it over several keys`);
+      // The limits as assertRoom checks them, from the sizes kept instead of measuring every entry again (dataBytes).
+      const count = sizes.entries.size + (before === undefined ? 1 : 0);
+      const total = sizes.total - (before === undefined ? 0 : entryBytes(key, before)) + entryBytes(key, bytes);
+      if (count > GAME_DATA_LIMITS.keys) throw new GameDataError(413, `a game keeps at most ${GAME_DATA_LIMITS.keys} entries`);
+      if (2 + total + Math.max(0, count - 1) > GAME_DATA_LIMITS.bytes) throw new GameDataError(413, `a game keeps at most ${GAME_DATA_LIMITS.bytes / 1024} KB`);
       next[key] = JSON.parse(json);
-      this.assertRoom(next);
+      sizes.entries.set(key, bytes);
+      sizes.total = total;
     }
     f.data = next;
     this.touch(f, game);
@@ -239,7 +279,7 @@ export class GameData {
   list(): GameDataEntry[] {
     return [...this.files.values()]
       .filter((f) => Object.keys(f.data).length || Object.keys(f.prefs).length || Object.keys(f.settings ?? {}).length)
-      .map((f) => ({ gameId: f.gameId, gameName: f.gameName, gameVersion: f.gameVersion, updatedAt: f.updatedAt, entries: Object.keys(f.data).length, prefs: Object.keys(f.prefs).length, bytes: size(f.data) + size(f.prefs) }))
+      .map((f) => ({ gameId: f.gameId, gameName: f.gameName, gameVersion: f.gameVersion, updatedAt: f.updatedAt, entries: Object.keys(f.data).length, prefs: Object.keys(f.prefs).length, bytes: dataBytes(this.sizesOf(f)) + size(f.prefs) }))
       .sort((a, b) => a.gameName.localeCompare(b.gameName));
   }
 
@@ -259,6 +299,7 @@ export class GameData {
   import(raw: unknown): GameDataFile {
     const f = this.checked(raw);
     this.files.set(f.gameId, f);
+    this.sizes.delete(f.gameId);
     this.save(f.gameId);
     return f;
   }
@@ -266,6 +307,7 @@ export class GameData {
   /** Forget everything the table keeps for a game. */
   delete(gameId: string): boolean {
     if (!this.files.delete(gameId)) return false;
+    this.sizes.delete(gameId);
     this.save(gameId);
     return true;
   }

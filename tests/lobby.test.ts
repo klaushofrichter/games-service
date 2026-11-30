@@ -782,3 +782,21 @@ describe("sound stays a board setting (D-092)", () => {
     expect((await t.ok("POST", "/game/select", { gameId: "pachisi" })).display.sound).toBe(false);
   });
 });
+
+describe("the games list's key (D-347)", () => {
+  it("changes when the games list may change, and stays when only other things change", async () => {
+    const key = async () => (await t.ok("GET", "/state")).gamesKey as string;
+    const list = async () => JSON.stringify((await t.ok("GET", "/games")) as unknown);
+    const k0 = await key();
+    const l0 = await list();
+    await t.ok("POST", "/display", { sound: false }); // nothing the games list depends on
+    expect(await key()).toBe(k0);
+    expect(await list()).toBe(l0);
+    await t.ok("POST", "/ai", {}); // a seated AI player: counts and "has no AI players" change
+    const k1 = await key();
+    expect(k1).not.toBe(k0);
+    expect(await list()).not.toBe(l0);
+    await t.ok("POST", "/developer", { allowNoLocalPlayer: true }); // the needs change
+    expect(await key()).not.toBe(k1);
+  });
+});

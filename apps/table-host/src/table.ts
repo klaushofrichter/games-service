@@ -4,6 +4,7 @@ import type { ScreenOptions } from "./screen-options.ts";
 import { EventEmitter } from "node:events";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import {
+  CODE_ALPHABET,
   PLAYER_COLORS,
   allowedPlayerCounts,
   maxPlayers,
@@ -104,11 +105,10 @@ interface Player extends PlayerInfo {
 /** A remote player who takes one of the table's remote places (D-168); one who left only watches (D-170). */
 const isRemotePlace = (p: Player) => p.location === "remote" && !p.leftGame;
 
-/** Join codes and access codes avoid look-alike characters (no 0/O, no 1/I), so they can be read out loud and typed. */
-export const TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** A join or exchange code, from the alphabet without look-alike characters (D-026). */
 function shortToken(len = 8): string {
   let s = "";
-  for (let i = 0; i < len; i++) s += TOKEN_ALPHABET[randomInt(TOKEN_ALPHABET.length)];
+  for (let i = 0; i < len; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   return s;
 }
 
@@ -298,6 +298,7 @@ export class Table extends EventEmitter {
           }
         : null,
       layouts: this.allowedLayouts(),
+      gamesKey: this.gamesKey(),
       summary: this.summary,
       joinUrl: this.currentJoin().url,
       cloud: this.cloud,
@@ -1264,6 +1265,27 @@ export class Table extends EventEmitter {
 
   /** The game the current or last runtime was made from (the selection may change after it ends). */
   private runningGame: InstalledGame | null = null;
+  /** Counts the changes to the installed games (setExtraGames), for gamesKey. */
+  private gamesRev = 0;
+
+  /**
+   * Everything availability() depends on besides the installed games themselves (counted by gamesRev): when this stays
+   * the same, so does the games list, and boards need not fetch it again (D-347).
+   */
+  private gamesKey(): string {
+    const seated = this.seated();
+    return [
+      this.gamesRev,
+      this.playing ? "p" : "",
+      this.config.requireCloud && !this.cloudOnline ? "o" : "",
+      this.layout,
+      seated.length,
+      seated.some((p) => p.kind === "ai") ? "a" : "",
+      seated.some((p) => p.kind === "human" && p.location === "local") ? "l" : "",
+      this.allowNoLocalPlayer ? "n" : "",
+    ].join(":");
+  }
+
   /** Ids of games that came from extra-game repositories (D-097), as opposed to built-in ones. */
   private extraIds = new Set<string>();
   /** A new set of extra games that arrived while a game was running; applied when it ends. */
@@ -1313,7 +1335,10 @@ export class Table extends EventEmitter {
       }
     }
     this.extraIds = next;
-    if (changed) this.changed();
+    if (changed) {
+      this.gamesRev++;
+      this.changed();
+    }
     return true;
   }
 

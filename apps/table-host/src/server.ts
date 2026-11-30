@@ -14,7 +14,7 @@ import { History } from "./history.ts";
 import type { LogStore } from "./logs.ts";
 import { GAME_DATA_LIMITS } from "./game-data.ts";
 
-export interface ServerOptions {
+interface ServerOptions {
   port: number;
   host?: string;
   tableKey: string;

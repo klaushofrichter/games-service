@@ -267,6 +267,16 @@ function faceFront(el) {
 }
 
 /**
+ * Set an element's markup only when it changed (kept in `dataset.html`): a layer redrawn on every lobby state keeps its
+ * buttons (a tap that started on one is not lost) and its animations run on.
+ */
+function putHtml(el, html) {
+  if (el.dataset.html === html) return;
+  el.innerHTML = html;
+  el.dataset.html = html;
+}
+
+/**
  * Fill an overlay that redraws on every lobby state. In a game of AI players that is several times a second: rebuilding
  * an unchanged panel reset its scroll position (Done scrolled out of reach) and could lose a tap that started on a
  * button that was replaced before the finger lifted. So it is rebuilt only when its content changes, and keeps its
@@ -430,11 +440,7 @@ function localNoticeBody() {
   return `${service}${clones}${downloads}${fromService}`;
 }
 function showLocalNotice() {
-  if (localNotice) {
-    const html = localNoticeBody();
-    if (localNotice.dataset.html !== html) (localNotice.innerHTML = html), (localNotice.dataset.html = html);
-    return;
-  }
+  if (localNotice) return putHtml(localNotice, localNoticeBody());
   if (localNoticeShown || REMOTE || !state?.localTable) return;
   const noService = state.cloud?.status === "disabled";
   const checkouts = state.checkouts ?? [];
@@ -976,9 +982,9 @@ function renderCorners(hide) {
   cornersEl.hidden = REMOTE || hide;
   if (cornersEl.hidden) return;
   const what = lobbyPhase() ? "lobby" : "game";
-  cornersEl.innerHTML = CORNERS.map(({ edge, pos, arrow }) =>
+  putHtml(cornersEl, CORNERS.map(({ edge, pos, arrow }) =>
     `<button class="corner ${pos} ${state.frontEdge === edge ? "on" : ""}" data-face="${edge}" title="Face ${edge}" aria-label="Turn the ${what} to face ${edge}">
-      <svg viewBox="0 0 24 24" width="22" height="22" style="transform:rotate(${arrow}deg)"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join("");
+      <svg viewBox="0 0 24 24" width="22" height="22" style="transform:rotate(${arrow}deg)"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join(""));
 }
 cornersEl.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-face]");
@@ -1113,7 +1119,7 @@ function placeWatchers() {
   watchBtn.hidden = !n;
   if (!n) return false;
   const html = `<span class="inner">${EYE}<span class="n">${n}</span></span>`;
-  if (watchBtn.dataset.html !== html) (watchBtn.innerHTML = html), (watchBtn.dataset.html = html);
+  putHtml(watchBtn, html);
   watchBtn.setAttribute("aria-label", `${n} watching`);
   return true;
 }
@@ -1445,6 +1451,8 @@ function openSettings() {
 }
 
 // ---------- the table's access code (D-113) ----------
+// A copy of packages/protocol's CODE_ALPHABET (the board can't import the protocol package); tests/access-codes.test.ts
+// checks that the two are the same.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_STATUS = { waiting: "checking…", accepted: "accepted", unknown: "not recognised", expired: "expired", revoked: "revoked", "in-use": "used by another table" };
 const CODE_HELP = {
@@ -2051,18 +2059,18 @@ function renderPause() {
   const p = state.phase === "paused" ? state.pause : null;
   pauseLayer.hidden = !p;
   pauseLayer.classList.toggle("ai-wait", p?.reason === "ai" || p?.reason === "player");
-  if (!p) return void (pauseLayer.innerHTML = "");
+  if (!p) return putHtml(pauseLayer, "");
   if (p.reason === "ai") return renderAiWait(p);
   if (p.reason === "player") return renderPlayerWait(p);
   const online = state.cloud.status === "online" || state.cloud.status === "disabled";
-  pauseLayer.innerHTML = `<div class="panel" style="transform:rotate(${ROT[viewEdge()]}deg)">
+  putHtml(pauseLayer, `<div class="panel" style="transform:rotate(${ROT[viewEdge()]}deg)">
     ${online ? "" : `<div class="spinner"></div>`}
     <h2>${online ? "Connection is back" : "Game paused"}</h2>
     <p>${online ? "Continue where you left off." : "The table lost its connection to the Game Table service. The game continues by itself when the connection returns."}</p>
     <div class="row">
       ${REMOTE ? "" : online ? `<button class="primary" data-pause="resume">Continue</button>` : `<button disabled>Waiting…</button>`}
       ${p.canSave && !REMOTE ? `<button data-pause="save">Save and exit</button>` : ""}
-      ${viewOnly() ? "" : `<button class="danger" data-pause="end">End game</button>`}</div></div>`;
+      ${viewOnly() ? "" : `<button class="danger" data-pause="end">End game</button>`}</div></div>`);
 }
 
 /** Where a waiting card goes: from the seat a little toward the middle, so it covers the seat's corner of the game, not the table's edge. */
@@ -2088,12 +2096,12 @@ const seatCardOpen = (cls, attrs, seat) => {
 function renderAiWait(p) {
   const who = state.players.find((x) => x.id === p.ai?.playerId);
   const control = !viewOnly();
-  pauseLayer.innerHTML = `${seatCardOpen("", `data-ai-wait="${esc(p.ai?.playerId ?? "")}"`, p.ai?.seat)}
+  putHtml(pauseLayer, `${seatCardOpen("", `data-ai-wait="${esc(p.ai?.playerId ?? "")}"`, p.ai?.seat)}
     <div class="who">${whoLine(who?.color, p.ai?.name ?? "AI player")}</div>
     <div class="what"><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span> is still thinking</div>
     <p>The game is paused. ${control ? "Wait for it, or let it move now." : "It goes on as soon as the AI moves."}</p>
     ${control ? `<div class="row"><button class="primary" data-pause="play-now">Play now</button>${REMOTE ? "" : `<button class="danger" data-pause="end">End game</button>`}</div>` : ""}
-  </div>`;
+  </div>`);
 }
 
 /**
@@ -2109,13 +2117,13 @@ function renderPlayerWait(p) {
     return whoLine(who?.color, w.name);
   }).join(" · ");
   const reasons = [...new Set(list.map((w) => w.text).filter(Boolean))];
-  pauseLayer.innerHTML = `${seatCardOpen("player-wait", `data-player-wait="${esc(list.map((w) => w.playerId).join(" "))}"`, first?.seat)}
+  putHtml(pauseLayer, `${seatCardOpen("player-wait", `data-player-wait="${esc(list.map((w) => w.playerId).join(" "))}"`, first?.seat)}
     <div class="who">${names || "A player"}</div>
     <div class="what">${list.every((w) => w.left) ? "left the game" : `<span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span> ${list.length > 1 ? "are" : "is"} away`}</div>
     ${reasons.map((r) => `<p>${esc(r)}</p>`).join("")}
     <p>${list.every((w) => w.left) ? "The game is paused. They come back by scanning the join code with their name; or exchange them for another player, or end the game." : `The game is paused and goes on as soon as ${list.length > 1 ? "they are" : `${esc(first?.name ?? "they")} is`} back, or when they are exchanged.`}</p>
     ${control ? `<div class="row">${exchangeButtons(list)}<button class="danger" data-pause="end">End game</button></div>` : ""}
-  </div>`;
+  </div>`);
 }
 
 /** "Exchange …" for away players (D-144, D-159): opens the exchange dialog (an AI, someone at the table, a remote player). */
@@ -2251,10 +2259,7 @@ function renderAway() {
   </div>`;
     })
     .join("");
-  if (awayLayer.dataset.html !== html) {
-    awayLayer.innerHTML = html;
-    awayLayer.dataset.html = html;
-  }
+  putHtml(awayLayer, html);
 }
 
 for (const layer of [pauseLayer, awayLayer])
@@ -2382,6 +2387,14 @@ function genericBoard(root) {
 }
 
 // ---------- events ----------
+const REMOVE_PHONE = "Their phone is disconnected and must scan the QR code again to rejoin.";
+/** Remove a player from the lobby once the board asked (`why`: what it means for them); not the last one at the table. */
+async function removePlayer(p, why) {
+  if (cannotRemove(p) || !(await confirmDialog(`Remove ${p.name}?`, why, "Remove"))) return;
+  if (selectedPlayer === p.id) selectedPlayer = null;
+  act("DELETE", `/players/${p.id}`);
+}
+
 center.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
@@ -2399,19 +2412,10 @@ center.addEventListener("click", async (e) => {
     const p = state.players.find((x) => x.id === d.chip);
     if (!p) return;
     if (p.kind === "ai") return void configureAi(p.id);
-    if (cannotRemove(p)) return;
-    const why = p.kind === "ai" ? "The AI player leaves its seat." : p.connected ? "Their phone is disconnected and must scan the QR code again to rejoin." : "Their phone is offline; the seat is freed now instead of after the waiting time.";
-    if (await confirmDialog(`Remove ${p.name}?`, why, "Remove")) {
-      if (selectedPlayer === p.id) selectedPlayer = null;
-      act("DELETE", `/players/${p.id}`);
-    }
+    removePlayer(p, p.connected ? REMOVE_PHONE : "Their phone is offline; the seat is freed now instead of after the waiting time.");
   } else if (d.remove) {
     const p = state.players.find((x) => x.id === d.remove);
-    if (cannotRemove(p)) return;
-    if (await confirmDialog(`Remove ${p?.name}?`, p?.kind === "ai" ? "The AI player leaves its seat." : "Their phone is disconnected and must scan the QR code again to rejoin.", "Remove")) {
-      selectedPlayer = null;
-      act("DELETE", `/players/${d.remove}`);
-    }
+    if (p) removePlayer(p, p.kind === "ai" ? "The AI player leaves its seat." : REMOVE_PHONE);
   } else if ("start" in d) act("POST", "/game/start");
   else if ("close" in d) act("POST", "/game/close");
   else if ("stats" in d) showStatistics();
@@ -3242,8 +3246,13 @@ function applyStartOptions() {
 }
 onState(applyStartOptions);
 
+/** The lobby state's gamesKey the games list was last fetched for (D-347). */
+let gamesKey = null;
+/** Fetch the games list; true when it came. */
 async function refreshGames() {
-  games = await api("GET", "/games").catch(() => games);
+  const list = await api("GET", "/games").catch(() => null);
+  if (list) games = list;
+  return !!list;
 }
 
 // Requests on the socket that expect an answer (a board intent, D-102): seq -> resolve.
@@ -3390,8 +3399,13 @@ function connect() {
       document.body.classList.remove("offline");
       if (selectedPlayer && !state.players.some((p) => p.id === selectedPlayer)) selectedPlayer = null;
       // The games list serves the lobby and its dialogs, so it isn't fetched again while a game runs. A board opened
-      // during a game still needs it once: without it, the exchange dialog offered no AI player (D-272).
-      if ((state.phase !== "active" && state.phase !== "paused" && state.phase !== "terminating") || !games.length) await refreshGames();
+      // during a game still needs it once: without it, the exchange dialog offered no AI player (D-272). In the lobby
+      // it is fetched only when the state says it may have changed (gamesKey, D-347).
+      const key = state.gamesKey;
+      const lobby = state.phase !== "active" && state.phase !== "paused" && state.phase !== "terminating";
+      if (!games.length || (lobby && (key === undefined || key !== gamesKey))) {
+        if ((await refreshGames()) && key !== undefined) gamesKey = key;
+      }
       render();
       showSoundHint();
       showLocalNotice();
