@@ -9,7 +9,7 @@ A Table Host of its own (port 8139), without the cloud service.
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import call, errors, start_table, wait, watch
+from common import errors, players, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -17,12 +17,7 @@ BASE = "http://127.0.0.1:8139"
 proc = start_table(8139, TABLE_KEY="k", PUBLIC_URL=BASE, AI_DELAY_MS="200")
 
 
-def a(method, path, body=None):
-    return call(BASE, method, "/api/v1" + path, body, {"x-table-key": "k"})
-
-
-def players():
-    return {p["name"]: p for p in a("GET", "/state")["players"]}
+a = table_api(BASE)
 
 
 try:
@@ -75,8 +70,8 @@ try:
         wait(lambda: deck.locator("input[name=name]").input_value().startswith("Player "), 5, "the name field to start with Player N")
         deck.locator("input[name=name]").fill("Dev")
         deck.locator("button[type=submit]").click()
-        wait(lambda: "Dev" in players(), 10, "Dev at the table")
-        assert players()["Dev"]["location"] == "local"
+        wait(lambda: "Dev" in players(a), 10, "Dev at the table")
+        assert players(a)["Dev"]["location"] == "local"
         page.screenshot(path=os.path.join(OUT, "board-deck-lobby.png"))
         # Before a game is chosen, Leave sits beside Change name (D-245); Change name opens at the top, so a phone's
         # keyboard leaves its field in view, with room for the field's focus frame.
@@ -99,24 +94,24 @@ try:
         phone.fill("input[name=name]", "Phone")
         phone.click("button[type=submit]")
         phone.wait_for_selector("text=played from its board", timeout=10000)
-        assert "Phone" not in players()
+        assert "Phone" not in players(a)
 
         # A game of Coin Flip, played from the deck beside the board.
         a("POST", "/ai", {})
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 3, "roundSeconds": 0}})
         deck.locator("#ready").click()
-        wait(lambda: all(x["ready"] for x in players().values()), 10, "everyone ready")
+        wait(lambda: all(x["ready"] for x in players(a).values()), 10, "everyone ready")
         a("POST", "/game/start", {})
         deck.locator("[data-guess=heads]:not([disabled])").first.click(timeout=20000)
         page.wait_for_timeout(1500)
         # D-222: the board hands Dev's seat to an AI player ("Dev (AI)"); the deck offers the seat back, and takes it as
         # Dev, without the name form.
-        seat = players()["Dev"]["seat"]
+        seat = players(a)["Dev"]["seat"]
         a("POST", "/exchange", {"seat": seat, "kind": "ai"})
         deck.locator("[data-board-again]:has-text('Take your seat back')").wait_for(timeout=10000)
         page.screenshot(path=os.path.join(OUT, "board-deck-seat-back.png"))
         deck.locator("[data-board-again]").click()
-        wait(lambda: players().get("Dev", {}).get("seat") == seat and "Dev (AI)" not in players(), 15, "Dev back in the seat")
+        wait(lambda: players(a).get("Dev", {}).get("seat") == seat and "Dev (AI)" not in players(a), 15, "Dev back in the seat")
         assert deck.locator("input[name=name]").count() == 0, "the name form after taking the seat back"
         end = time.time() + 60
         while a("GET", "/state")["phase"] != "finished" and time.time() < end:
@@ -175,7 +170,7 @@ try:
         wait(lambda: page.evaluate("() => document.fullscreenElement === document.documentElement"), 5, "a key to bring fullscreen back")
         # (the hint goes on the browser's fullscreenchange event, a moment after the page is fullscreen)
         page.wait_for_selector("#fullscreen-hint", state="detached", timeout=5000)
-        assert players()["Dev"]["location"] == "local"
+        assert players(a)["Dev"]["location"] == "local"
         b.close()
 finally:
     proc.terminate()

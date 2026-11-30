@@ -43,6 +43,9 @@ def tarball(sha):
 
 attempts = []  # every authorised tarball request, including ones the fake GitHub leaves hanging
 hang = {"on": False}
+released = threading.Event()  # ends a hanging answer
+# How long the service waits for GitHub (the console half of it), shortened from 60 s so the time-out shows at once.
+FETCH_MS = 4000
 
 
 class FakeGitHub(http.server.BaseHTTPRequestHandler):
@@ -63,7 +66,9 @@ class FakeGitHub(http.server.BaseHTTPRequestHandler):
             return self.wfile.write(b'{"message":"Not Found"}')
         attempts.append(time.time())
         if hang["on"]:
-            time.sleep(45)  # GitHub not answering: the console gives up after 30 s (D-232), the service after 60 s
+            # GitHub not answering: the console gives up (D-232), then the service; the answer comes too late for it.
+            released.wait(30)
+            return
         fetches.append(time.time())
         body = tarball("e2e0001")
         self.send_response(200)
@@ -79,7 +84,8 @@ class FakeGitHub(http.server.BaseHTTPRequestHandler):
 github = http.server.ThreadingHTTPServer(("127.0.0.1", GITHUB_PORT), FakeGitHub)
 threading.Thread(target=github.serve_forever, daemon=True).start()
 cloud = start_cloud(CLOUD_PORT, ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]", GAME_REPO_TOKEN=TOKEN,
-                    GAME_REPO_API_URL=f"http://127.0.0.1:{GITHUB_PORT}", GAME_REPOS_FILE=os.path.join(REPO, "deploy", "game-repos.json"))
+                    GAME_REPO_API_URL=f"http://127.0.0.1:{GITHUB_PORT}", GAME_REPOS_FILE=os.path.join(REPO, "deploy", "game-repos.json"),
+                    GAME_REPO_FETCH_MS=str(FETCH_MS))
 host = start_table(TABLE_PORT, PUBLIC_URL=TABLE, TABLE_KEY="k", TABLE_NAME="Den", CLOUD_URL=CLOUD, AI_DELAY_MS="200")
 
 
@@ -232,7 +238,7 @@ try:
         assert console.locator("#repos >> text=extra-games@main").count() == 0
         shot(console, "console-removed")
 
-        # ----- D-232: Refresh is disabled while the fetch runs; after 30 s without an answer it says so, and works again -----
+        # ----- D-232: Refresh is disabled while the fetch runs; after its time without an answer it says so, and works again -----
         hang["on"] = True
         n0 = len(attempts)
         refresh_btn = console.locator("button[data-repo-refresh=extra-games]")
@@ -240,15 +246,18 @@ try:
         assert "from GitHub now" in tip and "every hour" in tip, tip
         refresh_btn.dblclick()
         console.wait_for_selector("button[data-repo-refresh=extra-games]:disabled >> text=Refreshing…")
-        time.sleep(12)  # through the console's 10-second redraw
+        console.evaluate("() => refresh()")  # the console's 10-second redraw, now
         assert refresh_btn.is_disabled() and refresh_btn.inner_text() == "Refreshing…", "Refresh came back during the fetch"
-        console.wait_for_selector("#repo-msg.err >> text=didn't finish in 30 s", timeout=30000)
+        console.wait_for_selector(f"#repo-msg.err >> text=didn't finish in {FETCH_MS // 2000} s", timeout=30000)
         assert "GitHub may be unreachable" in console.inner_text("#repo-msg")
         assert not refresh_btn.is_disabled() and refresh_btn.inner_text() == "Refresh", "Refresh stayed disabled after the time-out"
         assert len(attempts) - n0 == 1, f"a double click started {len(attempts) - n0} fetches"
         shot(console, "console-refresh-timeout")
         hang["on"] = False
-        time.sleep(15)  # the hanging fetch finishes on the service (it shares one fetch per repository)
+        released.set()
+        # The service gives up on the hanging fetch too (it shares one fetch per repository): the repository shows why.
+        repo_error = lambda: next(r for r in call(CLOUD, "GET", "/admin/api/repos", headers={"authorization": f"Bearer {ADMIN}"})["repos"] if r["id"] == "extra-games")["error"]
+        wait(repo_error, 30, "the service to give up on the hanging fetch")
         refresh_btn.click()
         console.wait_for_selector("#repo-msg.ok >> text=is at commit", timeout=30000)
 

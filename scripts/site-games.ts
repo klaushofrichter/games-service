@@ -8,6 +8,7 @@
 //
 //   node scripts/site-games.ts --extra ../extra-games --synth ../synth-game --ge150 ../ge150pro-game
 //   node scripts/site-games.ts --extra ../extra-games skat      # only some games
+//   node scripts/site-games.ts --list                           # the public games as JSON: id, from, repo
 //
 // The built-in games come from games/ here; tests/site-games.test.ts fails when their copy is stale. The others come
 // from checkouts of their repositories (best on main, as tables get them): run this after a change to a game's
@@ -17,27 +18,14 @@ import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderRules } from "../apps/table-host/public/shared/markdown.js";
+import { GAME_PAGES, SOURCE, type SiteGameData } from "../apps/cloud/src/site-games.ts";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const SITE_GAMES_DIR = join(REPO, "apps/cloud/public/site-games");
 const RULES_PICTURES = join(REPO, "apps/cloud/public/site/rules");
 
-/** The public games and where each comes from (the same thirteen as the landing page's list). */
-export const PUBLIC_GAMES: { id: string; repo: string; from: "built-in" | "extra" | "synth" | "ge150" }[] = [
-  { id: "holdem", repo: "klaushofrichter/games-service", from: "built-in" },
-  { id: "roulette", repo: "klaushofrichter/games-service", from: "built-in" },
-  { id: "pachisi", repo: "klaushofrichter/games-service", from: "built-in" },
-  { id: "freecell", repo: "klaushofrichter/games-service", from: "built-in" },
-  { id: "coin-flip", repo: "klaushofrichter/games-service", from: "built-in" },
-  { id: "backgammon", repo: "klaushofrichter/extra-games", from: "extra" },
-  { id: "liars-dice", repo: "klaushofrichter/extra-games", from: "extra" },
-  { id: "chess", repo: "klaushofrichter/extra-games", from: "extra" },
-  { id: "mexican-train", repo: "klaushofrichter/extra-games", from: "extra" },
-  { id: "last-card", repo: "klaushofrichter/extra-games", from: "extra" },
-  { id: "skat", repo: "klaushofrichter/extra-games", from: "extra" },
-  { id: "fm1-synth", repo: "klaushofrichter/synth-game", from: "synth" },
-  { id: "ge150-pro", repo: "klaushofrichter/ge150pro-game", from: "ge150" },
-];
+/** The public games and where each comes from: the website's own list (GAME_PAGES), with each source's repository. */
+export const PUBLIC_GAMES = GAME_PAGES.map(({ id, from }) => ({ id, from, repo: SOURCE[from].repo }));
 
 interface ManifestSetting { key: string; label: string; type: string; random?: boolean }
 interface ManifestAiOption { key: string; label: string; type: string; values?: string[]; labels?: Record<string, string>; min?: number; max?: number; step?: number }
@@ -51,23 +39,8 @@ interface Manifest {
   storage?: boolean;
 }
 
-/** One game's page data, as written to apps/cloud/public/site-games/<id>.json. */
-export interface SiteGame {
-  id: string;
-  name: string;
-  version: string;
-  repo: string;
-  path: string;
-  licence: string;
-  players: { min: number; max: number };
-  ai: { supported: boolean; options: { label: string; values?: string[]; min?: number; max?: number; step?: number }[] };
-  settings: string[];
-  storage: boolean;
-  rules: { title: string; html: string };
-}
-
 /** The page data of the game in `dir` (its folder), and the pictures its rules use (relative to the folder). */
-export async function siteGame(dir: string, repo: string, licence: string): Promise<{ game: SiteGame; pictures: string[] }> {
+export async function siteGame(dir: string, repo: string, licence: string): Promise<{ game: SiteGameData; pictures: string[] }> {
   const m = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")) as Manifest;
   const md = await readFile(join(dir, "how-to-play.md"), "utf8");
   const rules = renderRules(md, `/site/rules/${m.id}/`) as { title: string; html: string };
@@ -101,9 +74,11 @@ export async function licenceOf(root: string): Promise<string> {
   return first.replace(/\s+License$/i, "");
 }
 
-export const siteGameJson = (g: SiteGame) => JSON.stringify(g, null, 1) + "\n";
+export const siteGameJson = (g: SiteGameData) => JSON.stringify(g, null, 1) + "\n";
 
 async function main(argv: string[]) {
+  // The list itself, for the screenshot scripts (scripts/site-screenshots.py, scripts/site_game_pages.py).
+  if (argv[0] === "--list") return console.log(JSON.stringify(PUBLIC_GAMES));
   const roots: Record<string, string> = { "built-in": REPO };
   const only: string[] = [];
   for (let i = 0; i < argv.length; i++) {

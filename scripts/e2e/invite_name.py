@@ -4,10 +4,10 @@ characters; the link carries it (?name=) and the invite page fills it in, still 
 (an emoji counts once).
   python3 scripts/e2e/invite_name.py out/
 """
-import os, sys, time
+import os, sys
 from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
-from common import call, start_cloud, start_table, wait, watch
+from common import pair_table, start_cloud, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -16,12 +16,10 @@ CLOUD, TABLE = "http://127.0.0.1:8097", "http://127.0.0.1:8098"
 
 cloud = start_cloud(8097, ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]")
 host = start_table(8098, PUBLIC_URL=TABLE, TABLE_KEY="k", CLOUD_URL=CLOUD)
-state = lambda: call(TABLE, "GET", "/api/v1/state", headers={"x-table-key": "k"})
+a = table_api(TABLE)
 
 try:
-    code = wait(lambda: state()["cloud"].get("pairingCode"), 15, "the pairing code")
-    call(CLOUD, "POST", f"/admin/api/tables/pair/{code}", {}, {"authorization": f"Bearer {ADMIN}"})
-    wait(lambda: state()["cloud"]["status"] == "online")
+    pair_table(CLOUD, ADMIN, a, settle=0)
     with sync_playwright() as p:
         b = p.chromium.launch()
         board = b.new_page(viewport={"width": 1920, "height": 1080})

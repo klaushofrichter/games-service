@@ -9,6 +9,8 @@ export interface GameRepoOptions {
   token?: string;
   /** GitHub's REST API; tests point this at a fake. */
   apiUrl?: string;
+  /** How long a repository's download may take before the service gives up (default 60 s; GAME_REPO_FETCH_MS). */
+  fetchTimeoutMs?: number;
 }
 
 export interface GameRepo {
@@ -51,7 +53,7 @@ async function fetchRepoBundle(repo: string, ref: string, o: GameRepoOptions) {
       ...(o.token ? { authorization: `Bearer ${o.token}` } : {}),
     },
     redirect: "follow",
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(o.fetchTimeoutMs ?? 60_000),
   });
   if (r.status === 404) throw new Error(o.token ? `GitHub says ${repo}@${ref} does not exist, or GAME_REPO_TOKEN cannot read it` : `GitHub says ${repo}@${ref} does not exist (a private repository needs GAME_REPO_TOKEN)`);
   if (r.status === 401 || r.status === 403) throw new Error(`GitHub refused access to ${repo} (${r.status}); check GAME_REPO_TOKEN`);

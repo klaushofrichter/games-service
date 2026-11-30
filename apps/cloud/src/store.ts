@@ -43,6 +43,12 @@ export class Store {
   private db: DatabaseSync;
   private timer: NodeJS.Timeout | null = null;
   private log: (msg: string) => void;
+  /** Each log file's size, kept as logs are written and deleted: usage() never lists the logs directory (D-348). */
+  private logSizes = new Map<string, number>();
+  /** What the damaged or replaced databases beside state.db take; they change only while the store opens. */
+  private asideBytes = 0;
+  /** Runs before every snapshot (hourly and at shutdown): the server writes what it keeps in memory only (lastSeen). */
+  beforeSnapshot: (() => void) | null = null;
   private stmts: {
     put: ReturnType<DatabaseSync["prepare"]>;
     del: ReturnType<DatabaseSync["prepare"]>;
@@ -72,6 +78,9 @@ export class Store {
     if (this.persistent) {
       mkdirSync(join(this.dataDir!, "logs"), { recursive: true });
       this.pruneAside();
+      const dir = this.dataDir!;
+      for (const f of readdirSync(dir)) if (/^state\.db\.(damaged|replaced)-/.test(f)) this.asideBytes += fileSize(join(dir, f));
+      for (const f of readdirSync(join(dir, "logs"))) this.logSizes.set(f, fileSize(join(dir, "logs", f)));
       // Keep the snapshot this start found, before writing a new one. After a Velero restore that is the consistent
       // copy from the backup; if the service started once before anyone set RESTORE_FROM_SNAPSHOT, the new startup
       // snapshot is a copy of the restored (possibly torn) state.db, and "previous" in the marker still reaches the
@@ -119,6 +128,7 @@ export class Store {
     const p = this.logPath(id);
     await writeFile(`${p}.tmp`, data);
     await rename(`${p}.tmp`, p);
+    this.logSizes.set(`${id}.zip`, data.length);
   }
 
   async readLog(id: string): Promise<Buffer | null> {
@@ -135,6 +145,7 @@ export class Store {
 
   deleteLog(id: string) {
     rmSync(this.logPath(id), { force: true });
+    this.logSizes.delete(`${id}.zip`);
   }
 
   /** Log files on disk that no record mentions (left by a restore from an older snapshot, or a crash mid-upload). */
@@ -145,6 +156,7 @@ export class Store {
       const id = f.replace(/\.zip(\.tmp)?$/, "");
       if (f.endsWith(".tmp") || !known.has(id)) {
         rmSync(join(this.dataDir!, "logs", f), { force: true });
+        this.logSizes.delete(f);
         n++;
       }
     }
@@ -162,26 +174,18 @@ export class Store {
     }
   }
 
-  /** What the service's own files take on the volume, by part, in bytes. */
+  /** What the service's own files take on the volume, by part, in bytes. The logs and the set-aside databases are
+   * counted as they change; only the database and its snapshot are asked of the file system. */
   usage(): { database: number; snapshot: number; logs: number; aside: number } | null {
     if (!this.persistent) return null;
-    const size = (p: string) => {
-      try {
-        return statSync(p).size;
-      } catch {
-        return 0;
-      }
-    };
     const dir = this.dataDir!;
     let logs = 0;
-    for (const f of readdirSync(join(dir, "logs"))) logs += size(join(dir, "logs", f));
-    let aside = 0;
-    for (const f of readdirSync(dir)) if (/^state\.db\.(damaged|replaced)-/.test(f)) aside += size(join(dir, f));
+    for (const n of this.logSizes.values()) logs += n;
     return {
-      database: ["", "-wal", "-shm"].reduce((a, x) => a + size(join(dir, `state.db${x}`)), 0),
-      snapshot: size(join(dir, "snapshots", "state.db")),
+      database: ["", "-wal", "-shm"].reduce((a, x) => a + fileSize(join(dir, `state.db${x}`)), 0),
+      snapshot: fileSize(join(dir, "snapshots", "state.db")),
       logs,
-      aside,
+      aside: this.asideBytes,
     };
   }
 
@@ -196,6 +200,11 @@ export class Store {
   /** Write snapshots/state.db: a consistent copy, through a temporary file so a reader never sees half of one. */
   snapshot() {
     if (!this.persistent) return;
+    try {
+      this.beforeSnapshot?.();
+    } catch (e) {
+      this.log(`WARNING: before the snapshot: ${(e as Error).message}`);
+    }
     const dir = join(this.dataDir!, "snapshots");
     mkdirSync(dir, { recursive: true });
     const tmp = join(dir, "state.db.tmp");
@@ -276,6 +285,15 @@ function openWithRecovery(dir: string, log: (m: string) => void): { db: Database
     const aside = moveAside("damaged");
     log(`ERROR: state.db is damaged (${reason}) and there is no snapshot; starting with an empty state. The damaged file is ${aside}`);
     return { db: openChecked(main), opened: { how: "corrupt-fresh", detail: reason } };
+  }
+}
+
+/** A file's size, 0 when it is not there. */
+function fileSize(path: string) {
+  try {
+    return statSync(path).size;
+  } catch {
+    return 0;
   }
 }
 
