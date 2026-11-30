@@ -7,12 +7,20 @@ Needs Pillow and a checkout of extra-games.
   python3 scripts/site-screenshots.py ../extra-games chess      # only some
   python3 scripts/site-screenshots.py ../extra-games statistics # the statistics window after a game of Hold'em
   python3 scripts/site-screenshots.py ../extra-games viewer     # the Game Viewer with a Hold'em simulation
+  python3 scripts/site-screenshots.py ../extra-games pages [game ...] [--synth=../synth-game] [--ge150=../ge150pro-game]
+                                                                 # the carousels of the games' pages (D-344)
 """
 import json, os, shutil, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "e2e"))
 from PIL import Image
 from playwright.sync_api import sync_playwright
 from common import call, start_cloud, start_table, wait
+
+if len(sys.argv) > 2 and sys.argv[2] == "pages":
+    # The games' own pages (D-344): their carousels, in scripts/site_game_pages.py.
+    import runpy
+    runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "site_game_pages.py"), run_name="__main__")
+    sys.exit(0)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)

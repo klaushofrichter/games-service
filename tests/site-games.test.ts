@@ -1,0 +1,136 @@
+// The games' pages and the game directory on the website (D-344): one page per public game from one template, with
+// the rules as the phones show them, a score card from the manifest, 3 to 12 screenshots, and links; the data copied
+// from the games' folders by scripts/site-games.ts (the built-in games' copy must be up to date).
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { startCloud } from "../apps/cloud/src/server.ts";
+import { GAME_PAGES, type Shot } from "../apps/cloud/src/site-games.ts";
+import { licenceOf, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const SITE = join(ROOT, "apps/cloud/public/site");
+let cloud: Awaited<ReturnType<typeof startCloud>> | null = null;
+let base = "";
+afterEach(async () => {
+  await cloud?.close();
+  cloud = null;
+});
+async function start() {
+  cloud = await startCloud({ port: 0, host: "127.0.0.1", publicUrl: "http://127.0.0.1", adminToken: "t".repeat(20) } as never);
+  base = `http://127.0.0.1:${cloud.port}`;
+}
+const get = (path: string) => fetch(base + path, { redirect: "manual" });
+const shots = async () => JSON.parse(await readFile(join(SITE_GAMES_DIR, "shots.json"), "utf8")) as Record<string, Shot[]>;
+
+/** Every link to another website a game's page may carry (checked live before release, D-344). */
+const EXTERNAL = new Set([
+  "https://en.wikipedia.org/wiki/Texas_hold_%27em",
+  "https://en.wikipedia.org/wiki/Backgammon",
+  "https://en.wikipedia.org/wiki/Roulette",
+  "https://en.wikipedia.org/wiki/Liar%27s_dice",
+  "https://en.wikipedia.org/wiki/Chess",
+  "https://en.wikipedia.org/wiki/Pachisi",
+  "https://en.wikipedia.org/wiki/Mexican_Train",
+  "https://en.wikipedia.org/wiki/Last_card",
+  "https://en.wikipedia.org/wiki/Crazy_Eights",
+  "https://en.wikipedia.org/wiki/FreeCell",
+  "https://en.wikipedia.org/wiki/Skat_(card_game)",
+  "https://en.wikipedia.org/wiki/Coin_flipping",
+  "https://www.thebluerings.com/skat-cheat-sheet-standard-deck/",
+  "https://skatgame.net/intro/Reference2.pdf",
+  "https://www.mooeraudio.com/products/207.html",
+  "https://www.mooeraudio.com/",
+  "https://www.amazon.com/dp/B0FKH1X1YP?tag=game-table-20",
+  "https://github.com/joakimeriksson/fm1-emu",
+  "https://joakimeriksson.github.io/fm1-emu/smk37/",
+]);
+
+describe("the games' pages (D-344)", () => {
+  it("lists the thirteen public games of the landing page, and no other", async () => {
+    const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
+    const listed = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)"/g)].map((m) => m[1]);
+    expect(GAME_PAGES.map((g) => g.id).sort()).toEqual(listed.sort());
+    expect(PUBLIC_GAMES.map((g) => g.id).sort()).toEqual(listed.sort());
+    expect(listed).toHaveLength(13);
+  });
+
+  it("keeps the built-in games' rules and score card in step with their folders (run scripts/site-games.ts)", async () => {
+    for (const { id, repo, from } of PUBLIC_GAMES) {
+      if (from !== "built-in") continue;
+      const { game, pictures } = await siteGame(join(ROOT, "games", id), repo, await licenceOf(ROOT));
+      const kept = await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8");
+      expect(kept, `${id}: stale, run node scripts/site-games.ts`).toBe(siteGameJson(game));
+      for (const p of pictures) {
+        expect(await readFile(join(SITE, "rules", id, p)), `${id}: ${p}`).toEqual(await readFile(join(ROOT, "games", id, p)));
+      }
+    }
+  });
+
+  it("has data, 3 to 12 screenshots and the rules' pictures for every game", async () => {
+    const all = await shots();
+    for (const { id } of GAME_PAGES) {
+      const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
+      expect(d.id).toBe(id);
+      expect(d.rules.html.length, id).toBeGreaterThan(500);
+      for (const [, src] of d.rules.html.matchAll(/<img src="\/site\/([^"]+)"/g)) expect(existsSync(join(SITE, src)), `${id}: ${src}`).toBe(true);
+      const list = all[id] ?? [];
+      expect(list.length, `${id}: screenshots`).toBeGreaterThanOrEqual(3);
+      expect(list.length, `${id}: screenshots`).toBeLessThanOrEqual(12);
+      for (const s of list) {
+        expect(existsSync(join(SITE, s.src.slice("/site/".length))), s.src).toBe(true);
+        expect(s.caption.length, s.src).toBeGreaterThan(10);
+        expect(["board", "phone", "window"]).toContain(s.kind);
+      }
+      expect(new Set(list.map((s) => s.src)).size, `${id}: a picture twice`).toBe(list.length);
+    }
+  });
+
+  it("serves the directory and every game's page: score card, carousel, rules and links", async () => {
+    await start();
+    const dir = await (await get("/games")).text();
+    expect(dir).toContain("<title>Games · Game Table</title>");
+    for (const { id } of GAME_PAGES) expect(dir, id).toContain(`href="/games/${id}"`);
+    expect(dir.match(/class="gcard /g)).toHaveLength(13);
+    expect((await get("/games/no-such-game")).status).toBe(404);
+    expect((await get("/games/")).status).toBe(404);
+    const all = await shots();
+    for (const { id } of GAME_PAGES) {
+      const r = await get(`/games/${id}`);
+      expect(r.status, id).toBe(200);
+      const html = await r.text();
+      expect(html, id).not.toMatch(/\{\{\w+\}\}/);
+      expect(html.match(/<title>[^<]+ · Game Table<\/title>/), id).not.toBeNull();
+      for (const row of ["Players", "AI players", "Settings remembered", "Source", "Licence"]) expect(html, `${id}: ${row}`).toContain(`<dt>${row}</dt>`);
+      expect(html.match(/class="slide /g)?.length, id).toBe(all[id]!.length);
+      expect(html, id).toContain('class="rules');
+      expect(html, id).toContain(`href="https://github.com/`);
+      // Links to other websites: only the ones listed above, each opening apart; the private games never named.
+      for (const [a, href] of html.matchAll(/<a\b[^>]*href="(https?:\/\/[^"]+)"[^>]*>/g)) {
+        const url = href!.replaceAll("&amp;", "&");
+        if (!url.startsWith("https://github.com/klaushofrichter/")) expect(EXTERNAL.has(url), `${id}: ${url}`).toBe(true);
+        expect(a, a).toContain('target="_blank"');
+        expect(a, a).toMatch(/rel="[^"]*noopener/);
+      }
+      expect(html).not.toMatch(/loopy|starforge|traders/i);
+    }
+  });
+
+  it("marks the Amazon link as sponsored, with the tracking ID and the disclosure (D-331)", async () => {
+    await start();
+    let found = 0;
+    for (const { id } of GAME_PAGES) {
+      const html = await (await get(`/games/${id}`)).text();
+      for (const [a, href] of html.matchAll(/<a\b[^>]*href="(https:\/\/(?:www\.)?(?:amazon\.[a-z.]+|amzn\.to)[^"]*)"[^>]*>[^<]*/g)) {
+        found++;
+        expect(new URL(href!.replaceAll("&amp;", "&")).searchParams.get("tag"), id).toBe("game-table-20");
+        expect(a).toContain('rel="sponsored noopener noreferrer"');
+        expect(a).toContain('target="_blank"');
+        expect(a).toMatch(/sponsored link/i);
+        expect(html).toContain("as an Amazon Associate we earn from qualifying purchases");
+      }
+    }
+    expect(found).toBe(1); // GE150 Pro's
+  });
+});

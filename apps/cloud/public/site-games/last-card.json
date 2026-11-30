@@ -1,0 +1,27 @@
+{
+ "id": "last-card",
+ "name": "Last Card",
+ "version": "2026.11.28.1",
+ "repo": "klaushofrichter/extra-games",
+ "path": "games/last-card",
+ "licence": "MIT",
+ "players": {
+  "min": 2,
+  "max": 8
+ },
+ "ai": {
+  "supported": true,
+  "options": []
+ },
+ "settings": [
+  "Points to win the game",
+  "Seconds per turn (0 = no limit)",
+  "Seconds to show the scores after a round",
+  "Tap a card to play it (as well as pushing it off)"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Last Card",
+  "html": "<p>Be the first to play all your cards, again and again, until you reach the points to win. For 2 to 8 players.</p>\n<h3>In short</h3>\n<ul><li>On your turn, push a card up and off the top of your phone onto the pile: same colour, or same number or symbol.</li><li>Skip, Reverse and Draw Two hit the next player; a Wild picks the colour.</li><li>You may draw a card instead of playing (you must if nothing fits). Play it if it fits, or keep it.</li><li>Play your last card first to score what everyone else still holds.</li></ul>\n<p><img src=\"/site/rules/last-card/assets/how-to-play.svg\" alt=\"Push a card off your phone onto the pile\" loading=\"lazy\"></p>\n<h3>Playing a card</h3>\n<p>The cards that fit the pile lift and glow on your phone when it is your turn. Touch one and push it up: it leaves your phone at the top and comes onto the board at your edge. Let go of it above the line under the status, push more than half of it off the top, or flick it, and it flies onto the pile. A card that doesn&#39;t fit bounces back.</p>\n<p>A card fits when it has the colour shown around the pile, or the same number or symbol as the top card. Wild cards always fit; you pick the colour the next player must play.</p>\n<h3>The special cards</h3>\n<div class=\"md-table\"><table><thead><tr><th>Card</th><th>What it does</th></tr></thead><tbody><tr><td>Skip</td><td>The next player misses their turn.</td></tr><tr><td>Reverse</td><td>Play goes the other way round. With two players it works like Skip.</td></tr><tr><td>Draw Two</td><td>The next player draws two cards and misses their turn.</td></tr><tr><td>Wild</td><td>You pick the colour.</td></tr><tr><td>Wild Draw Four</td><td>You pick the colour, and the next player draws four cards and misses their turn.</td></tr></tbody></table></div>\n<h3>Drawing</h3>\n<p>Tap <strong>Draw a card</strong> (you must if nothing fits). If the new card fits you may play it straight away, or tap <strong>Keep it</strong>. If it doesn&#39;t fit, your turn ends. When the draw pile runs out, the pile is shuffled into a new one, all but its top card.</p>\n<p>When you are down to one card, the board calls <strong>Last card!</strong> for you.</p>\n<h3>Scoring</h3>\n<p>The first player to play all their cards wins the round and scores the cards left in everyone else&#39;s hands: numbers count their value, Skip, Reverse and Draw Two 20, wild cards 50. The first to the <strong>Points to win the game</strong> wins.</p>\n<h3>Settings</h3>\n<div class=\"md-table\"><table><thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead><tbody><tr><td>Points to win the game</td><td>200</td><td>The game ends when a player reaches it.</td></tr><tr><td>Seconds per turn (0 = no limit)</td><td>30</td><td>When time runs out, the table plays a card for you, or draws one and keeps it.</td></tr><tr><td>Seconds to show the scores after a round</td><td>12</td><td>The pause before the next round is dealt.</td></tr><tr><td>Tap a card to play it (as well as pushing it off)</td><td>Off</td><td>A short tap on a card that fits plays it, too.</td></tr></tbody></table></div>\n<p>On the board, <strong>Card animation</strong> in the settings makes cards fly faster or slower.</p>\n<h3>Dealing, awards and changing players</h3>\n<p>Everyone gets seven cards; the first card on the pile is always a number. Each round, the next player starts. At the end, <strong>Statistics</strong> on the board shows awards such as <em>Out First</em>, <em>Troublemaker</em>, <em>Wild One</em> and <em>Light Fingers</em>.</p>\n<p>A game keeps its players. If someone has to go, the board can exchange them for another person or an AI player (tap their name in the board&#39;s settings, or <strong>Exchange</strong> at their seat when their phone is away): the newcomer plays on with the same cards and score.</p>"
+ }
+}

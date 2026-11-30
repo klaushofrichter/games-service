@@ -1,0 +1,35 @@
+{
+ "id": "liars-dice",
+ "name": "Liar's Dice",
+ "version": "2026.11.28.1",
+ "repo": "klaushofrichter/extra-games",
+ "path": "games/liars-dice",
+ "licence": "MIT",
+ "players": {
+  "min": 2,
+  "max": 6
+ },
+ "ai": {
+  "supported": true,
+  "options": [
+   {
+    "label": "Play style",
+    "values": [
+     "Cautious",
+     "Bold"
+    ]
+   }
+  ]
+ },
+ "settings": [
+  "Dice per player",
+  "Ones are wild",
+  "Seconds per turn (0 = no limit)",
+  "Seconds to show the dice after a call (0 = until Next round)"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Liar&#39;s Dice",
+  "html": "<p>Be the last player with dice. Everyone rolls in secret; you bid on what is under <em>all</em> the cups together, or call the last bid a lie.</p>\n<h3>In short</h3>\n<ul><li>Your dice are on your phone; nobody else can see them.</li><li>On your turn, raise the bid (more dice, or as many of a higher face) or call <strong>Liar!</strong></li><li>A call opens every cup. If at least that many dice match (ones are wild), the caller loses a die; otherwise the bidder does.</li><li>The last player with dice wins.</li></ul>\n<h3>What you see</h3>\n<ul><li><strong>Your phone</strong> shows your own dice and nobody else&#39;s. On your turn it has the bid builder and the <strong>Liar!</strong> button.</li><li><strong>The board</strong> shows the current bid, whose turn it is, how many dice each player has left, and, after a call, every cup laid open.</li></ul>\n<h3>How a round works</h3>\n<ol><li>Everyone rolls their dice. Only you see yours.</li><li>The opening player bids: a number of dice and a face, like &quot;three fives&quot;. It means <em>there are at least three fives on the whole table</em>, counting everyone&#39;s dice.</li><li>Turns pass around the table. On your turn you either <strong>raise</strong> or call <strong>Liar!</strong></li><li>A bid can&#39;t be higher than the number of dice on the table. A raise is more dice of any face (&quot;four twos&quot; beats &quot;three fives&quot;), or the same number of a higher face (&quot;three sixes&quot; beats &quot;three fives&quot;).</li><li>Calling <strong>Liar!</strong> ends the round: every cup is opened on the board and the dice that match the bid are counted.</li></ol>\n<h3>Who loses a die</h3>\n<ul><li>If there are <strong>at least</strong> as many as bid, the bid holds and the <strong>caller</strong> loses a die.</li><li>If there are fewer, the bid was a lie and the <strong>bidder</strong> loses a die.</li><li>An exact count holds.</li></ul>\n<p>The loser opens the next round (if they just went out, the next player does). Lose your last die and you are out; you can still watch the reveals on the board.</p>\n<p><img src=\"/site/rules/liars-dice/assets/call.svg\" alt=\"A call on four fives: the matching dice are counted, wild ones included\" loading=\"lazy\"></p>\n<h3>Wild ones</h3>\n<p>With <strong>Ones are wild</strong> on (the default), every one counts as whatever face is being bid. Because of that, you can&#39;t bid on ones. Turn it off and ones are a normal face that you can bid on.</p>\n<h3>When time runs out</h3>\n<p>If <strong>Seconds per turn</strong> runs out:</p>\n<ul><li>With no bid yet, the table opens for you with one die of the face you hold most.</li><li>With a bid in front of you, the table calls <strong>Liar!</strong> for you.</li></ul>\n<h3>Settings</h3>\n<div class=\"md-table\"><table><thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead><tbody><tr><td>Dice per player</td><td>5</td><td>Dice each player starts with (2 to 6)</td></tr><tr><td>Ones are wild</td><td>On</td><td>Ones count toward every bid on another face</td></tr><tr><td>Seconds per turn (0 = no limit)</td><td>45</td><td>Time to bid or call (up to 120)</td></tr><tr><td>Seconds to show the dice after a call (0 = until Next round)</td><td>20</td><td>How long the open cups stay up (up to 60); <strong>Next round</strong> on the board goes on at once</td></tr></tbody></table></div>\n<h3>Changing players</h3>\n<p>A game keeps its players. If someone has to go, the board can exchange them for another person or an AI player (tap their name in the board&#39;s settings, or <strong>Exchange</strong> at their seat when their phone is away): the newcomer plays on with the same dice, even in the middle of a round.</p>\n<h3>Tips</h3>\n<ul><li>Count what you can see: your own dice plus about a third of the others&#39; for any face (with wild ones), a sixth without.</li><li>The bigger the table, the bolder a bid can be.</li></ul>\n<blockquote>AI players come in two styles: <em>cautious</em> players call early, <em>bold</em> ones believe more and sometimes push the bid a die further.</blockquote>"
+ }
+}

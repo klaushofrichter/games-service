@@ -1,0 +1,183 @@
+<!--
+title: {{name}} · Game Table
+description: {{name}} on Game Table: the rules as the players' phones show them, screenshots of the board and the phones, AI players, settings and links.
+-->
+<style>
+/* A game's own page (/games/<id>, D-344): one template for every public game. server.ts fills the places in double braces from
+   site-games.ts: the score card and the rules from the game's manifest and how-to-play.md, the carousel from
+   shots.json, the words and the links from GAME_PAGES. */
+.gp-hero { padding: 140px 0 60px; background: radial-gradient(60% 70% at 80% 30%, rgba(47,100,87,.45), transparent 70%); }
+.gp-hero .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.crumbs { font-size: 14px; color: var(--faint); margin-bottom: 18px; }
+.crumbs a { color: var(--soft); }
+.gp-hero h1 { font-size: clamp(46px, 5.6vw, 76px); margin: 14px 0 22px; }
+.gp-src { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--soft); }
+.gp-src.extra { color: var(--brass-hi); border-color: var(--brass-deep); }
+.gp-hero .ctas { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 32px; }
+/* the score card */
+.scorecard dl { margin: 0; }
+.scorecard { padding: 26px 28px 10px; border-radius: 22px; background: linear-gradient(160deg, var(--felt-mid), var(--felt)); border: 1px solid var(--brass-deep); box-shadow: 0 30px 70px rgba(0,0,0,.4); }
+.scorecard h2 { font: 600 13px/1 var(--text); letter-spacing: .22em; text-transform: uppercase; color: var(--brass); margin-bottom: 8px; }
+.sc-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.sc-row:first-of-type { border-top: 0; }
+.sc-row dt { color: var(--faint); font-size: 14px; padding-top: 3px; }
+.sc-row dd { margin: 0; display: grid; gap: 3px; }
+.sc-row dd b { font: 600 21px/1.2 var(--display); color: var(--ink); }
+.sc-row dd span { color: var(--soft); font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+/* the carousel: a row that scrolls sideways (swipe, wheel, keys), one picture at a time */
+.shots-sec { padding: 40px 0 90px; }
+.carousel { position: relative; }
+.track { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 18px; }
+.track::-webkit-scrollbar { display: none; }
+.track:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
+.slide { margin: 0; scroll-snap-align: center; display: grid; gap: 14px; }
+.slide .frame { aspect-ratio: 16 / 9; display: grid; place-items: center; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2); background: radial-gradient(70% 80% at 50% 40%, #16443a, var(--felt-deep)); }
+.slide .frame img { width: 100%; height: 100%; object-fit: contain; }
+.slide.phone .frame img { width: auto; height: 94%; border-radius: 22px; border: 5px solid #0b0b0b; box-shadow: 0 20px 50px rgba(0,0,0,.55); }
+.slide.window .frame img { object-fit: cover; }
+.slide figcaption { color: var(--soft); font-size: 15.5px; min-height: 2.6em; padding: 0 4px; }
+.cr-bar { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.cr-btn { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font: inherit; font-size: 20px; color: var(--ink); background: rgba(255,255,255,.03); border: 1px solid var(--line-2); cursor: pointer; transition: border-color .2s, background .2s; }
+.cr-btn:hover { border-color: var(--brass-deep); background: rgba(214,169,74,.08); }
+.cr-dots { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; justify-content: center; }
+.cr-dots button { width: 11px; height: 11px; padding: 0; border-radius: 50%; border: 1px solid var(--line-2); background: transparent; cursor: pointer; }
+.cr-dots button[aria-current="true"] { background: var(--brass); border-color: var(--brass); }
+.cr-count { color: var(--faint); font-size: 14px; min-width: 54px; text-align: right; }
+/* the rules and the links */
+.rules-sec { padding: 40px 0 120px; }
+.rules-sec .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.rules { color: var(--soft); font-size: 16.5px; }
+.rules > h3:first-child { margin-top: 0; }
+.rules h3 { font: 600 28px/1.2 var(--display); color: var(--ink); margin: 40px 0 14px; }
+.rules h4 { font: 600 20px/1.3 var(--display); color: var(--ink); margin: 28px 0 10px; }
+.rules p, .rules ul, .rules ol, .rules blockquote { margin: 0 0 14px; }
+.rules ul, .rules ol { padding-left: 22px; }
+.rules li { margin: 4px 0; }
+.rules strong { color: var(--ink); }
+.rules code { color: var(--brass-hi); font-size: .92em; }
+.rules blockquote { padding: 12px 18px; border-left: 2px solid var(--brass-deep); background: rgba(15,42,36,.55); border-radius: 0 12px 12px 0; }
+.rules hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.rules img { margin: 18px auto; max-height: 520px; width: auto; border-radius: 12px; }
+.rules .md-table { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--line); border-radius: 12px; }
+.rules table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+.rules th, .rules td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+.rules thead th { border-top: 0; color: var(--ink); background: rgba(15,42,36,.7); }
+.rules-note { margin: -30px 0 34px; color: var(--faint); font-size: 14.5px; }
+.side-card { position: sticky; top: 96px; padding: 24px 26px; border-radius: 20px; border: 1px solid var(--line); background: rgba(15,42,36,.55); }
+.side-card h3 { font: 600 13px/1 var(--text); letter-spacing: .22em; text-transform: uppercase; color: var(--brass); margin-bottom: 14px; }
+.side-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.side-card li a { font-weight: 600; }
+.side-card li p { color: var(--soft); font-size: 14.5px; margin-top: 3px; }
+.side-card li.sponsored { padding: 12px 14px; border: 1px dashed var(--brass-deep); border-radius: 12px; }
+.disclosure { margin-top: 16px; color: var(--faint); font-size: 13.5px; }
+.pager { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 70px; padding-top: 26px; border-top: 1px solid var(--line); font-weight: 600; }
+.pager a:nth-child(2) { color: var(--soft); }
+@media (max-width: 1080px) {
+  .gp-hero .grid, .rules-sec .grid { grid-template-columns: minmax(0, 1fr); }
+  .side-card { position: static; }
+}
+@media (max-width: 640px) {
+  .gp-hero { padding-top: 110px; }
+  .sc-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .scorecard { padding: 20px 20px 6px; }
+  .slide.phone .frame { aspect-ratio: 3 / 4; }
+  .cr-count { display: none; }
+}
+</style>
+<main>
+<!-- ============ THE GAME ============ -->
+<section class="gp-hero" id="game">
+  <div class="wrap grid">
+    <div>
+      <p class="crumbs rv"><a href="/games">Games</a> › {{name}}</p>
+      <span class="gp-src{{sourceClass}} rv">{{source}}</span>
+      <h1 class="rv" style="--d:.06s">{{name}}</h1>
+      <p class="lede rv" style="--d:.12s">{{lede}}</p>
+      <div class="ctas rv" style="--d:.18s">
+        <a class="btn primary" href="#rules">How to play</a>
+        <a class="btn" href="/#download">Play it at home</a>
+      </div>
+    </div>
+    <div class="scorecard rv" style="--d:.1s" id="scorecard">
+      <h2>At a glance</h2>
+      <dl>
+        {{scorecard}}
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PICTURES ============ -->
+<section class="shots-sec" id="pictures" aria-label="Screenshots of {{name}}">
+  <div class="wrap">
+    <div class="carousel rv" id="carousel" aria-roledescription="carousel" aria-label="{{name}}: {{count}} screenshots">
+      <div class="track" id="track" tabindex="0" aria-label="Screenshots: arrow keys or swipe to move">
+        {{slides}}
+      </div>
+      <div class="cr-bar">
+        <button class="cr-btn" type="button" data-step="-1" aria-label="Previous picture">‹</button>
+        <div class="cr-dots" id="cr-dots"></div>
+        <span class="cr-count" id="cr-count" aria-live="polite"></span>
+        <button class="cr-btn" type="button" data-step="1" aria-label="Next picture">›</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RULES AND LINKS ============ -->
+<section class="rules-sec" id="rules">
+  <div class="wrap grid">
+    <article>
+      <div class="section-head">
+        <p class="eyebrow rv">How to play</p>
+        <h2 class="rv" style="--d:.06s">{{rulesTitle}}</h2>
+      </div>
+      <p class="rules-note rv">The rules as the Rules sheet on every player's phone shows them, from the game's own how-to-play.md.</p>
+      <div class="rules rv">
+{{rules}}
+      </div>
+    </article>
+    <aside class="side-card rv" style="--d:.08s" id="more">
+      <h3>More about {{name}}</h3>
+      <ul>
+          {{links}}
+      </ul>
+      {{sponsored}}
+    </aside>
+  </div>
+  <div class="wrap">
+    <nav class="pager" aria-label="Other games">{{prev}}<a href="/games">All games</a>{{next}}</nav>
+  </div>
+</section>
+</main>
+<script>
+// The carousel (D-344): the track scrolls sideways with snap points, so a finger swipes it, and the buttons, the dots
+// and the arrow keys move it one picture at a time. No library.
+(() => {
+  "use strict";
+  const { $, $$ } = site;
+  const track = $("#track"), slides = $$(".slide", track), dots = $("#cr-dots"), count = $("#cr-count");
+  if (!track || !slides.length) return;
+  dots.innerHTML = slides.map((_, i) => `<button type="button" aria-label="Picture ${i + 1}"></button>`).join("");
+  const dotBtns = $$("button", dots);
+  let at = 0;
+  const go = (i) => { at = (i + slides.length) % slides.length; track.scrollTo({ left: slides[at].offsetLeft - track.offsetLeft, behavior: site.still ? "auto" : "smooth" }); mark(); };
+  const mark = () => {
+    dotBtns.forEach((d, k) => d.setAttribute("aria-current", String(k === at)));
+    slides.forEach((s, k) => s.toggleAttribute("inert", k !== at));
+    count.textContent = `${at + 1} / ${slides.length}`;
+  };
+  $$("[data-step]").forEach((b) => b.addEventListener("click", () => go(at + Number(b.dataset.step))));
+  dotBtns.forEach((d, k) => d.addEventListener("click", () => go(k)));
+  track.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1, Home: -at, End: slides.length - 1 - at }[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    go(at + step);
+  });
+  // A swipe or a scroll by other means: the picture that settled in view is the current one.
+  let t = null;
+  track.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const k = Math.round(track.scrollLeft / track.clientWidth); if (k !== at) { at = Math.max(0, Math.min(slides.length - 1, k)); mark(); } }, 90); }, { passive: true });
+  mark();
+})();
+</script>

@@ -1,0 +1,40 @@
+{
+ "id": "backgammon",
+ "name": "Backgammon",
+ "version": "2026.11.23.1",
+ "repo": "klaushofrichter/extra-games",
+ "path": "games/backgammon",
+ "licence": "MIT",
+ "players": {
+  "min": 2,
+  "max": 2
+ },
+ "ai": {
+  "supported": true,
+  "options": [
+   {
+    "label": "Strength",
+    "values": [
+     "Beginner",
+     "Average",
+     "Strong",
+     "Wildbg club",
+     "Wildbg expert",
+     "Wildbg master"
+    ]
+   }
+  ]
+ },
+ "settings": [
+  "Points to win the match",
+  "Doubling cube",
+  "Seconds per turn (0 = no limit)",
+  "Undo at the start",
+  "Roll for me at the start"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Backgammon",
+  "html": "<p>Be the first to bring all fifteen of your checkers home and bear them off the board.</p>\n<h3>In short</h3>\n<ul><li>Roll two dice; each die moves one checker that many points. Doubles count four times.</li><li>On the board: tap the dice to roll, tap or drag a checker to its point, then <strong>Done</strong>.</li><li>A lone checker that is hit goes to the bar and must come in again first.</li><li>With all your checkers home, bear them off. First to bear off all fifteen wins.</li></ul>\n<p><img src=\"/site/rules/backgammon/assets/board.svg\" alt=\"The starting position; White moves along the top to the left, then home at the bottom right (dashed)\" loading=\"lazy\"></p>\n<h3>The board</h3>\n<p>Each side has 24 points, numbered from its own home: White counts 24 down to 1, Black the same from the other end, so both move toward their own home board at their right hand. White&#39;s home is points 1 to 6, in front of White on the right. The <strong>bar</strong> divides the board in the middle; the <strong>tray</strong> at the side takes the checkers borne off.</p>\n<p>The game starts with two checkers on your 24-point, five on your 13, three on your 8 and five on your 6.</p>\n<h3>A turn</h3>\n<ol><li><strong>Roll.</strong> Each game starts with the opening roll, thrown for you: one die each (a tie is thrown again), and the player with the higher die plays both numbers. After that, tap the dice on the board or <strong>Roll</strong> on your phone.</li><li><strong>Move.</strong> Each die moves one checker that many points, to a point that is empty, holds your own checkers, or holds a single opposing checker. Two or more opposing checkers block a point. Doubles move four times.</li><li><strong>Done.</strong> Tap <strong>Done</strong> on the board or the phone. Until then, <strong>Undo</strong> takes back your moves one at a time, all of them if you like. With Undo turned off for the match, the turn ends by itself as soon as your dice are played. A move that hits a lone opposing checker shows a larger white ring with marks around that checker.</li></ol>\n<p>You must use both dice if you can, and if only one can be played, the larger one. If no move is possible, the turn passes by itself. The board lights up only the moves that are allowed; a checker can also go several dice at once (tap the far point). You can also drag a checker to where it goes: dropped anywhere else, it slides back with a low &quot;not a good move&quot; sound. On the bar, any of your checkers there can be picked up: the one you touch. Each board moves only the checkers of its own players, in their turn: the table&#39;s board those of the players at the table, a remote player&#39;s board only theirs; an AI player&#39;s checkers only the AI moves. The phone lists the single moves too, as buttons, in your own numbering.</p>\n<h3>Options</h3>\n<ul><li><strong>Roll for me</strong> is each player&#39;s own, on their phone under <em>Your option</em>, at any time: <em>On</em> rolls your dice as your turn begins. When you could double, it waits a moment first, so you can still double; the board&#39;s roll button says <strong>Auto-Roll</strong> meanwhile (a tap rolls at once).</li><li><strong>Undo</strong> is for both players, in the board&#39;s settings (the gear): <em>All moves</em> takes back every move of the turn until Done; <em>Off</em> takes Undo away, and every turn ends by itself once its dice are played.</li></ul>\n<p>Before the match, the settings <strong>Undo at the start</strong> (<em>all</em> or <em>none</em>) and <strong>Roll for me at the start</strong> set both for everyone.</p>\n<h3>Hitting and the bar</h3>\n<p>Landing on a single opposing checker <strong>hits</strong> it: it goes to the bar. A player with a checker on the bar must bring it in first, into the opponent&#39;s home board (a 3 comes in on the opponent&#39;s third point, your 22), before moving anything else.</p>\n<h3>Bearing off</h3>\n<p>When all fifteen of your checkers are in your home board you may bear them off: a die takes a checker off from the point of that number. A die higher than your highest checker bears that checker off. You may also move inside your home instead.</p>\n<h3>Winning and points</h3>\n<ul><li>Bearing off all your checkers wins the game: <strong>1 point</strong>.</li><li>A <strong>gammon</strong> (2 points): the other side has not borne off any checker.</li><li>A <strong>backgammon</strong> (3 points): the other side has borne off none and still has a checker on the bar or in your home board.</li></ul>\n<p><strong>Points to win the match</strong> sets how many points win the match (1 plays a single game). The board shows the score and starts the next game by itself; <strong>Next game</strong> skips the wait.</p>\n<p>Each player&#39;s panel on the board shows their points so far and their <strong>pips</strong>: how far all their checkers still have to travel to bear off (a checker on your 13-point counts 13, one on the bar 25). Both players start with 167; fewer pips means you are ahead in the race.</p>\n<h3>The doubling cube</h3>\n<p>With the <strong>Doubling cube</strong> on, before rolling you may double (on your phone, <strong>Double</strong> on the board, tapped twice to be sure, or a tap on the cube itself, on the table&#39;s board or your own remote one; it is ringed in gold when you may): the other player either <strong>takes</strong>, plays on for twice the points and gets the cube, or <strong>passes</strong> and loses this game at the cube&#39;s value before the double. <strong>Take</strong> and <strong>Pass</strong> are on the phone and on the board, under the double in that player&#39;s box, so the whole match can be played on the board. Only the player holding the cube may double again; a cube in the middle belongs to both. Doubled by mistake, or someone else touched your cube? <strong>Withdraw the double</strong> on your phone takes it back, until the other player has answered. In the <strong>Crawford game</strong>, the first game after a player gets within one point of winning the match, nobody may double. A double that could not change the match any more is not offered.</p>\n<h3>Time and changing players</h3>\n<p><strong>Seconds per turn (0 = no limit)</strong> gives each turn a time limit; when it runs out, the table plays the turn for the player (and takes a double for them; it never doubles for them). An AI player&#39;s <strong>Strength</strong> is set in its settings on the board: beginner, average or strong (this game&#39;s own AI), or wildbg club, wildbg expert or wildbg master, the stronger players of wildbg, a neural-network engine (master looks a roll ahead, so it takes a moment to move).</p>\n<p>A match keeps its two players. If someone has to go, the board can exchange them for another person or an AI player (tap their name in the board&#39;s settings, or <strong>Exchange</strong> at their seat when their phone is away): the newcomer plays on with the same colour, score and cube.</p>\n<blockquote>Tip: tap a picked-up checker again to put it down, or tap another one of yours instead.</blockquote>"
+ }
+}
