@@ -3462,3 +3462,42 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   buttons still turn it on its own until the board turns again. A remote board is unchanged (it faces its player).
   *Implementation (Claude):* `apps/table-host/public/board/stats.js` (`follow`), `board.js` (`render`). Check:
   `scripts/e2e/play.py endings` (the board turned east and back while the window is open; its own button in between).
+
+- **D-348 · 2026-11-30 · Claude** — **A simplify pass over the cloud service, the website and its scripts.** No change
+  in what anyone sees, except where said.
+  - **One list of public games:** `scripts/site-games.ts`'s `PUBLIC_GAMES` is `GAME_PAGES` (`apps/cloud/src/site-games.ts`)
+    with each source's repository (`SOURCE`), and it writes `SiteGameData`, the type the service reads. The screenshot
+    scripts take the ids and repositories from `node scripts/site-games.ts --list` (`common.public_games()`) instead of
+    their own lists. The landing page keeps its own card texts; a test now checks that its cards are `GAME_PAGES` in the
+    same order, with the names, players and sources of the games' data. Chess's card said "or none, or none".
+  - **Dead code:** `SITE_UNLISTED` (empty since D-333) is gone; functions used only in their own file are no longer
+    exported.
+  - **Storage:** the store counts the logs' bytes as they are written and deleted (and the databases set aside at
+    start), so the console's metrics and an upload stat only the database and its snapshot instead of every log file.
+  - **Heartbeats:** a heartbeat is written to the database only when it changes more than `lastSeen` (its metrics, its
+    access code); `lastSeen` is kept in memory, where the console reads it, and written before each snapshot (hourly)
+    and at shutdown.
+  - **Website pages:** a release build makes each page once (no longer 20 file checks per request); development
+    (`APP_VERSION` unset, "dev") still makes a page again when one of its files changes. The compressed copies are
+    kept per page and per what a request fills in, not by the whole page's text.
+  - **Persisted maps:** invites, download tokens and remote sessions are loaded (dropping expired ones) and removed
+    through one helper.
+  - **Repository fetch time:** `GAME_REPO_FETCH_MS` (default 60 s) is how long the service waits for GitHub; the console
+    gives up after half (30 s by default, as before) and is told so by the service. `scripts/e2e/extra.py` sets 4 s and
+    waits for what happens instead of sleeping 45, 12 and 15 s.
+  - **Browser checks:** `scripts/e2e/common.py` has `table_api`, `players`, `pair_table`, `open_invite`, `start_game`,
+    `join_url`/`join_phone` and `table_down()`: while a check stops or restarts a table on purpose (and 3 s after), the
+    browser's `net::ERR_…`, WebSocket, "Failed to load resource" and "Failed to fetch" errors are expected; outside that
+    window they fail the check as before (they were ignored for the whole check in game_data, join_restart, quit,
+    seat_loss and start_options). `reset()` turns the table to face south with `/face`.
+  - **CI:** the e2e job caches pip's downloads and Playwright's Chromium (per pinned version).
+  - **Launcher:** `scripts/package/launch.ts` derives its public links from `PUBLIC_REPOS`, reads each repository's
+    download information once, shares the desktop check of the kiosk and the browser, and its start is split into
+    `fetchRepos`, `buildGamesFolder`, `buildEnv` and `smokeTest`.
+  - **Not done:** the service's and the console's `esc()` stay their own: the cloud image has no `apps/table-host`, so
+    board-kit's cannot be imported there.
+  *Implementation (Claude):* `apps/cloud/src/{server,store,site-games,game-repos,main,auth,log-meta}.ts`,
+  `apps/cloud/public/admin.html`, `apps/cloud/public/site-pages/home.html`, `scripts/site-games.ts`,
+  `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `scripts/e2e/*.py`, `scripts/package/launch.ts`,
+  `.github/workflows/production-checks.yml`; tests: `tests/site-games.test.ts`, `tests/store.test.ts` (a heartbeat
+  that changes only `lastSeen` is not written, and `lastSeen` survives a restart; the logs' running total).
