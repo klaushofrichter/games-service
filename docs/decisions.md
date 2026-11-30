@@ -3301,3 +3301,13 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   | local-table-packages: test-windows / -macos / -linux | 1.9 / 1.4 / 1.0 | 20 (kept) | install and start 1.4 → 10 |
   | local-table-packages: publish / notes | 0.5 / 0.2 | 10 |  |
   | windows-table: windows | 3.3 | 30 (kept) | install and start 2.9 → 10 |
+
+- **D-342 · 2026-11-30 · Klaus** — **In the lobby, an AI player's name in the middle opens its window, like its seat's
+  Configure.** Klaus: "after a game was selected, it is possible to tap a name card which lights up the "Configure
+  Player" button when the player is an AI player, and configure that AI player or remove the AI Player. It is also
+  possible to tap the player name in the middle, which brings up the "Remove" option, but not the Configure. I would
+  like to use the same panel for Remove and Configure in both cases if it is an AI player". The chip of an AI player on
+  the Up next screen opens the AI player's window (D-103: how it plays in the chosen game, and Remove); a person's chip
+  still asks to remove them. The window's Remove now also says why when the developer setting protects that player
+  (D-118), as the chip did. *Implementation (Claude):* `apps/table-host/public/board/board.js` (`playerChip`, the chip's
+  tap, `configureAi`); `scripts/e2e/play.py` (an AI player's chip opens the window and removes it).
