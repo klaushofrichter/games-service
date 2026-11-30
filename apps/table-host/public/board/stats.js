@@ -80,6 +80,13 @@ export function openStatistics({ summary, gameName, overlayRoot, edge = "south",
     for (const b of o.querySelectorAll("[data-face]")) b.classList.toggle("on", b.dataset.face === e);
   };
   face(edge);
+  // The board turned (D-349): the window turns with it. Its own S/N/W/E buttons turn it apart until the board turns again.
+  let boardEdge = edge;
+  o.follow = (e) => {
+    if (e === boardEdge) return;
+    boardEdge = e;
+    face(e);
+  };
   o.recolor = () => {
     for (const el of o.querySelectorAll(".award-name, .player-name")) el.style.color = (colorOf && colorOf(Number(el.dataset.seat))) || "";
   };
