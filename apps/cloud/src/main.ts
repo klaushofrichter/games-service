@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { startCloud } from "./server.ts";
 import { parseRepoConfig } from "./game-repos.ts";
+import { retentionFromEnv, type TableRetention } from "./retention.ts";
 import type { GoogleAuthOptions } from "./auth.ts";
 
 const env = process.env;
@@ -100,6 +101,14 @@ const cfTurn = env.CF_TURN_KEY_ID && env.CF_TURN_API_TOKEN ? { keyId: env.CF_TUR
 
 for (const k of ["LOG_STORAGE_MB", "DATA_LIMIT_MB"] as const) if (env[k] && !(Number(env[k]) >= 1)) fail(`${k} must be a number of megabytes, at least 1 (it is ${env[k]})`);
 
+// When tables age out of the service (D-353): 180 days without contact, pairing requests after 7, warned 30 days before.
+let tableRetention: TableRetention | undefined;
+try {
+  tableRetention = retentionFromEnv(env);
+} catch (e) {
+  fail((e as Error).message);
+}
+
 const cloud = await startCloud({
   port: Number(env.PORT ?? 8081),
   adminToken,
@@ -127,6 +136,7 @@ const cloud = await startCloud({
   dataLimitBytes: env.DATA_LIMIT_MB ? Number(env.DATA_LIMIT_MB) * 1024 * 1024 : undefined,
   // The PREVIEW / DRAFT sash on the public website (D-177): off since D-333; PREVIEW_BANNER=1 brings it back.
   previewBanner: env.PREVIEW_BANNER === "1",
+  tableRetention,
 });
 console.log(`[cloud] ${env.APP_VERSION || "dev"} listening on ${cloud.port}; console at ${consoleUrl ?? `${publicUrl}/admin`}; relays: ${cfTurn ? "Cloudflare TURN" : env.ICE_SERVERS ? "ICE_SERVERS" : "STUN only"}; admin sign-in: ${google ? `Google (${google.allowedEmails.length} allowed)` : "ADMIN_TOKEN only (development)"}`);
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, async () => (await cloud.close(), process.exit(0)));

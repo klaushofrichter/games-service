@@ -77,7 +77,7 @@ host.table.on("state", (s) => {
   const c = s.cloud;
   const line =
     c.status === "pending"
-      ? `[table-host] waiting for admin approval, pairing code ${c.pairingCode}${c.code ? ` (access code ${c.code.hint}…: ${c.code.status})` : ""}`
+      ? `[table-host] ${c.removed ? `removed from the service after ${c.removed.days} days without contact; ` : ""}waiting for admin approval, pairing code ${c.pairingCode}${c.code ? ` (access code ${c.code.hint}…: ${c.code.status})` : ""}`
       : c.code && c.code.status !== "waiting"
         ? `[table-host] service ${c.status}; access code ${c.code.hint}…: ${c.code.status}`
         : "";

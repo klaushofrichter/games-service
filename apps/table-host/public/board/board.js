@@ -1744,8 +1744,11 @@ function cloudNotice() {
   const c = state.cloud;
   // With an access code that the service did not accept, the board says why, beside the pairing code (D-113).
   const codeNote = c.code && c.code.status !== "accepted" && c.code.status !== "waiting" ? ` · access code <span style="white-space:nowrap">${esc(codeMask(c.code.hint))}</span>: ${esc(CODE_STATUS[c.code.status] ?? c.code.status)}` : "";
-  if (c.status === "pending")
-    return `<div class="cloud">Waiting for an admin to approve this table · pairing code <b>${esc(c.pairingCode ?? "…")}</b>${codeNote || (c.code ? "" : " · or enter an access code in Advanced")}</div>`;
+  const pairing = `pairing code <b>${esc(c.pairingCode ?? "…")}</b>${codeNote || (c.code ? "" : " · or enter an access code in Advanced")}`;
+  // Removed by the service after so many days without contact (D-353): it is a new table there and pairs again.
+  if (c.status === "pending" && c.removed)
+    return `<div class="cloud">This table was removed from the service after ${esc(c.removed.days)} days without contact. Pair it again with ${pairing}</div>`;
+  if (c.status === "pending") return `<div class="cloud">Waiting for an admin to approve this table · ${pairing}</div>`;
   if (c.status === "offline") return `<div class="cloud">The table is offline · new games start when the connection returns</div>`;
   if (c.status === "revoked")
     return c.code?.status === "revoked"

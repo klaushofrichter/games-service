@@ -105,7 +105,8 @@ https://games-console.skylar.technology):
   service's storage.
 - **Tables:** a new table shows a pairing code on its board; an admin approves it here. Each table's row shows
   whether it is online (with its remote players, away ones and watchers, as counts), its games played and which game
-  repositories it has; *Disconnect* and *Reconnect* it.
+  repositories it has; *Disconnect* and *Reconnect* it. A table not in touch for 180 days is removed (its logs
+  stay), a pairing request nobody approves after 7; the row says *will be removed on …* from 30 days before (D-353).
 - **Access codes:** codes that approve a table at once (no pairing code), with a validity and the games it brings;
   give one to someone who sets up a table (`TABLE_CODE`, or the board's Advanced window).
 - **Game repositories:** the extra-game repositories the service offers (public, or private with

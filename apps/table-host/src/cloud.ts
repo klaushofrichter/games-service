@@ -117,7 +117,7 @@ export class CloudLink {
     this.identity.accessCode = code;
     this.codeStatus = null;
     await this.save();
-    this.publish(this.table.cloud.status === "pending" ? { status: "pending", pairingCode: this.table.cloud.pairingCode } : { status: this.table.cloud.status as "online" | "offline" | "revoked" });
+    this.publish(this.table.cloud.status === "pending" ? { status: "pending", pairingCode: this.table.cloud.pairingCode, removed: this.table.cloud.removed } : { status: this.table.cloud.status as "online" | "offline" | "revoked" });
     void this.kick();
     return this.codeInfo();
   }
@@ -130,8 +130,9 @@ export class CloudLink {
   }
 
   /** The table's cloud status as the board sees it, with the code's. */
-  private publish(c: { status: "pending" | "online" | "offline" | "revoked"; pairingCode?: string }) {
-    this.table.setCloud({ ...c, code: this.codeInfo() });
+  private publish(c: { status: "pending" | "online" | "offline" | "revoked"; pairingCode?: string; removed?: { days: number } }) {
+    const { removed, ...rest } = c;
+    this.table.setCloud({ ...rest, ...(removed ? { removed } : {}), code: this.codeInfo() });
   }
 
   /** Talk to the service now instead of at the next scheduled tick. */
@@ -248,14 +249,16 @@ export class CloudLink {
     try {
       if (!this.identity.tableToken) {
         const r = await this.req("POST", "/api/tables/hello", { tableId: this.identity.tableId, name: this.table.config.tableName, ...(code ? { accessCode: code } : {}) });
-        const b = (await r.json()) as { status: string; pairingCode?: string; tableToken?: string; config?: TableConfigMsg; code?: unknown };
+        const b = (await r.json()) as { status: string; pairingCode?: string; tableToken?: string; config?: TableConfigMsg; code?: unknown; removed?: { days?: unknown } };
         if (code) this.noteCode(b.code, code);
         if (r.status === 429) {
-          this.publish({ status: "pending", pairingCode: this.table.cloud.pairingCode });
+          this.publish({ status: "pending", pairingCode: this.table.cloud.pairingCode, removed: this.table.cloud.removed });
           return this.schedule(60_000); // too many wrong codes from this address: wait the minute out
         }
         if (b.status === "pending") {
-          this.publish({ status: "pending", pairingCode: b.pairingCode });
+          // Removed by the service after so many days without contact (D-353): the board says why it pairs again.
+          const days = Number(b.removed?.days);
+          this.publish({ status: "pending", pairingCode: b.pairingCode, ...(Number.isInteger(days) && days > 0 ? { removed: { days } } : {}) });
           return this.schedule(this.o.pollMs ?? 5000);
         }
         if (b.status === "revoked") {
