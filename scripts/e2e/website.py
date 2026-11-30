@@ -140,7 +140,7 @@ try:
                 # The games: filters and the close-up.
                 page.locator("#games").scroll_into_view_if_needed()
                 page.click(".filters [data-f=extra]")
-                assert page.locator(".game:not(.hide)").count() == 5, "extra-games has five games"
+                assert page.locator(".game:not(.hide)").count() == 6, "extra-games has six games"
                 page.click(".filters [data-f=built-in]")
                 assert page.locator(".game:not(.hide)").count() == 5, "five built-in games"
                 # Solo (D-292): FreeCell, FM-1 Synth and GE150 Pro, each linking to its own repository in the close-up.

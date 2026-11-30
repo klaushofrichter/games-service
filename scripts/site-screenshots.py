@@ -23,7 +23,7 @@ OUT = tempfile.mkdtemp(prefix="site-shots-")
 GAMES = tempfile.mkdtemp(prefix="site-games-")
 for g in ["coin-flip", "freecell", "holdem", "pachisi", "roulette"]:
     os.symlink(os.path.join(REPO, "games", g), os.path.join(GAMES, g))
-for g in ["chess", "liars-dice", "backgammon", "mexican-train", "last-card"]:
+for g in ["chess", "liars-dice", "backgammon", "mexican-train", "last-card", "skat"]:
     os.symlink(os.path.join(EXTRA, "games", g), os.path.join(GAMES, g))
 PORT = 8177
 BASE = f"http://127.0.0.1:{PORT}"
@@ -60,6 +60,7 @@ PLAN = [
     ("backgammon", {}, 2, [], 2, 11),
     ("mexican-train", {"rounds": 3, "turnSeconds": 0}, 6, ["Klaus"], 5, 240),
     ("last-card", {"turnSeconds": 0, "tapToPlay": True}, 6, ["Klaus"], 5, 60),
+    ("skat", {"hands": "3", "turnSeconds": 0, "nextSeconds": 0}, 3, ["Klaus"], 2, 240),
 ]
 
 # FreeCell's card designs, as the game's assets/cards.js names them
@@ -167,6 +168,33 @@ try:
                         ph.locator(".lcd-draw").click()
                     time.sleep(0.5)
                 time.sleep(2)
+            elif game == "skat":
+                # Klaus passes in the bidding and plays from the phone (a card that may be played, pushed off the top),
+                # then stops on a turn of theirs with a trick on the board and tricks on the piles: with no turn limit
+                # the game waits there. A hand that ends waits for Next hand, which the board taps.
+                ph, end = phones[0], time.time() + secs
+                while time.time() < end:
+                    nxt = board.locator(".sk-go")
+                    if nxt.count():
+                        nxt.first.click()
+                    elif ph.locator(".skd-status.go").count():
+                        act = ph.locator(".skd-actions button[data-a=pass]")
+                        if act.count():
+                            act.first.click()
+                        elif ph.locator(".skd-card.ok").count():
+                            if board.locator(".sk-trick .sk-card").count() >= 2 and board.locator(".sk-stacks .sk-stack:not(.sk-skat-by)").count() >= 2:
+                                break
+                            spot = ph.locator(".skd-card.ok").first.evaluate(SPOT)
+                            if spot:
+                                x, y = spot
+                                ph.mouse.move(x, y)
+                                ph.mouse.down()
+                                for k in range(1, 21):
+                                    ph.mouse.move(x + k, y + (-120 - y) * k / 20)
+                                    time.sleep(0.012)
+                                ph.mouse.up()
+                    time.sleep(0.5)
+                time.sleep(2.5)
             else:
                 time.sleep(secs)
             if game == "holdem":

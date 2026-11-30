@@ -3277,3 +3277,48 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   "approved already" (200, `already: true`, the table's name) and a malformed code with what a pairing code is (400).
   Also: the README says the packaged `game-table` starter takes an access code only as `--code` (it ignores
   `TABLE_CODE` in its environment), as Cluster found on the game PC. Check: `tests/cloud.test.ts`.
+- **D-341 · 2026-11-29 · Klaus** — **Timeouts on every job and on the long steps.** "Timeouts on the tests": a hung
+  job now fails in reasonable time instead of running for GitHub's default six hours. Every job in
+  `.github/workflows/` has a `timeout-minutes` of about 2–3 times its longest successful run, rounded up, at least 10
+  minutes; test suites, soaks, browser checks, browser installs and builds have a step limit of about 2–3 times their
+  longest, at least 5 minutes. Measured from up to the last 50 successful runs of each workflow (GitHub's API: job and step
+  times, the wait for a runner not counted, as GitHub does not count it either). Existing limits stay
+  (`local-table-packages.yml`, `windows-table.yml`). The deploy has 30 minutes, 25 times its longest, since a deploy
+  cut short is worse than a slow one; only its image build has a step limit (before anything reaches the cluster), not
+  the steps from the manifest on (the rollout and smoke test wait by themselves, at most 5 and 2 minutes).
+
+  | Job | Longest run (min) | Job limit (min) | Long steps: longest → limit (min) |
+  | --- | --- | --- | --- |
+  | production-checks: test | 1.5 | 10 | npm test 0.7 → 5; image build 0.4 → 5 |
+  | production-checks: e2e | 16.1 | 45 | run-all.sh 14.8 → 40; Playwright install 0.8 → 5; Docker runbook 0.8 → 10 |
+  | production-checks: windows | 1.1 | 10 | windows-check.ps1 0.6 → 5 |
+  | production-checks: codeql-scan | 1.4 | 15 | analyze 0.9 → 10 |
+  | production-checks: codeql | 0.1 | 10 |  |
+  | build-push: test | 1.1 | 10 | npm test 0.8 → 5 |
+  | build-push: images | 0.6 | 10 | build-push 0.4 → 5 |
+  | deploy-production: deploy | 1.2 | 30 | image build 0.5 → 15 |
+  | local-table-packages: build | 2.0 | 30 (kept) | package folder 0.6, Inno Setup 1.1, pkgbuild 0.4 → 10 |
+  | local-table-packages: test-windows / -macos / -linux | 1.9 / 1.4 / 1.0 | 20 (kept) | install and start 1.4 → 10 |
+  | local-table-packages: publish / notes | 0.5 / 0.2 | 10 |  |
+  | windows-table: windows | 3.3 | 30 (kept) | install and start 2.9 → 10 |
+
+- **D-342 · 2026-11-30 · Klaus** — **In the lobby, an AI player's name in the middle opens its window, like its seat's
+  Configure.** Klaus: "after a game was selected, it is possible to tap a name card which lights up the "Configure
+  Player" button when the player is an AI player, and configure that AI player or remove the AI Player. It is also
+  possible to tap the player name in the middle, which brings up the "Remove" option, but not the Configure. I would
+  like to use the same panel for Remove and Configure in both cases if it is an AI player". The chip of an AI player on
+  the Up next screen opens the AI player's window (D-103: how it plays in the chosen game, and Remove); a person's chip
+  still asks to remove them. The window's Remove now also says why when the developer setting protects that player
+  (D-118), as the chip did. *Implementation (Claude):* `apps/table-host/public/board/board.js` (`playerChip`, the chip's
+  tap, `configureAi`); `scripts/e2e/play.py` (an AI player's chip opens the window and removes it).
+
+- **D-343 · 2026-11-30 · Klaus** — **Skat on the website.** Klaus: "Please add Skat to the list of games that is shown on
+  the landing page. In the extra info about that game mention the large playing cards, consistent card fling." Skat
+  (extra-games) joins the games on the landing page (3–4 players, extra-games), the marquee, the extra-games repository
+  card, the build page's example repository and the README. Its text names the large cards on the board and in up to
+  four rows on the phone, the fling that carries a card from the phone into the trick in one motion, landing where it
+  stops (extra-games E-063), and the three AI styles. The board and phone screenshots come from
+  `scripts/site-screenshots.py`: Klaus at the table passes in the bidding and plays from his phone until a trick lies on
+  the board and tricks on the piles. *Implementation (Claude):* `apps/cloud/public/site-pages/home.html`, `build.html`,
+  `README.md`, `scripts/site-screenshots.py`, `apps/cloud/public/site/skat.webp`, `skat-phone.webp`;
+  `scripts/e2e/website.py` (six games under extra-games).

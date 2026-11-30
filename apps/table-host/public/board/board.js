@@ -796,6 +796,7 @@ async function configureAi(playerId) {
   const title = g ? `${p.name} · ${g.name}` : p.name;
   const opts = await formDialog(title, g ? "How this AI player plays." : "", g?.aiOptions ?? [], p.aiOptions ?? {}, g ? "Save" : "Done", "Remove", g?.aiNotice);
   if (opts === "remove") {
+    if (cannotRemove(p)) return;
     if (await confirmDialog(`Remove ${p.name}?`, "The AI player leaves its seat.", "Remove")) {
       if (selectedPlayer === playerId) selectedPlayer = null;
       act("DELETE", `/players/${playerId}`);
@@ -1986,7 +1987,8 @@ function playersLabel(p) {
 /**
  * A seated player's chip on the Up next screen, in their colour (D-106): a filled dot once they are ready, a ring
  * before. Offline (their phone dropped; the seat is held for the grace period): no dot, a red background. On the
- * table's own board the chip is a button that offers to remove the player, online or not.
+ * table's own board the chip is a button that offers to remove the player, online or not; an AI player's opens its
+ * window (Configure, with Remove; D-342).
  */
 function playerChip(p) {
   const state_ = !p.connected ? "offline" : p.ready ? "ready" : "not ready";
@@ -1995,7 +1997,9 @@ function playerChip(p) {
   const style = p.color ? ` style="--pc:${esc(p.color)}"` : "";
   return REMOTE
     ? `<span class="${cls}"${style} title="${esc(p.name)}: ${state_}">${inner}</span>`
-    : `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to remove" aria-label="${esc(p.name)}, ${state_}. Remove…">${inner}</button>`;
+    : p.kind === "ai"
+      ? `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to configure or remove" aria-label="${esc(p.name)}, ${state_}. Configure…">${inner}</button>`
+      : `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to remove" aria-label="${esc(p.name)}, ${state_}. Remove…">${inner}</button>`;
 }
 
 function renderReady() {
@@ -2388,9 +2392,11 @@ center.addEventListener("click", async (e) => {
   else if (d.layout) act("POST", "/layout", { seats: Number(d.layout) });
   else if ("addAi" in d) act("POST", "/ai", {});
   else if (d.chip) {
-    // The player's chip on the Up next screen: remove them, online or not.
+    // The player's chip on the Up next screen: remove them, online or not; an AI player's opens its window, the same
+    // as Configure for its seat, with Remove there (D-342).
     const p = state.players.find((x) => x.id === d.chip);
     if (!p) return;
+    if (p.kind === "ai") return void configureAi(p.id);
     if (cannotRemove(p)) return;
     const why = p.kind === "ai" ? "The AI player leaves its seat." : p.connected ? "Their phone is disconnected and must scan the QR code again to rejoin." : "Their phone is offline; the seat is freed now instead of after the waiting time.";
     if (await confirmDialog(`Remove ${p.name}?`, why, "Remove")) {

@@ -398,8 +398,8 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
 </section>
 
 <div class="marquee" aria-hidden="true"><div class="track">
-  <span>Hold'em</span><i>✦</i><span>Backgammon</span><i>✦</i><span>Roulette</span><i>✦</i><span>Liar's Dice</span><i>✦</i><span>Chess</span><i>✦</i><span>Pachisi</span><i>✦</i><span>Coin Flip</span><i>✦</i><span>Mexican Train</span><i>✦</i><span>Last Card</span><i>✦</i><span class="you">your game here</span><i>✦</i>
-  <span>Hold'em</span><i>✦</i><span>Backgammon</span><i>✦</i><span>Roulette</span><i>✦</i><span>Liar's Dice</span><i>✦</i><span>Chess</span><i>✦</i><span>Pachisi</span><i>✦</i><span>Coin Flip</span><i>✦</i><span>Mexican Train</span><i>✦</i><span>Last Card</span><i>✦</i><span class="you">your game here</span><i>✦</i>
+  <span>Hold'em</span><i>✦</i><span>Backgammon</span><i>✦</i><span>Roulette</span><i>✦</i><span>Liar's Dice</span><i>✦</i><span>Chess</span><i>✦</i><span>Pachisi</span><i>✦</i><span>Coin Flip</span><i>✦</i><span>Mexican Train</span><i>✦</i><span>Last Card</span><i>✦</i><span>Skat</span><i>✦</i><span class="you">your game here</span><i>✦</i>
+  <span>Hold'em</span><i>✦</i><span>Backgammon</span><i>✦</i><span>Roulette</span><i>✦</i><span>Liar's Dice</span><i>✦</i><span>Chess</span><i>✦</i><span>Pachisi</span><i>✦</i><span>Coin Flip</span><i>✦</i><span>Mexican Train</span><i>✦</i><span>Last Card</span><i>✦</i><span>Skat</span><i>✦</i><span class="you">your game here</span><i>✦</i>
 </div></div>
 
 <div class="numbers wrap">
@@ -624,7 +624,7 @@ awards: [
     </div>
     <div class="repos">
       <div class="repo rv"><div class="name">klaushofrichter/games-service<small>The platform, with its built-in games</small></div><div class="gl"><span>Roulette</span><span>Hold'em</span><span>Pachisi</span><span>FreeCell</span><span>Coin Flip</span></div><a href="https://github.com/klaushofrichter/games-service" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
-      <div class="repo rv" style="--d:.05s"><div class="name">klaushofrichter/extra-games<small>Example game repository, MIT</small></div><div class="gl"><span>Chess</span><span>Liar's Dice</span><span>Backgammon</span><span>Mexican Train</span><span>Last Card</span></div><a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
+      <div class="repo rv" style="--d:.05s"><div class="name">klaushofrichter/extra-games<small>Example game repository, MIT</small></div><div class="gl"><span>Chess</span><span>Liar's Dice</span><span>Backgammon</span><span>Mexican Train</span><span>Last Card</span><span>Skat</span></div><a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
       <div class="repo add rv" style="--d:.1s"><div class="name">your-name/your-games<small>Built a game? Tell us about it</small></div><div class="gl faint" style="font-size:15px">Open an issue with a link to your repository and we'll list it here.</div><a href="https://github.com/klaushofrichter/games-service/issues/new?title=Game%20repository%3A%20" target="_blank" rel="noopener noreferrer">Add yours →</a></div>
     </div>
   </div>
@@ -850,6 +850,8 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
       text: "Dominoes up to double twelve: grow your own train from the hub, or the Mexican train everyone shares. Your tiles stay on your phone. A demo game for developers that customises nearly everything." },
     { id: "last-card", name: "Last Card", players: "2–8 players", src: "extra", phone: "last-card-phone",
       text: "Match the colour or the number, and push your card off the top of your phone: it lands on the pile in the middle. Skips, reverses, draw cards and wilds; shout your last card and be first to 200 points." },
+    { id: "skat", name: "Skat", players: "3–4 players", src: "extra", phone: "skat-phone",
+      text: "Germany's classic card game by the international rules: bid, take the skat, announce your game, ten tricks. Large playing cards on the board and in up to four rows on your phone, in French or German pattern. Fling a card off the top of your phone and it flies across the board into the trick in one smooth motion, landing where it stops. AI players in three styles, the strongest solving the possible deals with a double-dummy solver." },
     { id: "freecell", name: "FreeCell", players: "1 player", src: "built-in", solo: true,
       text: "A solitaire for one, played on the board itself: drag the cards with a finger, or tap them. Every deal can be solved, a hint shows the way, and undo takes anything back. The example of a single-player game for the board; the phone only joins." },
     { id: "fm1-synth", name: "FM-1 Synth", players: "1 player", src: "synth", solo: true, phone: "fm1-synth-phone",

@@ -8,6 +8,8 @@ history.
 
 ## [Unreleased]
 
+- CI: every job has a time limit (`timeout-minutes`, about 2–3 times its longest run, at least 10 minutes), and so do
+  the long steps, so a hung job fails instead of running for six hours (D-341).
 - Console: approving a table twice says it is approved already instead of "not found"; one approval at a time (D-340).
 - Packages: when the table downloads a game repository, it names the repository's games and their versions instead of
   a commit (D-339).
