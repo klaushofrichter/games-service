@@ -650,6 +650,14 @@ def dialogs(browser, board):
         chip = board.locator(f".ready-list [data-chip='{p['id']}']")
         frame, dot = chip.evaluate("(e) => [getComputedStyle(e).borderTopColor, getComputedStyle(e.querySelector('.dot')).boxShadow]")
         assert frame == rgb(p["color"]) and rgb(p["color"]) in dot, f"{p['name']}: frame {frame}, dot {dot}, colour {p['color']}"
+    # An AI player's chip opens its window, the same as Configure for its seat, with Remove (D-342).
+    bot = api("POST", "/ai", {})["playerId"]
+    board.click(f".ready-list [data-chip='{bot}']")
+    board.wait_for_selector(".dialog.form [data-x=remove]")
+    shot(board, "ready-chip-ai")
+    board.click(".dialog.form [data-x=remove]")
+    board.click(".dialog:not(.form) [data-x=yes]")
+    wait(lambda: all(p["id"] != bot for p in api("GET", "/state")["players"]), 5, "the AI player from its chip to leave")
     mira.context.close()  # Mira's phone drops: her seat is held for the grace period
     board.wait_for_selector(".ready-list .chip.player.away:has-text('Mira')")
     away = board.locator(".ready-list .chip.player.away")
