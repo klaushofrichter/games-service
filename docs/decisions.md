@@ -3501,3 +3501,50 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `scripts/e2e/*.py`, `scripts/package/launch.ts`,
   `.github/workflows/production-checks.yml`; tests: `tests/site-games.test.ts`, `tests/store.test.ts` (a heartbeat
   that changes only `lastSeen` is not written, and `lastSeen` survives a restart; the logs' running total).
+
+- **D-350 · 2026-11-30 · Klaus** — **The game directory lists the lobby and the common functions.** Klaus: "on the game
+  directory page … I would like to see underneath the games list and screenshots a list of Lobby features and common
+  functions, including: * all games offer AI players, so that a single participant on the table can always play, or so
+  that games that require a minimum of players such Skat can be played with less humans. * Players can switch places
+  by tapping the name cards * Game options include color selection if a game support this, and game specific
+  settings. Players can leave the table and be exchanged with AI players * Developer options include control the
+  connectivity and exit the application * Remote players can be invited to the board when the game service is enabled,
+  and converted to watchers and vice versa * Most games support orientation of the game to any of the tables edges,
+  nicknamed North, South, West and East. * ... and more? We should clarify that the AI players are not driven by LLMs
+  but by a game engine in code, locally on the game board. Some games may offer external game engines, such as Chess."
+  - **Where:** `/games` has a section *Lobby and common functions* under the game cards (`#common`): twelve short
+    cards in the directory's style (a grid of three, two below 1080 px, one below 640 px; `.rv` reveals).
+  - **Checked against the code; the wording differs from the draft where the code does:**
+    - *All games offer AI players:* the ten games for several players do (manifest `ai.supported`); FreeCell, FM-1
+      Synth and GE150 Pro are for one and have none. "A single participant can always play": a game needs one person at
+      the table (D-004), and AI players (and remote players) take the other seats, so one person can play any game;
+      AI players alone only with the developer setting (D-118).
+    - *Not LLMs, locally on the game board:* the AI runs in the game's rules on the **Table Host**, the table's
+      computer, not on the board (which may be an iPad, D-190). Backgammon's wildbg strengths are a neural network
+      ported to TypeScript, run there too; Skat's strong and expert solve sample deals with a double-dummy solver.
+      Chess's online engines (Stockfish at stockfish.online, the Lichess cloud) are the only calls out; its own engine
+      moves after 10 s without an answer (its manifest's notice).
+    - *Switch places by tapping the name cards:* in the lobby only, on the table's board: tap a player's seat plate,
+      then another seat; the player moves, or the two swap (`onSeatTap`, `Table.moveSeat`). Not during a game (D-159),
+      not on a remote board.
+    - *Colour selection if a game supports this:* player colours are the board's, for every game (D-106, D-117), in
+      its settings; picking a taken colour swaps. A game's own settings are set before it starts and remembered
+      (D-325); AI players' styles can change during a game.
+    - *Leave and be exchanged with AI players:* a seat that is left or whose phone goes waits; the table exchanges
+      the player for a person at the table, a remote player, a watcher or an AI player (D-159), or by the table rule
+      after 3 or 5 minutes away (D-236).
+    - *Developer options: control the connectivity and exit the application:* *Advanced* (the tools button) has no
+      connectivity switch; whether a table uses the Game Table service is chosen when it starts. It has simulations,
+      game logs, game data, the developer settings (games without a player at the table, play from the board, live
+      status), the table's access code for the service, versions, and *Quit the table* only where the table was
+      started for it (`TABLE_QUIT`, D-315).
+    - *Remote players … converted to watchers and vice versa:* invites need the Game Table service; a watcher can be
+      given a seat, and a remote player who is exchanged or leaves stays on as a watcher (D-168); four remote places
+      by default.
+    - *Most games … any of the table's edges:* the lobby and its windows turn to any edge with the corner arrows
+      (D-080); during a game the table's board faces north or south (D-101) except Skat, which turns to all four
+      (`facing: "any"`, D-227); a remote player's board turns to them.
+    - *… and more:* the rules on every phone, Awards and Results, game logs and the Game Viewer, sound and volume, the
+      screensaver (D-298) and the board on another screen (D-190).
+  *Implementation (Claude):* `apps/cloud/public/site-pages/games.html`. Checks: `tests/website.test.ts` (the section
+  under the cards, its points), `scripts/e2e/website.py` (unchanged: no sideways scroll at 375 px, links).

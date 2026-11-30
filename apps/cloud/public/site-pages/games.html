@@ -21,8 +21,16 @@ description: The free games of Game Table: card, dice and board games for one to
 .gcard .src { position: absolute; z-index: 2; top: 14px; left: 14px; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(10,29,25,.85); border: 1px solid var(--line-2); color: var(--soft); backdrop-filter: blur(6px); }
 .gcard .src.extra { color: var(--brass-hi); border-color: var(--brass-deep); }
 .dir-foot { margin-top: 30px; color: var(--faint); font-size: 15px; max-width: 820px; }
-@media (max-width: 1080px) { .gcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .gcards { grid-template-columns: minmax(0, 1fr); } }
+/* Below the cards: what the platform gives every game, the lobby and the common functions (D-350). */
+.common { padding-top: 40px; }
+.cfeats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.cfeat { padding: 22px; border-radius: 18px; border: 1px solid var(--line); background: rgba(15,42,36,.55); transition: border-color .3s, transform .3s; }
+.cfeat:hover { border-color: var(--line-2); transform: translateY(-3px); }
+.cfeat h3 { font: 600 17px/1.3 var(--text); margin-bottom: 6px; color: var(--ink); }
+.cfeat p { color: var(--soft); font-size: 14.5px; line-height: 1.5; }
+.cfeat .tag { display: inline-block; margin-bottom: 10px; font: 700 11px/1 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--brass); }
+@media (max-width: 1080px) { .gcards, .cfeats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .gcards, .cfeats { grid-template-columns: minmax(0, 1fr); } }
 </style>
 <main>
 <!-- ============ THE GAME DIRECTORY (D-344) ============ -->
@@ -37,6 +45,31 @@ description: The free games of Game Table: card, dice and board games for one to
       {{directory}}
     </div>
     <p class="dir-foot rv">Every picture is the real board or a real phone, taken by the platform's own scripts with AI players at the table. Built a game of your own? <a href="/build">Build a game</a> shows how, and <a href="/#repos">Game repositories</a> how it gets listed.</p>
+  </div>
+</section>
+
+<!-- ============ THE LOBBY AND COMMON FUNCTIONS (D-350) ============ -->
+<section class="common" id="common">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow rv">Lobby and common functions</p>
+      <h2 class="rv" style="--d:.06s">Every game at the table, the same way.</h2>
+      <p class="lede rv" style="--d:.12s">The platform runs the lobby, the seats and the players, so these work alike in every game. On the board, the gear opens <i>Settings</i> and the tools button beside it <i>Advanced</i>.</p>
+    </div>
+    <div class="cfeats">
+      <div class="cfeat rv spot"><span class="tag">AI players</span><h3>Empty seats get AI players</h3><p>Hold'em, Roulette, Pachisi, Coin Flip, Backgammon, Chess, Liar's Dice, Mexican Train, Last Card and Skat fill empty seats with AI players, each with its own play style or strength where the game offers them. FreeCell, FM-1 Synth and GE150 Pro are for one.</p></div>
+      <div class="cfeat rv spot" style="--d:.05s"><span class="tag">AI players</span><h3>One person is enough</h3><p>A game needs one person at the table; AI players and remote players take the other seats. So one person can play any game, and <a href="/games/skat">Skat</a> needs no second or third. AI players play on their own only with a developer setting.</p></div>
+      <div class="cfeat rv spot" style="--d:.1s"><span class="tag">AI players</span><h3>Code, not a language model</h3><p>AI players are game engines in each game's code, run on the table's own computer, the Table Host. No LLM is involved. <a href="/games/backgammon">Backgammon</a>'s wildbg strengths use a neural network that runs there too; Skat's strong players solve sample deals. Only <a href="/games/chess">Chess</a> can ask online engines, Stockfish or the Lichess cloud; its own engine moves when they don't answer in 10 seconds.</p></div>
+      <div class="cfeat rv spot"><span class="tag">Lobby</span><h3>Change seats</h3><p>In the lobby, tap a player's seat plate on the board, then another seat: they move there, or the two swap places. Seats change in the lobby only, never during a game.</p></div>
+      <div class="cfeat rv spot" style="--d:.05s"><span class="tag">Settings</span><h3>Player colours</h3><p>Every player has a colour, in every game, chosen in the board's settings. Picking one someone else has swaps the two, and a colour moves with its player.</p></div>
+      <div class="cfeat rv spot" style="--d:.1s"><span class="tag">Settings</span><h3>Each game's settings</h3><p>Rounds, timers, house rules: each game has its own, set in the lobby before it starts. The table remembers them for the next time. AI players' styles can be changed even during a game.</p></div>
+      <div class="cfeat rv spot"><span class="tag">During a game</span><h3>Away, leaving, exchanging</h3><p>A locked phone or a player who leaves doesn't end the game: the seat waits. The table can exchange the player for someone at the table, a remote player, a watcher or an AI player, and the game goes on with the score. A table rule can let an AI player take over after 3 or 5 minutes away.</p></div>
+      <div class="cfeat rv spot" style="--d:.05s"><span class="tag">Remote</span><h3>Remote players and watchers</h3><p>With the Game Table service, an invite link brings someone from afar to play or to watch, four at a time by default. A watcher can be given a seat; a remote player who is exchanged or leaves stays on as a watcher.</p></div>
+      <div class="cfeat rv spot" style="--d:.1s"><span class="tag">The board</span><h3>North, East, South, West</h3><p>The lobby and its windows turn to any edge of the table with the board's corner arrows, and every seat plate faces its player. During a game the board faces north or south, with a turn-around button; Skat turns to all four edges. A remote player's board turns to them.</p></div>
+      <div class="cfeat rv spot"><span class="tag">Every game</span><h3>Rules, results, logs</h3><p>Each game's rules are on every phone, behind <i>Rules</i>. After a game, <i>Awards and Results</i> show who did the most of something and everyone's numbers. Every game is logged, and the Game Viewer walks through it move by move.</p></div>
+      <div class="cfeat rv spot" style="--d:.05s"><span class="tag">The board</span><h3>Sound, screensaver, another screen</h3><p>Sound effects with a volume for each screen, a screensaver that turns an idle board dark with a clock, and <i>Board on another screen</i>: an iPad or a TV on the same network shows the board while the table keeps running.</p></div>
+      <div class="cfeat rv spot" style="--d:.1s"><span class="tag">Advanced</span><h3>Tools for developers</h3><p>Simulations of AI players only, game logs, each game's kept data (export, import, delete), developer settings (games without a player at the table, play from the board without a phone, live status), the table's access code for the Game Table service, versions, and, where the table was started for it, <i>Quit the table</i>.</p></div>
+    </div>
   </div>
 </section>
 </main>
