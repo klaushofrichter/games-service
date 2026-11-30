@@ -54,7 +54,7 @@ export type SitePath = keyof typeof SITE_PAGES;
  */
 const SITE_NAV: [href: string, label: string][] = [
   ["#room", "How it plays"],
-  ["/games", "Games"],
+  ["#games", "Games"],
   ["/build", "Build a game"],
   ["#download", "Download"],
   ["#table", "The table"],
@@ -71,7 +71,9 @@ export function siteNav(path: SiteRoute): string {
   const links = SITE_NAV.map(([href, label]) => {
     const to = href.startsWith("#") && !home ? `/${href}` : href;
     if (href === path) return `<a class="on" href="${to}" aria-current="page">${label}</a>`;
-    return path.startsWith(`${href}/`) ? `<a class="on" href="${to}">${label}</a>` : `<a href="${to}">${label}</a>`;
+    // Games leads to the landing page's games (D-346); the directory and the game pages mark it as theirs.
+    const games = href === "#games" && (path === "/games" || path.startsWith("/games/"));
+    return games || path.startsWith(`${href}/`) ? `<a class="on" href="${to}">${label}</a>` : `<a href="${to}">${label}</a>`;
   });
   return `<a class="logo" href="${home ? "#" : "/"}"><img src="/favicon.svg" alt="">Game Table</a>\n    <nav class="main" aria-label="Sections">\n      ${links.join("\n      ")}\n    </nav>`;
 }

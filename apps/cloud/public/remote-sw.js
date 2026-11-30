@@ -17,6 +17,9 @@ self.addEventListener("message", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin || !ROUTED.test(url.pathname)) return;
+  // A page opened in the browser's own window is the website's (/games is the game directory, D-346): only the invite
+  // page's frames (the board and the deck) and their requests go to the table.
+  if (e.request.mode === "navigate" && e.request.destination === "document") return;
   e.respondWith(route(e, url));
 });
 
