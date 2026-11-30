@@ -12,9 +12,10 @@
 //
 // The built-in games come from games/ here; tests/site-games.test.ts fails when their copy is stale. The others come
 // from checkouts of their repositories (best on main, as tables get them): run this after a change to a game's
-// manifest or how-to-play.md there, and commit what it writes.
+// manifest or how-to-play.md there, and commit what it writes. It also checks that the files and folders the page's
+// points for developers link to (GAME_PAGES' `dev`, D-351) are in that checkout.
 import { execFileSync } from "node:child_process";
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderRules } from "../apps/table-host/public/shared/markdown.js";
@@ -23,6 +24,19 @@ import { GAME_PAGES, SOURCE, type SiteGameData } from "../apps/cloud/src/site-ga
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const SITE_GAMES_DIR = join(REPO, "apps/cloud/public/site-games");
 const RULES_PICTURES = join(REPO, "apps/cloud/public/site/rules");
+
+/** The points for developers' links (D-351) that are not in the repository at `root`: paths there, or folders not ending in "/". */
+export async function missingDevLinks(id: string, root: string): Promise<string[]> {
+  const missing: string[] = [];
+  for (const p of GAME_PAGES.find((g) => g.id === id)?.dev ?? []) {
+    for (const link of p.links) {
+      if (link.startsWith("#")) continue;
+      const s = await stat(join(root, link)).catch(() => null);
+      if (!s || s.isDirectory() !== link.endsWith("/")) missing.push(link);
+    }
+  }
+  return missing;
+}
 
 /** The public games and where each comes from: the website's own list (GAME_PAGES), with each source's repository. */
 export const PUBLIC_GAMES = GAME_PAGES.map(({ id, from }) => ({ id, from, repo: SOURCE[from].repo }));
@@ -95,6 +109,8 @@ async function main(argv: string[]) {
       continue;
     }
     const dir = join(root, "games", id);
+    const missing = await missingDevLinks(id, root);
+    if (missing.length) throw new Error(`${id}: the points for developers link to what ${root} does not have: ${missing.join(", ")}`);
     const { game, pictures } = await siteGame(dir, repo, await licenceOf(root));
     let commit = "";
     try {

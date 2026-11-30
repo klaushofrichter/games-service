@@ -3548,3 +3548,57 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
       screensaver (D-298) and the board on another screen (D-190).
   *Implementation (Claude):* `apps/cloud/public/site-pages/games.html`. Checks: `tests/website.test.ts` (the section
   under the cards, its points), `scripts/e2e/website.py` (unchanged: no sideways scroll at 375 px, links).
+
+- **D-351 · 2026-11-30 · Klaus** — **A game's page: the other games' links on top too, an endless carousel, and points of
+  interest for developers.** Klaus: "on a game page like https://games.skylar.technology/games/holdem we have a
+  left/directory/right navigation at the bottom. I also would like to see that navigation on the top of the page, just
+  between the summary box and the screenshots carrousel." — "The carrousel should be an endless loop, right now when
+  going next after the last screenshot is scrolls visibly through all screenshots to the first" — "I would like to add a
+  section "Points of interest for Developers" at the end of each game page. This should be a simple list that points to
+  some items that can be reused for other games. Example: coin-flip: one of the most simple games; supports eight
+  players. skat: large cards on the board; card fling from the phone to the board. chess: integration of external
+  player engines. Mexican Train: background animation; custom player name cards. ... etc. If there is nothing special
+  or noteworthy this section can be left out." — "Freecell: Custom card faces to be selected during the game on the
+  deck; A single player game. GE150PRO: integration of an actual hardware device via USB. Synth: Multitouch; Import of
+  external data sources (Firmwares); game data storage (favorites)." — "The agent should consider additional 'special'
+  items."
+  - **On top:** the previous game, *All games* and the next game, the same links as at the end, between the hero (with
+    the score card) and the carousel (`#pager-top`; the one at the end is `#pager-end`).
+  - **Endless:** a copy of the last picture stands before the first and a copy of the first after the last (hidden
+    from screen readers, inert). Next on the last picture moves one step onto the copy of the first and, once the track
+    has settled, jumps without motion to the first; Previous on the first the same way to the last; a swipe past either
+    end too. Dots, the arrow keys, Home/End and the counter count only the real pictures. With reduced motion every
+    step, a wrap included, is a jump (`scroll-behavior: auto` on the track as well). No library.
+  - **Points of interest for developers:** a section at the end of the page, before the links to the other games,
+    headed *Points of interest for developers*: two to five points per game, each linked to the file or folder in the
+    game's repository (`main`) and, where the platform has it, to its section of the developer guide. They are data:
+    `dev` in `GAME_PAGES` (`apps/cloud/src/site-games.ts`); a game without points has no section (today every public
+    game has some). Each point was checked against the game's code, manifest and decisions; where the code differs
+    from the draft, the page follows the code:
+    - Coin Flip: "1 to 8 players" (the manifest), and newcomers during a game get a seat and play along at once.
+    - FreeCell: the card designs are chosen on the phone during the game and kept in the table's game data (the board
+      changes at once); "a single player game" is said as a game for one, played on the board.
+    - GE150 Pro: the pedal is on USB, and the board drives it over WebHID (not WebUSB).
+    - FM-1 Synth: "import of external data" is the firmware catalogs taken from upstream fm1-emu and the firmwares
+      downloaded from their authors' sites when chosen (gone ones left out); the "favorites" are the starred and the
+      hidden (unliked) firmwares in the table's game data.
+    - Mexican Train: the "custom player name cards" are the platform's seat plates restyled in the game's own CSS.
+    - Added from the code (Klaus's last request): Hold'em's side pots, secret and shared cards, awards and *Next hand*;
+      Roulette's simultaneous bets, joining during a game, awards and sounds made in code; Pachisi's tap on the board,
+      tokens shared by board and phone, Game Viewer columns; Backgammon's wildbg port in a worker, the doubling cube
+      and moves on the board; Liar's Dice's secret dice, the reveal's countdown and shared dice module; Chess's own
+      engine, clocks on game time, moves on the board and its awards; Last Card's tap to play, hands on the board and
+      sounds; Skat's PIMC AI with the double-dummy solver, seeded deals and facing all four edges; Mexican Train's music,
+      layout and look settings; FM-1 Synth's emulator in WebAssembly; GE150 Pro's command queue, configurations in the
+      table's game data and the protocol library with its simulated pedal.
+    - Considered and left out: Hold'em's `saveGame` (rarely needed, not described in the guide), Skat's Pause/Resume and
+      card designs (five points are enough), Backgammon's awards (twelve with the platform's two), language labels and
+      badges (no game has them yet).
+  *Implementation (Claude):* `apps/cloud/public/site-pages/game.html` (the top links, the section, the carousel),
+  `apps/cloud/src/site-games.ts` (`dev`, `GUIDE`, `devLinkHref`, the section), `scripts/site-games.ts` (checks that
+  the linked files are in the checkout it reads a game from). Checks: `tests/site-games.test.ts` (the top links on every
+  game's page, the same as at the end and between the score card and the carousel; the section only with points, after
+  the rules; every link a guide section that exists or a path; the built-in games' paths exist),
+  `scripts/e2e/website.py` (both links' rows; Next from the last picture and Previous from the first wrap in one step,
+  never showing the pictures between, with the dot and the counter right; keys and dots; no sideways scroll at 375 px;
+  pictures of the section for Skat and GE150 Pro; `WEBSITE_PORT` picks the port).

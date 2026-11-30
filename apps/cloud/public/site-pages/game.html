@@ -5,7 +5,7 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
 <style>
 /* A game's own page (/games/<id>, D-344): one template for every public game. server.ts fills the places in double braces from
    site-games.ts: the score card and the rules from the game's manifest and how-to-play.md, the carousel from
-   shots.json, the words and the links from GAME_PAGES. */
+   shots.json, the words, the links and the points for developers (D-351) from GAME_PAGES. */
 .gp-hero { padding: 140px 0 60px; background: radial-gradient(60% 70% at 80% 30%, rgba(47,100,87,.45), transparent 70%); }
 .gp-hero .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; align-items: start; }
 .crumbs { font-size: 14px; color: var(--faint); margin-bottom: 18px; }
@@ -29,6 +29,7 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
 .carousel { position: relative; }
 .track { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 18px; }
 .track::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
 .track:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
 .slide { margin: 0; scroll-snap-align: center; display: grid; gap: 14px; }
 .slide .frame { aspect-ratio: 16 / 9; display: grid; place-items: center; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2); background: radial-gradient(70% 80% at 50% 40%, #16443a, var(--felt-deep)); }
@@ -72,9 +73,21 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
 .disclosure { margin-top: 16px; color: var(--faint); font-size: 13.5px; }
 .pager { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 70px; padding-top: 26px; border-top: 1px solid var(--line); font-weight: 600; }
 .pager a:nth-child(2) { color: var(--soft); }
+/* the same links above the pictures (D-351) */
+.pager.top { margin: 0 0 26px; padding: 0 0 22px; border-top: 0; border-bottom: 1px solid var(--line); }
+/* points of interest for developers (D-351) */
+.dev-sec { margin-top: 90px; }
+.dev-sec .section-head { margin-bottom: 18px; }
+.dev-note { color: var(--faint); font-size: 14.5px; margin-bottom: 26px; max-width: 820px; }
+.dev-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.dev-list li { padding: 20px 22px; border-radius: 18px; border: 1px solid var(--line); background: rgba(15,42,36,.55); display: grid; gap: 12px; align-content: start; }
+.dev-list li p { margin: 0; color: var(--soft); font-size: 15.5px; line-height: 1.55; }
+.dev-list li p code, .dev-links code { color: var(--brass-hi); font-size: .92em; overflow-wrap: anywhere; }
+.dev-links { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; font-weight: 600; }
 @media (max-width: 1080px) {
   .gp-hero .grid, .rules-sec .grid { grid-template-columns: minmax(0, 1fr); }
   .side-card { position: static; }
+  .dev-list { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .gp-hero { padding-top: 110px; }
@@ -110,6 +123,7 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
 <!-- ============ PICTURES ============ -->
 <section class="shots-sec" id="pictures" aria-label="Screenshots of {{name}}">
   <div class="wrap">
+    <nav class="pager top" id="pager-top" aria-label="Other games, above the pictures">{{prev}}<a href="/games">All games</a>{{next}}</nav>
     <div class="carousel rv" id="carousel" aria-roledescription="carousel" aria-label="{{name}}: {{count}} screenshots">
       <div class="track" id="track" tabindex="0" aria-label="Screenshots: arrow keys or swipe to move">
         {{slides}}
@@ -145,39 +159,88 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
       {{sponsored}}
     </aside>
   </div>
+  {{developers}}
   <div class="wrap">
-    <nav class="pager" aria-label="Other games">{{prev}}<a href="/games">All games</a>{{next}}</nav>
+    <nav class="pager" id="pager-end" aria-label="Other games">{{prev}}<a href="/games">All games</a>{{next}}</nav>
   </div>
 </section>
 </main>
 <script>
 // The carousel (D-344): the track scrolls sideways with snap points, so a finger swipes it, and the buttons, the dots
 // and the arrow keys move it one picture at a time. No library.
+// An endless loop (D-351): a copy of the last picture stands before the first and a copy of the first after the last.
+// Next on the last picture moves on to the copy of the first, Previous on the first back to the copy of the last; once
+// the track has settled there, it jumps without moving to the real one. So a wrap looks like any other step and never
+// scrolls past the pictures in between, also by a swipe.
 (() => {
   "use strict";
   const { $, $$ } = site;
   const track = $("#track"), slides = $$(".slide", track), dots = $("#cr-dots"), count = $("#cr-count");
   if (!track || !slides.length) return;
+  const n = slides.length;
   dots.innerHTML = slides.map((_, i) => `<button type="button" aria-label="Picture ${i + 1}"></button>`).join("");
   const dotBtns = $$("button", dots);
+  // The copies: not slides of their own for anyone but the eye (hidden from screen readers, never focused).
+  const copy = (s) => {
+    const c = s.cloneNode(true);
+    c.classList.add("cr-copy");
+    c.removeAttribute("aria-label");
+    c.setAttribute("aria-hidden", "true");
+    c.inert = true;
+    c.querySelectorAll("img").forEach((i) => i.removeAttribute("loading"));
+    return c;
+  };
+  if (n > 1) {
+    track.prepend(copy(slides[n - 1]));
+    track.append(copy(slides[0]));
+  }
+  const panes = [...track.children]; // what the track holds, copies included: pane p shows slide p - 1 (n > 1)
+  const pane = (i) => (n > 1 ? panes[i + 1] : panes[i]);
+  const to = (el, smooth) => track.scrollTo({ left: el.offsetLeft - track.offsetLeft, behavior: smooth && !site.still ? "smooth" : "instant" });
   let at = 0;
-  const go = (i) => { at = (i + slides.length) % slides.length; track.scrollTo({ left: slides[at].offsetLeft - track.offsetLeft, behavior: site.still ? "auto" : "smooth" }); mark(); };
+  const go = (i) => {
+    const wrap = n > 1 && (i < 0 || i >= n);
+    at = (i + n) % n;
+    // Still on its way to a copy (a quick second step): first the same view on the real pictures, without moving.
+    const w = track.clientWidth, f = track.scrollLeft / w;
+    if (n > 1 && (f > n + 0.05 || f < 0.95)) track.scrollTo({ left: track.scrollLeft + (f > n ? -n : n) * w, behavior: "instant" });
+    // A wrap moves one step, onto the copy beside the end (no step at all when motion is reduced), then settles.
+    to(wrap && !site.still ? panes[i < 0 ? 0 : n + 1] : pane(at), true);
+    mark();
+  };
   const mark = () => {
     dotBtns.forEach((d, k) => d.setAttribute("aria-current", String(k === at)));
     slides.forEach((s, k) => s.toggleAttribute("inert", k !== at));
-    count.textContent = `${at + 1} / ${slides.length}`;
+    count.textContent = `${at + 1} / ${n}`;
   };
   $$("[data-step]").forEach((b) => b.addEventListener("click", () => go(at + Number(b.dataset.step))));
   dotBtns.forEach((d, k) => d.addEventListener("click", () => go(k)));
   track.addEventListener("keydown", (e) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1, Home: -at, End: slides.length - 1 - at }[e.key];
+    const step = { ArrowRight: 1, ArrowLeft: -1, Home: -at, End: n - 1 - at }[e.key];
     if (step === undefined) return;
     e.preventDefault();
     go(at + step);
   });
-  // A swipe or a scroll by other means: the picture that settled in view is the current one.
+  // The track has settled (after a step, a swipe or a scroll by other means): on a copy, jump to the real picture;
+  // otherwise the picture in view is the current one.
+  const settle = () => {
+    const p = Math.round(track.scrollLeft / track.clientWidth);
+    if (n > 1 && (p === 0 || p === n + 1)) {
+      at = p === 0 ? n - 1 : 0;
+      to(pane(at), false);
+      return mark();
+    }
+    const k = Math.max(0, Math.min(n - 1, n > 1 ? p - 1 : p));
+    if (k !== at) {
+      at = k;
+      mark();
+    }
+  };
   let t = null;
-  track.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const k = Math.round(track.scrollLeft / track.clientWidth); if (k !== at) { at = Math.max(0, Math.min(slides.length - 1, k)); mark(); } }, 90); }, { passive: true });
+  track.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(settle, 90); }, { passive: true });
+  // Keep the current picture in place when the page's width changes (the panes' offsets change with it).
+  addEventListener("resize", () => to(pane(at), false), { passive: true });
+  to(pane(0), false);
   mark();
 })();
 </script>

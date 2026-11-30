@@ -2,8 +2,10 @@
 No console errors and no horizontal scrolling; every image loads; the admin link sits in the top right corner; the
 game cards open the close-up and the filters narrow them; the lobby demo steps through its scenes; the signed-out note
 shows after logout's redirect. The game directory and every game's page (D-344): 3 to 12 screenshots in a carousel that
-keys, buttons and swipes move, the Amazon link's tag and rel. Screenshots of the hero and each section.
-Starts its own cloud service (port 8189).
+keys, buttons and swipes move, endlessly (D-351: Next on the last picture shows the first without passing the ones in
+between, Previous on the first the last), the other games' links above the pictures as at the end, the points for
+developers, the Amazon link's tag and rel. Screenshots of the hero and each section.
+Starts its own cloud service (port 8189, or WEBSITE_PORT).
   python3 scripts/e2e/website.py out/
 """
 import os, sys, time
@@ -12,7 +14,8 @@ from common import errors, start_cloud, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-BASE = "http://127.0.0.1:8189"
+PORT = int(os.environ.get("WEBSITE_PORT", "8189"))
+BASE = f"http://127.0.0.1:{PORT}"
 
 # Every link a visitor can click has a place to go (D-312): asked of the page as the browser has it, so links the
 # script writes count too. A link within the website must answer, and its "#place" must exist on the page it leads
@@ -46,7 +49,7 @@ def check_links(page, what):
     assert r["links"] > 0, f"{what}: no links found"
     assert not r["bad"], f"{what}: links without a place to go: {r['bad']}"
 # The sash is off on the site since D-333; turned on here, so its place in the corner stays checked for when it is wanted.
-proc = start_cloud(8189, ADMIN_TOKEN="w" * 20, PUBLIC_URL=BASE, APP_VERSION="2026.10.21.9", PREVIEW_BANNER="1")
+proc = start_cloud(PORT, ADMIN_TOKEN="w" * 20, PUBLIC_URL=BASE, APP_VERSION="2026.10.21.9", PREVIEW_BANNER="1")
 
 try:
     with sync_playwright() as p:
@@ -334,9 +337,15 @@ try:
                 page.goto(BASE + href)
                 page.wait_for_selector("#scorecard")
                 page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
-                n = page.locator(".slide").count()
+                n = page.locator(".slide:not(.cr-copy)").count()
                 assert 3 <= n <= 12, f"{href}: {n} screenshots"
                 assert page.get_attribute("nav.main a.on", "href") == "/#games"
+                # The other games' links above the pictures, the same as at the end (D-351).
+                navs = page.eval_on_selector_all("nav.pager", "(ns) => ns.map((n) => [n.id, [...n.querySelectorAll('a')].map((a) => a.getAttribute('href'))])")
+                assert [x[0] for x in navs] == ["pager-top", "pager-end"] and navs[0][1] == navs[1][1] and len(navs[0][1]) == 3, f"{href}: {navs}"
+                top = page.evaluate("[document.querySelector('#scorecard'), document.querySelector('#pager-top'), document.querySelector('#carousel')].map((e) => e.getBoundingClientRect().top + scrollY)")
+                assert top[0] < top[1] < top[2], f"{href}: the links above the pictures sit at {top}"
+                assert page.locator("#developers li").count() >= 2, f"{href}: points for developers"
                 for y in range(0, page.evaluate("document.body.scrollHeight"), 700):
                     page.evaluate(f"window.scrollTo(0, {y})")
                     page.wait_for_timeout(60)
@@ -347,7 +356,7 @@ try:
                 page.locator("#carousel").scroll_into_view_if_needed()
                 for k in range(n):
                     assert page.inner_text("#cr-count") == f"{k + 1} / {n}" or width < 640
-                    page.wait_for_function(f"(() => {{ const i = document.querySelectorAll('.slide img')[{k}]; return i.complete && i.naturalWidth > 0; }})()", timeout=10000)
+                    page.wait_for_function(f"(() => {{ const i = document.querySelectorAll('.slide:not(.cr-copy) img')[{k}]; return i.complete && i.naturalWidth > 0; }})()", timeout=10000)
                     page.click(".cr-btn[data-step='1']")
                     page.wait_for_timeout(450)
                 # Around to the first again; the arrow keys and a dot move it too.
@@ -359,8 +368,35 @@ try:
                 assert page.evaluate("[...document.querySelectorAll('.cr-dots button')].findIndex((d) => d.getAttribute('aria-current') === 'true')") == 1, f"{href}: ArrowRight"
                 page.click(".cr-dots button >> nth=2")
                 page.wait_for_timeout(500)
-                left = page.evaluate("document.querySelector('#track').scrollLeft / document.querySelector('#track').clientWidth")
-                assert abs(left - 2) < 0.05, f"{href}: the third dot shows the third picture ({left})"
+                left = page.evaluate("(() => { const t = document.querySelector('#track'), s = t.querySelectorAll('.slide:not(.cr-copy)')[2]; return (t.scrollLeft - (s.offsetLeft - t.offsetLeft)) / t.clientWidth; })()")
+                assert abs(left) < 0.05, f"{href}: the third dot shows the third picture ({left})"
+                # Endless (D-351): from the last picture Next shows the first, from the first Previous the last, each in
+                # one step: while it moves, the track never shows a picture between them. (A pane is a track's width;
+                # the copy of the last picture is pane 0, the pictures 1..n, the copy of the first n + 1.)
+                current = "[...document.querySelectorAll('.cr-dots button')].findIndex((d) => d.getAttribute('aria-current') === 'true')"
+                pane = "(() => { const t = document.querySelector('#track'); return t.scrollLeft / t.clientWidth; })()"
+                page.click(f".cr-dots button >> nth={n - 1}")
+                page.wait_for_function(f"Math.abs({pane} - {n}) < 0.01", timeout=10000)
+                page.wait_for_timeout(300)
+                page.evaluate("""() => { const t = document.querySelector('#track');
+                  t.addEventListener('scroll', () => window.__seen.push(t.scrollLeft / t.clientWidth), { passive: true }); }""")
+                for step, home, low, high in [(1, 0, n, n + 1), (-1, n - 1, 0, 1)]:
+                    page.evaluate("(() => { const t = document.querySelector('#track'); window.__seen = [t.scrollLeft / t.clientWidth]; })()")
+                    if step == 1:
+                        page.click(".cr-btn[data-step='1']")
+                    else:
+                        page.focus("#track")
+                        page.keyboard.press("ArrowLeft")
+                    assert page.text_content("#cr-count") == f"{home + 1} / {n}", f"{href}: the counter after the wrap"
+                    page.wait_for_function(f"Math.abs({pane} - {home + 1}) < 0.01", timeout=10000)
+                    page.wait_for_timeout(300)
+                    seen = page.evaluate("window.__seen")
+                    assert len(seen) > 2, f"{href}: the wrap ({step}) did not move: {seen}"
+                    # Between the picture it left and the copy it went to, then the jump to the real picture.
+                    stray = [round(x, 3) for x in seen if not (low - 0.02 <= x <= high + 0.02 or abs(x - (home + 1)) < 0.02)]
+                    assert not stray, f"{href}: the wrap ({step}) passed pictures in between: {stray}"
+                    assert page.evaluate(current) == home, f"{href}: the dot after the wrap ({step})"
+                    assert page.locator(".slide:not(.cr-copy):not([inert])").count() == 1, f"{href}: one picture current"
                 if href == "/games/ge150-pro":
                     amazon = page.locator("a[href*='amazon.com']")
                     assert amazon.count() == 1 and amazon.get_attribute("rel") == "sponsored noopener noreferrer" and "tag=game-table-20" in amazon.get_attribute("href")
@@ -369,6 +405,9 @@ try:
                     page.evaluate("window.scrollTo(0, 0)")
                     page.wait_for_timeout(300)
                     page.screenshot(path=os.path.join(OUT, f"website-{href.split('/')[-1]}-{width}.png"))
+                    page.locator("#developers").scroll_into_view_if_needed()
+                    page.wait_for_timeout(600)
+                    page.locator("#developers").screenshot(path=os.path.join(OUT, f"website-{href.split('/')[-1]}-developers-{width}.png"))
             page.close()
         # A browser that was a remote player keeps the remote service worker (scope "/", D-056): the website's own
         # /games and /games/<id> still open as pages, not as requests to a table (D-346).
