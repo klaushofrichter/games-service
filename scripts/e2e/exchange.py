@@ -1,7 +1,7 @@
 """Browser check: exchanging a seat's player during a game (D-159).
   python3 scripts/e2e/exchange.py out/
 
-A Table Host of its own (port 8137). Ann and Ben play Coin Flip. On the board, Settings › Players › Ben (the name, D-166):
+A Table Host of its own (port 8137, or PORT). Ann and Ben play Coin Flip. On the board, Settings › Players › Ben (the name, D-166):
 "Someone at the table" shows a QR code and its link, and the window waits; a new phone opens the link, joins as Cleo
 and takes Ben's seat (colour kept), and the window closes by itself. Then Cleo's name, "An AI player", confirmed:
 "Cleo (AI)" plays the seat. Ann, now the last player at the table, for an AI: the board asks first and switches on
@@ -13,14 +13,15 @@ from common import errors, join_deck, players, start_game, start_table, table_ap
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-BASE = "http://127.0.0.1:8137"
+PORT = int(os.environ.get("PORT", "8137"))
+BASE = f"http://127.0.0.1:{PORT}"
 KEY = "exk"
 
 
 a = table_api(BASE, KEY)
 
 
-proc = start_table(8137, TABLE_KEY=KEY, PUBLIC_URL=BASE)
+proc = start_table(PORT, TABLE_KEY=KEY, PUBLIC_URL=BASE)
 try:
     with sync_playwright() as p:
         br = p.chromium.launch()
@@ -73,6 +74,7 @@ try:
         board.wait_for_timeout(400)
         board.screenshot(path=os.path.join(OUT, "exchange-qr.png"))
         url = a("GET", "/state")["exchange"]["url"]
+        assert a("GET", "/state")["pause"]["reason"] == "exchange"  # the game holds while the window is open (D-352)
         assert board.locator(".overlay.exchange").inner_text().count("Waiting for the new player") == 1
         cleo = br.new_page(viewport={"width": 390, "height": 844})
         watch(cleo, "Cleo")
@@ -93,7 +95,7 @@ try:
         board.click(".overlay.exchange [data-ex=ai]")
         board.locator("button", has_text="Exchange").last.click()
         wait(lambda: players(a).get("Cleo (AI)", {}).get("seat") == ben_seat, 10, "Cleo (AI) in the seat")
-        assert a("GET", "/state")["phase"] == "active"
+        wait(lambda: a("GET", "/state")["phase"] == "active", 5, "the game to go on once the exchange window closed (D-352)")
         # D-223: Ann is now the last player at the table. Exchanging her asks first, says the developer setting goes on,
         # and switches it on with the exchange, so the next game can start without anyone at the table.
         assert a("GET", "/state")["developer"]["allowNoLocalPlayer"] is False
@@ -110,7 +112,7 @@ try:
         board.locator("button", has_text="Exchange").last.click()
         wait(lambda: "Ann (AI)" in players(a), 10, "Ann (AI) in the seat")
         assert a("GET", "/state")["developer"]["allowNoLocalPlayer"] is True, "the developer setting stayed off"
-        assert a("GET", "/state")["phase"] == "active"
+        wait(lambda: a("GET", "/state")["phase"] == "active", 5, "the game to go on once the exchange window closed (D-352)")
         br.close()
 finally:
     proc.terminate()

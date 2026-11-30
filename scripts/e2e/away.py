@@ -48,7 +48,7 @@ try:
         board.locator(".dialog button.primary").last.click()
         wait(lambda: any(pl["name"] == "Ben (AI)" and pl["kind"] == "ai" for pl in a("GET", "/state")["players"]), 10, "Ben (AI) in the seat")
         board.wait_for_selector("#away-layer .away-card", state="detached", timeout=5000)
-        assert a("GET", "/state")["phase"] == "active"
+        wait(lambda: a("GET", "/state")["phase"] == "active", 5, "the game to go on once the exchange window closed (D-352)")
         # Ann leaves from her phone (D-158): the own tab, Leave the game, confirmed; her phone says so and the board
         # shows "Ann left the game" with Hand Ann to an AI at once.
         ann.click("#tab-table")

@@ -281,6 +281,8 @@ function renderTop() {
     ? ""
     : pause.reason === "ai"
       ? `<div class="banner">Waiting for ${esc(pause.ai?.name ?? "an AI player")}, who is still thinking. The board can make it move now.</div>`
+      : pause.reason === "exchange"
+      ? `<div class="banner">The game holds: ${esc(pause.exchange?.name ?? "a player")} is being exchanged on the board. It goes on when that window is closed.</div>`
       : pause.reason === "player"
       ? `<div class="banner">Waiting for ${esc((pause.players ?? []).map((w) => w.name).join(" and ") || "a player")} to come back. ${esc((pause.players ?? [])[0]?.text ?? "")}</div>`
       : `<div class="banner">Game paused: the table lost its connection. It continues by itself when the connection is back.</div>`;

@@ -75,7 +75,7 @@ try:
         board.click(".overlay.exchange [data-ex=ai]")
         board.click(".dialog button[data-x=yes]")
         wait(lambda: any(pl["name"] == "Ben (AI)" for pl in a("GET", "/state")["players"]), 10, "Ben (AI) in the seat")
-        assert a("GET", "/state")["phase"] == "active"
+        wait(lambda: a("GET", "/state")["phase"] == "active", 5, "the game to go on once the exchange window closed (D-352)")
         br.close()
     if errors:
         raise AssertionError("browser errors:\n" + "\n".join(errors))
