@@ -76,7 +76,7 @@ describe("persistent store", () => {
     await until(async () => (await get(`${base()}/api/tables/heartbeat`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" })).status === 200);
     expect(t.host.table.cloud.status).not.toBe("pending");
     expect((await admin("GET", "/admin/api/repos")).body.repos).toMatchObject([{ id: "extra-games", repo: "klaus/extra-games", ref: "production", origin: "console" }]);
-    expect((await admin("GET", "/admin/api/settings")).body).toEqual({ logRetentionDays: 30 });
+    expect((await admin("GET", "/admin/api/settings")).body).toMatchObject({ logRetentionDays: 30 });
     expect((await admin("GET", "/admin/api/codes")).body).toMatchObject([{ id: code.id, label: "kept", scope: { kind: "all" } }]);
     expect((await admin("GET", "/admin/api/logs/log-coin-flip-1.zip")).body.toString()).toBe("zipdata");
     expect((await get(`${base()}/i/${invite.token}`)).status).toBe(200);

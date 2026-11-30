@@ -27,6 +27,7 @@ for game in roulette pachisi holdem coinflip endings dialogs rules tabs pages; d
 run python3 scripts/e2e/layout.py "$OUT"
 run python3 scripts/e2e/admin.py "$OUT"
 run python3 scripts/e2e/codes.py "$OUT"
+run python3 scripts/e2e/retention.py "$OUT"
 run python3 scripts/e2e/remote.py "$OUT"
 run python3 scripts/e2e/watch.py "$OUT"
 run python3 scripts/e2e/watch_lobby.py "$OUT"

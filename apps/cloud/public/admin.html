@@ -104,6 +104,7 @@
 
   <section>
     <h2>Tables</h2>
+    <p class="muted" id="table-policy" hidden></p>
     <form id="pair-form" class="row" style="margin-bottom:14px">
       <span class="muted">Approve a new table: enter the pairing code shown on its board</span>
       <input id="pair-code" maxlength="6" placeholder="ABC234" style="width:120px;text-transform:uppercase" class="mono"><button class="primary">Approve</button>
@@ -192,7 +193,7 @@ const TIPS = {
   end: { finished: "The game ended by its rules", terminated: "Ended early, from the board (End game)", seatLeft: "Ended because a player left (tables before D-159)", interrupted: "The table stopped during the game; the log was closed at its next start" },
 };
 const pillTip = (kind, key) => (TIPS[kind]?.[key] ? ` title="${esc(TIPS[kind][key])}"` : "");
-const ago = (t) => { if (!t) return "never"; const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
+const ago = (t) => { if (!t) return "never"; const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
 const size = (b) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
 
 /** `timeoutMs`: give up after that long; the error then has the name "TimeoutError". */
@@ -238,7 +239,14 @@ async function start() {
   else { mode = "token"; token = ""; }
   show();
 }
-async function loadSettings() { try { const s = await api("GET", "/admin/api/settings"); $("#ret-days").value = s.logRetentionDays; } catch {} }
+async function loadSettings() {
+  try {
+    const s = await api("GET", "/admin/api/settings");
+    $("#ret-days").value = s.logRetentionDays;
+    // When tables age out (D-353): the service's policy, from its settings.
+    if (s.tableRetention) { $("#table-policy").textContent = s.tableRetention.policy; $("#table-policy").hidden = false; }
+  } catch {}
+}
 
 /** Repository checkboxes: one per listed repository, ticked for the ids given. */
 /** What Refresh does (D-285): the button's tooltip. */
@@ -291,7 +299,7 @@ async function refresh() {
     $("#tables").innerHTML = tables.map((t) => `<tr class="${t.code?.pastValidity ? "flag" : ""}">
       <td><div>${esc(t.name)}</div><div class="mono faint">${esc(t.tableId)}</div></td>
       <td><span class="pill ${t.status}"${pillTip("table", t.status)}>${t.status}</span>${t.status === "pending" ? ` <span class="mono">${esc(t.pairingCode)}</span>` : ""}${t.code?.pastValidity ? ` <span class="pill past" title="Its access code has run out; disconnect it if it should stop">code past validity</span>` : ""}</td>
-      <td><span class="dot ${t.online ? "on" : ""}"></span>${t.online ? "online" : `last seen ${ago(t.lastSeen)}`}${presenceLine(t.presence)}</td>
+      <td><span class="dot ${t.online ? "on" : ""}"></span>${t.online ? "online" : `last seen ${ago(t.lastSeen)}`}${presenceLine(t.presence)}${t.removal === "warn" ? `<div><span class="pill past" data-removal title="No contact with the service for a long time: the table is removed then unless it checks in before. Its game logs stay.">will be removed on ${esc(day(t.removeAt))}</span></div>` : ""}</td>
       <td>${esc(String(t.metrics.gamesPlayed ?? 0))}</td>
       <td>${t.status === "pending" ? `<span class="faint">ticked when approving</span>`
         : t.reposFrom === "code" ? `<div class="faint" style="font-size:13px">from access code <span class="codehint">${esc(t.code.hint)}••</span>${t.code.label ? ` ${esc(t.code.label)}` : ""}</div>${repos.length ? `<span class="checks" title="Change the code's games under Access codes">${repoChecks(t.repos ?? [], "disabled")}</span>` : ""}`
@@ -356,7 +364,7 @@ function codeRow(c) {
   return `<tr class="${c.pastValidity ? "flag" : ""}" data-code-row="${esc(c.id)}">
     <td><div><span class="codehint">${esc(c.hint)}••-••••</span> ${state}</div><div>${esc(c.label) || `<span class="faint">no label</span>`}</div><div class="faint" style="font-size:12px">by ${esc(c.createdBy)}, ${day(c.createdAt)}</div></td>
     <td class="games">${scopeText(c.scope)}</td>
-    <td>${c.expiresAt ? day(c.expiresAt) : "forever"}${c.revokedAt ? `<div class="faint" style="font-size:13px">revoked ${day(c.revokedAt)}</div>` : ""}</td>
+    <td>${c.expiresAt ? day(c.expiresAt) : "forever"}${c.revokedAt ? `<div class="faint" style="font-size:13px">revoked ${day(c.revokedAt)}${c.revokedReason ? `: ${esc(c.revokedReason)}` : ""}</div>` : ""}</td>
     <td>${table}</td>
     <td>${ago(c.lastUsedAt)}${c.lastRefusedAt ? `<div class="faint" style="font-size:12px" title="Another table, or a use after expiry or revocation">refused ${ago(c.lastRefusedAt)}</div>` : ""}</td>
     <td style="text-align:right;white-space:nowrap"><button data-code-edit="${esc(c.id)}">Edit</button>

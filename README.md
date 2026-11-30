@@ -285,6 +285,7 @@ In the cluster these come from the `games-oauth` Secret (created by `scripts/syn
 | `PORT` | HTTP port (default 8081) |
 | `MAX_REPLICAS` | Must be `1` (set by the cluster manifest); the service warns at start otherwise, since one process owns the database and the tables' sockets |
 | `LOG_RETENTION_DAYS`, `ICE_SERVERS` | Log retention (default 90); STUN/TURN for remote play |
+| `TABLE_RETENTION_DAYS`, `PAIRING_REQUEST_DAYS`, `TABLE_WARNING_DAYS` | When tables age out (D-353): a paired table without contact for 180 days is removed, a pairing request nobody approved after 7, and the console marks a table 30 days before. Whole days; the warning must be shorter than the retention |
 | `CF_TURN_KEY_ID`, `CF_TURN_API_TOKEN` | Optional, both or neither: a Cloudflare TURN key (Cloudflare dashboard, *Realtime › TURN Server*). Remote players behind a phone's hotspot or a strict network get a relay; the service asks Cloudflare for credentials that expire after a day, and the key stays with the service (D-209). `scripts/sync-secrets.sh` carries them into `games-oauth` |
 | `DATA_LIMIT_MB`, `LOG_STORAGE_MB` | The service's storage budget in `DATA_DIR` (default 1024, the PVC's size) and the cap on game logs within it (default 256). The budget is counted from the service's own files, since a `local-path` volume has no quota; the oldest logs make way before free space in it drops below 15 % (at least 100 MB), and a log that can't fit is refused (the table keeps its copy). The console's Overview shows the use |
 | `GAME_REPO_TOKEN` | Read token for private extra-game repositories (D-097) |
@@ -299,6 +300,14 @@ Single records are removed in the console (D-115):
 
 - **Tables:** *Disconnect*, then *Delete* removes a table for good and frees its access code, optionally with its logs.
   If that PC connects again, it shows a new pairing code.
+- **Tables age out** (D-353): a table that was paired (approved, or disconnected) and has not been in touch for 180
+  days is removed by a housekeeping pass at start and daily, which logs each one (id, name, last seen); a pairing
+  request nobody approved goes after 7 days. From 30 days before, the console's row says *will be removed on …*; a
+  table that checks in before then is kept. Its game logs stay (they follow log retention). An approved table's access
+  code stays valid until its own expiry, free for the next table; a table an admin had disconnected has its code
+  revoked as well (the console shows it *revoked … when the disconnected table was removed after 180 days*), so it
+  can't pair itself again. If that PC connects again it is a new table: with a still-valid access code it pairs by
+  itself, otherwise its board says it was removed after 180 days without contact and shows a new pairing code.
 - **Game logs:** *Delete* on a log, or *Delete all simulation logs*. Retention (90 days) and the budget remove old ones
   by themselves.
 - **Download tokens:** listed by label and expiry (never the token itself) with *Revoke*.

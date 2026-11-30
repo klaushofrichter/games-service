@@ -43,7 +43,8 @@ describe("the incoming AI player's options (D-352)", () => {
     const r = await t.ok("POST", "/exchange", { seat: annSeat, kind: "ai", aiOptions: { style: "aggressive" } });
     const ai = r.state.players.find((p: any) => p.id === r.playerId);
     expect(ai).toMatchObject({ kind: "ai", seat: annSeat, name: "Ann (AI)", aiOptions: { style: "aggressive" } });
-    expect(t.host.table.runtime!.log.at(-1)).toMatchObject({ t: "seatChanged", seat: { seat: annSeat, kind: "ai" }, aiOptions: { style: "aggressive" } });
+    // (Found, not taken last: the new AI player may already have moved.)
+    expect(t.host.table.runtime!.log.findLast((r: any) => r.t === "seatChanged")).toMatchObject({ t: "seatChanged", seat: { seat: annSeat, kind: "ai" }, aiOptions: { style: "aggressive" } });
     ann.close();
   });
 
@@ -59,7 +60,7 @@ describe("the incoming AI player's options (D-352)", () => {
     const r = await t.ok("POST", "/exchange", { seat: aiSeat, kind: "ai", aiOptions: { style: "erratic" } });
     expect(r.playerId).toBe(aiId); // the same AI player, playing differently from its next move
     expect(r.state.players.find((p: any) => p.id === aiId).aiOptions).toMatchObject({ style: "erratic" });
-    expect(t.host.table.runtime!.log.at(-1)).toMatchObject({ t: "aiOptions", seat: aiSeat, aiOptions: { style: "erratic" } });
+    expect(t.host.table.runtime!.log.findLast((r: any) => r.t === "aiOptions")).toMatchObject({ t: "aiOptions", seat: aiSeat, aiOptions: { style: "erratic" } });
     expect((await t.api("POST", "/exchange", { seat: aiSeat, kind: "ai", aiOptions: { style: "nope" } })).status).toBe(400);
   });
 });
@@ -85,7 +86,7 @@ describe("the game holds while an exchange window is open (D-352)", () => {
     await t.ok("POST", "/exchange/hold", { id: "w2", open: false });
     const back = await ann.waitState((x) => x.phase === "active");
     expect(back.pause).toBeNull();
-    expect(log.at(-1)).toMatchObject({ t: "resume", reason: "exchange" });
+    expect(log.findLast((r: any) => r.t === "resume")).toMatchObject({ t: "resume", reason: "exchange" });
     const v = await ann.waitView((x) => x.timers?.betting !== undefined);
     expect(v.timers.betting - v.now).toBeGreaterThan(3000); // the betting time left was kept
     // The AI players move again.

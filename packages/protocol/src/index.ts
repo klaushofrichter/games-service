@@ -408,6 +408,11 @@ export interface CloudStatus {
   status: "disabled" | "pending" | "online" | "offline" | "revoked";
   pairingCode?: string;
   /**
+   * While pending: the service had removed this table after `days` without contact (D-353), so it pairs again; the
+   * board says so beside the new pairing code. Absent otherwise.
+   */
+  removed?: { days: number };
+  /**
    * The table's pre-approved access code (D-113), if it has one: never the code, only its first two characters, where
    * it came from (TABLE_CODE/--code at start, or typed on the board) and what the service said about it ("waiting"
    * until it has answered).
