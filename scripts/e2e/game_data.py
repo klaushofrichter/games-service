@@ -47,8 +47,8 @@ try:
         br = p.chromium.launch()
         board = br.new_page(viewport={"width": 1600, "height": 900})
         # Refused on purpose: the file that is no game data (400). And the table is restarted under both pages: a
-        # request still in flight when it stops is reset rather than refused (D-336).
-        gone = ("ERR_CONNECTION_REFUSED", "ERR_CONNECTION_RESET", "WebSocket connection", "Failed to fetch")
+        # request still in flight when it stops is reset rather than refused (D-336), or finds its socket gone (D-345).
+        gone = ("ERR_CONNECTION_REFUSED", "ERR_CONNECTION_RESET", "ERR_SOCKET_NOT_CONNECTED", "WebSocket connection", "Failed to fetch")
         watch(board, "board", ignore=("status of 400", *gone))
         open_board(board, BASE + "/board/")
         ctx = br.new_context(viewport={"width": 390, "height": 780}, has_touch=True)

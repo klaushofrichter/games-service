@@ -3322,3 +3322,9 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the board and tricks on the piles. *Implementation (Claude):* `apps/cloud/public/site-pages/home.html`, `build.html`,
   `README.md`, `scripts/site-screenshots.py`, `apps/cloud/public/site/skat.webp`, `skat-phone.webp`;
   `scripts/e2e/website.py` (six games under extra-games).
+
+- **D-345 · 2026-11-30 · Claude** — **The game-data check also expects a socket gone across its restart.** The browser
+  check of #483 (website pages, unrelated) failed in `scripts/e2e/game_data.py` on the board's "Failed to load resource:
+  net::ERR_SOCKET_NOT_CONNECTED": a request made while the check restarts the table on purpose, which Chromium reports
+  this way when the socket closed before the request was sent. Like D-336's reset, it is expected there; the check
+  now ignores it during that check only. *Implementation (Claude):* `scripts/e2e/game_data.py`.
