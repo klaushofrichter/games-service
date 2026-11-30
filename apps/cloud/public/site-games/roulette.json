@@ -1,0 +1,38 @@
+{
+ "id": "roulette",
+ "name": "Roulette",
+ "version": "2026.11.14.1",
+ "repo": "klaushofrichter/games-service",
+ "path": "games/roulette",
+ "licence": "MIT",
+ "players": {
+  "min": 1,
+  "max": 6
+ },
+ "ai": {
+  "supported": true,
+  "options": [
+   {
+    "label": "Play style",
+    "values": [
+     "Conservative",
+     "Aggressive",
+     "Erratic"
+    ]
+   }
+  ]
+ },
+ "settings": [
+  "Spins",
+  "Starting points",
+  "Minimum bet",
+  "Maximum bet per spot",
+  "Seconds to bet",
+  "Seconds to show the result"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Roulette",
+  "html": "<p>Finish the last spin with more points than anyone else at the table.</p>\n<p>This is European roulette with one zero. Everyone bets at the same time from their phone, then the wheel spins. For 1 to 6 players. Points have no real-world value.</p>\n<h3>In short</h3>\n<ul><li>Pick a chip on your phone and tap the bets you want, then tap <strong>Done betting</strong>.</li><li>The wheel spins when everyone is done or the time runs out.</li><li>A number pays 35 to 1, a dozen or column 2 to 1, red/black, odd/even and 1–18/19–36 pay 1 to 1.</li><li>Zero is green: only a bet on 0 wins then.</li><li>Most points at the end wins.</li></ul>\n<h3>What you see</h3>\n<ul><li><strong>The board</strong> shows the wheel, the betting layout with everyone&#39;s chips in their seat colour, the last numbers and a countdown.</li><li><strong>Your phone</strong> shows your points, the chip sizes, the bets you can tap, and the result of each spin for you.</li></ul>\n<h3>How a round works</h3>\n<ol><li>Betting opens and the countdown starts.</li><li>Pick a chip size (10, 25, 50, 100, 250 or 500).</li><li>Tap a bet to put that chip on it. Tap again to add more. The points leave your balance right away.</li><li>Tap <strong>Clear</strong> to take all your bets of this spin back.</li><li>Tap <strong>Done betting</strong> when you are finished. With no bets the button says <strong>Skip this spin</strong>.</li><li>The wheel spins when everyone has tapped Done, or when time runs out.</li><li>Winning bets are paid. Your phone shows the number and your result once the wheel on the board has stopped.</li><li>After a short pause the next spin&#39;s betting opens.</li></ol>\n<p>After Done you cannot change your bets until the next spin.</p>\n<h3>Bets and payouts</h3>\n<p><img src=\"/site/rules/roulette/assets/betting-layout.svg\" alt=\"The betting layout and what each bet pays\" loading=\"lazy\"></p>\n<div class=\"md-table\"><table><thead><tr><th>Bet</th><th>Wins on</th><th>Pays</th></tr></thead><tbody><tr><td>A number</td><td>that number, 0–36</td><td>35 to 1</td></tr><tr><td>Dozen</td><td>1–12, 13–24 or 25–36</td><td>2 to 1</td></tr><tr><td>Column</td><td>Col 1, 2 or 3</td><td>2 to 1</td></tr><tr><td>Red or Black</td><td>that colour</td><td>1 to 1</td></tr><tr><td>Odd or Even</td><td>that kind of number</td><td>1 to 1</td></tr><tr><td>1–18 or 19–36</td><td>that half</td><td>1 to 1</td></tr></tbody></table></div>\n<p>&quot;35 to 1&quot; means you win 35 times your bet and also get your bet back. Losing bets are gone.</p>\n<p><strong>Zero is green.</strong> It is not red or black, odd or even, low or high, and it is in no dozen or column. When 0 comes up, only a bet on 0 wins.</p>\n<p>There are no split, corner or other combination bets.</p>\n<h4>Limits</h4>\n<ul><li>Each bet must be at least the <strong>Minimum bet</strong>. Chips below it, or above the maximum, are hidden.</li><li>The total on one spot in one spin cannot go over <strong>Maximum bet per spot</strong>.</li><li>You cannot bet more points than you have.</li></ul>\n<h3>Settings</h3>\n<div class=\"md-table\"><table><thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead><tbody><tr><td>Spins</td><td>10</td><td>Number of spins (1–50)</td></tr><tr><td>Starting points</td><td>1000</td><td>Points each player starts with</td></tr><tr><td>Minimum bet</td><td>10</td><td>Smallest bet allowed</td></tr><tr><td>Maximum bet per spot</td><td>1000</td><td>Most you can have on one spot per spin</td></tr><tr><td>Seconds to bet</td><td>25</td><td>Length of the betting window (5–120)</td></tr><tr><td>Seconds to show the result</td><td>7</td><td>Time from the spin to the next betting window</td></tr></tbody></table></div>\n<p>The wheel takes about 5 seconds to stop, and that time counts toward <strong>Seconds to show the result</strong>. Below about 6 seconds, the next betting window opens before you can read the result.</p>\n<p>AI players can join with a play style: <em>conservative</em> (small bets, mostly on red, black, odd, even, low or high, now and then a dozen or a number), <em>aggressive</em> (bigger bets, often on numbers, dozens or columns) or <em>erratic</em> (anything goes). Each AI player has a favourite even-money bet and a lucky number of its own.</p>\n<h3>Players joining and leaving</h3>\n<ul><li>New players can sit down during the game. They start with the starting points.</li><li>If someone has to go, the board can exchange them for another person or an AI player, who keeps their points and bets.</li><li>If you run out of points, you sit out. The game does not wait for you.</li></ul>\n<h3>End of the game</h3>\n<p>The game ends after the last spin, or earlier when nobody has enough points left for the minimum bet. The player with the most points wins. Players with the same top score share the win. <strong>Statistics</strong> on the board shows how everyone played: points, bets, spins won, the biggest win and the longest winning streak, what the wheel did (red and black, the longest red and black streaks, zeros, the hottest number), and awards such as <em>Odd Man</em> (bet on odd the most), <em>Seeing Red</em>, <em>Night Owl</em> (black), <em>Bullseye</em> (hit a single number the most), <em>Hot Hand</em> (most spins won in a row), <em>Jackpot</em> (biggest win on one spin) and <em>Wallflower</em> (sat out the most spins).</p>\n<h3>Tips</h3>\n<blockquote>Even-money bets (red, black, odd, even, low, high) win almost half the time and keep you in the game longer. A single number rarely hits, but pays big.</blockquote>"
+ }
+}

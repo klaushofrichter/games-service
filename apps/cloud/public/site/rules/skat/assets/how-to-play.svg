@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" font-family="system-ui, sans-serif">
+  <rect width="720" height="400" rx="24" fill="#174a3a"/>
+  <ellipse cx="360" cy="200" rx="300" ry="150" fill="#1f5a45" stroke="#d6a94a" stroke-width="3"/>
+  <g font-size="22" font-weight="700" fill="#f3eee2" text-anchor="middle">
+    <text x="360" y="380">Forehand: leads the first trick</text>
+    <text x="70" y="205">Middle-</text><text x="70" y="230">hand</text>
+    <text x="360" y="32">Rearhand</text>
+  </g>
+  <g transform="translate(360 200)">
+    <g transform="translate(0 70)"><rect x="-32" y="-48" width="64" height="96" rx="7" fill="#fff" stroke="#333"/><text x="0" y="10" text-anchor="middle" font-size="34" fill="#111">♣J</text></g>
+    <g transform="translate(-80 0) rotate(90)"><rect x="-32" y="-48" width="64" height="96" rx="7" fill="#fff" stroke="#333"/><text x="0" y="10" text-anchor="middle" font-size="34" fill="#d8352a">♥A</text></g>
+    <g transform="translate(0 -70) rotate(180)"><rect x="-32" y="-48" width="64" height="96" rx="7" fill="#fff" stroke="#333"/><text x="0" y="10" text-anchor="middle" font-size="34" fill="#d8352a">♥10</text></g>
+  </g>
+  <g transform="translate(560 200)">
+    <rect x="-90" y="-62" width="180" height="124" rx="16" fill="#f3eee2"/>
+    <text x="0" y="-24" text-anchor="middle" font-size="22" font-weight="800" fill="#14261e">18? 20? 22?</text>
+    <text x="0" y="8" text-anchor="middle" font-size="22" font-weight="800" fill="#14261e">Yes! Pass.</text>
+    <text x="0" y="40" text-anchor="middle" font-size="18" fill="#14261e">the bidding</text>
+  </g>
+  <path d="M330 270 L330 330" stroke="#f2b81c" stroke-width="6" stroke-linecap="round"/>
+  <path d="M312 288 L330 266 L348 288" fill="none" stroke="#f2b81c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

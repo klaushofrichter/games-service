@@ -1,0 +1,33 @@
+{
+ "id": "pachisi",
+ "name": "Pachisi",
+ "version": "2026.10.23.1",
+ "repo": "klaushofrichter/games-service",
+ "path": "games/pachisi",
+ "licence": "MIT",
+ "players": {
+  "min": 2,
+  "max": 4
+ },
+ "ai": {
+  "supported": true,
+  "options": [
+   {
+    "label": "Level",
+    "values": [
+     "Beginner",
+     "Average"
+    ]
+   }
+  ]
+ },
+ "settings": [
+  "Tokens per player",
+  "Seconds per move (0 = no limit)"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Pachisi",
+  "html": "<p>Be the first to bring all your tokens around the board and into the home space in the middle. For 2 to 4 players.</p>\n<h3>In short</h3>\n<ul><li>Roll the die on your phone, then move a token: on the phone, or tap it on the board.</li><li>You need a 6 to bring a token out of your base. A 6 gives you another roll; three sixes in a row end your turn.</li><li>Land on other players&#39; tokens to send them back to their base, except on the ★ squares.</li><li>Go around the track and up your home column, landing exactly on HOME. First with all tokens home wins.</li></ul>\n<h3>What you see</h3>\n<ul><li><strong>The board</strong> shows the track, everyone&#39;s tokens, the die, whose turn it is and a log of the last moves. Tokens that can move bob up and down.</li><li><strong>Your phone</strong> has the <strong>Roll the die</strong> button and a list of your tokens. Each token shows where it is and, after you roll, where it would go.</li><li><strong>Sounds</strong> on the board: the die rattling, tokens stepping along, a chime for a 6, and a falling slide when a token is sent back. Sound effects can be turned off in the board&#39;s settings.</li></ul>\n<p><img src=\"/site/rules/pachisi/assets/board.svg\" alt=\"The Pachisi board\" loading=\"lazy\"></p>\n<h3>The board</h3>\n<ul><li>Each player owns one side of the board, the side where they sit. Your base is the corner area in your colour.</li><li>With two players, they always get <strong>opposite</strong> sides, so neither starts just ahead of the other.</li><li>The <strong>track</strong> is the ring of 40 squares around the edge. Everyone moves clockwise.</li><li>Your <strong>start square</strong> is in your colour, just past the middle of your side.</li><li>The four <strong>★ squares</strong> are safe. They are the four start squares, including those of empty sides.</li><li>Your <strong>home column</strong> is the row of 4 squares in your colour that leads from the middle of your side to HOME.</li></ul>\n<p>A token goes once around the track, from your start square to the square just before it. Then it turns into your home column and on to HOME.</p>\n<h3>How a turn works</h3>\n<ol><li>Tap <strong>Roll the die</strong> on your phone.</li><li>If a token can move, tap <strong>Move</strong> next to the one you want on your phone, or tap the token itself on the board, as you would pick it up at a real table. Only your tokens that can move answer a tap. A remote player taps the token on their own copy of the board.</li><li>The token moves forward by the number you rolled.</li><li>If you rolled a 6, you roll again. Otherwise the next player clockwise takes a turn.</li></ol>\n<p>If none of your tokens can move, your turn simply ends, even after a 6.</p>\n<h3>Rules</h3>\n<ul><li><strong>Leaving the base:</strong> you need a 6 to move a token from your base onto your start square.</li><li><strong>Exact finish:</strong> a token must land exactly on HOME. If the roll would take it past HOME, it cannot move.</li><li><strong>Three sixes:</strong> if you roll a 6 three times in a row, your turn ends at once. Moves you already made with the first two sixes stay.</li><li><strong>Sending tokens back:</strong> if your token lands on a track square with other players&#39; tokens, all of them go back to their base. This does not give you an extra roll.</li><li><strong>Safe squares:</strong> nobody can be sent back on a ★ square. Tokens of different players can share it.</li><li>Tokens in a home column are always safe.</li><li>Your own tokens can share a square.</li></ul>\n<p>Who starts: the player with the bottom side of the board. If nobody has it, the first player clockwise from the top starts. Then play goes clockwise around the board.</p>\n<h3>Time limit</h3>\n<p>With a time limit, a countdown runs on your turn. If it runs out, the table rolls for you. If you still do not choose, the table moves a token for you with a sensible choice. Each step gets its own countdown.</p>\n<h3>Settings</h3>\n<div class=\"md-table\"><table><thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead><tbody><tr><td>Tokens per player</td><td>4</td><td>Tokens each player races (1–4)</td></tr><tr><td>Seconds per move (0 = no limit)</td><td>30</td><td>Time for each roll and each move</td></tr></tbody></table></div>\n<p>AI players come in two levels: <em>beginner</em> (moves any token at random) and <em>average</em> (prefers finishing, leaving the base, sending others back and safe squares).</p>\n<p>In the board&#39;s settings (the gear): <strong>Pieces</strong> shows icons on the tokens (the default), a smiley, a star, a bullseye and a moon, the same four for everyone and in each player&#39;s colour, on the board and on the phones; or numbers 1 to 4. Player colours are chosen there too, for every game at the table.</p>\n<h3>Players leaving</h3>\n<p>A game keeps its players. If someone has to go, the board can exchange them for another person or an AI player, who plays on with the same tokens.</p>\n<h3>End of the game</h3>\n<p>The game ends as soon as one player has every token at HOME. That player wins. There are no second places.</p>\n<h3>Tips</h3>\n<blockquote>A 6 is precious: use it to bring a new token out, or to escape when someone is close behind you. Parking on a ★ square keeps you safe.</blockquote>"
+ }
+}

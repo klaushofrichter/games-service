@@ -1,0 +1,637 @@
+{
+ "holdem": [
+  {
+   "src": "/site/holdem.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Six players at the table, the board turned toward each seat."
+  },
+  {
+   "src": "/site/games/holdem/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Hold'em's settings window, as the board opens it when the game is chosen: points, bets, hands and time limits."
+  },
+  {
+   "src": "/site/games/holdem/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Up next: eight players, Klaus by phone and seven AI players, everyone ready."
+  },
+  {
+   "src": "/site/games/holdem/eight.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A hand with eight players: the shared cards and the pot in the middle, bets at each seat."
+  },
+  {
+   "src": "/site/holdem-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Your two cards and your buttons stay on your phone."
+  },
+  {
+   "src": "/site/games/holdem/heads-up.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Heads-up: two players, Klaus against one AI player."
+  },
+  {
+   "src": "/site/games/holdem/heads-up-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Klaus's phone in the heads-up game: two cards, Call, Raise or Fold."
+  },
+  {
+   "src": "/site/statistics.webp",
+   "width": 1220,
+   "height": 1020,
+   "kind": "board",
+   "caption": "Awards and Results after eight hands with six AI players."
+  }
+ ],
+ "roulette": [
+  {
+   "src": "/site/roulette.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The wheel and the betting layout: everyone's chips in their colour."
+  },
+  {
+   "src": "/site/games/roulette/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Roulette's settings window: spins, starting points, bet limits and how long betting stays open."
+  },
+  {
+   "src": "/site/games/roulette/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Up next: Klaus and three AI players, each with a play style of its own."
+  },
+  {
+   "src": "/site/roulette-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Betting from the phone: pick a chip, tap a spot."
+  },
+  {
+   "src": "/site/games/roulette/spin.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Six AI players: the bets are down and the wheel spins."
+  },
+  {
+   "src": "/site/games/roulette/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results after two spins with six AI players."
+  }
+ ],
+ "pachisi": [
+  {
+   "src": "/site/pachisi.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Four players racing round the board."
+  },
+  {
+   "src": "/site/games/pachisi/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Pachisi's settings window: tokens per player and a time limit per move."
+  },
+  {
+   "src": "/site/games/pachisi/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Four AI players at the table, two of them beginners."
+  },
+  {
+   "src": "/site/pachisi-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Klaus's phone: roll the die, then touch a token on the board."
+  },
+  {
+   "src": "/site/games/pachisi/two-icons.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Two players at the end of a race, with the board's other look: icons on the tokens instead of numbers."
+  }
+ ],
+ "freecell": [
+  {
+   "src": "/site/freecell.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Halfway through a deal, Classic design, a hint on show."
+  },
+  {
+   "src": "/site/games/freecell/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "FreeCell's settings window: one house rule, whether cards may be taken back from the foundations."
+  },
+  {
+   "src": "/site/games/freecell/deal.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A new deal in the Speakeasy design, chosen on the phone."
+  },
+  {
+   "src": "/site/games/freecell/phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "The phone picks the cards' design; the game itself is played on the board."
+  },
+  {
+   "src": "/site/games/freecell/botanical.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Following the hints in the Botanical design: the foundations fill up."
+  },
+  {
+   "src": "/site/games/freecell/won.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Every card home: the deal is solved."
+  }
+ ],
+ "coin-flip": [
+  {
+   "src": "/site/coin-flip.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Six players guessing, the coin waiting."
+  },
+  {
+   "src": "/site/games/coin-flip/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Coin Flip's settings window: rounds and seconds to guess."
+  },
+  {
+   "src": "/site/games/coin-flip/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Up next: eight players, the most a table seats."
+  },
+  {
+   "src": "/site/coin-flip-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Heads or Tails on the phone."
+  },
+  {
+   "src": "/site/games/coin-flip/flip.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Eight players: the coin lands, and every pick shows with ✓ or ✗."
+  },
+  {
+   "src": "/site/games/coin-flip/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results: correct guesses and heads percentage per player."
+  }
+ ],
+ "backgammon": [
+  {
+   "src": "/site/backgammon.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A game under way: checkers on the points, the dice and the doubling cube."
+  },
+  {
+   "src": "/site/games/backgammon/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Backgammon's settings window: match length, the doubling cube, a time limit, undo and automatic rolls."
+  },
+  {
+   "src": "/site/games/backgammon/ai.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "An AI player's window: six strengths, three from the wildbg neural-network engine."
+  },
+  {
+   "src": "/site/backgammon-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "The phone: roll, undo and the cube; the checkers move on the board."
+  },
+  {
+   "src": "/site/games/backgammon/race.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "wildbg against the game's own strong AI, early in the game."
+  },
+  {
+   "src": "/site/games/backgammon/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results after a one-point match."
+  }
+ ],
+ "liars-dice": [
+  {
+   "src": "/site/liars-dice.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Bidding: the last bid in the middle, the dice hidden under the cups."
+  },
+  {
+   "src": "/site/games/liars-dice/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Liar's Dice's settings window: dice per player, wild ones, time limits."
+  },
+  {
+   "src": "/site/games/liars-dice/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Up next: six players, Klaus and five AI players."
+  },
+  {
+   "src": "/site/liars-dice-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Your dice and your bid on the phone."
+  },
+  {
+   "src": "/site/games/liars-dice/call.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A bid called a lie: every die shows, and the matching ones are counted."
+  },
+  {
+   "src": "/site/games/liars-dice/call-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Klaus's phone after the call."
+  },
+  {
+   "src": "/site/games/liars-dice/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results with three AI players."
+  }
+ ],
+ "chess": [
+  {
+   "src": "/site/chess.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A game under way, the last move marked."
+  },
+  {
+   "src": "/site/games/chess/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Chess's settings window: clocks from bullet to 30 minutes, who plays White, the AI's evaluation."
+  },
+  {
+   "src": "/site/games/chess/ai.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "An AI player's window: the engine and its strength, Elo 400 to 2200."
+  },
+  {
+   "src": "/site/chess-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "The phone shows whose move it is, the clocks and the captured pieces."
+  },
+  {
+   "src": "/site/games/chess/clocks.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Two AI players at 5 + 3 with clocks, the evaluation of each move on show."
+  },
+  {
+   "src": "/site/games/chess/end.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The game is over: the board names the winner and how the game ended."
+  }
+ ],
+ "mexican-train": [
+  {
+   "src": "/site/mexican-train.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Six players, the trains grown from the hub; the Mexican train for everyone."
+  },
+  {
+   "src": "/site/games/mexican-train/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Mexican Train's settings window: rounds, the opening run, the double blank and time limits."
+  },
+  {
+   "src": "/site/games/mexican-train/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Up next: eight players, the most Mexican Train seats."
+  },
+  {
+   "src": "/site/mexican-train-lava.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The same moment with another look: the lava lamp background and numbered tiles."
+  },
+  {
+   "src": "/site/mexican-train-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Your tiles on the phone: tap one, then a train."
+  },
+  {
+   "src": "/site/games/mexican-train/aurora.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Four AI players with the aurora background and classic tile faces."
+  },
+  {
+   "src": "/site/games/mexican-train/scores.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The round is over: the tiles left in each hand count against their player."
+  }
+ ],
+ "last-card": [
+  {
+   "src": "/site/last-card.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Six players round the pile; the arrow shows which way play goes."
+  },
+  {
+   "src": "/site/games/last-card/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Last Card's settings window: points to win, time limits and tap to play."
+  },
+  {
+   "src": "/site/games/last-card/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Up next: eight AI players."
+  },
+  {
+   "src": "/site/last-card-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Your hand on the phone; the cards that fit lift."
+  },
+  {
+   "src": "/site/last-card-sling.webp",
+   "width": 1120,
+   "height": 630,
+   "kind": "board",
+   "caption": "A card pushed off the top of the phone comes in at its seat on the board."
+  },
+  {
+   "src": "/site/last-card-sling-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "The same moment on the phone: the card half off the top."
+  },
+  {
+   "src": "/site/games/last-card/eight.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Eight players: skips, reverses and draw cards on the pile."
+  },
+  {
+   "src": "/site/games/last-card/scores.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A round's end: the points of the cards left in the others' hands go to the winner."
+  }
+ ],
+ "skat": [
+  {
+   "src": "/site/skat.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Three players: a trick in the middle, the tricks taken on the piles."
+  },
+  {
+   "src": "/site/games/skat/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Skat's settings window: hands on the list, time limits and the seed for the deals."
+  },
+  {
+   "src": "/site/games/skat/ai.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "An AI player's window: three play styles, Basic, Strong and Expert."
+  },
+  {
+   "src": "/site/games/skat/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Up next with four: Klaus and three AI players; each hand the dealer sits out."
+  },
+  {
+   "src": "/site/skat-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Up to four rows of large cards on the phone; push one off the top."
+  },
+  {
+   "src": "/site/games/skat/four.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Four at the table, the English pattern with the tournament's four suit colours."
+  },
+  {
+   "src": "/site/games/skat/four-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Klaus's hand in the English pattern and four colours."
+  },
+  {
+   "src": "/site/games/skat/list.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Three AI players at the end of a one-hand game: the last trick on the board."
+  },
+  {
+   "src": "/site/games/skat/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results after a hand among three AI players."
+  }
+ ],
+ "fm1-synth": [
+  {
+   "src": "/site/fm1-synth.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The FM-1: knobs, the screen running Felucca, buttons and two rows of keys."
+  },
+  {
+   "src": "/site/games/fm1-synth/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "FM-1 Synth's settings window: which synthesizer the board starts with."
+  },
+  {
+   "src": "/site/games/fm1-synth/smk37.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The SMK-37 running erik37, its default firmware, played by touch on the board."
+  },
+  {
+   "src": "/site/games/fm1-synth/smk37-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "The phone names the firmware and picks another."
+  },
+  {
+   "src": "/site/games/fm1-synth/firmwares.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The firmware window: the community's firmwares for each device, with stars and ratings."
+  },
+  {
+   "src": "/site/fm1-synth-smk37.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The SMK-37: wheels, knobs, pads, faders and 37 keys."
+  },
+  {
+   "src": "/site/fm1-synth-phone.webp",
+   "width": 500,
+   "height": 888,
+   "kind": "phone",
+   "caption": "The FM-1's firmware on the phone."
+  }
+ ],
+ "ge150-pro": [
+  {
+   "src": "/site/ge150-pro.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The board: the pedal's signal chain across the top, the open module's faders and the presets."
+  },
+  {
+   "src": "/site/games/ge150-pro/preset.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Tap the preset's name: every module of the preset with its settings (a simulated pedal)."
+  },
+  {
+   "src": "/site/games/ge150-pro/save.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Save configuration: a sound on a quick slot of the phone, or on a footswitch preset."
+  },
+  {
+   "src": "/site/ge150-pro-phone-play.webp",
+   "width": 500,
+   "height": 888,
+   "kind": "phone",
+   "caption": "The phone on the music stand: the current preset, previous and next, quick slots."
+  },
+  {
+   "src": "/site/games/ge150-pro/rhythm.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "The Rhythm tab: the pedal's drum machine and the table's click."
+  },
+  {
+   "src": "/site/ge150-pro-phone.webp",
+   "width": 500,
+   "height": 888,
+   "kind": "phone",
+   "caption": "The phone's preset list."
+  }
+ ]
+}

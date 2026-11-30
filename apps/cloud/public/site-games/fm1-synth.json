@@ -1,0 +1,24 @@
+{
+ "id": "fm1-synth",
+ "name": "FM-1 Synth",
+ "version": "2026.11.29.2",
+ "repo": "klaushofrichter/synth-game",
+ "path": "games/fm1-synth",
+ "licence": "MIT",
+ "players": {
+  "min": 1,
+  "max": 1
+ },
+ "ai": {
+  "supported": false,
+  "options": []
+ },
+ "settings": [
+  "Device to start with"
+ ],
+ "storage": true,
+ "rules": {
+  "title": "FM-1 Synth",
+  "html": "<p>Play a pocket synthesizer on the board: an emulated M-VAVE FM-1 (or its big sibling, the SMK-37), with any of the community&#39;s firmwares on it.</p>\n<h3>In short</h3>\n<ul><li>One player at the table. Play the synth&#39;s keys, knobs and buttons on the board by touch.</li><li><strong>Device to start with</strong> picks the FM-1 or the SMK-37; switch any time during the game.</li><li><strong>Firmware…</strong> on the board, or your phone&#39;s list, switches firmware. Each is downloaded from its author&#39;s site, so the table needs the internet.</li><li><strong>☆</strong> stars a firmware (shown first), <strong>↓</strong> puts it last (greyed). The table keeps both.</li><li><strong>Finish</strong> on your phone ends the session (it asks first).</li></ul>\n<h3>Playing</h3>\n<p><img src=\"/site/rules/fm1-synth/assets/img/fm1.png\" alt=\"The FM-1&#39;s front panel: knobs on the left, the screen in the middle, buttons on the right and two rows of keys\" loading=\"lazy\"></p>\n<ul><li><strong>Keys</strong> sound while you hold them; slide along them for a glissando.</li><li><strong>Knobs</strong> turn when you drag up or down on them.</li><li><strong>Buttons</strong> work like the real ones: every firmware uses them in its own way, as its author describes it.</li><li>The first time, tap the synth once to turn its sound on.</li></ul>\n<h3>Switching the device</h3>\n<p>The setting <strong>Device to start with</strong> is fixed once the game runs, but the board can switch any time: tap the <strong>FM-1</strong> or <strong>SMK-37</strong> tab in <strong>Firmware…</strong>, or choose the <strong>Device</strong> in the board&#39;s settings. The board starts that device on its first firmware; pick another from its list. Your phone has the same two buttons.</p>\n<h3>Favorites</h3>\n<p>Tap the <strong>☆</strong> on a firmware, in the board&#39;s <strong>Firmware…</strong> window or in your phone&#39;s list, to star it; tap the <strong>★</strong> again to take the star away. The next time the list opens, starred firmwares come first, the newest star at the top.</p>\n<p>Tap the <strong>↓</strong> beside the star to give a firmware you would rather not see a down arrow: the arrow turns red, the firmware grey, and the next time the list opens it sits at the end. It can still be played. Tap the red ↓ again to take it off, and the firmware is back in its usual place. A firmware has a star or a down arrow, not both: giving one takes the other off.</p>\n<p>The firmware that plays has its own ☆ and ↓ on the board, right of its name at the top. It keeps playing; the list shows the change the next time you open <strong>Firmware…</strong>.</p>\n<p>Stars and down arrows are kept by the table, so they are there for the next game, whoever plays and with whichever phone. They stay when a firmware leaves the list and are back with it if it returns, also with a new version. To keep them elsewhere, or take them to another table, tap <strong>Save</strong> in the board&#39;s <strong>Firmware…</strong> window: the board saves them to a file. <strong>Load</strong> reads such a file and puts its stars and down arrows in place of the table&#39;s. (Stars an earlier version kept in your phone&#39;s browser move to the table the first time you play.) On a table with an older Game Table they stay in your phone&#39;s browser, as before.</p>\n<h3>Settings on the board</h3>\n<p>The gear button on the board has the device, the volume, the emulated clock (100 MHz plays nearly every firmware; the real device runs at 240 MHz) and <strong>Restart</strong> for the firmware. When the table&#39;s sound is off, the synth is silent too.</p>\n<h3>Saved sounds</h3>\n<p>Patches and settings a firmware saves (with its own save button) stay on this table for the next time you play that firmware.</p>\n<blockquote>Remote players and watchers see what is played, but the synth and its sound stay at the table.</blockquote>"
+ }
+}

@@ -100,17 +100,17 @@ describe("the public website (D-176)", () => {
   it("every image the page uses is served from /site/ with its type; other paths are not", async () => {
     await start();
     const html = (await Promise.all(["shell", ...Object.values(SITE_PAGES)].map((f) => readFile(new URL(`../apps/cloud/public/site-pages/${f}.html`, import.meta.url), "utf8")))).join("\n");
-    const used = new Set([...html.matchAll(/\/site\/([a-z0-9-]+\.(?:webp|svg))/g)].map((m) => m[1]));
+    const used = new Set([...html.matchAll(/\/site\/((?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:webp|svg))/g)].map((m) => m[1]));
     for (const g of ["holdem", "roulette", "pachisi", "coin-flip", "freecell", "chess", "liars-dice", "backgammon", "mexican-train"]) used.add(`${g}.webp`);
     const files = new Set(await readdir(new URL("../apps/cloud/public/site/", import.meta.url)));
     for (const f of used) {
-      expect(files.has(f), f).toBe(true);
+      expect(files.has(f.split("/")[0]!), f).toBe(true);
       const r = await get(`/site/${f}`);
       expect(r.status, f).toBe(200);
       expect(r.headers.get("content-type")).toBe(f.endsWith(".svg") ? "image/svg+xml" : "image/webp");
     }
     // (the pages' source files are not served either: only the pages put together from them)
-    for (const bad of ["/site/missing.webp", "/site/../home.html", "/site/%2e%2e%2fhome.html", "/site/home.html", "/site/", "/home.html", "/site-pages/shell.html", "/site-pages/home.html", "/site/../site-pages/shell.html"]) {
+    for (const bad of ["/site/games/../home.html", "/site/games/skat/../../shell.html", "/site/rules/skat/assets/how-to-play.md", "/site/missing.webp", "/site/../home.html", "/site/%2e%2e%2fhome.html", "/site/home.html", "/site/", "/home.html", "/site-pages/shell.html", "/site-pages/home.html", "/site/../site-pages/shell.html"]) {
       expect((await get(bad)).status, bad).not.toBe(200);
     }
   });
@@ -119,7 +119,8 @@ describe("the public website (D-176)", () => {
     await start();
     const pages: Record<string, string> = {};
     for (const path of Object.keys(SITE_PAGES)) pages[path] = await (await get(path)).text();
-    expect(Object.keys(pages)).toEqual(["/", "/build", "/faq", "/build-the-table"]);
+    expect(Object.keys(pages)).toEqual(["/", "/build", "/faq", "/build-the-table", "/games"]);
+    pages["/games/skat"] = await (await get("/games/skat")).text(); // a game's page (D-344): the same shell
     const cut = (page: string, from: string, to: string, nth = 0) => {
       let at = -1;
       for (let i = 0; i <= nth; i++) at = page.indexOf(from, at + 1);
@@ -143,29 +144,42 @@ describe("the public website (D-176)", () => {
     }
     // The top bar comes from one list: the same links in the same order everywhere, places as "#x" on the landing
     // page and "/#x" elsewhere, the logo to the top of the landing page, and the page itself marked.
-    const nav = (page: string) => [...cut(page, '<nav class="main"', "</nav>").matchAll(/<a( class="on")? href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)].map((m) => ({ on: !!m[1] && !!m[3], href: m[2]!, label: m[4]! }));
+    const nav = (page: string) => [...cut(page, '<nav class="main"', "</nav>").matchAll(/<a( class="on")? href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)].map((m) => ({ on: !!m[1], current: !!m[3], href: m[2]!, label: m[4]! }));
     const home = nav(pages["/"]!);
-    expect(home.map((a) => a.href)).toEqual(["#room", "#games", "#lobby", "/build", "#download", "#install", "#table", "/build-the-table", "/faq"]);
+    // D-344: Games leads to the game directory; The lobby, Docker and Build the table moved to the foot.
+    expect(home.map((a) => a.href)).toEqual(["#room", "/games", "/build", "#download", "#table", "/faq"]);
     expect(home.some((a) => a.on)).toBe(false);
     expect(pages["/"]).toContain('<a class="logo" href="#"><img src="/favicon.svg" alt="">Game Table</a>');
-    for (const path of ["/build", "/faq"]) {
+    for (const path of ["/build", "/faq", "/games"]) {
       const links = nav(pages[path]!);
       expect(links.map((a) => a.label), path).toEqual(home.map((a) => a.label));
       expect(links.map((a) => a.href), path).toEqual(home.map((a) => (a.href.startsWith("#") ? `/${a.href}` : a.href)));
       expect(links.filter((a) => a.on).map((a) => a.href), path).toEqual([path]);
+      expect(links.filter((a) => a.current).map((a) => a.href), path).toEqual([path]);
       expect(pages[path], path).toContain('<a class="logo" href="/"><img src="/favicon.svg" alt="">Game Table</a>');
     }
-    // Build the table (D-329, D-333): in the top bar (marked on its own page) and the foot of every page, and on the
-    // landing page's table section.
+    // A game's page marks Games (its directory), without calling itself that page.
+    const game = nav(pages["/games/skat"]!);
+    expect(game.map((a) => a.label)).toEqual(home.map((a) => a.label));
+    expect(game.filter((a) => a.on).map((a) => a.href)).toEqual(["/games"]);
+    expect(pages["/games/skat"]).not.toContain('aria-current="page"');
+    // Build the table (D-329, D-333): in the foot of every page (the top bar no longer, D-344), and on the landing
+    // page's table section. The lobby and Docker are in the foot too, and the admin sign-in (D-344).
     const table = pages["/build-the-table"]!;
     expect(nav(table).map((a) => a.label)).toEqual(home.map((a) => a.label));
-    expect(home.map((a) => a.label)).toContain("Build the table");
-    expect(nav(table).find((a) => a.on)?.label).toBe("Build the table");
-    for (const page of [pages["/"]!, pages["/build"]!, pages["/faq"]!, table]) expect(page.match(/href="\/build-the-table"/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(home.map((a) => a.label)).not.toContain("Build the table");
+    expect(nav(table).find((a) => a.on)).toBeUndefined();
+    for (const page of Object.values(pages)) {
+      const f = cut(page, "<footer>", "</footer>");
+      for (const href of ["/build-the-table", "/#lobby", "/#install", "/games"]) expect(f, href).toContain(`href="${href}"`);
+      expect(f).toContain('id="admin-link"');
+      expect(cut(page, '<header class="top"', "</header>")).not.toContain("admin-link");
+    }
+    expect(pages["/"]!.match(/href="\/build-the-table"/g)!.length).toBeGreaterThanOrEqual(2);
     expect(pages["/"]!).toContain('<a class="btn" href="/build-the-table">');
     expect(table).not.toContain("tb-draft");
     // Search engines may list every page (D-333): none carries a robots meta.
-    for (const page of [pages["/"]!, pages["/build"]!, pages["/faq"]!, table]) expect(page).not.toContain('name="robots"');
+    for (const page of Object.values(pages)) expect(page).not.toContain('name="robots"');
     // The shop links: the disclosure is on the page, and any Amazon link is marked as sponsored and opens apart.
     expect(table).toContain("as an Amazon Associate we earn from qualifying purchases");
     // Every Amazon link carries the Associates tracking ID (D-331), is marked as sponsored and opens apart. Links in the
@@ -212,14 +226,15 @@ describe("the public website (D-176)", () => {
   it("keeps the pages small: none as large as the one page for all was, the questions a fraction of the landing page (D-323)", async () => {
     await start();
     const size: Record<string, { text: number; gzip: number }> = {};
-    for (const path of Object.keys(SITE_PAGES)) {
+    for (const path of [...Object.keys(SITE_PAGES), "/games/skat"]) {
       const html = await (await get(path)).text();
       size[path] = { text: Buffer.byteLength(html), gzip: gzipSync(html).length };
     }
     // Before D-323 every page carried all styles and scripts: "/" 120 526 bytes (31 924 compressed), "/build" 115 822
     // (31 641), "/faq" 96 306 (26 111). Now: 102 435 (27 958), 66 179 (19 891), 29 502 (9 854). The bounds leave
     // room for new text, not for another page's parts.
-    const most = { "/": { text: 112_000, gzip: 30_500 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 } };
+    // The game directory and a game's page (D-344): the rules and the score card, well below the landing page.
+    const most = { "/": { text: 112_000, gzip: 30_500 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 50_000, gzip: 16_000 } };
     for (const [path, max] of Object.entries(most)) {
       expect(size[path]!.text, `${path}: bytes`).toBeLessThan(max.text);
       expect(size[path]!.gzip, `${path}: bytes compressed`).toBeLessThan(max.gzip);

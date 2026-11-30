@@ -3323,6 +3323,67 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `README.md`, `scripts/site-screenshots.py`, `apps/cloud/public/site/skat.webp`, `skat-phone.webp`;
   `scripts/e2e/website.py` (six games under extra-games).
 
+- **D-344 · 2026-11-30 · Klaus** — **A page for each public game, a game directory, and a shorter top bar.** Klaus: "I
+  would like to create a page for each public game that we offer. Each page should have screenshots, the rules (ideally
+  reusing the version of the rules shown on the Deck) and additional information, see below. There should also be a
+  kind of score card that tells how many players can participate, and if the AI player offers multiple skill levels,
+  and if there are game settings that are stored. Make a template for these game pages, that fits to the style of the
+  existing landing site. Regarding screenshots: Take time with these: you can start mock games with AI only, have it
+  play for a while, and take several screenshots that can be shown in a carrousel. You can take screenshots of
+  settings, or of games with various number of users. Do not to less than three screenshots, and no more than 12 per
+  game. Regarding additional information: For example, for Skat, there can be links to these websites that offer tips
+  and tricks and good cheat sheets: https://www.thebluerings.com/skat-cheat-sheet-standard-deck/ and
+  https://skatgame.net/intro/Reference2.pdf. We can offer links to Wikipedia about the respective game. For the Synth,
+  we refer to the source repository for both FM-1 and SMK-37. For the GE150PRO we refer to the mooer site. For the
+  GE150 page, we can also mention the Amazon link https://www.amazon.com/dp/B0FKH1X1YP/ref=dp_iou_view_item?ie=UTF8&th=1
+  with the associate referral (mention that this is a sponsored link on that page). The game pages should be directly
+  linked in the landing page where we mention the game, and there should be a top-menu item leading to another new
+  page, the game directory. The game directory should show a link to each game with a screenshot or other hero image
+  for that game. The main menu is getting crowded now. We can remove "The Lobby", "Docker" and "Build the table" from
+  the top row, but keep these in the bottom menu selection. The "Admin" login can move to the bottom - there is only one
+  single user of that." Later: links to Wikipedia and other pages about the games (rules, cheat sheets, makers, upstream
+  repositories) need no further asking; Amazon links keep the tag, `rel="sponsored…"` and the disclosure (D-331), and
+  every link is checked live before a release.
+  - **One template, thirteen pages.** `/games/<id>` for the thirteen games of the landing page's list (no other game),
+    all from `site-pages/game.html`: the game's name and a paragraph about it, a score card (*At a glance*), a carousel,
+    the rules, *More about* links, and the previous and next game. `/games` is the directory: a card per game with its
+    landing-page picture, the players and one line. Both are pages of the one shell (D-323); the words and links of each
+    game are in `apps/cloud/src/site-games.ts` (`GAME_PAGES`).
+  - **The rules are the phone's.** The service has no game folders, so `scripts/site-games.ts` renders each game's
+    `how-to-play.md` with the phones' own renderer (`public/shared/markdown.js`, D-099) and writes it with the score
+    card's data to `apps/cloud/public/site-games/<id>.json`, the rules' pictures to `public/site/rules/<id>/`; the text
+    is taken as it is. The built-in games' copy is checked by `tests/site-games.test.ts`; the others are refreshed from
+    checkouts of their repositories: `node scripts/site-games.ts --extra ../extra-games --synth ../synth-game --ge150
+    ../ge150pro-game` (on their main branch).
+  - **The score card comes from the manifest:** players (`players`), AI players (yes or no, and each AI option with its
+    values or range, e.g. Skat's Basic, Strong, Expert, Chess's Elo 400–2200), the settings the table remembers (the
+    manifest's settings except a random seed, by their labels), what the game keeps on the table (`storage`, in the
+    page's words), the source folder with its version, and the licence.
+  - **Screenshots:** 3 to 12 per game, real, from `scripts/site-screenshots.py ../extra-games pages`
+    (`scripts/site_game_pages.py`): a Table Host with all thirteen games, games played by AI players (the developer
+    setting) and by Klaus's phone; the settings window, the lobby, AI players' windows, boards at several moments and
+    player counts, phones, Awards and Results, other looks (Skat's English pattern with the tournament colours and the
+    Skylar back, FreeCell's designs, Mexican Train's backgrounds, Pachisi's icons). Pictures the other modes make are
+    reused where they fit. FM-1 Synth's SMK-37 firmware comes from its author's GitHub repository when the author's site
+    can't be reached (the same file); GE150 Pro runs against ge150pro-game's simulated pedal. Order and captions:
+    `apps/cloud/public/site-games/shots.json`. The carousel is the page's own script: a row that scrolls with snap
+    points (a swipe), buttons, dots and the arrow keys; no library.
+  - **Links on the landing page:** each game card has a link to its page (the picture still opens the close-up, which
+    links to the page too), the marquee's names, the awards' tabs, the repository cards, and the games named in the
+    text; the build page's game headings too.
+  - **Top bar:** How it plays, Games (`/games`), Build a game, Download, The table, FAQ. The lobby, Docker and Build the
+    table are in the foot; the Admin sign-in moved from the top bar to the foot, beside the terms. Below 1080 px the top
+    bar's links are a second row that scrolls sideways (before, they were hidden).
+  - **Links to other websites** are the ones listed in `tests/site-games.test.ts` (`EXTERNAL`), checked live; the GE150
+    Pro's Amazon link names the GE150 Pro Li, carries `tag=game-table-20` and `rel="sponsored noopener noreferrer"`,
+    says it is a sponsored link and has the Associates disclosure under it. `scripts/check-site-links.mjs` follows the
+    game pages too.
+  *Implementation (Claude):* `apps/cloud/src/site-games.ts`, `apps/cloud/src/server.ts` (`SITE_NAV`, `siteNav`,
+  `fillSitePage`, the `/games/<id>` route, nested `/site/` pictures), `apps/cloud/public/site-pages/{game,games,shell,
+  home,build}.html`, `apps/cloud/public/site-games/`, `apps/cloud/public/site/games/`, `apps/cloud/public/site/rules/`,
+  `scripts/site-games.ts`, `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `scripts/check-site-links.mjs`;
+  `tests/site-games.test.ts`, `tests/website.test.ts`, `scripts/e2e/website.py`.
+
 - **D-345 · 2026-11-30 · Claude** — **The game-data check also expects a socket gone across its restart.** The browser
   check of #483 (website pages, unrelated) failed in `scripts/e2e/game_data.py` on the board's "Failed to load resource:
   net::ERR_SOCKET_NOT_CONNECTED": a request made while the check restarts the table on purpose, which Chromium reports

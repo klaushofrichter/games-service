@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <!-- The public website (D-176): what every page shares (D-323). The styles here, the top bar, the foot and the script
      below are the one look of all pages. A page is a file beside this one (home.html: "/", build.html: "/build",
-     faq.html: "/faq") with its title and description, the styles only it uses, its <main> and, after that, what goes
+     faq.html: "/faq", games.html: "/games", and game.html for every game's page, "/games/<id>") with its title and description, the styles only it uses, its <main> and, after that, what goes
      behind the foot (its script). server.ts puts the two together (sitePage) and fills in the top bar's links, the
      admin link, the signed-out note and the version label. A rule that more than one page uses belongs here.
      Images live in ../site/ (scripts/site-screenshots.py makes them). No external requests. -->
@@ -63,8 +63,8 @@ nav.main a:hover, nav.main a.on { color: var(--ink); text-decoration: none; }
 .top .spacer { flex: 1; }
 .top .gh { color: var(--soft); font-size: 15px; display: flex; align-items: center; gap: 8px; }
 .top .gh svg { width: 18px; height: 18px; }
-#admin-link { color: var(--faint); font-size: 13px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; }
-#admin-link:hover { color: var(--soft); border-color: var(--line-2); text-decoration: none; }
+/* The admin sign-in sits in the foot (D-344): one person uses it. */
+footer #admin-link { display: inline; margin: 0; }
 /* PREVIEW / DRAFT sash across the top right corner while the service is not live (D-177); server.ts adds it (PREVIEW_BANNER).
    Clicks pass through it; the top bar moves its right end clear of it where the page margin is narrower than the sash. */
 .preview-sash { position: fixed; top: 0; right: 0; width: 210px; height: 210px; overflow: hidden; z-index: 70; pointer-events: none; transform: scale(.8); transform-origin: top right; }
@@ -104,7 +104,13 @@ footer a.terms { display: inline; margin: 0; }
 .js .rv.in { opacity: 1; transform: none; }
 
 @media (max-width: 1080px) {
-  nav.main { display: none; }
+  /* Narrower screens keep the top bar's links (D-344): a second row under the logo that scrolls sideways by itself. */
+  .top .wrap { flex-wrap: wrap; height: auto; padding-top: 12px; row-gap: 2px; }
+  nav.main { order: 3; width: 100%; margin: 0; gap: 20px; overflow-x: auto; scrollbar-width: none; padding: 4px 0 10px; }
+  nav.main::-webkit-scrollbar { display: none; }
+  nav.main { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 24px; }
+  nav.main a { white-space: nowrap; font-size: 14.5px; }
+  html { scroll-padding-top: 104px; }
   footer .wrap { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 640px) {
@@ -135,7 +141,6 @@ footer a.terms { display: inline; margin: 0; }
     {{nav}}
     <span class="spacer"></span>
     <a class="gh" href="https://github.com/klaushofrichter/games-service" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
-    {{admin}}
   </div>
 </header>
 {{note}}
@@ -150,9 +155,9 @@ footer a.terms { display: inline; margin: 0; }
     <div>
       <a class="logo" href="/" style="margin:0 0 14px"><img src="/favicon.svg" alt="">Game Table</a>
       <p>Board and card games around one touchscreen, with each player's phone as their private screen. Free and open source under the MIT licence, with no warranty.</p>
-      <p style="margin-top:14px">Version {{version}} · <a class="terms" href="/terms">Terms of service</a></p>
+      <p style="margin-top:14px">Version {{version}} · <a class="terms" href="/terms">Terms of service</a> · {{admin}}</p>
     </div>
-    <div><h4>Play</h4><a href="/#games">Games</a><a href="/#download">Download</a><a href="/#install">Docker</a><a href="/docs/local-docker.md">Local runbook</a><a href="/#table">The table</a><a href="/#service">Game service</a><a href="/faq">Questions and answers</a></div>
+    <div><h4>Play</h4><a href="/games">Games</a><a href="/#lobby">The lobby</a><a href="/#download">Download</a><a href="/#install">Docker</a><a href="/docs/local-docker.md">Local runbook</a><a href="/#table">The table</a><a href="/#service">Game service</a><a href="/faq">Questions and answers</a></div>
     <div><h4>Build</h4><a href="/build">Build a game</a><a href="/build-the-table">Build the table</a><a href="/docs/game-development.md">Developer guide</a><a href="/llms.txt">llms.txt</a><a href="/llms-full.txt">llms-full.txt</a><a href="/#repos">Game repositories</a><a href="https://github.com/klaushofrichter/games-service/blob/main/docs/decisions.md" target="_blank" rel="noopener noreferrer">Decision records</a></div>
     <div><h4>Source</h4><a href="https://github.com/klaushofrichter/games-service" target="_blank" rel="noopener noreferrer">games-service</a><a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">extra-games</a><a href="https://github.com/klaushofrichter/games-service/releases" target="_blank" rel="noopener noreferrer">Releases</a><a href="https://github.com/klaushofrichter/games-service/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT licence</a><a href="/#about">About</a></div>
   </div>

@@ -144,13 +144,16 @@ description: An open platform for board and card games around a touchscreen lyin
 .chipbtn:hover { border-color: var(--line-2); color: var(--ink); }
 .chipbtn.on { background: var(--ink); color: var(--felt-deep); border-color: var(--ink); }
 .games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-.game { position: relative; border-radius: 20px; overflow: hidden; background: var(--felt); border: 1px solid var(--line); cursor: pointer; transition: transform .35s, border-color .35s, box-shadow .35s, opacity .35s; text-align: left; padding: 0; font: inherit; color: inherit; }
+.game { position: relative; display: grid; grid-template-rows: auto 1fr; border-radius: 20px; overflow: hidden; background: var(--felt); border: 1px solid var(--line); cursor: pointer; transition: transform .35s, border-color .35s, box-shadow .35s, opacity .35s; text-align: left; }
+/* The picture opens the close-up; the link at the end leads to the game's own page (D-344). */
+.game .open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
+.game .page-link { justify-self: start; margin-top: 6px; color: var(--brass-hi); font-weight: 600; font-size: 15px; }
 .game:hover { transform: translateY(-6px); border-color: var(--brass-deep); box-shadow: 0 30px 60px rgba(0,0,0,.45); }
 .game.wide { grid-column: span 2; }
 .game .pic { height: 240px; overflow: hidden; }
 .game .pic img { width: 100%; height: 100%; object-fit: cover; object-position: center; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
 .game:hover .pic img { transform: scale(1.05); }
-.game .info { padding: 20px 22px 22px; display: grid; gap: 6px; }
+.game .info { padding: 20px 22px 22px; display: grid; gap: 6px; align-content: start; }
 .game .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .game h3 { font-size: 25px; }
 .game .players { color: var(--faint); font-size: 14px; white-space: nowrap; }
@@ -159,6 +162,12 @@ description: An open platform for board and card games around a touchscreen lyin
 .game .src.extra { color: var(--brass-hi); border-color: var(--brass-deep); }
 .game.hide { display: none; }
 .games-foot { margin-top: 26px; color: var(--faint); font-size: 15px; }
+.games-foot .btn { margin-left: 4px; }
+.marquee a { color: inherit; }
+.marquee a:hover { text-decoration: none; }
+.aw-more { grid-column: 1 / -1; font-size: 15px; font-weight: 600; }
+.repo .gl a { font-size: 13.5px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--soft); }
+.repo .gl a:hover { color: var(--ink); border-color: var(--brass-deep); text-decoration: none; }
 /* lightbox */
 /* The close-up scrolls by itself when it is taller than the screen (phones), and the page behind it stays put (D-179). */
 .lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(5,12,10,.86); backdrop-filter: blur(10px); display: none; justify-items: center; align-content: start; align-content: safe center; padding: 40px; overflow-y: auto; overscroll-behavior: contain; }
@@ -171,6 +180,7 @@ html.lb-open, html.lb-open body { overflow: hidden; }
 .lb-card .side img { border-radius: 20px; border: 5px solid #0b0b0b; }
 .lb-card h3 { font-size: 32px; }
 .lb-card .side p { color: var(--soft); font-size: 15px; }
+.lb-card .side .btn { justify-self: start; padding: 10px 18px; font-size: 15px; }
 .lb-close { position: sticky; z-index: 2; top: 0; justify-self: end; margin: -18px -14px 14px 0; font: inherit; font-size: 15px; background: var(--felt-deep); border: 1px solid var(--line-2); color: var(--soft); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
 
 /* ---------- statistics and awards (D-178) ---------- */
@@ -398,8 +408,8 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
 </section>
 
 <div class="marquee" aria-hidden="true"><div class="track">
-  <span>Hold'em</span><i>✦</i><span>Backgammon</span><i>✦</i><span>Roulette</span><i>✦</i><span>Liar's Dice</span><i>✦</i><span>Chess</span><i>✦</i><span>Pachisi</span><i>✦</i><span>Coin Flip</span><i>✦</i><span>Mexican Train</span><i>✦</i><span>Last Card</span><i>✦</i><span>Skat</span><i>✦</i><span class="you">your game here</span><i>✦</i>
-  <span>Hold'em</span><i>✦</i><span>Backgammon</span><i>✦</i><span>Roulette</span><i>✦</i><span>Liar's Dice</span><i>✦</i><span>Chess</span><i>✦</i><span>Pachisi</span><i>✦</i><span>Coin Flip</span><i>✦</i><span>Mexican Train</span><i>✦</i><span>Last Card</span><i>✦</i><span>Skat</span><i>✦</i><span class="you">your game here</span><i>✦</i>
+  <a href="/games/holdem" tabindex="-1"><span>Hold'em</span></a><i>✦</i><a href="/games/backgammon" tabindex="-1"><span>Backgammon</span></a><i>✦</i><a href="/games/roulette" tabindex="-1"><span>Roulette</span></a><i>✦</i><a href="/games/liars-dice" tabindex="-1"><span>Liar's Dice</span></a><i>✦</i><a href="/games/chess" tabindex="-1"><span>Chess</span></a><i>✦</i><a href="/games/pachisi" tabindex="-1"><span>Pachisi</span></a><i>✦</i><a href="/games/coin-flip" tabindex="-1"><span>Coin Flip</span></a><i>✦</i><a href="/games/mexican-train" tabindex="-1"><span>Mexican Train</span></a><i>✦</i><a href="/games/last-card" tabindex="-1"><span>Last Card</span></a><i>✦</i><a href="/games/skat" tabindex="-1"><span>Skat</span></a><i>✦</i><span class="you">your game here</span><i>✦</i>
+  <a href="/games/holdem" tabindex="-1"><span>Hold'em</span></a><i>✦</i><a href="/games/backgammon" tabindex="-1"><span>Backgammon</span></a><i>✦</i><a href="/games/roulette" tabindex="-1"><span>Roulette</span></a><i>✦</i><a href="/games/liars-dice" tabindex="-1"><span>Liar's Dice</span></a><i>✦</i><a href="/games/chess" tabindex="-1"><span>Chess</span></a><i>✦</i><a href="/games/pachisi" tabindex="-1"><span>Pachisi</span></a><i>✦</i><a href="/games/coin-flip" tabindex="-1"><span>Coin Flip</span></a><i>✦</i><a href="/games/mexican-train" tabindex="-1"><span>Mexican Train</span></a><i>✦</i><a href="/games/last-card" tabindex="-1"><span>Last Card</span></a><i>✦</i><a href="/games/skat" tabindex="-1"><span>Skat</span></a><i>✦</i><span class="you">your game here</span><i>✦</i>
 </div></div>
 
 <div class="numbers wrap">
@@ -478,7 +488,7 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
       <div class="points">
         <div class="point rv" style="--d:.1s"><span class="n">1</span><div><h3>The board lies flat in the middle</h3><p>A touchscreen everyone can reach: dice roll, cards slide, pieces move under your finger. Each seat sits along an edge, and the board turns its text toward whoever is playing.</p></div></div>
         <div class="point rv" style="--d:.16s"><span class="n">2</span><div><h3>Your phone is your own screen</h3><p>Scan the QR code and you have a seat. No app and no account. Your cards, dice cup and bets stay on your phone; the table sees only what it should.</p></div></div>
-        <div class="point rv" style="--d:.22s"><span class="n">3</span><div><h3>Empty seats? Add an AI</h3><p>Every game for several players ships with AI players, some with several styles. They play at the board's pace and wait for the animations, so they feel like people at the table. Some bring in strong engines: Backgammon has wildbg, and Chess can ask Stockfish or the Lichess cloud.</p></div></div>
+        <div class="point rv" style="--d:.22s"><span class="n">3</span><div><h3>Empty seats? Add an AI</h3><p>Every game for several players ships with AI players, some with several styles. They play at the board's pace and wait for the animations, so they feel like people at the table. Some bring in strong engines: <a href="/games/backgammon">Backgammon</a> has wildbg, and <a href="/games/chess">Chess</a> can ask Stockfish or the Lichess cloud.</p></div></div>
       </div>
       <div class="remote-note rv" style="--d:.28s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><span><b style="color:var(--ink)">Someone couldn't make it?</b> Send an invite link. They see the same board in their browser with their own deck beside it, connected straight to your table. Up to four can join from afar, as players or as watchers.</span></div>
     </div>
@@ -491,7 +501,7 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
     <div class="section-head">
       <p class="eyebrow rv">Free games</p>
       <h2 class="rv" style="--d:.06s">Ten games, and more, and room for yours.</h2>
-      <p class="lede rv" style="--d:.12s">Five games come with the platform, one of them a solitaire for one player on the board; five more come from <a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">extra-games</a>, a separate repository that shows how anyone can add games. And from <a href="https://github.com/klaushofrichter/synth-game" target="_blank" rel="noopener noreferrer">synth-game</a>, something for one: a pocket synthesizer to play on the board. Electric guitar players with a Mooer GE150 Pro pedal get its remote control from <a href="https://github.com/klaushofrichter/ge150pro-game" target="_blank" rel="noopener noreferrer">ge150pro-game</a>. All of them are free and play for points, never money.</p>
+      <p class="lede rv" style="--d:.12s">Five games come with the platform, one of them a solitaire for one player on the board; five more come from <a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">extra-games</a>, a separate repository that shows how anyone can add games. And from <a href="https://github.com/klaushofrichter/synth-game" target="_blank" rel="noopener noreferrer">synth-game</a>, something for one: <a href="/games/fm1-synth">a pocket synthesizer</a> to play on the board. Electric guitar players with a Mooer GE150 Pro pedal get <a href="/games/ge150-pro">its remote control</a> from <a href="https://github.com/klaushofrichter/ge150pro-game" target="_blank" rel="noopener noreferrer">ge150pro-game</a>. All of them are free and play for points, never money.</p>
     </div>
     <div class="filters rv" role="tablist">
       <button class="chipbtn on" data-f="all">All games</button>
@@ -500,7 +510,7 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
       <button class="chipbtn" data-f="solo">Solo</button>
     </div>
     <div class="games" id="games-grid"></div>
-    <p class="games-foot rv">Click a game for a closer look. Every screenshot is the real board, taken by the platform's browser tests.</p>
+    <p class="games-foot rv">Click a game for a closer look, or open its page for the rules, more pictures and what it offers. Every screenshot is the real board, taken by the platform's own scripts. <a class="btn" href="/games">All the games →</a></p>
   </div>
 </section>
 
@@ -525,24 +535,28 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
           <div class="aw"><span class="ic" aria-hidden="true">🦈</span><h3>The Shark</h3><p>Won the most hands.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">🔥</span><h3>Firestarter</h3><p>Bet and raised the most.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">🐢</span><h3>Careful</h3><p>Folded the most.</p></div>
+          <a class="aw-more" href="/games/holdem">Hold'em: its page, with the rules and more pictures →</a>
         </div>
         <div class="aw-list" data-aw-list="chess" role="tabpanel" hidden>
           <div class="aw"><span class="ic" aria-hidden="true">💀</span><h3>Killer</h3><p>Took the most pieces off the board.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">👑</span><h3>Crowning</h3><p>Promoted the most pawns.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">🗺️</span><h3>Marathon</h3><p>Owned the piece that travelled the farthest.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">🏠</span><h3>Homebody</h3><p>Owned the king that never moved.</p></div>
+          <a class="aw-more" href="/games/chess">Chess: its page, with the rules and more pictures →</a>
         </div>
         <div class="aw-list" data-aw-list="backgammon" role="tabpanel" hidden>
           <div class="aw"><span class="ic" aria-hidden="true">🎯</span><h3>Hitman</h3><p>Hit the most checkers.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">🎲</span><h3>Doublets</h3><p>Rolled the most doubles.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">🚪</span><h3>Back from the Bar</h3><p>Came in from the bar most often.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">🧊</span><h3>Cube Handler</h3><p>Doubled the most.</p></div>
+          <a class="aw-more" href="/games/backgammon">Backgammon: its page, with the rules and more pictures →</a>
         </div>
         <div class="aw-list" data-aw-list="last-card" role="tabpanel" hidden>
           <div class="aw"><span class="ic" aria-hidden="true">😈</span><h3>Troublemaker</h3><p>Played the most Skips, Reverses and Draw cards.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">🦎</span><h3>Chameleon</h3><p>Changed the colour to play most often.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">📚</span><h3>Piled On</h3><p>Was made to draw the most cards by others.</p></div>
           <div class="aw"><span class="ic" aria-hidden="true">🔄</span><h3>Comeback</h3><p>Won a round after holding the most cards in it.</p></div>
+          <a class="aw-more" href="/games/last-card">Last Card: its page, with the rules and more pictures →</a>
         </div>
         <p class="aw-plat">Each game picks its own awards. The platform adds moves and time per player, plus <b style="color:var(--ink)">⚡ Quick Draw</b> and <b style="color:var(--ink)">🤔 Deep Thinker</b> for the people at the table. The same window opens again from the Game Viewer for any finished game.</p>
         <code class="aw-code">// in your game's summary, one line per award
@@ -554,7 +568,7 @@ awards: [
       <figure class="aw-shot rv" style="--d:.16s">
         <span class="aw-ribbon">Real screenshot</span>
         <img src="/site/statistics.webp" width="1220" height="1020" loading="lazy" alt="The Awards and Results window on the board after a game of Hold'em: award cards for Best of All, Rich, The Best Pot, The Shark, Firestarter and Careful, then a table of points, hands won, biggest pot, bets, folds and best hand for six players.">
-        <figcaption>The board after eight hands of Hold'em with six AI players. The window turns to face any edge of the table.</figcaption>
+        <figcaption>The board after eight hands of <a href="/games/holdem">Hold'em</a> with six AI players. The window turns to face any edge of the table.</figcaption>
       </figure>
     </div>
   </div>
@@ -623,8 +637,8 @@ awards: [
       <p class="lede rv" style="--d:.12s">Any repository with a <code style="color:var(--brass-hi)">games/</code> folder can bring games to a table. These work with the platform today.</p>
     </div>
     <div class="repos">
-      <div class="repo rv"><div class="name">klaushofrichter/games-service<small>The platform, with its built-in games</small></div><div class="gl"><span>Roulette</span><span>Hold'em</span><span>Pachisi</span><span>FreeCell</span><span>Coin Flip</span></div><a href="https://github.com/klaushofrichter/games-service" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
-      <div class="repo rv" style="--d:.05s"><div class="name">klaushofrichter/extra-games<small>Example game repository, MIT</small></div><div class="gl"><span>Chess</span><span>Liar's Dice</span><span>Backgammon</span><span>Mexican Train</span><span>Last Card</span><span>Skat</span></div><a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
+      <div class="repo rv"><div class="name">klaushofrichter/games-service<small>The platform, with its built-in games</small></div><div class="gl"><a href="/games/roulette">Roulette</a><a href="/games/holdem">Hold'em</a><a href="/games/pachisi">Pachisi</a><a href="/games/freecell">FreeCell</a><a href="/games/coin-flip">Coin Flip</a></div><a href="https://github.com/klaushofrichter/games-service" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
+      <div class="repo rv" style="--d:.05s"><div class="name">klaushofrichter/extra-games<small>Example game repository, MIT</small></div><div class="gl"><a href="/games/chess">Chess</a><a href="/games/liars-dice">Liar's Dice</a><a href="/games/backgammon">Backgammon</a><a href="/games/mexican-train">Mexican Train</a><a href="/games/last-card">Last Card</a><a href="/games/skat">Skat</a></div><a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
       <div class="repo add rv" style="--d:.1s"><div class="name">your-name/your-games<small>Built a game? Tell us about it</small></div><div class="gl faint" style="font-size:15px">Open an issue with a link to your repository and we'll list it here.</div><a href="https://github.com/klaushofrichter/games-service/issues/new?title=Game%20repository%3A%20" target="_blank" rel="noopener noreferrer">Add yours →</a></div>
     </div>
   </div>
@@ -758,7 +772,7 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
 </main>
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Game">
   <button class="lb-close" id="lb-close">Close ✕</button>
-  <div class="lb-card"><img class="main" id="lb-img" alt=""><div class="side"><h3 id="lb-name"></h3><p id="lb-desc"></p><img id="lb-phone" alt=""><a id="lb-link" target="_blank" rel="noopener noreferrer">Rules and code on GitHub →</a></div></div>
+  <div class="lb-card"><img class="main" id="lb-img" alt=""><div class="side"><h3 id="lb-name"></h3><p id="lb-desc"></p><img id="lb-phone" alt=""><a class="btn primary" id="lb-page">Rules, pictures and more →</a><a id="lb-link" target="_blank" rel="noopener noreferrer">Code on GitHub →</a></div></div>
 </div>
 <script>
 (() => {
@@ -863,11 +877,11 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
   ];
   const grid = $("#games-grid");
   grid.innerHTML = GAMES.map((g, i) => `
-    <button class="game rv spot${g.wide ? " wide" : ""}" style="--d:${(i % 3) * 0.06}s" data-src="${g.src}"${g.solo ? " data-solo" : ""} data-i="${i}">
+    <div class="game rv spot${g.wide ? " wide" : ""}" style="--d:${(i % 3) * 0.06}s" data-src="${g.src}"${g.solo ? " data-solo" : ""} data-i="${i}">
       <span class="src${g.src === "built-in" ? "" : " extra"}">${SRC_LABEL[g.src]}</span>
-      <div class="pic"><img src="/site/${g.id}.webp" alt="${g.name} on the board" loading="lazy" width="1600" height="900"></div>
-      <div class="info"><div class="row"><h3>${g.name}</h3><span class="players">${g.players}</span></div><p>${g.text}</p></div>
-    </button>`).join("");
+      <button type="button" class="open" aria-label="A closer look at ${g.name}"><div class="pic"><img src="/site/${g.id}.webp" alt="${g.name} on the board" loading="lazy" width="1600" height="900"></div></button>
+      <div class="info"><div class="row"><h3>${g.name}</h3><span class="players">${g.players}</span></div><p>${g.text}</p><a class="page-link" href="/games/${g.id}">${g.name}: rules and more →</a></div>
+    </div>`).join("");
   $$("#games-grid .rv").forEach((el) => io.observe(el));
   // Statistics and awards (D-178): one game's awards at a time.
   $$("[data-aw]").forEach((b) => b.addEventListener("click", () => {
@@ -881,12 +895,13 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
   }));
   const lb = $("#lightbox");
   grid.addEventListener("click", (e) => {
-    const card = e.target.closest(".game"); if (!card) return;
+    const card = e.target.closest(".game"); if (!card || e.target.closest("a")) return; // (the link goes to the game's page)
     const g = GAMES[card.dataset.i];
     $("#lb-img").src = `/site/${g.id}.webp`; $("#lb-img").alt = `${g.name} on the board`;
     $("#lb-name").textContent = g.name; $("#lb-desc").textContent = `${g.players}. ${g.text}`;
     const ph = $("#lb-phone"); ph.hidden = !g.phone; if (g.phone) { ph.src = `/site/${g.phone}.webp`; ph.alt = `${g.name} on a phone`; }
     $("#lb-link").href = ({ extra: EX, synth: SY, ge150: GE }[g.src] ?? GS) + g.id;
+    $("#lb-page").href = `/games/${g.id}`; // the game's own page (D-344)
     lb.scrollTop = 0;
     lb.classList.add("open");
     document.documentElement.classList.add("lb-open");

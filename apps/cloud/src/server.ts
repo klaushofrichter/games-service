@@ -13,6 +13,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { iceProvider, type CloudflareTurn } from "./turn.ts";
 import { createAdminAuth, esc, HTML_HEADERS, randomToken, same, sendPage, type GoogleAuthOptions } from "./auth.ts";
 import { GameRepoStore, type GameRepo } from "./game-repos.ts";
+import { directoryCards, gamePage, gameParts, siteDataFiles } from "./site-games.ts";
 import { Store } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
 import { check, codeState, expiryFor, formatCode, hashCode, isExpired, newCode, newCodeId, normalizeCode, parseScope, stale, VALIDITIES, type AccessCode, type CodeScope, type CodeStatus, type Validity } from "./access-codes.ts";
@@ -42,29 +43,35 @@ const SITE_PAGES_DIR = fileURLToPath(new URL("../public/site-pages/", import.met
  * the script only it needs, and its `<main>`, so no page carries another's. "/build-the-table" (D-329) is linked from
  * the top bar, the landing page's table section and the foot since D-333.
  */
-export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table" } as const;
+export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games" } as const;
 /** Pages that are served but not linked from the top bar or the foot yet (D-329; none since D-333). */
 export const SITE_UNLISTED: SitePath[] = []; // "/build-the-table" is linked since D-333
 export type SitePath = keyof typeof SITE_PAGES;
 
-/** The top bar's links, the same on every page (D-323). "#x" is a place on the landing page; the others are pages. */
+/**
+ * The top bar's links, the same on every page (D-323). "#x" is a place on the landing page; the others are pages.
+ * "Games" leads to the game directory (D-344); The lobby, Docker and Build the table are in the foot since then.
+ */
 const SITE_NAV: [href: string, label: string][] = [
   ["#room", "How it plays"],
-  ["#games", "Games"],
-  ["#lobby", "The lobby"],
+  ["/games", "Games"],
   ["/build", "Build a game"],
   ["#download", "Download"],
-  ["#install", "Docker"],
   ["#table", "The table"],
-  ["/build-the-table", "Build the table"],
   ["/faq", "FAQ"],
 ];
-/** The logo and the links as a page shows them: a place is "#x" on the landing page and "/#x" elsewhere; the page itself is marked. */
-export function siteNav(path: SitePath): string {
+/** A game's own page (D-344): /games/<id>, from the template site-pages/game.html. */
+export type SiteRoute = SitePath | `/games/${string}`;
+/**
+ * The logo and the links as a page shows them: a place is "#x" on the landing page and "/#x" elsewhere; the page
+ * itself is marked, and on a game's page the directory it belongs to.
+ */
+export function siteNav(path: SiteRoute): string {
   const home = path === "/";
   const links = SITE_NAV.map(([href, label]) => {
     const to = href.startsWith("#") && !home ? `/${href}` : href;
-    return href === path ? `<a class="on" href="${to}" aria-current="page">${label}</a>` : `<a href="${to}">${label}</a>`;
+    if (href === path) return `<a class="on" href="${to}" aria-current="page">${label}</a>`;
+    return path.startsWith(`${href}/`) ? `<a class="on" href="${to}">${label}</a>` : `<a href="${to}">${label}</a>`;
   });
   return `<a class="logo" href="${home ? "#" : "/"}"><img src="/favicon.svg" alt="">Game Table</a>\n    <nav class="main" aria-label="Sections">\n      ${links.join("\n      ")}\n    </nav>`;
 }
@@ -74,8 +81,8 @@ export function siteNav(path: SitePath): string {
  * stands before its `<main>` goes into the head (its styles), what stands after `</main>` goes behind the foot (its
  * script). What a request fills in ({{admin}}, {{note}}, {{preview}}, {{version}}) is left for the route.
  */
-export function assembleSitePage(shell: string, page: string, path: SitePath): string {
-  const file = `site-pages/${SITE_PAGES[path]}.html`;
+export function assembleSitePage(shell: string, page: string, path: SiteRoute): string {
+  const file = `site-pages/${path in SITE_PAGES ? SITE_PAGES[path as SitePath] : "game"}.html`;
   const m = page.match(/^<!--\r?\n([\s\S]*?)\r?\n-->\r?\n([\s\S]*?)<main>\r?\n([\s\S]*)\r?\n<\/main>\r?\n([\s\S]*)$/);
   if (!m) throw new Error(`${file}: no comment with title and description at the top, or no <main>`);
   const meta: Record<string, string> = {};
@@ -87,17 +94,27 @@ export function assembleSitePage(shell: string, page: string, path: SitePath): s
   const parts: Record<string, string> = { title: esc(meta.title), description: esc(meta.description), style: m[2]!.trim(), nav: siteNav(path), main: m[3]!, tail: m[4]!.trim() };
   return shell.replace(/\{\{(title|description|style|nav|main|tail)\}\}/g, (_, name: string) => parts[name]!);
 }
-/** A page as put together, kept until one of its two files changes (an edit shows without a restart). */
-const sitePages = new Map<SitePath, { stamp: string; html: string }>();
-export async function sitePage(path: SitePath): Promise<string> {
-  const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${SITE_PAGES[path]}.html`];
+/** A page as put together, kept until one of its files changes (an edit shows without a restart). */
+const sitePages = new Map<SiteRoute, { stamp: string; html: string }>();
+export async function sitePage(path: SiteRoute): Promise<string> {
+  const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${path in SITE_PAGES ? SITE_PAGES[path as SitePath] : "game"}.html`, ...siteDataFiles(path)];
   const stamp = (await Promise.all(files.map((f) => stat(f)))).map((s) => `${s.mtimeMs}/${s.size}`).join(" ");
   const kept = sitePages.get(path);
   if (kept?.stamp === stamp) return kept.html;
-  const [shell, page] = await Promise.all(files.map((f) => readFile(f, "utf8")));
-  const html = assembleSitePage(shell!, page!, path);
+  const [shell, page] = await Promise.all(files.slice(0, 2).map((f) => readFile(f, "utf8")));
+  const html = await fillSitePage(path, assembleSitePage(shell!, page!, path));
   sitePages.set(path, { stamp, html });
   return html;
+}
+/**
+ * The places a page's data fills (D-344): the directory's cards on "/games", and a game's parts on its own page
+ * ({{name}}, {{rules}}, … from site-games.ts). The page is kept until its files or its data files change.
+ */
+async function fillSitePage(path: SiteRoute, html: string): Promise<string> {
+  if (path === "/games") return html.replace("{{directory}}", await directoryCards());
+  if (!path.startsWith("/games/")) return html;
+  const parts = (await gameParts(path.slice("/games/".length)))!;
+  return html.replace(/\{\{(\w+)\}\}/g, (all, name: string) => parts[name] ?? all);
 }
 
 /** A page of the website, compressed for a browser that takes it (the landing page is 100 KB of text, 28 KB compressed). */
@@ -695,7 +712,7 @@ export function startCloud(o: CloudOptions) {
         return res.end();
       }
       if (await auth.handle(req, res, p)) return;
-      if (m === "GET" && p in SITE_PAGES) {
+      if (m === "GET" && (p in SITE_PAGES || (p.startsWith("/games/") && gamePage(p.slice("/games/".length))))) {
         // The public website (D-176), its landing page, the developers' page (D-312) and the questions and answers (D-320); "/" is also where logout lands (200, never a bounce to Google) when the console has no
         // host of its own. The admin sign-in is a small link in the top right corner; with CONSOLE_URL this host can't
         // see the session, so it is a plain link to the console's host.
@@ -710,10 +727,11 @@ export function startCloud(o: CloudOptions) {
               : `<a id="admin-link" href="/admin">Admin</a>`;
         // The version label is part of the public page (and checked by the deploy's smoke test).
         const preview = o.previewBanner !== true ? "" : `<div class="preview-sash" role="note" aria-label="Preview: Game Table is not live yet"><span>PREVIEW / DRAFT<small>NOT LIVE YET</small></span></div>`;
-        const html = (await sitePage(p as SitePath)).replace("{{admin}}", admin).replace("{{note}}", note).replace("{{preview}}", preview).replace("{{version}}", versionLabel());
+        const html = (await sitePage(p as SiteRoute)).replace("{{admin}}", admin).replace("{{note}}", note).replace("{{preview}}", preview).replace("{{version}}", versionLabel());
         return sendHtml(req, res, html);
       }
-      if (m === "GET" && (match = p.match(/^\/site\/([a-z0-9-]+)\.(webp|png|svg|jpg)$/))) {
+      // The pictures: the website's own, a game page's carousel (games/<id>/) and its rules' (rules/<id>/…, D-344).
+      if (m === "GET" && (match = p.match(/^\/site\/((?:(?:games|rules)\/[a-z0-9-]+\/(?:[a-z0-9-]+\/){0,2})?[a-z0-9-]+)\.(webp|png|svg|jpg)$/))) {
         try {
           const body = await readFile(`${SITE_DIR}${match[1]}.${match[2]}`);
           res.writeHead(200, { "content-type": SITE_TYPES[match[2]]!, "cache-control": "public, max-age=86400" });

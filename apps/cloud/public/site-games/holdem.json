@@ -1,0 +1,36 @@
+{
+ "id": "holdem",
+ "name": "Hold'em",
+ "version": "2026.11.14.1",
+ "repo": "klaushofrichter/games-service",
+ "path": "games/holdem",
+ "licence": "MIT",
+ "players": {
+  "min": 2,
+  "max": 8
+ },
+ "ai": {
+  "supported": true,
+  "options": [
+   {
+    "label": "Play style",
+    "values": [
+     "Tight",
+     "Loose"
+    ]
+   }
+  ]
+ },
+ "settings": [
+  "Starting points",
+  "Small bet (big blind)",
+  "Hands to play",
+  "Seconds per decision (0 = no limit)",
+  "Seconds to show each result"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Hold&#39;em",
+  "html": "<p>Win the most points by making the best poker hand, or by getting everyone else to fold.</p>\n<p>This is fixed-limit Texas Hold&#39;em: every bet and raise has a set size. For 2 to 8 players. Points have no real-world value.</p>\n<h3>In short</h3>\n<ul><li>Your two cards are on your phone; five shared cards come out on the board.</li><li>Four betting rounds: before the flop, flop, turn and river. On your turn: fold, check or call, or bet or raise. Bets have fixed sizes.</li><li>The best five-card hand at the showdown wins the pot, or the last player who has not folded.</li><li>Most points at the end wins.</li></ul>\n<h3>What you see</h3>\n<ul><li><strong>The board</strong> shows the five shared cards, the pot, each player&#39;s bet, the dealer button <strong>D</strong>, and whose turn it is. Other players&#39; cards stay face down until the showdown.</li><li><strong>Your phone</strong> shows your two private cards, the shared cards, the pot, your points and your best hand so far. On your turn, the buttons appear.</li></ul>\n<p>Never show your phone to the others: your two cards are only there.</p>\n<h3>How a hand works</h3>\n<ol><li>The two players after the dealer post the <strong>blinds</strong>: half the small bet (rounded down), then one small bet. With two players, the dealer posts the smaller blind.</li><li>Everyone gets two private cards. The first betting round starts with the player after the big blind.</li><li><strong>Flop:</strong> three shared cards. Betting round.</li><li><strong>Turn:</strong> a fourth shared card. Betting round.</li><li><strong>River:</strong> a fifth shared card. Last betting round.</li><li><strong>Showdown:</strong> all remaining hands are shown on the board and the best hand wins the pot. The next hand starts after a few seconds, or at once when someone taps <strong>Next hand</strong> on the board (<strong>Finish</strong> after the last hand).</li></ol>\n<p>After the flop, betting starts with the first player after the dealer. The dealer button moves one player clockwise each hand.</p>\n<h3>Your turn</h3>\n<div class=\"md-table\"><table><thead><tr><th>Button</th><th>What it does</th></tr></thead><tbody><tr><td>Fold</td><td>Give up this hand</td></tr><tr><td>Check / Call</td><td>Pass, or match the current bet</td></tr><tr><td>Bet / Raise</td><td>Put in one more bet</td></tr></tbody></table></div>\n<p>The button shows the exact amount you will pay now. <strong>Fold</strong> is greyed out when you can check for free.</p>\n<h4>Bet sizes and the cap</h4>\n<ul><li>Before the flop and on the flop, a bet is the <strong>small bet</strong>.</li><li>On the turn and river, a bet is <strong>twice the small bet</strong>.</li><li>At most four bets per round (the big blind counts as the first one before the flop). Then, or when you can only call, the raise button says <strong>Capped</strong>.</li></ul>\n<h4>All-in and side pots</h4>\n<p>If you do not have enough points to call, you can call with everything you have. You are then <strong>all-in</strong>: you stay in the hand but bet no more. You can only win as much from each player as you put in. The rest goes to side pots for the others.</p>\n<p>An all-in that adds less than half a bet does not count as a raise: players who already acted have to match it, and may still raise.</p>\n<h3>Winning a hand</h3>\n<p><img src=\"/site/rules/holdem/assets/hand-ranking.svg\" alt=\"Poker hands from best to worst\" loading=\"lazy\"></p>\n<ul><li>Your hand is the best five cards out of your two and the five shared cards.</li><li>If hands are the same kind, the higher cards win. If they are equal, the pot is split. An odd point goes to the first winner after the dealer.</li><li>An ace counts high, or low in A-2-3-4-5.</li><li>If everyone else folds, you win the pot and your cards are not shown.</li></ul>\n<h3>Time limit</h3>\n<p>With a time limit, a countdown runs on your turn. When it runs out, you check if that is free; otherwise you fold.</p>\n<h3>Settings</h3>\n<div class=\"md-table\"><table><thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead><tbody><tr><td>Starting points</td><td>500</td><td>Points each player starts with</td></tr><tr><td>Small bet (big blind)</td><td>10</td><td>Bet size; doubles on turn and river</td></tr><tr><td>Hands to play</td><td>20</td><td>Number of hands (1–200)</td></tr><tr><td>Seconds per decision (0 = no limit)</td><td>30</td><td>Time for each decision</td></tr><tr><td>Seconds to show each result</td><td>8</td><td>Pause before the next hand (<strong>Next hand</strong> on the board skips it)</td></tr></tbody></table></div>\n<p>AI players can be <em>tight</em> (plays only good hands) or <em>loose</em> (plays more hands and raises more often).</p>\n<h3>Players out and leaving</h3>\n<ul><li>With no points left, you are out and sit out the remaining hands.</li><li>If someone has to go, the board can exchange them for another person or an AI player, who plays on with the same cards and points.</li></ul>\n<h3>End of the game</h3>\n<p>The game ends after the last hand, or when fewer than two players have points. The player with the most points wins. Players with the same top score share the win.</p>\n<h3>Tips</h3>\n<blockquote>Folding weak starting hands saves points. Pairs and two high cards are worth playing.</blockquote>"
+ }
+}
