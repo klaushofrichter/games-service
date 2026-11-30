@@ -13,7 +13,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { loadGames, type InstalledGame } from "../apps/table-host/src/games.ts";
-import { LogStore, type RunMeta } from "../apps/table-host/src/logs.ts";
+import { LogStore, parseLogLines, type RunMeta } from "../apps/table-host/src/logs.ts";
 import { buildMoves, isProblem, packedList, stateAt, type MoveList, type MoveRow } from "../apps/table-host/src/moves.ts";
 import type { LogRecord } from "../apps/table-host/src/runtime.ts";
 
@@ -45,12 +45,11 @@ async function readLog(path: string): Promise<{ meta: RunMeta; games: LogRecord[
   if ((await stat(path)).isDirectory()) {
     const meta = JSON.parse(await readFile(join(path, "run.json"), "utf8")) as RunMeta;
     const names = (await readdir(path)).filter((n) => /^game-\d+\.jsonl$/.test(n)).sort();
-    const lines = (t: string) => t.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
     const games: LogRecord[][] = [];
     const moves: (MoveRow[] | null)[] = [];
     for (const n of names) {
-      games.push(lines(await readFile(join(path, n), "utf8")));
-      moves.push(await readFile(join(path, n.replace(/\.jsonl$/, ".moves.jsonl")), "utf8").then(lines, () => null));
+      games.push(parseLogLines(await readFile(join(path, n), "utf8")));
+      moves.push(await readFile(join(path, n.replace(/\.jsonl$/, ".moves.jsonl")), "utf8").then((t) => parseLogLines<MoveRow>(t), () => null));
     }
     return { meta, games, moves };
   }

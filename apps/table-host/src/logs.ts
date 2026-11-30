@@ -113,9 +113,12 @@ export class RunningLog {
   }
 }
 
-/** Records from a running file: a line cut short by a power cut or a crash is dropped. */
-function parseLines(text: string): LogRecord[] {
-  const out: LogRecord[] = [];
+/**
+ * The records of a JSON-lines file (game-NNN.jsonl, its moves, a running file): one JSON value per line. A line cut
+ * short by a power cut or a crash (the last one, half written) is dropped.
+ */
+export function parseLogLines<T = LogRecord>(text: string): T[] {
+  const out: T[] = [];
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
     try {
@@ -192,7 +195,7 @@ export class LogStore {
       const dir = join(this.runningDir, name);
       try {
         const meta = JSON.parse(await readFile(join(dir, "run.json"), "utf8")) as RunMeta;
-        const records = parseLines(await readFile(join(dir, "game-001.jsonl"), "utf8"));
+        const records = parseLogLines(await readFile(join(dir, "game-001.jsonl"), "utf8"));
         out.push({ dir, meta, records });
       } catch {
         // nothing usable (stopped before the first record was written): drop it
@@ -289,11 +292,10 @@ export class LogStore {
     const names = Object.keys(zip.files).filter((n) => /^game-\d+\.jsonl$/.test(n)).sort();
     const games: LogRecord[][] = [];
     const moves: (MoveRow[] | null)[] = [];
-    const lines = (text: string) => text.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
     for (const n of names) {
-      games.push(lines(await zip.file(n)!.async("string")));
+      games.push(parseLogLines(await zip.file(n)!.async("string")));
       const m = zip.file(n.replace(/\.jsonl$/, ".moves.jsonl"));
-      moves.push(m ? lines(await m.async("string")) : null);
+      moves.push(m ? parseLogLines<MoveRow>(await m.async("string")) : null);
     }
     return { meta, games, moves };
   }

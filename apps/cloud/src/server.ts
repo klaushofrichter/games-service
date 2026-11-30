@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { BlockList, isIPv4, isIPv6 } from "node:net";
 import { WebSocketServer, type WebSocket } from "ws";
 import { iceProvider, type CloudflareTurn } from "./turn.ts";
+import type { IceServer } from "../../../packages/protocol/src/index.ts";
 import { createAdminAuth, esc, HTML_HEADERS, randomToken, same, sendPage, type GoogleAuthOptions } from "./auth.ts";
 import { GameRepoStore, type GameRepo } from "./game-repos.ts";
 import { directoryCards, gamePage, gameParts, siteDataFiles } from "./site-games.ts";
@@ -149,12 +150,6 @@ const appVersion = () => process.env.APP_VERSION || "dev";
 export function versionLabel(v = appVersion()): string {
   const href = /^\d{4}\.\d{2}\.\d{2}\.\d+$/.test(v) ? `${REPO_URL}/releases/tag/v${v}` : v === "main" ? `${REPO_URL}/commits/main` : "";
   return href ? `<a class="version" href="${href}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>` : `<span class="version">${esc(v)}</span>`;
-}
-
-export interface IceServer {
-  urls: string | string[];
-  username?: string;
-  credential?: string;
 }
 
 /** Fail the request with this HTTP status and message (the handler's catch answers it). */

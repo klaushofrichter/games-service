@@ -4,8 +4,10 @@ import type { ScreenOptions } from "./screen-options.ts";
 import { EventEmitter } from "node:events";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import {
+  CODE_ALPHABET,
   PLAYER_COLORS,
   allowedPlayerCounts,
+  maxPlayers,
   rotateEdge,
   seatEdges,
   type Edge,
@@ -103,16 +105,51 @@ interface Player extends PlayerInfo {
 /** A remote player who takes one of the table's remote places (D-168); one who left only watches (D-170). */
 const isRemotePlace = (p: Player) => p.location === "remote" && !p.leftGame;
 
-/** Join codes and access codes avoid look-alike characters (no 0/O, no 1/I), so they can be read out loud and typed. */
-export const TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** A join or exchange code, from the alphabet without look-alike characters (D-026). */
 function shortToken(len = 8): string {
   let s = "";
-  for (let i = 0; i < len; i++) s += TOKEN_ALPHABET[randomInt(TOKEN_ALPHABET.length)];
+  for (let i = 0; i < len; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   return s;
 }
 
 function newId(prefix: string) {
   return `${prefix}_${randomBytes(6).toString("hex")}`;
+}
+
+/** "takes exactly 2 players", "takes at most 4 players": what the game takes, for a refusal. */
+function takesText(m: Manifest): string {
+  return `takes ${allowedPlayerCounts(m).length === 1 ? "exactly" : "at most"} ${count(maxPlayers(m), "player")}`;
+}
+
+/** A TableError (400) unless `v` is a plain object (not null, not a list). */
+function plainObject(v: unknown, what: string): asserts v is Record<string, unknown> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new TableError(400, `${what} must be an object`);
+}
+
+/** The game's settings with its defaults; a setting that does not fit is a TableError (400) that names it. */
+function validSettings(m: Manifest, given: Record<string, unknown>): Record<string, unknown> {
+  try {
+    return settingsWithDefaults(m, given);
+  } catch (e) {
+    throw new TableError(400, (e as Error).message);
+  }
+}
+
+/** A person joining, connected, with a new session and no seat yet. */
+function newHuman(name: string, location: "local" | "remote", ready: boolean, remoteSession?: string): Player {
+  return { id: newId("p"), name, kind: "human", location, seat: null, connected: true, ready, sessionToken: newSessionToken(), ...(remoteSession !== undefined ? { remoteSession } : {}) };
+}
+
+/** An AI player at the table, ready, with a seed of its own for its randomness. */
+function newAi(name: string, seat: number | null, extra: Partial<Player> = {}): Player {
+  return { id: newId("ai"), name, kind: "ai", location: "local", seat, connected: true, ready: true, sessionToken: null, aiSeed: randomInt(2 ** 31), ...extra };
+}
+
+/** `p` takes over a colour (D-117): the one the seat's player had, so the seat looks the same. */
+function inheritColor(p: Player, color: string | undefined) {
+  if (!color) return;
+  p.chosenColor = color;
+  p.keptColor = color;
 }
 
 export class Table extends EventEmitter {
@@ -162,6 +199,7 @@ export class Table extends EventEmitter {
 
   constructor(config: TableConfig, games: Map<string, InstalledGame>, logs: LogStore, data: GameData = new GameData()) {
     super();
+    this.setMaxListeners(32); // every AI player that waits for the board listens for boardShown (D-141)
     this.config = config;
     this.data = data;
     for (const [id, prefs] of data.allPrefs()) this.prefs.set(id, prefs);
@@ -189,10 +227,27 @@ export class Table extends EventEmitter {
     return this.phase === "active" || this.phase === "paused" || this.phase === "terminating";
   }
 
+  /** A game is running or paused (not ending, not over): it has a runtime that takes moves, pauses and exchanges. */
+  get inGame() {
+    return this.phase === "active" || this.phase === "paused";
+  }
+
+  /** The runtime of the game that is running or paused, else a TableError (409). */
+  private assertInGame(): GameRuntime {
+    if (!this.runtime || !this.inGame) throw new TableError(409, "no game is running");
+    return this.runtime;
+  }
+
+  /** The runtime of the game that is running (not paused), else a TableError (409) that says which. */
+  private activeRuntime(): GameRuntime {
+    if (this.phase !== "active" || !this.runtime) throw new TableError(409, this.phase === "paused" ? "the game is paused" : "no game is running");
+    return this.runtime;
+  }
+
   /** The runtime of a game that is running or paused and not over, else null. */
   private get liveRuntime(): GameRuntime | null {
     const rt = this.runtime;
-    return rt && !rt.over && (this.phase === "active" || this.phase === "paused") ? rt : null;
+    return rt && !rt.over && this.inGame ? rt : null;
   }
 
   /** A pause record for the board and phones; `extra` adds the reason's details (who is waited for). */
@@ -243,6 +298,7 @@ export class Table extends EventEmitter {
           }
         : null,
       layouts: this.allowedLayouts(),
+      gamesKey: this.gamesKey(),
       summary: this.summary,
       joinUrl: this.currentJoin().url,
       cloud: this.cloud,
@@ -379,7 +435,7 @@ export class Table extends EventEmitter {
 
   /** Save the paused or running game to the table and end it. Resuming a save comes in a later phase. */
   async saveAndExit(): Promise<string> {
-    if (!this.runtime || (this.phase !== "active" && this.phase !== "paused")) throw new TableError(409, "no game is running");
+    const rt = this.assertInGame();
     const m = this.selected!.game.manifest;
     if (!m.saveGame) throw new TableError(409, `${m.name} cannot be saved`);
     const id = logId(`${m.id}-save`);
@@ -391,14 +447,13 @@ export class Table extends EventEmitter {
       savedAt: new Date().toISOString(),
       players: this.seated().map((p) => ({ seat: p.seat, name: p.name, kind: p.kind })),
       // The log replays to the saved state exactly (D-032), so it is the whole save.
-      log: [...this.runtime.log],
+      log: [...rt.log],
     };
-    const rt = this.runtime;
     await this.logs.saveGame(id, save);
     // The game may have ended while the save was written (a timer, an AI move, End game): then there is nothing to end.
-    if (this.runtime !== rt || rt.over || (this.phase !== "active" && this.phase !== "paused")) throw new TableError(409, "the game ended while it was being saved");
+    if (this.runtime !== rt || rt.over || !this.inGame) throw new TableError(409, "the game ended while it was being saved");
     this.phase = "terminating";
-    this.runtime.finish("terminated", { text: `The game was saved (${id}) and can be resumed later.`, highlights: { saveId: id } });
+    rt.finish("terminated", { text: `The game was saved (${id}) and can be resumed later.`, highlights: { saveId: id } });
     return id;
   }
 
@@ -519,7 +574,7 @@ export class Table extends EventEmitter {
     if (!this.remoteBoardControl) return false;
     if (session !== undefined && !this.hasRemotePlayer(session)) return false;
     const m = this.selected?.game.manifest;
-    return !(m && (this.phase === "active" || this.phase === "paused") && !m.remoteBoardControl);
+    return !(m && this.inGame && !m.remoteBoardControl);
   }
 
   /**
@@ -743,16 +798,14 @@ export class Table extends EventEmitter {
     if (noSeat) throw new TableError(409, noSeat, "no-seat");
     // Names are unique at the table (D-148); a remote player can't retype on the invite page, so theirs gets a number.
     const name = location === "remote" ? this.freeName(rawName, old?.id) : this.cleanName(rawName, old?.id);
-    const id = newId("p");
-    const sessionToken = newSessionToken();
-    const p: Player = { id, name, kind: "human", location, seat: null, connected: true, ready: !!exchange, sessionToken, remoteSession };
-    this.players.set(id, p);
+    const p = newHuman(name, location, !!exchange, remoteSession);
+    this.players.set(p.id, p);
     if (exchange) this.takeSeat(p, exchange.seat);
     else {
       this.seatNewcomer(p);
       this.changed();
     }
-    return { playerId: id, sessionToken };
+    return { playerId: p.id, sessionToken: p.sessionToken! };
   }
 
   /**
@@ -841,7 +894,7 @@ export class Table extends EventEmitter {
   /** The person takes their seat back from the AI player that stood in for them (D-222). */
   private seatBack(ai: Player, rawName: unknown) {
     const seat = ai.seat!;
-    const p: Player = { id: newId("p"), name: this.cleanName(rawName, ai.id), kind: "human", location: "local", seat: null, connected: true, ready: true, sessionToken: newSessionToken() };
+    const p = newHuman(this.cleanName(rawName, ai.id), "local", true);
     this.players.set(p.id, p);
     if (this.liveRuntime?.hasSeat(seat)) this.takeSeat(p, seat);
     else {
@@ -849,7 +902,7 @@ export class Table extends EventEmitter {
       const color = this.colors().get(ai.id);
       this.players.delete(ai.id);
       p.seat = seat;
-      if (color) (p.chosenColor = color), (p.keptColor = color);
+      inheritColor(p, color);
       if (this.phase === "ready") this.revalidateSelection();
       this.changed();
     }
@@ -875,19 +928,19 @@ export class Table extends EventEmitter {
     if (!p || p.kind !== "human" || !p.connected) return;
     p.connected = false;
     // A game that can't go on without this player waits for them (D-119): the seat is held, with no time limit.
-    const inGame = this.inRunningGame(p);
-    const need = inGame ? this.runtime!.canContinueWithout(p.seat!) : true;
-    if (inGame) this.runtime!.noteConnection(p.seat!, false, need === true ? undefined : need.wait);
+    const seated = this.inRunningGame(p);
+    const need = seated ? this.runtime!.canContinueWithout(p.seat!) : true;
+    if (seated) this.runtime!.noteConnection(p.seat!, false, need === true ? undefined : need.wait);
     if (need !== true) {
       this.waitingFor.set(p.id, { seat: p.seat!, text: need.wait, since: Date.now() });
       this.syncPlayerPause();
-    } else if (inGame) {
+    } else if (seated) {
       // The seat waits, always (D-144, D-159): after a moment the board shows the player as away, with the choice to
       // exchange them. Nobody leaves a running game by a timeout.
       this.awaySince.set(p.id, Date.now());
       setTimeout(() => this.awaySince.has(p.id) && this.changed(), Table.AWAY_SHOW_MS + 50);
     } else p.graceTimer = setTimeout(() => this.removeAfterGrace(playerId), this.config.graceMs);
-    if (inGame) this.scheduleAwayToAi(p);
+    if (seated) this.scheduleAwayToAi(p);
     this.changed();
   }
 
@@ -944,11 +997,11 @@ export class Table extends EventEmitter {
   noFreeSeat(): string | null {
     const playing = this.playing;
     const m = this.phase === "ready" || playing ? this.selected?.game.manifest : undefined;
-    const max = m ? Math.max(...allowedPlayerCounts(m)) : 8;
+    const max = m ? maxPlayers(m) : 8;
     const atMax = !!m && this.seated().length >= max;
     if (!atMax && this.freeSeats().length > 0) return null;
     if (playing) return "There is no free seat in this game. Join after it.";
-    if (atMax) return `There is no free seat: ${m!.name} takes ${allowedPlayerCounts(m!).length === 1 ? "exactly" : "at most"} ${count(max, "player")}. Remove a player on the board first.`;
+    if (atMax) return `There is no free seat: ${m!.name} ${takesText(m!)}. Remove a player on the board first.`;
     const larger = this.allowedLayouts().some((l) => l > this.layout);
     return larger ? "There is no free seat. Choose more seats on the board, or remove a player there." : "There is no free seat. Remove a player on the board first.";
   }
@@ -966,7 +1019,7 @@ export class Table extends EventEmitter {
   }
 
   private seatNewcomer(p: Player) {
-    if ((this.phase === "active" || this.phase === "paused") && this.runtime) {
+    if (this.inGame && this.runtime) {
       if (!this.selected!.game.manifest.dynamicPlayers) return; // waits for the next game
       const seat = this.freeSeats()[0];
       if (seat === undefined) return;
@@ -1052,11 +1105,11 @@ export class Table extends EventEmitter {
     this.assertNotPlaying("add AI players");
     const m = this.phase === "ready" ? this.selected?.game.manifest : undefined;
     if (m && !m.ai.supported) throw new TableError(409, `${m.name} has no AI players`);
-    if (m && this.seated().length >= Math.max(...allowedPlayerCounts(m))) throw new TableError(409, `${m.name} takes at most ${count(Math.max(...allowedPlayerCounts(m)), "player")}`);
+    if (m && this.seated().length >= maxPlayers(m)) throw new TableError(409, `${m.name} takes at most ${count(maxPlayers(m), "player")}`);
     const free = this.freeSeats();
     const target = seat ?? free[0];
     if (target === undefined || !free.includes(target)) throw new TableError(409, "no free seat");
-    const p: Player = { id: newId("ai"), name: this.aiName(), kind: "ai", location: "local", seat: target, connected: true, ready: true, sessionToken: null, aiSeed: randomInt(2 ** 31) };
+    const p = newAi(this.aiName(), target);
     if (m) pickRandomAiOptions(m, p, this.otherAiOptions(p));
     this.players.set(p.id, p);
     if (this.phase === "ready") this.revalidateSelection();
@@ -1079,8 +1132,8 @@ export class Table extends EventEmitter {
     const p = this.mustPlayer(playerId);
     if (p.kind !== "ai") throw new TableError(400, "only AI players have options");
     // During a game only an AI player in it (D-159): the board changes how it plays from its next move.
-    if ((this.phase === "active" || this.phase === "paused") && !this.inRunningGame(p)) this.assertNotPlaying("change AI options");
-    if (!options || typeof options !== "object" || Array.isArray(options)) throw new TableError(400, "options must be an object");
+    if (this.inGame && !this.inRunningGame(p)) this.assertNotPlaying("change AI options");
+    plainObject(options, "options");
     // Without a game to check them against, at least small and plain (D-279): every board and phone receives them.
     const plain = (v: unknown) => typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)) || (typeof v === "string" && v.length <= 60);
     const entries = Object.entries({ ...(this.players.get(playerId)?.aiOptions ?? {}), ...options });
@@ -1212,6 +1265,27 @@ export class Table extends EventEmitter {
 
   /** The game the current or last runtime was made from (the selection may change after it ends). */
   private runningGame: InstalledGame | null = null;
+  /** Counts the changes to the installed games (setExtraGames), for gamesKey. */
+  private gamesRev = 0;
+
+  /**
+   * Everything availability() depends on besides the installed games themselves (counted by gamesRev): when this stays
+   * the same, so does the games list, and boards need not fetch it again (D-347).
+   */
+  private gamesKey(): string {
+    const seated = this.seated();
+    return [
+      this.gamesRev,
+      this.playing ? "p" : "",
+      this.config.requireCloud && !this.cloudOnline ? "o" : "",
+      this.layout,
+      seated.length,
+      seated.some((p) => p.kind === "ai") ? "a" : "",
+      seated.some((p) => p.kind === "human" && p.location === "local") ? "l" : "",
+      this.allowNoLocalPlayer ? "n" : "",
+    ].join(":");
+  }
+
   /** Ids of games that came from extra-game repositories (D-097), as opposed to built-in ones. */
   private extraIds = new Set<string>();
   /** A new set of extra games that arrived while a game was running; applied when it ends. */
@@ -1261,7 +1335,10 @@ export class Table extends EventEmitter {
       }
     }
     this.extraIds = next;
-    if (changed) this.changed();
+    if (changed) {
+      this.gamesRev++;
+      this.changed();
+    }
     return true;
   }
 
@@ -1317,8 +1394,8 @@ export class Table extends EventEmitter {
     if (this.playing) reasons.push("a game is running");
     if (this.config.requireCloud && !this.cloudOnline) reasons.push("the table is offline");
     const seated = this.seated();
-    const max = Math.max(...allowedPlayerCounts(m));
-    if (seated.length > max) reasons.push(`takes ${allowedPlayerCounts(m).length === 1 ? "exactly" : "at most"} ${count(max, "player")} (${seated.length} seated)`);
+    const max = maxPlayers(m);
+    if (seated.length > max) reasons.push(`${takesText(m)} (${seated.length} seated)`);
     if (!m.ai.supported && seated.some((p) => p.kind === "ai")) reasons.push("has no AI players; remove the AI seats");
     if (seated.length <= max && this.layoutFor(m) === null) reasons.push(`has no seat layout for ${seated.length} players`);
     return reasons;
@@ -1332,7 +1409,7 @@ export class Table extends EventEmitter {
   private roomFor(m: Manifest): { remove: number; ai: boolean; max: number } | null {
     if (this.playing || (this.config.requireCloud && !this.cloudOnline)) return null;
     const seated = this.seated();
-    const max = Math.max(...allowedPlayerCounts(m));
+    const max = maxPlayers(m);
     const ai = !m.ai.supported && seated.some((p) => p.kind === "ai");
     const remove = Math.max(0, seated.length - max);
     return remove || ai ? { remove, ai, max } : null;
@@ -1365,7 +1442,7 @@ export class Table extends EventEmitter {
     const seated = this.seated().length;
     if (m.seatLayouts.includes(this.layout) && room(this.layout) >= seated) return this.layout;
     const usable = [...m.seatLayouts].sort((a, b) => a - b).filter((l) => room(l) >= seated);
-    const max = Math.max(...allowedPlayerCounts(m));
+    const max = maxPlayers(m);
     return usable.find((l) => room(l) >= max) ?? usable.at(-1) ?? null;
   }
 
@@ -1387,7 +1464,7 @@ export class Table extends EventEmitter {
    */
   setPrefs(patch: unknown) {
     if (!this.selected) throw new TableError(409, "choose a game first");
-    if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new TableError(400, "prefs must be an object");
+    plainObject(patch, "prefs");
     const id = this.selected.game.manifest.id;
     const next: Record<string, unknown> = { ...(this.prefs.get(id) ?? {}) };
     for (const [k, v] of Object.entries(patch)) {
@@ -1545,28 +1622,33 @@ export class Table extends EventEmitter {
    * Exchange the player in `seat` of the running game (D-159): `ai` at once (a new AI player; an AI seat changes its
    * options instead), `local` or `remote` opens an exchange that ends when the new player joins (`url` for a remote
    * player is the invite's). The game keeps all its seats; whoever had the seat goes, a person's phone is told why.
+   * `lastLocalOk` (D-223): the table's board confirmed that the last player at the table may go, so games without one
+   * are allowed from now on (the developer setting goes on once the exchange is sure to happen; a refused one leaves it).
    */
-  exchange(seat: number, kind: "ai" | "local" | "remote" | "watcher", url?: string, watcher?: unknown): { playerId?: string; url?: string } {
+  exchange(seat: number, kind: "ai" | "local" | "remote" | "watcher", url?: string, watcher?: unknown, opts: { lastLocalOk?: boolean } = {}): { playerId?: string; url?: string } {
     const current = this.assertExchange(seat, kind);
     const game = this.runningGame!;
+    const session = kind === "watcher" ? this.watcherSession(watcher) : undefined;
+    if (kind === "remote" && !url) throw new TableError(400, "a remote exchange needs an invite");
+    if (kind === "local" && this.boardDeck) throw new TableError(409, "the table is played from its board: nobody else can come in at the table", "board-deck");
+    // Nothing refuses it from here on; the state sent below carries the setting.
+    if (opts.lastLocalOk) this.allowNoLocalPlayer = true;
     if (kind === "ai") {
       // "Ann (AI)", the old name cut to fit twelve characters with the mark (D-148), unless taken.
       const base = current ? `${Array.from(current.name).slice(0, MAX_NAME - 5).join("").trim()} (AI)` : "";
       const name = base && !this.nameTaken(base) ? base : this.aiName();
-      const ai: Player = { id: newId("ai"), name, kind: "ai", location: "local", seat: null, connected: true, ready: true, sessionToken: null, aiSeed: randomInt(2 ** 31), aiOptions: aiDefaults(game.manifest, pickRandomAiOptions(game.manifest, {} as { aiOptions?: Record<string, unknown> }, this.otherAiOptions({ id: current?.id })).aiOptions), ...(current?.kind === "human" ? { standsInFor: current.name } : {}) };
+      const options = pickRandomAiOptions(game.manifest, {} as { aiOptions?: Record<string, unknown> }, this.otherAiOptions({ id: current?.id })).aiOptions;
+      const ai = newAi(name, null, { aiOptions: aiDefaults(game.manifest, options), ...(current?.kind === "human" ? { standsInFor: current.name } : {}) });
       this.players.set(ai.id, ai);
       this.takeSeat(ai, seat);
       return { playerId: ai.id };
     }
     if (kind === "watcher") {
       // A watcher takes the seat (D-168): their page opens the deck, and their deck's hello takes it.
-      const session = this.watcherSession(watcher);
       this.exchangeOpen = { seat, kind: "remote", token: "", url: "", since: Date.now(), session };
       this.changed();
       return {};
     }
-    if (kind === "remote" && !url) throw new TableError(400, "a remote exchange needs an invite");
-    if (kind === "local" && this.boardDeck) throw new TableError(409, "the table is played from its board: nobody else can come in at the table", "board-deck");
     const token = kind === "local" ? this.freshToken() : "";
     const link = kind === "local" ? `${this.config.publicUrl}/j/${token}` : url!;
     this.exchangeOpen = { seat, kind, token, url: link, since: Date.now() };
@@ -1580,9 +1662,9 @@ export class Table extends EventEmitter {
    * place free (D-168), counting the place the seat's remote player frees if their browser goes. Returns the seat's player.
    */
   assertExchange(seat: number, kind: string): Player | undefined {
-    const rt = this.runtime;
+    const rt = this.assertInGame();
     const game = this.runningGame;
-    if (!rt || !game || rt.over || (this.phase !== "active" && this.phase !== "paused")) throw new TableError(409, "no game is running");
+    if (!game || rt.over) throw new TableError(409, "no game is running");
     if (!rt.hasSeat(seat)) throw new TableError(404, `seat ${seat} is not in the game`);
     const current = this.seated().find((p) => p.seat === seat);
     if (kind === "ai" && !game.manifest.ai.supported) throw new TableError(409, `${game.manifest.name} has no AI players`);
@@ -1645,10 +1727,7 @@ export class Table extends EventEmitter {
     }
     newcomer.seat = seat;
     newcomer.ready = true;
-    if (color) {
-      newcomer.chosenColor = color;
-      newcomer.keptColor = color;
-    }
+    inheritColor(newcomer, color);
     if (this.exchangeOpen?.seat === seat) this.exchangeOpen = null;
     rt.seatChanged(this.seatInfo(newcomer), newcomer.kind === "ai" ? (newcomer.aiOptions ?? {}) : undefined);
     this.syncPlayerPause(); // a game that waited for the old player goes on
@@ -1658,8 +1737,8 @@ export class Table extends EventEmitter {
 
   /** The table's rules (D-236, D-237), changeable only outside a running game. */
   setRules(r: unknown) {
-    const o = (r ?? {}) as { awayToAi?: unknown; distinctAiStyles?: unknown };
-    if (typeof r !== "object" || r === null || Array.isArray(r)) throw new TableError(400, "rules must be an object");
+    plainObject(r, "rules");
+    const o = r as { awayToAi?: unknown; distinctAiStyles?: unknown };
     if (o.awayToAi !== undefined && ![0, 3, 5].includes(o.awayToAi as number)) throw new TableError(400, "awayToAi must be 0, 3 or 5 (minutes)");
     if (o.distinctAiStyles !== undefined && typeof o.distinctAiStyles !== "boolean") throw new TableError(400, "distinctAiStyles must be true or false");
     this.assertNotPlaying("change the table's rules");
@@ -1704,16 +1783,10 @@ export class Table extends EventEmitter {
   rememberGameSettings(patch: unknown) {
     const game = this.runningGame ?? this.selected?.game;
     if (!game) throw new TableError(409, "no game is chosen");
-    if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new TableError(400, "settings must be an object");
+    plainObject(patch, "settings");
     const known = new Set(game.manifest.settings.map((s) => s.key));
     for (const k of Object.keys(patch)) if (!known.has(k)) throw new TableError(400, `${game.manifest.name} has no setting "${k.slice(0, 40)}"`);
-    let merged: Record<string, unknown>;
-    try {
-      merged = settingsWithDefaults(game.manifest, { ...this.data.settings(game.manifest.id), ...(patch as Record<string, unknown>) });
-    } catch (e) {
-      throw new TableError(400, (e as Error).message);
-    }
-    this.rememberSettings(game.manifest, merged);
+    this.rememberSettings(game.manifest, validSettings(game.manifest, { ...this.data.settings(game.manifest.id), ...patch }));
   }
 
   /**
@@ -1722,12 +1795,8 @@ export class Table extends EventEmitter {
    */
   updateSettings(patch: unknown) {
     if (!this.selected || this.phase !== "ready") throw new TableError(409, "settings can change only before the game starts");
-    if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new TableError(400, "settings must be an object");
-    try {
-      this.selected.settings = settingsWithDefaults(this.selected.game.manifest, { ...this.selected.settings, ...(patch as Record<string, unknown>) });
-    } catch (e) {
-      throw new TableError(400, (e as Error).message);
-    }
+    plainObject(patch, "settings");
+    this.selected.settings = validSettings(this.selected.game.manifest, { ...this.selected.settings, ...patch });
     this.changed();
   }
 
@@ -1742,13 +1811,9 @@ export class Table extends EventEmitter {
     // settings that fit the game no longer (another version of it) are let go.
     let merged: Record<string, unknown>;
     try {
-      try {
-        merged = settingsWithDefaults(g.manifest, { ...this.data.settings(g.manifest.id), ...settings });
-      } catch {
-        merged = settingsWithDefaults(g.manifest, settings);
-      }
-    } catch (e) {
-      throw new TableError(400, (e as Error).message);
+      merged = settingsWithDefaults(g.manifest, { ...this.data.settings(g.manifest.id), ...settings });
+    } catch {
+      merged = validSettings(g.manifest, settings);
     }
     const layout = this.layoutFor(g.manifest)!;
     this.selected = { game: g, settings: merged };
@@ -1828,10 +1893,10 @@ export class Table extends EventEmitter {
   }
 
   end() {
-    if (!this.runtime || (this.phase !== "active" && this.phase !== "paused")) throw new TableError(409, "no game is running");
+    const rt = this.assertInGame();
     this.phase = "terminating";
     this.changed();
-    this.runtime.finish("terminated", { text: "The game was ended from the lobby.", highlights: {} });
+    rt.finish("terminated", { text: "The game was ended from the lobby.", highlights: {} });
   }
 
   close() {
@@ -1894,18 +1959,22 @@ export class Table extends EventEmitter {
 
   intent(playerId: string, intent: Intent, ai?: AiMoveMeta) {
     const p = this.mustPlayer(playerId);
-    if (this.phase === "paused") throw new TableError(409, "the game is paused");
-    if (this.phase !== "active" || !this.runtime) throw new TableError(409, "no game is running");
-    if (p.seat === null || !this.runtime.hasSeat(p.seat)) throw new TableError(409, "you are not playing in this game");
+    const rt = this.activeRuntime();
+    if (p.seat === null || !rt.hasSeat(p.seat)) throw new TableError(409, "you are not playing in this game");
     if (!intent || typeof intent.name !== "string") throw new TableError(400, "intent needs a name");
-    this.changeByAi = p.kind === "ai";
+    return this.submitFor(rt, p.seat, intent, p.kind === "ai" ? "ai" : "human", p.kind === "ai" ? ai : undefined);
+  }
+
+  /** A checked intent goes to the game for `seat`: by a person, an AI player (D-143: decks follow the board) or the board. */
+  private submitFor(rt: GameRuntime, seat: number, intent: Intent, by: "human" | "ai" | "board", ai?: AiMoveMeta) {
+    this.changeByAi = by === "ai";
     let r: ReturnType<GameRuntime["submit"]>;
     try {
-      r = this.runtime.submit(p.seat, { name: intent.name, payload: intent.payload }, p.kind === "ai" ? "ai" : "human", p.kind === "ai" ? ai : undefined);
+      r = rt.submit(seat, { name: intent.name, payload: intent.payload }, by, ai);
     } finally {
       this.changeByAi = false;
     }
-    if (r.ok) this.lastActorSeat = p.seat;
+    if (r.ok) this.lastActorSeat = seat;
     return r;
   }
 
@@ -1923,14 +1992,12 @@ export class Table extends EventEmitter {
     const p = typeof playerId === "string" ? this.players.get(playerId) : undefined;
     if (!p) throw new TableError(404, "no such player");
     if (!intent || typeof intent.name !== "string") throw new TableError(400, "intent needs a name");
-    if (this.phase !== "active" || !this.runtime) throw new TableError(409, this.phase === "paused" ? "the game is paused" : "no game is running");
-    if (!this.runtime.manifest.boardIntents.includes(intent.name)) throw new TableError(403, `${intent.name} is done on the phone, not on the board`);
+    const rt = this.activeRuntime();
+    if (!rt.manifest.boardIntents.includes(intent.name)) throw new TableError(403, `${intent.name} is done on the phone, not on the board`);
     if (remoteSession === null ? p.kind !== "human" || p.location !== "local" : p.remoteSession !== remoteSession)
       throw new TableError(403, remoteSession === null ? "only players at the table can move from the board" : "you can only move your own pieces");
-    if (p.seat === null || !this.runtime.hasSeat(p.seat)) throw new TableError(409, `${p.name} is not playing in this game`);
-    const r = this.runtime.submit(p.seat, { name: intent.name, payload: intent.payload }, "board");
-    if (r.ok) this.lastActorSeat = p.seat;
-    return r;
+    if (p.seat === null || !rt.hasSeat(p.seat)) throw new TableError(409, `${p.name} is not playing in this game`);
+    return this.submitFor(rt, p.seat, intent, "board");
   }
 
   /**
@@ -2026,16 +2093,24 @@ export class Table extends EventEmitter {
   get boardPaceTimeoutMs() {
     return this.config.boardPaceTimeoutMs;
   }
-  private waitingForBoard() {
-    if (!this.pacedByBoard || this.boardShown >= this.boardSent) return false;
-    return Date.now() - this.boardSentAt < this.boardPaceTimeoutMs;
+  /** How long the AI players still wait for the board to show what was sent (D-141); 0: they don't. */
+  private boardWaitMs() {
+    if (!this.pacedByBoard || this.boardShown >= this.boardSent) return 0;
+    return Math.max(0, this.boardSentAt + this.boardPaceTimeoutMs - Date.now());
   }
 
   private thinkAi(p: Player, mv: AiMoveState, retried: boolean) {
+    clearTimeout(mv.timer);
     mv.timer = undefined;
-    if (this.aiMoves.get(p.id) === mv && this.waitingForBoard()) {
+    this.stopBoardWait(mv);
+    const wait = this.aiMoves.get(p.id) === mv ? this.boardWaitMs() : 0;
+    if (wait > 0) {
+      // The board is still showing the last moves: look again when it has shown one more, or when it is too late.
       if (!mv.waitingSince) mv.waitingSince = Date.now();
-      mv.timer = setTimeout(() => this.thinkAi(p, mv, retried), 50); // the board is still showing the last moves
+      const again = () => void (this.aiMoves.get(p.id) === mv && this.thinkAi(p, mv, retried)); // (a move replaced meanwhile is gone)
+      mv.onBoardShown = again;
+      this.on("boardShown", again);
+      mv.timer = setTimeout(again, wait + 1);
       return;
     }
     if (mv.waitingSince) this.traceAi(p, `waited ${Date.now() - mv.waitingSince} ms for the board`);
@@ -2057,9 +2132,7 @@ export class Table extends EventEmitter {
     }
     if (!isPromise<Intent | null>(answer)) {
       this.aiMoves.delete(p.id);
-      // "No move" answers (not its turn) only when they took a while: every AI is asked after every change.
-      const ms = Date.now() - mv.startedAt;
-      if (answer || ms >= 50) this.traceAi(p, answer ? `moves: ${answer.name} (${ms} ms)` : `no move to make (${ms} ms)`);
+      this.traceAnswer(p, answer, Date.now() - mv.startedAt);
       if (answer) this.submitAi(p, answer, undefined, retried);
       return;
     }
@@ -2074,7 +2147,7 @@ export class Table extends EventEmitter {
       (intent) => {
         if (this.aiMoves.get(p.id) !== mv) return; // the game moved on: a newer move replaced this one
         const meta: AiMoveMeta = { ms: Date.now() - mv.startedAt, ...(worker ? { worker: true } : {}) };
-        if (intent || meta.ms >= 50) this.traceAi(p, intent ? `moves: ${intent.name} (${meta.ms} ms)` : `no move to make (${meta.ms} ms)`);
+        this.traceAnswer(p, intent, meta.ms);
         const waitedFor = this.pause?.reason === "ai" && this.pause.ai?.playerId === p.id;
         this.endAiMove(p.id, mv);
         if (intent) this.submitAi(p, intent, meta, retried);
@@ -2095,6 +2168,10 @@ export class Table extends EventEmitter {
   private traceAi(p: Player, what: string) {
     this.aiTrace.push({ at: Date.now(), seat: p.seat ?? -1, name: p.name, what });
     if (this.aiTrace.length > 100) this.aiTrace.shift();
+  }
+  /** An AI's answer for the trace; "no move" (not its turn) only when it took a while: every AI is asked after every change. */
+  private traceAnswer(p: Player, intent: Intent | null, ms: number) {
+    if (intent || ms >= 50) this.traceAi(p, intent ? `moves: ${intent.name} (${ms} ms)` : `no move to make (${ms} ms)`);
   }
 
   /**
@@ -2130,11 +2207,15 @@ export class Table extends EventEmitter {
     const error = (e as Error)?.message ?? String(e);
     console.error(`[table] ${p.name}'s AI failed: ${error}`);
     this.endAiMove(p.id, mv);
-    const rt = this.runtime;
-    if (!rt || p.seat === null || this.phase !== "active") return;
-    const fallback = rt.aiFallbackIntent(p.seat, this.aiRng(p));
-    if (fallback) this.submitAi(p, fallback, { ms: mv.startedAt ? Date.now() - mv.startedAt : 0, fallback: true, ...this.workerMeta(), error }, true);
-    else this.changed();
+    if (!this.runtime || p.seat === null || this.phase !== "active") return;
+    if (!this.playFallback(p, mv, { error })) this.changed();
+  }
+
+  /** Play the game's quick move for an AI player (D-112), if the game has one now; false if it has none. */
+  private playFallback(p: Player, mv: AiMoveState | undefined, extra: { error?: string } = {}): boolean {
+    const fallback = this.runtime && p.seat !== null ? this.runtime.aiFallbackIntent(p.seat, this.aiRng(p)) : null;
+    if (fallback) this.submitAi(p, fallback, { ms: mv?.startedAt ? Date.now() - mv.startedAt : 0, fallback: true, ...this.workerMeta(), ...extra }, true);
+    return !!fallback;
   }
 
   /** Time is up (D-112): the game pauses while the AI keeps thinking; the board offers "Play now" for it. */
@@ -2155,9 +2236,9 @@ export class Table extends EventEmitter {
    */
   skipTimer(id: unknown) {
     if (typeof id !== "string") throw new TableError(400, "skip-timer needs a timer id");
-    if (this.phase !== "active" || !this.runtime) throw new TableError(409, this.phase === "paused" ? "the game is paused" : "no game is running");
-    if (!this.runtime.manifest.skipTimers.includes(id)) throw new TableError(403, `${this.runtime.manifest.name} does not let the board skip "${id}"`);
-    if (!this.runtime.skipTimer(id)) throw new TableError(409, "nothing to skip right now");
+    const rt = this.activeRuntime();
+    if (!rt.manifest.skipTimers.includes(id)) throw new TableError(403, `${rt.manifest.name} does not let the board skip "${id}"`);
+    if (!rt.skipTimer(id)) throw new TableError(409, "nothing to skip right now");
   }
 
   /**
@@ -2170,9 +2251,8 @@ export class Table extends EventEmitter {
     const mv = p ? this.aiMoves.get(p.id) : undefined;
     if (p && mv) this.cancelAiMove(p.id, mv);
     this.resumeAfter("playNow");
-    const fallback = p && p.seat !== null ? this.runtime.aiFallbackIntent(p.seat, this.aiRng(p)) : null;
-    if (p && fallback) this.submitAi(p, fallback, { ms: mv?.startedAt ? Date.now() - mv.startedAt : 0, fallback: true, ...this.workerMeta() }, true);
-    if ((this.phase as string) === "active" && !(p && fallback)) this.scheduleAi();
+    const played = !!p && this.playFallback(p, mv);
+    if ((this.phase as string) === "active" && !played) this.scheduleAi();
     this.changed();
   }
 
@@ -2193,8 +2273,16 @@ export class Table extends EventEmitter {
     if (mv.shown) this.stateDirty = true;
   }
 
+  /** The move no longer waits for the board to show a game message. */
+  private stopBoardWait(mv: AiMoveState) {
+    if (!mv.onBoardShown) return;
+    this.off("boardShown", mv.onBoardShown);
+    mv.onBoardShown = undefined;
+  }
+
   /** An AI move's timers go, and it is no longer the player's move in the making. */
   private dropAiMove(playerId: string, mv: AiMoveState) {
+    this.stopBoardWait(mv);
     clearTimeout(mv.timer);
     clearTimeout(mv.showTimer);
     clearTimeout(mv.overdueTimer);
@@ -2237,15 +2325,11 @@ export class Table extends EventEmitter {
     return w;
   }
 
-  views(): { playerId: string; seat: number; view: unknown }[] {
-    if (!this.runtime) return [];
-    const out = [];
-    for (const p of this.players.values()) {
-      if (p.kind === "human" && p.seat !== null && this.runtime.hasSeat(p.seat)) {
-        out.push({ playerId: p.id, seat: p.seat, view: this.runtime.view(p.seat) });
-      }
-    }
-    return out;
+  /** A person's own view of the game, if they have a seat in it. */
+  viewFor(playerId: string): { seat: number; view: unknown } | undefined {
+    const p = this.players.get(playerId);
+    if (!this.runtime || !p || p.kind !== "human" || p.seat === null || !this.runtime.hasSeat(p.seat)) return undefined;
+    return { seat: p.seat, view: this.runtime.view(p.seat) };
   }
 
   private closed = false;
@@ -2342,6 +2426,8 @@ interface AiMoveState {
   /** When it was asked (the pause before acting starts then), and since when it waits for the board (D-157). */
   askedAt?: number;
   waitingSince?: number;
+  /** While it waits for the board (D-141): its listener for the table's `boardShown`. */
+  onBoardShown?: () => void;
 }
 
 /** AI player names (D-081): short, so "Name (AI)" fits a seat plate; half female, half male. */

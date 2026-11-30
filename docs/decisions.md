@@ -3412,6 +3412,49 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   of the website, and has the place a link names; the links were only fetched before, which a service worker answers
   differently.
 
+- **D-347 · 2026-11-30 · Claude** — **A simplify pass over the table host, board, deck and protocol.** Code quality, no
+  change for players except where said. *Why:* checks written out by hand in many places (a game running, a plain
+  object, settings that fit), copied player literals and AI code, and work done again on every lobby message.
+  - **The last player at the table is exchanged inside the table (item 8).** `POST /exchange` with
+    `allowNoLocalPlayer: true` (D-223) used to switch the developer setting on in the server, try the exchange, and
+    switch it back when the exchange was refused. Now `Table.exchange(…, { lastLocalOk: true })` turns the setting on
+    itself once nothing can refuse the exchange any more: no switching back and forth, and the state the exchange
+    sends already carries it. A remote board still can't ask for it. As before: the setting stays on after the exchange.
+  - **The deck renders on what it shows (item 11).** An `ack`, `reject` or `welcome` that only settles a request the
+    deck made no longer redraws the deck: the caller acts on its answer (a refused move's toast, the rename form), and
+    a welcome is followed at once by the lobby state, which redraws. Lobby, game and store messages, errors, removals
+    and replacements redraw as before.
+  - **`LobbyState.gamesKey` (item 12).** The board fetched `GET /api/v1/games` on every lobby state outside a game
+    (several a second in a game of AI players' lobby). The state now carries `gamesKey`, an opaque text that changes
+    whenever the games list may change: games installed or updated (extra games), a game running or not, the table
+    offline with `REQUIRE_CLOUD`, the seat layout, the number of seated players, whether AI players or a player at the
+    table are seated, and the developer setting. The board fetches the list again only when it changed (or it has
+    none); remote boards get the key with their state. A state without it (none today) fetches as before.
+  - **AI players wait for the board on its event (item 14).** An AI player whose move waits for the table's board to
+    show the last game messages (D-141) polled every 50 ms; it now listens for the table's `boardShown` and looks
+    again when the board has shown one more, with a timer for the rest of `boardPaceTimeoutMs` as before.
+  - Table: `inGame`, `assertInGame()` and `activeRuntime()` for the phase checks; `newHuman`, `newAi` and
+    `inheritColor` for new players and the colour a seat hands over; `plainObject` and `validSettings` for the 400s;
+    `traceAnswer` and `playFallback` for the AI trace and the game's quick move; `intent` and `boardIntent` share
+    `submitFor` (each keeps its own checks); `viewFor(playerId)`: `sendGame` makes only the views its targets get, and
+    the board view only when a board is among them (a phone's hello no longer makes everyone's views).
+  - Server: the hello handler's `welcomeState()` and `replaceOlderDecks()`; `POST /invites` no longer checks for the
+    service twice (`newInvite` does; without the service a table with no free seat now says so first).
+  - Protocol: `maxPlayers(m)` beside `allowedPlayerCounts`, and one `takesText` for "takes exactly/at most N players";
+    `CODE_ALPHABET`, `ACCESS_CODE_LENGTH`, `normalizeAccessCode` and `IceServer`, shared by the table host and the
+    service (the board keeps a copy of the alphabet for its keypad; a test checks it is the same).
+  - Game data keeps each entry's size and their sum, instead of measuring all of a game's data on every change; games
+    load in parallel and go into the list by folder name; `main.ts` reads `--code` with screen-options' `argValue`; one
+    log-line parser (`parseLogLines`, a half-written last line is dropped) for the table and `scripts/game-log.ts`.
+  - Board: the corner arrows and the pause layer are written only when their markup changed (`putHtml`, as the away
+    layer was); one `removePlayer` for a player's chip and Remove, without a dead AI branch.
+  - Exports used only in their own file are gone (table host, protocol); the SDK's stay, it is the games' API.
+  *Implementation (Claude):* `apps/table-host/src/table.ts`, `server.ts`, `game-data.ts`, `games.ts`, `logs.ts`,
+  `main.ts`, `screen-options.ts`, `cloud.ts`, `remote.ts`, `public/board/board.js`, `public/deck/deck.js`,
+  `packages/protocol/src/index.ts`, `apps/cloud/src/access-codes.ts` (and the `IceServer` imports in `server.ts`,
+  `turn.ts`), `scripts/game-log.ts`. Checks: `tests/lobby.test.ts` (gamesKey), `tests/access-codes.test.ts` (the
+  board's alphabet), the unit tests and the browser checks as they were.
+
 - **D-349 · 2026-11-30 · Klaus** — **Awards and Results turns with the board.** Klaus: "the awards had south
   orientation. The underlying board was looking east". The window faced the edge the board faced when it opened, and
   stayed so when the board was turned while it was open (the screensaver had come and gone in between). It now turns

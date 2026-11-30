@@ -56,9 +56,10 @@ export async function loadGames(dir: string, source?: InstalledGame["source"]): 
   const games = new Map<string, InstalledGame>();
   // Where the packages' starter got each game (D-287): { "<game id>": { "repo": "owner/name", "private": true } }.
   const fromFile = await readFile(join(dir, ".sources.json"), "utf8").then((t) => JSON.parse(t) as Record<string, unknown>, () => ({}) as Record<string, unknown>);
-  for (const entry of await readdir(dir)) {
+  // Every folder at once; the games go in by folder name, so the order never depends on which loads first.
+  const loadOne = async (entry: string): Promise<InstalledGame | null> => {
     const gameDir = join(dir, entry);
-    if (entry.startsWith(".") || !(await stat(gameDir)).isDirectory()) continue;
+    if (entry.startsWith(".") || !(await stat(gameDir)).isDirectory()) return null;
     try {
       const manifest = manifestSchema.parse(JSON.parse(await readFile(join(gameDir, "manifest.json"), "utf8")));
       // The folder name is the id: two packages can't claim the same game, whatever order the disk lists them in.
@@ -76,11 +77,14 @@ export async function loadGames(dir: string, source?: InstalledGame["source"]): 
       const from: InstalledGame["from"] = f && typeof f.repo === "string" && f.repo
         ? { repo: f.repo, ...(typeof f.private === "boolean" ? { private: f.private } : {}), ...(branch ? { branch } : {}), ...(commit ? { commit: commit.slice(0, 7) } : {}), via: "download" }
         : undefined;
-      games.set(manifest.id, { manifest, def: mod.default, dir: gameDir, rulesFile: join(gameDir, rulesFile), howToPlay, ...(source ? { source } : {}), ...(from ? { from } : {}) });
+      return { manifest, def: mod.default, dir: gameDir, rulesFile: join(gameDir, rulesFile), howToPlay, ...(source ? { source } : {}), ...(from ? { from } : {}) };
     } catch (err) {
       console.error(`[games] skipping ${entry}: ${(err as Error).message}`);
+      return null;
     }
-  }
+  };
+  const entries = (await readdir(dir)).sort();
+  for (const g of await Promise.all(entries.map(loadOne))) if (g) games.set(g.manifest.id, g);
   return games;
 }
 

@@ -8,7 +8,7 @@ import type { LogRecord } from "./runtime.ts";
 import { withStatistics } from "./stats.ts";
 
 /** A log in the viewer's list. */
-export interface HistoryEntry {
+interface HistoryEntry {
   id: string;
   gameId: string;
   gameName: string;

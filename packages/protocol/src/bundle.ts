@@ -17,7 +17,7 @@ export interface BundleGame {
   version: string;
 }
 
-export interface BundleContents {
+interface BundleContents {
   format: typeof BUNDLE_FORMAT;
   /** owner/name of the repository, and the branch or tag it came from. */
   repo: string;

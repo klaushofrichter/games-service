@@ -5,7 +5,7 @@ import type { GameDefinition, GameEvent, Intent, StepDescription, StepInfo } fro
 import type { Manifest } from "../../../packages/protocol/src/index.ts";
 import { feedInput, GameRuntime, isInput, VirtualClock, type AiMoveMeta, type InputRecord, type LogRecord } from "./runtime.ts";
 
-export type RowKind = "start" | "move" | "timer" | "seatJoined" | "seatLeft" | "disconnected" | "reconnected" | "aiTakeover" | "seatChanged" | "aiOptions" | "pause" | "resume" | "error" | "snapshot" | "gap" | "end";
+type RowKind = "start" | "move" | "timer" | "seatJoined" | "seatLeft" | "disconnected" | "reconnected" | "aiTakeover" | "seatChanged" | "aiOptions" | "pause" | "resume" | "error" | "snapshot" | "gap" | "end";
 
 export interface MoveRow {
   /** Player moves (intents, refused ones too) are numbered from 1; every other row has null. */

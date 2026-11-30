@@ -4,18 +4,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import WebSocket from "ws";
-import { TableError, TOKEN_ALPHABET, type Table } from "./table.ts";
+import { TableError, type Table } from "./table.ts";
 import type { LogStore } from "./logs.ts";
 import type { RemoteGateway } from "./remote.ts";
 import type { BundleRef, ExtraGames } from "./extra-games.ts";
-import type { AccessCodeStatus } from "../../../packages/protocol/src/index.ts";
-
-/** "abcd-efgh" or "ABCD EFGH" as ABCDEFGH; null if it can't be an access code. */
-export function normalizeAccessCode(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  const s = v.toUpperCase().replace(/[\s-]/g, "");
-  return s.length === 8 && [...s].every((c) => TOKEN_ALPHABET.includes(c)) ? s : null; // the access code alphabet (D-026, D-113)
-}
+import { normalizeAccessCode, type AccessCodeStatus } from "../../../packages/protocol/src/index.ts";
 
 /** What the service says about a code it was shown. */
 type ServiceCodeStatus = Exclude<AccessCodeStatus["status"], "waiting">;
@@ -30,7 +23,7 @@ interface TableConfigMsg {
   accessCode?: { hint: string; expiresInMs: number | null } | null;
 }
 
-export interface CloudLinkOptions {
+interface CloudLinkOptions {
   cloudUrl: string;
   dataDir: string;
   /** TABLE_CODE or --code at start: wins over a code typed on the board, which then can't change it. */
