@@ -9,22 +9,20 @@ phone) and Rita remote (the invite page, over WebRTC) play Hold'em with a long r
 Then, for 2, 4, 6 and 8 seats (north and south seats among them) with AI players, every seat's cards, its bet and the dealer button lie inside the felt
 (the south player's cards used to sit on the rail and the bet off the table).
 """
-import os, sys, time
+import os, sys
 from playwright.sync_api import sync_playwright
-from common import call, errors, join_deck, start_cloud, start_table, wait, watch
+from common import errors, join_deck, open_invite, pair_table, start_cloud, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
 ADMIN = "admin-token-for-e2e-0106"
 CLOUD, TABLE = "http://127.0.0.1:8106", "http://127.0.0.1:8107"
-KEY = {"x-table-key": "k"}
 
 cloud = start_cloud(8106, ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]")
 host = start_table(8107, PUBLIC_URL=TABLE, TABLE_KEY="k", CLOUD_URL=CLOUD, AI_DELAY_MS="100")
 
 
-def a(method, path, body=None):
-    return call(TABLE, method, "/api/v1" + path, body, KEY)
+a = table_api(TABLE)
 
 
 def to_lobby():
@@ -80,10 +78,7 @@ CORNERS = """() => {
 }"""
 
 try:
-    code = wait(lambda: a("GET", "/state")["cloud"].get("pairingCode"), 15, "the pairing code")
-    call(CLOUD, "POST", f"/admin/api/tables/pair/{code}", {}, {"authorization": f"Bearer {ADMIN}"})
-    wait(lambda: a("GET", "/state")["cloud"]["status"] == "online")
-    time.sleep(1.0)
+    pair_table(CLOUD, ADMIN, a)
 
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--disable-features=WebRtcHideLocalIpsWithMdns", "--autoplay-policy=no-user-gesture-required"])
@@ -98,12 +93,7 @@ try:
         board.click("button[data-invite]")
         board.wait_for_selector(".invite-body .code")
         invite = board.inner_text(".invite-body .code").strip()
-        remote = b.new_context(viewport={"width": 1600, "height": 900}).new_page()
-        watch(remote, "remote")
-        remote.goto(f"{CLOUD}/i/{invite}")
-        remote.fill("#join input[name=name]", "Rita")
-        remote.click("#join button[type=submit]")
-        remote.wait_for_selector("#play:not([hidden])", timeout=30000)
+        remote = open_invite(b.new_context(viewport={"width": 1600, "height": 900}), f"{CLOUD}/i/{invite}", "Rita", "remote")
         rdeck, rboard = remote.frame_locator("#deck"), remote.frame_locator("#board")
         rdeck.locator("text=Rita").first.wait_for(timeout=20000)
         board.wait_for_selector(".overlay .invite", state="detached", timeout=10000)  # closes once Rita joins (D-164)
@@ -119,10 +109,7 @@ try:
         # every sound the board plays (it keeps only the last 50)
         board.evaluate("""() => { const all = (window.allSounds = []); const list = (window.gameTableSounds = []);
           const push = list.push; list.push = function (...a) { all.push(...a); return push.apply(this, a); }; }""")
-        ann.click("#ready")
-        rdeck.locator("#ready").click()
-        wait(lambda: all(x.get("ready") for x in a("GET", "/state")["players"]), 10, "both ready")
-        a("POST", "/game/start")
+        start_game([ann, rdeck], a)
         # the board shows hand 1 before anyone acts (on a slow machine its module may still be loading)
         board.locator(".he-hole .hc").first.wait_for(timeout=15000)
         seat = {x["seat"]: x["name"] for x in a("GET", "/state")["players"]}

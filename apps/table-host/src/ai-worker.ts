@@ -10,7 +10,7 @@ import { randomContext } from "./random-context.ts";
 registerSdkHook();
 const def = (await import(pathToFileURL(workerData.rulesFile as string).href)).default as GameDefinition;
 
-export interface WorkerRequest {
+interface WorkerRequest {
   id: number;
   view: unknown;
   seat: number;

@@ -13,7 +13,7 @@ A Table Host of its own (port 8152), without the cloud service.
 """
 import json, os, re, sys, tempfile
 from playwright.sync_api import sync_playwright
-from common import REPO, api, errors, join_deck, open_board, start_table, wait, watch
+from common import api, errors, join_deck, open_board, REPO, start_table, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -46,14 +46,12 @@ try:
     with sync_playwright() as p:
         br = p.chromium.launch()
         board = br.new_page(viewport={"width": 1600, "height": 900})
-        # Refused on purpose: the file that is no game data (400). And the table is restarted under both pages: a
-        # request still in flight when it stops is reset rather than refused (D-336), or finds its socket gone (D-345).
-        gone = ("ERR_CONNECTION_REFUSED", "ERR_CONNECTION_RESET", "ERR_SOCKET_NOT_CONNECTED", "WebSocket connection", "Failed to fetch")
-        watch(board, "board", ignore=("status of 400", *gone))
+        # Refused on purpose: the file that is no game data (400).
+        watch(board, "board", ignore=("status of 400",))
         open_board(board, BASE + "/board/")
         ctx = br.new_context(viewport={"width": 390, "height": 780}, has_touch=True)
         phone = ctx.new_page()
-        watch(phone, "phone", ignore=gone)
+        watch(phone, "phone")
         join_deck(phone, a("GET", "/join")["url"], "Ann")
         blist, plist = board.locator("#game-layer .keeper-list"), phone.locator(".keeper-list")
 
@@ -75,14 +73,16 @@ try:
         a("POST", "/game/end")
         a("POST", "/game/close")
 
-        # The table restarts: its data folder keeps them.
-        proc.terminate()
-        proc.wait(10)
-        with open(os.path.join(DATA, "game-data", "keeper.json")) as f:
-            assert json.load(f)["data"] == {"favourites": ["board 1", "phone 2"]}, "the file on the table's computer"
-        proc = start()
-        open_board(board, BASE + "/board/")
-        wait(lambda: any(pl["name"] == "Ann" and pl["connected"] for pl in a("GET", "/state")["players"]) or phone.locator("input[name=name]").count() > 0, 20, "the phone back at the table")
+        # The table restarts under both pages: its data folder keeps them. A request still in flight when it stops is
+        # reset rather than refused (D-336), or finds its socket gone (D-345).
+        with table_down():
+            proc.terminate()
+            proc.wait(10)
+            with open(os.path.join(DATA, "game-data", "keeper.json")) as f:
+                assert json.load(f)["data"] == {"favourites": ["board 1", "phone 2"]}, "the file on the table's computer"
+            proc = start()
+            open_board(board, BASE + "/board/")
+            wait(lambda: any(pl["name"] == "Ann" and pl["connected"] for pl in a("GET", "/state")["players"]) or phone.locator("input[name=name]").count() > 0, 20, "the phone back at the table")
         if phone.locator("input[name=name]").count():
             join_deck(phone, a("GET", "/join")["url"], "Ann")  # a restarted table knows no sessions
         play("keeper", phone)

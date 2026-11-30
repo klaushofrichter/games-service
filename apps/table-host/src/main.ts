@@ -1,20 +1,13 @@
 // Table Host entry point. Configuration comes from environment variables (see README).
 import { startHost } from "./host.ts";
-import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, screenOptionsGiven, type ScreenOptions } from "./screen-options.ts";
+import { argValue, SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, screenOptionsGiven, type ScreenOptions } from "./screen-options.ts";
 
 const env = process.env;
 // Unset values fall back to the defaults in host.ts.
 const num = (v: string | undefined) => (v ? Number(v) : undefined);
-/** --name value or --name=value from the command line. */
-const arg = (name: string) => {
-  const a = process.argv.slice(2);
-  const i = a.findIndex((x) => x === `--${name}` || x.startsWith(`--${name}=`));
-  if (i < 0) return undefined;
-  return a[i].includes("=") ? a[i].slice(a[i].indexOf("=") + 1) : a[i + 1];
-};
 // A pre-approved access code from the Game Table console (D-113): the table is approved at once, without a pairing
 // code. The environment wins over the command line, and both win over a code typed on the board (Advanced).
-const accessCode = env.TABLE_CODE || arg("code") || undefined;
+const accessCode = env.TABLE_CODE || argValue(process.argv.slice(2), "code") || undefined;
 
 if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) {
   console.log(["Table Host (configuration: environment variables, see README)", "  --code ABCD-EFGH  join the service with an access code from the console (TABLE_CODE)", ...SCREEN_OPTIONS_HELP,

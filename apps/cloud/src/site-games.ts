@@ -160,8 +160,8 @@ async function json<T>(file: string): Promise<T> {
   kept.set(path, { stamp, value });
   return value;
 }
-export const gameData = (id: string) => json<SiteGameData>(`${id}.json`);
-export const gameShots = async (id: string) => (await json<Record<string, Shot[]>>("shots.json"))[id] ?? [];
+const gameData = (id: string) => json<SiteGameData>(`${id}.json`);
+const gameShots = async (id: string) => (await json<Record<string, Shot[]>>("shots.json"))[id] ?? [];
 
 /** The data files a page is made from, so that it is made again when one changes. */
 export function siteDataFiles(path: string): string[] {
@@ -174,7 +174,7 @@ const GH = "https://github.com/";
 const ext = (href: string, text: string, extra = "") => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer"${extra}>${text}</a>`;
 
 /** The score card: players, AI players, the settings the table remembers, the data it keeps, source and licence. */
-export function scoreCard(d: SiteGameData, page: GamePage): string {
+function scoreCard(d: SiteGameData, page: GamePage): string {
   const ai = !d.ai.supported
     ? `<b>No</b><span>A game for one: nobody to fill in for.</span>`
     : `<b>Yes</b><span>${
@@ -197,7 +197,7 @@ export function scoreCard(d: SiteGameData, page: GamePage): string {
 }
 
 /** The carousel's slides: each picture with its caption; phones stand in the middle of the frame. */
-export function carousel(name: string, shots: Shot[]): string {
+function carousel(name: string, shots: Shot[]): string {
   const slides = shots.map((s, i) => {
     const lazy = i ? ` loading="lazy"` : "";
     return `<figure class="slide ${s.kind}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${shots.length}"><div class="frame"><img src="${esc(s.src)}" alt="${esc(`${name}: ${s.caption}`)}" width="${s.width}" height="${s.height}"${lazy}></div><figcaption>${esc(s.caption)}</figcaption></figure>`;
@@ -205,7 +205,7 @@ export function carousel(name: string, shots: Shot[]): string {
   return slides.join("\n        ");
 }
 
-export function linkList(d: SiteGameData, page: GamePage): string {
+function linkList(d: SiteGameData, page: GamePage): string {
   const repo: GameLink = { href: `${GH}${d.repo}/tree/main/${d.path}`, label: `${d.name} on GitHub`, note: `The game's code, manifest and rules in ${d.repo}${page.id === "fm1-synth" ? ", with the emulator built in" : ""}.` };
   return [...page.links, repo]
     .map((l) => {

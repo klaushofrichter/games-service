@@ -6,7 +6,7 @@ board is connecting, and the new code shows once the table answers; a phone that
 import os, sys, tempfile
 from urllib.parse import unquote
 from playwright.sync_api import sync_playwright
-from common import call, start_table, wait, watch, errors
+from common import call, errors, start_table, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -20,7 +20,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         board = b.new_page(viewport={"width": 1280, "height": 800})
-        watch(board, "board", ignore=("WebSocket", "ERR_CONNECTION_REFUSED", "Failed to load resource"))
+        watch(board, "board")
         board.goto(TABLE + "/board/")
         qr = board.locator("aside.join img")
         qr.wait_for()
@@ -30,21 +30,22 @@ try:
             problems.append(f"the board shows {shown()}, not the table's code {old}")
 
         # The table stops: the code on the board may be a dead one now.
-        host.terminate()
-        host.wait()
-        wait(lambda: board.evaluate("() => document.body.classList.contains('offline')"), 10, "the board to notice the table is gone")
-        if qr.is_visible() or board.locator("aside.join .code").is_visible():
-            problems.append("the board still shows the join code while the table is gone")
-        if not board.locator("aside.join .offline-note").is_visible():
-            problems.append("no note that the board is connecting")
-        board.screenshot(path=os.path.join(OUT, "join-restart-offline.png"))
+        with table_down():
+            host.terminate()
+            host.wait()
+            wait(lambda: board.evaluate("() => document.body.classList.contains('offline')"), 10, "the board to notice the table is gone")
+            if qr.is_visible() or board.locator("aside.join .code").is_visible():
+                problems.append("the board still shows the join code while the table is gone")
+            if not board.locator("aside.join .offline-note").is_visible():
+                problems.append("no note that the board is connecting")
+            board.screenshot(path=os.path.join(OUT, "join-restart-offline.png"))
 
-        # It starts again with a new code: the board shows that one.
-        host = start_table(8144, **ENV)
-        new = join()
-        if new == old:
-            problems.append("the restarted table kept its old code")
-        wait(lambda: qr.is_visible() and shown() == new, 15, "the board to show the new code")
+            # It starts again with a new code: the board shows that one.
+            host = start_table(8144, **ENV)
+            new = join()
+            if new == old:
+                problems.append("the restarted table kept its old code")
+            wait(lambda: qr.is_visible() and shown() == new, 15, "the board to show the new code")
         if board.locator("aside.join .offline-note").is_visible():
             problems.append("the connecting note stayed after the table answered")
         board.screenshot(path=os.path.join(OUT, "join-restart-back.png"))

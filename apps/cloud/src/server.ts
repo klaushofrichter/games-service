@@ -11,10 +11,11 @@ import { fileURLToPath } from "node:url";
 import { BlockList, isIPv4, isIPv6 } from "node:net";
 import { WebSocketServer, type WebSocket } from "ws";
 import { iceProvider, type CloudflareTurn } from "./turn.ts";
+import type { IceServer } from "../../../packages/protocol/src/index.ts";
 import { createAdminAuth, esc, HTML_HEADERS, randomToken, same, sendPage, type GoogleAuthOptions } from "./auth.ts";
 import { GameRepoStore, type GameRepo } from "./game-repos.ts";
 import { directoryCards, gamePage, gameParts, siteDataFiles } from "./site-games.ts";
-import { Store } from "./store.ts";
+import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
 import { check, codeState, expiryFor, formatCode, hashCode, isExpired, newCode, newCodeId, normalizeCode, parseScope, stale, VALIDITIES, type AccessCode, type CodeScope, type CodeStatus, type Validity } from "./access-codes.ts";
 
@@ -44,8 +45,6 @@ const SITE_PAGES_DIR = fileURLToPath(new URL("../public/site-pages/", import.met
  * the top bar, the landing page's table section and the foot since D-333.
  */
 export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games" } as const;
-/** Pages that are served but not linked from the top bar or the foot yet (D-329; none since D-333). */
-export const SITE_UNLISTED: SitePath[] = []; // "/build-the-table" is linked since D-333
 export type SitePath = keyof typeof SITE_PAGES;
 
 /**
@@ -66,7 +65,7 @@ export type SiteRoute = SitePath | `/games/${string}`;
  * The logo and the links as a page shows them: a place is "#x" on the landing page and "/#x" elsewhere; the page
  * itself is marked, and on a game's page the directory it belongs to.
  */
-export function siteNav(path: SiteRoute): string {
+function siteNav(path: SiteRoute): string {
   const home = path === "/";
   const links = SITE_NAV.map(([href, label]) => {
     const to = href.startsWith("#") && !home ? `/${href}` : href;
@@ -96,17 +95,24 @@ export function assembleSitePage(shell: string, page: string, path: SiteRoute): 
   const parts: Record<string, string> = { title: esc(meta.title), description: esc(meta.description), style: m[2]!.trim(), nav: siteNav(path), main: m[3]!, tail: m[4]!.trim() };
   return shell.replace(/\{\{(title|description|style|nav|main|tail)\}\}/g, (_, name: string) => parts[name]!);
 }
-/** A page as put together, kept until one of its files changes (an edit shows without a restart). */
-const sitePages = new Map<SiteRoute, { stamp: string; html: string }>();
-export async function sitePage(path: SiteRoute): Promise<string> {
+/**
+ * A page as put together, with its compressed copies (one per way a request fills it in: who is signed in, the
+ * notes). A release build makes each page once; a development one ("dev") again when one of its files changes, so an
+ * edit shows without a restart (D-348).
+ */
+interface SitePageEntry { stamp: string; html: string; zipped: Map<string, Buffer> }
+const sitePages = new Map<SiteRoute, SitePageEntry>();
+const reloadSite = () => appVersion() === "dev";
+async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
+  const kept = sitePages.get(path);
+  if (kept && !reloadSite()) return kept;
   const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${path in SITE_PAGES ? SITE_PAGES[path as SitePath] : "game"}.html`, ...siteDataFiles(path)];
   const stamp = (await Promise.all(files.map((f) => stat(f)))).map((s) => `${s.mtimeMs}/${s.size}`).join(" ");
-  const kept = sitePages.get(path);
-  if (kept?.stamp === stamp) return kept.html;
+  if (kept?.stamp === stamp) return kept;
   const [shell, page] = await Promise.all(files.slice(0, 2).map((f) => readFile(f, "utf8")));
-  const html = await fillSitePage(path, assembleSitePage(shell!, page!, path));
-  sitePages.set(path, { stamp, html });
-  return html;
+  const entry = { stamp, html: await fillSitePage(path, assembleSitePage(shell!, page!, path)), zipped: new Map() };
+  sitePages.set(path, entry);
+  return entry;
 }
 /**
  * The places a page's data fills (D-344): the directory's cards on "/games", and a game's parts on its own page
@@ -119,18 +125,20 @@ async function fillSitePage(path: SiteRoute, html: string): Promise<string> {
   return html.replace(/\{\{(\w+)\}\}/g, (all, name: string) => parts[name] ?? all);
 }
 
-/** A page of the website, compressed for a browser that takes it (the landing page is 100 KB of text, 28 KB compressed). */
-const zipped = new Map<string, Buffer>();
-function sendHtml(req: IncomingMessage, res: ServerResponse, html: string) {
+/**
+ * A page of the website, compressed for a browser that takes it (the landing page is 100 KB of text, 28 KB compressed),
+ * once per page and `variant`: what the request filled in.
+ */
+function sendHtml(req: IncomingMessage, res: ServerResponse, html: string, page: SitePageEntry, variant: string) {
   const headers = { ...HTML_HEADERS, "cache-control": "no-cache", vary: "accept-encoding" };
   if (!/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
     res.writeHead(200, headers);
     return void res.end(html);
   }
-  let body = zipped.get(html);
+  let body = page.zipped.get(variant);
   if (!body) {
-    if (zipped.size >= 16) zipped.clear(); // (a page differs by who is signed in and by its notes: a handful at most)
-    zipped.set(html, (body = gzipSync(html)));
+    if (page.zipped.size >= 16) page.zipped.clear(); // (a page differs by who is signed in and by its notes: a handful at most)
+    page.zipped.set(variant, (body = gzipSync(html)));
   }
   res.writeHead(200, { ...headers, "content-encoding": "gzip" });
   res.end(body);
@@ -138,7 +146,7 @@ function sendHtml(req: IncomingMessage, res: ServerResponse, html: string) {
 const TERMS_PAGE = fileURLToPath(new URL("../public/terms.html", import.meta.url));
 const SITE_DIR = fileURLToPath(new URL("../public/site/", import.meta.url));
 const SITE_TYPES: Record<string, string> = { webp: "image/webp", png: "image/png", svg: "image/svg+xml", jpg: "image/jpeg" };
-export const REPO_URL = "https://github.com/klaushofrichter/games-service";
+const REPO_URL = "https://github.com/klaushofrichter/games-service";
 
 /** The running version (APP_VERSION, stamped at build time; "dev" otherwise), as shown in the top bar and on "/". */
 const appVersion = () => process.env.APP_VERSION || "dev";
@@ -146,15 +154,9 @@ const appVersion = () => process.env.APP_VERSION || "dev";
  * The version as a label: bare, never "v"-prefixed (the cluster's convention: tags carry the v, displayed values don't).
  * A release version links to its GitHub release; "main" links to the main branch's history; anything else is plain.
  */
-export function versionLabel(v = appVersion()): string {
+function versionLabel(v = appVersion()): string {
   const href = /^\d{4}\.\d{2}\.\d{2}\.\d+$/.test(v) ? `${REPO_URL}/releases/tag/v${v}` : v === "main" ? `${REPO_URL}/commits/main` : "";
   return href ? `<a class="version" href="${href}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>` : `<span class="version">${esc(v)}</span>`;
-}
-
-export interface IceServer {
-  urls: string | string[];
-  username?: string;
-  credential?: string;
 }
 
 /** Fail the request with this HTTP status and message (the handler's catch answers it). */
@@ -214,6 +216,8 @@ export interface CloudOptions {
   gameRepoToken?: string;
   /** GitHub's REST API (tests use a fake). */
   githubApiUrl?: string;
+  /** How long a repository's download from GitHub may take (default 60 s); the console gives up after half (D-232). */
+  gameRepoFetchMs?: number;
   /** How often every repository is fetched again (default hourly; 0 = only on add and on Refresh). */
   gameRepoRefreshMs?: number;
   /** DATA_DIR: where the state database, its snapshot and uploaded logs live (D-114). Unset = in memory only. */
@@ -277,7 +281,7 @@ export function startCloud(o: CloudOptions) {
   const codes = new Map<string, AccessCode>(); // by id
   const codeByHash = new Map<string, string>(); // code hash -> id
   const settings = { logRetentionDays: o.logRetentionDays ?? 90 };
-  const gameRepos = new GameRepoStore({ token: o.gameRepoToken, apiUrl: o.githubApiUrl });
+  const gameRepos = new GameRepoStore({ token: o.gameRepoToken, apiUrl: o.githubApiUrl, fetchTimeoutMs: o.gameRepoFetchMs });
   for (const spec of o.gameRepos ?? []) {
     try {
       gameRepos.add(spec, "deploy");
@@ -290,10 +294,20 @@ export function startCloud(o: CloudOptions) {
   const repoSpecs = (ids: string[]) => ids.map((id) => gameRepos.repos.get(id)).filter((r): r is GameRepo => !!r).map(specOf);
 
   // ----- persistence: write-through helpers -----
+  /**
+   * Tables whose lastSeen is newer than the store's: a heartbeat that changes nothing else is not written (D-348).
+   * They are written before each snapshot (hourly) and at shutdown; the console reads lastSeen from memory.
+   */
+  const seenOnly = new Set<TableRecord>();
   const saveTable = (t: TableRecord) => {
+    seenOnly.delete(t);
     if (t.status === "pending") return; // waiting tables say hello again; only decisions are kept
     const { repos, pairingCode, lastHello, ...rest } = t;
     store.put("table", t.tableId, { ...rest, repos: repoSpecs(repos) } satisfies StoredTable);
+  };
+  store.beforeSnapshot = () => {
+    for (const t of seenOnly) if (tables.get(t.tableId) === t) saveTable(t);
+    seenOnly.clear();
   };
   const saveCode = (c: AccessCode) => store.put("code", c.id, c);
   const saveSettings = () => store.put("setting", "service", settings);
@@ -301,6 +315,18 @@ export function startCloud(o: CloudOptions) {
 
   // ----- load what the store has (D-114) -----
   const now0 = Date.now();
+  /**
+   * A map the store keeps under `kind` (invites, download tokens, remote sessions): its records loaded, those past
+   * their expiry dropped; returns how to remove one from both.
+   */
+  const persisted = <S extends { expiresAt: number }, V>(kind: Kind, map: Map<string, V>, from: (s: S, key: string) => V) => {
+    const drop = (key: string) => {
+      map.delete(key);
+      store.delete(kind, key);
+    };
+    for (const { key, value } of store.all<S>(kind)) value.expiresAt < now0 ? store.delete(kind, key) : map.set(key, from(value, key));
+    return drop;
+  };
   for (const { key: spec, value } of store.all<{ id: string; addedAt: number }>("repo")) {
     // A repository later added to the deploy list is that list's now; one that fails to parse is dropped.
     if (repoIdOf(spec)) {
@@ -330,12 +356,9 @@ export function startCloud(o: CloudOptions) {
     else logs.set(key, { meta, data: null });
   }
   if (store.removeOrphanLogs(new Set(logs.keys()))) console.log("[cloud] removed log files that no record mentions");
-  for (const { key, value } of store.all<{ tableId: string; expiresAt: number; used: boolean }>("invite")) value.expiresAt < now0 ? store.delete("invite", key) : invites.set(key, value);
+  const dropInvite = persisted("invite", invites, (v: { tableId: string; expiresAt: number; used: boolean }) => v);
   // Tokens saved before D-115 have only gameId and expiresAt.
-  for (const { key, value } of store.all<Partial<DownloadToken> & { expiresAt: number }>("download")) {
-    if (value.expiresAt < now0) store.delete("download", key);
-    else downloadTokens.set(key, { gameId: value.gameId ?? null, tableId: value.tableId ?? null, from: value.from ?? null, to: value.to ?? null, label: value.label ?? "", createdAt: value.createdAt ?? 0, createdBy: value.createdBy ?? "", expiresAt: value.expiresAt, id: value.id ?? `d_${key.slice(0, 12)}` });
-  }
+  const dropDownload = persisted("download", downloadTokens, (v: Partial<DownloadToken> & { expiresAt: number }, key) => ({ gameId: v.gameId ?? null, tableId: v.tableId ?? null, from: v.from ?? null, to: v.to ?? null, label: v.label ?? "", createdAt: v.createdAt ?? 0, createdBy: v.createdBy ?? "", expiresAt: v.expiresAt, id: v.id ?? `d_${key.slice(0, 12)}` }));
   if (store.persistent) {
     const n = (k: Parameters<typeof store.all>[0]) => store.all(k).length;
     console.log(`[cloud] state ${store.opened.how} in ${store.dataDir}: ${tables.size} tables, ${codes.size} access codes, ${logs.size} logs, ${n("repo")} console repositories`);
@@ -517,7 +540,7 @@ export function startCloud(o: CloudOptions) {
   const tableSockets = new Map<string, WebSocket>();
   // by sha256(session id); `invite`: sha256 of the invite it came through, so the table can tell which invite was used (D-164)
   const remoteSessions = new Map<string, { tableId: string; expiresAt: number; invite?: string; ws: WebSocket | null }>();
-  for (const { key, value } of store.all<{ tableId: string; expiresAt: number; invite?: string }>("session")) value.expiresAt < now0 ? store.delete("session", key) : remoteSessions.set(key, { ...value, ws: null });
+  const dropSession = persisted("session", remoteSessions, (v: { tableId: string; expiresAt: number; invite?: string }) => ({ ...v, ws: null }));
   /** The client's address; behind the ingress, the last X-Forwarded-For entry (the one the ingress added). */
   const proxies = new BlockList();
   if (o.trustProxy) {
@@ -616,9 +639,9 @@ export function startCloud(o: CloudOptions) {
     const now = Date.now();
     const cutoff = now - settings.logRetentionDays * 86400_000;
     for (const [id, l] of logs) if (l.meta.uploadedAt < cutoff) dropLog(id);
-    for (const [k, i] of invites) if (i.expiresAt < now) (invites.delete(k), store.delete("invite", k));
-    for (const [k, d] of downloadTokens) if (d.expiresAt < now) (downloadTokens.delete(k), store.delete("download", k));
-    for (const [k, r] of remoteSessions) if (r.expiresAt < now) (r.ws?.close(4002, "expired"), remoteSessions.delete(k), store.delete("session", k));
+    for (const [k, i] of invites) if (i.expiresAt < now) dropInvite(k);
+    for (const [k, d] of downloadTokens) if (d.expiresAt < now) dropDownload(k);
+    for (const [k, r] of remoteSessions) if (r.expiresAt < now) (r.ws?.close(4002, "expired"), dropSession(k));
     lookups.prune(now);
     codeFailures.prune(now);
     // Codes expired or revoked more than a year ago go, unless a table still uses one (D-113).
@@ -729,8 +752,10 @@ export function startCloud(o: CloudOptions) {
               : `<a id="admin-link" href="/admin">Admin</a>`;
         // The version label is part of the public page (and checked by the deploy's smoke test).
         const preview = o.previewBanner !== true ? "" : `<div class="preview-sash" role="note" aria-label="Preview: Game Table is not live yet"><span>PREVIEW / DRAFT<small>NOT LIVE YET</small></span></div>`;
-        const html = (await sitePage(p as SiteRoute)).replace("{{admin}}", admin).replace("{{note}}", note).replace("{{preview}}", preview).replace("{{version}}", versionLabel());
-        return sendHtml(req, res, html);
+        const page = await sitePage(p as SiteRoute);
+        const version = versionLabel();
+        const html = page.html.replace("{{admin}}", admin).replace("{{note}}", note).replace("{{preview}}", preview).replace("{{version}}", version);
+        return sendHtml(req, res, html, page, [admin, note, preview, version].join("\n"));
       }
       // The pictures: the website's own, a game page's carousel (games/<id>/) and its rules' (rules/<id>/…, D-344).
       if (m === "GET" && (match = p.match(/^\/site\/((?:(?:games|rules)\/[a-z0-9-]+\/(?:[a-z0-9-]+\/){0,2})?[a-z0-9-]+)\.(webp|png|svg|jpg)$/))) {
@@ -750,7 +775,7 @@ export function startCloud(o: CloudOptions) {
           return res.end();
         }
         res.writeHead(200, HTML_HEADERS);
-        return res.end((await readFile(ADMIN_PAGE, "utf8")).replace("{{version}}", versionLabel()).replaceAll("{{repo}}", REPO_URL));
+        return res.end((await readFile(ADMIN_PAGE, "utf8")).replace("{{version}}", versionLabel()).replaceAll("{{repo}}", REPO_URL).replace("{{repoFetchMs}}", String(Math.round((o.gameRepoFetchMs ?? 60_000) / 2))));
       }
 
       // ----- tables -----
@@ -818,6 +843,7 @@ export function startCloud(o: CloudOptions) {
         // not be written back or given a code then.
         const t = requireTable(req);
         t.lastSeen = Date.now();
+        const was = { metrics: JSON.stringify(t.metrics), codeId: t.codeId };
         // Numbers only (the console shows them, D-214): a table can't put text, let alone markup, on the console.
         if (b.metrics && typeof b.metrics === "object" && !Array.isArray(b.metrics)) {
           t.metrics = Object.fromEntries(
@@ -842,7 +868,8 @@ export function startCloud(o: CloudOptions) {
             useCode(c, t);
           }
         }
-        saveTable(t);
+        if (t.codeId !== was.codeId || JSON.stringify(t.metrics) !== was.metrics) saveTable(t);
+        else seenOnly.add(t);
         return json(res, 200, { config: tableConfig(t), ...(codeStatus ? { code: { status: codeStatus } } : {}) });
       }
       if (m === "GET" && (match = p.match(/^\/api\/tables\/bundles\/([0-9a-f]{64})$/))) {
@@ -1027,8 +1054,8 @@ export function startCloud(o: CloudOptions) {
           const t = tableById(match[1]);
           if (t.status === "approved") return json(res, 409, { error: "disconnect the table first" });
           for (const x of codes.values()) if (x.tableId === t.tableId) unbindCode(x);
-          for (const [k, i] of invites) if (i.tableId === t.tableId) (invites.delete(k), store.delete("invite", k));
-          for (const [k, r] of remoteSessions) if (r.tableId === t.tableId) (r.ws?.close(4002, "table deleted"), remoteSessions.delete(k), store.delete("session", k));
+          for (const [k, i] of invites) if (i.tableId === t.tableId) dropInvite(k);
+          for (const [k, r] of remoteSessions) if (r.tableId === t.tableId) (r.ws?.close(4002, "table deleted"), dropSession(k));
           let logsDeleted = 0;
           if (url.searchParams.get("logs") === "1") for (const l of [...logs.values()]) if (l.meta.tableId === t.tableId) (dropLog(l.meta.id), logsDeleted++);
           tables.delete(t.tableId);
@@ -1119,8 +1146,7 @@ export function startCloud(o: CloudOptions) {
         if (m === "DELETE" && (match = p.match(/^\/admin\/api\/download-tokens\/(d_[0-9a-f]{12})$/))) {
           const k = [...downloadTokens].find(([, d]) => d.id === match![1])?.[0];
           if (!k) return json(res, 404, { error: "no such download token" });
-          downloadTokens.delete(k);
-          store.delete("download", k);
+          dropDownload(k);
           return json(res, 200, { ok: true });
         }
 

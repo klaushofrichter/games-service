@@ -9,7 +9,7 @@ Tables of its own (ports 8157, 8158).
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import api, errors, open_board, start_table, wait, watch
+from common import api, errors, open_board, start_table, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -20,7 +20,7 @@ try:
     with sync_playwright() as p:
         br = p.chromium.launch()
         page = br.new_page(viewport={"width": 1280, "height": 800})
-        watch(page, "board", ignore=("WebSocket", "ERR_CONNECTION_REFUSED", "Failed to load resource", "Failed to fetch"))
+        watch(page, "board")
         open_board(page, "http://127.0.0.1:8157/board/")
         page.click("#tools-button")
         page.wait_for_selector(".overlay.advanced")
@@ -39,13 +39,14 @@ try:
         assert table.poll() is None and api("GET", "/state", base="http://127.0.0.1:8158", key=KEY)["phase"] == "idle", "Cancel quit the table"
         page.click("#tools-button")
         page.click(".overlay.advanced [data-adv=quit]")
-        page.click(".dialog-backdrop button[data-x=yes]")
-        page.wait_for_selector("#quit-note >> text=Game Table has quit")
-        wait(lambda: table.poll() is not None, 10, "the table's program to end")
-        assert table.returncode == 0, f"the table ended with {table.returncode}"
-        assert plain.poll() is None, "the other table ended too"
-        page.screenshot(path=os.path.join(OUT, "quit-done.png"))
-        br.close()
+        with table_down():
+            page.click(".dialog-backdrop button[data-x=yes]")
+            page.wait_for_selector("#quit-note >> text=Game Table has quit")
+            wait(lambda: table.poll() is not None, 10, "the table's program to end")
+            assert table.returncode == 0, f"the table ended with {table.returncode}"
+            assert plain.poll() is None, "the other table ended too"
+            page.screenshot(path=os.path.join(OUT, "quit-done.png"))
+            br.close()
 finally:
     for proc in (plain, table):
         proc.terminate()

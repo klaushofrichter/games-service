@@ -14,7 +14,7 @@ import json, os, shutil, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "e2e"))
 from PIL import Image
 from playwright.sync_api import sync_playwright
-from common import call, start_cloud, start_table, wait
+from common import call, join_phone, public_games, reset as reset_table, start_cloud, start_table, wait
 
 if len(sys.argv) > 2 and sys.argv[2] == "pages":
     # The games' own pages (D-344): their carousels, in scripts/site_game_pages.py.
@@ -29,10 +29,11 @@ ONLY = sys.argv[2:] or None
 SITE = os.path.join(REPO, "apps", "cloud", "public", "site")
 OUT = tempfile.mkdtemp(prefix="site-shots-")
 GAMES = tempfile.mkdtemp(prefix="site-games-")
-for g in ["coin-flip", "freecell", "holdem", "pachisi", "roulette"]:
-    os.symlink(os.path.join(REPO, "games", g), os.path.join(GAMES, g))
-for g in ["chess", "liars-dice", "backgammon", "mexican-train", "last-card", "skat"]:
-    os.symlink(os.path.join(EXTRA, "games", g), os.path.join(GAMES, g))
+# The public games of this repository and extra-games (synth-game's and ge150pro-game's only for their pages).
+for g in public_games():
+    root = {"built-in": REPO, "extra": EXTRA}.get(g["from"])
+    if root:
+        os.symlink(os.path.join(root, "games", g["id"]), os.path.join(GAMES, g["id"]))
 PORT = 8177
 BASE = f"http://127.0.0.1:{PORT}"
 proc = start_table(PORT, TABLE_KEY="k", PUBLIC_URL="http://192.168.1.20:8080", AI_DELAY_MS="350",
@@ -44,17 +45,12 @@ def a(method, path, body=None):
 
 
 def reset():
-    st = a("GET", "/state")
-    if st["phase"] in ("active", "paused"):
-        a("POST", "/game/end", {})
-        time.sleep(1)
-    if a("GET", "/state")["phase"] != "idle":
-        a("POST", "/game/close", {})
-    for p in a("GET", "/state")["players"]:
-        try:
-            a("DELETE", f"/players/{p['id']}")
-        except Exception:
-            pass
+    reset_table(BASE, "k")
+
+
+def phone(name="Klaus"):
+    """A phone that joins the table by name."""
+    return join_phone(b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2), name, BASE, "k")
 
 
 # game, settings, seats, humans (phone names), ais, seconds to wait after start
@@ -95,11 +91,7 @@ try:
         # DEV tag is hidden above).
         if not ONLY:
             a("POST", "/layout", {"seats": 8})
-            ph = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
-            ph.goto(a("GET", "/join")["url"].replace("192.168.1.20:8080", f"127.0.0.1:{PORT}"))
-            ph.fill("input[name=name]", "Klaus")
-            ph.click("button[type=submit]")
-            ph.wait_for_selector(".who h1")
+            ph = phone("Klaus")
             for _ in range(3):
                 a("POST", "/ai", {})
             a("POST", "/game/select", {"gameId": "holdem", "settings": {}})
@@ -118,11 +110,7 @@ try:
                 print("layout", game, e)
             phones = []
             for name in humans:
-                ph = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
-                ph.goto(a("GET", "/join")["url"].replace("192.168.1.20:8080", f"127.0.0.1:{PORT}"))
-                ph.fill("input[name=name]", name)
-                ph.click("button[type=submit]")
-                ph.wait_for_selector(".who h1")
+                ph = phone(name)
                 phones.append(ph)
             for _ in range(ais):
                 a("POST", "/ai", {})
@@ -261,11 +249,7 @@ try:
                 continue
             reset()
             a("POST", "/layout", {"seats": seats})
-            ph = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
-            ph.goto(a("GET", "/join")["url"].replace("192.168.1.20:8080", f"127.0.0.1:{PORT}"))
-            ph.fill("input[name=name]", "Klaus")
-            ph.click("button[type=submit]")
-            ph.wait_for_selector(".who h1")
+            ph = phone("Klaus")
             for _ in range(ais):
                 a("POST", "/ai", {})
             a("POST", "/game/select", {"gameId": game, "settings": {}})
@@ -323,11 +307,7 @@ try:
         # dragged to its place), then one more hint is on show.
         if not ONLY or "freecell" in ONLY:
             reset()
-            ph = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
-            ph.goto(a("GET", "/join")["url"].replace("192.168.1.20:8080", f"127.0.0.1:{PORT}"))
-            ph.fill("input[name=name]", "Klaus")
-            ph.click("button[type=submit]")
-            ph.wait_for_selector(".who h1")
+            ph = phone("Klaus")
             a("POST", "/game/select", {"gameId": "freecell", "settings": {}})
             ph.click("#ready")
             time.sleep(1)

@@ -8,7 +8,7 @@ Exchange (no Remove) for Ben, and an AI player takes his seat; the game goes on 
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import REPO, api, errors, join_deck, start_table, wait, watch
+from common import api, errors, join_deck, REPO, start_table, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -31,7 +31,7 @@ try:
         board.goto(BASE + "/board/")
         ann_ctx = br.new_context(viewport={"width": 390, "height": 844})
         ann = ann_ctx.new_page()
-        watch(ann, "Ann", ignore=("ERR_CONNECTION", "WebSocket"))
+        watch(ann, "Ann")
         ben = br.new_context(viewport={"width": 390, "height": 844}).new_page()
         watch(ben, "Ben")
         url = a("GET", "/join")["url"]
@@ -46,8 +46,10 @@ try:
         a("POST", "/game/start", {})
         board.wait_for_selector(".partners [data-score]")
 
-        # Ann's phone goes away: the game waits for her, past the waiting time (1.5 s here).
-        ann.close()
+        # Ann's phone goes away: the game waits for her, past the waiting time (1.5 s here). Her page's requests and
+        # socket are cut off as it closes.
+        with table_down():
+            ann.close()
         board.wait_for_selector(f'.player-wait:has-text("{REASON}")')
         assert "Ann" in board.inner_text(".player-wait") and board.locator(".player-wait [data-pause=end]").count() == 1
         assert board.locator(".partners [data-score]").is_visible(), "the game stays visible behind the card"

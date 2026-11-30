@@ -1,7 +1,7 @@
-"""Helpers shared by the browser end-to-end checks (play.py, layout.py, admin.py, remote.py).
-The scripts run as `python3 scripts/e2e/<name>.py`, so this module is importable as `common`.
+"""Helpers shared by the browser end-to-end checks (play.py, layout.py, admin.py, remote.py, …) and the website's
+screenshot scripts. The scripts run as `python3 scripts/e2e/<name>.py`, so this module is importable as `common`.
 """
-import json, os, subprocess, tempfile, time, urllib.request
+import contextlib, json, os, subprocess, tempfile, time, urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # the dev Table Host that run-all.sh starts for play.py and layout.py
@@ -9,6 +9,10 @@ BASE = os.environ.get("BASE", "http://127.0.0.1:8090")
 KEY = os.environ.get("TABLE_KEY", "devkey")
 # browser console errors and uncaught exceptions, collected by watch()
 errors = []
+# What a browser reports while the table it talks to is gone (table_down): requests refused, reset or cut off, and
+# sockets closed.
+GONE = ("net::ERR_", "WebSocket", "Failed to load resource", "Failed to fetch")
+_down = {"depth": 0, "until": 0.0}
 
 
 def call(base, method, path, body=None, headers=None):
@@ -24,13 +28,63 @@ def api(method, path, body=None, base=BASE, key=KEY):
     return call(base, method, "/api/v1" + path, body, {"x-table-key": key})
 
 
+def table_api(base, key="k"):
+    """The board control API of the Table Host at base, as a function: a(method, path, body=None)."""
+    return lambda method, path, body=None: api(method, path, body, base=base, key=key)
+
+
+def players(a):
+    """The players at the table of `a` (a table_api), by name."""
+    return {p["name"]: p for p in a("GET", "/state")["players"]}
+
+
+def pair_table(cloud, admin, a, settle=1.0):
+    """Approve the table of `a` in the cloud service by its pairing code, as the console does, and wait until it is
+    online; then `settle` seconds more, for its signaling socket, which opens right after."""
+    code = wait(lambda: a("GET", "/state")["cloud"].get("pairingCode"), 20, "the pairing code")
+    call(cloud, "POST", f"/admin/api/tables/pair/{code}", {}, {"authorization": f"Bearer {admin}"})
+    wait(lambda: a("GET", "/state")["cloud"]["status"] == "online", 20, "the table to be online")
+    time.sleep(settle)
+    return code
+
+
+def start_game(decks, a, secs=10):
+    """Everyone ready (each deck, a phone page or the frame of a remote one, taps Ready) and the game started."""
+    for d in decks:
+        d.locator("#ready").click()
+    wait(lambda: all(p["ready"] for p in a("GET", "/state")["players"] if p["seat"] is not None), secs, "everyone ready")
+    a("POST", "/game/start", {})
+
+
+@contextlib.contextmanager
+def table_down(grace=3):
+    """The table stops or restarts on purpose (or a page's connection to it goes): inside, and `grace` seconds after
+    (a browser's reports can arrive late), errors of the requests and sockets that cuts off (GONE) are expected.
+    Every other error still counts, and those errors outside the window too."""
+    _down["depth"] += 1
+    try:
+        yield
+    finally:
+        _down["depth"] -= 1
+        _down["until"] = time.time() + grace
+
+
+def _expected(text):
+    return (_down["depth"] > 0 or time.time() < _down["until"]) and any(g in text for g in GONE)
+
+
 def watch(page, label, ignore=()):
-    """Record the page's console errors and uncaught exceptions in `errors`, except messages containing an `ignore` text."""
+    """Record the page's console errors and uncaught exceptions in `errors`, except messages containing an `ignore` text
+    and what a table that is down causes (table_down)."""
     def console(m):
-        if m.type == "error" and not any(i in m.text for i in ignore):
+        if m.type == "error" and not any(i in m.text for i in ignore) and not _expected(m.text):
             errors.append(f"{label}: {m.text}")
+
+    def pageerror(e):
+        if not _expected(str(e)):
+            errors.append(f"{label}: {e}")
     page.on("console", console)
-    page.on("pageerror", lambda e: errors.append(f"{label}: {e}"))
+    page.on("pageerror", pageerror)
 
 
 def open_board(page, url):
@@ -107,6 +161,29 @@ def join_deck(page, url, name, on_form=None):
     return page
 
 
+def join_url(base=BASE, key=KEY):
+    """The table's join link, on `base`: a table may announce another address (its PUBLIC_URL, a LAN address)."""
+    url = api("GET", "/join", base=base, key=key)["url"]
+    return base + url[url.index("/", url.index("//") + 2):]
+
+
+def join_phone(page, name, base=BASE, key=KEY):
+    """A phone page joins the table at `base` by name, through its join link (join_url), and waits for the lobby."""
+    return join_deck(page, join_url(base, key), name)
+
+
+def open_invite(ctx, url, name, label=None):
+    """A remote player opens an invite link in a new page of `ctx`, joins by name and waits for the table's board and
+    deck to open; the page's errors are watched (as `label`, else the name)."""
+    page = ctx.new_page()
+    watch(page, label or name)
+    page.goto(url)
+    page.fill("#join input[name=name]", name)
+    page.click("#join button[type=submit]")
+    page.wait_for_selector("#play:not([hidden])", timeout=30000)
+    return page
+
+
 def reset(base=BASE, key=KEY):
     """Back to an empty idle lobby facing south: end and close any game, remove every player."""
     st = api("GET", "/state", base=base, key=key)
@@ -118,7 +195,13 @@ def reset(base=BASE, key=KEY):
     for p in api("GET", "/state", base=base, key=key)["players"]:
         api("DELETE", f"/players/{p['id']}", base=base, key=key)
     if api("GET", "/state", base=base, key=key)["frontEdge"] != "south":
-        api("POST", "/rotate", {"degrees": 180}, base=base, key=key)
+        api("POST", "/face", {"edge": "south"}, base=base, key=key)
+
+
+def public_games():
+    """The website's public games ({id, from, repo}, in the landing page's order): GAME_PAGES in
+    apps/cloud/src/site-games.ts, through scripts/site-games.ts --list."""
+    return json.loads(subprocess.check_output(["node", "scripts/site-games.ts", "--list"], cwd=REPO))
 
 
 def pick_game(page, game_id):

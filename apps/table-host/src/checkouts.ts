@@ -11,7 +11,7 @@ import type { InstalledGame } from "./games.ts";
 
 const run = promisify(execFile);
 
-export interface Checkout {
+interface Checkout {
   /** The checkout's folder name, e.g. "games-service". */
   name: string;
   /** Where it is, with the home folder as "~", e.g. "~/Development/traders-game" (D-272). */

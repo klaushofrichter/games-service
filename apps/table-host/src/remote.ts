@@ -11,6 +11,7 @@ import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { RTCPeerConnection, type RTCDataChannel } from "werift";
+import type { IceServer } from "../../../packages/protocol/src/index.ts";
 import type { RemoteContext } from "./server.ts";
 
 const CHUNK = 16 * 1024; // base64 characters per frame, well under SCTP message limits
@@ -24,12 +25,6 @@ const OPEN_TIMEOUT_MS = 30_000;
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<unknown>;
 type Attach = (ws: any, req: IncomingMessage) => void;
-
-export interface IceServer {
-  urls: string | string[];
-  username?: string;
-  credential?: string;
-}
 
 /** Just enough of IncomingMessage for the server's handler. */
 function fakeRequest(method: string, path: string, body: string | undefined, remote: RemoteContext): IncomingMessage {

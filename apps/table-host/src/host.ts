@@ -21,7 +21,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
  * enough to lock the phone, switch apps or walk out of the WiFi for a moment. A running game holds seats with no time
  * limit (D-144, D-159). Change it here; `GRACE_MS` overrides it for tests.
  */
-export const DECK_GRACE_MS = 5 * 60_000;
+const DECK_GRACE_MS = 5 * 60_000;
 
 export interface HostOptions extends Partial<TableConfig> {
   port?: number;

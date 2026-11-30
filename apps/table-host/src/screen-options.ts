@@ -37,7 +37,7 @@ export const SCREEN_OPTIONS = [
   { name: "sound", env: "TABLE_SOUND", flag: false, read: (v: string) => whole("sound", v, 100, "a level in percent (0 to 100; 0 is off)") },
   { name: "kiosk", env: "TABLE_KIOSK", flag: true, read: (v: string) => (v === "1" ? true : undefined) },
 ] as const;
-export type ScreenOptionName = (typeof SCREEN_OPTIONS)[number]["name"];
+type ScreenOptionName = (typeof SCREEN_OPTIONS)[number]["name"];
 /** The options as given: text, as on the command line or in the environment (a flag that is set: "1"). */
 export type ScreenOptionsGiven = Partial<Record<ScreenOptionName, string>>;
 
@@ -52,13 +52,19 @@ export function screenOptions(given: ScreenOptionsGiven): ScreenOptions | undefi
   return Object.keys(o).length ? (o as ScreenOptions) : undefined;
 }
 
+/** `--name value` or `--name=value` on a command line (`flag`: `--name` alone, read as "1"); undefined when absent. */
+export function argValue(argv: string[], name: string, flag = false): string | undefined {
+  const i = argv.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (i < 0) return undefined;
+  if (flag) return "1";
+  return argv[i]!.includes("=") ? argv[i]!.slice(argv[i]!.indexOf("=") + 1) : argv[i + 1];
+}
+
 /** The options of a command line and an environment (the table host's own start); the command line wins. */
 export function screenOptionsGiven(argv: string[], env: Record<string, string | undefined>): ScreenOptionsGiven {
   const given: ScreenOptionsGiven = {};
   for (const opt of SCREEN_OPTIONS) {
-    const i = argv.findIndex((a) => a === `--${opt.name}` || a.startsWith(`--${opt.name}=`));
-    const told = i < 0 ? undefined : opt.flag ? "1" : argv[i]!.includes("=") ? argv[i]!.slice(argv[i]!.indexOf("=") + 1) : argv[i + 1];
-    const text = told ?? env[opt.env];
+    const text = argValue(argv, opt.name, opt.flag) ?? env[opt.env];
     if (text) given[opt.name] = text;
   }
   return given;

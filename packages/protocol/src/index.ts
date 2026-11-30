@@ -5,7 +5,7 @@ export const PROTOCOL_VERSION = 1;
 
 // ---------- Envelope ----------
 
-export type Channel = "system" | "lobby" | "game" | "store";
+type Channel = "system" | "lobby" | "game" | "store";
 
 export interface Envelope<P = unknown> {
   v: number;
@@ -18,6 +18,30 @@ export interface Envelope<P = unknown> {
 
 export function envelope<P>(ch: Channel, type: string, payload?: P, extra: Partial<Envelope> = {}): Envelope<P> {
   return { ...extra, v: PROTOCOL_VERSION, ch, type, payload } as Envelope<P>;
+}
+
+// ---------- Codes ----------
+
+/**
+ * The easy-to-read alphabet of join, invite, pairing and access codes (D-026): no 0/O, no 1/I, so a code can be read
+ * out loud and typed. The board keeps a copy for its code keypad (board.js, checked by tests/access-codes.test.ts).
+ */
+export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** An access code's length (D-113): ABCD-EFGH. */
+export const ACCESS_CODE_LENGTH = 8;
+
+/** "abcd-efgh" or "ABCD EFGH" as ABCDEFGH: upper case, without spaces and dashes; null if it can't be an access code. */
+export function normalizeAccessCode(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.toUpperCase().replace(/[\s-]/g, "");
+  return s.length === ACCESS_CODE_LENGTH && [...s].every((c) => CODE_ALPHABET.includes(c)) ? s : null;
+}
+
+/** A STUN or TURN server for a remote player's WebRTC connection, as the service hands them to tables and browsers. */
+export interface IceServer {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
 }
 
 // ---------- Board geometry ----------
@@ -180,6 +204,11 @@ export function allowedPlayerCounts(m: Manifest): number[] {
   return out;
 }
 
+/** The most players the game takes. */
+export function maxPlayers(m: Manifest): number {
+  return Array.isArray(m.players) ? Math.max(...m.players) : m.players.max;
+}
+
 // ---------- Lobby ----------
 
 export type Phase = "idle" | "ready" | "active" | "paused" | "terminating" | "finished";
@@ -277,6 +306,12 @@ export interface LobbyState {
   } | null;
   /** Seat layouts that may be chosen now: the selected game's, or, with none selected, any visible game's. */
   layouts: SeatLayout[];
+  /**
+   * Changes whenever the games list (`GET /api/v1/games`, GameAvailability) may have changed (D-347): games installed or
+   * updated, a game running or not, the seated players, the seat layout, the developer setting, the table offline. A
+   * board fetches the list again only when it changes. Opaque; compare it, don't read it.
+   */
+  gamesKey: string;
   summary: GameSummary | null;
   joinUrl: string;
   cloud: CloudStatus;

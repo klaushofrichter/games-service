@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { startCloud } from "../apps/cloud/src/server.ts";
 import { Store } from "../apps/cloud/src/store.ts";
 import { testHost, until } from "./helpers.ts";
@@ -221,6 +222,53 @@ describe("persistent store", () => {
     const s = (await admin("GET", "/admin/api/metrics")).body.storage;
     expect(s.total).toBe(105 * 1024 * 1024);
     expect(s.logs).toBe(3_000_000);
+  });
+
+  it("writes a heartbeat only when it changes more than lastSeen, which reaches the store at shutdown (D-348)", async () => {
+    await start();
+    const code = (await admin("POST", "/admin/api/codes", { validity: "week" })).body;
+    const tableId = "t_heartbeat_check_123";
+    const { tableToken } = await (await get(`${base()}/api/tables/hello`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tableId, accessCode: code.code }) })).json();
+    const beat = (metrics: Record<string, number>) => get(`${base()}/api/tables/heartbeat`, { method: "POST", headers: { authorization: `Bearer ${tableToken}` }, body: JSON.stringify({ metrics }) });
+    const db = new DatabaseSync(join(dir, "state.db"), { readOnly: true });
+    const stored = () => JSON.parse((db.prepare("SELECT value FROM records WHERE kind = 'table' AND key = ?").get(tableId) as { value: string }).value);
+    const shown = async () => ((await admin("GET", "/admin/api/tables")).body as any[]).find((x) => x.tableId === tableId);
+    await beat({ gamesPlayed: 1 });
+    const first = stored();
+    expect(first.metrics).toEqual({ gamesPlayed: 1 });
+    await new Promise((r) => setTimeout(r, 20));
+    await beat({ gamesPlayed: 1 }); // nothing new but the time: not written
+    expect(stored()).toEqual(first);
+    const seen = (await shown()).lastSeen;
+    expect(seen).toBeGreaterThan(first.lastSeen); // the console has it from memory
+    await beat({ gamesPlayed: 2 }); // new metrics: written, with the time
+    expect(stored().metrics).toEqual({ gamesPlayed: 2 });
+    expect(stored().lastSeen).toBeGreaterThanOrEqual(seen);
+    await new Promise((r) => setTimeout(r, 20));
+    await beat({ gamesPlayed: 2 });
+    const last = (await shown()).lastSeen;
+    expect(stored().lastSeen).toBeLessThan(last);
+    db.close();
+    await stop(); // the snapshot at shutdown writes it
+    await start();
+    expect((await shown()).lastSeen).toBe(last);
+  });
+
+  it("counts the logs' bytes as they come and go, without listing the logs directory (D-348)", async () => {
+    const s = new Store({ dataDir: dir, snapshotMs: 0, log: () => {} });
+    await s.writeLog("a", Buffer.alloc(1000));
+    await s.writeLog("b", Buffer.alloc(500));
+    await s.writeLog("a", Buffer.alloc(200)); // replaced
+    expect(s.usage()!.logs).toBe(700);
+    s.deleteLog("b");
+    expect(s.usage()!.logs).toBe(200);
+    writeFileSync(join(dir, "logs", "orphan.zip"), "xyz");
+    s.close();
+    const again = new Store({ dataDir: dir, snapshotMs: 0, log: () => {} });
+    expect(again.usage()!.logs).toBe(203); // what is on disk at start
+    again.removeOrphanLogs(new Set(["a"]));
+    expect(again.usage()!.logs).toBe(200);
+    again.close();
   });
 
   it("keeps only the newest three databases set aside by recoveries", async () => {

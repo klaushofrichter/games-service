@@ -210,6 +210,9 @@ function connect(hello) {
           }
         } else if (!resolve) toast(msg);
       }
+      // An answer that only settles a request changes nothing shown here: its caller acts on it, and the welcome is
+      // followed at once by the lobby state, which renders. Errors, removals and replacements render below.
+      if (resolve && (m.type === "ack" || m.type === "reject" || m.type === "welcome")) return;
     } else if (m.ch === "lobby" && m.type === "state") {
       state = m.payload;
       if (!removed && self()) myName = self().name;

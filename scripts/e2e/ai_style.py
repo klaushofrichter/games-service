@@ -11,7 +11,7 @@ Ann's plate shows none.
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import REPO, api, errors, join_deck, start_table, wait, watch
+from common import api, errors, join_deck, players, REPO, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -19,12 +19,7 @@ BASE = "http://127.0.0.1:8139"
 KEY = "aisk"
 
 
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
-
-def players():
-    return {p["name"]: p for p in a("GET", "/state")["players"]}
+a = table_api(BASE, KEY)
 
 
 ROWS_CLEAR = """() => {
@@ -66,7 +61,7 @@ try:
         a("POST", "/game/select", {"gameId": "roulette"})
         for _ in range(2):
             a("POST", "/ai", {})
-        ais = [pl for pl in players().values() if pl["kind"] == "ai"]
+        ais = [pl for pl in players(a).values() if pl["kind"] == "ai"]
 
         # Before the game: each AI player's style beside its name, not Ann's.
         board.click("#settings-button")
@@ -91,9 +86,7 @@ try:
             assert pl["title"].startswith("Play style: "), pl
             assert pl["oneLine"] and pl["inside"], pl
 
-        ann.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in players().values()), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([ann], a)
         wait(lambda: a("GET", "/state")["phase"] == "active", 10, "the game running")
 
         # During the game: a tap on the style changes it from the AI's next move on.
@@ -105,7 +98,7 @@ try:
         board.select_option(".dialog.form select[name=style]", "aggressive")
         board.screenshot(path=os.path.join(OUT, "ai-style-form.png"))
         board.click(".dialog.form [data-x=yes]")
-        wait(lambda: players()[target["name"]].get("aiOptions", {}).get("style") == "aggressive", 10, "the new style")
+        wait(lambda: players(a)[target["name"]].get("aiOptions", {}).get("style") == "aggressive", 10, "the new style")
         wait(lambda: "aggressive" == board.inner_text(f".overlay.settings [data-ai-options='{target['id']}']"), 10, "the row showing it")
         assert board.evaluate(ROWS_CLEAR) == [], board.evaluate(ROWS_CLEAR)
         board.screenshot(path=os.path.join(OUT, "ai-style-settings.png"))
