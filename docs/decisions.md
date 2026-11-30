@@ -3311,6 +3311,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   still asks to remove them. The window's Remove now also says why when the developer setting protects that player
   (D-118), as the chip did. *Implementation (Claude):* `apps/table-host/public/board/board.js` (`playerChip`, the chip's
   tap, `configureAi`); `scripts/e2e/play.py` (an AI player's chip opens the window and removes it).
+
 - **D-343 · 2026-11-30 · Klaus** — **Skat on the website.** Klaus: "Please add Skat to the list of games that is shown on
   the landing page. In the extra info about that game mention the large playing cards, consistent card fling." Skat
   (extra-games) joins the games on the landing page (3–4 players, extra-games), the marquee, the extra-games repository
