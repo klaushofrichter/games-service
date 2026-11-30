@@ -180,6 +180,11 @@ export function allowedPlayerCounts(m: Manifest): number[] {
   return out;
 }
 
+/** The most players the game takes. */
+export function maxPlayers(m: Manifest): number {
+  return Array.isArray(m.players) ? Math.max(...m.players) : m.players.max;
+}
+
 // ---------- Lobby ----------
 
 export type Phase = "idle" | "ready" | "active" | "paused" | "terminating" | "finished";

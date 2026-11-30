@@ -171,24 +171,26 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     }
   });
 
-  /** The running game to these clients: the public board view to boards, each player's own view to their deck. */
+  /**
+   * The running game to these clients: the public board view to boards, each player's own view to their deck. Views
+   * are made only for the targets (a phone saying hello gets its own, not everyone's).
+   */
   const sendGame = (targets: Iterable<Client>, events: GameEvent[]) => {
     const rt = table.runtime;
     if (!rt) return;
-    const views = new Map(table.views().map((v) => [v.playerId, v]));
     // Timer deadlines plus the host's clock let clients draw countdowns without trusting their own clock.
     const timing = { timers: rt.timerDeadlines(), now: Date.now() };
     // A number the local board answers with "idle" once it has shown the message: AI players wait for it (D-141).
     const list = [...targets];
     const seq = list.some((c) => c.role === "board" && !c.remote) ? table.nextBoardMessage() : 0;
-    const board = JSON.stringify(envelope("game", "board", { view: rt.boardView(), events, over: rt.over, seq, ...timing }));
+    const board = list.some((c) => c.role === "board") ? JSON.stringify(envelope("game", "board", { view: rt.boardView(), events, over: rt.over, seq, ...timing })) : "";
     // An AI player's move reaches the decks once the local board has shown it (D-143), so a phone says "Waiting for
     // Rosa" while the board shows Rosa's move, not the move before. Everything else goes at once, after what is held.
     const hold = seq > 0 && table.changeByAi && table.pacedByBoard && !rt.over;
     for (const c of list) {
       if (c.role === "board") sendText(c.ws, board);
       if (c.role === "deck") {
-        const v = views.get(c.playerId);
+        const v = table.viewFor(c.playerId);
         if (!v) continue;
         // afterBoard: the phone gets this once the board has shown it, so it need not stage the moves again (D-157).
         const text = JSON.stringify(envelope("game", "view", { seat: v.seat, view: v.view, events, over: rt.over, ...(hold ? { afterBoard: true } : {}), ...timing }));
@@ -370,7 +372,6 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     if (m === "POST" && path === "/board/resting" && !remote) return (table.setBoardResting(body.on === true), ok());
     if (m === "POST" && path === "/remote") return (table.setRemoteBoardControl(!!body.boardControl), ok());
     if (m === "POST" && path === "/invites") {
-      if (!opts.createInvite) throw new TableError(409, "remote play needs the Game Table service (CLOUD_URL)");
       const watch = body.watch === true; // an invite to watch (D-168): the board only, no seat
       const noSeat = table.noFreeSeat(); // an invite with no seat to offer only disappoints (D-129)
       if (noSeat && !watch) throw new TableError(409, noSeat, "no-seat");
@@ -424,18 +425,11 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       if (kind !== "ai" && kind !== "local" && kind !== "remote" && kind !== "watcher") throw new TableError(400, "kind must be ai, local, remote or watcher");
       if (remote && kind === "local") throw new TableError(403, "a remote board can exchange for a remote player or an AI");
       table.assertExchange(seat, kind); // before asking the service for an invite that could not be used
+      const url = kind === "remote" ? (await newInvite()).url : undefined;
       // The last player at the table goes (D-223): the board asked, and games without one are allowed from now on. The
-      // developer setting is the table's own board's to change, not a remote one's.
-      // A refused exchange leaves the setting as it was.
-      const before = table.allowNoLocalPlayer;
-      if (body.allowNoLocalPlayer === true && !remote) table.setDeveloper({ allowNoLocalPlayer: true });
-      try {
-        const url = kind === "remote" ? (await newInvite()).url : undefined;
-        return json(res, 200, { ...table.exchange(seat, kind, url, body.watcher), state: table.state() });
-      } catch (e) {
-        if (table.allowNoLocalPlayer !== before) table.setDeveloper({ allowNoLocalPlayer: before });
-        throw e;
-      }
+      // developer setting is the table's own board's to change, not a remote one's; a refused exchange leaves it.
+      const lastLocalOk = body.allowNoLocalPlayer === true && !remote;
+      return json(res, 200, { ...table.exchange(seat, kind, url, body.watcher, { lastLocalOk }), state: table.state() });
     }
     if (m === "DELETE" && path === "/exchange") return (table.cancelExchange(), ok());
     if (m === "DELETE" && (match = path.match(/^\/players\/([\w-]+)$/))) return (table.removePlayer(match[1], "evicted"), ok());
@@ -666,6 +660,14 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     ws.on("pong", () => (client.alive = true));
 
     const reply = (type: string, payload: unknown, seq?: number) => send(ws, envelope("system", type, payload, seq === undefined ? {} : { seq }));
+    /** After the welcome: the lobby state as this client sees it, and the running game. */
+    const welcomeState = () => {
+      send(ws, envelope("lobby", "state", forClient(remote, table.state(), client.session)));
+      if (table.inGame) sendGame([client], []);
+    };
+    /** One deck per player (D-133): this window replaces the player's older ones, which are told so. */
+    const replaceOlderDecks = (playerId: string) =>
+      [...clients].filter((o) => o !== client && o.role === "deck" && o.playerId === playerId).forEach((o) => replaceClient(o));
 
     ws.on("message", (raw) => {
       let msg: Envelope<any>;
@@ -686,8 +688,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
               c.role = "board";
               if (!remote) table.setLocalBoard(true); // AI players pace themselves on it (D-141)
               reply("welcome", { role: "board", remote }, msg.seq);
-              send(ws, envelope("lobby", "state", forClient(remote, table.state(), c.session)));
-              if (table.phase === "active" || table.phase === "paused") sendGame([client], []);
+              welcomeState();
             };
             if (remote) {
               // A board per remote player (D-133): the newest window of a remote session replaces its older one, and
@@ -736,7 +737,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
             c.playerId = info.id;
             // One deck per player (D-133): the player's newest window replaces the older one, which is told so. This
             // window is the player's deck first, so the older one's close never counts the player as gone.
-            [...clients].filter((o) => o !== client && o.role === "deck" && o.playerId === info.id).forEach((o) => replaceClient(o));
+            replaceOlderDecks(info.id);
             reply("welcome", { role: "deck", playerId: info.id }, msg.seq);
           } else {
             assertDeckRoom();
@@ -751,11 +752,10 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
             c.role = "deck";
             c.playerId = playerId;
             // A remote player's newest window replaces their older ones too (D-133): one browser can't hold every slot.
-            [...clients].filter((o) => o !== client && o.role === "deck" && o.playerId === playerId).forEach((o) => replaceClient(o));
+            replaceOlderDecks(playerId);
             reply("welcome", { role: "deck", playerId, sessionToken }, msg.seq);
           }
-          send(ws, envelope("lobby", "state", forClient(remote, table.state(), c.session)));
-          if (table.phase === "active" || table.phase === "paused") sendGame([client], []);
+          welcomeState();
           return;
         }
         if (c.role !== "deck" && c.role !== "board") throw new TableError(401, "say hello first");
