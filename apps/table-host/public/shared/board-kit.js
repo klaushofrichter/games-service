@@ -60,16 +60,27 @@ export function audio() {
 export function playSound(info, name, make) {
   if (info?.sound === false) return;
   const ctx = audio();
-  if (!ctx) return;
+  if (!ctx) return void dropped(name, "no audio");
   // A new audio context starts suspended and resumes a moment later: play once it runs instead of dropping the
   // first sounds after the board loads (Hold'em's first shuffle, D-139). Only if it runs within a second, so a board
   // that may not play sound yet (nobody has touched it) does not let a pile of old sounds out at the first tap.
   if (ctx.state !== "running") {
     const asked = performance.now();
-    ctx.resume().then(() => ctx.state === "running" && performance.now() - asked < 1000 && start(ctx, name, make), () => {});
+    ctx.resume().then(
+      () => (ctx.state === "running" && performance.now() - asked < 1000 ? start(ctx, name, make) : dropped(name, `audio ${ctx.state} after ${Math.round(performance.now() - asked)} ms`)),
+      () => dropped(name, "audio did not resume"),
+    );
     return;
   }
   start(ctx, name, make);
+}
+
+/** A sound that did not play, and why: for the browser tests, which otherwise see only that it is missing (D-354). */
+function dropped(name, why) {
+  try {
+    (window.gameTableSoundsDropped ??= []).push(`${name}: ${why}`);
+    if (window.gameTableSoundsDropped.length > 50) window.gameTableSoundsDropped.shift();
+  } catch {}
 }
 
 function start(ctx, name, make) {
