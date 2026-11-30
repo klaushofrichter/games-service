@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { GAME_PAGES, type Shot } from "../apps/cloud/src/site-games.ts";
+import { GAME_PAGES, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
 import { licenceOf, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -48,12 +48,21 @@ const EXTERNAL = new Set([
 ]);
 
 describe("the games' pages (D-344)", () => {
-  it("lists the thirteen public games of the landing page, and no other", async () => {
+  it("has the landing page's cards in step with GAME_PAGES: the thirteen public games, their names, players and sources", async () => {
     const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
-    const listed = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)"/g)].map((m) => m[1]);
-    expect(GAME_PAGES.map((g) => g.id).sort()).toEqual(listed.sort());
-    expect(PUBLIC_GAMES.map((g) => g.id).sort()).toEqual(listed.sort());
-    expect(listed).toHaveLength(13);
+    const cards = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)", name: "([^"]+)", players: "([^"]+)", src: "([a-z0-9-]+)"/g)];
+    expect(cards.map((m) => m[1])).toEqual(GAME_PAGES.map((g) => g.id));
+    expect(cards).toHaveLength(13);
+    for (const [, id, name, players, src] of cards) {
+      const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
+      const page = GAME_PAGES.find((g) => g.id === id)!;
+      expect(name, id).toBe(d.name);
+      expect(players, id).toBe(playersText(d.players));
+      expect(src, id).toBe(page.from);
+    }
+    // Each source's label as the cards show it.
+    const labels = home.match(/const SRC_LABEL = (\{[^}]+\})/)![1]!;
+    for (const [from, { label }] of Object.entries(SOURCE)) expect(labels, from).toContain(`${/^[a-z][a-z0-9]*$/.test(from) ? from : `"${from}"`}: "${label}"`);
   });
 
   it("keeps the built-in games' rules and score card in step with their folders (run scripts/site-games.ts)", async () => {

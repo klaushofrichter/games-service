@@ -20,7 +20,7 @@ REPO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(HERE, "e2e"))
 from PIL import Image  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import call, pick_game, start_table, wait  # noqa: E402
+from common import call, join_phone, pick_game, public_games, reset as reset_table, start_table, wait  # noqa: E402
 
 ARGS = [x for x in sys.argv[3:] if not x.startswith("--")]
 OPTS = dict(x[2:].split("=", 1) for x in sys.argv[3:] if x.startswith("--") and "=" in x)
@@ -31,12 +31,8 @@ SITE = os.path.join(REPO, "apps", "cloud", "public", "site")
 SHOTS = os.path.join(REPO, "apps", "cloud", "public", "site-games", "shots.json")
 OUT = os.environ.get("SITE_PAGES_OUT") or tempfile.mkdtemp(prefix="site-pages-")
 GAMES = tempfile.mkdtemp(prefix="site-pages-games-")
-SOURCES = {
-    **{g: os.path.join(REPO, "games", g) for g in ["holdem", "roulette", "pachisi", "freecell", "coin-flip"]},
-    **{g: os.path.join(EXTRA, "games", g) for g in ["backgammon", "liars-dice", "chess", "mexican-train", "last-card", "skat"]},
-    "fm1-synth": os.path.join(SYNTH, "games", "fm1-synth"),
-    "ge150-pro": os.path.join(GE150, "games", "ge150-pro"),
-}
+ROOTS = {"built-in": REPO, "extra": EXTRA, "synth": SYNTH, "ge150": GE150}
+SOURCES = {g["id"]: os.path.join(ROOTS[g["from"]], "games", g["id"]) for g in public_games()}
 for g, path in SOURCES.items():
     os.symlink(path, os.path.join(GAMES, g))
 PORT = 8177
@@ -79,11 +75,7 @@ class Game:
 
     def phone(self, name):
         ctx = self.browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True)
-        ph = ctx.new_page()
-        ph.goto(a("GET", "/join")["url"].replace("192.168.1.20:8080", f"127.0.0.1:{PORT}"))
-        ph.fill("input[name=name]", name)
-        ph.click("button[type=submit]")
-        ph.wait_for_selector(".who h1")
+        ph = join_phone(ctx.new_page(), name, BASE, "k")
         self.phones.append(ph)
         return ph
 
@@ -169,19 +161,7 @@ class Game:
 
 
 def reset():
-    st = a("GET", "/state")
-    if st["phase"] in ("active", "paused"):
-        a("POST", "/game/end", {})
-        time.sleep(1)
-    if a("GET", "/state")["phase"] != "idle":
-        a("POST", "/game/close", {})
-    for p in a("GET", "/state")["players"]:
-        try:
-            a("DELETE", f"/players/{p['id']}")
-        except Exception:
-            pass
-    if a("GET", "/state")["frontEdge"] != "south":
-        a("POST", "/face", {"edge": "south"})
+    reset_table(BASE, "k")
 
 
 def phase():
