@@ -1653,7 +1653,9 @@ function cornerClass(name) {
 // ---------- center panel ----------
 function render() {
   if (!state) return;
-  overlayRoot.querySelector(".overlay.statistics")?.recolor?.(); // a colour changed while Awards and Results is open (D-239)
+  const statsWindow = overlayRoot.querySelector(".overlay.statistics");
+  statsWindow?.recolor?.(); // a colour changed while Awards and Results is open (D-239)
+  if (!REMOTE) statsWindow?.follow?.(overlayEdge()); // and the board turned while it is open (D-349)
   // The pads turn with the board, also while open (D-245).
   for (const p of overlayRoot.querySelectorAll(".overlay.key-pad > .panel")) faceFront(p);
   // Dialogs too (D-252): a pad opened from one turns with the board, and the window behind it must turn with it.

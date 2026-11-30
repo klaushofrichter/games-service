@@ -451,6 +451,15 @@ def endings(browser, board):
     heads = board.locator(".overlay.statistics h4").all_inner_texts()
     want = (["results"] if summary.get("table") else []) + ["statistics"]
     assert [h.strip().lower() for h in heads if h.strip().lower() in ("results", "statistics", "moves and time")] == want, f"the section titles read {heads}"
+    # The board turns while the window is open: the window turns with it (D-349); its own buttons turn it apart.
+    stats_face = lambda: board.get_attribute(".overlay.statistics", "data-face")
+    assert stats_face() == "south", stats_face()
+    api("POST", "/face", {"edge": "east"})
+    wait(lambda: stats_face() == "east", 5, "Awards and Results to turn east with the board")
+    board.click(".overlay.statistics [data-face=north]")
+    assert stats_face() == "north"
+    api("POST", "/face", {"edge": "south"})
+    wait(lambda: stats_face() == "south", 5, "Awards and Results to turn back south with the board")
     # Between two or more award holders "," and "and" are white (D-242).
     if board.locator(".overlay.statistics .award-holders").count():
         ink = board.evaluate("() => getComputedStyle(document.querySelector('.overlay.statistics .award-holders')).color")

@@ -3411,3 +3411,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   page to a page of the website (top bar, text, game cards and pages, foot), as a click would: each answers, is a page
   of the website, and has the place a link names; the links were only fetched before, which a service worker answers
   differently.
+
+- **D-349 · 2026-11-30 · Klaus** — **Awards and Results turns with the board.** Klaus: "the awards had south
+  orientation. The underlying board was looking east". The window faced the edge the board faced when it opened, and
+  stayed so when the board was turned while it was open (the screensaver had come and gone in between). It now turns
+  with the board on the table's own board, like the dialogs and the number pads (D-245, D-252); its own S/N/W/E
+  buttons still turn it on its own until the board turns again. A remote board is unchanged (it faces its player).
+  *Implementation (Claude):* `apps/table-host/public/board/stats.js` (`follow`), `board.js` (`render`). Check:
+  `scripts/e2e/play.py endings` (the board turned east and back while the window is open; its own button in between).
