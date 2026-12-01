@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { devLinkHref, GAME_PAGES, youtubeUrl, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
+import { devLinkHref, GAME_PAGES, youtubeUrl, youtubeThumb, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
 import { licenceOf, missingDevLinks, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -229,12 +229,15 @@ describe("the games' pages (D-344)", () => {
       expect(a).toContain(`href="${youtubeUrl(page.video.youtubeId)}"`);
       expect(a).toContain('target="_blank"');
       expect(a).toContain('rel="noopener noreferrer"');
-      // Nothing from YouTube or anywhere else when the page opens: no frame, no picture.
-      expect(a).not.toMatch(/<iframe|<img|url\(/);
-      expect(html).not.toMatch(/<iframe|ytimg|youtube\.com\/embed|youtube-nocookie/);
-      expect(a).toContain(`aria-label="Watch Skat on the Game Table, a 1:51 video, on YouTube"`);
+      // The thumbnail from YouTube's image server (D-358), lazily, without a referrer, gone if it fails; no player frame.
+      expect(a).toContain(`src="${youtubeThumb(page.video.youtubeId)}"`);
+      expect(a).toMatch(/<img [^>]*loading="lazy"[^>]*referrerpolicy="no-referrer"[^>]*onerror="this.remove\(\)"/);
+      expect(html).not.toMatch(/<iframe|youtube\.com\/embed|youtube-nocookie/);
+      // No length: the video may be edited without a change here (D-358).
+      expect(a).not.toMatch(/\d:\d\d/);
+      expect(a).toContain(`aria-label="Watch Skat on the Game Table on YouTube"`);
       expect(a).toContain(">Skat on the Game Table</span>");
-      expect(a).toContain("A 1:51 video by Klaus Hofrichter, no narration · ");
+      expect(a).toContain("A video by Klaus Hofrichter, no narration · ");
       expect(a).toContain("Watch on YouTube");
     }
   });
