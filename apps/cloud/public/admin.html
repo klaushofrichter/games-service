@@ -461,6 +461,8 @@ document.addEventListener("click", async (e) => {
 // edited, the validity can't (a new key for longer). Only private repositories can be chosen: public ones need no key.
 const MONTHS = { 1: "1 month", 3: "3 months", 6: "6 months", 12: "1 year" };
 const privateRepos = () => repos.filter((r) => r.bundle?.private === true);
+/** A key names repositories by owner/name, whatever their branch (stable across restarts, unlike the short ids). */
+const privateNames = () => [...new Set(privateRepos().map((r) => r.repo))].sort();
 function keyScopeControls(name, scope) {
   const kind = scope?.kind ?? "all";
   const picked = scope?.repos ?? [];
@@ -468,7 +470,7 @@ function keyScopeControls(name, scope) {
   return `<span class="faint">covers:</span>
     <label title="Every private repository on the list, also ones added later"><input type="radio" name="${name}" value="all" ${kind === "all" ? "checked" : ""}>all private repositories</label>
     ${priv.length ? `<label><input type="radio" name="${name}" value="repos" ${kind === "repos" ? "checked" : ""}>chosen:</label>
-    <span class="checks repos" data-scope-repos="${name}" ${kind === "repos" ? "" : "hidden"}>${priv.map((r) => `<label title="${esc(r.repo)}@${esc(r.ref)}"><input type="checkbox" value="${esc(r.id)}" ${picked.includes(r.id) ? "checked" : ""}>${esc(r.id)}</label>`).join("")}</span>` : `<span class="faint">(no private repository on the list yet)</span>`}`;
+    <span class="checks repos" data-scope-repos="${name}" ${kind === "repos" ? "" : "hidden"}>${privateNames().map((n) => `<label><input type="checkbox" value="${esc(n)}" ${picked.includes(n.toLowerCase()) ? "checked" : ""}>${esc(n)}</label>`).join("")}</span>` : `<span class="faint">(no private repository on the list yet)</span>`}`;
 }
 const keyScopeText = (k) => (k.scope.kind === "all" ? "all private repositories" : k.scope.repos.map(esc).join(", "))
   + `<div class="faint" style="font-size:12px">${k.reaches.length ? `now: ${k.reaches.map(esc).join(", ")}` : "reaches no package now"}</div>`;
@@ -478,7 +480,7 @@ let keyScopeKey = null;
 function drawKeys(list) {
   gameKeys = list;
   // The create form's choices follow the private repositories on the list, keeping what is chosen.
-  const key = privateRepos().map((r) => r.id).join(",");
+  const key = privateNames().join(",");
   if (key !== keyScopeKey) { const cur = readScope($("#key-form"), "key-scope"); $("#key-scope").innerHTML = keyScopeControls("key-scope", cur.kind === "none" ? { kind: "all" } : cur); keyScopeKey = key; }
   if (keyEditing && gameKeys.some((k) => k.id === keyEditing)) return;
   keyEditing = null;

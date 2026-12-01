@@ -15,7 +15,11 @@ export const DEFAULT_KEY_MONTHS: KeyMonths = 1;
 /**
  * Which private repositories a key reaches:
  *   all: every private repository on the service's list at the time of each request, also ones added after the key;
- *   repos: these repositories, by their id in the console's list (`loopy-game`, as `GET /admin/api/repos` names them).
+ *   repos: these repositories by GitHub name, `owner/name` in lower case, whatever branch the list has them at. By
+ *   name, not by the console's short id: ids are made at each start and can change (two owners' repositories of the
+ *   same name, one removed and added again), a name can't, so a key never comes to point at another repository
+ *   (D-114 keeps table ticks and access codes by name for the same reason). Resolved to the current bundle at each
+ *   request.
  * A key never reaches a public repository: those are on GitHub for everyone.
  */
 export type KeyScope = { kind: "all" } | { kind: "repos"; repos: string[] };
@@ -97,12 +101,12 @@ export function parseMonths(v: unknown): KeyMonths {
 
 /** A scope from a request body; the caller checks that each repository is a private one on the list. */
 export function parseKeyScope(v: unknown): KeyScope {
-  const bad = () => Object.assign(new Error('scope must be {"kind":"all"} or {"kind":"repos","repos":["<repository id>", …]} with at least one repository'), { status: 400 });
+  const bad = () => Object.assign(new Error('scope must be {"kind":"all"} or {"kind":"repos","repos":["owner/name", …]} with at least one repository'), { status: 400 });
   if (!v || typeof v !== "object") throw bad();
   const s = v as { kind?: unknown; repos?: unknown };
   if (s.kind === "all") return { kind: "all" };
-  if (s.kind !== "repos" || !Array.isArray(s.repos) || s.repos.some((r) => typeof r !== "string" || !/^[a-z0-9-]{1,48}$/.test(r))) throw bad();
-  const repos = [...new Set(s.repos as string[])].sort();
+  if (s.kind !== "repos" || !Array.isArray(s.repos) || s.repos.some((r) => typeof r !== "string" || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(r) || r.includes(".."))) throw bad();
+  const repos = [...new Set((s.repos as string[]).map((r) => r.toLowerCase()))].sort();
   if (!repos.length) throw bad();
   return { kind: "repos", repos };
 }

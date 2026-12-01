@@ -212,17 +212,17 @@ try:
 
         wait(lambda: sum(1 for r in dev_admin("GET", "/admin/api/repos")["repos"] if (r.get("bundle") or {}).get("private") is True) == 2, 20, "the private repositories")
         page.reload()
-        page.wait_for_selector("#key-scope input[value='puzzle-games']", state="attached")
+        page.wait_for_selector("#key-scope input[value='acme/puzzle-games']", state="attached")
         # Only private repositories can be chosen; "all" is the default.
         assert page.is_checked("#key-scope input[value='all']")
         offered = page.eval_on_selector_all("#key-scope [data-scope-repos] input", "els => els.map((e) => e.value)")
-        assert sorted(offered) == ["card-games", "puzzle-games"], offered
+        assert sorted(offered) == ["acme/card-games", "acme/puzzle-games"], offered  # by owner/name, never the public one
         assert page.input_value("#key-months") == "1", "one month by default"
         assert page.eval_on_selector_all("#key-months option", "els => els.map((e) => e.value)") == ["1", "3", "6", "12"]
         page.fill("#key-name", "Anna")
         page.select_option("#key-months", "3")
         page.check("#key-scope input[value='repos']")
-        page.check("#key-scope input[value='puzzle-games']")
+        page.check("#key-scope input[value='acme/puzzle-games']")
         page.click("#key-form button")
         page.wait_for_selector("#key-msg .newcode")
         key = page.inner_text("#key-new")
@@ -240,7 +240,7 @@ try:
         row = page.locator("#game-keys tr").first
         row.wait_for()
         assert key[:9] in row.inner_text() and key not in page.inner_text("#game-keys"), row.inner_text()
-        assert "3 months" in row.inner_text() and "puzzle-games" in row.inner_text(), row.inner_text()
+        assert "3 months" in row.inner_text() and "acme/puzzle-games" in row.inner_text(), row.inner_text()
         status, j = with_key("/api/game-keys/bundles", key)
         assert status == 200 and [b["id"] for b in j["bundles"]] == ["puzzle-games"], (status, j)
         # Edit: all private repositories.

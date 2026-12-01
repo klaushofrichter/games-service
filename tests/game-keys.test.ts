@@ -128,10 +128,10 @@ describe("game keys: the pieces", () => {
     expect(new Date(keyExpiry(12, from)).toISOString()).toBe("2027-01-31T12:00:00.000Z");
   });
 
-  it("a scope is all, or one or more repository ids", () => {
+  it("a scope is all, or one or more repositories by owner/name", () => {
     expect(parseKeyScope({ kind: "all" })).toEqual({ kind: "all" });
-    expect(parseKeyScope({ kind: "repos", repos: ["b-games", "a-games", "b-games"] })).toEqual({ kind: "repos", repos: ["a-games", "b-games"] });
-    for (const bad of [null, {}, { kind: "none" }, { kind: "repos", repos: [] }, { kind: "repos", repos: ["Acme/Thing"] }, { kind: "repos" }]) expect(() => parseKeyScope(bad)).toThrow();
+    expect(parseKeyScope({ kind: "repos", repos: ["acme/b-games", "Acme/A-Games", "acme/b-games"] })).toEqual({ kind: "repos", repos: ["acme/a-games", "acme/b-games"] });
+    for (const bad of [null, {}, { kind: "none" }, { kind: "repos", repos: [] }, { kind: "repos", repos: ["b-games"] }, { kind: "repos", repos: ["acme/../x"] }, { kind: "repos" }]) expect(() => parseKeyScope(bad)).toThrow();
   });
 
   it("only takes what looks like a key; a stale key goes after a year", () => {
@@ -154,7 +154,7 @@ describe("game keys: the console", () => {
     const list = (await admin("GET", "/admin/api/game-keys")).body as any[];
     expect(list).toHaveLength(1);
     expect(JSON.stringify(list)).not.toContain(k.key);
-    expect(list[0]).toMatchObject({ name: "Anna", prefix: k.prefix, state: "active", downloads: 0, lastUsedAt: null, reaches: ["puzzle-games", "card-games"] });
+    expect(list[0]).toMatchObject({ name: "Anna", prefix: k.prefix, state: "active", downloads: 0, lastUsedAt: null, reaches: ["acme/puzzle-games", "acme/card-games"] });
   });
 
   it("takes each validity and refuses others", async () => {
@@ -163,21 +163,21 @@ describe("game keys: the console", () => {
   });
 
   it("takes only private repositories on the list", async () => {
-    expect((await newKey({ scope: { kind: "repos", repos: ["card-games"] } })).reaches).toEqual(["card-games"]);
-    const pub = await admin("POST", "/admin/api/game-keys", { scope: { kind: "repos", repos: ["open-games"] } });
+    expect((await newKey({ scope: { kind: "repos", repos: ["acme/card-games"] } })).reaches).toEqual(["acme/card-games"]);
+    const pub = await admin("POST", "/admin/api/game-keys", { scope: { kind: "repos", repos: ["acme/open-games"] } });
     expect(pub.status).toBe(400);
-    expect(pub.body.error).toMatch(/not a private repository.*open-games/);
-    expect((await admin("POST", "/admin/api/game-keys", { scope: { kind: "repos", repos: ["no-such-games"] } })).status).toBe(400);
+    expect(pub.body.error).toMatch(/not a private repository.*acme\/open-games/);
+    expect((await admin("POST", "/admin/api/game-keys", { scope: { kind: "repos", repos: ["acme/no-such-games"] } })).status).toBe(400);
     expect((await admin("POST", "/admin/api/game-keys", { scope: { kind: "repos", repos: [] } })).status).toBe(400);
   });
 
   it("edits name and scope, never the validity; revokes and deletes", async () => {
     const k = await newKey();
-    const e = await admin("PATCH", `/admin/api/game-keys/${k.id}`, { name: "Anna's table", scope: { kind: "repos", repos: ["puzzle-games"] } });
-    expect(e.body).toMatchObject({ name: "Anna's table", scope: { kind: "repos", repos: ["puzzle-games"] }, reaches: ["puzzle-games"] });
+    const e = await admin("PATCH", `/admin/api/game-keys/${k.id}`, { name: "Anna's table", scope: { kind: "repos", repos: ["acme/puzzle-games"] } });
+    expect(e.body).toMatchObject({ name: "Anna's table", scope: { kind: "repos", repos: ["acme/puzzle-games"] }, reaches: ["acme/puzzle-games"] });
     expect((await admin("PATCH", `/admin/api/game-keys/${k.id}`, { months: 12 })).status).toBe(400);
-    expect((await admin("PATCH", `/admin/api/game-keys/${k.id}`, { scope: { kind: "repos", repos: ["open-games"] } })).status).toBe(400);
-    expect((await keyRow(k.id)).scope).toEqual({ kind: "repos", repos: ["puzzle-games"] }); // a refused edit changes nothing
+    expect((await admin("PATCH", `/admin/api/game-keys/${k.id}`, { scope: { kind: "repos", repos: ["acme/open-games"] } })).status).toBe(400);
+    expect((await keyRow(k.id)).scope).toEqual({ kind: "repos", repos: ["acme/puzzle-games"] }); // a refused edit changes nothing
     expect((await admin("POST", `/admin/api/game-keys/${k.id}/revoke`)).body.state).toBe("revoked");
     expect((await admin("DELETE", `/admin/api/game-keys/${k.id}`)).status).toBe(200);
     expect(await keyRow(k.id)).toBeUndefined();
@@ -197,24 +197,24 @@ describe("game keys: downloads", () => {
     expect(r.body.key.expiresAt).toBe(k.expiresAt);
     expect(r.body.bundles.map((b) => b.id)).toEqual(["puzzle-games", "card-games"]);
     expect(r.body.bundles[1]).toMatchObject({ repo: "acme/card-games", ref: "main", source: "acme/card-games@main", commit: "bbb0001", games: [{ id: "high-low" }, { id: "snap-race" }] });
-    const one = await newKey({ scope: { kind: "repos", repos: ["card-games"] } });
+    const one = await newKey({ scope: { kind: "repos", repos: ["acme/card-games"] } });
     expect((await offered(one.key)).body.bundles.map((b) => b.id)).toEqual(["card-games"]);
   });
 
   it("serves a bundle in scope in the format tables unpack, and counts it", async () => {
-    const k = await newKey({ scope: { kind: "repos", repos: ["card-games"] } });
+    const k = await newKey({ scope: { kind: "repos", repos: ["acme/card-games"] } });
     const [b] = (await offered(k.key)).body.bundles;
     const r = await withKey(`/api/game-keys/bundles/${b.hash}`, k.key);
     expect(r.status).toBe(200);
     expect(Object.keys(decodeBundle(Buffer.from(await r.arrayBuffer()), b.hash).files)).toContain("games/snap-race/rules.ts");
     const row = await keyRow(k.id);
-    expect(row).toMatchObject({ downloads: 1, lastUsedAt: now, recent: [{ repo: "card-games", commit: "bbb0001", at: now }] });
+    expect(row).toMatchObject({ downloads: 1, lastUsedAt: now, recent: [{ repo: "acme/card-games@main", commit: "bbb0001", at: now }] });
   });
 
   it("refuses a bundle outside the key's scope like an unknown one", async () => {
     const all = await newKey();
     const hashes = Object.fromEntries((await offered(all.key)).body.bundles.map((b) => [b.id, b.hash]));
-    const one = await newKey({ scope: { kind: "repos", repos: ["card-games"] } });
+    const one = await newKey({ scope: { kind: "repos", repos: ["acme/card-games"] } });
     const out = await withKey(`/api/game-keys/bundles/${hashes["puzzle-games"]}`, one.key);
     const unknown = await withKey(`/api/game-keys/bundles/${"0".repeat(64)}`, one.key);
     expect([out.status, unknown.status]).toEqual([404, 404]);
@@ -230,12 +230,12 @@ describe("game keys: downloads", () => {
     gh.set("acme/word-games@main", { sha: "ddd0001", files: game("word-chain"), private: true });
     await addRepo("acme/word-games");
     expect((await offered(k.key)).body.bundles.map((b) => b.id)).toContain("word-games");
-    await admin("PATCH", `/admin/api/game-keys/${k.id}`, { scope: { kind: "repos", repos: ["word-games"] } });
+    await admin("PATCH", `/admin/api/game-keys/${k.id}`, { scope: { kind: "repos", repos: ["acme/word-games"] } });
     expect((await offered(k.key)).body.bundles.map((b) => b.id)).toEqual(["word-games"]);
   });
 
   it("an older key gets the newer bundle, and the old one is gone", async () => {
-    const k = await newKey({ scope: { kind: "repos", repos: ["puzzle-games"] } });
+    const k = await newKey({ scope: { kind: "repos", repos: ["acme/puzzle-games"] } });
     const [old] = (await offered(k.key)).body.bundles;
     gh.set("acme/puzzle-games@main", { sha: "aaa0002", files: game("tile-twist", "2026.12.1.1"), private: true });
     await admin("POST", "/admin/api/repos/puzzle-games/refresh");
@@ -282,7 +282,7 @@ describe("game keys: downloads", () => {
 describe("game keys: the store (D-114)", () => {
   it("keeps keys across a restart, with no plain key on disk", async () => {
     await persistent();
-    const k = await newKey({ months: 3, scope: { kind: "repos", repos: ["card-games"] } });
+    const k = await newKey({ months: 3, scope: { kind: "repos", repos: ["acme/card-games"] } });
     const [b] = (await offered(k.key)).body.bundles;
     await withKey(`/api/game-keys/bundles/${b.hash}`, k.key);
     await stop(); // checkpoints the WAL and writes the snapshot
@@ -292,8 +292,43 @@ describe("game keys: the store (D-114)", () => {
     expect(bytes.includes(hashKey(k.key))).toBe(true);
     await start();
     await admin("POST", "/admin/api/repos/card-games/refresh");
-    expect(await keyRow(k.id)).toMatchObject({ months: 3, downloads: 1, scope: { kind: "repos", repos: ["card-games"] } });
+    expect(await keyRow(k.id)).toMatchObject({ months: 3, downloads: 1, scope: { kind: "repos", repos: ["acme/card-games"] } });
     expect((await offered(k.key)).status).toBe(200);
+  });
+});
+
+describe("game keys: a scope stays with its repository", () => {
+  it("names repositories, not the short ids that a restart or a re-added repository renumbers", async () => {
+    // Two owners' repositories of the same name: the list's ids are "puzzle-games" and "puzzle-games-2", in the order
+    // the deploy list has them. A restart with the other order swaps the ids; a key must stay with acme's.
+    gh.set("other/puzzle-games@main", { sha: "eee0001", files: game("other-twist"), private: true });
+    await stop();
+    dataDir = await mkdtemp(join(tmpdir(), "gamekeys-"));
+    port = 0;
+    const deploy = async (order: string[]) => {
+      cloud = await startCloud({ port, host: "127.0.0.1", adminToken: ADMIN, publicUrl: "https://games.skylar.technology", githubApiUrl: `http://127.0.0.1:${(github.address() as { port: number }).port}`, gameRepoToken: TOKEN, gameRepoRefreshMs: 0, trustProxy: true, dataDir, now: () => now, gameRepos: order });
+      port = cloud.port;
+      base = `http://127.0.0.1:${port}`;
+      for (const r of order) await admin("POST", `/admin/api/repos/${((await admin("GET", "/admin/api/repos")).body.repos as any[]).find((x) => `${x.repo}@${x.ref}` === r).id}/refresh`);
+    };
+    const idOf = async (repo: string) => ((await admin("GET", "/admin/api/repos")).body.repos as any[]).find((x) => x.repo === repo).id;
+    await deploy(["acme/puzzle-games@main", "other/puzzle-games@main"]);
+    expect(await idOf("acme/puzzle-games")).toBe("puzzle-games");
+    const k = await newKey({ scope: { kind: "repos", repos: ["acme/puzzle-games"] } });
+    const games = async () => (await offered(k.key)).body.bundles.flatMap((b) => b.games.map((g) => `${b.repo}:${g.id}`));
+    expect(await games()).toEqual(["acme/puzzle-games:tile-twist"]);
+    await stop();
+    await deploy(["other/puzzle-games@main", "acme/puzzle-games@main"]); // the ids swap
+    expect(await idOf("acme/puzzle-games")).toBe("puzzle-games-2");
+    expect(await games()).toEqual(["acme/puzzle-games:tile-twist"]);
+    expect((await keyRow(k.id)).reaches).toEqual(["acme/puzzle-games"]);
+    // Removed from the list, the key reaches nothing (never the other one); added again, under a new id, it is back.
+    await stop();
+    await deploy(["other/puzzle-games@main"]);
+    expect(await games()).toEqual([]);
+    const again = await addRepo("acme/puzzle-games");
+    expect(again.id).toBe("puzzle-games-2");
+    expect(await games()).toEqual(["acme/puzzle-games:tile-twist"]);
   });
 });
 
@@ -370,7 +405,7 @@ describe("game keys: the packages' starter", () => {
     expect((await run(["download-games", "--home", home, "--game-key", "ABCD-EFGH"])).code).toBe(3); // an access code isn't a game key
     expect((await run(["installed-games", "--home", home])).code).toBe(5);
     // A key that reaches nothing: the private repositories went from the list.
-    const k = await newKey({ scope: { kind: "repos", repos: ["card-games"] } });
+    const k = await newKey({ scope: { kind: "repos", repos: ["acme/card-games"] } });
     await admin("DELETE", "/admin/api/repos/card-games");
     expect((await run(["download-games", "--home", home, "--json"], { GAME_KEY: k.key })).code).toBe(5);
     await rm(home, { recursive: true, force: true });
@@ -442,5 +477,56 @@ describe("game keys: the package", () => {
     for (const name of listed.filter((n: string) => !["extra-games", "synth-game"].includes(n))) {
       expect(text.toLowerCase()).not.toContain(name.replace(/-games?$/, ""));
     }
+  });
+});
+
+describe("game keys on Windows (static: no Windows runner for the script in these tests)", () => {
+  const ps1 = readFileSync(join(import.meta.dirname, "../scripts/windows/game-table.ps1"), "utf8");
+  const build = readFileSync(join(import.meta.dirname, "../scripts/package/build.ts"), "utf8");
+
+  it("the script takes the game key every way the starter does, and its commands", () => {
+    for (const p of ["[Parameter(Position = 0)][string]$Command", "[string]$GameKey", "[string]$GameKeyFile", "[switch]$SaveGameKey", "[switch]$ForgetGameKey", "[switch]$Json", "ValueFromRemainingArguments"]) expect(ps1).toContain(p);
+    // The packages' spellings, from the remaining arguments.
+    for (const n of ["gamekey", "gamekeyfile", "savegamekey", "forgetgamekey", "json", "noupdate", "repos", "branch"]) expect(ps1).toMatch(new RegExp(`^\\s+"${n}" \\{`, "m"));
+    expect(ps1).toContain('@("", "download-games", "installed-games") -notcontains $Command');
+    expect(ps1).toContain("$env:GAME_KEY"); // a key in the environment counts as known (no GitHub question)
+  });
+
+  it("forwards to games-service's starter with its home and branch, and exits with its code", () => {
+    expect(ps1).toContain('$launch = Join-Path $gs "scripts\\package\\launch.ts"');
+    expect(ps1).toContain('$all = @($launch) + $ArgList + @("--home", $InstallDir, "--branch", $Branch)');
+    expect(ps1).toMatch(/Start-Process -FilePath \$nodeExe [^\n]*-NoNewWindow -PassThru/); // its own process: output untouched, environment inherited
+    expect(ps1).toContain("exit (Invoke-Starter $cmdArgs)");
+    expect(ps1).toContain('if ($Json) { $cmdArgs += "--json" }');
+    expect(ps1).toContain('if ($GameKey) { $keyArgs += @("--game-key", $GameKey) }');
+    expect(ps1).toContain('if ($GameKeyFile) { $keyArgs += @("--game-key-file", $GameKeyFile) }');
+    expect(ps1).toContain('if ($SaveGameKey) { $keyArgs += "--save-game-key" }');
+    // Every option the starter's download-games and installed-games take is one the script passes on or sets.
+    const starterOptions = ["game-key", "game-key-file", "save-game-key", "json", "home", "branch"];
+    for (const o of starterOptions) expect(ps1).toContain(`"--${o}"`);
+    // Windows PowerShell 5.1 reads a script without a byte-order mark as ANSI: ASCII only.
+    expect(/[^\x00-\x7f]/.test(ps1)).toBe(false);
+  });
+
+  it("both Windows starters pass the exit code on and don't wait for a key press in a script or for the commands", () => {
+    const block = build.match(/^export const WINDOWS_CMD_EXIT = \[([\s\S]*?)\];/m)![1];
+    // Each line of the array: '…' or "…" (a .cmd line), in order.
+    const lines = [...block.matchAll(/^\s*(['"])(.*)\1,?$/gm)].map((m) => m[2]);
+    expect(lines.length).toBe(9);
+    expect(lines.at(-1)).toBe("exit /b %RC%");
+    expect(lines).toContain('if /i "%~1"=="download-games" set "HOLD="');
+    expect(build).toContain("...WINDOWS_CMD_EXIT,");
+    expect(build).not.toContain("if errorlevel 1 if not defined CI pause");
+    // The script's own starter has the same lines, in the same order.
+    let at = 0;
+    for (const l of lines) {
+      at = ps1.indexOf(l, at);
+      expect(at, l).toBeGreaterThan(0);
+    }
+    expect(ps1).not.toContain("if errorlevel 1 if not defined CI pause");
+  });
+
+  it("the help names the commands, options, exit codes and where to get a key", () => {
+    for (const s of [".PARAMETER Command", ".PARAMETER GameKey", ".PARAMETER GameKeyFile", ".PARAMETER SaveGameKey", ".PARAMETER ForgetGameKey", ".PARAMETER Json", "download-games", "installed-games", "Exit codes", "Klaus Hofrichter", "GAME_KEY"]) expect(ps1).toContain(s);
   });
 });

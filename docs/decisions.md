@@ -3955,10 +3955,14 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     `gamekey` (D-114), so a copy of the volume grants nothing. Validity: 1, 3, 6 or 12 calendar months (UTC) from
     creation, one by default; any other value is refused, and it can't be edited (a new key for longer). At most 1,000
     keys; one expired or revoked more than a year ago is deleted by the housekeeping pass, as access codes are.
-  - **Scope.** `all`, or one or more repository ids from the console's list (`GET /admin/api/repos`). Only a
-    repository whose current bundle GitHub calls private (D-287) can be chosen; a public one needs no key, and one not
-    fetched yet can't be told apart, so both are refused with the reason. `all` is resolved at every request, so a
-    private repository added later is covered at once; an edited scope counts from the next request.
+  - **Scope.** `all`, or one or more repositories by GitHub name, `owner/name` in lower case, whatever branch the
+    list has them at: kept by name like table ticks and access codes (D-114), never by the console's short id, which
+    is made at each start and changes (two owners' repositories of the same name swap ids when the deploy list's order
+    does; a repository removed and added again gets a new one). So a key never comes to point at another repository;
+    a removed one reaches nothing until it is listed again. Each name is resolved to its current bundle at every
+    request. Only a repository whose current bundle GitHub calls private (D-287) can be chosen; a public one needs no
+    key, and one not fetched yet can't be told apart, so both are refused with the reason. `all` is resolved at every
+    request, so a private repository added later is covered at once; an edited scope counts from the next request.
   - **Console.** *Game keys*, below *Game repositories*: name, validity (default 1 month), scope (*all private
     repositories*, also ones added later, or ticked ones); the new key shown once with a copy button and two command
     lines with copy buttons (`game-table download-games --game-key … --save-game-key`, and a start that downloads
@@ -3994,18 +3998,40 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     sources". `games.json` and `--version` mark those games (`installed: "package"`, `source: "game key, …"`, hash);
     `.sources.json` gives the table host `"via": "package"`, and a local table's board notice (D-289) lists them under
     *Games installed from packages* of the service, as released when downloaded, not GitHub as it is now.
+  - **Windows.** The installed package's `game-table.cmd` passes everything to the starter as before, and now ends
+    with the starter's exit code (`exit /b`); it waits for a key press after a failure only for a person: not for
+    `download-games` or `installed-games`, not in CI, not with `GAME_TABLE_NO_PAUSE` (an agent's run would otherwise
+    hang on exit 3, 4 or 5). The Windows script `scripts/windows/game-table.ps1` (D-255), for people without the
+    installer, supports game keys the same way: `download-games` and `installed-games` as its first word,
+    `-GameKey`, `-GameKeyFile`, `GAME_KEY`, the saved key, `-SaveGameKey`, `-ForgetGameKey`, `-Json`, and the
+    packages' spellings (`--game-key`, `--json`, `--no-update`, `--repos`, `--branch`, `--help`). It doesn't
+    reimplement them: it downloads games-service as before and runs its starter (`scripts/package/launch.ts`) with
+    node, in a process of its own so stdout (the JSON) and the environment pass through untouched, with `--home` its
+    install folder and `--branch` its branch, and exits with the starter's code; with `-Json` its own words go to
+    stderr. A start with a key downloads first through the same starter, skips the question and the GitHub sign-in,
+    and puts the installed packages' games on the table (with a `.sources.json` saying `"via": "package"`), reported
+    one line each as installed packages. Its own `game-table.cmd` ends like the package's. The help (`Get-Help`, and
+    `docs/runbooks/windows.md`) says all of it. Until this change reaches games-service's `production` branch, which
+    the script downloads, the script says that its games-service has no game keys yet.
   - **Docs.** `docs/install/private-games.md` (served at `/docs/install/private-games.md`, linked from the README,
     the three install guides, their option tables and `llms.txt`): what a key is, how to get one (ask Klaus
     Hofrichter), how to pass it, the standalone download, expiry, and a section for AI agents; it names no private
-    game or repository. *Game key* is in the glossary. The Windows script `scripts/windows/game-table.ps1` (D-255) has
-    no game keys; its help points to the package. The Windows installer needed no change: `game-table.cmd` passes the
-    command and options to the starter.
+    game or repository. *Game key* is in the glossary; the Windows runbook lists the script's game-key options.
   - **Checks.** `tests/game-keys.test.ts` (validity 1/3/6/12 and the default, other values refused; scope one, several
     and all, a private repository added later, public and unknown ones refused; edit, revoke, delete; expired,
     revoked and wrong keys answered alike; out-of-scope and old hashes refused; a newer bundle for an older key; the
     counters; the rate limit; restart with no plain key on disk; the starter as a program against a service started
     in the test: first download into a temporary folder with the key saved (mode 600), unchanged hashes not
     downloaded again, a changed one downloaded, then with the service stopped (exit 4) and the key expired (exit 3) the
-    installed games still listed; a wrong key, an access code and an empty scope; where the key comes from);
-    `scripts/e2e/admin.py` (the console creates a key with a private repository ticked, copies the key and the command
-    line, edits its scope, revokes it, and the key is refused afterwards).
+    installed games still listed; a wrong key, an access code and an empty scope; where the key comes from; a scope
+    that stays with its repository when a restart swaps two repositories' ids and when one is removed and added again;
+    the Windows script's parameters, the packages' spellings, its forwarding to the starter with `--home`, `--branch`
+    and the exit code, ASCII only, and both Windows starters' exit and pause lines, read from the files);
+    `scripts/e2e/admin.py` (the console creates a key with a private repository ticked by `owner/name`, copies the key
+    and the command line, edits its scope, revokes it, and the key is refused afterwards); the packages' workflow
+    (`local-table-packages.yml`, Windows) runs the installed `game-table.cmd` with `installed-games --json` (exit 5),
+    and `download-games` with a refused key by option and by `GAME_KEY` against a stand-in service (exit 3), without
+    `CI` set. The script itself was run with PowerShell 7 on Linux (a fake `node.exe` on the PATH): `download-games`
+    and `installed-games` with `--json`, `-GameKey -SaveGameKey`, `GAME_KEY`, a wrong key (exit 3), an unknown option
+    (exit 1), and a `-SmokeTest` start with the installed package's game on the table; Windows PowerShell 5.1 runs
+    it in `windows-table.yml` once the change is on `production`.

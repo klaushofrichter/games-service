@@ -172,6 +172,29 @@ jobs:
           & "$app\game-table.cmd" --no-update --smoke-test --expect-games $env:EXPECT
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'GameTable\tools\gh\bin\gh.exe'))) { throw 'the GitHub CLI was not installed' }
+      - name: Game keys from the installed starter (D-362) - commands, JSON on stdout, exit codes passed on, no pause
+        timeout-minutes: 5
+        shell: powershell
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Game Table'
+          $node = Join-Path $app 'node\win-x64\node.exe'
+          if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $node = Join-Path $app 'node\win-arm64\node.exe' }
+          # A stand-in for the service that refuses every key, as the service answers a wrong one (401).
+          Set-Content -Encoding ascii stub.mjs "import http from 'node:http'; http.createServer((q, s) => { s.writeHead(401, { 'content-type': 'application/json' }); s.end('{}'); }).listen(8191, '127.0.0.1');"
+          $stub = Start-Process -FilePath $node -ArgumentList 'stub.mjs' -PassThru
+          Start-Sleep -Seconds 2
+          $env:GAME_KEY_SERVICE_URL = 'http://127.0.0.1:8191'
+          Remove-Item Env:CI -ErrorAction SilentlyContinue # game-table.cmd must not wait for a key press for the commands
+          $out = & "$app\game-table.cmd" installed-games --json
+          if ($LASTEXITCODE -ne 5) { throw "installed-games: exit $LASTEXITCODE, not 5" }
+          if ((($out -join "`n") | ConvertFrom-Json).exitCode -ne 5) { throw "installed-games --json: $out" }
+          $out = & "$app\game-table.cmd" download-games --game-key ("gtk_" + ("x" * 43)) --json
+          if ($LASTEXITCODE -ne 3) { throw "download-games with a refused key: exit $LASTEXITCODE, not 3" }
+          if ((($out -join "`n") | ConvertFrom-Json).status -ne 'refused') { throw "download-games --json: $out" }
+          $env:GAME_KEY = "gtk_" + ("y" * 43)
+          & "$app\game-table.cmd" download-games
+          if ($LASTEXITCODE -ne 3) { throw "download-games with GAME_KEY: exit $LASTEXITCODE, not 3" }
+          Stop-Process -Id $stub.Id -Force
 
   test-macos:
     needs: build

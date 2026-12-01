@@ -242,13 +242,14 @@ export class GameRepoStore {
   }
 
   /**
-   * The private repositories with a current bundle that a game key reaches (D-362): `ids` null for every one ("all",
-   * looked up at each request, so a repository added later is included), else those with these ids. A repository
-   * GitHub doesn't call private (public, or not fetched yet) is never one: its games are on GitHub for everyone.
+   * The private repositories with a current bundle that a game key reaches (D-362): `names` null for every one ("all",
+   * looked up at each request, so a repository added later is included), else those with these `owner/name`s (lower
+   * case; every branch the list has). A repository GitHub doesn't call private (public, or not fetched yet) is never
+   * one: its games are on GitHub for everyone.
    */
-  forGameKey(ids: string[] | null) {
+  forGameKey(names: string[] | null) {
     return [...this.repos.values()]
-      .filter((r): r is GameRepo & { bundle: NonNullable<GameRepo["bundle"]> } => r.bundle?.private === true && (ids === null || ids.includes(r.id)))
+      .filter((r): r is GameRepo & { bundle: NonNullable<GameRepo["bundle"]> } => r.bundle?.private === true && (names === null || names.includes(r.repo.toLowerCase())))
       .map((r) => ({ id: r.id, repo: r.repo, ref: r.ref, source: `${r.repo}@${r.ref}`, commit: r.bundle.commit, hash: r.bundle.hash, bytes: r.bundle.bytes, fetchedAt: r.bundle.fetchedAt, games: r.bundle.games }));
   }
 

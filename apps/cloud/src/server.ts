@@ -538,8 +538,8 @@ export function startCloud(o: CloudOptions) {
   const labelFrom = (v: unknown) => String(v ?? "").trim().slice(0, 60);
 
   // ----- game keys (D-362) -----
-  /** The repository ids a key reaches now; null for "all", which the repository list resolves at each request. */
-  const keyRepoIds = (k: GameKey) => (k.scope.kind === "all" ? null : k.scope.repos);
+  /** The repositories (owner/name) a key names; null for "all", which the repository list resolves at each request. */
+  const keyRepoNames = (k: GameKey) => (k.scope.kind === "all" ? null : k.scope.repos);
   /** The key presented in a request's Authorization header, if it is one the service issued (in any state). */
   const keyFor = (req: IncomingMessage) => {
     const n = normalizeKey(bearer(req));
@@ -552,7 +552,8 @@ export function startCloud(o: CloudOptions) {
   const keyScopeFrom = (v: unknown): KeyScope => {
     const s = parseKeyScope(v);
     if (s.kind === "repos") {
-      const bad = s.repos.filter((id) => gameRepos.repos.get(id)?.bundle?.private !== true);
+      const priv = new Set([...gameRepos.repos.values()].filter((r) => r.bundle?.private === true).map((r) => r.repo.toLowerCase()));
+      const bad = s.repos.filter((name) => !priv.has(name));
       if (bad.length) fail(400, `not a private repository on the list (or not fetched yet): ${bad.join(", ")}`);
     }
     return s;
@@ -572,8 +573,8 @@ export function startCloud(o: CloudOptions) {
     lastUsedAt: k.lastUsedAt,
     downloads: k.downloads,
     recent: k.recent,
-    // What it reaches now, by repository id: "all" resolved against today's list.
-    reaches: gameRepos.forGameKey(keyRepoIds(k)).map((b) => b.id),
+    // What it reaches now (owner/name): "all" resolved against today's list.
+    reaches: [...new Set(gameRepos.forGameKey(keyRepoNames(k)).map((b) => b.repo.toLowerCase()))],
   });
   const removeGameKey = (k: GameKey) => {
     gameKeys.delete(k.id);
@@ -1056,7 +1057,7 @@ export function startCloud(o: CloudOptions) {
           res.setHeader("www-authenticate", 'Bearer realm="game keys"');
           return json(res, 401, { error: "game key not accepted: wrong, expired or revoked" });
         }
-        const offered = gameRepos.forGameKey(keyRepoIds(k));
+        const offered = gameRepos.forGameKey(keyRepoNames(k));
         k.lastUsedAt = clock();
         if (!match[1]) {
           saveGameKey(k);
@@ -1077,7 +1078,7 @@ export function startCloud(o: CloudOptions) {
         // (HEAD, which uptime monitors send, is answered like GET but downloads nothing, so it isn't counted.)
         if (req.method !== "HEAD") {
           k.downloads++;
-          k.recent = [{ at: clock(), repo: b.id, commit: b.commit }, ...k.recent].slice(0, RECENT_DOWNLOADS);
+          k.recent = [{ at: clock(), repo: b.source, commit: b.commit }, ...k.recent].slice(0, RECENT_DOWNLOADS);
         }
         saveGameKey(k);
         if (req.method !== "HEAD") console.log(`[cloud] game key ${k.prefix}… (${k.name || "no name"}): downloaded ${b.source} ${b.commit} (bundle ${b.hash.slice(0, 12)})`);
