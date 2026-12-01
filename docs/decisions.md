@@ -3974,7 +3974,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     same 401; a hash outside the scope gets the same 404 as an unknown one, so nothing says which repositories exist.
     120 requests a minute per client address, and after 10 refused keys in a minute every key from that address is
     refused (429) for the rest of the minute. Each download is counted on the key and logged with its prefix and name.
-  - **The starter** (`scripts/package/launch.ts`, the client in `scripts/package/game-keys.ts`, copied into the
+  - **The starter** (`scripts/package/launch.ts`, the client in `scripts/package/game-keys.ts`, both copied into the
     packages by `build.ts`): the key from `--game-key`, `--game-key-file` (first line not empty or a `#` comment),
     `GAME_KEY`, or the key saved with `--save-game-key` in `<home>/game-key` (mode 600; saved only once the service
     has accepted it, or couldn't be asked); `--forget-game-key` deletes it. `game-table download-games` downloads

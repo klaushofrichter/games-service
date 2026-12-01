@@ -55,7 +55,7 @@ async function get(url: string): Promise<Buffer> {
 /** The runtime: what the table host needs, nothing for development. */
 async function runtime(dest: string) {
   await rm(dest, { recursive: true, force: true });
-  for (const p of ["apps/table-host", "packages", "games", "package.json", "package-lock.json", "LICENSE", "scripts/package/launch.ts"]) {
+  for (const p of ["apps/table-host", "packages", "games", "package.json", "package-lock.json", "LICENSE", "scripts/package/launch.ts", "scripts/package/game-keys.ts"]) {
     try {
       await cp(join(repo, p), join(dest, p), { recursive: true, filter: (src) => !/[\\/](node_modules|data)([\\/]|$)/.test(src.slice(repo.length)) });
     } catch (e) {

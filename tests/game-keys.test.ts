@@ -423,3 +423,24 @@ describe("game keys: the packages' starter", () => {
     expect(parseArgs(["download-games", "--game-key", "gtk_x", "--json"])).toMatchObject({ command: "download-games", gameKey: "gtk_x", json: true });
   });
 });
+
+describe("game keys: the package", () => {
+  it("copies the starter's game-key client into the runtime beside launch.ts", () => {
+    const build = readFileSync(join(import.meta.dirname, "../scripts/package/build.ts"), "utf8");
+    expect(build).toContain('"scripts/package/launch.ts", "scripts/package/game-keys.ts"');
+    // The starter imports nothing else from scripts/: what build.ts copies is all it needs.
+    const imports = [...readFileSync(LAUNCH, "utf8").matchAll(/from "\.\/([^"]+)"/g)].map((m) => m[1]);
+    expect(imports).toEqual(["game-keys.ts"]);
+  });
+
+  it("the public guide is served and names no private repository", async () => {
+    const r = await fetch(`${base}/docs/install/private-games.md`);
+    expect(r.status).toBe(200);
+    const text = await r.text();
+    expect(text).toContain("ask **Klaus Hofrichter**".replace("ask ", "Ask "));
+    const listed = JSON.parse(readFileSync(join(import.meta.dirname, "../deploy/game-repos.json"), "utf8")).repos.map((x: { repo: string }) => x.repo.split("/")[1]);
+    for (const name of listed.filter((n: string) => !["extra-games", "synth-game"].includes(n))) {
+      expect(text.toLowerCase()).not.toContain(name.replace(/-games?$/, ""));
+    }
+  });
+});
