@@ -4067,3 +4067,15 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   YouTube. Every box now links to the video's short address, `https://youtu.be/<id>` (Skat's is the same video). The
   test requires each box's title to be its page's name followed by "on the Game Table". The four links were checked
   live before release (from outside this session's sandbox, which can't reach YouTube).
+- **D-367 · 2026-12-01 · Klaus** — **Played from the board, a name is typed on the board's keyboard.** Klaus: "on the
+  board, when the "no phone" option is enabled and the deck shows on the right side, we can not edit the player name
+  with the onscreen keyboard. That is somewhat ok because that option is intended for players with a upright monitor,
+  but we should have the onscreen keyboard if that is technically not complex." The deck beside the board (D-175) is a
+  frame of its own, and its name fields counted on a phone's keyboard, which the table's touchscreen doesn't have. Now,
+  played from the board, a tap on the deck's name field (the name to take a seat with, and Change name, which opens it
+  at once) opens the board's name keyboard (D-148) on the board, titled "Your name": `play.html` passes the deck's
+  request to the board and the board's answer back. "Use this name" fills the deck's field and submits it there, so a
+  refusal shows in the deck as before; Cancel sends nothing. A real keyboard still types into the deck's field, and once
+  that field is gone (saved, or its sheet closed) the board's keyboard closes too; a name keyboard the board opened for
+  itself is never closed by the deck. Phones and remote players are unchanged. `scripts/e2e/board_deck.py` takes the
+  seat, renames on the board's keyboard, renames on a real keyboard and closes the sheet, each closing the keyboard.

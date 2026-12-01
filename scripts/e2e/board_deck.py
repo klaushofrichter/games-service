@@ -1,6 +1,7 @@
 """Browser check of "Play from the board" (D-175), a developer setting: switched on under Developer settings, the
 board moves into a page with one player's deck beside it, laid out like a remote player's page; the deck takes a seat
-without a phone or join code, also with a stale session saved (no warning, D-218); the QR code goes and a phone with the code is turned away; the player plays a game of
+without a phone or join code, its name typed on the board's name keyboard (D-367; Change name too, and a real keyboard
+still types), also with a stale session saved (no warning, D-218); the QR code goes and a phone with the code is turned away; the player plays a game of
 Coin Flip from the deck against an AI, handed to an AI player mid-game and taking the seat back as before (D-222); Hide and Show fold the deck; Fullscreen takes the whole page, deck included
 (D-184), and switching it on or off in fullscreen asks for a tap to return to fullscreen (D-299); switched off, the board is alone again and the
 player stays at the table.
@@ -68,9 +69,19 @@ try:
         assert deck.locator("#top").inner_text().strip() == "", f"a warning over the name form: {deck.locator('#top').inner_text()}"
         # A name to start with (D-245), as a phone that scans the code gets.
         wait(lambda: deck.locator("input[name=name]").input_value().startswith("Player "), 5, "the name field to start with Player N")
-        deck.locator("input[name=name]").fill("Dev")
-        deck.locator("button[type=submit]").click()
+        # The table's touchscreen has no keyboard of its own: a tap on the deck's name field opens the board's name
+        # keyboard, and "Use this name" there takes the seat (D-367).
+        deck.locator("input[name=name]").click()
+        pad = board.locator(".key-pad.name-pad")
+        pad.wait_for(timeout=5000)
+        assert pad.locator("h2").inner_text() == "Your name"
+        pad.locator("[data-clear]").click()
+        for k in "Dev":
+            pad.locator(f'[data-key="{k}"]').click()
+        page.screenshot(path=os.path.join(OUT, "board-deck-name-keyboard.png"))
+        pad.locator("[data-save]").click()
         wait(lambda: "Dev" in players(a), 10, "Dev at the table")
+        assert pad.count() == 0, "the board's name keyboard is still open"
         assert players(a)["Dev"]["location"] == "local"
         page.screenshot(path=os.path.join(OUT, "board-deck-lobby.png"))
         # Before a game is chosen, Leave sits beside Change name (D-245); Change name opens at the top, so a phone's
@@ -85,7 +96,26 @@ try:
           return i.top - 3 < r.top || i.left - 3 < r.left || i.right + 3 > r.right; }""")
         assert not clipped, "the field's focus frame is cut off by the sheet"
         page.screenshot(path=os.path.join(OUT, "board-deck-rename.png"))
+        # Change name opens the board's name keyboard at once (D-367); its name is saved, and the sheet closes.
+        pad.wait_for(timeout=5000)
+        pad.locator("[data-clear]").click()
+        for k in "Deb":
+            pad.locator(f'[data-key="{k}"]').click()
+        pad.locator("[data-save]").click()
+        wait(lambda: "Deb" in players(a) and "Dev" not in players(a), 10, "Dev renamed Deb on the board's keyboard")
+        wait(lambda: deck.locator(".rules-modal").count() == 0, 5, "the Change name sheet to close")
+        # A real keyboard still types in the deck's field; once the sheet is gone, so is the board's keyboard.
+        deck.locator("[data-rename]").click()
+        pad.wait_for(timeout=5000)
+        deck.locator(".rules-modal input[name=name]").fill("Dev")
+        deck.locator(".rules-modal button[type=submit]").click()
+        wait(lambda: "Dev" in players(a), 10, "Deb renamed Dev on a real keyboard")
+        wait(lambda: pad.count() == 0, 5, "the board's name keyboard to close with the sheet")
+        # Closing the sheet without a name closes the board's keyboard too.
+        deck.locator("[data-rename]").click()
+        pad.wait_for(timeout=5000)
         deck.locator(".rules-modal [data-close]").first.click()
+        wait(lambda: pad.count() == 0, 5, "the board's name keyboard to close with the sheet")
 
         # A phone with the join code is turned away.
         phone = b.new_page(viewport={"width": 390, "height": 844})
