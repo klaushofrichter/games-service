@@ -237,8 +237,8 @@ describe("the games' pages (D-344)", () => {
       expect(a).not.toMatch(/\d:\d\d/);
       expect(a).toContain(`aria-label="Watch Skat on the Game Table on YouTube"`);
       expect(a).toContain(">Skat on the Game Table</span>");
-      expect(a).toContain("A video by Klaus Hofrichter, no narration · ");
-      expect(a).toContain("Watch on YouTube");
+      // Only the title under the picture (D-361): no line with the channel, a note or "Watch on YouTube".
+      expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe("Video Skat on the Game Table");
     }
   });
   it("gives every picture on a game's page its width and height, so nothing moves when it loads (D-359)", async () => {
