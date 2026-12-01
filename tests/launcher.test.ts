@@ -1,6 +1,6 @@
 // The packages' starter (scripts/package/launch.ts): `--repos all` (D-314) finds the game repositories instead of
 // being told them. The starter as a whole is checked by the packages' workflow, on clean computers.
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,14 +14,14 @@ describe("the starter's --repos all", () => {
     const asked: { url: string; auth: string | null }[] = [];
     const pages = [
       [...Array.from({ length: 97 }, (_, i) => repo(`klaushofrichter/notes-${i}`)), repo("klaushofrichter/traders-game"), repo("klaushofrichter/extra-games"), repo("someone-else/other-game")],
-      [repo("klaushofrichter/loopy-game"), repo("klaushofrichter/old-game", { archived: true }), repo("KlausHofrichter/ge150pro-game"), repo("klaushofrichter/games-service"), repo("klaushofrichter/gameplan")],
+      [repo("klaushofrichter/loopy-game"), repo("klaushofrichter/old-game", { archived: true }), repo("KlausHofrichter/pedal-game"), repo("klaushofrichter/ge150pro-game"), repo("klaushofrichter/games-service"), repo("klaushofrichter/gameplan")],
     ];
     vi.stubGlobal("fetch", async (url: string, init: { headers: Record<string, string> }) => {
       asked.push({ url, auth: init.headers.Authorization ?? null });
       const page = Number(new URL(url).searchParams.get("page"));
       return new Response(JSON.stringify(pages[page - 1] ?? []), { status: 200 });
     });
-    expect(await allGameRepos("tok")).toEqual(["klaushofrichter/ge150pro-game", "klaushofrichter/loopy-game", "klaushofrichter/traders-game"]); // (the owner in one spelling)
+    expect(await allGameRepos("tok")).toEqual(["klaushofrichter/loopy-game", "klaushofrichter/pedal-game", "klaushofrichter/traders-game"]); // (the owner in one spelling; ge150pro-game is public, D-365)
     expect(asked.map((a) => new URL(a.url).searchParams.get("page"))).toEqual(["1", "2"]); // a short page is the last
     expect(asked.every((a) => a.auth === "Bearer tok" && a.url.startsWith("https://api.github.com/user/repos?"))).toBe(true);
   });
@@ -77,5 +77,18 @@ describe("the starter's programs and kiosk browser (D-357)", () => {
     const cmd = stopKioskOnWindows("C:\\Users\\O'Brien\\AppData\\Local\\GameTable\\kiosk-browser");
     expect(cmd).toContain("Contains('--user-data-dir=C:\\Users\\O''Brien\\AppData\\Local\\GameTable\\kiosk-browser')");
     expect(cmd).toMatch(/Stop-Process -Id \$_\.ProcessId/);
+  });
+});
+
+describe("the public game repositories (D-365)", () => {
+  const read = (...p: string[]) => readFileSync(join(import.meta.dirname, "..", ...p), "utf8");
+  it("are the same in the starter, the Windows script and the package's notes, ge150pro-game included", () => {
+    const launch = [...read("scripts", "package", "launch.ts").match(/const PUBLIC_REPOS = \[([^\]]*)\]/)![1]!.matchAll(/\$\{OWNER\}\/([\w.-]+)/g)].map((m) => m[1]);
+    const ps1 = [...read("scripts", "windows", "game-table.ps1").match(/\$PublicRepos = @\(([^)]*)\)/)![1]!.matchAll(/\$Owner\/([\w.-]+)/g)].map((m) => m[1]).filter((r) => r !== "games-service");
+    const notes = [...read("scripts", "package", "build.ts").match(/downloadedAtStart: \[([^\]]*)\]/)![1]!.matchAll(/github\.com\/klaushofrichter\/([\w.-]+)/g)].map((m) => m[1]);
+    expect(launch).toEqual(["extra-games", "synth-game", "ge150pro-game"]);
+    expect(ps1).toEqual(launch);
+    expect(notes).toEqual(launch);
+    for (const os of ["linux", "macos", "windows"]) for (const r of launch) expect(read("docs", "install", `${os}.md`), `${os}: ${r}`).toContain(`https://github.com/klaushofrichter/${r}`);
   });
 });

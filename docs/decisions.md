@@ -4049,3 +4049,13 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   ended. Every call of the starter is still checked at once with a throw, the expected exit 3 included, and
   `tests/ci-scripts.test.ts` fails if a call lacks that check or the reset comes before a call (with the two broken
   versions as its negative cases). Checked by running the workflow from the branch on Windows only, without publishing.
+- **D-365 · 2026-12-01 · Klaus** — **GE150 Pro is a public game repository for the local table too.** Klaus: "it shows
+  "private" in the board", then "I am OK with GE150 to be public. Ca nwe adjust the board display?"
+  `klaushofrichter/ge150pro-game` has been public on GitHub since its E-016, but the packages' starter and the Windows
+  script listed only extra-games and synth-game as public, so a local table marked GE150 Pro "private" on the board
+  and fetched it only after a GitHub sign-in. It joins the public lists (`PUBLIC_REPOS` in `launch.ts`,
+  `$PublicRepos` in `game-table.ps1`, the package's notes and the three install guides): downloaded without a sign-in
+  and shown without "private". Game keys (D-362) are unchanged: they cover only repositories GitHub reports as
+  private, which GE150 Pro already wasn't, so a key never carried it; a key holder now gets it with the public games.
+  Tables on the service already showed it as public (the service reads GitHub's flag). `tests/launcher.test.ts`
+  keeps the lists and guides in step.
