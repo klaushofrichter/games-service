@@ -23,7 +23,7 @@ export interface DevPoint { text: string; links: string[] }
  * (D-358) with a play button, linking to the video on YouTube; without the thumbnail, a tile drawn by the page.
  */
 export interface GameVideo {
-  /** The video's ID, as in https://www.youtube.com/watch?v=<youtubeId>. */
+  /** The video's ID, as in https://youtu.be/<youtubeId>. */
   youtubeId: string;
   /** The only text under the picture (D-361). */
   title: string;
@@ -78,6 +78,8 @@ export const GAME_PAGES: GamePage[] = [
   },
   {
     id: "backgammon", from: "extra",
+    // Klaus's own video (D-366), like Skat's.
+    video: { youtubeId: "APWGqk_xbJU", title: "Backgammon on the Game Table" },
     line: "Roll, move your checkers on the board, bear off first. AI at six strengths, wildbg among them.",
     lede: "The classic race for two, played on the board itself: roll, then tap or drag your checkers, hit blots and bear off first. Matches up to 100 points with the doubling cube and the Crawford rule, and AI players at six strengths: three of the game's own and three from wildbg, a neural-network engine.",
     links: [{ href: `${W}Backgammon`, label: "Backgammon on Wikipedia", note: "The rules, the doubling cube and the game's long history." }],
@@ -184,6 +186,8 @@ export const GAME_PAGES: GamePage[] = [
   },
   {
     id: "freecell", from: "built-in",
+    // Klaus's own video (D-366), like Skat's.
+    video: { youtubeId: "DbE1e7w6mkA", title: "FreeCell on the Game Table" },
     line: "Solitaire for one, played on the board: every deal can be solved.",
     lede: "A solitaire for one, played on the board itself: drag the cards with a finger, or tap them. Every deal can be solved, a hint shows the way, and undo takes anything back. Six card designs, chosen on the phone. It is the example of a game for one player on the board.",
     keeps: "The card design you chose.",
@@ -197,6 +201,8 @@ export const GAME_PAGES: GamePage[] = [
   },
   {
     id: "fm1-synth", from: "synth",
+    // Klaus's own video (D-366), like Skat's.
+    video: { youtubeId: "1TUPg8MP-4A", title: "FM-1 Synth on the Game Table" },
     line: "Not quite a game: the M-VAVE FM-1 or the SMK-37 synthesizer, emulated on the board.",
     lede: "Not quite a game: a pocket synthesizer, the M-VAVE FM-1 or its big sibling the SMK-37, emulated on the board. One player plays its keys, knobs and pads by touch, with as many fingers as they like, and picks one of the community's firmwares on their phone. Built on fm1-emu by Joakim Eriksson, which emulates both devices.",
     keeps: "Starred and hidden firmwares.",
@@ -359,7 +365,8 @@ function devSection(page: GamePage, repo: string): string {
   </div>`;
 }
 
-export const youtubeUrl = (id: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+/** The video's short link (D-366, Klaus: "this shorter one"). */
+export const youtubeUrl = (id: string) => `https://youtu.be/${encodeURIComponent(id)}`;
 /** The video's thumbnail on YouTube's image server (480 × 360, letterboxed to 16:9 by the tile). */
 export const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
 
