@@ -4035,3 +4035,10 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     and `installed-games` with `--json`, `-GameKey -SaveGameKey`, `GAME_KEY`, a wrong key (exit 3), an unknown option
     (exit 1), and a `-SmokeTest` start with the installed package's game on the table; Windows PowerShell 5.1 runs
     it in `windows-table.yml` once the change is on `production`.
+- **D-363 · 2026-12-01 · Claude** — **The e2e job's apt step retries.** Installing Chromium's system libraries and fonts
+  from apt timed out at 5 minutes twice on 2026-12-01 (Ubuntu's mirrors stalled on font packages from
+  security.ubuntu.com), so release checks failed before any test ran. The browser itself stays cached per Playwright
+  version and is installed without `--with-deps`. The system dependencies are now a step of their own: apt retries
+  each file five times and gives up on a stalled connection after 30 s, and the install is tried up to three times
+  (4.5 minutes each, with a short pause between) within 15 minutes. Only this setup is retried; a failing test still
+  fails the job. Asked for by Cluster after the second failure.
