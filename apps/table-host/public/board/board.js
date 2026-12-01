@@ -388,7 +388,8 @@ function noticeDialog(title, text, okLabel = "OK") {
  * people here can join, by the QR code on this network; games from git checkouts on this computer (local-table.sh
  * --all-games or --extra) run those clones at their branches, not what GitHub has. The other games' repositories too
  * (D-289): those the service delivers (its configured repositories, as GitHub has them now) and those the packages'
- * starter downloaded, each with its branch. Each game with its version, and games-service with the platform's: versions
+ * starter downloaded, each with its branch, and the packages it installed with a game key (D-362: as released then, not
+ * GitHub as it is now). Each game with its version, and games-service with the platform's: versions
  * people compare, not commits (D-290). The service's arrive a moment after the board starts, so an open notice fills
  * in as they come. Shown after the board starts, until dismissed; it comes back only when what it says
  * changes (another branch, the service back). Not on a remote board.
@@ -437,14 +438,21 @@ function localNoticeBody() {
   const downloads = downloaded.length
     ? `<p><b>Games downloaded from GitHub</b> when this table started.</p><ul class="local-checkouts">${downloaded.map(repoLine).join("")}</ul>`
     : "";
-  return `${service}${clones}${downloads}${fromService}`;
+  const packaged = byRepo("package");
+  const packages = packaged.length
+    ? `<p><b>Games installed from packages</b> of the Game Table service (a game key): each as it was released when it was
+        downloaded, not GitHub as it is now.</p><ul class="local-checkouts">${packaged.map(repoLine).join("")}</ul>`
+    : "";
+  return `${service}${clones}${downloads}${packages}${fromService}`;
 }
 function showLocalNotice() {
   if (localNotice) return putHtml(localNotice, localNoticeBody());
   if (localNoticeShown || REMOTE || !state?.localTable) return;
   const noService = state.cloud?.status === "disabled";
   const checkouts = state.checkouts ?? [];
-  const downloads = [...new Set(games.filter((g) => g.via === "download").map((g) => `${g.repo}@${g.branch ?? ""}`))].sort();
+  // Packages installed with a game key (D-362) count too, by their commit (a new package is a change worth saying).
+  const downloads = [...new Set(games.filter((g) => g.via === "download").map((g) => `${g.repo}@${g.branch ?? ""}`))].sort()
+    .concat([...new Set(games.filter((g) => g.via === "package").map((g) => `package:${g.repo}@${g.branch ?? ""}@${g.commit ?? ""}`))].sort());
   if (!noService && !checkouts.length && !downloads.length) return;
   localNoticeShown = true;
   const key = JSON.stringify([noService, checkouts.map((c) => [c.name, c.branch, c.commit, c.changed]), ...(downloads.length ? [downloads] : [])]);

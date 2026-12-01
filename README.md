@@ -96,7 +96,7 @@ board moves there; the table's own window says "The board moved to another scree
 | `scripts/site-screenshots.py` | Takes the game screenshots for the public website (`apps/cloud/public/site/`) from a host running every public game |
 | `scripts/soak.ts` | AI-only soak run over every game and player count |
 | `scripts/local-table.sh` | A Table Host on this computer against the live service, from any branch (see above) |
-| `scripts/package/` | Packages for one computer: Windows installer, macOS .pkg, Linux .tar.gz, on the release `local-table` (install guides in [docs/install/](docs/install/), D-256) |
+| `scripts/package/` | Packages for one computer: Windows installer, macOS .pkg, Linux .tar.gz, on the release `local-table` (install guides in [docs/install/](docs/install/), D-256; private games with a game key: [docs/install/private-games.md](docs/install/private-games.md), D-362) |
 | `scripts/windows/game-table.ps1` | Windows 11: downloads the games (private ones by name) and the tools it needs, and starts a table without the service ([runbook](docs/runbooks/windows.md), D-255) |
 | `docs/` | Decision log; the glossary, the cookbook and the architecture overview; `developers/` (the game developer guide); `runbooks/` for running a table locally with Docker and for resetting and restoring the service's state |
 | `tests/` | Vitest suites that drive a real host through the board control API and fake decks |
@@ -193,6 +193,18 @@ own.
 Ticking a repository trusts its code on that table PC (rules run in-process, D-035). The ticks, and repositories added
 in the console, are kept by the service across restarts (D-114). A table approved with an access code gets the
 repositories of the code's scope instead of ticks.
+
+## Game keys
+
+A game key lets someone without GitHub access put the private repositories' games on a table installed from a
+package (D-362). Create one in the console under *Game keys*: who it is for, a validity (one, three, six or twelve
+months; one by default, never forever) and the private repositories it covers (all of them, also ones added later,
+or chosen ones). The console shows the key (`gtk_…`) once, with ready command lines; the service keeps only a hash.
+The packages' starter downloads the current bundle of each repository the key covers from
+`/api/game-keys/bundles` (`game-table download-games --game-key …`, or every start once the key is saved), only when
+its hash changed, and installs it where a private repository from GitHub goes. A key only downloads: it connects no
+table. Expired or revoked, it downloads nothing more, and what it downloaded keeps working. For players:
+[docs/install/private-games.md](docs/install/private-games.md).
 
 ## Access codes
 
@@ -312,6 +324,7 @@ Single records are removed in the console (D-115):
   by themselves.
 - **Download tokens:** listed by label and expiry (never the token itself) with *Revoke*.
 - **Access codes** and **console-added repositories:** *Delete* and *Remove* on their rows.
+- **Game keys:** *Revoke* and *Delete* on their rows (D-362); one expired or revoked more than a year ago goes by itself.
 
 Everything at once, and going back to a backup, are runbooks for someone with cluster access:
 

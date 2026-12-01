@@ -23,7 +23,7 @@ import { join } from "node:path";
 const KEEP_ASIDE = 3;
 
 /** Collections of JSON records; each record is a small object keyed by a string. */
-export type Kind = "table" | "log" | "invite" | "download" | "session" | "repo" | "code" | "setting" | "removed";
+export type Kind = "table" | "log" | "invite" | "download" | "session" | "repo" | "code" | "gamekey" | "setting" | "removed";
 
 export interface StoreOptions {
   /** DATA_DIR; unset = in memory only. */
