@@ -5,7 +5,8 @@ A Table Host of its own (port 8097) with a game of Pachisi running (AI players, 
 table). A second board window (another tab, so another tab id) shows "The board is open in another window", names the
 game, and gets no table state. "Show the board here" moves the board: the first window shows "The board moved to
 another window", the second shows the game. A reload of the window that has the board keeps it without a question. A player's deck opened in a second tab moves
-there; the first tab says so and takes it back with "Use this window" (D-133).
+there; the first tab says so and takes it back with "Use this window" (D-133). An exchange window open on the board that
+is replaced closes, and the game no longer holds for it (D-357).
 """
 import os, sys
 from playwright.sync_api import sync_playwright
@@ -52,10 +53,19 @@ try:
         second.reload()
         second.wait_for_selector("#elsewhere-layer:not([hidden])", timeout=10000)
 
-        # Take over: the board moves.
+        # The first window has an exchange window open: the game holds for it (D-352).
+        first.click("#settings-button")
+        ai = [x for x in a("GET", "/state")["players"] if x["kind"] == "ai"][0]
+        first.click(f".overlay.settings [data-exchange='{ai['id']}']")
+        first.wait_for_selector(".overlay.exchange")
+        wait(lambda: (a("GET", "/state").get("pause") or {}).get("reason") == "exchange", 10, "the exchange hold")
+
+        # Take over: the board moves. The replaced window's exchange window closes and holds no more (D-357).
         second.click("[data-elsewhere=here]")
         second.wait_for_selector("#game-layer:not([hidden])", timeout=10000)
         first.wait_for_selector("#elsewhere-layer:not([hidden]) >> text=The board moved to another window", timeout=10000)
+        wait(lambda: a("GET", "/state")["phase"] == "active", 10, "the game to go on without the replaced board's hold")
+        assert first.locator(".overlay.exchange").count() == 0, "the replaced board kept its exchange window"
         first.screenshot(path=os.path.join(OUT, "one-board-replaced.png"))
         first.wait_for_timeout(2500)
         assert second.locator("#elsewhere-layer:not([hidden])").count() == 0, "the first window came back by itself"

@@ -3858,4 +3858,6 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `tests/log-cutover.test.ts` (unreadable saves, an empty interrupted log), `tests/ci-scripts.test.ts` (the runbook
   script with stand-ins for docker and curl: a failing health check fails it; the publish job's conditions),
   `tests/launcher.test.ts`, `tests/cloud.test.ts`, `tests/table-retention.test.ts`, `tests/extra-games.test.ts` (the
-  service refuses to start), `tests/remote-sw.test.ts`; `scripts/e2e/website.py` (the Terms routed to the table).
+  service refuses to start), `tests/remote-sw.test.ts`; `scripts/e2e/website.py` (the Terms routed to the table), `one_board.py` (the replaced
+  board's exchange window closes and the game goes on), `remote.py` (Rita's exchange window closes when board control
+  is switched off, and the game goes on).
