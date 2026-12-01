@@ -17,6 +17,23 @@ export interface GameLink { href: string; label: string; note: string; sponsored
  * GUIDE's). `text` may mark code with backticks.
  */
 export interface DevPoint { text: string; links: string[] }
+/**
+ * A video about the game on YouTube (D-356), shown as a box under "More about <game>": a tile drawn by the page itself
+ * that links to the video on YouTube. Nothing is embedded or loaded from YouTube when the page opens.
+ */
+export interface GameVideo {
+  /** The video's ID, as in https://www.youtube.com/watch?v=<youtubeId>. */
+  youtubeId: string;
+  title: string;
+  /** The channel that published it. */
+  channel?: string;
+  /** Its length as people read it, e.g. "12:34". */
+  length?: string;
+  /** A few words more about it after the length and channel, e.g. "no narration". */
+  detail?: string;
+  /** The short line under the title; "Watch on YouTube" when none. */
+  note?: string;
+}
 export interface GamePage {
   id: string;
   /** Where the game comes from, as the landing page's cards name it. */
@@ -31,6 +48,8 @@ export interface GamePage {
   links: GameLink[];
   /** Points of interest for developers (D-351), shown at the end of the page; none: no such section. */
   dev?: DevPoint[];
+  /** A video about the game (D-356), in a box under the links; none: no box. */
+  video?: GameVideo;
 }
 
 /** The developer guide (docs/developers/game-development.md) on GitHub, and the sections the points link to by anchor. */
@@ -165,6 +184,8 @@ export const GAME_PAGES: GamePage[] = [
       { text: "Seeded deals: a seed setting drawn anew for every game (`random: true`); the same seed deals the same cards, hand after hand.", links: ["games/skat/rules.ts", "#4-the-manifest"] },
       { text: "Played from all four edges (`facing: \"any\"`): the cards face their players, the texts turn with the board.", links: ["games/skat/board.js", "#9-the-board-ui-boardjs"] },
     ],
+    // Klaus's own video of Skat on the board; its title on YouTube is only the website's address (D-356).
+    video: { youtubeId: "D-wh7wDRM4Q", title: "Skat on the Game Table", channel: "Klaus Hofrichter", length: "1:51", detail: "no narration" },
   },
   {
     id: "freecell", from: "built-in",
@@ -343,6 +364,28 @@ function devSection(page: GamePage, repo: string): string {
   </div>`;
 }
 
+export const youtubeUrl = (id: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+
+/** The video box (D-356): one link to the video on YouTube, its tile drawn here (no picture, no request to YouTube). */
+function videoBox(page: GamePage): string {
+  const v = page.video;
+  if (!v) return "";
+  const note = v.note ?? "Watch on YouTube";
+  // "A 1:51 video by Klaus Hofrichter, no narration · Watch on YouTube".
+  const about = [v.length || v.channel ? `A${v.length ? ` ${v.length}` : ""} video${v.channel ? ` by ${v.channel}` : ""}` : "", v.detail ?? ""].filter(Boolean).join(", ");
+  const label = `Watch ${v.title}${v.length ? `, a ${v.length} video,` : ""} on YouTube`;
+  // Four card suits, faint, around the play button.
+  const suits = [["♠", 22, 30, -12], ["♥", 138, 28, 10], ["♣", 30, 80, 8], ["♦", 108, 84, -8]]
+    .map(([c, x, y, r]) => `<text x="${x}" y="${y}" transform="rotate(${r} ${x} ${y})"${c === "♥" || c === "♦" ? ' class="red"' : ""}>${c}</text>`)
+    .join("");
+  return `<a class="video-card rv" style="--d:.14s" id="video" href="${esc(youtubeUrl(v.youtubeId))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">
+        <span class="vc-head">Video</span>
+        <span class="vc-tile"><svg class="vc-suits" viewBox="0 0 160 90" aria-hidden="true" focusable="false">${suits}</svg><span class="vc-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>${v.length ? `<span class="vc-len">${esc(v.length)}</span>` : ""}</span>
+        <span class="vc-title">${esc(v.title)}</span>
+        <span class="vc-line">${about ? `${esc(about)} · ` : ""}<span class="vc-note">${esc(note)} <span aria-hidden="true">↗</span></span></span>
+      </a>`;
+}
+
 /** The parts of a game's page, for the {{…}} places of game.html. */
 export async function gameParts(id: string): Promise<Record<string, string> | null> {
   const page = gamePage(id);
@@ -367,6 +410,7 @@ export async function gameParts(id: string): Promise<Record<string, string> | nu
     rules: d.rules.html,
     links: linkList(d, page),
     developers: devSection(page, d.repo),
+    video: videoBox(page),
     sponsored: page.links.some((l) => l.sponsored)
       ? `<p class="disclosure">The Amazon link above is a sponsored (affiliate) link: as an Amazon Associate we earn from qualifying purchases. It costs you nothing extra, and it does not change what we write.</p>`
       : "",

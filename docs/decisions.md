@@ -3758,3 +3758,32 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   without replay; an AI-only simulation of every built-in game that supports one verifies, Quartet played and
   replayed), `tests/game-time.test.ts`, `tests/game-viewer.test.ts`, the games' tests (FreeCell's replay checks);
   `scripts/e2e/logs.py`.
+
+- **D-356 · 2026-12-01 · Klaus** — **A video box on Skat's page, linking to the video on YouTube.** Klaus: "You can
+  embed a video to the Skat game page, https://www.youtube.com/watch?v=D-wh7wDRM4Q - put it into a box underneath the
+  More about Skat box. When clicked, it goes to youTube." The video is his own, of Skat on the Game Table board: on
+  YouTube it is titled only with the website's address, by Klaus Hofrichter, 1:51 long, with no speech and nearly no
+  sound.
+  - **Where:** in the side column of the rules section, directly under *More about Skat*, in the same style (a card
+    with a brass heading, *Video*). The two now stand in one column (`.side-col`) that stays in view while the rules
+    scroll, as the links alone did.
+  - **What:** a 16:9 tile drawn by the page (the felt gradient, four faint card suits, a large brass play button, the
+    length in a corner), the title *Skat on the Game Table* (YouTube's own title is just the address), and one line:
+    "A 1:51 video by Klaus Hofrichter, no narration · Watch on YouTube". No language is named (there is no speech).
+  - **One link, opening apart:** the whole box is one link to `https://www.youtube.com/watch?v=D-wh7wDRM4Q`
+    (`target="_blank" rel="noopener noreferrer"`), labelled "Watch Skat on the Game Table, a 1:51 video, on YouTube";
+    a focus ring as on the carousel; the play button's hover grows it, not with reduced motion.
+  - **Nothing from YouTube until it is clicked:** no frame and no thumbnail, so opening the page makes no request to
+    YouTube or any other website (no cookies, no consent needed). The YouTube link joins the checked list of outside
+    links.
+  - **Data:** `video` in `GAME_PAGES` (`apps/cloud/src/site-games.ts`): `youtubeId`, `title`, and optional `channel`,
+    `length`, `detail` (a few words after them, here "no narration") and `note` (the link's words, "Watch on YouTube"
+    when none). A game without `video` has no box; today only Skat has one.
+  - Skat's page grew by about 3.4 KB (47 887 → 51 328 bytes, 15 432 compressed); its bound in
+    `tests/website.test.ts` goes from 50 000 to 54 000 bytes (compressed unchanged, 16 000).
+  *Implementation (Claude):* `apps/cloud/src/site-games.ts` (`GameVideo`, `youtubeUrl`, the box),
+  `apps/cloud/public/site-pages/game.html` (the side column, the box's styles). Checks: `tests/site-games.test.ts`
+  (the box only on Skat's page, right after *More about*, before the developers' section; one link with its address,
+  target, rel and label; no frame or picture from anywhere; the YouTube link in the list of outside links, "Klaus,
+  2026-12-01"), `tests/website.test.ts` (the page's size); `scripts/e2e/website.py` passes (no sideways scroll at
+  375 px, no console errors, every link has a place).
