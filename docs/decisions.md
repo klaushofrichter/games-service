@@ -4046,4 +4046,6 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   with game keys (D-362) failed on both Windows runners after every check had passed: GitHub ends each PowerShell step
   with `exit $LASTEXITCODE`, so the refused key's exit code 3, which the last check expects, failed the step. The step
   now resets `$LASTEXITCODE` once its checks have passed, and stopping the stand-in service ignores one that already
-  ended. Checked by running the workflow from the branch on Windows only, without publishing.
+  ended. Every call of the starter is still checked at once with a throw, the expected exit 3 included, and
+  `tests/ci-scripts.test.ts` fails if a call lacks that check or the reset comes before a call (with the two broken
+  versions as its negative cases). Checked by running the workflow from the branch on Windows only, without publishing.
