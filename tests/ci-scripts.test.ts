@@ -79,3 +79,35 @@ describe("the packages' publish step (D-357)", () => {
     expect(publish).not.toContain("commits/$REF");
   });
 });
+
+describe("the Windows package's game-key step (D-364)", () => {
+  const wf = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "local-table-packages.yml"), "utf8");
+  // GitHub ends a PowerShell step with "exit $LASTEXITCODE", so the step resets it at its end. That reset must never
+  // hide a failure: every call of the starter is followed at once by a check of its exit code that throws, and the
+  // reset comes after the last of them.
+  const problems = (step: string): string[] => {
+    const lines = step.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+    const out: string[] = [];
+    const reset = lines.findIndex((l) => l === "$global:LASTEXITCODE = 0");
+    if (reset !== lines.length - 1) out.push("the reset is not the step's last line");
+    lines.forEach((l, i) => {
+      if (!l.includes('& "$app\\game-table.cmd"')) return;
+      if (!/^if \(\$LASTEXITCODE -ne \d+\) \{ throw /.test(lines[i + 1] ?? "")) out.push(`no exit-code check after: ${l}`);
+      if (reset !== -1 && reset < i) out.push(`a call after the reset: ${l}`);
+    });
+    return out;
+  };
+  const step = wf.slice(wf.indexOf("# A stand-in for the service that refuses every key"), wf.indexOf("\n  test-macos:"));
+
+  it("checks every exit code with a throw and resets $LASTEXITCODE only at the end", () => {
+    expect(step).toContain('& "$app\\game-table.cmd" download-games');
+    expect(problems(step)).toEqual([]);
+  });
+
+  it("would catch a check removed, or the reset moved before a call", () => {
+    const noCheck = step.replace(/\n\s*if \(\$LASTEXITCODE -ne 3\) \{ throw "download-games with GAME_KEY[^\n]*/, "");
+    expect(problems(noCheck)).toEqual([expect.stringContaining("no exit-code check after")]);
+    const early = step.replace(/\n\s*\$global:LASTEXITCODE = 0/, "").replace("Remove-Item Env:CI", "$global:LASTEXITCODE = 0\n          Remove-Item Env:CI");
+    expect(problems(early)).toContain("the reset is not the step's last line");
+  });
+});
