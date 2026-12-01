@@ -8,6 +8,10 @@ history.
 
 ## [Unreleased]
 
+- Games from before the update can no longer be replayed or resumed; finish or delete saved games first. Every new game
+  log records its format (`logFormat` 3); older logs are still listed and downloaded, but the Game Viewer, verify and
+  the saves list say "This game was recorded before the log change of 30 November 2026 and can't be replayed"; a saved
+  game from before can be deleted (`DELETE /saves/{id}`). Games' `onSeatLeft` is never called and is deprecated (D-355).
 - Board: exchanging a player for an AI player chooses its play style or level (the game's AI options, preset as for a
   new AI player); `POST /exchange` takes `aiOptions`. While the exchange window is open the game holds (no moves, timers
   stopped) and goes on when it closes, its board goes, or a minute after the board stops answering (D-352).

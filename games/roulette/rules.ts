@@ -277,16 +277,6 @@ export default defineGame<State>({
     return { state: { ...s, names: { ...s.names, [seat.seat]: seat.name } } };
   },
 
-  onSeatLeft(s, seat, ctx) {
-    const active = s.active.filter((x) => x !== seat);
-    if (!active.length) return "end";
-    const bets = { ...s.bets };
-    delete bets[seat];
-    const next = { ...s, active, bets };
-    if (s.phase === "betting" && allDone(next)) return spin(next, ctx);
-    return { state: next, events: [{ name: "playerLeft", data: { seat } }] };
-  },
-
   view(s, seat) {
     const mine = s.bets[seat] ?? [];
     return {

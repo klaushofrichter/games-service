@@ -2,15 +2,15 @@
 // input so a replay gets the same values. The test game records ctx.now() for every input in its state.
 import { describe, expect, it } from "vitest";
 import { defineGame } from "../packages/sdk/src/index.ts";
-import { manifestSchema } from "../packages/protocol/src/index.ts";
-import { GameRuntime, VirtualClock, replay, replayLog, stateHash, type Clock } from "../apps/table-host/src/runtime.ts";
+import { manifestSchema, OLD_LOG_NOTE } from "../packages/protocol/src/index.ts";
+import { GameRuntime, OldLogError, VirtualClock, replay, replayLog, stateHash, type Clock } from "../apps/table-host/src/runtime.ts";
 
 type S = { seen: [string, number][] };
 const def = defineGame<S>({
   setup: (ctx) => ({ seen: [["setup", ctx.now()]] }),
   onIntent: (s, seat, intent, ctx) => (intent.name === "tap" ? { state: { seen: [...s.seen, [`tap${seat}`, ctx.now()]] } } : { reject: "no" }),
   onTimer: (s, id, ctx) => ({ state: { seen: [...s.seen, [id, ctx.now()]] } }),
-  onSeatLeft: (s, seat, ctx) => ({ state: { seen: [...s.seen, [`left${seat}`, ctx.now()]] } }),
+  onSeatChanged: (s, seat, ctx) => ({ state: { seen: [...s.seen, [`changed${seat.seat}`, ctx.now()]] } }),
   view: (s) => s,
   boardView: (s) => s,
   isOver: () => null,
@@ -60,11 +60,11 @@ describe("game time (D-126)", () => {
     rt.resume("player");
     clock.t += 100;
     rt.fireTimer("flag");
-    rt.seatLeft(1);
+    rt.seatChanged({ ...seats[1], playerId: "q1", name: "Q1" });
     const seen = (rt.state as S).seen;
-    expect(seen).toEqual([["setup", 0], ["tap0", 1500], ["tap1", 1750], ["flag", 1850], ["left1", 1850]]);
+    expect(seen).toEqual([["setup", 0], ["tap0", 1500], ["tap1", 1750], ["flag", 1850], ["changed1", 1850]]);
     const gts = rt.log.filter((r) => "gt" in r).map((r) => [r.t, (r as { gt: number }).gt]);
-    expect(gts).toEqual([["intent", 1500], ["intent", 1750], ["timer", 1850], ["seatLeft", 1850]]);
+    expect(gts).toEqual([["intent", 1500], ["intent", 1750], ["timer", 1850], ["seatChanged", 1850]]);
     const { stateHash: hash } = end(rt);
     expect(replay(manifest, def, rt.log)).toBe(hash);
   });
@@ -77,17 +77,16 @@ describe("game time (D-126)", () => {
     expect(rt.log.at(-1)).toMatchObject({ t: "intent", accepted: false, gt: 42 });
   });
 
-  it("replays a log from before D-126 (no gt) with game time 0", () => {
+  it("refuses a log from before the log change (D-355), and replays a current one", () => {
     const clock = new HandClock();
     const rt = new GameRuntime(manifest, def, 1, {}, seats, clock);
     clock.t += 900;
     rt.submit(0, { name: "tap" }, "human");
     end(rt);
-    const old = rt.log.map((r) => {
-      const { gt: _gt, ...rest } = r as Record<string, unknown>;
-      return rest;
-    }) as typeof rt.log;
-    expect((replayLog(manifest, def, old).state as S).seen).toEqual([["setup", 0], ["tap0", 0]]);
+    const { logFormat: _f, ...start } = rt.log[0] as Record<string, unknown>;
+    const old = [start, ...rt.log.slice(1)] as typeof rt.log;
+    expect(() => replayLog(manifest, def, old)).toThrow(OldLogError);
+    expect(() => replayLog(manifest, def, old)).toThrow(OLD_LOG_NOTE);
     expect(stateHash(replayLog(manifest, def, rt.log).state)).toBe(stateHash(rt.state));
   });
 });

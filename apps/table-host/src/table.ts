@@ -5,6 +5,7 @@ import { EventEmitter } from "node:events";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import {
   CODE_ALPHABET,
+  OLD_LOG_NOTE,
   PLAYER_COLORS,
   allowedPlayerCounts,
   maxPlayers,
@@ -24,7 +25,7 @@ import { count, createRng, list, type GameEvent, type Intent, type SeatInfo } fr
 import { GameData, GameDataError, type GameRef } from "./game-data.ts";
 import { HOW_TO_PLAY, settingsWithDefaults, type InstalledGame } from "./games.ts";
 import { withStatistics } from "./stats.ts";
-import { GameRuntime, realClock, type AiMoveMeta, type LogRecord, type PauseReason, type ResumeReason } from "./runtime.ts";
+import { GameRuntime, isCurrentLog, realClock, type AiMoveMeta, type LogRecord, type PauseReason, type ResumeReason } from "./runtime.ts";
 import { movesFor } from "./moves.ts";
 import { baseMeta, countRecords, rebuild, verifyGame, verifySummary } from "./game-log.ts";
 import { AiCancelled, AiWorker, aiMove, isPromise, usesWorker } from "./ai.ts";
@@ -1242,8 +1243,7 @@ export class Table extends EventEmitter {
     if (reason === "evicted" && this.protectedPlayer()?.id === p.id)
       throw new TableError(409, `${p.name} is the last player at the table; a game needs one (the developer setting under Advanced on the board allows games without)`);
     if (p.graceTimer) clearTimeout(p.graceTimer);
-    // Never one of the running game's seats (refused above), so the game is not told: games hear onSeatLeft only in
-    // old logs (D-159).
+    // Never one of the running game's seats (refused above), so the game is not told (D-159, D-355).
     this.players.delete(playerId);
     this.awaySince.delete(playerId);
     this.emit("removed", playerId, reason);
@@ -2478,7 +2478,8 @@ export class Table extends EventEmitter {
     for (const { dir, meta, records } of await this.logs.interrupted()) {
       const game = this.games.get(meta.gameId);
       const same = game && game.manifest.version === meta.gameVersion ? game : undefined;
-      const rebuilt = records[0]?.t === "start" ? rebuild(same, records) : null;
+      const old = !isCurrentLog(records); // from before the log change (D-355): packed as it is, never replayed
+      const rebuilt = records[0]?.t === "start" && !old ? rebuild(same, records) : null;
       const lastAt = records.at(-1)?.at;
       const endedAt = typeof lastAt === "number" && lastAt > 1e12 ? lastAt : Date.parse(meta.startedAt) || Date.now();
       const log: LogRecord[] = [...records, { t: "end", at: endedAt, reason: "interrupted", summary: null, stateHash: rebuilt?.hash ?? null }];
@@ -2489,7 +2490,7 @@ export class Table extends EventEmitter {
         endReason: "interrupted",
         result: "The table stopped during the game.",
         counts: countRecords(records),
-        verify: { checked: 0, ok: 0, failed: [], skipped: rebuilt ? "interrupted: the state was rebuilt by replay, there is no end state to compare with" : "interrupted, and the game could not be replayed on this table" },
+        verify: { checked: 0, ok: 0, failed: [], skipped: old ? OLD_LOG_NOTE : rebuilt ? "interrupted: the state was rebuilt by replay, there is no end state to compare with" : "interrupted, and the game could not be replayed on this table" },
       };
       try {
         await this.logs.saveInterrupted(dir, full, log, rebuilt?.state, movesFor(same, log));

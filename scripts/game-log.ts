@@ -13,9 +13,9 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { loadGames, type InstalledGame } from "../apps/table-host/src/games.ts";
-import { LogStore, parseLogLines, type RunMeta } from "../apps/table-host/src/logs.ts";
+import { isCurrentMeta, LogStore, parseLogLines, type RunMeta } from "../apps/table-host/src/logs.ts";
 import { buildMoves, isProblem, packedList, stateAt, type MoveList, type MoveRow } from "../apps/table-host/src/moves.ts";
-import type { LogRecord } from "../apps/table-host/src/runtime.ts";
+import { isCurrentLog, OldLogError, type LogRecord } from "../apps/table-host/src/runtime.ts";
 
 const USAGE = `usage: node scripts/game-log.ts <log.zip|folder> [info | moves [N[-M]] | move N | line L | state N [--before]]
   options: --game G  --games DIR  --seat S  --moves-only  --problems  --json`;
@@ -87,6 +87,8 @@ function rowLines(meta: RunMeta, start: number, r: MoveRow, columns: { key: stri
 async function main() {
   const o = parseArgs(process.argv.slice(2));
   const log = await readLog(o.file);
+  // A log from before the log change (D-355) is not read move by move: the same note as on the table.
+  if (!isCurrentMeta(log.meta) || !log.games.every(isCurrentLog)) throw new OldLogError();
   const records = log.games[o.game - 1];
   if (!records) throw new Error(`the log has ${log.games.length} game(s); there is no game ${o.game}`);
   const r = await rules(log.meta, o.gameDirs);

@@ -35,7 +35,7 @@ export interface State {
   bets: number; // bets and raises on this street (capped at 4)
   needToAct: number[];
   /** Seats that may only call on this street: they had acted before a short all-in, which reopens no raising. */
-  callOnly?: number[];
+  callOnly: number[];
   toAct: number | null;
   lastAction: { seat: number; action: string; amount: number } | null;
   result: { winners: Winner[]; shown: Record<number, Card[]>; byFold: boolean } | null;
@@ -94,8 +94,8 @@ const clone = (s: State): State => ({
   dealt: [...s.dealt],
   inHand: [...s.inHand],
   needToAct: [...s.needToAct],
-  callOnly: [...(s.callOnly ?? [])],
-  stats: Object.fromEntries(Object.entries(s.stats ?? {}).map(([k, v]) => [k, { ...v }])),
+  callOnly: [...s.callOnly],
+  stats: Object.fromEntries(Object.entries(s.stats).map(([k, v]) => [k, { ...v }])),
 });
 
 function startHand(prev: State, ctx: GameContext): { state: State; events: GameEvent[] } {
@@ -249,7 +249,7 @@ export function legalActions(s: State, seat: number) {
   if (s.phase !== "betting" || s.toAct !== seat) return null;
   const toCall = s.currentBet - (s.roundBet[seat] ?? 0);
   const stack = s.stacks[seat];
-  const canRaise = s.bets < 4 && stack > toCall && !(s.callOnly ?? []).includes(seat);
+  const canRaise = s.bets < 4 && stack > toCall && !s.callOnly.includes(seat);
   return {
     fold: toCall > 0,
     check: toCall === 0,
@@ -280,7 +280,7 @@ function act(prev: State, seat: number, action: string, ctx: GameContext) {
       break;
     case "raise":
     case "bet": {
-      if (legal.raise === null) return { reject: s.bets >= 4 ? "betting is capped this round" : (s.callOnly ?? []).includes(seat) ? "a short all-in reopens no raising: call or fold" : "not enough points to raise" };
+      if (legal.raise === null) return { reject: s.bets >= 4 ? "betting is capped this round" : s.callOnly.includes(seat) ? "a short all-in reopens no raising: call or fold" : "not enough points to raise" };
       amount = pay(s, seat, toCall + betSize(s));
       if (s.stats[seat]) s.stats[seat].raises++;
       const now = s.roundBet[seat];
@@ -297,7 +297,7 @@ function act(prev: State, seat: number, action: string, ctx: GameContext) {
           // A short all-in is treated as a call: players who already acted only have to match it, and may not
           // raise again on it (those still to act keep their options).
           const acted = s.inHand.filter((x) => x !== seat && !s.allIn[x] && !prev.needToAct.includes(x));
-          s.callOnly = [...new Set([...(s.callOnly ?? []), ...acted])];
+          s.callOnly = [...new Set([...s.callOnly, ...acted])];
           s.needToAct = s.inHand.filter((x) => x !== seat && !s.allIn[x] && (s.roundBet[x] ?? 0) < now);
         }
       }
@@ -355,6 +355,7 @@ export default defineGame<State>({
       currentBet: 0,
       bets: 0,
       needToAct: [],
+      callOnly: [],
       toAct: null,
       lastAction: null,
       result: null,
@@ -384,39 +385,6 @@ export default defineGame<State>({
   // Another player took over the seat (D-159): the seat's chips and cards stay, the name changes.
   onSeatChanged(prev, seat) {
     return { state: { ...prev, names: { ...prev.names, [seat.seat]: seat.name } } };
-  },
-
-  onSeatLeft(prev, seat, ctx) {
-    if (!prev.seats.includes(seat)) return { state: prev };
-    const s = clone(prev);
-    // Seats in order after the leaver, worked out before the leaver is removed.
-    const after = [...prev.seats.slice(prev.seats.indexOf(seat) + 1), ...prev.seats.slice(0, prev.seats.indexOf(seat))];
-    s.seats = s.seats.filter((x) => x !== seat);
-    if (prev.dealer === seat) {
-      // The button stays where it was: the seat before the leaver now holds it, so the next hand moves on normally.
-      s.dealer = after.at(-1) ?? s.seats[0];
-    }
-    s.inHand = s.inHand.filter((x) => x !== seat);
-    s.needToAct = s.needToAct.filter((x) => x !== seat);
-    const withChips = s.seats.filter((x) => s.stacks[x] > 0 || s.inHand.includes(x));
-    if (withChips.length < 2 && s.phase === "betting" && s.inHand.length === 1) {
-      const r = finishHand(s, ctx, true);
-      return { state: { ...r.state, over: true }, events: r.events };
-    }
-    if (withChips.length < 2) return { state: { ...s, over: true }, events: [{ name: "gameOver" }] };
-    if (s.phase === "betting") {
-      const left = [{ name: "playerLeft", data: { seat } }];
-      const open = s.needToAct.filter((x) => s.inHand.includes(x) && !s.allIn[x]);
-      if (s.inHand.length === 1 || !open.length) return advance(s, ctx, left);
-      if (prev.toAct === seat) {
-        // The turn passes to the next player after the leaver who still has to act.
-        s.needToAct = open;
-        s.toAct = after.find((x) => open.includes(x)) ?? open[0];
-        if (s.turnMs > 0) ctx.setTimer("turn", s.turnMs);
-      }
-      return { state: s, events: left };
-    }
-    return { state: s, events: [{ name: "playerLeft", data: { seat } }] };
   },
 
   view(s, seat) {

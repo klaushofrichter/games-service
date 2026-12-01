@@ -165,15 +165,6 @@ describe("betting rules", () => {
     expect(state().result.winners[0].seat).not.toBe(first);
   });
 
-  it("continues when a player leaves mid-hand, and ends when one remains", () => {
-    const { rt, state } = start(game, 3, { turnSeconds: 0 });
-    const s = state() as State;
-    const notActing = s.seats.find((x) => x !== s.toAct)!;
-    const acting = s.toAct;
-    expect(rt.seatLeft(notActing)).toBe(false);
-    expect(state().toAct).toBe(acting); // the turn did not jump
-    expect(rt.seatLeft(acting!)).toBe(true);
-  });
 });
 
 describe("AI simulation", () => {
@@ -284,21 +275,4 @@ describe("regressions from review", () => {
     expect(s.result).not.toBeNull();
   });
 
-  it("passes the turn to the next seat after a player who leaves on their turn", () => {
-    const { rt, state } = start(game, 4, { turnSeconds: 0, startPoints: 1000 });
-    const s0 = state() as State;
-    const leaver = s0.toAct!;
-    const order = s0.seats;
-    const expected = order[(order.indexOf(leaver) + 1) % order.length];
-    rt.seatLeft(leaver);
-    expect(state().toAct).toBe(expected);
-  });
-
-  it("never names a player who left as the winner", () => {
-    const { rt, state } = start(game, 3, { turnSeconds: 0 });
-    rt.state = fixed(state(), { stacks: { 0: 100, 1: 100, 2: 5000 } });
-    rt.seatLeft(2);
-    rt.seatLeft(1);
-    expect(rt.summary?.text).not.toMatch(/Cleo/);
-  });
 });

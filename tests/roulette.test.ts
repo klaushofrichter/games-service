@@ -109,17 +109,16 @@ describe("rules", () => {
     expect(expectReplay(game, rt)).toBe(true);
   });
 
-  it("lets players join and leave between and during rounds", () => {
+  it("lets players join between and during rounds", () => {
     const { rt, state } = start(game, 2, {}, 4);
     rt.seatJoined({ seat: 2, playerId: "p2", name: "Cleo", kind: "human" });
     expect(state().balances[2]).toBe(1000);
     rt.submit(0, { name: "placeBet", payload: { type: "red", amount: 10 } }, "human");
     rt.submit(0, { name: "done" }, "human");
     rt.submit(2, { name: "done" }, "human");
-    expect(rt.seatLeft(1)).toBe(false); // the last undecided player leaves: the wheel spins
-    expect(state().phase).toBe("result");
-    expect(rt.seatLeft(0)).toBe(false);
-    expect(rt.seatLeft(2)).toBe(true); // nobody left
+    expect(state().phase).toBe("betting"); // seat 1 has not decided yet
+    rt.submit(1, { name: "done" }, "human");
+    expect(state().phase).toBe("result"); // everyone decided: the wheel spins
   });
 });
 

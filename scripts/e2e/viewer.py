@@ -4,10 +4,11 @@
 A coin-flip game played with a phone and a Pachisi simulation appear in the board's Game logs (from the lobby and from
 the settings). A game's moves show as numbered rows with the game's columns; the filters, "Move #" and paging work; a
 move opens in full with its reference to copy, the state before and after, and the previous and next move; a
-simulation's games can be switched; and the panel fits when the board faces an east or west edge.
+simulation's games can be switched; and the panel fits when the board faces an east or west edge. A log from before the
+log change (D-355) is listed, dimmed and marked old, and a tap shows the note instead of opening it.
 Starts its own table host.
 """
-import os, sys, tempfile
+import json, os, sys, tempfile, zipfile
 from playwright.sync_api import sync_playwright
 from common import api, errors, join_deck, start_table, wait, watch
 
@@ -21,7 +22,19 @@ def t(method, path, body=None):
     return api(method, path, body, base=TABLE, key=KEY)
 
 
-host = start_table(8114, TABLE_KEY=KEY, TABLE_NAME="Den", AI_DELAY_MS="150", DATA_DIR=tempfile.mkdtemp(prefix="e2e-viewer-"), PUBLIC_URL=TABLE)
+OLD_NOTE = "This game was recorded before the log change of 30 November 2026 and can't be replayed."
+OLD_ID = "20261120120000-coin-flip-0ld1"
+DATA = tempfile.mkdtemp(prefix="e2e-viewer-")
+# A log from before the log change (D-355): run.json format 2, a start record without logFormat, an input without gt.
+os.makedirs(os.path.join(DATA, "logs"))
+with zipfile.ZipFile(os.path.join(DATA, "logs", f"{OLD_ID}.zip"), "w") as z:
+    z.writestr("run.json", json.dumps({"id": OLD_ID, "format": "gametable-log/2", "kind": "game", "tableName": "Den", "gameId": "coin-flip", "gameName": "Coin Flip", "gameVersion": "2026.10.23.1", "simulation": False, "startedAt": "2026-11-20T12:00:00.000Z", "endedAt": "2026-11-20T12:05:00.000Z", "games": 1, "endReason": "seatLeft", "players": [{"seat": 0, "name": "Old Ann", "kind": "human", "location": "local"}]}))
+    z.writestr("game-001.jsonl", "\n".join(json.dumps(r) for r in [
+        {"t": "start", "at": 1795176000000, "gameId": "coin-flip", "version": "2026.10.23.1", "seed": 1, "settings": {"rounds": 1, "roundMs": 0}, "seats": [{"seat": 0, "playerId": "a", "name": "Old Ann", "kind": "human"}], "aiOptions": {}, "simulation": False},
+        {"t": "seatLeft", "at": 1795176060000, "seat": 0, "ended": True},
+        {"t": "end", "at": 1795176060000, "reason": "seatLeft", "summary": {"text": "The game ended because a player left."}, "stateHash": "0000000000000000"},
+    ]) + "\n")
+host = start_table(8114, TABLE_KEY=KEY, TABLE_NAME="Den", AI_DELAY_MS="150", DATA_DIR=DATA, PUBLIC_URL=TABLE)
 try:
     with sync_playwright() as p:
         br = p.chromium.launch()
@@ -43,7 +56,7 @@ try:
         wait(lambda: t("GET", "/state")["phase"] == "finished", 20, "the game to end")
         t("POST", "/game/close", {})
         sim = t("POST", "/simulation", {"gameId": "pachisi", "players": 2, "games": 2, "seed": 4, "settings": {"tokens": 1}})
-        wait(lambda: len(t("GET", "/history")) == 2, 10, "both logs in the history")
+        wait(lambda: len(t("GET", "/history")) == 3, 10, "both logs in the history, besides the old one")
 
         board = br.new_page(viewport={"width": 1920, "height": 1080})
         watch(board, "board")
@@ -55,10 +68,20 @@ try:
         board.click(".overlay.advanced button[data-adv=logs]")
         board.wait_for_selector(".vtable.logs tbody tr")
         rows = board.locator(".vtable.logs tbody tr")
-        assert rows.count() == 2, rows.count()
+        assert rows.count() == 3, rows.count()
         assert "Pachisi" in rows.nth(0).inner_text() and sim["logId"] in rows.nth(0).inner_text(), rows.nth(0).inner_text()
         assert "Coin Flip" in rows.nth(1).inner_text() and "Ann" in rows.nth(1).inner_text(), rows.nth(1).inner_text()
         board.screenshot(path=os.path.join(OUT, "viewer-list.png"))
+
+        # 2b. The old log (D-355): listed, dimmed and marked old, the note above the list; a tap shows the note.
+        old = board.locator(f".vtable.logs tbody tr[data-log='{OLD_ID}']")
+        assert "old" in old.get_attribute("class") and "old" in old.inner_text() and "Old Ann" in old.inner_text(), old.inner_text()
+        assert OLD_NOTE in board.inner_text(".viewer-panel .old-note"), board.inner_text(".viewer-panel")
+        old.click()
+        board.wait_for_selector(f".toast:has-text(\"{OLD_NOTE}\")")
+        assert board.locator(".vtable.logs").count() == 1 and board.locator(".vtable.moves").count() == 0, "the old log was opened"
+        assert t("POST", f"/logs/{OLD_ID}/verify")["reason"] == OLD_NOTE
+        board.screenshot(path=os.path.join(OUT, "viewer-old-log.png"))
 
         # 3. The coin-flip game: numbered moves, the game's columns, the automatic flip as a sub-step.
         rows.nth(1).click()

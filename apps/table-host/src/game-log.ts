@@ -1,8 +1,8 @@
 // What a log says about itself (D-116): metadata for run.json, counts, and verification by replay.
-import { PROTOCOL_VERSION } from "../../../packages/protocol/src/index.ts";
-import { replayLog, type LogRecord } from "./runtime.ts";
+import { OLD_LOG_NOTE, PROTOCOL_VERSION } from "../../../packages/protocol/src/index.ts";
+import { isCurrentLog, replayLog, type LogRecord } from "./runtime.ts";
 import { sourceMeta, type InstalledGame } from "./games.ts";
-import { LogStore, type LogCounts, type PlayerMeta, type RunMeta, type VerifySummary } from "./logs.ts";
+import { isCurrentMeta, LogStore, RUN_FORMAT, type LogCounts, type PlayerMeta, type RunMeta, type VerifySummary } from "./logs.ts";
 
 const timeZone = (() => {
   try {
@@ -34,7 +34,7 @@ export function baseMeta(o: {
   const m = o.game.manifest;
   return {
     id: o.id,
-    format: "gametable-log/2",
+    format: RUN_FORMAT,
     kind: o.simulation ? "simulation" : "game",
     tableName: o.tableName,
     tableId: o.tableId,
@@ -105,6 +105,8 @@ export async function verifyStoredLog(games: Map<string, InstalledGame>, logs: L
   const buf = await logs.read(id);
   if (!buf) return null;
   const { meta, games: records } = await LogStore.unzip(buf);
+  // A log from before the log change (D-355) is not replayed: the same note for every game.
+  if (!isCurrentMeta(meta) || !records.every(isCurrentLog)) return { logId: id, ok: false, games: [], reason: OLD_LOG_NOTE, code: "old-log" };
   const game = games.get(meta.gameId);
   if (!game) return { logId: id, ok: false, games: [], reason: `${meta.gameId} is not installed on this table` };
   const versionNote = game.manifest.version === meta.gameVersion ? {} : { note: `the log is from version ${meta.gameVersion}; this table has ${game.manifest.version}` };

@@ -11,6 +11,7 @@ import { REMOTE_FULL, Table, TableError } from "./table.ts";
 import { runSimulation } from "./simulation.ts";
 import { platformMeta, verifyStoredLog } from "./game-log.ts";
 import { History } from "./history.ts";
+import { OldLogError } from "./runtime.ts";
 import type { LogStore } from "./logs.ts";
 import { GAME_DATA_LIMITS } from "./game-data.ts";
 
@@ -467,6 +468,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       }
     }
     if (m === "GET" && path === "/saves") return json(res, 200, await logs.listSaves());
+    // A saved game goes (D-355: the way out for one saved before the log change, which can't be resumed).
+    if (m === "DELETE" && (match = path.match(/^\/saves\/([\w-]+)$/))) return (await logs.deleteSave(match[1])) ? json(res, 200, await logs.listSaves()) : json(res, 404, { error: "no such saved game" });
     if (m === "GET" && path === "/game/board") {
       if (!table.runtime) throw new TableError(409, "no game loaded");
       return json(res, 200, { view: table.runtime.boardView(), over: table.runtime.over, summary: table.runtime.summary });
@@ -608,6 +611,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       json(res, 404, { error: "not found" });
     } catch (err) {
       if (err instanceof TableError) return json(res, err.status, { error: err.message, ...(err.code ? { code: err.code } : {}) });
+      // A log from before the log change (D-355): listed and downloaded, never opened or replayed.
+      if (err instanceof OldLogError) return json(res, 409, { error: err.message, code: err.code });
       console.error(err);
       json(res, 500, { error: "internal error" });
     }

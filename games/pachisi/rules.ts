@@ -240,24 +240,6 @@ export default defineGame<State>({
     return p ? { state: { ...s, players: { ...s.players, [seat.seat]: { ...p, name: seat.name } } } } : { state: s };
   },
 
-  onSeatLeft(s, seat, ctx) {
-    if (!s.players[seat]) return { state: s };
-    const order = s.order.filter((x) => x !== seat);
-    if (order.length < 2) {
-      const winner = order[0];
-      ctx.clearTimer("turn");
-      return { state: { ...s, order, winner: winner ?? null, over: true }, events: [{ name: "won", data: { seat: winner, byDefault: true } }] };
-    }
-    const players = { ...s.players };
-    delete players[seat];
-    let next: State = { ...s, order, players };
-    if (s.turn === seat) {
-      const idx = s.order.indexOf(seat);
-      next = startTurn({ ...next, turn: s.order[(idx + 1) % s.order.length], sixes: 0 }, ctx);
-    }
-    return { state: next, events: [{ name: "playerLeft", data: { seat } }] };
-  },
-
   view(s, seat) {
     const me = s.players[seat];
     const myTurn = s.turn === seat && !s.over;
