@@ -6,7 +6,8 @@ a game takes. You can [connect it to the service](#remote-players-the-game-table
 
 You get the built-in games, the games of
 [extra-games](https://github.com/klaushofrichter/extra-games), FM-1 Synth from
-[synth-game](https://github.com/klaushofrichter/synth-game), and the private game repositories your GitHub
+[synth-game](https://github.com/klaushofrichter/synth-game), GE150 Pro from
+[ge150pro-game](https://github.com/klaushofrichter/ge150pro-game), and the private game repositories your GitHub
 account can read.
 
 This guide describes the newest package on the release page. An older installation can behave differently: compare

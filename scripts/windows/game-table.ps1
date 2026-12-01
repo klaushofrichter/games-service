@@ -3,7 +3,7 @@
   Game Table on a Windows 11 computer, without the Game Table service (D-255).
 
 .DESCRIPTION
-  Downloads games-service, extra-games and synth-game (and the private game repositories you name) from GitHub, installs what
+  Downloads games-service, extra-games, synth-game and ge150pro-game (and the private game repositories you name) from GitHub, installs what
   they need to run, and starts a Table Host on this computer. The board opens in the browser; players join with
   their phones on the same WiFi by the QR code. Without the service there are no remote players, watchers or
   invites, but any number of players here.
@@ -138,7 +138,7 @@ if (@("", "download-games", "installed-games") -notcontains $Command) { Write-Ho
 if ($Json -and -not $Command) { Write-Host "-Json goes with download-games or installed-games" -ForegroundColor Red; exit 1 }
 
 $Owner = "klaushofrichter"
-$PublicRepos = @("$Owner/games-service", "$Owner/extra-games", "$Owner/synth-game")
+$PublicRepos = @("$Owner/games-service", "$Owner/extra-games", "$Owner/synth-game", "$Owner/ge150pro-game")
 $NodeMajor = 26
 
 # With -Json, stdout is the starter's JSON only: this script's own words go to stderr.
