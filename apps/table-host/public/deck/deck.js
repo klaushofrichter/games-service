@@ -385,6 +385,32 @@ function openSheet(eyebrow, title, label, back) {
   return modal;
 }
 
+/**
+ * Played from the board (D-367): the table's touchscreen has no keyboard of its own, and this deck sits in a frame beside
+ * the board, so a name is typed on the board's name keyboard (D-148). A tap on the field opens it there (through
+ * play.html); its "Use this name" fills the field and submits the form here, where a refusal shows as usual. `now` opens
+ * it at once. A real keyboard still types into the field.
+ */
+function boardNameKeys(input, form, now = false) {
+  input.inputMode = "none";
+  const ask = () => window.parent.postMessage({ type: "gt-name-pad", name: input.value }, location.origin);
+  input.addEventListener("click", ask);
+  const onPad = (e) => {
+    if (e.origin !== location.origin || e.source !== window.parent || e.data?.type !== "gt-name-pad-done") return;
+    if (form.isConnected && (input.value = String(e.data.name ?? ""))) form.requestSubmit();
+  };
+  addEventListener("message", onPad);
+  // Once the field is gone (saved, typed on a real keyboard, the sheet closed), the board's keyboard closes too.
+  const gone = new MutationObserver(() => {
+    if (form.isConnected) return;
+    gone.disconnect();
+    removeEventListener("message", onPad);
+    window.parent.postMessage({ type: "gt-name-pad-close" }, location.origin);
+  });
+  gone.observe(document.body, { childList: true, subtree: true });
+  if (now) ask();
+}
+
 /** Change name (D-148): this player's own, between games; refused with the reason if it is taken at the table. */
 function openRename(back) {
   const me_ = self();
@@ -398,9 +424,11 @@ function openRename(back) {
     <button class="primary big" type="submit">Save</button>
     <div class="faint" style="font-size:.8em">Up to 12 characters; each name once at a table.</div></form>`;
   const input = bodyEl.querySelector("input");
+  const form = bodyEl.querySelector("#rename");
+  if (BOARD) boardNameKeys(input, form, true);
   input.focus();
   input.select();
-  bodyEl.querySelector("#rename").addEventListener("submit", async (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const r = await send("lobby", "rename", { name: input.value });
     if (r.ok) {
@@ -609,7 +637,10 @@ function renderJoin() {
       <button class="primary big" type="submit">Take a seat</button>
       <div class="faint" style="font-size:.8em">No account needed. Up to 12 characters; each name once at a table.</div>
     </form>`;
-  if (BOARD && !suggested) fetchSuggested();
+  if (BOARD) {
+    if (!suggested) fetchSuggested();
+    boardNameKeys(body.querySelector("#join input[name=name]"), body.querySelector("#join"));
+  }
   body.querySelector("#join").addEventListener("submit", (e) => {
     e.preventDefault();
     banner = "";

@@ -48,6 +48,12 @@
   const $ = (id) => document.getElementById(id);
 
   // Back to the board alone when the setting is switched off (the board inside says so).
+  // The deck's name, typed on the board's keyboard (D-367): the deck asks, the board answers, this page passes both on.
+  window.addEventListener("message", (e) => {
+    if (e.origin !== location.origin) return;
+    if (e.source === $("deck").contentWindow && /^gt-name-pad(-close)?$/.test(e.data?.type)) $("board").contentWindow.postMessage(e.data, location.origin);
+    if (e.source === $("board").contentWindow && e.data?.type === "gt-name-pad-done") $("deck").contentWindow.postMessage(e.data, location.origin);
+  });
   window.addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.source !== $("board").contentWindow) return;
     if (e.data && e.data.type === "gt-board-deck" && e.data.on === false) {
