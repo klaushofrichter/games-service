@@ -3871,3 +3871,34 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   image server for one picture when the box comes into view (changes D-356's "nothing from YouTube").
   *Implementation (Claude):* `apps/cloud/src/site-games.ts` (`youtubeThumb`, `videoBox`, Skat's `video`),
   `site-pages/game.html`; `tests/site-games.test.ts`.
+
+- **D-359 · 2026-12-01 · Klaus** — **A game's page on a phone: no big gaps in the carousel, nothing hidden or moving
+  while scrolling.** Klaus, with an iPhone screenshot of `/games/skat`: "The skat page has too large gaps in the
+  screenshot area. Also, after that there is delayed loading: I scroll through empty space, then it loads and there is
+  content above." The causes: on narrow screens a phone picture's frame was 3:4, and the carousel's slides all stand in
+  one row as tall as the tallest, so each board picture sat at the top of a tall empty frame with its caption far
+  below (about 360 px between a board picture and the dots at 390 px); the rules' pictures came without a width and
+  height, so each had no height until it loaded (lazily, often after the reader had passed it) and pushed everything
+  under it down by 160 to 520 px; and the rules and the carousel were each one block behind the reveal on scroll
+  (`.rv`), which waited for 12 % of a block several screens tall to be in view and then faded it in over 0.9 s.
+  - **The carousel:** every picture in the same 16:9 frame at every width, phones too (a phone picture stands in the
+    middle of the frame at its height, `object-fit: contain`), so every slide is as tall as the others; the caption
+    right under the picture, the buttons and dots right under the longest caption; a picture is placed in its frame,
+    so its size never depends on whether it has loaded.
+  - **Pictures keep their place:** every picture on a game's page has its width and height: the carousel's from
+    `shots.json` as before, the rules' read from their files when the page is made (`sizedPictures`, an SVG's
+    width/height or viewBox, a PNG's, GIF's or WebP's header), with their largest width on the page (at most 520 px
+    high, never wider than the column); the video thumbnail's and the logo's too.
+  - **The reveal never hides what is read:** it starts as soon as any part of an element comes within 40 px of the
+    view (threshold 0), and anything already above the view (a jump down the page, a restored scroll position) shows
+    at once; on a phone it is shorter (0.45 s) and smaller (14 px); with reduced motion there is none, as before. The
+    carousel, the rules and the developers' list are no longer behind it, only their headings and the small boxes.
+  - **Checked:** `scripts/e2e/website.py` at 375 and 1440 px and on an iPhone (390 × 844, its user agent, scale 3):
+    between a picture's bottom and the dots at most 120 px (now 87 to 111 px at 390 px; before 353 to 365 px); with
+    the pictures held back until the page has been scrolled to its end, nothing passed moves and the page's height
+    stays when they come (before: 160 to 520 px taller), CLS under 0.05 (now 0; before 0.17 to 0.61), and no `.rv`
+    element in view still hidden 0.4 s after scrolling to it.
+  *Implementation (Claude):* `apps/cloud/public/site-pages/game.html` (the carousel's frame, the rules' pictures, no
+  reveal on the big blocks), `site-pages/shell.html` (the reveal, the logo's size), `apps/cloud/src/site-games.ts`
+  (`pictureSize`, `sizedPictures`, the thumbnail's size), `apps/cloud/src/server.ts` (the logo's size);
+  `tests/site-games.test.ts`, `tests/website.test.ts`, `scripts/e2e/website.py`.

@@ -4,7 +4,9 @@ game cards open the close-up and the filters narrow them; the lobby demo steps t
 shows after logout's redirect. The game directory and every game's page (D-344): 3 to 12 screenshots in a carousel that
 keys, buttons and swipes move, endlessly (D-351: Next on the last picture shows the first without passing the ones in
 between, Previous on the first the last), the other games' links above the pictures as at the end, the points for
-developers, the Amazon link's tag and rel. Screenshots of the hero and each section.
+developers, the Amazon link's tag and rel; no big gap between a picture and the dots (D-359). On an iPhone (390 px):
+every picture's place kept before it loads, nothing already passed moves when the pictures come late, a small layout
+shift (CLS), and no section still hidden by the reveal once scrolled to (D-359). Screenshots of the hero and each section.
 Starts its own cloud service (port 8189, or WEBSITE_PORT).
   python3 scripts/e2e/website.py out/
 """
@@ -48,6 +50,30 @@ def check_links(page, what):
     r = page.evaluate(LINKS)
     assert r["links"] > 0, f"{what}: no links found"
     assert not r["bad"], f"{what}: links without a place to go: {r['bad']}"
+# The carousel (D-359): from the bottom of each slide's picture (as the frame shows it) down to the dots, in px. Every
+# slide is as tall as the others, so a board picture never stands in a tall empty frame.
+CAROUSEL_GAPS = """(() => { const dots = document.querySelector('#cr-dots').getBoundingClientRect();
+  return [...document.querySelectorAll('.slide:not(.cr-copy)')].map((s) => {
+    const f = s.querySelector('.frame').getBoundingClientRect(), i = s.querySelector('img'), r = i.getBoundingClientRect();
+    const w = +i.getAttribute('width'), h = +i.getAttribute('height');
+    const shown = getComputedStyle(i).objectFit === 'contain' ? r.top + (r.height + h * Math.min(r.width / w, r.height / h)) / 2 : r.bottom;
+    return Math.round(dots.top - Math.min(shown, f.bottom)); }); })()"""
+MAX_GAP = 120
+# Layout shifts (D-359), counted from the start of the page as Chrome reports them, without those right after an input.
+CLS = """window.__cls = 0; window.__shifts = [];
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value;
+    window.__shifts.push(e.sources.map((s) => (s.node && s.node.nodeType === 1 ? s.node.tagName + '.' + s.node.className : '?') + ' ' + s.previousRect.y + '->' + s.currentRect.y).join(', ')); } })
+    .observe({ type: 'layout-shift', buffered: true });"""
+# Where the page's parts stand in the page (offsets, so a reveal's motion doesn't count), and the page's height.
+PLACES = """() => { const top = (e) => { let y = 0; for (; e; e = e.offsetParent) y += e.offsetTop; return y; };
+  const parts = [...document.querySelectorAll('main section, main section > .wrap > *, .rules > *, .side-col > *, #developers, #pager-end, footer')];
+  return { height: document.documentElement.scrollHeight, tops: parts.map((e) => [e.id || e.tagName + '.' + e.className, top(e)]) }; }"""
+# What the reveal still hides in view (D-359): a .rv element on the screen that is not yet (nearly) visible.
+HIDDEN_IN_VIEW = """() => [...document.querySelectorAll('.rv')].filter((e) => { const r = e.getBoundingClientRect();
+  return r.height > 0 && r.bottom > 0 && r.top < innerHeight && +getComputedStyle(e).opacity < 0.5; }).map((e) => e.tagName + '.' + e.className)"""
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+
+
 # The sash is off on the site since D-333; turned on here, so its place in the corner stays checked for when it is wanted.
 proc = start_cloud(PORT, ADMIN_TOKEN="w" * 20, PUBLIC_URL=BASE, APP_VERSION="2026.10.21.9", PREVIEW_BANNER="1")
 
@@ -370,6 +396,8 @@ try:
                     page.wait_for_function(f"(() => {{ const i = document.querySelectorAll('.slide:not(.cr-copy) img')[{k}]; return i.complete && i.naturalWidth > 0; }})()", timeout=10000)
                     page.click(".cr-btn[data-step='1']")
                     page.wait_for_timeout(450)
+                gaps = page.evaluate(CAROUSEL_GAPS)
+                assert max(gaps) <= MAX_GAP, f"{href} at {width}px: a gap of {max(gaps)}px between a picture and the dots ({gaps})"
                 # Around to the first again; the arrow keys and a dot move it too.
                 assert page.locator(".cr-dots button[aria-current=true]").count() == 1
                 assert page.evaluate("[...document.querySelectorAll('.cr-dots button')].findIndex((d) => d.getAttribute('aria-current') === 'true')") == 0
@@ -420,6 +448,57 @@ try:
                     page.wait_for_timeout(600)
                     page.locator("#developers").screenshot(path=os.path.join(OUT, f"website-{href.split('/')[-1]}-developers-{width}.png"))
             page.close()
+        # Each game's page on an iPhone (D-359; Klaus: "I scroll through empty space, then it loads and there is content
+        # above"). The pictures of the website are held back until the page has been scrolled to its end, as on a slow
+        # network: every picture keeps its place before it comes, so when they all arrive nothing moves, neither what was
+        # passed nor the page's height; the layout shifts stay small (CLS < 0.05); and wherever the page is scrolled to,
+        # the reveal hides nothing there for long. The carousel's gaps as above.
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True, user_agent=IPHONE)
+        ctx.add_init_script(CLS)
+        ctx.route("https://i.ytimg.com/**", lambda route: route.fulfill(status=200, content_type="image/png", body=THUMB))
+        held, hold = [], [True]
+        ctx.route("**/site/**", lambda route: held.append(route) if hold[0] else route.continue_())
+        page = ctx.new_page()
+        watch(page, "games on an iPhone")
+        for href in games:
+            hold[0] = True
+            page.goto(BASE + href, wait_until="domcontentloaded")
+            page.wait_for_selector("#scorecard")
+            page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
+            unsized = page.evaluate("[...document.querySelectorAll('main img')].filter((i) => !i.getAttribute('width') || !i.getAttribute('height')).map((i) => i.getAttribute('src'))")
+            assert not unsized, f"{href}: pictures without their width and height: {unsized}"
+            page.wait_for_timeout(1000)
+            y, hidden = 0, []
+            while True:
+                page.evaluate(f"window.scrollTo(0, {y})")
+                page.wait_for_timeout(400)
+                hidden += [f"{h} at {y}" for h in page.evaluate(HIDDEN_IN_VIEW)]
+                if y + 844 >= page.evaluate("document.documentElement.scrollHeight"):
+                    break
+                y += 600
+            assert not hidden, f"{href}: still hidden by the reveal where the page was scrolled to: {hidden}"
+            before = page.evaluate(PLACES)
+            assert held, f"{href}: no picture was asked for"
+            hold[0] = False
+            while held:
+                held.pop().continue_()
+            page.wait_for_load_state("networkidle")
+            page.wait_for_timeout(300)
+            after = page.evaluate(PLACES)
+            assert after["height"] == before["height"], f"{href}: the page's height changed from {before['height']} to {after['height']} as its pictures came"
+            moved = [f"{a[0]}: {a[1]} -> {b[1]}" for a, b in zip(before["tops"], after["tops"]) if a[1] != b[1]]
+            assert not moved, f"{href}: parts moved as the pictures came: {moved[:5]}"
+            for y in range(page.evaluate("scrollY"), -600, -600):
+                page.evaluate(f"window.scrollTo(0, {max(y, 0)})")
+                page.wait_for_timeout(120)
+            cls = page.evaluate("window.__cls")
+            assert cls < 0.05, f"{href}: layout shift {cls:.3f} ({page.evaluate('window.__shifts')[:4]})"
+            gaps = page.evaluate(CAROUSEL_GAPS)
+            assert max(gaps) <= MAX_GAP, f"{href} on an iPhone: a gap of {max(gaps)}px between a picture and the dots ({gaps})"
+            print(f"{href} on an iPhone: CLS {cls:.4f}, largest gap between a picture and the dots {max(gaps)}px")
+            if href == "/games/skat":
+                page.screenshot(path=os.path.join(OUT, "website-skat-iphone-full.png"), full_page=True)
+        ctx.close()
         # A browser that was a remote player keeps the remote service worker (scope "/", D-056): the website's own
         # /games and /games/<id> still open as pages, not as requests to a table (D-346).
         page = b.new_page()

@@ -149,14 +149,14 @@ describe("the public website (D-176)", () => {
     // D-344: Games leads to the game directory; The lobby, Docker and Build the table moved to the foot.
     expect(home.map((a) => a.href)).toEqual(["#room", "#games", "/build", "#download", "#table", "/faq"]);
     expect(home.some((a) => a.on)).toBe(false);
-    expect(pages["/"]).toContain('<a class="logo" href="#"><img src="/favicon.svg" alt="">Game Table</a>');
+    expect(pages["/"]).toContain('<a class="logo" href="#"><img src="/favicon.svg" alt="" width="30" height="30">Game Table</a>');
     for (const path of ["/build", "/faq"]) {
       const links = nav(pages[path]!);
       expect(links.map((a) => a.label), path).toEqual(home.map((a) => a.label));
       expect(links.map((a) => a.href), path).toEqual(home.map((a) => (a.href.startsWith("#") ? `/${a.href}` : a.href)));
       expect(links.filter((a) => a.on).map((a) => a.href), path).toEqual([path]);
       expect(links.filter((a) => a.current).map((a) => a.href), path).toEqual([path]);
-      expect(pages[path], path).toContain('<a class="logo" href="/"><img src="/favicon.svg" alt="">Game Table</a>');
+      expect(pages[path], path).toContain('<a class="logo" href="/"><img src="/favicon.svg" alt="" width="30" height="30">Game Table</a>');
     }
     // Games leads to the landing page's games (D-346); the directory and a game's page mark it, without calling
     // themselves that place. The landing page's games section has a button to the directory.

@@ -75,7 +75,7 @@ function siteNav(path: SiteRoute): string {
     const games = href === "#games" && (path === "/games" || path.startsWith("/games/"));
     return games || path.startsWith(`${href}/`) ? `<a class="on" href="${to}">${label}</a>` : `<a href="${to}">${label}</a>`;
   });
-  return `<a class="logo" href="${home ? "#" : "/"}"><img src="/favicon.svg" alt="">Game Table</a>\n    <nav class="main" aria-label="Sections">\n      ${links.join("\n      ")}\n    </nav>`;
+  return `<a class="logo" href="${home ? "#" : "/"}"><img src="/favicon.svg" alt="" width="30" height="30">Game Table</a>\n    <nav class="main" aria-label="Sections">\n      ${links.join("\n      ")}\n    </nav>`;
 }
 
 /**
