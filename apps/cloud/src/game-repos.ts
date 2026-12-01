@@ -228,7 +228,7 @@ export class GameRepoStore {
       addedAt: r.addedAt,
       error: r.error,
       lastAttempt: r.lastAttempt,
-      bundle: r.bundle ? { hash: r.bundle.hash, games: r.bundle.games, commit: r.bundle.commit, bytes: r.bundle.bytes, fetchedAt: r.bundle.fetchedAt } : null,
+      bundle: r.bundle ? { hash: r.bundle.hash, games: r.bundle.games, commit: r.bundle.commit, bytes: r.bundle.bytes, fetchedAt: r.bundle.fetchedAt, ...(typeof r.bundle.private === "boolean" ? { private: r.bundle.private } : {}) } : null,
       clashes: (r.bundle?.games ?? []).filter((g) => (owners.get(g.id)?.length ?? 0) > 1).map((g) => g.id),
     }));
   }
@@ -239,6 +239,18 @@ export class GameRepoStore {
       .map((id) => this.repos.get(id))
       .filter((r): r is GameRepo & { bundle: NonNullable<GameRepo["bundle"]> } => !!r?.bundle)
       .map((r) => ({ repo: r.id, source: `${r.repo}@${r.ref}`, hash: r.bundle.hash, commit: r.bundle.commit, games: r.bundle.games, bytes: r.bundle.bytes, ...(typeof r.bundle.private === "boolean" ? { private: r.bundle.private } : {}) }));
+  }
+
+  /**
+   * The private repositories with a current bundle that a game key reaches (D-362): `names` null for every one ("all",
+   * looked up at each request, so a repository added later is included), else those with these `owner/name`s (lower
+   * case; every branch the list has). A repository GitHub doesn't call private (public, or not fetched yet) is never
+   * one: its games are on GitHub for everyone.
+   */
+  forGameKey(names: string[] | null) {
+    return [...this.repos.values()]
+      .filter((r): r is GameRepo & { bundle: NonNullable<GameRepo["bundle"]> } => r.bundle?.private === true && (names === null || names.includes(r.repo.toLowerCase())))
+      .map((r) => ({ id: r.id, repo: r.repo, ref: r.ref, source: `${r.repo}@${r.ref}`, commit: r.bundle.commit, hash: r.bundle.hash, bytes: r.bundle.bytes, fetchedAt: r.bundle.fetchedAt, games: r.bundle.games }));
   }
 
   /** The bundle bytes for a hash, if one of these repositories currently has it. */

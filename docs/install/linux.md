@@ -399,6 +399,10 @@ still keeps every phone out.
 | `--sound 50` | The volume of the table's screen in percent: `--sound 0` is silent, `--sound 100` full. Without the option: what the board's settings say (full to begin with) |
 | `--kiosk` | The board in a browser that shows nothing else, full screen: the starter opens Chrome, Chromium or Edge in kiosk mode itself (with a profile of its own; `GAME_TABLE_BROWSER` names another browser) and closes it when the table ends; closing the browser ends the table. Leave it with **Advanced › This computer › Quit the table…** on the board. Without such a browser the board opens as usual |
 | `--service`, `--code ABCD-EFGH` | Join the Game Table service, see below |
+| `--game-key gtk_…`, `--game-key-file FILE` | A [game key](private-games.md) for the private games, instead of a GitHub sign-in: the start downloads new versions first. Without the option: `GAME_KEY`, then the saved key |
+| `--save-game-key` | Keep the game key for later starts (in the starter's folder, readable by you only) |
+| `--forget-game-key` | Delete the saved game key; the games it downloaded stay |
+| `download-games`, `installed-games`, `--json` | Download the game key's private games without starting a table, or list what is installed ([private games](private-games.md)); `--json` for scripts and agents |
 | `--version` | The package's version, and every game on the table with its version and source |
 | `--smoke-test` | Check the installation: start, check that the board answers and the games are there, stop; fails if a named repository is missing |
 | `--expect-games a,b` | With `--smoke-test`: these games (their ids, as `--version` lists them) must be on the table |
@@ -407,6 +411,12 @@ still keeps every phone out.
 `--screensaver`, `--pointer` and `--sound` are for the table's own screen and for this start: they win over what the
 board's browser keeps, and are not saved. The board's settings show them as they are and can change them; a change
 made there is kept as always, and holds until the table is started again with the option.
+
+## Private games without GitHub: a game key
+
+No GitHub account? Klaus Hofrichter, who runs Game Table, can give you a **game key** for the private games instead. The
+starter then downloads them from games.skylar.technology, and they keep working after the key expires:
+[Private games with a game key](private-games.md).
 
 ## Remote players: the Game Table service
 
@@ -442,6 +452,7 @@ connected: the first start with `--service` also sends the logs of games played 
 | `~/.local/share/game-table` | Everything the starter writes (`$XDG_DATA_HOME/game-table` if that is set, or `--home`): |
 | `…/games.json` | Every game on the table at the last start: version, repository, commit, download time |
 | `…/private-repos.txt` | The private repositories you named |
+| `…/game-key` | The saved [game key](private-games.md) (`--save-game-key`); `game-key.json` beside it, the key's expiry |
 | `…/runtime` | A copy of the program the table runs from, with all games in `table-games` |
 | `…/repos` | The downloaded games |
 | `…/data` | The table's key (`table-key`), logs and saved games |

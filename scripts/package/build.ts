@@ -52,10 +52,28 @@ async function get(url: string): Promise<Buffer> {
   return Buffer.from(await r.arrayBuffer());
 }
 
+/**
+ * How a Windows .cmd starter ends (D-362): it keeps the starter's exit code (`exit /b`, so a script or an AI agent sees
+ * 3, 4 or 5 from download-games), and holds the window open on a failure only for a person who double-clicked it:
+ * not in CI, not with GAME_TABLE_NO_PAUSE, and never for the commands (download-games, installed-games), which
+ * scripts and agents run. Shared with scripts/windows/game-table.ps1's own starter (tests/game-keys.test.ts).
+ */
+export const WINDOWS_CMD_EXIT = [
+  'set "RC=%ERRORLEVEL%"',
+  'set "HOLD=1"',
+  'if "%RC%"=="0" set "HOLD="',
+  'if defined CI set "HOLD="',
+  'if defined GAME_TABLE_NO_PAUSE set "HOLD="',
+  'if /i "%~1"=="download-games" set "HOLD="',
+  'if /i "%~1"=="installed-games" set "HOLD="',
+  "if defined HOLD pause",
+  "exit /b %RC%",
+];
+
 /** The runtime: what the table host needs, nothing for development. */
 async function runtime(dest: string) {
   await rm(dest, { recursive: true, force: true });
-  for (const p of ["apps/table-host", "packages", "games", "package.json", "package-lock.json", "LICENSE", "scripts/package/launch.ts"]) {
+  for (const p of ["apps/table-host", "packages", "games", "package.json", "package-lock.json", "LICENSE", "scripts/package/launch.ts", "scripts/package/game-keys.ts"]) {
     try {
       await cp(join(repo, p), join(dest, p), { recursive: true, filter: (src) => !/[\\/](node_modules|data)([\\/]|$)/.test(src.slice(repo.length)) });
     } catch (e) {
@@ -151,7 +169,7 @@ if (os === "windows") {
       'set "NODE=%~dp0node\\win-x64\\node.exe"',
       'if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "NODE=%~dp0node\\win-arm64\\node.exe"',
       '"%NODE%" "%~dp0runtime\\scripts\\package\\launch.ts" %*',
-      "if errorlevel 1 if not defined CI pause",
+      ...WINDOWS_CMD_EXIT,
       "",
     ].join("\r\n"),
   );

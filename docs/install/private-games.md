@@ -1,0 +1,102 @@
+# Private games with a game key
+
+Some Game Table games are not public: they live in private repositories on GitHub. People with access to those
+repositories download them with a GitHub sign-in (see the install guide for [Windows](windows.md), [macOS](macos.md)
+or [Linux](linux.md)). Everyone else can get them with a **game key**: the installed Game Table downloads released
+packages of the private games from the Game Table service at games.skylar.technology, and installs them on the
+computer. No GitHub account is needed.
+
+## What a game key is
+
+- A long secret that starts with `gtk_`, like `gtk_` followed by about 43 letters, digits, `-` and `_`.
+- It covers some or all of the private games. Which ones is decided when the key is made; this page doesn't list
+  them.
+- It **downloads** games and nothing else: it doesn't connect your table to the Game Table service, and it is not
+  an access code (`--code`, for remote players).
+- It is **valid for one, three, six or twelve months**. Until then, every start can bring newer versions of the games.
+  After that it downloads nothing, but **the games already downloaded keep working**, offline too.
+- Treat it like a password: anyone who has it can download those games until it expires. If it is lost or was shared
+  by mistake, say so: it can be revoked at once.
+
+## How to get one
+
+Ask **Klaus Hofrichter**, who runs Game Table. Say who it is for. He creates the key in the Game Table console and
+sends it to you, usually with the command line to run.
+
+## Use it
+
+You need Game Table installed first: follow the install guide for [Windows](windows.md), [macOS](macos.md) or
+[Linux](linux.md). Then download the private games once and keep the key for later starts:
+
+| System | Command |
+| --- | --- |
+| Linux | `~/apps/game-table/game-table download-games --game-key gtk_… --save-game-key` |
+| macOS | `~/Applications/"Game Table.app"/Contents/Resources/game-table.command download-games --game-key gtk_… --save-game-key` |
+| Windows (PowerShell) | `& "$env:LOCALAPPDATA\Programs\Game Table\game-table.cmd" download-games --game-key gtk_… --save-game-key` |
+
+Then start Game Table as usual (its icon, or the same command without `download-games` and the key). The private
+games are on the board's list. With the key saved, **every start** asks the service for newer versions first and
+downloads only the games that changed; when the service can't be reached it starts with what is there.
+
+Instead of saving the key, you can give it at each start or each download in one of three ways (the first one given
+wins):
+
+| How | Example |
+| --- | --- |
+| On the command line | `game-table --game-key gtk_…` |
+| In a file (its first line that isn't empty or a `#` comment) | `game-table --game-key-file ~/my-game-key.txt` |
+| In the environment | `GAME_KEY=gtk_… game-table` (PowerShell: `$env:GAME_KEY = "gtk_…"`) |
+| Saved earlier with `--save-game-key` | `game-table` |
+
+`--forget-game-key` deletes the saved key; the games it downloaded stay installed.
+
+A start that knows a game key doesn't ask for private repositories and doesn't sign in to GitHub. If you also have
+GitHub access, `--repos` still downloads repositories through GitHub as before.
+
+## What the table says
+
+At each start the starter lists every repository installed from a package: its branch and commit, each game with its
+version, and that it is an **installed package** downloaded from games.skylar.technology with a game key (with the
+download time), **not the live GitHub sources**. The board's notice for a table on its own says the same, and
+`--version` and `games.json` in the starter's folder list it per game.
+
+`installed-games` lists the installed packages without asking the service (offline too):
+
+```sh
+~/apps/game-table/game-table installed-games
+```
+
+## When the key expires
+
+Nothing on the table changes: the games downloaded with the key stay and keep working at every start. Only new
+versions stop coming; the starter says so in one line (*did not accept the game key … it expired on …*). Ask for a
+new key to get newer versions again; give it with `--game-key … --save-game-key` once.
+
+## For AI agents
+
+The starter can be run without questions. `--help` lists every option, the commands, the environment variables, the
+files and the exit codes. In short:
+
+- `download-games --json` prints one JSON object on stdout and nothing else: `status` (`ok`, `refused`,
+  `unreachable`, `nothing`, `no-key`), `exitCode`, a one-line `message`, the key's start and expiry (never the key),
+  and each installed package with its repository, commit, hash, download time and games with versions.
+- `installed-games --json` does the same for what is installed, without the network.
+- Exit codes of both: `0` ok; `1` a wrong option, or no key; `3` the key was refused (wrong, expired or revoked);
+  `4` the service can't be reached, or a package failed; `5` nothing is installed. A refused key or an unreachable
+  service never removes installed games.
+- Give the key with `GAME_KEY` or `--game-key-file` rather than on the command line where other people on the
+  computer can see running commands, and never print it in a report: say its first characters (`gtk_AbC12…`), as the
+  starter does.
+- The person's key comes from the person. Don't look for one, and don't ask anyone but them for it.
+
+## Where things are
+
+In the starter's folder (`--home`, else `~/.local/share/game-table` on Linux, `~/Library/Application Support/Game Table`
+on a Mac, `%LOCALAPPDATA%\GameTable` on Windows):
+
+| | |
+| --- | --- |
+| `repos/<owner>/<name>/games` | The games of each package, where a download from GitHub would put them |
+| `repos/<owner>/<name>.json` | Where they came from: `"via": "game-key"`, the service, the commit, the package's hash and the download time |
+| `game-key` | The saved key (`--save-game-key`), readable by you only |
+| `game-key.json` | The key's first characters and its expiry, as the service last said them (not the key) |

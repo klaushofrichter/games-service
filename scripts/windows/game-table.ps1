@@ -13,6 +13,40 @@
     - GitHub CLI (gh), only when you name private repositories: it signs you in to GitHub in the browser
   Git is not needed: the code comes as zip archives of each repository's production branch.
 
+  Private games without GitHub: a game key (D-362; docs/install/private-games.md). Ask Klaus Hofrichter, who runs
+  Game Table, for one. With a key the script downloads released packages of the private games from
+  games.skylar.technology instead of asking for repositories and signing in to GitHub, and every later start brings
+  newer versions. Games downloaded with a key keep working after it expires, offline too.
+    game-table.cmd download-games -GameKey gtk_... -SaveGameKey     download once, keep the key, no table
+    game-table.cmd                                                  start; with a saved key, updates first
+    game-table.cmd installed-games -Json                            what is installed (no network)
+  The game-key work is done by games-service's own starter (scripts\package\launch.ts, the one the installed package
+  runs), which this script runs with node: -Command, the game-key options and --json go to it as given, with
+  --home set to -InstallDir and --branch to -Branch, and its exit code is this script's. The environment (GAME_KEY,
+  GAME_KEY_SERVICE_URL) reaches it unchanged. The packages' spellings work too: --game-key, --game-key-file,
+  --save-game-key, --forget-game-key, --json, --no-update, --repos, --branch, --help.
+
+  Exit codes of download-games and installed-games (the starter's):
+    0 ok, 1 a wrong option or no game key, 3 the key was refused (wrong, expired or revoked), 4 the service can't be
+    reached or a package failed, 5 nothing is installed. Installed games are never removed by a refused key.
+    game-table.cmd waits for a key press after a failure only when a person started it: never for these two
+    commands, in CI, or with GAME_TABLE_NO_PAUSE set.
+
+.PARAMETER Command
+  download-games: download the packages the game key covers, then stop (no table). installed-games: list the
+  installed packages with their games and versions, then stop. Without it: start the table.
+.PARAMETER GameKey
+  The game key (it starts with gtk_). Without it: -GameKeyFile, then the environment variable GAME_KEY, then the key
+  saved with -SaveGameKey (in the install folder, file game-key).
+.PARAMETER GameKeyFile
+  A file holding the game key (its first line that isn't empty or a # comment).
+.PARAMETER SaveGameKey
+  Keep the game key for later starts (readable by you only). Not kept if the service refuses it.
+.PARAMETER ForgetGameKey
+  Delete the saved game key, and stop. The games it downloaded stay.
+.PARAMETER Json
+  With download-games or installed-games: one JSON object on stdout and nothing else (progress goes to stderr).
+
   Install and start (PowerShell):
     irm https://raw.githubusercontent.com/klaushofrichter/games-service/production/scripts/windows/game-table.ps1 -OutFile $env:TEMP\game-table.ps1
     powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\game-table.ps1
@@ -42,6 +76,7 @@
 #>
 [CmdletBinding()]
 param(
+  [Parameter(Position = 0)][string]$Command = "",
   [string[]]$Repos,
   [string]$Branch = "production",
   [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "GameTable"),
@@ -51,7 +86,14 @@ param(
   [switch]$NoShortcut,
   [switch]$SignIn,
   [switch]$SmokeTest,
-  [string[]]$ExpectGames = @()
+  [string[]]$ExpectGames = @(),
+  [string]$GameKey,
+  [string]$GameKeyFile,
+  [switch]$SaveGameKey,
+  [switch]$ForgetGameKey,
+  [switch]$Json,
+  # The packages' spellings (--game-key gtk_..., --json): what PowerShell doesn't bind by itself lands here (D-362).
+  [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest = @()
 )
 
 # Windows PowerShell 5.1 (Windows 11's own) and PowerShell 7 alike: no newer syntax below.
@@ -63,13 +105,47 @@ $ProgressPreference = "SilentlyContinue" # Invoke-WebRequest is many times slowe
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+# The packages' spellings (D-362), so one command line works with game-table.cmd from either install: --game-key,
+# --game-key-file, --save-game-key, --forget-game-key, --json, --no-update, --repos, --branch, --help.
+$reposGiven = $PSBoundParameters.ContainsKey("Repos")
+for ($i = 0; $i -lt $Rest.Count; $i++) {
+  $arg = $Rest[$i]
+  $inline = $null
+  if ($arg -match "^(-{1,2}[^=]+)=(.*)$") { $arg = $Matches[1]; $inline = $Matches[2] }
+  $name = ($arg -replace "^-+", "").ToLowerInvariant() -replace "-", ""
+  $takeValue = {
+    if ($null -ne $inline) { return $inline }
+    if ($i + 1 -ge $Rest.Count) { Write-Host "$arg needs a value" -ForegroundColor Red; exit 1 }
+    $script:i++
+    return $Rest[$script:i]
+  }
+  switch ($name) {
+    "gamekey" { $GameKey = & $takeValue }
+    "gamekeyfile" { $GameKeyFile = & $takeValue }
+    "savegamekey" { $SaveGameKey = $true }
+    "forgetgamekey" { $ForgetGameKey = $true }
+    "json" { $Json = $true }
+    "noupdate" { $NoUpdate = $true }
+    "noopen" { $NoOpen = $true }
+    "repos" { $Repos = @(& $takeValue); $reposGiven = $true }
+    "branch" { $Branch = & $takeValue }
+    { $_ -in "help", "h", "?" } { Get-Help $PSCommandPath -Full; exit 0 }
+    default { Write-Host "unknown option $($Rest[$i]) (see: Get-Help $PSCommandPath -Full)" -ForegroundColor Red; exit 1 }
+  }
+}
+$Command = $Command.ToLowerInvariant()
+if (@("", "download-games", "installed-games") -notcontains $Command) { Write-Host "unknown command $Command (download-games, installed-games, or none to start the table)" -ForegroundColor Red; exit 1 }
+if ($Json -and -not $Command) { Write-Host "-Json goes with download-games or installed-games" -ForegroundColor Red; exit 1 }
+
 $Owner = "klaushofrichter"
 $PublicRepos = @("$Owner/games-service", "$Owner/extra-games", "$Owner/synth-game")
 $NodeMajor = 26
 
-function Say([string]$Text) { Write-Host $Text }
-function Note([string]$Text) { Write-Host $Text -ForegroundColor Yellow }
+# With -Json, stdout is the starter's JSON only: this script's own words go to stderr.
+function Say([string]$Text) { if ($Json) { [Console]::Error.WriteLine($Text) } else { Write-Host $Text } }
+function Note([string]$Text) { if ($Json) { [Console]::Error.WriteLine($Text) } else { Write-Host $Text -ForegroundColor Yellow } }
 function Fail([string]$Text) {
+  if ($Json) { [Console]::Error.WriteLine($Text); exit 1 }
   Write-Host ""
   Write-Host $Text -ForegroundColor Red
   exit 1
@@ -86,6 +162,39 @@ $RepoRoot = Join-Path $InstallDir "repos"
 $Tmp = Join-Path $InstallDir "tmp"
 $DataDir = Join-Path $InstallDir "data"
 foreach ($d in @($InstallDir, $Tools, $RepoRoot, $DataDir)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+
+# --- Game keys (D-362) -------------------------------------------------------------------------------------------
+$SavedKey = Join-Path $InstallDir "game-key"
+if ($ForgetGameKey) {
+  if (Test-Path $SavedKey) { Remove-Item -Force $SavedKey; Say "The saved game key is deleted ($SavedKey). The games it downloaded stay installed." }
+  else { Say "No game key was saved." }
+  exit 0
+}
+$keyKnown = [bool]($GameKey -or $GameKeyFile -or $env:GAME_KEY -or (Test-Path $SavedKey))
+
+# The packages installed with a game key: repos\<owner>\<name>\games beside repos\<owner>\<name>.json saying
+# "via": "game-key" (the starter's layout, the same as the installed package's).
+function Get-KeyPackages {
+  $out = @()
+  foreach ($o in @(Get-ChildItem -Path $RepoRoot -Directory -ErrorAction SilentlyContinue)) {
+    foreach ($f in @(Get-ChildItem -Path $o.FullName -Filter "*.json" -File -ErrorAction SilentlyContinue)) {
+      $dir = Join-Path $o.FullName $f.BaseName
+      if (-not (Test-Path (Join-Path $dir "games"))) { continue }
+      try { $info = Get-Content -Raw $f.FullName | ConvertFrom-Json } catch { continue }
+      if ($info.via -eq "game-key") { $out += [pscustomobject]@{ Info = $info; Dir = $dir } }
+    }
+  }
+  return $out
+}
+
+# A time from the starter's JSON as it wrote it (ISO, UTC): PowerShell 7's ConvertFrom-Json makes a date of it.
+function Get-Iso($v) { if ($v -is [datetime]) { return $v.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") } return "$v" }
+
+# The starter's arguments for the game key, as given here.
+$keyArgs = @()
+if ($GameKey) { $keyArgs += @("--game-key", $GameKey) }
+if ($GameKeyFile) { $keyArgs += @("--game-key-file", $GameKeyFile) }
+if ($SaveGameKey) { $keyArgs += "--save-game-key" }
 
 function Get-Url([string]$Url, [string]$OutFile, [hashtable]$Headers) {
   if (-not $Headers) { $Headers = @{} }
@@ -273,8 +382,13 @@ $known = @()
 if (Test-Path $saved) { $known = @(Get-Content $saved | Where-Object { $_.Trim() -ne "" }) }
 $answer = $null
 $asked = $false
-if ($PSBoundParameters.ContainsKey("Repos")) {
+$keyPackages = @(Get-KeyPackages)
+if ($Command) {
+  $answer = "" # the commands need games-service only
+} elseif ($reposGiven) {
   $answer = ($Repos -join " ")
+} elseif ($keyKnown -or $keyPackages.Count -gt 0) {
+  $answer = "" # private games come with the game key: no question, no GitHub sign-in (--repos still adds some)
 } elseif ($NoUpdate) {
   $answer = ($known -join " ")
 } else {
@@ -295,6 +409,8 @@ if ($answer -and $answer.Trim() -ne "-" -and $answer.Trim() -ne "none") {
   foreach ($p in ($answer -split "[\s,;]+")) {
     if ($p -eq "" -or $p -eq "-" -or $p -eq "none") { continue }
     $r = ConvertTo-RepoName $p
+    $byKey = @($keyPackages | Where-Object { $_.Info.repository -eq $r })
+    if ($byKey.Count -gt 0) { continue } # installed with the game key: stays as it is
     if (($PublicRepos + $private) -notcontains $r) { $private += $r }
   }
 }
@@ -312,6 +428,7 @@ if (-not (Test-Path $npm)) { Fail "npm is missing beside $nodeExe." }
 $token = $null
 if (($private.Count -gt 0 -or $SignIn) -and -not $NoUpdate) { $token = Get-GitHubToken }
 $all = @($PublicRepos + $private)
+if ($Command) { $all = @($PublicRepos[0]) } # download-games and installed-games run games-service's starter only
 $have = @()
 foreach ($r in $all) {
   $name = $r.Split("/")[1]
@@ -358,10 +475,48 @@ if (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $lockHash) {
   Say "Installing games-service's runtime packages (npm ci --omit=dev) ..."
   Push-Location $gs
   try {
-    & $npm ci --omit=dev --no-audit --no-fund --loglevel=error
+    if ($Json) { & $npm ci --omit=dev --no-audit --no-fund --loglevel=error *> $null } else { & $npm ci --omit=dev --no-audit --no-fund --loglevel=error }
     if ($LASTEXITCODE -ne 0) { Fail "npm ci failed (exit $LASTEXITCODE)." }
   } finally { Pop-Location }
   Set-Content -Path $stamp -Value $lockHash -Encoding ASCII
+}
+
+# --- Game keys: games-service's starter does the work (D-362) -----------------------------------------------------
+$launch = Join-Path $gs "scripts\package\launch.ts"
+# Runs the starter with these arguments, the install folder as its home and this start's branch, and returns its exit
+# code. A process of its own on this console: its stdout and stderr go straight through, untouched by PowerShell (with
+# --json, stdout is exactly its JSON), and it gets this environment (GAME_KEY, GAME_KEY_SERVICE_URL) as it is.
+function ConvertTo-Arg([string]$A) { return '"' + ($A -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }
+function Invoke-Starter([string[]]$ArgList) {
+  if (-not (Test-Path $launch)) { Fail "This games-service has no game keys yet ($launch is missing); start without -NoUpdate to update it." }
+  $all = @($launch) + $ArgList + @("--home", $InstallDir, "--branch", $Branch)
+  $p = Start-Process -FilePath $nodeExe -ArgumentList (($all | ForEach-Object { ConvertTo-Arg $_ }) -join " ") -WorkingDirectory $gs -NoNewWindow -PassThru
+  $null = $p.Handle # (Windows PowerShell 5.1 forgets the exit code of a process whose handle was never asked for)
+  $p.WaitForExit()
+  return $p.ExitCode
+}
+if ($Command) {
+  $cmdArgs = @($Command) + $keyArgs
+  if ($Json) { $cmdArgs += "--json" }
+  exit (Invoke-Starter $cmdArgs)
+}
+if ($keyKnown -and -not $NoUpdate) {
+  Say ""
+  if (Test-Path $launch) {
+    $rc = Invoke-Starter (@("download-games") + $keyArgs)
+    # 3 refused, 4 unreachable, 5 nothing: the table starts anyway, with what is installed (the starter said why).
+    if ($rc -ne 0) { Note "No new private games were downloaded (exit $rc); the table starts with the games installed before." }
+  } else {
+    Note "This games-service has no game keys yet; the table starts with the games installed before."
+  }
+  $keyPackages = @(Get-KeyPackages)
+}
+foreach ($p in $keyPackages) {
+  $i = $p.Info
+  $gamesLine = (@($i.games) | ForEach-Object { "$($_.id) $($_.version)" }) -join ", "
+  $short = "$($i.commit)"
+  if ($short.Length -gt 7) { $short = $short.Substring(0, 7) }
+  Say "$($i.repository) ($($i.branch), commit $short): $gamesLine - installed package from $(([uri]$i.service).Authority) (game key), downloaded $(Get-Iso $i.downloaded); not from the live GitHub sources"
 }
 
 # The newest copy of this script and its starter, for the shortcut and the next start.
@@ -374,7 +529,16 @@ Set-Content -Path $starter -Encoding ASCII -Value @(
   "@echo off",
   "rem Starts Game Table (games-service scripts\windows\game-table.ps1). Options go to the script, e.g. -NoUpdate.",
   "powershell -NoProfile -ExecutionPolicy Bypass -File ""%~dp0game-table.ps1"" %*",
-  "if errorlevel 1 if not defined CI pause"
+  # Its exit code passed on; a pause after a failure only for a person (as the package's game-table.cmd, D-362).
+  'set "RC=%ERRORLEVEL%"',
+  'set "HOLD=1"',
+  'if "%RC%"=="0" set "HOLD="',
+  'if defined CI set "HOLD="',
+  'if defined GAME_TABLE_NO_PAUSE set "HOLD="',
+  'if /i "%~1"=="download-games" set "HOLD="',
+  'if /i "%~1"=="installed-games" set "HOLD="',
+  "if defined HOLD pause",
+  "exit /b %RC%"
 )
 if (-not $NoShortcut) {
   $lnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Game Table.lnk"
@@ -396,8 +560,12 @@ $gamesDir = Join-Path $gs "table-games"
 if (Test-Path $gamesDir) { Remove-Item -Recurse -Force $gamesDir }
 New-Item -ItemType Directory -Force -Path $gamesDir | Out-Null
 $from = @{}
-foreach ($r in $have) {
-  $src = Join-Path (Get-RepoFolder $r) "games"
+$sources = @{} # .sources.json for the table host: the packages' games say "via": "package" (D-362)
+$folders = @($have | ForEach-Object { [pscustomobject]@{ Repo = $_; Src = (Join-Path (Get-RepoFolder $_) "games"); Info = $null } })
+$folders += @($keyPackages | ForEach-Object { [pscustomobject]@{ Repo = $_.Info.repository; Src = (Join-Path $_.Dir "games"); Info = $_.Info } })
+foreach ($fo in $folders) {
+  $r = $fo.Repo
+  $src = $fo.Src
   if (-not (Test-Path $src)) { Note "$r has no games folder."; continue }
   $ids = @()
   foreach ($g in Get-ChildItem -Path $src -Directory) {
@@ -410,9 +578,15 @@ foreach ($r in $have) {
     Copy-Item -Recurse -Path $g.FullName -Destination $dest
     $from[$g.Name] = $r
     $ids += $g.Name
+    if ($fo.Info) {
+      $c = "$($fo.Info.commit)"
+      if ($c.Length -gt 7) { $c = $c.Substring(0, 7) }
+      $sources[$g.Name] = [ordered]@{ repo = $r; private = $true; branch = "$($fo.Info.branch)"; commit = $c; via = "package"; downloaded = (Get-Iso $fo.Info.downloaded) }
+    } elseif ($sources.ContainsKey($g.Name)) { $sources.Remove($g.Name) }
   }
   Say "Games from ${r}: $($ids -join ', ')"
 }
+if ($sources.Count -gt 0) { [IO.File]::WriteAllText((Join-Path $gamesDir ".sources.json"), ($sources | ConvertTo-Json -Depth 4)) }
 
 # --- Start -------------------------------------------------------------------------------------------------------
 $keyFile = Join-Path $DataDir "table-key"

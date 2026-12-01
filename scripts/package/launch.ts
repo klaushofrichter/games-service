@@ -3,9 +3,15 @@
 // runtime into the user's own folder, downloads extra-games, synth-game and the private game repositories the user names (with
 // the GitHub CLI's sign-in), puts all games in one folder and starts the table host without the Game Table service.
 // With --service it joins the service instead (remote players; approval in the console or an access code, D-113).
+// Private games come without GitHub too, as packages from the service with a game key (D-362, game-keys.ts): at a start
+// that knows a key, or on their own with `game-table download-games`.
 //
 //   game-table [--repos "a b" | --repos all | --repos none] [--no-update] [--port 8080] [--no-open] [--branch production]
 //              [--sign-in] [--service [--code ABCD-EFGH]] [--home DIR] [--smoke-test --expect-games a,b]
+//              [--game-key KEY | --game-key-file FILE] [--save-game-key]
+//   game-table download-games [--game-key KEY | --game-key-file FILE] [--save-game-key] [--json] [--home DIR]
+//   game-table installed-games [--json] [--home DIR]
+//   game-table --forget-game-key
 //
 // No npm packages beyond games-service's own runtime ones, no git: repositories come as tarballs of their branch.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -22,6 +28,7 @@ import { gunzipSync } from "node:zlib";
 import JSZip from "jszip";
 import { readTarGz } from "../../packages/protocol/src/bundle.ts";
 import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, type ScreenOptionsGiven } from "../../apps/table-host/src/screen-options.ts";
+import { downloadExit, EXIT, forgetGameKey, installedPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
 
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, and synth-game (FM-1 Synth, a solo game). */
@@ -40,6 +47,10 @@ interface Download {
   branch: string;
   commit: string;
   downloaded: string;
+  /** "game-key": installed from a package of the Game Table service (D-362), not downloaded from GitHub; with its hash. */
+  via?: "game-key";
+  service?: string;
+  hash?: string;
 }
 
 const isWin = osPlatform() === "win32";
@@ -63,11 +74,27 @@ interface Options {
   showVersion?: boolean;
   /** The table's own screen for this start (D-319), as given. `kiosk`: this starter also opens and closes the browser (D-324). */
   screen: ScreenOptionsGiven;
+  /** Not a table start (D-362): download the game key's packages, or report what is installed. */
+  command?: "download-games" | "installed-games";
+  /** A game key (D-362): given, or read from a file; GAME_KEY and the saved key otherwise. */
+  gameKey?: string;
+  gameKeyFile?: string;
+  saveGameKey: boolean;
+  forgetGameKey: boolean;
+  /** download-games and installed-games: one JSON object on stdout instead of text. */
+  json: boolean;
 }
 
+/** The commands besides starting a table (D-362); the first word on the command line. */
+const COMMANDS = ["download-games", "installed-games"] as const;
+
 export function parseArgs(argv: string[]): Options {
-  const o: Options = { noUpdate: false, port: 8080, open: true, branch: "production", signIn: false, service: false, smokeTest: false, expectGames: [], screen: {} };
+  const o: Options = { noUpdate: false, port: 8080, open: true, branch: "production", signIn: false, service: false, smokeTest: false, expectGames: [], screen: {}, saveGameKey: false, forgetGameKey: false, json: false };
   for (let i = 0; i < argv.length; i++) {
+    if (i === 0 && (COMMANDS as readonly string[]).includes(argv[0].toLowerCase())) {
+      o.command = argv[0].toLowerCase() as Options["command"];
+      continue;
+    }
     const [flag, inline] = argv[i].includes("=") ? [argv[i].slice(0, argv[i].indexOf("=")), argv[i].slice(argv[i].indexOf("=") + 1)] : [argv[i], undefined];
     const value = () => {
       if (inline !== undefined) return inline;
@@ -88,6 +115,11 @@ export function parseArgs(argv: string[]): Options {
       case "version": case "v": o.showVersion = true; break;
       case "smoketest": o.smokeTest = true; o.open = false; break;
       case "expectgames": o.expectGames = value().split(",").map((s) => s.trim()).filter(Boolean); break;
+      case "gamekey": o.gameKey = value(); break;
+      case "gamekeyfile": o.gameKeyFile = value(); break;
+      case "savegamekey": o.saveGameKey = true; break;
+      case "forgetgamekey": o.forgetGameKey = true; break;
+      case "json": o.json = true; break;
       case "help": case "h": case "?":
         console.log(readmeText());
         process.exit(0);
@@ -100,6 +132,8 @@ export function parseArgs(argv: string[]): Options {
   }
   if (!Number.isInteger(o.port) || o.port < 1 || o.port > 65535) fail("--port needs a port number");
   if (!/^[A-Za-z0-9._/-]+$/.test(o.branch)) fail("--branch needs a branch name");
+  if (o.json && !o.command) fail("--json goes with download-games or installed-games (see --help)");
+  if (o.gameKey !== undefined && o.gameKeyFile !== undefined) fail("give the game key once: --game-key or --game-key-file, not both");
   try {
     screenOptions(o.screen);
   } catch (e) {
@@ -131,6 +165,53 @@ export function readmeText() {
     "                    repository is missing. Uses the saved private repositories without asking or changing them",
     "  --expect-games a,b  with --smoke-test: these games must be on the table",
     "  --help            these options",
+    "",
+    "Private games with a game key (no GitHub account needed)",
+    "  A game key comes from the person who runs the Game Table service (ask Klaus Hofrichter). It lets this computer",
+    "  download released packages of the private games the key covers from games.skylar.technology, until it expires",
+    "  (one to twelve months). Games downloaded with it keep working after that, offline too; only new downloads stop.",
+    "  A key only downloads games: it doesn't connect the table to the service (that is --service or --code).",
+    "  --game-key KEY    use this game key (it starts with gtk_). Without it: --game-key-file, then the environment",
+    "                    variable GAME_KEY, then the key saved with --save-game-key",
+    "  --game-key-file F read the key from the file F (its first line that isn't empty or a # comment)",
+    "  --save-game-key   keep the key for later starts in <home>/game-key (readable by this user only), so that every",
+    "                    start downloads new versions by itself. Saved once the service accepts it (or can't be asked)",
+    "  --forget-game-key delete the saved key, and stop; the games it downloaded stay installed",
+    "  At a start that knows a key, the starter downloads what has changed (only packages whose version changed) and",
+    "  doesn't ask for private repositories or a GitHub sign-in; --repos still adds repositories through GitHub. Installed",
+    "  packages are on the table at every start, with --no-update too, also without a key.",
+    "",
+    "Commands (no table is started)",
+    "  download-games    download the packages the key covers now, then stop. With --json: one JSON object on stdout",
+    "                    {status, exitCode, message, key, packages[]} and nothing else",
+    "  installed-games   list the packages installed on this computer, with their games and versions, and stop",
+    "                    (--json: as JSON). Asks nothing of the service",
+    "",
+    "Exit codes of download-games and installed-games",
+    `  ${EXIT.ok}  ok: the packages are installed and up to date (installed-games: something is installed)`,
+    `  ${EXIT.usage}  a wrong option, or no game key given or saved`,
+    `  ${EXIT.refused}  the key was refused: wrong, expired or revoked, or not a game key (installed games keep working)`,
+    `  ${EXIT.unreachable}  the service can't be reached, or a package failed to download (installed games keep working)`,
+    `  ${EXIT.nothing}  nothing is installed: the key covers no package (download-games) or none is installed (installed-games)`,
+    "",
+    "Environment",
+    "  GAME_KEY            the game key, if no --game-key or --game-key-file is given",
+    "  GAME_KEY_SERVICE_URL  another Game Table service for game keys (tests); default https://games.skylar.technology",
+    "  GH_TOKEN            a GitHub token for the private repositories through GitHub (instead of the GitHub CLI's sign-in)",
+    "  GAME_TABLE_BROWSER  the browser for --kiosk",
+    "",
+    `Files (in <home>: --home DIR, else ${defaultHome()})`,
+    "  repos/<owner>/<name>/games  each repository's games; <name>.json beside it says where they came from",
+    "                    (\"via\": \"game-key\" for a package from the service, with its hash and download time)",
+    `  ${KEY_FILE}            the saved game key (--save-game-key), mode 600`,
+    `  ${KEY_STATE_FILE}       the key's start and expiry as the service last said them (never the key)`,
+    "  games.json        every game on the table at the last start, with version and source",
+    "",
+    "Examples (on Windows: game-table.cmd in the folder Game Table is installed in; on macOS: game-table.command)",
+    "  game-table download-games --game-key gtk_… --save-game-key   download once and keep the key",
+    "  GAME_KEY=gtk_… game-table download-games --json              for a script or an AI agent",
+    "  game-table installed-games                                    what is installed, offline",
+    "  game-table                                                    start; with a saved key, updates first",
   ].join("\n");
 }
 
@@ -634,6 +715,8 @@ async function writeGamesList(home: string, gamesDir: string, from: Map<string, 
     } else {
       const d = downloads.get(label);
       source = { repository: PUBLIC_LINKS[label] ?? label, branch: d?.branch ?? "", commit: d?.commit ?? "", downloaded: d?.downloaded ?? "" };
+      // Installed from a package of the Game Table service with a game key (D-362), not from GitHub as it is now.
+      if (d?.via === "game-key") Object.assign(source, { installed: "package", source: `game key, ${hostOf(d.service)}`, hash: d.hash ?? "" });
     }
     games.push({ id, name: m?.name ?? id, version: m?.version ?? "", ...(m?.test ? { test: true } : {}), ...source });
   }
@@ -659,13 +742,13 @@ async function showVersion(home: string) {
     say(`  games-service ${pkg.gamesService.commit.slice(0, 7)} (${pkg.gamesService.commitDate}) ${pkg.gamesService.repository}`);
     say(`  Node.js ${[...new Set(Object.values(pkg.node))].join(", ")}`);
   } else say("Game Table (no MANIFEST.json: not an installed package)");
-  const list = await readJson<{ written: string; games: { id: string; version: string; repository: string; commit?: string; test?: boolean }[] }>(join(home, "games.json"));
+  const list = await readJson<{ written: string; games: { id: string; version: string; repository: string; commit?: string; test?: boolean; installed?: string; source?: string; downloaded?: string }[] }>(join(home, "games.json"));
   if (!list) {
     say("No games.json yet: start the table once.");
     return;
   }
   say(`Games on the table at the last start (${list.written}):`);
-  for (const g of list.games.filter((g) => !g.test)) say(`  ${g.id.padEnd(16)} ${g.version.padEnd(14)} ${g.repository}${g.commit ? ` @ ${g.commit.slice(0, 7)}` : ""}`);
+  for (const g of list.games.filter((g) => !g.test)) say(`  ${g.id.padEnd(16)} ${g.version.padEnd(14)} ${g.repository}${g.commit ? ` @ ${g.commit.slice(0, 7)}` : ""}${g.installed === "package" ? ` (installed package: ${g.source}, downloaded ${g.downloaded})` : ""}`);
   say(`Details: ${join(home, "games.json")}`);
 }
 
@@ -674,9 +757,14 @@ async function showVersion(home: string) {
  * --repos all, every game repository the sign-in can read). `have`: those whose games are here, `missing`: those named
  * that could not be downloaded.
  */
-async function fetchRepos(o: Options, home: string, tools: string, reposDir: string): Promise<{ have: string[]; missing: string[] }> {
+async function fetchRepos(o: Options, home: string, tools: string, reposDir: string, fromKey: { known: boolean; repos: string[] } = { known: false, repos: [] }): Promise<{ have: string[]; missing: string[] }> {
   const all = wantsAll(o);
-  let priv = all ? [] : await choosePrivate(o, join(home, "private-repos.txt"));
+  // With a game key, or packages installed with one (D-362), the private games come from those: no question and no
+  // GitHub sign-in, unless --repos names repositories for GitHub too.
+  const byKey = new Set(fromKey.repos.map((r) => r.toLowerCase()));
+  const viaKey = (fromKey.known || fromKey.repos.length > 0) && o.repos === undefined;
+  let priv = all || viaKey ? [] : await choosePrivate(o, join(home, "private-repos.txt"));
+  priv = priv.filter((r) => !byKey.has(r.toLowerCase()));
   let token: string | null = null;
   if ((priv.length || o.signIn || all) && !o.noUpdate) token = await githubToken(tools);
   // --repos all (D-314): what GitHub lists for this sign-in; without it (no sign-in, no network, --no-update) what was
@@ -690,6 +778,7 @@ async function fetchRepos(o: Options, home: string, tools: string, reposDir: str
       priv = await downloadedGameRepos(reposDir);
       note(`GitHub did not list the repositories (${(e as Error).message}); using those downloaded before: ${priv.join(", ") || "none"}.`);
     }
+    priv = priv.filter((r) => !byKey.has(r.toLowerCase())); // a package installed with a game key stays as it is
     for (const r of priv) foundByName.add(r);
   }
   const repos = [...PUBLIC_REPOS, ...priv];
@@ -720,7 +809,132 @@ async function fetchRepos(o: Options, home: string, tools: string, reposDir: str
       }
     }
   }
+  // The packages installed with a game key, as they are (downloaded at this start or before; D-362).
+  for (const r of fromKey.repos) if (!have.includes(r) && existsSync(join(repoDir(reposDir, r).dir, "games"))) have.push(r);
   return { have, missing };
+}
+
+// --- Private games with a game key (D-362) -----------------------------------------------------------------------
+/** "games.skylar.technology" from a service's address. */
+const hostOf = (url?: string) => {
+  try {
+    return new URL(url ?? "").host || (url ?? "");
+  } catch {
+    return url ?? "";
+  }
+};
+const KEY_FROM = { option: "--game-key", file: "--game-key-file", env: "GAME_KEY", saved: "saved key" } as const;
+
+/**
+ * Each installed package, one line per repository: branch, commit, its games with their versions, and that it is an
+ * installed package from the service (with its download time), not GitHub's repository as it is now.
+ */
+export function packageLines(pkgs: InstalledPackage[]): string[] {
+  return pkgs.map((p) => {
+    const games = p.games.map((g) => `${g.id} ${g.version}`).join(", ") || "no games";
+    return `${p.repository} (${p.branch}, commit ${p.commit.slice(0, 7) || "?"}): ${games} — installed package from ${hostOf(p.service)} (game key), downloaded ${p.downloaded}; not from the live GitHub sources`;
+  });
+}
+
+/** The key for this run (D-362); a key file that can't be read stops with its reason. */
+async function gameKeyFor(o: Options, home: string) {
+  try {
+    return await resolveGameKey({ option: o.gameKey, file: o.gameKeyFile, env: process.env.GAME_KEY, home });
+  } catch (e) {
+    return fail((e as Error).message);
+  }
+}
+
+/** Keep the key if asked to (--save-game-key), unless the service refused it. Returns the file, or null. */
+async function maybeSave(o: Options, home: string, k: { key: string; from: string }, r: SyncResult): Promise<string | null> {
+  if (!o.saveGameKey || k.from === "saved" || r.status === "refused") return null;
+  return saveGameKey(home, k.key);
+}
+
+/**
+ * The game key's part of a start: download what changed (not with --no-update), then name every installed package.
+ * Returns what fetchRepos needs: whether a key is known, and the repositories installed as packages. Never stops the
+ * start: a refused key or an unreachable service leaves the installed games, and says so.
+ */
+async function gameKeyStep(o: Options, home: string, reposDir: string): Promise<{ known: boolean; repos: string[] }> {
+  const k = await gameKeyFor(o, home);
+  if (!k && o.saveGameKey) fail("--save-game-key needs a game key: --game-key KEY, --game-key-file FILE or GAME_KEY.");
+  if (k && o.noUpdate) say(`Game key ${k.key.slice(0, 9)}… (${KEY_FROM[k.from]}): --no-update, so nothing is downloaded.`);
+  else if (k) {
+    say(`Game key ${k.key.slice(0, 9)}… (${KEY_FROM[k.from]}): asking ${hostOf(serviceUrl())} for new versions of the private games ...`);
+    const r = await syncGameKey({ key: k.key, home, reposDir, branch: o.branch });
+    for (const x of r.repos.filter((x) => x.result !== "unchanged")) (x.result === "failed" ? note : say)(`  ${x.repository}: ${x.result === "failed" ? `not downloaded (${x.why})` : `downloaded ${x.commit.slice(0, 7)}`}`);
+    (r.status === "ok" ? say : note)(r.message);
+    const saved = await maybeSave(o, home, k, r);
+    if (saved) say(`The game key is saved in ${saved}; later starts use it by themselves (--forget-game-key forgets it).`);
+  }
+  const pkgs = await installedPackages(reposDir);
+  if (pkgs.length) {
+    say("Private games installed from packages (game key):");
+    for (const l of packageLines(pkgs)) say(`  ${l}`);
+  }
+  return { known: !!k, repos: pkgs.map((p) => p.repository) };
+}
+
+/** The installed packages as the JSON output lists them. */
+const packagesJson = (pkgs: InstalledPackage[], changed: Set<string> = new Set()) =>
+  pkgs.map((p) => ({ repository: p.repository, branch: p.branch, commit: p.commit, hash: p.hash, downloaded: p.downloaded, source: `game key, ${hostOf(p.service)}`, service: p.service, games: p.games, ...(changed.size ? { downloadedNow: changed.has(p.repository.toLowerCase()) } : {}) }));
+
+/** `download-games` (D-362): the key's packages, then stop. Returns the exit code (EXIT). */
+async function downloadGames(o: Options, home: string, reposDir: string): Promise<number> {
+  const k = await gameKeyFor(o, home);
+  if (!k) {
+    const message = "No game key: give --game-key KEY, --game-key-file FILE or GAME_KEY, or save one with --save-game-key. A key comes from the person who runs Game Table (ask Klaus Hofrichter).";
+    if (o.json) say(JSON.stringify({ format: "game-table-download-games/1", status: "no-key", exitCode: EXIT.usage, message, home, packages: packagesJson(await installedPackages(reposDir)) }, null, 2));
+    else console.error(message);
+    return EXIT.usage;
+  }
+  const out = o.json ? () => {} : say;
+  out(`Game key ${k.key.slice(0, 9)}… (${KEY_FROM[k.from]}): asking ${hostOf(serviceUrl())} for the private games it covers ...`);
+  const r = await syncGameKey({ key: k.key, home, reposDir, branch: o.branch });
+  const saved = await maybeSave(o, home, k, r);
+  const pkgs = await installedPackages(reposDir);
+  const code = downloadExit(r, pkgs.length);
+  if (o.json) {
+    const state = await readKeyState(home);
+    say(JSON.stringify({
+      format: "game-table-download-games/1",
+      status: r.status === "ok" && !pkgs.length ? "nothing" : r.status,
+      exitCode: code,
+      message: r.message,
+      service: serviceUrl(),
+      home,
+      key: { prefix: k.key.slice(0, 9), from: k.from, expiresAt: r.expiresAt ?? (state?.keyPrefix === k.key.slice(0, 9) ? state.expiresAt : null), saved: !!saved || k.from === "saved" },
+      offered: r.repos,
+      packages: packagesJson(pkgs, new Set(r.repos.filter((x) => x.result === "downloaded").map((x) => x.repository.toLowerCase()))),
+    }, null, 2));
+    return code;
+  }
+  for (const x of r.repos) out(`  ${x.repository} (${x.ref}, commit ${x.commit.slice(0, 7)}): ${x.result === "failed" ? `not downloaded (${x.why})` : x.result === "downloaded" ? "downloaded" : "up to date"}`);
+  (r.status === "ok" ? say : note)(r.message);
+  if (saved) say(`The game key is saved in ${saved}; every start of the table now downloads new versions by itself.`);
+  if (pkgs.length) {
+    say(`Installed on this computer (${reposDir}):`);
+    for (const l of packageLines(pkgs)) say(`  ${l}`);
+    say("Start the table (game-table, without download-games) to play them.");
+  } else say("No private games are installed.");
+  return code;
+}
+
+/** `installed-games` (D-362): what is installed from packages, without asking the service. */
+async function installedGames(o: Options, home: string, reposDir: string): Promise<number> {
+  const pkgs = await installedPackages(reposDir);
+  const state = await readKeyState(home);
+  const savedKey = existsSync(join(home, KEY_FILE));
+  const code = pkgs.length ? EXIT.ok : EXIT.nothing;
+  if (o.json) {
+    say(JSON.stringify({ format: "game-table-installed-games/1", exitCode: code, home, savedKey, key: state ? { prefix: state.keyPrefix, expiresAt: state.expiresAt, checked: state.checked, service: state.service } : null, packages: packagesJson(pkgs) }, null, 2));
+    return code;
+  }
+  if (!pkgs.length) say(`No private games are installed from packages in ${reposDir}.`);
+  else for (const l of packageLines(pkgs)) say(l);
+  if (state) say(`Game key ${state.keyPrefix}…: may download until ${state.expiresAt?.slice(0, 10) ?? "?"} (as the service said on ${state.checked ?? "?"})${savedKey ? "; saved for later starts" : ""}.`);
+  return code;
 }
 
 /** All games in one folder inside the runtime, with where each came from (.sources.json, games.json). */
@@ -748,11 +962,19 @@ async function buildGamesFolder(home: string, runtime: string, reposDir: string,
   // With the branch and commit it was downloaded at, for a local table's notice (D-289), and in games.json.
   const downloads = new Map<string, Download | null>();
   for (const r of have) downloads.set(r, await readJson<Download>(repoDir(reposDir, r).info));
-  const sourcesJson: Record<string, { repo: string; private: boolean; branch?: string; commit?: string }> = {};
+  // A package installed with a game key (D-362) says so ("via": "package"), with when it was downloaded: the board's
+  // notice tells it from a download from GitHub at this start.
+  const sourcesJson: Record<string, { repo: string; private: boolean; branch?: string; commit?: string; via?: "package"; downloaded?: string }> = {};
   for (const [id, label] of from) {
     if (label === "games-service") continue;
     const d = downloads.get(label);
-    sourcesJson[id] = { repo: label, private: !PUBLIC_REPOS.includes(label), ...(d?.branch ? { branch: d.branch } : {}), ...(d?.commit ? { commit: d.commit.slice(0, 7) } : {}) };
+    sourcesJson[id] = {
+      repo: label,
+      private: !PUBLIC_REPOS.includes(label),
+      ...(d?.branch ? { branch: d.branch } : {}),
+      ...(d?.commit ? { commit: d.commit.slice(0, 7) } : {}),
+      ...(d?.via === "game-key" ? { via: "package" as const, downloaded: d.downloaded } : {}),
+    };
   }
   await writeFile(join(gamesDir, ".sources.json"), JSON.stringify(sourcesJson, null, 2) + "\n");
   const gamesList = await writeGamesList(home, gamesDir, from, downloads);
@@ -831,6 +1053,14 @@ async function main() {
     await showVersion(home);
     return;
   }
+  if (o.forgetGameKey) {
+    say((await forgetGameKey(home)) ? `The saved game key is deleted (${join(home, KEY_FILE)}). The games it downloaded stay installed.` : "No game key was saved.");
+    return;
+  }
+  // The game key's commands (D-362): no table, no port, no runtime copy.
+  // (exitCode, not exit(): the JSON on stdout is written out in full first, on a pipe too.)
+  if (o.command === "download-games") return void (process.exitCode = await downloadGames(o, home, join(home, "repos")));
+  if (o.command === "installed-games") return void (process.exitCode = await installedGames(o, home, join(home, "repos")));
   const tools = join(home, "tools");
   const reposDir = join(home, "repos");
   const dataDir = join(home, "data");
@@ -854,7 +1084,8 @@ async function main() {
     await writeFile(stamp, version + "\n");
   }
 
-  const { have, missing } = await fetchRepos(o, home, tools, reposDir);
+  const fromKey = await gameKeyStep(o, home, reposDir);
+  const { have, missing } = await fetchRepos(o, home, tools, reposDir, fromKey);
   const { gamesDir, gamesList } = await buildGamesFolder(home, runtime, reposDir, have);
   const env = await buildEnv(o, version, dataDir, gamesDir);
 

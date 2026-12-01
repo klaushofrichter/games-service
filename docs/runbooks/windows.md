@@ -50,6 +50,15 @@ Each start brings every repository up to its latest `production`.
 | `-NoOpen` | Don't open the browser |
 | `-SignIn` | Download the public repositories with your GitHub sign-in too |
 | `-InstallDir D:\GameTable` | Another install folder |
+| `download-games`, `installed-games` | Download the [game key](../install/private-games.md)'s private games without starting a table, or list what is installed (D-362) |
+| `-GameKey gtk_…`, `-GameKeyFile F` | A game key instead of a GitHub sign-in (else `GAME_KEY`, then the saved key); a start with one downloads new versions first |
+| `-SaveGameKey`, `-ForgetGameKey` | Keep the key for later starts; delete the saved key |
+| `-Json` | With `download-games` or `installed-games`: one JSON object on stdout. Exit codes 0 ok, 1 usage or no key, 3 key refused, 4 service unreachable, 5 nothing installed |
+
+The packages' spellings work too (`--game-key`, `--json`, `--no-update`, …). The game-key work is done by
+games-service's own starter (`scripts/package/launch.ts`, which the installed package runs), with the install folder
+as its home; its output and exit code pass through. `game-table.cmd` pauses after a failure only for a person, not
+for `download-games` or `installed-games`, in CI or with `GAME_TABLE_NO_PAUSE`.
 
 With the shortcut's starter: `game-table.cmd -NoUpdate`.
 
@@ -72,6 +81,8 @@ With the shortcut's starter: `game-table.cmd -NoUpdate`.
 | `tools\node`, `tools\gh` | Node.js and the GitHub CLI, when the script installed them |
 | `repos\<name>`, `repos\<name>.commit` | Each repository's `production` branch, and the commit it is at |
 | `repos\games-service\table-games` | All games in one folder: games-service's own first, then each repository's. A game in two repositories is taken from the later one |
+| `repos\<owner>\<name>`, `repos\<owner>\<name>.json` | A private repository's games installed with a game key, and where they came from (`"via": "game-key"`) |
+| `game-key`, `game-key.json` | The saved game key (`-SaveGameKey`), and its expiry as the service last said it |
 | `data\` | The table's key, logs and saved games |
 
 To remove everything: delete the folder and the desktop shortcut. To sign the GitHub CLI out: `tools\gh\bin\gh.exe
