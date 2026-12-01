@@ -3911,3 +3911,9 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   unchanged, and the page stays within its size budget (D-323). The space above each headline at 390 px is now 36–67 px (130 and 101 px before). `website.py`'s iPhone
   pass measures, on every game's page, the space from the last text, picture or button before each headline (or a
   card's edge, for a card's head) and fails above 90 px.
+- **D-361 · 2026-12-01 · Klaus** — **The video box shows only the title.** Klaus, on the Skat page's video box, with the
+  line under the title crossed out: "for the video on the Skat page, we don't need any text other than the title". The
+  box keeps its "Video" head, the thumbnail with the play button and the title; the line "A video by Klaus Hofrichter,
+  no narration · Watch on YouTube ↗" goes. The whole box stays the one link to YouTube, and its label for screen
+  readers still says "Watch Skat on the Game Table on YouTube". `GameVideo` loses `channel`, `length`, `detail` and
+  `note`, which only fed that line (the length was already unused, D-358).
