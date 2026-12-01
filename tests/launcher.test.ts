@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { allGameRepos, downloadedGameRepos } from "../scripts/package/launch.ts";
+import { allGameRepos, downloadedGameRepos, kioskExitMeans, kioskProfile, onPath, snapOf, stopKioskOnWindows } from "../scripts/package/launch.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 const repo = (full: string, extra: Record<string, unknown> = {}) => ({ full_name: full, name: full.split("/")[1], owner: { login: full.split("/")[0] }, ...extra });
@@ -39,5 +39,43 @@ describe("the starter's --repos all", () => {
     writeFileSync(join(dir, "klaushofrichter", "traders-game.json"), "{}");
     expect(await downloadedGameRepos(dir)).toEqual(["klaushofrichter/loopy-game", "klaushofrichter/traders-game"]);
     expect(await downloadedGameRepos(join(dir, "nothing-here"))).toEqual([]);
+  });
+});
+
+describe("the starter's programs and kiosk browser (D-357)", () => {
+  it("on Windows, finds only an .exe on the PATH: Node can't spawn gh.cmd without a shell", () => {
+    const a = mkdtempSync(join(tmpdir(), "starter-path-"));
+    const b = mkdtempSync(join(tmpdir(), "starter-path-"));
+    writeFileSync(join(a, "gh.cmd"), "");
+    expect(onPath("gh", true, a)).toBeNull();
+    writeFileSync(join(b, "gh.exe"), "");
+    expect(onPath("gh", true, `${a};${b}`)).toBe(join(b, "gh.exe"));
+    expect(onPath("gh", false, a)).toBeNull(); // elsewhere: the plain name
+  });
+
+  it("a snap Chromium gets a profile in its snap's folder; others keep theirs in the table's home", () => {
+    const dir = mkdtempSync(join(tmpdir(), "starter-kiosk-"));
+    const wrapper = join(dir, "chromium-browser");
+    writeFileSync(wrapper, "#!/bin/sh\nexec /snap/bin/chromium \"$@\"\n");
+    const plain = join(dir, "google-chrome");
+    writeFileSync(plain, "\x7fELF binary");
+    expect(snapOf("/snap/bin/chromium")).toBe("chromium");
+    expect(snapOf(wrapper)).toBe("chromium");
+    expect(snapOf(plain)).toBeNull();
+    if (process.platform === "linux") {
+      expect(kioskProfile("/home/ann/.local/share/game-table", "/snap/bin/chromium", "/home/ann")).toBe("/home/ann/snap/chromium/common/game-table-kiosk");
+      expect(kioskProfile("/home/ann/.local/share/game-table", plain, "/home/ann")).toBe("/home/ann/.local/share/game-table/kiosk-browser");
+    }
+  });
+
+  it("a kiosk browser gone right after its start falls back to the usual browser; later it ends the table", () => {
+    expect(kioskExitMeans(800)).toBe("fallback");
+    expect(kioskExitMeans(60_000)).toBe("end");
+  });
+
+  it("on Windows, stops a kiosk browser left from an earlier start by its profile, quoted for PowerShell", () => {
+    const cmd = stopKioskOnWindows("C:\\Users\\O'Brien\\AppData\\Local\\GameTable\\kiosk-browser");
+    expect(cmd).toContain("Contains('--user-data-dir=C:\\Users\\O''Brien\\AppData\\Local\\GameTable\\kiosk-browser')");
+    expect(cmd).toMatch(/Stop-Process -Id \$_\.ProcessId/);
   });
 });

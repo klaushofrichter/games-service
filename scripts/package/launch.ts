@@ -11,7 +11,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createSocket } from "node:dgram";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { chmod, cp, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { createServer, connect } from "node:net";
 import { homedir, userInfo, platform as osPlatform, arch as osArch } from "node:os";
@@ -169,9 +169,13 @@ async function get(url: string, headers: Record<string, string> = {}): Promise<B
 const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 // --- The GitHub CLI, for private repositories --------------------------------------------------------------------
-function onPath(name: string): string | null {
-  const exts = isWin ? [".exe", ".cmd"] : [""];
-  for (const dir of (process.env.PATH || "").split(delimiter)) {
+/**
+ * A program on the PATH. On Windows only an .exe (D-357): Node spawns a .cmd (as the GitHub CLI's gh.cmd from some
+ * installers) only through a shell, so one found would not start.
+ */
+export function onPath(name: string, win = isWin, path = process.env.PATH || ""): string | null {
+  const exts = win ? [".exe"] : [""];
+  for (const dir of path.split(win ? ";" : delimiter)) {
     for (const ext of exts) {
       const f = join(dir, name + ext);
       if (dir && existsSync(f)) return f;
@@ -477,19 +481,61 @@ export function kioskArgs(url: string, profile: string): string[] {
 }
 
 /**
+ * The snap a browser runs in (Ubuntu's Chromium), or null: /snap/bin/<name>, a link into /snap, or a wrapper script
+ * that starts /snap/bin/<name> (Ubuntu's /usr/bin/chromium-browser).
+ */
+export function snapOf(browser: string): string | null {
+  const under = (f: string) => f.match(/^\/snap\/bin\/([\w-]+)$/)?.[1] ?? f.match(/^\/snap\/([\w-]+)\//)?.[1] ?? null;
+  let real = browser;
+  try {
+    real = realpathSync(browser);
+  } catch {}
+  const named = under(browser) ?? under(real);
+  if (named) return named === "bin" ? null : named;
+  try {
+    const head = readFileSync(real).subarray(0, 4096).toString("latin1");
+    if (head.startsWith("#!")) return head.match(/\/snap\/bin\/([\w-]+)/)?.[1] ?? null;
+  } catch {}
+  return null;
+}
+
+/**
+ * The kiosk browser's own profile (D-324). A snap browser can't write outside its snap's folders (D-357): there it is
+ * ~/snap/<snap>/common/game-table-kiosk, else in the table's home.
+ */
+export function kioskProfile(home: string, browser: string, user = homedir()): string {
+  const snap = !isWin && !isMac ? snapOf(browser) : null;
+  return snap ? join(user, "snap", snap, "common", "game-table-kiosk") : join(home, "kiosk-browser");
+}
+
+/** A kiosk browser that ends this soon after its start did not show the board (D-357): the usual browser does instead. */
+export const KIOSK_EARLY_EXIT_MS = 10_000;
+
+/** What a kiosk browser's exit means (D-357): soon after its start, it failed (open the usual browser); later, the table ends. */
+export const kioskExitMeans = (msSinceStart: number): "fallback" | "end" => (msSinceStart < KIOSK_EARLY_EXIT_MS ? "fallback" : "end");
+
+/** The PowerShell command that stops browsers started with this kiosk profile (Windows, D-357). */
+export function stopKioskOnWindows(profile: string): string {
+  const arg = `--user-data-dir=${profile}`.replace(/'/g, "''");
+  return `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('${arg}') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+}
+
+/**
  * The board in a kiosk browser (D-324): started here, so the two belong together. Returns the browser's process, or
  * null where there is none to start (no such browser, no active desktop): the board is then opened as usual.
  */
-function openKiosk(url: string, profile: string): ChildProcess | null {
+function openKiosk(url: string, home: string): ChildProcess | null {
   if (desktop() !== "active") return null;
   const browser = kioskBrowser();
   if (!browser) {
     note("--kiosk: no Chrome, Chromium or Edge was found here (GAME_TABLE_BROWSER names another); the board opens in the usual browser instead.");
     return null;
   }
+  const profile = kioskProfile(home, browser);
   // A kiosk browser left from a start that was cut off would take the new window's address and end at once, and the
-  // table with it: it goes first.
-  if (!isWin) spawnSync("pkill", ["-f", "--", `--user-data-dir=${profile}`], { stdio: "ignore", timeout: 5000 });
+  // table with it: it goes first (on Windows too, D-357).
+  if (isWin) spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", stopKioskOnWindows(profile)], { stdio: "ignore", timeout: 15000, windowsHide: true });
+  else spawnSync("pkill", ["-f", "--", `--user-data-dir=${profile}`], { stdio: "ignore", timeout: 5000 });
   try {
     const child = spawn(browser, kioskArgs(url, profile), { stdio: "ignore" });
     child.on("error", () => note(`--kiosk: ${browser} could not be started; open ${url} in a browser on this computer.`));
@@ -866,13 +912,22 @@ async function main() {
   if (!up) {
     if (exited) fail(`The table host stopped (exit ${child.exitCode}); see the messages above.`);
     note(`The table host does not answer yet; open http://localhost:${o.port}/board/ yourself when it does.`);
-  } else if (o.open && o.screen.kiosk && (kiosk = openKiosk(`http://localhost:${o.port}/board/`, join(home, "kiosk-browser")))) {
+  } else if (o.open && o.screen.kiosk && (kiosk = openKiosk(`http://localhost:${o.port}/board/`, home))) {
     // The two belong together: the table ends when its browser is closed, and the browser when the table ends
     // (Quit the table on the board, Ctrl+C here).
     say("The board is open in a kiosk browser. To leave it: Advanced › Quit the table… on the board, or Alt+F4.");
+    const startedAt = Date.now();
     kiosk.on("exit", () => {
       kiosk = null;
-      if (!exited) child.kill("SIGTERM");
+      if (exited) return;
+      // Gone at once (a profile it can't write, another browser that took the window over, D-357): it never showed the
+      // board, so the table stays and the board opens in the usual browser.
+      if (kioskExitMeans(Date.now() - startedAt) === "fallback") {
+        note("--kiosk: the kiosk browser closed right after it started; the board opens in the usual browser instead.");
+        openBrowser(`http://localhost:${o.port}/board/`);
+        return;
+      }
+      child.kill("SIGTERM");
     });
   } else if (o.open) {
     openBrowser(`http://localhost:${o.port}/board/`);

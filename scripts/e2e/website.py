@@ -421,6 +421,10 @@ try:
             page.goto(BASE + path)
             assert "Open the invite link" not in page.content(), f"{path}: the remote service worker answered"
             page.wait_for_selector(".gcard" if path == "/games" else "#scorecard", timeout=5000)
+        # Any other page under the table's paths opened in the window is the table's (D-357): the deck's Terms, opened in
+        # a new tab during remote play, goes to the invite page (here none is open, so the worker says so).
+        page.goto(BASE + "/deck/terms.html")
+        assert "Open the invite link" in page.content(), "/deck/terms.html: not routed to the table"
         # Every link of the landing page to a page of this website (the top bar, the text, the games, the foot) opens
         # as a page when followed, in that same browser: it answers, it is the website's page (its top bar and its
         # <main>), and a place it names ("/#games") is on it. Fetching them, as LINKS does, can't see what a service

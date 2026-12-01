@@ -21,6 +21,25 @@ afterEach(async () => {
 });
 
 describe("cloud service", () => {
+  it("refuses a JSON body that is not an object with 400, without an error in the log (D-357)", async () => {
+    const errors: unknown[] = [];
+    const err = console.error;
+    console.error = (...a: unknown[]) => void errors.push(a);
+    try {
+      for (const body of ["null", "42", "[1]", '"text"']) {
+        const hello = await fetch(`${base}/api/tables/hello`, { method: "POST", headers: { "content-type": "application/json" }, body });
+        expect(hello.status, body).toBe(400);
+        expect(await hello.json()).toEqual({ error: "the body must be a JSON object" });
+        const raw = await fetch(`${base}/admin/api/settings`, { method: "PUT", headers: { authorization: `Bearer ${ADMIN}`, "content-type": "application/json" }, body });
+        expect(raw.status, body).toBe(400);
+      }
+      expect((await fetch(`${base}/api/tables/hello`, { method: "POST", body: "{bad" })).status).toBe(400);
+    } finally {
+      console.error = err;
+    }
+    expect(errors).toEqual([]);
+  });
+
   it("serves the developer guide for game authors and language models, publicly (D-160)", async () => {
     const llms = await fetch(`${base}/llms.txt`);
     expect(llms.status).toBe(200);

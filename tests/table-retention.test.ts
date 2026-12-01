@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { DEFAULT_RETENTION, fate, removalAt, retentionFromEnv } from "../apps/cloud/src/retention.ts";
+import { DEFAULT_RETENTION, fate, removalAt, retentionFromEnv, serviceNumbersFromEnv } from "../apps/cloud/src/retention.ts";
 import { testHost, until } from "./helpers.ts";
 
 const ADMIN = "admin-token-for-tests-123";
@@ -75,6 +75,14 @@ describe("table retention: the policy", () => {
     expect(retentionFromEnv({ TABLE_RETENTION_DAYS: "365", PAIRING_REQUEST_DAYS: "3", TABLE_WARNING_DAYS: "60" })).toEqual({ days: 365, pendingDays: 3, warningDays: 60 });
     expect(() => retentionFromEnv({ TABLE_RETENTION_DAYS: "half a year" })).toThrow(/TABLE_RETENTION_DAYS/);
     expect(() => retentionFromEnv({ TABLE_RETENTION_DAYS: "20" })).toThrow(/less than/);
+  });
+
+  it("checks LOG_RETENTION_DAYS as the console does, and GAME_REPO_FETCH_MS, at start (D-357)", () => {
+    expect(serviceNumbersFromEnv({})).toEqual({ logRetentionDays: 90 });
+    expect(serviceNumbersFromEnv({ LOG_RETENTION_DAYS: "", GAME_REPO_FETCH_MS: "" })).toEqual({ logRetentionDays: 90 }); // empty is unset, never 0
+    expect(serviceNumbersFromEnv({ LOG_RETENTION_DAYS: "30", GAME_REPO_FETCH_MS: "4000" })).toEqual({ logRetentionDays: 30, gameRepoFetchMs: 4000 });
+    for (const v of ["0", "-1", "3651", "abc", "7.5"]) expect(() => serviceNumbersFromEnv({ LOG_RETENTION_DAYS: v }), v).toThrow(/LOG_RETENTION_DAYS must be a whole number of days, 1–3650/);
+    for (const v of ["0", "abc", "999", "600001"]) expect(() => serviceNumbersFromEnv({ GAME_REPO_FETCH_MS: v }), v).toThrow(/GAME_REPO_FETCH_MS/);
   });
 });
 

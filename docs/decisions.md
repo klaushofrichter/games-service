@@ -30,6 +30,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-172 | D-222 | A seat handed to an AI player comes back to the person who joins with their name |
 | D-159 | D-352 | The exchange window chooses the incoming AI player's options, and the game holds while it is open |
 | D-032, D-090, D-116, D-126, D-159 | D-355 | Logs from before 30 November 2026 are kept but no longer replayed; saves from before can't be resumed; `onSeatLeft` is never called |
+| D-352, D-346 | D-357 | The table's board names its connection in `POST /exchange/hold`; a remote board lets go of its hold without board control; the remote service worker leaves only the website's pages alone |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -3787,3 +3788,74 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   target, rel and label; no frame or picture from anywhere; the YouTube link in the list of outside links, "Klaus,
   2026-12-01"), `tests/website.test.ts` (the page's size); `scripts/e2e/website.py` passes (no sideways scroll at
   375 px, no console errors, every link has a place).
+
+- **D-357 · 2026-12-01 · Claude** — **Fixes from a code review of the table host, the service, the packages and CI.**
+  Klaus: "fix them all and release when green". Each was checked first, fixed where it starts, with a test that failed
+  before. No change for players beyond the fixes.
+  1. **A remote board lets go of its exchange hold without board control (D-352).** Rita (remote, board control)
+     exchanged her own seat for an AI player; her window's `POST /exchange/hold {id, open: false}` then needed board
+     control, which she no longer had (403), and the game held until the 60 s lease. The same after she left from her
+     phone, or when board control was switched off with her window open. Now `{open: false}` needs no board control
+     (anything else still does), and the table lets go of a remote board's holds itself once that board can no longer
+     act (looked at whenever the table changes). A board ends or renews only its own windows' holds: another board's
+     close changes nothing, its renewal is refused (409).
+  2. **A board that was replaced holds no more.** A local board replaced by another window (D-132, D-190) was taken
+     off the list before its close event, so its holds stayed, and its window went on renewing them over HTTP with the
+     table key. Each local board connection now has its own id, sent in its welcome (`board`); its windows name it in
+     `POST /exchange/hold` (`board`), the table refuses a hold from a board that isn't connected (409,
+     `board-replaced`) and ends a connection's holds when it is replaced or closes. The board closes its exchange
+     windows (no more renewals, a last `open: false`) when it is told it was replaced or is shown elsewhere, and a
+     remote board closes them when it loses board control.
+  3. **A game's `onSeatChanged` that throws leaves the table consistent.** `takeSeat` had removed the old player and
+     seated the newcomer when the runtime rethrew; the pause, the AI players and the state broadcast were skipped and
+     `POST /exchange` answered 500 (also joins by an exchange's code or invite, and a seat taken back from an AI player,
+     D-222). The error is now logged (`[game] onSeatChanged …`, and in the game log with the input, as D-116 does for
+     every rules error) and the exchange goes through.
+  4. **An away player waits while an exchange is open for their seat.** With the table's away rule (D-236), the timer
+     replaced the player even while the board had an exchange open or an exchange window held for that seat. Now it
+     waits, and looks again when the exchange is cancelled or the window closes.
+  5. **An AI move cancelled while its worker loads never runs.** `AiWorker.cancel()` did nothing until the worker had
+     loaded the rules, so a stale move ran first. Each move waiting for the worker can now be cancelled (AiCancelled);
+     the thread loads on for the next move.
+  6. **One unreadable saved game no longer breaks the saves list.** `GET /saves` (and `DELETE /saves/{id}`, which
+     answers with the list) failed on bad JSON or a save without `savedAt`. Each save is listed by its file name; one
+     that can't be read is `unreadable` with a note ("This saved game can't be read; it can only be deleted."), and a
+     missing `savedAt` is the file's time.
+  7. **An interrupted game with no records is old only by its run.json (D-355).** A game stopped before its first
+     record was written was packed as one from before the log change; with no records, run.json's `format` decides.
+  8. **CI: the local Docker runbook's step fails on every failing command.** `a && b && c` lists under `set -e` let a
+     failing health check before the last command pass the step (no exit, no ERR trap), as in Part C's
+     `up && ok 8081 && ok 8080`. The step is now `scripts/ci/local-docker-runbook.sh`, one command per line, otherwise
+     the same.
+  9. **Packages: publishing needs all three packages and tags what was built.** Publishing one platform failed at the
+     checksums (all three files) and would have dropped the others' sums; the release was tagged at what the ref named
+     at publish time. Now a publish with one platform stops at once, and the build passes the commit it checked out to
+     the publish step, which tags that.
+  10. **Packages: `--kiosk` with a snap Chromium, and a kiosk browser that closes at once.** A snap browser can't write
+      its profile under `~/.local/share/…`, exited at once, and its exit ended the table. Its profile is now in
+      `~/snap/<snap>/common/game-table-kiosk`; and a kiosk browser that ends within 10 s of its start never showed the
+      board: the board opens in the usual browser and the table keeps running. Later, closing it ends the table as
+      before.
+  11. **Packages: on Windows a kiosk browser left from an earlier start is stopped** (by its profile in its command
+      line), as `pkill` does elsewhere; the fallback of 10 covers a browser that hands off and exits.
+  12. **Packages: the GitHub CLI on Windows only as `gh.exe`.** A `gh.cmd` on the PATH can't be spawned without a
+      shell; the starter then installs its own.
+  13. **Service: a JSON body that isn't an object is a 400.** `null` as the body of `/api/tables/hello` (anyone may
+      send it) or any other request failed as a 500 with a stack in the log.
+  14. **Service: the deck's Terms open again during remote play.** Since D-346 the remote service worker left every
+      page opened in the window alone, so `/deck/terms.html` in a new tab was a 404. It now leaves only the website's
+      pages alone (`/games`, `/games/<id>`).
+  15. **Service: `LOG_RETENTION_DAYS` and `GAME_REPO_FETCH_MS` are checked at start.** An empty retention was 0 (every
+      log pruned), a wrong one never pruned. Now retention is whole days, 1–3650 as in the console (empty: the default
+      90), the download time whole milliseconds, 1000–600000; the service refuses to start otherwise.
+  *Implementation (Claude):* `apps/table-host/src/{table,server,ai,logs,remote}.ts`, `public/board/board.js`;
+  `apps/cloud/src/{server,main,retention}.ts`, `apps/cloud/public/remote-sw.js`; `scripts/package/launch.ts`;
+  `scripts/ci/local-docker-runbook.sh`, `.github/workflows/{production-checks,local-table-packages}.yml`; the developer
+  guide's exchange row, the install guides' `--kiosk`, README, CHANGELOG. Checks: `tests/exchange-hold.test.ts` (a
+  board's connection id, a replaced board, another board's close and renewal, Rita's own exchange, board control off,
+  a remote player leaving), `tests/away.test.ts` (the away rule waits for an open or held exchange; an `onSeatChanged`
+  that throws, by an AI exchange and by a join), `tests/async-ai.test.ts` (a move cancelled while the worker loads),
+  `tests/log-cutover.test.ts` (unreadable saves, an empty interrupted log), `tests/ci-scripts.test.ts` (the runbook
+  script with stand-ins for docker and curl: a failing health check fails it; the publish job's conditions),
+  `tests/launcher.test.ts`, `tests/cloud.test.ts`, `tests/table-retention.test.ts`, `tests/extra-games.test.ts` (the
+  service refuses to start), `tests/remote-sw.test.ts`; `scripts/e2e/website.py` (the Terms routed to the table).

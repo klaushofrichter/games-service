@@ -18,7 +18,7 @@ on:
         options: [all, windows, macos, linux]
         default: all
       publish:
-        description: publish the tested packages on the release "local-table"
+        description: publish the tested packages on the release "local-table" (needs "all" packages)
         type: boolean
         default: false
       notes_only:
@@ -48,7 +48,17 @@ jobs:
           - { os: linux, runner: ubuntu-latest }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    # The commit the packages were built from: the release is tagged there, not at what the ref names by then (D-357).
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
+      # The release holds one package per platform and one checksum file for all three: publishing replaces them
+      # together, so it needs all three packages (D-357).
+      - name: Publishing needs every package
+        if: inputs.publish && (inputs.os || 'all') != 'all'
+        run: |
+          echo "::error::publish replaces all three packages and their checksums: run with os \"all\""
+          exit 1
       - name: Skip
         if: (inputs.os || 'all') != 'all' && inputs.os != matrix.os
         run: echo "not asked for"
@@ -57,6 +67,11 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
           fetch-tags: true # the release tag (vYYYY.MM.DD.N) names the package's version
+      - name: The commit built
+        id: commit
+        if: (inputs.os || 'all') == 'all' || inputs.os == matrix.os
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         if: (inputs.os || 'all') == 'all' || inputs.os == matrix.os
         with:
@@ -220,7 +235,7 @@ jobs:
 
   publish:
     needs: [build, test-windows, test-macos, test-linux]
-    if: inputs.publish && !cancelled() && needs.build.result == 'success' && !contains(needs.*.result, 'failure')
+    if: inputs.publish && (inputs.os || 'all') == 'all' && !cancelled() && needs.build.result == 'success' && !contains(needs.*.result, 'failure')
     timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
@@ -234,11 +249,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          REF: ${{ inputs.ref }}
+          SHA: ${{ needs.build.outputs.sha }}
         run: |
-          sha=$(gh api "repos/$GH_REPO/commits/$REF" --jq .sha)
+          # The commit the build checked out (D-357), not the ref's commit now: a push meanwhile is not what was built.
+          sha="$SHA"
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::the build did not say which commit it built: '$sha'"; exit 1; fi
           # The same sums as a file, so an agent can check its download without copying a hash by hand (Windows review).
-          sha256sum game-table-windows.exe game-table-macos.pkg game-table-linux.tar.gz 2>/dev/null > game-table-SHA256SUMS.txt
+          sha256sum game-table-windows.exe game-table-macos.pkg game-table-linux.tar.gz > game-table-SHA256SUMS.txt
           notes=$(bash src/scripts/package/release-notes.sh .)
           if gh release view local-table >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/local-table" -f sha="$sha" -F force=true >/dev/null

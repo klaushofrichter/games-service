@@ -645,9 +645,15 @@ export function startCloud(o: CloudOptions) {
     }
     return Buffer.concat(chunks);
   };
-  const jsonBody = async (req: IncomingMessage) => {
+  /**
+   * A request's JSON body: a plain object, or {} when empty. Anything else (`null`, a number, a list, a string) is a
+   * 400 (D-357): every caller reads fields from it, and `null` failed there as a 500 with a stack in the log.
+   */
+  const jsonBody = async (req: IncomingMessage): Promise<Record<string, any>> => {
     const b = await body(req);
-    return b.length ? JSON.parse(b.toString("utf8")) : {};
+    const v: unknown = b.length ? JSON.parse(b.toString("utf8")) : {};
+    if (!v || typeof v !== "object" || Array.isArray(v)) throw Object.assign(new Error("the body must be a JSON object"), { status: 400 });
+    return v as Record<string, any>;
   };
   const dropLog = (id: string) => {
     logs.delete(id);
