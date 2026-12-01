@@ -2175,6 +2175,10 @@ function exchangeButtons(list) {
 const inRunningGame = () => state.phase === "active" || state.phase === "paused";
 /** Who may be exchanged here (D-159): a seated player of the running game; a remote board only with board control. */
 const canExchange = (p) => inRunningGame() && p.seat !== null && (!REMOTE || !!state.remote?.boardControl);
+/** This board connection's id from the table's welcome (D-357): the table's own board names it when it holds the game. */
+let boardConn = "";
+/** The open exchange windows' close functions: a board replaced or shown elsewhere closes them (D-357). */
+const exchangeClosers = new Set();
 
 /**
  * Exchange a seat's player during a game (D-159). The seat keeps its cards and score; another player plays it from now
@@ -2194,13 +2198,14 @@ function openExchange(playerId) {
   const holdId = `x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   // One after another, so a window closed at once can't have its "closed" overtaken by its "open".
   let holding = Promise.resolve();
-  const hold = (open) => (holding = holding.then(() => api("POST", "/exchange/hold", { id: holdId, seat, open }, { quiet: [400, 404, 409] }).catch(() => {})));
+  // The connection's id is read at each call: after a reconnect the renewal holds for the new connection (D-357).
+  const hold = (open) => (holding = holding.then(() => api("POST", "/exchange/hold", { id: holdId, seat, open, ...(REMOTE ? {} : { board: boardConn }) }, { quiet: [400, 403, 404, 409] }).catch(() => {})));
   hold(true);
   const renew = setInterval(() => hold(true), 15_000);
   // A reload or a closed tab: let go at once (a board that just goes is let go when its connection drops).
   const unload = () => {
     try {
-      fetch("/api/v1/exchange/hold", { method: "POST", keepalive: true, headers: { ...(KEY ? { "x-table-key": KEY } : {}), "content-type": "application/json" }, body: JSON.stringify({ id: holdId, open: false }) });
+      fetch("/api/v1/exchange/hold", { method: "POST", keepalive: true, headers: { ...(KEY ? { "x-table-key": KEY } : {}), "content-type": "application/json" }, body: JSON.stringify({ id: holdId, open: false, ...(REMOTE ? {} : { board: boardConn }) }) });
     } catch {}
   };
   window.addEventListener("pagehide", unload);
@@ -2208,14 +2213,17 @@ function openExchange(playerId) {
   const close = () => {
     if (closed) return;
     closed = true;
+    exchangeClosers.delete(close);
     clearInterval(renew);
     window.removeEventListener("pagehide", unload);
     hold(false);
     unsub();
     o.remove();
   };
+  exchangeClosers.add(close);
   const draw = () => {
-    if (!state || !inRunningGame()) return close();
+    // A remote board that can no longer act (its player exchanged or gone, board control off) closes it too (D-357).
+    if (!state || !inRunningGame() || (REMOTE && !state.remote?.boardControl)) return close();
     const now = state.players.find((q) => q.seat === seat);
     const x = state.exchange && state.exchange.seat === seat ? state.exchange : null;
     if (waiting && !x) {
@@ -3372,6 +3380,8 @@ function renderElsewhere(why, info = {}) {
   elsewhere = why;
   elsewhereLayer.hidden = !why;
   if (!why) return void (elsewhereLayer.innerHTML = "");
+  // The board is shown elsewhere: its exchange windows close and stop renewing their holds (D-357).
+  for (const close of [...exchangeClosers]) close();
   const playing = info.phase === "active" || info.phase === "paused";
   // Where it went (D-190): another screen on the network, or back to the table's own computer.
   const screen = why === "replaced" && info.from && !info.local;
@@ -3451,6 +3461,10 @@ function connect() {
     if (REMOTE && m.ch === "system" && m.type === "removed") {
       elsewhere = "removed";
       tellPage({ type: "gt-removed", message: m.payload?.message ?? "" });
+      return;
+    }
+    if (m.ch === "system" && m.type === "welcome") {
+      boardConn = typeof m.payload?.board === "string" ? m.payload.board : "";
       return;
     }
     if (m.ch === "system" && (m.type === "elsewhere" || m.type === "replaced")) {

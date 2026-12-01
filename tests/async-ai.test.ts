@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { sleep, testHost } from "./helpers.ts";
 import { loadGames } from "../apps/table-host/src/games.ts";
 import { LogStore } from "../apps/table-host/src/logs.ts";
+import { AiCancelled, AiWorker } from "../apps/table-host/src/ai.ts";
 import { replay, type LogRecord } from "../apps/table-host/src/runtime.ts";
 
 const GAMES = fileURLToPath(new URL("./fixtures/async-games", import.meta.url));
@@ -168,6 +169,23 @@ describe("AI players in a worker thread (D-112)", { timeout: 30_000 }, () => {
     await t.ok("POST", "/game/play-now");
     await until(() => t.host.table.phase === "finished");
     expect(aiMoves()[0]).toMatchObject({ intent: { payload: { n: 2 } }, ai: { fallback: true, worker: true } });
+  });
+
+  it("a move cancelled while the worker is still loading never runs; the next one does (D-357)", async () => {
+    const w = new AiWorker(games.get("think-race-worker")!.rulesFile!);
+    try {
+      const opts = { behaviour: "busy", thinkMs: 0 };
+      const stale = w.decide({}, 0, opts, 1, Date.now() + 5000);
+      w.cancel(); // the game moved on before the rules had loaded in the thread
+      await expect(stale).rejects.toBeInstanceOf(AiCancelled);
+      // A second move asked while the first still waits for the thread cancels the first one.
+      const first = w.decide({}, 0, opts, 2, Date.now() + 5000);
+      const second = w.decide({}, 0, opts, 3, Date.now() + 5000);
+      await expect(first).rejects.toBeInstanceOf(AiCancelled);
+      expect(await second).toEqual({ name: "add", payload: { n: 1 } });
+    } finally {
+      w.terminate();
+    }
   });
 });
 

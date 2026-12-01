@@ -245,5 +245,83 @@ describe("an away player replaced by an AI player (D-236)", () => {
     await sleep(700);
     expect((await state()).players.find((p: any) => p.seat === seat2)).toMatchObject({ id: off.ann.playerId, kind: "human", connected: false });
   });
+
+  it("waits while an exchange is open for the seat, and replaces the player once it is cancelled (D-357)", async () => {
+    const { ann } = await partnersWithRule(3);
+    const seat = seatOf(await state(), ann.playerId);
+    await t.ok("POST", "/exchange", { seat, kind: "local" }); // the board invites someone at the table for Ann's seat
+    ann.close();
+    await sleep(600); // past the 300 ms
+    expect((await state()).players.find((p: any) => p.seat === seat)).toMatchObject({ id: ann.playerId, kind: "human" });
+    expect((await state()).exchange).toMatchObject({ seat }); // the open exchange won
+    await t.ok("DELETE", "/exchange");
+    await until(async () => ((await state()).players.find((p: any) => p.seat === seat && p.kind === "ai") ? true : null));
+  });
+
+  it("waits while an exchange window holds for the seat, and replaces the player once it closes (D-357)", async () => {
+    const { ann } = await partnersWithRule(3);
+    const seat = seatOf(await state(), ann.playerId);
+    const board = await Deck.connect(t.base, { role: "board", key: "test-key" } as never);
+    await t.ok("POST", "/exchange/hold", { id: "w1", seat, board: board.welcome.board });
+    ann.close();
+    await sleep(600);
+    expect((await state()).players.find((p: any) => p.seat === seat)).toMatchObject({ id: ann.playerId, kind: "human" });
+    await t.ok("POST", "/exchange/hold", { id: "w1", open: false, board: board.welcome.board });
+    await until(async () => ((await state()).players.find((p: any) => p.seat === seat && p.kind === "ai") ? true : null));
+    board.close();
+  });
+});
+
+describe("a game whose onSeatChanged throws (D-357)", () => {
+  const seatOf = (s: any, id: string) => s.players.find((p: any) => p.id === id)?.seat;
+  /** The running game's onSeatChanged throws from now on (the runtime logs the input with the error, D-116). */
+  const breakSeatChanged = () => {
+    const rt = t.host.table.runtime! as unknown as { def: Record<string, unknown> };
+    rt.def = { ...rt.def, onSeatChanged: () => { throw new Error("broken onSeatChanged"); } };
+  };
+  const quiet = () => {
+    const err = console.error;
+    console.error = () => {};
+    return () => (console.error = err);
+  };
+
+  it("an exchange for an AI player still goes through and the table stays consistent; the error is logged", async () => {
+    const { ann } = await partners("free");
+    const seat = seatOf(await state(), ann.playerId);
+    breakSeatChanged();
+    const restore = quiet();
+    try {
+      const r = await t.api("POST", "/exchange", { seat, kind: "ai" });
+      expect(r.status).toBe(200);
+      expect(r.body.state.players.find((p: any) => p.seat === seat)).toMatchObject({ kind: "ai", name: "Ann (AI)" });
+      expect(r.body.state.players.some((p: any) => p.id === ann.playerId)).toBe(false);
+      expect(t.host.table.runtime!.log.findLast((x: any) => x.t === "seatChanged")).toMatchObject({ error: { message: "broken onSeatChanged" } });
+    } finally {
+      restore();
+    }
+  });
+
+  it("a game that waited for the old player goes on, and a person joining by the exchange's code is seated", async () => {
+    const { ann, ben } = await partners("teams"); // can't go on without Ann
+    const seat = seatOf(await state(), ann.playerId);
+    ann.close();
+    await until(async () => ((await state()).pause?.reason === "player" ? true : null));
+    breakSeatChanged();
+    const restore = quiet();
+    try {
+      const { url } = await t.ok("POST", "/exchange", { seat, kind: "local" });
+      const cara = await Deck.connect(t.base, { joinToken: url.split("/j/")[1], name: "Cara" });
+      const s = await until(async () => {
+        const now = await state();
+        return now.phase === "active" ? now : null;
+      });
+      expect(s.players.find((p: any) => p.seat === seat)).toMatchObject({ id: cara.playerId, name: "Cara" });
+      expect(s.exchange).toBeNull();
+      cara.close();
+    } finally {
+      restore();
+    }
+    ben.close();
+  });
 });
 

@@ -26,8 +26,8 @@ const OPEN_TIMEOUT_MS = 30_000;
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<unknown>;
 type Attach = (ws: any, req: IncomingMessage) => void;
 
-/** Just enough of IncomingMessage for the server's handler. */
-function fakeRequest(method: string, path: string, body: string | undefined, remote: RemoteContext): IncomingMessage {
+/** Just enough of IncomingMessage for the server's handler (exported for the tests' remote requests). */
+export function fakeRequest(method: string, path: string, body: string | undefined, remote: RemoteContext): IncomingMessage {
   const req = Readable.from(body ? [Buffer.from(body)] : []) as unknown as IncomingMessage & { gtRemote: RemoteContext };
   Object.assign(req, {
     method,
@@ -40,7 +40,7 @@ function fakeRequest(method: string, path: string, body: string | undefined, rem
 }
 
 /** Just enough of ServerResponse: collects status, content type and body. */
-function fakeResponse(done: (status: number, type: string, body: Buffer) => void): ServerResponse {
+export function fakeResponse(done: (status: number, type: string, body: Buffer) => void): ServerResponse {
   let status = 200;
   let type = "application/octet-stream";
   return {
