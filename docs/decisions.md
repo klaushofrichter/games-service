@@ -3861,3 +3861,13 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   service refuses to start), `tests/remote-sw.test.ts`; `scripts/e2e/website.py` (the Terms routed to the table), `one_board.py` (the replaced
   board's exchange window closes and the game goes on), `remote.py` (Rita's exchange window closes when board control
   is switched off, and the game goes on).
+
+- **D-358 · 2026-12-01 · Klaus** — **The Skat video box shows the video's thumbnail and no length.** Klaus: "can we embed
+  it so that the thumbnail is visible?" and "remove the 1:51 duration, we may edit it without web page change". The
+  tile shows the video's thumbnail from YouTube's image server (`i.ytimg.com/vi/<id>/hqdefault.jpg`, cropped to 16:9,
+  loaded lazily and without a referrer), with the play button over it; still one link that opens the video on YouTube,
+  no player frame. If the picture doesn't load it is removed and D-356's drawn tile shows. The length is gone from the
+  tile, the line and the label ("A video by Klaus Hofrichter, no narration"). Opening the page now asks YouTube's
+  image server for one picture when the box comes into view (changes D-356's "nothing from YouTube").
+  *Implementation (Claude):* `apps/cloud/src/site-games.ts` (`youtubeThumb`, `videoBox`, Skat's `video`),
+  `site-pages/game.html`; `tests/site-games.test.ts`.
