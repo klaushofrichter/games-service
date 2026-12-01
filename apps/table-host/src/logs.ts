@@ -83,7 +83,12 @@ export interface SaveEntry {
   players: unknown;
   resumable: boolean;
   note?: string;
+  /** The file could not be read as a saved game (D-357): listed so that it can be deleted. */
+  unreadable?: boolean;
 }
+
+/** The note of a save that can't be read (D-357). */
+export const UNREADABLE_SAVE_NOTE = "This saved game can't be read; it can only be deleted.";
 
 /** The README in every zip: the log format, for a person or an LLM who has only the zip. */
 const README = readFileSync(join(import.meta.dirname, "log-format.md"), "utf8");
@@ -263,9 +268,24 @@ export class LogStore {
     await mkdir(this.savesDir, { recursive: true });
     const out: SaveEntry[] = [];
     for (const f of (await readdir(this.savesDir)).filter((f) => f.endsWith(".json"))) {
-      const s = JSON.parse(await readFile(join(this.savesDir, f), "utf8"));
+      // Listed by its file name, which is what DELETE /saves/{id} removes. One file that can't be read (bad JSON, not a
+      // save, fields missing) is listed as unreadable, so it can be deleted, and never breaks the list (D-357).
+      const id = f.slice(0, -5);
+      const file = join(this.savesDir, f);
+      let s: Record<string, unknown> | null = null;
+      try {
+        const parsed = JSON.parse(await readFile(file, "utf8"));
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) s = parsed;
+      } catch {
+        // unreadable: below
+      }
+      const savedAt = typeof s?.savedAt === "string" ? s.savedAt : await stat(file).then((x) => x.mtime.toISOString(), () => new Date(0).toISOString());
+      if (!s || typeof s.gameId !== "string") {
+        out.push({ id, gameId: typeof s?.gameId === "string" ? s.gameId : "", savedAt, players: [], resumable: false, unreadable: true, note: UNREADABLE_SAVE_NOTE });
+        continue;
+      }
       const resumable = Array.isArray(s.log) && isCurrentLog(s.log);
-      out.push({ id: s.id, gameId: s.gameId, savedAt: s.savedAt, players: s.players, resumable, ...(resumable ? {} : { note: OLD_SAVE_NOTE }) });
+      out.push({ id, gameId: s.gameId, savedAt, players: s.players ?? [], resumable, ...(resumable ? {} : { note: OLD_SAVE_NOTE }) });
     }
     return out.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   }

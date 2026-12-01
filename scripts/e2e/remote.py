@@ -242,6 +242,19 @@ try:
         deck.locator(".rules-modal").wait_for(state="detached")
         assert len(remote_ctx.pages) == tabs, "the terms opened a new tab"
 
+        # D-357: Rita's exchange window (Lobby › Exchange… on her own seat) holds the game; when the table switches board
+        # control off, her window closes and the game goes on at once (her close needs no control any more).
+        assert not a("GET", "/game/board")["view"]["over"], "the Pachisi game ended before the exchange check"
+        rboard.locator("#lobby-button").click()
+        rboard.locator(f".overlay [data-exchange='{rita_id}']").click()
+        rboard.locator(".overlay.exchange").wait_for(timeout=5000)
+        wait(lambda: (state().get("pause") or {}).get("reason") == "exchange", 10, "Rita's exchange window to hold the game")
+        a("POST", "/remote", {"boardControl": False})
+        rboard.locator(".overlay.exchange").wait_for(state="detached", timeout=10000)
+        wait(lambda: state()["phase"] == "active", 10, "the game to go on without Rita's hold")
+        a("POST", "/remote", {"boardControl": True})
+        if rboard.locator(".overlay [data-close-overlay]").count():
+            rboard.locator(".overlay [data-close-overlay]").first.click()
         # D-145: Rita remote on a north seat when a game ends by itself (Coin Flip, one round). Her board stands on its
         # head; the game's corner (Coin Flip: bottom-right) is her bottom right, Show result and Statistics read
         # upright, the tools stay at her bottom left, and the statistics window opens upright (the overlay root is not

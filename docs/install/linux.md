@@ -230,9 +230,11 @@ Exec=/home/YOU/apps/game-table/game-table --kiosk --repos all --pointer off
 ```
 
 With `--kiosk` the starter opens the board itself in Chrome, Chromium or Edge in kiosk mode (the first one it finds;
-`GAME_TABLE_BROWSER=/path/to/browser` names another), with a browser profile of its own under the table's folder, so
-it is no window of your own browser. The two belong together: when the table ends the browser closes, and when the
-browser is closed the table ends. The board knows it fills the screen, so it offers no Fullscreen button. Two fingers don't zoom the board, and a sideways swipe doesn't leave it (D-338); games still get every touch.
+`GAME_TABLE_BROWSER=/path/to/browser` names another), with a browser profile of its own under the table's folder (for Ubuntu's Chromium, a snap, in
+`~/snap/chromium/common/game-table-kiosk`, the only place a snap browser may write), so it is no window of your own
+browser. The two belong together: when the table ends the browser closes, and when the browser is closed the table
+ends. A kiosk browser that closes within seconds of its start never showed the board: then the table keeps running and
+the board opens in the usual browser instead. The board knows it fills the screen, so it offers no Fullscreen button. Two fingers don't zoom the board, and a sideways swipe doesn't leave it (D-338); games still get every touch.
 
 A kiosk browser has no way out of its own: Esc does nothing, and a page cannot close it. The way out is on the board:
 **Advanced › This computer › Quit the table…** stops Game Table and closes the browser, back to the desktop and its

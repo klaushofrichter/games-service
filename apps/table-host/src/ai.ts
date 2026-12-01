@@ -19,6 +19,8 @@ export class AiWorker {
   private worker: Worker | null = null;
   private ready: Promise<void> | null = null;
   private pending: { id: number; resolve: (i: Intent | null) => void; reject: (e: Error) => void } | null = null;
+  /** A decide waiting for the worker to load (D-357): `cancel()` marks it, and it throws AiCancelled once loaded. */
+  private waiting: { cancelled: boolean } | null = null;
   private nextId = 1;
   private readonly rulesFile: string;
 
@@ -62,11 +64,17 @@ export class AiWorker {
   }
 
   async decide(view: unknown, seat: number, options: Record<string, unknown>, seed: number, deadline: number): Promise<Intent | null> {
-    if (this.pending) this.cancel();
+    if (this.pending || this.waiting) this.cancel();
     if (!this.worker) this.start();
     const w = this.worker!;
-    await this.ready;
-    if (this.worker !== w) throw new AiCancelled();
+    const token = { cancelled: false };
+    this.waiting = token;
+    try {
+      await this.ready;
+    } finally {
+      if (this.waiting === token) this.waiting = null;
+    }
+    if (token.cancelled || this.worker !== w) throw new AiCancelled();
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending = { id, resolve, reject };
@@ -76,10 +84,15 @@ export class AiWorker {
 
   /** Stop a move in progress: the thread is terminated and the caller's promise rejects with AiCancelled. */
   cancel() {
+    // Still loading: that move is cancelled, the thread loads on for the next one (D-357).
+    if (this.waiting) this.waiting.cancelled = true;
+    this.waiting = null;
     if (this.pending) this.terminate(); // idle: keep the thread (and its loaded rules) for the next move
   }
 
   terminate() {
+    if (this.waiting) this.waiting.cancelled = true;
+    this.waiting = null;
     const w = this.worker;
     this.worker = null;
     this.ready = null;

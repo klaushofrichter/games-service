@@ -5,6 +5,7 @@ import { join } from "node:path";
 import WebSocket from "ws";
 import { startHost, type HostOptions } from "../apps/table-host/src/host.ts";
 import { INTENT_RATE } from "../apps/table-host/src/server.ts";
+import { fakeRequest, fakeResponse } from "../apps/table-host/src/remote.ts";
 import type { Envelope, LobbyState } from "../packages/protocol/src/index.ts";
 
 export async function testHost(o: HostOptions = {}) {
@@ -43,7 +44,15 @@ export async function testHost(o: HostOptions = {}) {
     await rm(dataDir, { recursive: true, force: true });
   }
 
-  return { host, base, api, ok, joinDeck, close, decks };
+  /** An API request from a remote browser (its cloud session), as the data channel hands it to the table. */
+  function remoteApi<T = any>(session: string, method: string, path: string, body?: unknown): Promise<{ status: number; body: T }> {
+    return new Promise((resolve, reject) => {
+      const res = fakeResponse((status, type, data) => resolve({ status, body: (type.includes("json") ? JSON.parse(data.toString("utf8")) : data) as T }));
+      host.gateway.handler(fakeRequest(method, `/api/v1${path}`, body === undefined ? undefined : JSON.stringify(body), { session }), res).catch(reject);
+    });
+  }
+
+  return { host, base, api, ok, joinDeck, close, decks, remoteApi };
 }
 
 export class Deck {
@@ -53,6 +62,8 @@ export class Deck {
   closeCode: number | null = null;
   /** The answer to hello: "welcome", or "elsewhere" for a second board window (D-132). */
   answer = "";
+  /** The welcome's payload (a local board's carries its connection's id, `board`, D-357). */
+  welcome: Record<string, any> = {};
   private waiters: { pred: (m: Envelope<any>) => boolean; resolve: (m: Envelope<any>) => void }[] = [];
   private seq = 0;
   ws!: WebSocket;
@@ -86,6 +97,7 @@ export class Deck {
     const w = await welcome;
     this.answer = w.type;
     if (w.type === "error") throw new Error(w.payload.message);
+    this.welcome = w.payload ?? {};
     this.playerId = w.payload.playerId;
     if (w.payload.sessionToken) this.sessionToken = w.payload.sessionToken;
   }

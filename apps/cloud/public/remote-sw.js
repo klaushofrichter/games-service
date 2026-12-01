@@ -3,6 +3,8 @@
 // /games, /api/v1) to that page, which sends them over the channel. Nothing else is touched.
 // /qr.svg too: the QR code of an open exchange on a remote board (D-166), as the table's gateway allows (remote.ts).
 const ROUTED = /^\/(board|deck|shared|games|api\/v1)(\/|$)|^\/qr\.svg$/;
+/** The website's pages under a routed path: the game directory and a game's page (D-346). */
+const WEBSITE = /^\/games(\/[\w-]+)?\/?$/;
 const pages = new Map(); // page id -> client id of its invite page
 const owners = new Map(); // client id of a board/deck frame -> page id
 
@@ -17,9 +19,10 @@ self.addEventListener("message", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin || !ROUTED.test(url.pathname)) return;
-  // A page opened in the browser's own window is the website's (/games is the game directory, D-346): only the invite
-  // page's frames (the board and the deck) and their requests go to the table.
-  if (e.request.mode === "navigate" && e.request.destination === "document") return;
+  // The website's own pages opened in the browser's window (/games, the game directory, and /games/<id>, a game's
+  // page, D-346) are not the table's. Any other page under these paths opened there is the table's, such as the deck's
+  // Terms (/deck/terms.html) opened in a new tab during remote play (D-357).
+  if (e.request.mode === "navigate" && e.request.destination === "document" && WEBSITE.test(url.pathname)) return;
   e.respondWith(route(e, url));
 });
 
