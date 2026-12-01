@@ -46,8 +46,9 @@ export type LogRecord =
   | { t: "end"; at: number; reason: EndReason; summary: GameSummary | null; stateHash: string | null };
 
 type EndReason = "finished" | "terminated" | "seatLeft" | "interrupted";
-export type PauseReason = "cloud" | "ai" | "player";
-export type ResumeReason = "cloud" | "ai" | "playNow" | "player";
+/** "exchange": the board has its exchange window open (D-352). */
+export type PauseReason = "cloud" | "ai" | "player" | "exchange";
+export type ResumeReason = "cloud" | "ai" | "playNow" | "player" | "exchange";
 
 /** An exception thrown by the game's code, as recorded in its log (D-116). */
 interface LoggedError {

@@ -17,6 +17,7 @@ import { GameRepoStore, type GameRepo } from "./game-repos.ts";
 import { directoryCards, gamePage, gameParts, siteDataFiles } from "./site-games.ts";
 import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
+import { DEFAULT_RETENTION, fate, HOUSEKEEPING_MS, policyLine, REMOVED_MEMORY_DAYS, removalAt, type TableRetention } from "./retention.ts";
 import { check, codeState, expiryFor, formatCode, hashCode, isExpired, newCode, newCodeId, normalizeCode, parseScope, stale, VALIDITIES, type AccessCode, type CodeScope, type CodeStatus, type Validity } from "./access-codes.ts";
 
 const ADMIN_PAGE = fileURLToPath(new URL("../public/admin.html", import.meta.url));
@@ -226,6 +227,12 @@ export interface CloudOptions {
   snapshotMs?: number;
   /** The PREVIEW / DRAFT sash on the public website (D-177); off unless asked for (D-333: PREVIEW_BANNER=1). */
   previewBanner?: boolean;
+  /** When tables age out (D-353): 180 days without contact, pairing requests after 7, a warning 30 days before. */
+  tableRetention?: TableRetention;
+  /** How often the housekeeping pass runs besides at start (default daily; 0 = only at start). */
+  housekeepingMs?: number;
+  /** The service's clock (default Date.now); tests pass a fake one to age tables. */
+  now?: () => number;
 }
 
 interface TableRecord {
@@ -251,6 +258,13 @@ interface StoredTable extends Omit<TableRecord, "repos" | "pairingCode" | "lastH
   repos: string[];
 }
 
+/** What the service remembers of a table it removed for want of contact (D-353). */
+interface RemovedTable {
+  removedAt: number;
+  /** The retention period it was removed after, in days, for its board's message. */
+  days: number;
+}
+
 interface DownloadToken {
   id: string;
   gameId: string | null;
@@ -266,6 +280,8 @@ interface DownloadToken {
 
 
 export function startCloud(o: CloudOptions) {
+  const clock = o.now ?? (() => Date.now()); // looked up on each call: tests replace Date with fake timers
+  const retention = o.tableRetention ?? DEFAULT_RETENTION;
   const store = new Store({ dataDir: o.dataDir, snapshotMs: o.snapshotMs });
   /** Secrets (table tokens, invite codes, download tokens, remote sessions) are kept and looked up by their hash only. */
   const tokenKey = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -314,7 +330,7 @@ export function startCloud(o: CloudOptions) {
   const saveRemote = (key: string, s: { tableId: string; expiresAt: number; invite?: string }) => store.put("session", key, { tableId: s.tableId, expiresAt: s.expiresAt, invite: s.invite });
 
   // ----- load what the store has (D-114) -----
-  const now0 = Date.now();
+  const now0 = clock();
   /**
    * A map the store keeps under `kind` (invites, download tokens, remote sessions): its records loaded, those past
    * their expiry dropped; returns how to remove one from both.
@@ -350,6 +366,13 @@ export function startCloud(o: CloudOptions) {
     tables.set(t.tableId, t);
     if (t.tokenHash) tokenIndex.set(t.tokenHash, t.tableId);
   }
+  /**
+   * Tables the housekeeping pass removed (D-353), by id, so that the board of one that says hello again can say why it
+   * pairs again. Only the id, when and after how many days; forgotten after a year.
+   */
+  const removedTables = new Map<string, RemovedTable>();
+  for (const { key, value } of store.all<RemovedTable>("removed")) removedTables.set(key, value);
+  const forgetRemoved = (id: string) => removedTables.delete(id) && store.delete("removed", id);
   for (const { key, value: meta } of store.all<LogRecordMeta>("log")) {
     // A restore from an older snapshot can leave a record without its file (and the other way round, cleaned below).
     if (store.persistent && !store.hasLog(key)) store.delete("log", key);
@@ -384,14 +407,14 @@ export function startCloud(o: CloudOptions) {
   };
   /** Bind a code to a table on first use, and note the use. */
   const useCode = (c: AccessCode, t: TableRecord) => {
-    const now = Date.now();
+    const now = clock();
     if (!c.tableId) Object.assign(c, { tableId: t.tableId, boundAt: now });
     c.lastUsedAt = now;
     saveCode(c);
   };
   const refuseCode = (c: AccessCode | undefined) => {
     if (!c) return;
-    c.lastRefusedAt = Date.now();
+    c.lastRefusedAt = clock();
     saveCode(c);
   };
   /** Free a code for the next board. */
@@ -410,14 +433,14 @@ export function startCloud(o: CloudOptions) {
   const perMinute = () => {
     const m = new Map<string, { n: number; reset: number }>();
     let swept = 0;
-    const prune = (now = Date.now()) => {
+    const prune = (now = clock()) => {
       for (const [k, v] of m) if (v.reset < now) m.delete(k);
     };
     return {
       prune,
       /** Counts one more for the key; returns the count in its current minute. */
       hit(key: string) {
-        const now = Date.now();
+        const now = clock();
         if (m.size >= 50_000 && now - swept >= 1000) {
           swept = now;
           prune(now);
@@ -429,7 +452,7 @@ export function startCloud(o: CloudOptions) {
       /** The key's count in its current minute, without counting. */
       count(key: string) {
         const e = m.get(key);
-        return e && e.reset > Date.now() ? e.n : 0;
+        return e && e.reset > clock() ? e.n : 0;
       },
     };
   };
@@ -445,7 +468,17 @@ export function startCloud(o: CloudOptions) {
     tableSockets.get(t.tableId)?.close(4001, "revoked");
     saveTable(t);
   };
-  const online = (t: TableRecord) => !!t.lastSeen && Date.now() - t.lastSeen < 60_000;
+  /**
+   * Revoke a code: it approves no table any more, and the table it approved is disconnected (Reconnect in the console
+   * still works). `reason` when the service does it by itself (D-353), for the console.
+   */
+  const revokeCode = (c: AccessCode, reason?: string) => {
+    if (!c.revokedAt) Object.assign(c, { revokedAt: clock(), ...(reason ? { revokedReason: reason } : {}) });
+    saveCode(c);
+    const t = c.tableId ? tables.get(c.tableId) : undefined;
+    if (t?.codeId === c.id && t.status === "approved") disconnect(t);
+  };
+  const online = (t: TableRecord) => !!t.lastSeen && clock() - t.lastSeen < 60_000;
   /** A code as the console shows it: never the code itself, which exists only in the answer that created it. */
   const codeView = (c: AccessCode) => {
     const t = c.tableId ? tables.get(c.tableId) : undefined;
@@ -460,13 +493,14 @@ export function startCloud(o: CloudOptions) {
       createdAt: c.createdAt,
       createdBy: c.createdBy,
       revokedAt: c.revokedAt,
-      state: codeState(c),
+      revokedReason: c.revokedReason ?? null,
+      state: codeState(c, clock()),
       table: t ? { tableId: t.tableId, name: t.name, status: t.status, online: online(t), lastSeen: t.lastSeen } : null,
       boundAt: c.boundAt,
       lastUsedAt: used,
       lastRefusedAt: c.lastRefusedAt,
       // A table still connected through a code past its validity: the console highlights it so an admin can decide.
-      pastValidity: !!t && t.status === "approved" && t.codeId === c.id && isExpired(c),
+      pastValidity: !!t && t.status === "approved" && t.codeId === c.id && isExpired(c, clock()),
     };
   };
   /** Scope from a request: well formed, and every named repository one the service lists. */
@@ -495,7 +529,7 @@ export function startCloud(o: CloudOptions) {
    */
   const codeValidity = (t: TableRecord) => {
     const c = codeOf(t);
-    return c ? { hint: c.hint, expiresInMs: c.expiresAt === null ? null : c.expiresAt - Date.now() } : null;
+    return c ? { hint: c.hint, expiresInMs: c.expiresAt === null ? null : c.expiresAt - clock() } : null;
   };
   /** Repository ids from a request body, each one known: unknown ids are an error, not silently dropped. */
   const repoIds = (v: unknown): string[] => {
@@ -623,20 +657,20 @@ export function startCloud(o: CloudOptions) {
   /** A presented access code checked for a table; a wrong one is refused and counts against the address. */
   const presentCode = (raw: unknown, tableId: string, ip: string) => {
     const c = codeFor(raw);
-    const status = check(c, tableId);
+    const status = check(c, tableId, clock());
     if (status === "accepted") return { c: c!, status };
     refuseCode(c);
     codeFailed(ip);
     return { c: null, status };
   };
   /** A table seen for the first time: waiting for approval, with the code shown on its board. */
-  const newTable = (tableId: string, name: string, pairingCode: string): TableRecord => ({ tableId, name, status: "pending", pairingCode, tokenHash: null, lastSeen: null, metrics: {}, createdAt: Date.now(), repos: [], codeId: null });
+  const newTable = (tableId: string, name: string, pairingCode: string): TableRecord => ({ tableId, name, status: "pending", pairingCode, tokenHash: null, lastSeen: null, metrics: {}, createdAt: clock(), repos: [], codeId: null });
   const logData = async (id: string) => {
     const l = logs.get(id);
     return l ? (l.data ?? (await store.readLog(id))) : null;
   };
   const prune = () => {
-    const now = Date.now();
+    const now = clock();
     const cutoff = now - settings.logRetentionDays * 86400_000;
     for (const [id, l] of logs) if (l.meta.uploadedAt < cutoff) dropLog(id);
     for (const [k, i] of invites) if (i.expiresAt < now) dropInvite(k);
@@ -659,7 +693,61 @@ export function startCloud(o: CloudOptions) {
     for (const t of tables.values()) if (t.codeId === c.id) (t.codeId = null, saveTable(t));
   };
   const prunePending = () => {
-    for (const [id, t] of tables) if (t.status === "pending" && (t.lastHello ?? t.createdAt) < Date.now() - PENDING_TTL_MS) tables.delete(id);
+    for (const [id, t] of tables) if (t.status === "pending" && (t.lastHello ?? t.createdAt) < clock() - PENDING_TTL_MS) tables.delete(id);
+  };
+  /**
+   * Remove a table's record (D-115, D-353): its access code is freed (it stays valid until its own expiry, unless the
+   * housekeeping pass revoked it first), its invites and remote sessions end, and its socket closes. Its logs stay
+   * (they follow log retention) unless `withLogs`.
+   */
+  const removeTable = (t: TableRecord, withLogs = false) => {
+    for (const x of codes.values()) if (x.tableId === t.tableId) unbindCode(x);
+    for (const [k, i] of invites) if (i.tableId === t.tableId) dropInvite(k);
+    for (const [k, r] of remoteSessions) if (r.tableId === t.tableId) (r.ws?.close(4002, "table deleted"), dropSession(k));
+    let logsDeleted = 0;
+    if (withLogs) for (const l of [...logs.values()]) if (l.meta.tableId === t.tableId) (dropLog(l.meta.id), logsDeleted++);
+    if (t.tokenHash) tokenIndex.delete(t.tokenHash);
+    tableSockets.get(t.tableId)?.close(4001, "removed");
+    presence.delete(t.tableId);
+    seenOnly.delete(t);
+    tables.delete(t.tableId);
+    store.delete("table", t.tableId);
+    return logsDeleted;
+  };
+  /**
+   * The daily housekeeping pass (D-353), also at start: paired tables without contact for the retention period and
+   * pairing requests older than theirs are removed, each one logged. A table an admin had disconnected loses its
+   * access code too, which is revoked, so that it can't pair itself again; an approved table's code is only freed.
+   * It reads lastSeen from memory, which is newer than the store's (D-348). Returns what it removed, for the tests.
+   */
+  const housekeeping = () => {
+    const now = clock();
+    const removed: { tableId: string; name: string; status: TableRecord["status"]; lastSeen: number | null; revokedCodes: string[] }[] = [];
+    for (const t of [...tables.values()]) {
+      if (fate(t, now, retention) !== "remove") continue;
+      const seen = t.lastSeen === null ? "never" : new Date(t.lastSeen).toISOString();
+      const revokedCodes: string[] = [];
+      if (t.status === "pending") {
+        console.log(`[cloud] removed pairing request ${t.tableId} "${t.name}": waiting since ${new Date(t.createdAt).toISOString()}, nobody approved it in ${retention.pendingDays} days`);
+      } else {
+        if (t.status === "revoked") {
+          for (const c of codes.values()) {
+            if (c.tableId !== t.tableId && c.id !== t.codeId) continue;
+            const was = !!c.revokedAt;
+            revokeCode(c, `revoked when the disconnected table was removed after ${retention.days} days`);
+            if (!was) revokedCodes.push(c.id);
+          }
+        }
+        const codeNote = revokedCodes.length ? `; its access code ${revokedCodes.join(", ")} is revoked` : "";
+        console.log(`[cloud] removed table ${t.tableId} "${t.name}" (${t.status}): last seen ${seen}, no contact for ${retention.days} days; its logs stay${codeNote}`);
+        removedTables.set(t.tableId, { removedAt: now, days: retention.days });
+        store.put("removed", t.tableId, removedTables.get(t.tableId));
+      }
+      removeTable(t);
+      removed.push({ tableId: t.tableId, name: t.name, status: t.status, lastSeen: t.lastSeen, revokedCodes });
+    }
+    for (const [id, r] of removedTables) if (r.removedAt < now - REMOVED_MEMORY_DAYS * 86400_000) forgetRemoved(id);
+    return removed;
   };
   const pendingCount = () => {
     let n = 0;
@@ -672,11 +760,14 @@ export function startCloud(o: CloudOptions) {
   };
   /** A lifetime from now: the stored and the reported expiry are the same instant. */
   const expiry = (ms: number) => {
-    const at = Date.now() + ms;
+    const at = clock() + ms;
     return { at, iso: new Date(at).toISOString() };
   };
   const pruneTimer = setInterval(prune, 600_000);
   pruneTimer.unref();
+  housekeeping();
+  const housekeepingTimer = o.housekeepingMs === 0 ? null : setInterval(housekeeping, o.housekeepingMs ?? HOUSEKEEPING_MS);
+  housekeepingTimer?.unref();
 
   /** A request target URL can't parse (e.g. "//[") must answer 400, not throw: an unhandled rejection exits Node. */
   const parseUrl = (req: IncomingMessage) => {
@@ -803,11 +894,12 @@ export function startCloud(o: CloudOptions) {
             Object.assign(t, { name, status: "approved", pairingCode: "", lastHello: undefined, repos: [], codeId: c.id });
             useCode(c, t);
             saveTable(t);
+            forgetRemoved(tableId);
           }
         }
         // A disconnected table still hears about its code (say, that it was revoked), but the code changes nothing.
         if (presented && t?.status === "revoked" && !codeBlocked(ip)) {
-          codeStatus = check(codeFor(b.accessCode), tableId);
+          codeStatus = check(codeFor(b.accessCode), tableId, clock());
           if (codeStatus !== "accepted") codeFailed(ip);
         }
         const withCode = (x: Record<string, unknown>) => (codeStatus ? { ...x, code: { status: codeStatus } } : x);
@@ -821,8 +913,10 @@ export function startCloud(o: CloudOptions) {
         }
         if (t.status === "revoked") return json(res, 403, withCode({ status: "revoked" }));
         if (t.status === "pending") {
-          t.lastHello = Date.now();
-          return json(res, 202, withCode({ status: "pending", pairingCode: t.pairingCode }));
+          t.lastHello = clock();
+          // A table the service removed for want of contact (D-353): its board says so beside the new pairing code.
+          const gone = removedTables.get(tableId);
+          return json(res, 202, withCode({ status: "pending", pairingCode: t.pairingCode, ...(gone ? { removed: { days: gone.days, removedAt: gone.removedAt } } : {}) }));
         }
         // Approved: the token is handed out once, on the first hello after approval. Only its hash is kept.
         if (!t.tokenHash) {
@@ -842,7 +936,7 @@ export function startCloud(o: CloudOptions) {
         // Looked up again after the body: the table may have been disconnected or deleted while it arrived, and must
         // not be written back or given a code then.
         const t = requireTable(req);
-        t.lastSeen = Date.now();
+        t.lastSeen = clock();
         const was = { metrics: JSON.stringify(t.metrics), codeId: t.codeId };
         // Numbers only (the console shows them, D-214): a table can't put text, let alone markup, on the console.
         if (b.metrics && typeof b.metrics === "object" && !Array.isArray(b.metrics)) {
@@ -927,7 +1021,7 @@ export function startCloud(o: CloudOptions) {
           gameId: run.gameId ?? gameId,
           simulation: run.simulation ?? url.searchParams.get("simulation") === "1",
           bytes: data.length,
-          uploadedAt: Date.now(),
+          uploadedAt: clock(),
         };
         if (store.persistent) await store.writeLog(meta.id, data); // the file first: a record never points at a missing file
         for (const id of evict) dropLog(id);
@@ -939,7 +1033,7 @@ export function startCloud(o: CloudOptions) {
         const t = requireTable(req);
         const b = await jsonBody(req);
         // Live invites per table are capped (D-202): each lasts up to a day, in memory and in the store.
-        const now = Date.now();
+        const now = clock();
         if ([...invites.values()].filter((i) => i.tableId === t.tableId && !i.used && i.expiresAt > now).length >= MAX_INVITES) {
           return json(res, 429, { error: "too many open invites for this table; wait until some expire" });
         }
@@ -955,7 +1049,7 @@ export function startCloud(o: CloudOptions) {
         if (limited(clientIp(req))) return json(res, 429, { error: "too many attempts; wait a minute" });
         const inv = invites.get(tokenKey(match[1].toUpperCase()));
         // A used invite still serves the page: the player who claimed it reconnects with their session.
-        if (!inv || inv.expiresAt < Date.now()) return sendPage(res, 404, "Invite not found", `<p>This invite has expired or the code is wrong. Ask for a new one.</p>`);
+        if (!inv || inv.expiresAt < clock()) return sendPage(res, 404, "Invite not found", `<p>This invite has expired or the code is wrong. Ask for a new one.</p>`);
         res.writeHead(200, HTML_HEADERS); // never framed, like every other page (D-279)
         return res.end(await readFile(REMOTE_PAGE));
       }
@@ -982,9 +1076,12 @@ export function startCloud(o: CloudOptions) {
                 repos: reposFor(t),
                 // "code": the access code's scope decides, and the console shows the ticks read-only (D-113).
                 reposFrom: c ? "code" : "table",
-                code: c ? { id: c.id, hint: c.hint, label: c.label, state: codeState(c), pastValidity: t.status === "approved" && isExpired(c) } : null,
+                code: c ? { id: c.id, hint: c.hint, label: c.label, state: codeState(c, clock()), pastValidity: t.status === "approved" && isExpired(c, clock()) } : null,
                 online: online(t),
                 presence: online(t) ? (presence.get(t.tableId) ?? null) : null,
+                // When the table ages out (D-353); "warn" from 30 days before, when the console shows the date.
+                removeAt: removalAt(t, retention),
+                removal: fate(t, clock(), retention) === "keep" ? null : "warn",
               };
             }),
           );
@@ -1001,6 +1098,7 @@ export function startCloud(o: CloudOptions) {
           t.repos = repos;
           t.codeId = null;
           saveTable(t);
+          forgetRemoved(t.tableId);
           return json(res, 200, { tableId: t.tableId, status: t.status, repos: t.repos });
         }
         if (m === "POST" && p.startsWith("/admin/api/tables/pair/")) {
@@ -1053,13 +1151,7 @@ export function startCloud(o: CloudOptions) {
           // Its access code is freed; its logs stay unless ?logs=1. If that PC says hello again, it is a new table.
           const t = tableById(match[1]);
           if (t.status === "approved") return json(res, 409, { error: "disconnect the table first" });
-          for (const x of codes.values()) if (x.tableId === t.tableId) unbindCode(x);
-          for (const [k, i] of invites) if (i.tableId === t.tableId) dropInvite(k);
-          for (const [k, r] of remoteSessions) if (r.tableId === t.tableId) (r.ws?.close(4002, "table deleted"), dropSession(k));
-          let logsDeleted = 0;
-          if (url.searchParams.get("logs") === "1") for (const l of [...logs.values()]) if (l.meta.tableId === t.tableId) (dropLog(l.meta.id), logsDeleted++);
-          tables.delete(t.tableId);
-          store.delete("table", t.tableId);
+          const logsDeleted = removeTable(t, url.searchParams.get("logs") === "1");
           return json(res, 200, { ok: true, logsDeleted });
         }
         if (m === "POST" && (match = p.match(/^\/admin\/api\/tables\/([\w-]+)\/reconnect$/))) {
@@ -1078,7 +1170,7 @@ export function startCloud(o: CloudOptions) {
           const now = all.filter(online).map((t) => presence.get(t.tableId));
           return json(res, 200, { tables: all.length, remoteNow: now.reduce((a, p) => a + (p?.remoteConnected ?? 0), 0), watchersNow: now.reduce((a, p) => a + (p?.watchers ?? 0), 0), gamesPlayed: sum("gamesPlayed"), gamesTerminated: sum("gamesTerminated"), totalGameMs: sum("totalGameMs"), simulations: sum("simulations"), storage: storage() });
         }
-        if (m === "GET" && p === "/admin/api/settings") return json(res, 200, settings);
+        if (m === "GET" && p === "/admin/api/settings") return json(res, 200, { ...settings, tableRetention: { ...retention, policy: policyLine(retention) } });
         if (m === "PUT" && p === "/admin/api/settings") {
           const b = await jsonBody(req);
           const d = Number(b.logRetentionDays);
@@ -1131,7 +1223,7 @@ export function startCloud(o: CloudOptions) {
             to: scope.to ?? null,
             label: labelFrom(b.label),
             expiresAt: exp.at,
-            createdAt: Date.now(),
+            createdAt: clock(),
             createdBy: createdBy(who),
           };
           downloadTokens.set(tokenKey(token), d);
@@ -1140,7 +1232,7 @@ export function startCloud(o: CloudOptions) {
         }
         if (m === "GET" && p === "/admin/api/download-tokens") {
           // The active tokens, never the tokens themselves (only their hashes are kept).
-          const now = Date.now();
+          const now = clock();
           return json(res, 200, [...downloadTokens.values()].filter((d) => d.expiresAt > now).sort((a, b) => b.createdAt - a.createdAt));
         }
         if (m === "DELETE" && (match = p.match(/^\/admin\/api\/download-tokens\/(d_[0-9a-f]{12})$/))) {
@@ -1160,7 +1252,7 @@ export function startCloud(o: CloudOptions) {
           if (codes.size >= MAX_CODES) return json(res, 409, { error: `at most ${MAX_CODES} codes; delete old ones first` });
           let plain = newCode();
           while (codeByHash.has(hashCode(plain))) plain = newCode();
-          const now = Date.now();
+          const now = clock();
           const c: AccessCode = {
             id: newCodeId(),
             hash: hashCode(plain),
@@ -1194,17 +1286,14 @@ export function startCloud(o: CloudOptions) {
             const scope = b.scope !== undefined ? scopeFrom(b.scope) : c.scope;
             c.label = label;
             // A new validity counts from now: "one more month" for a code that is about to run out.
-            if (validity !== undefined) Object.assign(c, { validity, expiresAt: expiryFor(validity) });
+            if (validity !== undefined) Object.assign(c, { validity, expiresAt: expiryFor(validity, clock()) });
             // The bound table follows a new scope at its next heartbeat (within 15 s, between games).
             c.scope = scope;
             saveCode(c);
             return json(res, 200, codeView(c));
           }
           if (m === "POST" && match[2] === "revoke") {
-            // Revoking stops the code and disconnects the table it approved; Reconnect in the console still works.
-            c.revokedAt ??= Date.now();
-            saveCode(c);
-            if (holds?.status === "approved") disconnect(holds);
+            revokeCode(c);
             return json(res, 200, codeView(c));
           }
           if (m === "POST" && match[2] === "release") {
@@ -1229,7 +1318,7 @@ export function startCloud(o: CloudOptions) {
       // ----- token downloads for pipelines (no login) -----
       if (m === "GET" && (match = p.match(/^\/dl\/([\w-]+)(?:\/([\w-]+)\.zip)?$/))) {
         const d = downloadTokens.get(tokenKey(match[1]));
-        if (!d || d.expiresAt < Date.now()) return json(res, 404, { error: "token not found or expired" });
+        if (!d || d.expiresAt < clock()) return json(res, 404, { error: "token not found or expired" });
         const scope: LogFilter = { gameId: d.gameId ?? undefined, tableId: d.tableId ?? undefined, from: d.from ?? undefined, to: d.to ?? undefined };
         if (!match[2]) return json(res, 200, [...logs.values()].filter((l) => matches(l.meta, scope)).map((l) => l.meta));
         const l = logs.get(match[2]);
@@ -1267,10 +1356,10 @@ export function startCloud(o: CloudOptions) {
       const sessionId = url.searchParams.get("session");
       let session = sessionId ? remoteSessions.get(tokenKey(sessionId)) : undefined;
       let id = sessionId ?? "";
-      if (!session || session.expiresAt < Date.now()) {
+      if (!session || session.expiresAt < clock()) {
         const key = tokenKey((url.searchParams.get("invite") ?? "").toUpperCase());
         const inv = invites.get(key);
-        if (!inv || inv.used || inv.expiresAt < Date.now()) return reject(404);
+        if (!inv || inv.used || inv.expiresAt < clock()) return reject(404);
         // Claimed now, not when the table answers: a second tab or a forwarded link can't open another session.
         inv.used = true;
         store.put("invite", key, inv);
@@ -1329,14 +1418,16 @@ export function startCloud(o: CloudOptions) {
     ws.on("close", () => s.ws === ws && (s.ws = null));
   }
 
-  return new Promise<{ port: number; close: () => Promise<void> }>((resolve) => {
+  return new Promise<{ port: number; close: () => Promise<void>; housekeeping: typeof housekeeping }>((resolve) => {
     server.listen(o.port, o.host ?? "0.0.0.0", () => {
       const a = server.address();
       resolve({
         port: typeof a === "object" && a ? a.port : o.port,
+        housekeeping,
         close: () =>
           new Promise((r) => {
             clearInterval(pruneTimer);
+            if (housekeepingTimer) clearInterval(housekeepingTimer);
             if (repoTimer) clearInterval(repoTimer);
             store.close(); // writes the snapshot
             for (const c of wss.clients) c.terminate();

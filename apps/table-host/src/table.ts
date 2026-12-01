@@ -341,7 +341,7 @@ export class Table extends EventEmitter {
   }
 
   setCloud(c: CloudStatus) {
-    if (c.status === this.cloud.status && c.pairingCode === this.cloud.pairingCode && JSON.stringify(c.code ?? null) === JSON.stringify(this.cloud.code ?? null)) return;
+    if (c.status === this.cloud.status && c.pairingCode === this.cloud.pairingCode && c.removed?.days === this.cloud.removed?.days && JSON.stringify(c.code ?? null) === JSON.stringify(this.cloud.code ?? null)) return;
     const wasOnline = this.cloud.status === "online";
     this.cloud = c;
     // D-015: losing the service pauses a running game; it resumes by itself when the link returns.
@@ -420,6 +420,7 @@ export class Table extends EventEmitter {
     if (this.phase !== "paused" || !this.runtime) throw new TableError(409, "the game is not paused");
     if (this.pause?.reason === "ai") throw new TableError(409, `waiting for ${this.pause.ai?.name ?? "an AI player"}; tap Play now to move for it`);
     if (this.pause?.reason === "player") throw new TableError(409, `waiting for ${list(this.pause.players?.map((p) => p.name) ?? []) || "a player"} to come back`);
+    if (this.pause?.reason === "exchange") throw new TableError(409, "a player is being exchanged; the game goes on when the exchange window is closed");
     if (!this.cloudOnline) throw new TableError(409, "still offline; the game resumes by itself when the connection returns");
     if (this.waitingFor.size) {
       // Back online, but someone the game needs is still away (D-119): wait for them instead.
@@ -717,6 +718,7 @@ export class Table extends EventEmitter {
     const v = this.visitors.get(session);
     if (!v || !v.boards) return;
     v.boards--;
+    if (!v.boards) this.releaseHoldsOf(session); // its exchange window is gone too (D-352)
     this.changed();
   }
 
@@ -1133,23 +1135,30 @@ export class Table extends EventEmitter {
     if (p.kind !== "ai") throw new TableError(400, "only AI players have options");
     // During a game only an AI player in it (D-159): the board changes how it plays from its next move.
     if (this.inGame && !this.inRunningGame(p)) this.assertNotPlaying("change AI options");
-    plainObject(options, "options");
-    // Without a game to check them against, at least small and plain (D-279): every board and phone receives them.
-    const plain = (v: unknown) => typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)) || (typeof v === "string" && v.length <= 60);
-    const entries = Object.entries({ ...(this.players.get(playerId)?.aiOptions ?? {}), ...options });
-    if (entries.length > 16 || entries.some(([k, v]) => k.length > 40 || !plain(v))) throw new TableError(400, "AI options are at most 16 short names with a short text, number or yes/no each");
-    const m = this.selected?.game.manifest;
-    if (m) {
-      for (const [k, v] of Object.entries(options)) {
-        const o = m.ai.options.find((x) => x.key === k);
-        if (!o) throw new TableError(400, `${m.name} has no AI option ${k}`);
-        if (o.values && !o.values.includes(String(v))) throw new TableError(400, `${k} must be one of ${o.values.join(", ")}`);
-      }
-    }
+    this.checkAiOptions(options, p.aiOptions);
     p.aiOptions = { ...(p.aiOptions ?? {}), ...options };
     // During a game (D-159): from its next move on; the log notes it.
     if (this.runtime && this.inRunningGame(p)) this.runtime.setAiOptions(p.seat!, aiDefaults(this.runningGame!.manifest, p.aiOptions));
     this.changed();
+  }
+
+  /**
+   * AI options as the board sends them (`POST /players/{id}/ai-options`, `POST /exchange`'s `aiOptions`, D-352): a plain
+   * object, small and plain together with `existing` (D-279: every board and phone receives them), and, with a game
+   * selected, only its options with one of their values. A TableError (400) otherwise.
+   */
+  private checkAiOptions(options: unknown, existing: Record<string, unknown> = {}): asserts options is Record<string, unknown> {
+    plainObject(options, "options");
+    const plain = (v: unknown) => typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)) || (typeof v === "string" && v.length <= 60);
+    const entries = Object.entries({ ...existing, ...options });
+    if (entries.length > 16 || entries.some(([k, v]) => k.length > 40 || !plain(v))) throw new TableError(400, "AI options are at most 16 short names with a short text, number or yes/no each");
+    const m = this.selected?.game.manifest;
+    if (!m) return;
+    for (const [k, v] of Object.entries(options)) {
+      const o = m.ai.options.find((x) => x.key === k);
+      if (!o) throw new TableError(400, `${m.name} has no AI option ${k}`);
+      if (o.values && !o.values.includes(String(v))) throw new TableError(400, `${k} must be one of ${o.values.join(", ")}`);
+    }
   }
 
   /**
@@ -1624,9 +1633,19 @@ export class Table extends EventEmitter {
    * player is the invite's). The game keeps all its seats; whoever had the seat goes, a person's phone is told why.
    * `lastLocalOk` (D-223): the table's board confirmed that the last player at the table may go, so games without one
    * are allowed from now on (the developer setting goes on once the exchange is sure to happen; a refused one leaves it).
+   * `aiOptions` (D-352): how the incoming AI player plays, chosen in the exchange window; options it leaves out are
+   * drawn (`random`) or the defaults, as for any new AI player. For a seat an AI already plays, they change its options.
    */
-  exchange(seat: number, kind: "ai" | "local" | "remote" | "watcher", url?: string, watcher?: unknown, opts: { lastLocalOk?: boolean } = {}): { playerId?: string; url?: string } {
-    const current = this.assertExchange(seat, kind);
+  exchange(seat: number, kind: "ai" | "local" | "remote" | "watcher", url?: string, watcher?: unknown, opts: { lastLocalOk?: boolean; aiOptions?: unknown } = {}): { playerId?: string; url?: string } {
+    const current = this.assertExchange(seat, kind, opts.aiOptions !== undefined);
+    if (opts.aiOptions !== undefined) {
+      if (kind !== "ai") throw new TableError(400, "aiOptions go with an exchange for an AI player");
+      this.checkAiOptions(opts.aiOptions);
+      if (current?.kind === "ai") {
+        this.setAiOptions(current.id, opts.aiOptions);
+        return { playerId: current.id };
+      }
+    }
     const game = this.runningGame!;
     const session = kind === "watcher" ? this.watcherSession(watcher) : undefined;
     if (kind === "remote" && !url) throw new TableError(400, "a remote exchange needs an invite");
@@ -1637,7 +1656,8 @@ export class Table extends EventEmitter {
       // "Ann (AI)", the old name cut to fit twelve characters with the mark (D-148), unless taken.
       const base = current ? `${Array.from(current.name).slice(0, MAX_NAME - 5).join("").trim()} (AI)` : "";
       const name = base && !this.nameTaken(base) ? base : this.aiName();
-      const options = pickRandomAiOptions(game.manifest, {} as { aiOptions?: Record<string, unknown> }, this.otherAiOptions({ id: current?.id })).aiOptions;
+      const chosen = { aiOptions: { ...((opts.aiOptions as Record<string, unknown> | undefined) ?? {}) } };
+      const options = pickRandomAiOptions(game.manifest, chosen, this.otherAiOptions({ id: current?.id })).aiOptions;
       const ai = newAi(name, null, { aiOptions: aiDefaults(game.manifest, options), ...(current?.kind === "human" ? { standsInFor: current.name } : {}) });
       this.players.set(ai.id, ai);
       this.takeSeat(ai, seat);
@@ -1661,14 +1681,14 @@ export class Table extends EventEmitter {
    * of the running game; an AI only for a person in a game with AI players; a new remote player only with a remote
    * place free (D-168), counting the place the seat's remote player frees if their browser goes. Returns the seat's player.
    */
-  assertExchange(seat: number, kind: string): Player | undefined {
+  assertExchange(seat: number, kind: string, withAiOptions = false): Player | undefined {
     const rt = this.assertInGame();
     const game = this.runningGame;
     if (!game || rt.over) throw new TableError(409, "no game is running");
     if (!rt.hasSeat(seat)) throw new TableError(404, `seat ${seat} is not in the game`);
     const current = this.seated().find((p) => p.seat === seat);
     if (kind === "ai" && !game.manifest.ai.supported) throw new TableError(409, `${game.manifest.name} has no AI players`);
-    if (kind === "ai" && current?.kind === "ai") throw new TableError(409, `${current.name} is an AI player already; change its options instead`);
+    if (kind === "ai" && current?.kind === "ai" && !withAiOptions) throw new TableError(409, `${current.name} is an AI player already; change its options instead`);
     if (kind === "remote") this.assertRemoteRoom(undefined, current);
     return current;
   }
@@ -1677,6 +1697,92 @@ export class Table extends EventEmitter {
     if (!this.exchangeOpen) return;
     this.exchangeOpen = null;
     this.changed();
+  }
+
+  // ---------- the game holds while an exchange window is open (D-352) ----------
+  /**
+   * Exchange windows open on boards: the window's id → the board it is on (`local`, or a remote board's session), the
+   * seat, and its lease. While any is open the running game holds (pause reason "exchange"): no moves, no AI moves,
+   * timers stopped. A window renews its lease while open; it ends when the window closes, when its board disconnects
+   * (the last local board, or a remote session's last board), when the lease runs out (a board gone without a word),
+   * or with the game.
+   */
+  private exchangeHolds = new Map<string, { owner: string; seat: number; timer: NodeJS.Timeout }>();
+  /** How long a hold lasts without its window renewing it (the board renews every 15 s). */
+  static EXCHANGE_HOLD_MS = 60_000;
+
+  /** An exchange window opened or is still open (`open`), or closed. `owner`: "local" or a remote board's session. */
+  holdForExchange(id: unknown, open: boolean, owner: string, seat?: unknown) {
+    if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) throw new TableError(400, "a hold needs the window's id");
+    if (!open) return this.releaseHold(id);
+    const rt = this.assertInGame();
+    if (rt.over) throw new TableError(409, "no game is running");
+    const s = Number(seat);
+    if (!Number.isInteger(s) || !rt.hasSeat(s)) throw new TableError(404, `seat ${seat} is not in the game`);
+    const had = this.exchangeHolds.get(id);
+    if (had) clearTimeout(had.timer);
+    else if (this.exchangeHolds.size >= 8) throw new TableError(409, "too many exchange windows are open");
+    const timer = setTimeout(() => this.releaseHold(id), Table.EXCHANGE_HOLD_MS);
+    timer.unref?.();
+    this.exchangeHolds.set(id, { owner, seat: s, timer });
+    if (!had) this.applyHold();
+  }
+
+  /** The exchange windows of a board that went away (`local`: the last local board; else a remote session) close. */
+  releaseHoldsOf(owner: string) {
+    for (const [id, h] of [...this.exchangeHolds]) if (h.owner === owner) this.releaseHold(id);
+  }
+
+  private releaseHold(id: string) {
+    const h = this.exchangeHolds.get(id);
+    if (!h) return;
+    clearTimeout(h.timer);
+    this.exchangeHolds.delete(id);
+    if (this.exchangeHolds.size) return this.applyHold(); // another window still holds (its seat is shown)
+    if (this.pause?.reason !== "exchange") return;
+    const rt = this.liveRuntime;
+    if (!rt) return;
+    // What held the game before, or meanwhile, takes over; else it goes on.
+    if (!this.cloudOnline) {
+      rt.pause("cloud");
+      this.pause = this.pauseOf("cloud");
+    } else if (this.waitingFor.size) {
+      rt.pause("player");
+      this.pause = this.playerPause();
+    } else {
+      this.resumeAfter("exchange");
+      this.scheduleAi();
+    }
+    this.changed();
+  }
+
+  /** Hold the running game for the open exchange windows (the latest one's seat is shown). */
+  private applyHold() {
+    const rt = this.liveRuntime;
+    const last = [...this.exchangeHolds.values()].at(-1);
+    if (!rt || !last) return;
+    const exchange = { seat: last.seat, name: this.seated().find((p) => p.seat === last.seat)?.name ?? null };
+    if (this.pause?.reason === "exchange") {
+      if (this.pause.exchange?.seat !== exchange.seat || this.pause.exchange?.name !== exchange.name) {
+        this.pause = { ...this.pause, exchange };
+        this.changed();
+      }
+      return;
+    }
+    // Any other pause (the cloud, a player away, an AI over its time) gives way while the window is open, and is
+    // looked at again when it closes. AI players stop and think again from the current view afterwards.
+    rt.pause("exchange");
+    this.stopAllAi();
+    const was = this.phase;
+    this.phase = "paused";
+    this.pause = this.pauseOf("exchange", { exchange });
+    if (was === "active") this.emit("game", [{ name: "paused", data: { reason: "exchange" } }]);
+    this.changed();
+  }
+
+  /** Whether an exchange window holds the game (for the tests and the status window). */
+  get exchangeHeld() {
+    return this.exchangeHolds.size > 0;
   }
 
   /** Whether `token` is the open local exchange's code (a phone that scanned its QR code). */
@@ -1919,6 +2025,8 @@ export class Table extends EventEmitter {
     this.waitingFor.clear();
     this.awaySince.clear();
     this.exchangeOpen = null; // an exchange still open ends with the game (D-159)
+    for (const h of this.exchangeHolds.values()) clearTimeout(h.timer); // and so does a hold (D-352)
+    this.exchangeHolds.clear();
     // Extra games that changed while this one ran take effect now (D-097); the log below still names the code it ran.
     if (this.pendingExtra) queueMicrotask(() => this.applyPendingExtra());
     this.summary = withStatistics(rt.summary, rt.log); // with the statistics window's data (D-140)
@@ -2076,6 +2184,7 @@ export class Table extends EventEmitter {
   setLocalBoard(connected: boolean) {
     this.localBoard = connected;
     if (!connected && this.boardResting) this.setBoardResting(false); // (a board that is gone rests no more)
+    if (!connected) this.releaseHoldsOf("local"); // its exchange window is gone too (D-352)
     if (!connected) {
       this.boardShown = this.boardSent;
       this.emit("boardShown", this.boardShown);

@@ -28,6 +28,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-167 | D-168 | Watching is a mode of its own |
 | D-171 | D-172 | Rejoining by name |
 | D-172 | D-222 | A seat handed to an AI player comes back to the person who joins with their name |
+| D-159 | D-352 | The exchange window chooses the incoming AI player's options, and the game holds while it is open |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -3612,3 +3613,93 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   and why (no audio, or the audio context not running within a second), in `window.gameTableSoundsDropped`.
   *Implementation (Claude):* `scripts/e2e/play.py` (`coinflip`), `apps/table-host/public/shared/board-kit.js`
   (`playSound`).
+
+- **D-352 · 2026-11-30 · Klaus** — **The exchange window chooses how an incoming AI player plays, and the game holds
+  while the window is open.** Klaus: "This is probably a lobby item: * when exchanging a player with an AI player, we
+  want to be able to select the level of the incoming AI player if the game supports it. * When there is an exchange,
+  the game should not proceed until the Game setting window that allows for the selection of the exchange player is
+  closed." It amends D-159 (the AI player came with the defaults, after a plain confirmation, and the game went on
+  while the window was open).
+  - **AI options.** In the exchange window (Settings › Players › a name, *Exchange …* on the away card or the
+    player-wait card, the in-game Lobby), *An AI player* in a game with AI options opens a form with the manifest's
+    `ai.options` (play style, level, …) and the game's `ai.notice` (D-224), preset as for a new AI player: the defaults,
+    and for a `random` option a drawn value no other AI player at the table has while any is left (D-226, D-237);
+    *Exchange* confirms it (with D-223's note for the last player at the table). A game without AI options keeps the
+    plain confirmation. For a seat an AI player already has, *How … plays* (its current values on the button) opens the
+    same form preset to its current values, and the window closes once saved. `POST /exchange {seat, kind: "ai",
+    aiOptions}` takes them, checked like `POST /players/{id}/ai-options` (a 400 changes nothing); options left out are
+    drawn or defaulted as before; for an AI seat they change its options (logged as `aiOptions`, from its next move),
+    and without them that is still a 409. Remote boards follow board control as before.
+  - **The hold.** While an exchange window is open during a game, the game holds: a pause with the reason
+    `exchange` (no moves from phones or the board, no AI moves, timers stopped, game time stands still, `pause` and
+    `resume` in the log like any pause; replay is unaffected). The board shows a card at the seat ("… is being
+    exchanged"; the board that has the window open shows it under the window, which says "The game holds while this
+    window is open"), and the phones a banner. Any other pause (the service, a player away, an AI over its time) gives
+    way while it holds and is looked at again when it ends; *Continue* doesn't end it. The window ends the hold when it
+    closes: exchanged, cancelled, closed, or the game ended. An exchange for a person (someone at the table, a remote
+    player, a watcher) that waits for them holds while the window shows the code; its new *Close* closes the window and
+    lets the game go on while the seat still waits for them (today's behaviour of an open exchange, D-159), and *Cancel
+    the exchange* ends it. *Why the board renews it:* a hold must not outlive its window. The board posts
+    `POST /exchange/hold {id, seat}` when the window opens and every 15 s while it is open, and `{id, open: false}`
+    when it closes (also on `pagehide`, a reload). The table lets go when the board that holds goes (the last local
+    board's connection, or a remote session's last board), or 60 s after the last renewal (a board gone without a
+    word); several windows (another board) hold until the last one closes.
+  *Implementation (Claude):* `apps/table-host/src/table.ts` (`exchange` with `aiOptions`, `checkAiOptions` shared with
+  `setAiOptions`, `holdForExchange`, `releaseHold`, `applyHold`, `EXCHANGE_HOLD_MS`), `server.ts` (`/exchange`'s
+  `aiOptions`, `/exchange/hold`, remote boards with control), `runtime.ts` (pause reason `exchange`), protocol `pause`
+  (`reason: "exchange"`, `exchange: {seat, name}`), `moves.ts` and `log-format.md` (the move list's text), `board.js`
+  (`openExchange`, `newAiOptions`, `renderExchangeHold`; the settings form no longer redraws a `random` enum option
+  that has a value), `deck.js` (the banner); the developer guide's exchange row. Checks: `tests/exchange-hold.test.ts`
+  (options set, invalid refused, an AI seat's options; the hold stops timers and AI moves and resumes with the time
+  left; two windows; a board's disconnect and the lease release it; another pause takes over; it ends with the game;
+  the log replays), `scripts/e2e/exchange_ai.py` (Roulette: the window holds the board and phone, the betting time
+  stands still; Ann for an AI player with *erratic*; the AI seat's form shows its style and saves *aggressive*; Close
+  keeps an open exchange; a reload lets go); `exchange.py`, `away.py` and `seat_loss.py` wait for the game to go on
+  after the window closes.
+
+- **D-353 · 2026-11-30 · Klaus** — **Tables age out of the game service.** Klaus: "We could age out tables from the
+  service that are not touched for some time, e.g. a year or some shorter retention period." He approved the proposal
+  with 180, 7 and 30 days:
+  - **Period:** a table that was paired (approved, or disconnected by an admin), whatever its state now, is removed
+    after **180 days** without contact, counted from its `lastSeen` (its last heartbeat; a table approved and never
+    seen since counts from its first hello). A disconnected table sends no heartbeats, so it ages from the last one
+    before its disconnect.
+  - **Pairing requests** nobody approved are removed after **7 days** from their first hello, even one still asking
+    (it then gets a new pairing code). The 10-minute rule for a request that has gone quiet stays.
+  - **Warning:** from **30 days** before its removal the console's row says *will be removed on <date>*; a table that
+    checks in again in the meantime is kept, since its `lastSeen` moves. The Tables section states the policy.
+  - **On removal** the table's record goes, as with *Delete* (D-115): its access code is freed and stays valid until
+    its own expiry (a disconnected table's code is revoked instead, below); its invites and remote sessions end. Its
+    game logs stay and follow log retention.
+  - **Coming back:** a removed table that connects again is a new table. With a still-valid access code it pairs again
+    by itself; otherwise its board shows, where it shows the pairing code, "This table was removed from the service
+    after 180 days without contact. Pair it again with pairing code ABC234 · or enter an access code in Advanced". The
+    service remembers a removed table's id, when and after how many days (a `removed` record, nothing else) for a
+    year, only for that message; approving the table again forgets it.
+  - **The pass:** at start and every 24 h, on the service's clock (`now`, injectable for tests). It reads `lastSeen`
+    from memory, which is newer than the database's (D-348: written hourly and at shutdown), and logs each removal to
+    the service log with the table's id, name and last contact. The periods are constants in
+    `apps/cloud/src/retention.ts`, overridable with `TABLE_RETENTION_DAYS`, `PAIRING_REQUEST_DAYS` and
+    `TABLE_WARNING_DAYS` (whole days; the service refuses to start with a warning not shorter than the retention).
+  - **A disconnected table's access code is revoked** when the pass removes it. Asked whether the pass should revoke
+    the code of a table an admin had disconnected, so that it can't pair itself again, Klaus: "remove the code (yes)".
+    The pass revokes the code bound to it the way *Revoke* in the console does, with a reason the console shows
+    (*revoked when the disconnected table was removed after 180 days*), and its log line names the code. Back with
+    that code, the table is refused and asks to be paired again, its board saying it was removed. A code an admin had
+    revoked already keeps its date and gets no reason. A table that just went quiet (approved, not disconnected)
+    keeps its code as before: freed, valid until its own expiry.
+  - **Not covered:** a table's hello while disconnected is not contact (it does not move `lastSeen`).
+  *Implementation (Claude):* `apps/cloud/src/{retention,server,main,store,access-codes}.ts` (the service's clock is
+  one function, `clock()`, everywhere in `server.ts`; `startCloud()` returns `housekeeping()` for the tests;
+  `revokeCode()` serves the console's *Revoke* and the pass; a code's `revokedReason`), `apps/cloud/public/admin.html`
+  (the policy line, the row's note; "last seen" counts days past 48 hours; a code's revocation reason),
+  `packages/protocol/src/index.ts` (`CloudStatus.removed`), `apps/table-host/src/{cloud,table,main}.ts`,
+  `apps/table-host/public/board/board.js` (`cloudNotice()`; a revoked code's help no longer says an admin did it),
+  README, cookbook, FAQ. Checks: `tests/table-retention.test.ts` (the warning window, removal at 180 days, also of a
+  disconnected table, whose code is revoked with its reason and refused when it comes back, while an approved table's
+  stays valid; a code an admin revoked kept as it was; pairing requests at 7 days, a check-in keeps a table, logs
+  kept, back with a valid code and with an expired one, the memory of a removal for a year, the pass at start from
+  the `lastSeen` written at shutdown, a table host removed while off pairing again with the board's notice, a
+  disconnected one refused with its revoked code) and `scripts/e2e/retention.py` (a database aged by hand: the board's
+  notice, the console's policy line and note, a disconnected table's code revoked with its reason and refused,
+  approving it again).

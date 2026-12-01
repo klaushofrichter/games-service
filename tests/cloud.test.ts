@@ -87,7 +87,7 @@ describe("cloud service", () => {
     expect(page.headers.get("x-frame-options")).toBe("DENY");
     expect(await page.text()).toContain("Game Table Console");
     expect((await fetch(`${base}/admin/api/settings`)).status).toBe(401);
-    expect((await admin("GET", "/admin/api/settings")).body).toEqual({ logRetentionDays: 90 });
+    expect((await admin("GET", "/admin/api/settings")).body).toMatchObject({ logRetentionDays: 90, tableRetention: { days: 180, pendingDays: 7, warningDays: 30 } });
   });
 
   it("pairs a table, receives heartbeats and uploaded logs, and serves them by token", async () => {
