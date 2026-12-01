@@ -3267,6 +3267,18 @@ function setScreensaver(on) {
 }
 // A board that was reloaded (or started anew) while the table thought it rested: it rests no more (D-328).
 if (!IN_PLAY && !REMOTE) onState(() => state?.boardResting && !saverEl && tellResting(false));
+// Played from the board (D-367): the deck beside the board asks for its player's name on the board's keyboard; the
+// name goes back to the deck (through play.html), which saves it. Cancel sends nothing.
+if (IN_PLAY) {
+  let forDeck = null; // the name keyboard the deck asked for: only that one closes when the deck's field goes
+  window.addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.source !== window.parent) return;
+    if (e.data?.type === "gt-name-pad-close") return forDeck && keyPads.name === forDeck && forDeck.close();
+    if (e.data?.type !== "gt-name-pad" || keyPads.name) return;
+    openNamePad(String(e.data.name ?? ""), (name) => window.parent.postMessage({ type: "gt-name-pad-done", name }, location.origin), "Your name");
+    forDeck = keyPads.name ?? null;
+  });
+}
 if (!IN_PLAY) {
   for (const type of ["pointerdown", "pointermove", "pointerup", "mousedown", "mouseup", "click", "keydown", "wheel", "touchstart", "touchend"]) {
     window.addEventListener(type, (e) => {
