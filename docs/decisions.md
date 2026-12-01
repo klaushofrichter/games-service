@@ -4059,3 +4059,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   private, which GE150 Pro already wasn't, so a key never carried it; a key holder now gets it with the public games.
   Tables on the service already showed it as public (the service reads GitHub's flag). `tests/launcher.test.ts`
   keeps the lists and guides in step.
+- **D-366 · 2026-12-01 · Klaus** — **Videos for Backgammon, FreeCell and FM-1 Synth; short YouTube links.** Klaus: "here
+  are more videos to embedd in the respective game pages per template: Backgammon: https://youtu.be/APWGqk_xbJU
+  Freecell: https://youtu.be/DbE1e7w6mkA FM1-synth: https://youtu.be/1TUPg8MP-4A And we can replace the link that we have
+  for skat with this shorter one: https://youtu.be/D-wh7wDRM4Q". Each gets Skat's box (D-356, D-358, D-361): under
+  "More about", the thumbnail with the play button and only the title, "<game> on the Game Table", one link to
+  YouTube. Every box now links to the video's short address, `https://youtu.be/<id>` (Skat's is the same video). The
+  test requires each box's title to be its page's name followed by "on the Game Table". The four links were checked
+  live before release (from outside this session's sandbox, which can't reach YouTube).

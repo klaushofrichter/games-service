@@ -47,8 +47,11 @@ const EXTERNAL = new Set([
   "https://joakimeriksson.github.io/fm1-emu/smk37/",
   // The GE150 Pro editor, in the game's rules (ge150pro-game E-036; checked live 2026-11-30).
   "https://klaushofrichter.github.io/ge150pro-editor/",
-  // Skat's video on YouTube, Klaus's own (D-356). Klaus, 2026-12-01.
-  "https://www.youtube.com/watch?v=D-wh7wDRM4Q",
+  // The games' videos on YouTube, Klaus's own, by their short links (D-356, D-366). Klaus, 2026-12-01.
+  "https://youtu.be/APWGqk_xbJU",
+  "https://youtu.be/D-wh7wDRM4Q",
+  "https://youtu.be/DbE1e7w6mkA",
+  "https://youtu.be/1TUPg8MP-4A",
 ]);
 
 describe("the games' pages (D-344)", () => {
@@ -203,10 +206,10 @@ describe("the games' pages (D-344)", () => {
     expect(devLinkHref("games/skat/rules.ts", "klaushofrichter/extra-games")).toBe("https://github.com/klaushofrichter/extra-games/blob/main/games/skat/rules.ts");
   });
 
-  it("shows a video box under More about, only on the pages with a video (Skat), one link to YouTube (D-356)", async () => {
+  it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id)).toEqual(["skat"]);
-    expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://www.youtube.com/watch?v=D-wh7wDRM4Q");
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "fm1-synth", "freecell", "skat"]);
+    expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
       const at = html.indexOf('id="video"');
@@ -235,10 +238,12 @@ describe("the games' pages (D-344)", () => {
       expect(html).not.toMatch(/<iframe|youtube\.com\/embed|youtube-nocookie/);
       // No length: the video may be edited without a change here (D-358).
       expect(a).not.toMatch(/\d:\d\d/);
-      expect(a).toContain(`aria-label="Watch Skat on the Game Table on YouTube"`);
-      expect(a).toContain(">Skat on the Game Table</span>");
+      const title = `${html.match(/<h1[^>]*>([^<]+)<\/h1>/)![1]!.trim()} on the Game Table`; // the page's own name
+      expect(page.video.title, page.id).toBe(title);
+      expect(a).toContain(`aria-label="Watch ${title} on YouTube"`);
+      expect(a).toContain(`>${title}</span>`);
       // Only the title under the picture (D-361): no line with the channel, a note or "Watch on YouTube".
-      expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe("Video Skat on the Game Table");
+      expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe(`Video ${title}`);
     }
   });
   it("gives every picture on a game's page its width and height, so nothing moves when it loads (D-359)", async () => {
