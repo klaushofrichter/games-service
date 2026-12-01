@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { devLinkHref, GAME_PAGES, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
+import { devLinkHref, GAME_PAGES, youtubeUrl, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
 import { licenceOf, missingDevLinks, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -47,6 +47,8 @@ const EXTERNAL = new Set([
   "https://joakimeriksson.github.io/fm1-emu/smk37/",
   // The GE150 Pro editor, in the game's rules (ge150pro-game E-036; checked live 2026-11-30).
   "https://klaushofrichter.github.io/ge150pro-editor/",
+  // Skat's video on YouTube, Klaus's own (D-356). Klaus, 2026-12-01.
+  "https://www.youtube.com/watch?v=D-wh7wDRM4Q",
 ]);
 
 describe("the games' pages (D-344)", () => {
@@ -199,5 +201,41 @@ describe("the games' pages (D-344)", () => {
     expect(devLinkHref("#7-ai-players", "x/y")).toBe(`${GUIDE_URL}#7-ai-players`);
     expect(devLinkHref("games/skat/ai/", "klaushofrichter/extra-games")).toBe("https://github.com/klaushofrichter/extra-games/tree/main/games/skat/ai");
     expect(devLinkHref("games/skat/rules.ts", "klaushofrichter/extra-games")).toBe("https://github.com/klaushofrichter/extra-games/blob/main/games/skat/rules.ts");
+  });
+
+  it("shows a video box under More about, only on the pages with a video (Skat), one link to YouTube (D-356)", async () => {
+    await start();
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id)).toEqual(["skat"]);
+    expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://www.youtube.com/watch?v=D-wh7wDRM4Q");
+    for (const page of GAME_PAGES) {
+      const html = await (await get(`/games/${page.id}`)).text();
+      const at = html.indexOf('id="video"');
+      if (!page.video) {
+        expect(at, page.id).toBe(-1);
+        expect(html, page.id).not.toContain("youtube");
+        continue;
+      }
+      expect(page.video.youtubeId, page.id).toMatch(/^[A-Za-z0-9_-]{11}$/);
+      // In the side column, right after the "More about" box, before the developers' section.
+      const more = html.indexOf('id="more"');
+      expect(more, page.id).toBeGreaterThan(-1);
+      expect(html.indexOf('class="side-col"'), page.id).toBeLessThan(more);
+      expect(at, page.id).toBeGreaterThan(html.indexOf("</aside>", more));
+      expect(html.slice(html.indexOf("</aside>", more) + "</aside>".length, html.lastIndexOf("<a ", at)).trim(), page.id).toBe("");
+      expect(at, page.id).toBeLessThan(html.indexOf('id="pager-end"'));
+      if (page.dev?.length) expect(at, page.id).toBeLessThan(html.indexOf('id="developers"'));
+      const a = html.slice(html.lastIndexOf("<a ", at), html.indexOf("</a>", at) + 4);
+      expect(a.match(/<a\b/g), "one link, nothing inside it is another").toHaveLength(1);
+      expect(a).toContain(`href="${youtubeUrl(page.video.youtubeId)}"`);
+      expect(a).toContain('target="_blank"');
+      expect(a).toContain('rel="noopener noreferrer"');
+      // Nothing from YouTube or anywhere else when the page opens: no frame, no picture.
+      expect(a).not.toMatch(/<iframe|<img|url\(/);
+      expect(html).not.toMatch(/<iframe|ytimg|youtube\.com\/embed|youtube-nocookie/);
+      expect(a).toContain(`aria-label="Watch Skat on the Game Table, a 1:51 video, on YouTube"`);
+      expect(a).toContain(">Skat on the Game Table</span>");
+      expect(a).toContain("A 1:51 video by Klaus Hofrichter, no narration · ");
+      expect(a).toContain("Watch on YouTube");
+    }
   });
 });
