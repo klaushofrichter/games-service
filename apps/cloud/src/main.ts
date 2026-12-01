@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { startCloud } from "./server.ts";
 import { parseRepoConfig } from "./game-repos.ts";
-import { retentionFromEnv, type TableRetention } from "./retention.ts";
+import { retentionFromEnv, serviceNumbersFromEnv, type TableRetention } from "./retention.ts";
 import type { GoogleAuthOptions } from "./auth.ts";
 
 const env = process.env;
@@ -103,8 +103,11 @@ for (const k of ["LOG_STORAGE_MB", "DATA_LIMIT_MB"] as const) if (env[k] && !(Nu
 
 // When tables age out of the service (D-353): 180 days without contact, pairing requests after 7, warned 30 days before.
 let tableRetention: TableRetention | undefined;
+// Log retention and the repositories' download time (D-357): checked here, as the console checks them.
+let numbers: ReturnType<typeof serviceNumbersFromEnv> = { logRetentionDays: 90 };
 try {
   tableRetention = retentionFromEnv(env);
+  numbers = serviceNumbersFromEnv(env);
 } catch (e) {
   fail((e as Error).message);
 }
@@ -115,7 +118,7 @@ const cloud = await startCloud({
   google,
   publicUrl,
   consoleUrl,
-  logRetentionDays: Number(env.LOG_RETENTION_DAYS ?? 90),
+  logRetentionDays: numbers.logRetentionDays,
   // e.g. [{"urls":"stun:stun.l.google.com:19302"},{"urls":"turn:turn.example:3478","username":"u","credential":"p"}]
   iceServers: env.ICE_SERVERS ? JSON.parse(env.ICE_SERVERS) : undefined,
   // A Cloudflare TURN key (D-209): relays for remote players behind a phone's or a strict network's NAT.
@@ -128,7 +131,7 @@ const cloud = await startCloud({
   // GitHub's REST API; only the browser checks change it (scripts/e2e/extra.py serves a fake GitHub).
   githubApiUrl: env.GAME_REPO_API_URL || undefined,
   // How long a repository's download may take, in ms (default 60 s; the console gives up after half): the checks shorten it.
-  gameRepoFetchMs: env.GAME_REPO_FETCH_MS ? Number(env.GAME_REPO_FETCH_MS) : undefined,
+  gameRepoFetchMs: numbers.gameRepoFetchMs,
   dataDir: env.DATA_DIR || undefined,
   // Cap on stored game logs, in MB (default 256); the volume's free space limits them too (D-114).
   maxLogBytes: env.LOG_STORAGE_MB ? Number(env.LOG_STORAGE_MB) * 1024 * 1024 : undefined,

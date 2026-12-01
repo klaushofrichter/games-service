@@ -8,6 +8,18 @@ history.
 
 ## [Unreleased]
 
+- Fixes from a code review (D-357): a remote board that exchanged its own player away, lost its player or its board
+  control lets go of the game's exchange hold at once; a board ends only its own windows' holds, and one replaced by
+  another window holds no more; an away player isn't handed to an AI player while an exchange is open for their seat;
+  a game whose `onSeatChanged` throws no longer leaves the table half-exchanged; one unreadable saved game no longer
+  breaks `GET /saves` (it is listed as unreadable and can be deleted); an interrupted game with no records yet is no
+  longer called "old"; an AI player's move cancelled while its worker loads no longer runs.
+- Service: a request body that is JSON but not an object is a 400, not a 500; `LOG_RETENTION_DAYS` (1–3650) and
+  `GAME_REPO_FETCH_MS` are checked at start; the deck's Terms link opens again during remote play (D-357).
+- Packages: `--kiosk` with Ubuntu's snap Chromium keeps its profile where the snap may write; a kiosk browser that
+  closes right after its start opens the board in the usual browser instead of ending the table; on Windows a kiosk
+  browser left from an earlier start is stopped, and only a `gh.exe` is used. Publishing needs all three packages and
+  tags the commit that was built (D-357).
 - Games from before the update can no longer be replayed or resumed; finish or delete saved games first. Every new game
   log records its format (`logFormat` 3); older logs are still listed and downloaded, but the Game Viewer, verify and
   the saves list say "This game was recorded before the log change of 30 November 2026 and can't be replayed"; a saved

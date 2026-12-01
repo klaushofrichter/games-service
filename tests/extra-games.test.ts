@@ -777,6 +777,14 @@ describe("the deploy-time repository list", () => {
     }
   }
 
+  it("the service refuses to start with a log retention or a download time that makes no sense (D-357)", async () => {
+    for (const env of [{ LOG_RETENTION_DAYS: "abc" }, { LOG_RETENTION_DAYS: "0" }, { GAME_REPO_FETCH_MS: "soon" }] as Record<string, string>[]) {
+      const r = await runMain(env);
+      expect(r.code, JSON.stringify(env)).toBe(1);
+      expect(r.out).toMatch(/LOG_RETENTION_DAYS|GAME_REPO_FETCH_MS/);
+    }
+  }, 30000);
+
   it("the service starts with the repositories of deploy/game-repos.json, plus GAME_REPOS", async () => {
     const r = await runMain({ GAME_REPOS: "someone/more-games" });
     expect(r.repos?.map((x) => [x.repo, x.ref, x.origin])).toEqual([

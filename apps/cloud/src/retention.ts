@@ -41,6 +41,26 @@ export function retentionFromEnv(env: Record<string, string | undefined>): Table
   return r;
 }
 
+/** How long game logs are kept, the default when LOG_RETENTION_DAYS is unset (the console can change it). */
+export const LOG_RETENTION_DAYS = 90;
+
+/**
+ * The service's numbers from its environment, checked at start (D-357): LOG_RETENTION_DAYS as the console checks it
+ * (whole days, 1–3650; an empty value is unset, never 0, which pruned every log), GAME_REPO_FETCH_MS a whole number of
+ * milliseconds, 1000–600000 (unset: the download's default). A wrong value throws: the service refuses to start.
+ */
+export function serviceNumbersFromEnv(env: Record<string, string | undefined>): { logRetentionDays: number; gameRepoFetchMs?: number } {
+  const whole = (k: string, min: number, max: number, unit: string) => {
+    const v = env[k];
+    if (v === undefined || v.trim() === "") return undefined;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${k} must be a whole number of ${unit}, ${min}–${max} (it is ${v})`);
+    return n;
+  };
+  const fetchMs = whole("GAME_REPO_FETCH_MS", 1000, 600_000, "milliseconds");
+  return { logRetentionDays: whole("LOG_RETENTION_DAYS", 1, 3650, "days") ?? LOG_RETENTION_DAYS, ...(fetchMs === undefined ? {} : { gameRepoFetchMs: fetchMs }) };
+}
+
 /** What the pass needs of a table. */
 export interface AgingTable {
   status: "pending" | "approved" | "revoked";

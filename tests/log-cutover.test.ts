@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { allowedPlayerCounts, LOG_FORMAT, OLD_LOG_NOTE, OLD_SAVE_NOTE } from "../packages/protocol/src/index.ts";
 import { loadGames } from "../apps/table-host/src/games.ts";
 import { verifyStoredLog } from "../apps/table-host/src/game-log.ts";
-import { isCurrentMeta, LogStore, RUN_FORMAT, type RunMeta } from "../apps/table-host/src/logs.ts";
+import { isCurrentMeta, LogStore, RUN_FORMAT, UNREADABLE_SAVE_NOTE, type RunMeta } from "../apps/table-host/src/logs.ts";
 import { buildMoves, movesFor, stateAt } from "../apps/table-host/src/moves.ts";
 import { GameRuntime, isCurrentLog, OldLogError, replay, replayLog, VirtualClock, type LogRecord } from "../apps/table-host/src/runtime.ts";
 import { runSimulation } from "../apps/table-host/src/simulation.ts";
@@ -146,6 +146,42 @@ describe("old logs and saves on the table (D-355)", { timeout: 30_000 }, () => {
     expect(run).toMatchObject({ endReason: "interrupted", verify: { checked: 0, skipped: OLD_LOG_NOTE } });
     const records = (await zip.file("game-001.jsonl")!.async("string")).trim().split("\n").map((l) => JSON.parse(l));
     expect(records.at(-1)).toMatchObject({ t: "end", reason: "interrupted", stateHash: null });
+  });
+
+  it("an unreadable save is listed as unreadable and can be deleted; the list still works (D-357)", async () => {
+    t = await testHost();
+    const savesDir = join(t.host.logs.dir, "..", "saves");
+    await mkdir(savesDir, { recursive: true });
+    const rt = played();
+    await writeFile(join(savesDir, "coin-flip-save-good.json"), JSON.stringify({ id: "coin-flip-save-good", format: "gametable-save/1", gameId: "coin-flip", savedAt: "2026-11-30T10:00:00.000Z", players: [], log: rt.log }));
+    await writeFile(join(savesDir, "broken.json"), "{ not json");
+    await writeFile(join(savesDir, "no-date.json"), JSON.stringify({ id: "no-date", gameId: "coin-flip", players: [], log: rt.log })); // no savedAt
+    await writeFile(join(savesDir, "null.json"), "null");
+    const list = await t.ok("GET", "/saves");
+    expect(list.map((s: { id: string }) => s.id).sort()).toEqual(["broken", "coin-flip-save-good", "no-date", "null"]);
+    for (const s of list) expect(typeof s.savedAt).toBe("string");
+    expect(list.find((s: { id: string }) => s.id === "broken")).toMatchObject({ resumable: false, unreadable: true, note: UNREADABLE_SAVE_NOTE });
+    expect(list.find((s: { id: string }) => s.id === "null")).toMatchObject({ resumable: false, unreadable: true });
+    expect(list.find((s: { id: string }) => s.id === "no-date")).toMatchObject({ resumable: true, gameId: "coin-flip" });
+    expect((await t.ok("DELETE", "/saves/broken")).map((s: { id: string }) => s.id).sort()).toEqual(["coin-flip-save-good", "no-date", "null"]);
+    expect((await t.ok("DELETE", "/saves/null")).map((s: { id: string }) => s.id).sort()).toEqual(["coin-flip-save-good", "no-date"]);
+  });
+
+  it("an interrupted current game with no records yet is not called old: its run.json's format decides (D-357)", async () => {
+    t = await testHost();
+    for (const [id, format] of [
+      ["20261201130000-coin-flip-empty1", RUN_FORMAT],
+      ["20261129130000-coin-flip-empty2", "gametable-log/2"],
+    ]) {
+      const dir = join(t.host.logs.dir, "running", id);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "run.json"), JSON.stringify(meta(id, format)));
+      await writeFile(join(dir, "game-001.jsonl"), "");
+    }
+    expect((await t.host.table.recoverInterrupted()).sort()).toEqual(["20261129130000-coin-flip-empty2", "20261201130000-coin-flip-empty1"]);
+    const run = async (id: string) => JSON.parse(await (await JSZip.loadAsync(await readFile(join(t!.host.logs.dir, `${id}.zip`)))).file("run.json")!.async("string"));
+    expect((await run("20261201130000-coin-flip-empty1")).verify.skipped).not.toBe(OLD_LOG_NOTE);
+    expect((await run("20261129130000-coin-flip-empty2")).verify.skipped).toBe(OLD_LOG_NOTE);
   });
 });
 

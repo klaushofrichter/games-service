@@ -2,7 +2,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { WebSocketServer, type WebSocket } from "ws";
 import QRCode from "qrcode";
 import { envelope, type AccessCodeStatus, type Envelope } from "../../../packages/protocol/src/index.ts";
@@ -40,6 +40,8 @@ const remoteOf = (req: IncomingMessage): RemoteContext | undefined => (req as In
 type Client = ({ ws: WebSocket; role: "board" } | { ws: WebSocket; role: "deck"; playerId: string } | { ws: WebSocket; role: "pending" }) & {
   remote?: boolean;
   tab?: string;
+  /** A local board connection's own id (D-357): its exchange windows' holds are its own, and end when it goes. */
+  boardId?: string;
   session?: string;
   alive?: boolean;
   /** A remote board counted against the remote places (D-133). */
@@ -343,7 +345,14 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       } else if (REMOTE_DENIED.test(path)) return json(res, 403, { error: "not available to remote players" });
       if (m !== "GET") {
         if (!REMOTE_ACTIONS.test(path)) return json(res, 403, { error: "only players at the table can do that" });
-        if (!table.remoteControlAllowed(remote.session)) return json(res, 403, { error: noControl(remote.session) });
+        if (!table.remoteControlAllowed(remote.session)) {
+          // Closing its own exchange window needs no board control (D-357): a board that exchanged its own player away,
+          // whose player left, or whose control was switched off must still let go of its hold.
+          if (m !== "POST" || path !== "/exchange/hold") return json(res, 403, { error: noControl(remote.session) });
+          const b = await readBody(req);
+          if (b.open !== false) return json(res, 403, { error: noControl(remote.session) });
+          return (table.holdForExchange(b.id, false, remote.session), json(res, 200, table.state()));
+        }
       }
     } else if (!keyOk(req.headers["x-table-key"])) return json(res, 401, { error: "missing or wrong X-Table-Key" });
     // A game data file to import (D-302) is larger than anything else the board sends: 256 KB of entries, as JSON.
@@ -434,8 +443,15 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       return json(res, 200, { ...table.exchange(seat, kind, url, body.watcher, { lastLocalOk, aiOptions: body.aiOptions }), state: table.state() });
     }
     // The board's exchange window is open (D-352): the running game holds until it closes ({id, open: false}), its
-    // board goes, or its lease runs out (the window renews it while open).
-    if (m === "POST" && path === "/exchange/hold") return (table.holdForExchange(body.id, body.open !== false, remote ? remote.session : "local", body.seat), ok());
+    // board goes, or its lease runs out (the window renews it while open). The table's own board names its connection
+    // (`board`, from its welcome, D-357): a board that was replaced, or moved elsewhere, holds nothing any more.
+    if (m === "POST" && path === "/exchange/hold") {
+      const open = body.open !== false;
+      if (remote) return (table.holdForExchange(body.id, open, remote.session, body.seat), ok());
+      const board = typeof body.board === "string" ? body.board : "";
+      if (open && !localBoards().some((o) => o.boardId === board)) throw new TableError(409, "this board is not the table's board any more", "board-replaced");
+      return (table.holdForExchange(body.id, open, `local:${board}`, body.seat), ok());
+    }
     if (m === "DELETE" && path === "/exchange") return (table.cancelExchange(), ok());
     if (m === "DELETE" && (match = path.match(/^\/players\/([\w-]+)$/))) return (table.removePlayer(match[1], "evicted"), ok());
     if (m === "POST" && path === "/game/select") {
@@ -637,6 +653,13 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     send(o.ws, envelope("system", "replaced", by ? { from: address(by), local: isLoopback(by) } : {}));
     o.ws.close(4009, "opened in another window");
     clients.delete(o);
+    boardGone(o); // before its close event: the table's board is the new one already (D-357)
+  };
+  /** The table's own board connections. */
+  const localBoards = () => [...clients].filter((o) => o.role === "board" && !o.remote);
+  /** A local board connection went (closed or replaced): its exchange windows hold no more (D-352, D-357). */
+  const boardGone = (o: Client) => {
+    if (o.role === "board" && !o.remote && o.boardId) table.releaseHoldsOf(`local:${o.boardId}`);
   };
   /** What the table serves right now (D-133). */
   const connections = () => {
@@ -696,7 +719,9 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
             const acceptBoard = () => {
               c.role = "board";
               if (!remote) table.setLocalBoard(true); // AI players pace themselves on it (D-141)
-              reply("welcome", { role: "board", remote }, msg.seq);
+              // The table's own board learns its connection's id: it names it when it holds the game (D-357).
+              if (!remote) c.boardId = randomUUID();
+              reply("welcome", { role: "board", remote, ...(remote ? {} : { board: c.boardId }) }, msg.seq);
               welcomeState();
             };
             if (remote) {
@@ -845,7 +870,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       const listed = clients.delete(client); // a replaced board was taken off the list already, its successor stays
       const c = client as Client;
       held.delete(c);
-      if (listed && c.role === "board" && !c.remote && ![...clients].some((o) => o.role === "board" && !o.remote)) table.setLocalBoard(false);
+      boardGone(c);
+      if (listed && c.role === "board" && !c.remote && !localBoards().length) table.setLocalBoard(false);
       if (c.counted && c.session) table.remoteBoardClosed(c.session);
       if (c.role === "deck") {
         const id = c.playerId;

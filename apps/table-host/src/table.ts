@@ -29,7 +29,7 @@ import { GameRuntime, isCurrentLog, realClock, type AiMoveMeta, type LogRecord, 
 import { movesFor } from "./moves.ts";
 import { baseMeta, countRecords, rebuild, verifyGame, verifySummary } from "./game-log.ts";
 import { AiCancelled, AiWorker, aiMove, isPromise, usesWorker } from "./ai.ts";
-import type { LogStore, PlayerMeta, RunningLog } from "./logs.ts";
+import { isCurrentMeta, type LogStore, type PlayerMeta, type RunningLog } from "./logs.ts";
 
 /** The URL a deck fetches a game's rules from (D-099), or null. */
 const howToPlayUrl = (g: InstalledGame) => (g.howToPlay ? `/games/${g.manifest.id}/${HOW_TO_PLAY}` : null);
@@ -266,6 +266,8 @@ export class Table extends EventEmitter {
   }
 
   private changed() {
+    // A remote board that can no longer act (board control off, its player exchanged or gone) holds no more (D-357).
+    if (this.exchangeHolds?.size) this.releaseUncontrolledHolds();
     this.stateRev++;
     this.emit("state", this.state());
   }
@@ -958,6 +960,18 @@ export class Table extends EventEmitter {
     const t = this.awayToAiTimers.get(playerId);
     if (t) clearTimeout(t);
     this.awayToAiTimers.delete(playerId);
+    this.awayToAiPostponed.delete(playerId);
+  }
+
+  /** Away players whose time was up while an exchange was open for their seat (D-357): replaced once it is over. */
+  private awayToAiPostponed = new Set<string>();
+
+  /** An exchange closed: the away players it postponed get their AI player now, if still away and still free. */
+  private awayToAiAfterExchange() {
+    for (const id of [...this.awayToAiPostponed]) {
+      this.awayToAiPostponed.delete(id);
+      this.awayToAiNow(id);
+    }
   }
 
   /** The time is up: still away and still in the running game, the seat is exchanged for an AI player (as on the board). */
@@ -965,6 +979,12 @@ export class Table extends EventEmitter {
     this.awayToAiTimers.delete(playerId);
     const p = this.players.get(playerId);
     if (this.closed || !p || p.connected || !this.inRunningGame(p)) return;
+    // An exchange the board has open for this seat wins (D-357): a person invited for it, or a window choosing. Looked
+    // at again once it is over (cancelExchange, releaseHold).
+    if (this.exchangeOpen?.seat === p.seat || [...this.exchangeHolds.values()].some((h) => h.seat === p.seat)) {
+      this.awayToAiPostponed.add(p.id);
+      return;
+    }
     try {
       this.exchange(p.seat!, "ai");
     } catch (e) {
@@ -1697,6 +1717,7 @@ export class Table extends EventEmitter {
     if (!this.exchangeOpen) return;
     this.exchangeOpen = null;
     this.changed();
+    this.awayToAiAfterExchange();
   }
 
   // ---------- the game holds while an exchange window is open (D-352) ----------
@@ -1711,10 +1732,15 @@ export class Table extends EventEmitter {
   /** How long a hold lasts without its window renewing it (the board renews every 15 s). */
   static EXCHANGE_HOLD_MS = 60_000;
 
-  /** An exchange window opened or is still open (`open`), or closed. `owner`: "local" or a remote board's session. */
+  /**
+   * An exchange window opened or is still open (`open`), or closed. `owner`: the board it is on, `local:<id>` (one
+   * connection of the table's own board) or a remote board's session (D-357). A board ends or renews only its own
+   * windows' holds: a close from another board changes nothing, a renewal from another board is refused.
+   */
   holdForExchange(id: unknown, open: boolean, owner: string, seat?: unknown) {
     if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) throw new TableError(400, "a hold needs the window's id");
-    if (!open) return this.releaseHold(id);
+    if (!open) return this.exchangeHolds.get(id)?.owner === owner ? this.releaseHold(id) : undefined;
+    if (this.exchangeHolds.has(id) && this.exchangeHolds.get(id)!.owner !== owner) throw new TableError(409, "that exchange window is on another board");
     const rt = this.assertInGame();
     if (rt.over) throw new TableError(409, "no game is running");
     const s = Number(seat);
@@ -1728,9 +1754,15 @@ export class Table extends EventEmitter {
     if (!had) this.applyHold();
   }
 
-  /** The exchange windows of a board that went away (`local`: the last local board; else a remote session) close. */
-  releaseHoldsOf(owner: string) {
-    for (const [id, h] of [...this.exchangeHolds]) if (h.owner === owner) this.releaseHold(id);
+  /** The exchange windows of a board that went away (`local:<id>`: a local board's connection; else a remote session) close. */
+  releaseHoldsOf(owner: string | ((owner: string) => boolean)) {
+    const mine = typeof owner === "string" ? (o: string) => o === owner : owner;
+    for (const [id, h] of [...this.exchangeHolds]) if (mine(h.owner)) this.releaseHold(id);
+  }
+
+  /** Remote boards' exchange windows close when they can no longer act: board control off, or no player of theirs (D-357). */
+  private releaseUncontrolledHolds() {
+    this.releaseHoldsOf((o) => !o.startsWith("local:") && !this.remoteControlAllowed(o));
   }
 
   private releaseHold(id: string) {
@@ -1738,6 +1770,7 @@ export class Table extends EventEmitter {
     if (!h) return;
     clearTimeout(h.timer);
     this.exchangeHolds.delete(id);
+    queueMicrotask(() => this.awayToAiAfterExchange()); // after the game goes on again (D-357)
     if (this.exchangeHolds.size) return this.applyHold(); // another window still holds (its seat is shown)
     if (this.pause?.reason !== "exchange") return;
     const rt = this.liveRuntime;
@@ -1835,7 +1868,13 @@ export class Table extends EventEmitter {
     newcomer.ready = true;
     inheritColor(newcomer, color);
     if (this.exchangeOpen?.seat === seat) this.exchangeOpen = null;
-    rt.seatChanged(this.seatInfo(newcomer), newcomer.kind === "ai" ? (newcomer.aiOptions ?? {}) : undefined);
+    try {
+      rt.seatChanged(this.seatInfo(newcomer), newcomer.kind === "ai" ? (newcomer.aiOptions ?? {}) : undefined);
+    } catch (e) {
+      // The game's onSeatChanged threw (D-357): the runtime logged the input with the error (D-116); the seat has its
+      // new player all the same, so the exchange or the join goes through and the table stays consistent.
+      console.error(`[game] onSeatChanged for seat ${seat}: ${(e as Error)?.message ?? e}`);
+    }
     this.syncPlayerPause(); // a game that waited for the old player goes on
     this.scheduleAi();
     this.changed();
@@ -2184,7 +2223,6 @@ export class Table extends EventEmitter {
   setLocalBoard(connected: boolean) {
     this.localBoard = connected;
     if (!connected && this.boardResting) this.setBoardResting(false); // (a board that is gone rests no more)
-    if (!connected) this.releaseHoldsOf("local"); // its exchange window is gone too (D-352)
     if (!connected) {
       this.boardShown = this.boardSent;
       this.emit("boardShown", this.boardShown);
@@ -2478,7 +2516,9 @@ export class Table extends EventEmitter {
     for (const { dir, meta, records } of await this.logs.interrupted()) {
       const game = this.games.get(meta.gameId);
       const same = game && game.manifest.version === meta.gameVersion ? game : undefined;
-      const old = !isCurrentLog(records); // from before the log change (D-355): packed as it is, never replayed
+      // From before the log change (D-355): packed as it is, never replayed. A game stopped before its first record was
+      // written has no records to tell: its run.json's format does (D-357).
+      const old = records.length ? !isCurrentLog(records) : !isCurrentMeta(meta);
       const rebuilt = records[0]?.t === "start" && !old ? rebuild(same, records) : null;
       const lastAt = records.at(-1)?.at;
       const endedAt = typeof lastAt === "number" && lastAt > 1e12 ? lastAt : Date.parse(meta.startedAt) || Date.now();
