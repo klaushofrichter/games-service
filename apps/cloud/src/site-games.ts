@@ -18,8 +18,8 @@ export interface GameLink { href: string; label: string; note: string; sponsored
  */
 export interface DevPoint { text: string; links: string[] }
 /**
- * A video about the game on YouTube (D-356), shown as a box under "More about <game>": a tile drawn by the page itself
- * that links to the video on YouTube. Nothing is embedded or loaded from YouTube when the page opens.
+ * A video about the game on YouTube (D-356), shown as a box under "More about <game>": the video's thumbnail from YouTube
+ * (D-358) with a play button, linking to the video on YouTube; without the thumbnail, a tile drawn by the page.
  */
 export interface GameVideo {
   /** The video's ID, as in https://www.youtube.com/watch?v=<youtubeId>. */
@@ -185,7 +185,8 @@ export const GAME_PAGES: GamePage[] = [
       { text: "Played from all four edges (`facing: \"any\"`): the cards face their players, the texts turn with the board.", links: ["games/skat/board.js", "#9-the-board-ui-boardjs"] },
     ],
     // Klaus's own video of Skat on the board; its title on YouTube is only the website's address (D-356).
-    video: { youtubeId: "D-wh7wDRM4Q", title: "Skat on the Game Table", channel: "Klaus Hofrichter", length: "1:51", detail: "no narration" },
+    // No length shown: Klaus may edit the video without changing the page (D-358).
+    video: { youtubeId: "D-wh7wDRM4Q", title: "Skat on the Game Table", channel: "Klaus Hofrichter", detail: "no narration" },
   },
   {
     id: "freecell", from: "built-in",
@@ -365,8 +366,14 @@ function devSection(page: GamePage, repo: string): string {
 }
 
 export const youtubeUrl = (id: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+/** The video's thumbnail on YouTube's image server (480 × 360, letterboxed to 16:9 by the tile). */
+export const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
 
-/** The video box (D-356): one link to the video on YouTube, its tile drawn here (no picture, no request to YouTube). */
+/**
+ * The video box (D-356): one link to the video on YouTube. Its tile shows the video's thumbnail from YouTube's image
+ * server (D-358, loaded lazily, without a referrer); if that doesn't load, the picture goes and the tile drawn here
+ * (four card suits) shows instead.
+ */
 function videoBox(page: GamePage): string {
   const v = page.video;
   if (!v) return "";
@@ -380,7 +387,7 @@ function videoBox(page: GamePage): string {
     .join("");
   return `<a class="video-card rv" style="--d:.14s" id="video" href="${esc(youtubeUrl(v.youtubeId))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">
         <span class="vc-head">Video</span>
-        <span class="vc-tile"><svg class="vc-suits" viewBox="0 0 160 90" aria-hidden="true" focusable="false">${suits}</svg><span class="vc-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>${v.length ? `<span class="vc-len">${esc(v.length)}</span>` : ""}</span>
+        <span class="vc-tile"><svg class="vc-suits" viewBox="0 0 160 90" aria-hidden="true" focusable="false">${suits}</svg><img class="vc-thumb" src="${esc(youtubeThumb(v.youtubeId))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="vc-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>${v.length ? `<span class="vc-len">${esc(v.length)}</span>` : ""}</span>
         <span class="vc-title">${esc(v.title)}</span>
         <span class="vc-line">${about ? `${esc(about)} · ` : ""}<span class="vc-note">${esc(note)} <span aria-hidden="true">↗</span></span></span>
       </a>`;

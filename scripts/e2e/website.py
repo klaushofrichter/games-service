@@ -54,6 +54,17 @@ proc = start_cloud(PORT, ADMIN_TOKEN="w" * 20, PUBLIC_URL=BASE, APP_VERSION="202
 try:
     with sync_playwright() as p:
         b = p.chromium.launch()
+        # The Skat video's thumbnail comes from YouTube's image server (D-358): answered here with a small local
+        # picture, so the check needs no YouTube and its "every picture loads" stays meaningful.
+        THUMB = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                              "1f15c4890000000d49444154789c6360f8cf00000301010018dd8db00000000049454e44ae426082")
+        new_page = b.new_page
+
+        def page_with_thumb(**kw):
+            pg = new_page(**kw)
+            pg.route("https://i.ytimg.com/**", lambda route: route.fulfill(status=200, content_type="image/png", body=THUMB))
+            return pg
+        b.new_page = page_with_thumb
         # The developers' page (D-312), at both widths: every picture loads, nothing sticks out sideways, every part
         # shows itself, and the page's text comes compressed.
         # The questions and answers (D-320), at both widths: its three groups, nothing sticks out sideways, every link

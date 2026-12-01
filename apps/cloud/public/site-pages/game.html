@@ -72,7 +72,7 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
 .side-card li a { font-weight: 600; }
 .side-card li p { color: var(--soft); font-size: 14.5px; margin-top: 3px; }
 .side-card li.sponsored { padding: 12px 14px; border: 1px dashed var(--brass-deep); border-radius: 12px; }
-/* the video box (D-356): a tile drawn here, no picture from YouTube; the whole box is one link to the video */
+/* the video box (D-356): the video's thumbnail from YouTube (D-358) over a tile drawn here; the whole box is one link */
 .video-card { display: grid; gap: 10px; padding: 22px 26px 24px; border-radius: 20px; border: 1px solid var(--line); background: rgba(15,42,36,.55); color: var(--ink); transition: border-color .2s; }
 .video-card:hover { text-decoration: none; border-color: var(--brass-deep); }
 .video-card:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
@@ -80,6 +80,7 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
 .vc-tile { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 1px solid var(--line-2); background: radial-gradient(70% 80% at 50% 40%, #16443a, var(--felt-deep)); }
 .vc-suits { position: absolute; inset: 0; width: 100%; height: 100%; font: 22px/1 var(--display); fill: var(--brass); opacity: .22; }
 .vc-suits .red { fill: var(--ruby); }
+.vc-thumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .vc-play { position: relative; width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; background: var(--brass); box-shadow: 0 12px 30px rgba(0,0,0,.45); transition: transform .25s cubic-bezier(.2,.7,.2,1), background .2s; }
 .vc-play svg { width: 34px; height: 34px; margin-left: 4px; fill: var(--felt-deep); }
 .video-card:hover .vc-play, .video-card:focus-visible .vc-play { transform: scale(1.08); background: var(--brass-hi); }
