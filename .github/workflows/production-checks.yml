@@ -89,12 +89,23 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('scripts/e2e/requirements.txt') }}
-      - run: python -m playwright install --with-deps chromium
+      - run: python -m playwright install chromium
         if: steps.browsers.outputs.cache-hit != 'true'
         timeout-minutes: 5
-      - run: python -m playwright install-deps chromium
-        if: steps.browsers.outputs.cache-hit == 'true'
-        timeout-minutes: 5
+      # The system libraries and fonts Chromium needs, from apt (D-363): Ubuntu's mirrors stalled this step twice on
+      # 2026-12-01 (security.ubuntu.com fonts, 5-minute timeout). apt retries each file and gives up on a stalled
+      # connection after 30 s, and the whole install is tried up to three times; only this setup is retried, never
+      # the tests.
+      - name: Chromium's system dependencies
+        timeout-minutes: 15
+        run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
+          for i in 1 2 3; do
+            timeout 270 python -m playwright install-deps chromium && exit 0
+            echo "::warning::installing Chromium's system dependencies failed (attempt $i of 3)"
+            sleep $((i * 15))
+          done
+          exit 1
       - run: scripts/e2e/run-all.sh e2e-out
         timeout-minutes: 40
       # The local Docker runbook (docs/runbooks/local-docker.md, D-165), as written: its setup script and compose file,
