@@ -255,8 +255,9 @@ describe("the public website (D-176)", () => {
     // Before D-323 every page carried all styles and scripts: "/" 120 526 bytes (31 924 compressed), "/build" 115 822
     // (31 641), "/faq" 96 306 (26 111). Now: 102 435 (27 958), 66 179 (19 891), 29 502 (9 854). The bounds leave
     // room for new text, not for another page's parts.
-    // The game directory and a game's page (D-344): the rules and the score card, well below the landing page.
-    const most = { "/": { text: 112_000, gzip: 30_500 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 50_000, gzip: 16_000 } };
+    // The game directory and a game's page (D-344): the rules and the score card, well below the landing page. Skat's
+    // page grew by its video box (D-356): 47 887 bytes before, 51 328 with it (15 432 compressed).
+    const most = { "/": { text: 112_000, gzip: 30_500 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 54_000, gzip: 16_000 } };
     for (const [path, max] of Object.entries(most)) {
       expect(size[path]!.text, `${path}: bytes`).toBeLessThan(max.text);
       expect(size[path]!.gzip, `${path}: bytes compressed`).toBeLessThan(max.gzip);
