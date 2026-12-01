@@ -194,7 +194,10 @@ jobs:
           $env:GAME_KEY = "gtk_" + ("y" * 43)
           & "$app\game-table.cmd" download-games
           if ($LASTEXITCODE -ne 3) { throw "download-games with GAME_KEY: exit $LASTEXITCODE, not 3" }
-          Stop-Process -Id $stub.Id -Force
+          Stop-Process -Id $stub.Id -Force -ErrorAction SilentlyContinue
+          # GitHub ends every PowerShell step with "exit $LASTEXITCODE": the refused key's 3, expected above, would fail
+          # the step after every check passed (D-364).
+          $global:LASTEXITCODE = 0
 
   test-macos:
     needs: build
