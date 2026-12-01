@@ -9,30 +9,26 @@ import {
   type GameEvent,
   type Intent,
   type SeatInfo,
-  type SeatLeftEnd,
   type StepResult,
 } from "../../../packages/sdk/src/index.ts";
 import { randomContext } from "./random-context.ts";
-import type { GameSummary, Manifest } from "../../../packages/protocol/src/index.ts";
+import { isCurrentLogFormat, LOG_FORMAT, OLD_LOG_NOTE, type GameSummary, type Manifest } from "../../../packages/protocol/src/index.ts";
 
 export type LogRecord =
-  | { t: "start"; at: number; gameId: string; version: string; seed: number; settings: Record<string, unknown>; seats: SeatInfo[]; aiOptions: Record<number, Record<string, unknown>>; simulation: boolean }
-  // Inputs carry `gt`, the game time the rules saw as ctx.now() (D-126); replay hands it back. Older logs lack it.
-  | { t: "intent"; at: number; gt?: number; seat: number; by: "human" | "ai" | "board"; intent: Intent; accepted: boolean; reason?: string; events?: GameEvent[]; ai?: AiMoveMeta; error?: LoggedError }
-  | { t: "timer"; at: number; gt?: number; id: string; early?: boolean; events?: GameEvent[]; error?: LoggedError }
-  | { t: "seatJoined"; at: number; gt?: number; seat: SeatInfo; events?: GameEvent[]; error?: LoggedError }
+  // `logFormat` (D-355): the log's format, LOG_FORMAT; logs without it are from before the log change and never replayed.
+  | { t: "start"; logFormat: number; at: number; gameId: string; version: string; seed: number; settings: Record<string, unknown>; seats: SeatInfo[]; aiOptions: Record<number, Record<string, unknown>>; simulation: boolean }
+  // Inputs carry `gt`, the game time the rules saw as ctx.now() (D-126); replay hands it back.
+  | { t: "intent"; at: number; gt: number; seat: number; by: "human" | "ai" | "board"; intent: Intent; accepted: boolean; reason?: string; events?: GameEvent[]; ai?: AiMoveMeta; error?: LoggedError }
+  | { t: "timer"; at: number; gt: number; id: string; early?: boolean; events?: GameEvent[]; error?: LoggedError }
+  | { t: "seatJoined"; at: number; gt: number; seat: SeatInfo; events?: GameEvent[]; error?: LoggedError }
   // Another player took over a seat (D-159): an input (the game's onSeatChanged may change its state); `aiOptions` when
   // the new player is an AI.
-  | { t: "seatChanged"; at: number; gt?: number; seat: SeatInfo; aiOptions?: Record<string, unknown>; events?: GameEvent[]; error?: LoggedError }
-  | { t: "seatLeft"; at: number; gt?: number; seat: number; ended: boolean; events?: GameEvent[]; error?: LoggedError }
+  | { t: "seatChanged"; at: number; gt: number; seat: SeatInfo; aiOptions?: Record<string, unknown>; events?: GameEvent[]; error?: LoggedError }
   // Not inputs: replay skips them (D-116). An error outside the input steps (a view, the end check); a copy of the state.
   | { t: "error"; at: number; where: string; seat?: number; error: LoggedError }
   | { t: "snapshot"; at: number; inputs: number; state: unknown }
   // Not inputs either (D-119): a player's phone went away or came back; `waiting`: the game can't go on without them.
   | { t: "disconnected"; at: number; seat: number; waiting?: string }
-  // An AI player took over the seat of a player who was away (D-144), with its options; not an input either: its moves
-  // are logged as intents like any AI player's.
-  | { t: "aiTakeover"; at: number; seat: number; name: string; aiOptions: Record<string, unknown> }
   // An AI player's options changed during the game (D-159); not an input.
   | { t: "aiOptions"; at: number; seat: number; aiOptions: Record<string, unknown> }
   | { t: "reconnected"; at: number; seat: number }
@@ -45,7 +41,7 @@ export type LogRecord =
   // only if the game could be replayed then).
   | { t: "end"; at: number; reason: EndReason; summary: GameSummary | null; stateHash: string | null };
 
-type EndReason = "finished" | "terminated" | "seatLeft" | "interrupted";
+type EndReason = "finished" | "terminated" | "interrupted";
 /** "exchange": the board has its exchange window open (D-352). */
 export type PauseReason = "cloud" | "ai" | "player" | "exchange";
 export type ResumeReason = "cloud" | "ai" | "playNow" | "player" | "exchange";
@@ -182,7 +178,7 @@ export class GameRuntime {
     this.opts = opts;
     this.rng = createRng(seed);
     this.startedAt = clock.now();
-    this.record({ t: "start", at: clock.now(), gameId: manifest.id, version: manifest.version, seed, settings, seats, aiOptions: opts.aiOptions ?? {}, simulation: !!opts.simulation });
+    this.record({ t: "start", logFormat: LOG_FORMAT, at: clock.now(), gameId: manifest.id, version: manifest.version, seed, settings, seats, aiOptions: opts.aiOptions ?? {}, simulation: !!opts.simulation });
     this.state = def.setup(this.ctx(), settings);
   }
 
@@ -220,9 +216,9 @@ export class GameRuntime {
     return this.stepGt;
   }
 
-  /** For replay: the game time of the next input, from its record (0 for logs from before D-126). */
-  setReplayTime(gt: number | undefined) {
-    this.replayGt = typeof gt === "number" && Number.isFinite(gt) ? gt : 0;
+  /** For replay: the game time of the next input, from its record. */
+  setReplayTime(gt: number) {
+    this.replayGt = gt;
   }
 
   /** Every record as it is logged (D-116): the table writes them to disk as the game goes. */
@@ -449,38 +445,6 @@ export class GameRuntime {
     this.opts.aiOptions = { ...(this.opts.aiOptions ?? {}), [seat]: aiOptions };
   }
 
-  /** Returns true if the game ended because of it. */
-  seatLeft(seat: number): boolean {
-    if (this.over) return true;
-    const gt = this.beginStep();
-    // A game that can't go on without this seat ends with its own reason (D-119). Asked before the seat goes, so a
-    // replay asks the same question of the same state.
-    const needed = this.canContinueWithout(seat);
-    this.seats = this.seats.filter((s) => s.seat !== seat);
-    if (needed !== true) {
-      this.record({ t: "seatLeft", at: this.clock.now(), gt, seat, ended: true });
-      this.inputDone();
-      this.finish("seatLeft", { text: needed.wait, highlights: { leftSeat: seat } });
-      return true;
-    }
-    const r = this.guarded<StepResult<unknown> | "end" | SeatLeftEnd>(
-      () => (this.def.onSeatLeft ? this.def.onSeatLeft(this.state, seat, this.ctx()) : "end"),
-      (error) => ({ t: "seatLeft", at: this.clock.now(), gt, seat, ended: false, error }),
-    );
-    if (r === "end" || (r && typeof r === "object" && "end" in r)) {
-      const own = typeof r === "object" && typeof r.end?.text === "string" ? r.end : null;
-      this.record({ t: "seatLeft", at: this.clock.now(), gt, seat, ended: true });
-      this.inputDone();
-      this.finish("seatLeft", { text: own ? own.text : "The game ended because a player left.", highlights: { leftSeat: seat, ...(own?.highlights ?? {}) } });
-      return true;
-    }
-    const events = this.apply(r);
-    this.record({ t: "seatLeft", at: this.clock.now(), gt, seat, ended: false, events });
-    this.inputDone();
-    this.afterStep(events);
-    return this.over;
-  }
-
   view(seat: number) {
     try {
       return this.def.view(this.state, seat);
@@ -544,6 +508,28 @@ export class GameRuntime {
 
 const NEVER = new AbortController().signal;
 
+/** A log from before the log change of 30 November 2026 (D-355): it is never replayed. */
+export class OldLogError extends Error {
+  readonly code = "old-log";
+  constructor() {
+    super(OLD_LOG_NOTE);
+  }
+}
+
+/** The format a game's records were written in (D-355): its start record's `logFormat`, null when it has none. */
+export function logFormatOf(log: readonly LogRecord[]): number | null {
+  const f = (log[0] as { logFormat?: unknown } | undefined)?.logFormat;
+  return typeof f === "number" ? f : null;
+}
+
+/** Whether a game's records can be replayed here (D-355): written in the current log format. */
+export const isCurrentLog = (log: readonly LogRecord[]) => isCurrentLogFormat(logFormatOf(log));
+
+/** Refuse a log from before the log change (D-355), with the note every game shares. */
+export function assertCurrentLog(log: readonly LogRecord[]) {
+  if (!isCurrentLog(log)) throw new OldLogError();
+}
+
 /** Rebuild a game from its log and return the final state hash. */
 export function replay(manifest: Manifest, def: GameDefinition<any>, log: LogRecord[]): string {
   return replayLog(manifest, def, log).hash;
@@ -556,6 +542,7 @@ export function replay(manifest: Manifest, def: GameDefinition<any>, log: LogRec
 export function replayLog(manifest: Manifest, def: GameDefinition<any>, log: LogRecord[]): { state: unknown; hash: string } {
   const start = log[0];
   if (!start || start.t !== "start") throw new Error("log must begin with a start record");
+  assertCurrentLog(log);
   const rt = new GameRuntime(manifest, def, start.seed, start.settings, start.seats, new VirtualClock(), { replay: true, aiOptions: start.aiOptions });
   for (const r of log.slice(1)) {
     if (r.t === "end") break;
@@ -565,8 +552,8 @@ export function replayLog(manifest: Manifest, def: GameDefinition<any>, log: Log
 }
 
 /** The records replay feeds to the rules: everything else in a log is for reading only. */
-export type InputRecord = Extract<LogRecord, { t: "intent" | "timer" | "seatJoined" | "seatLeft" | "seatChanged" }>;
-export const isInput = (r: LogRecord): r is InputRecord => r.t === "intent" || r.t === "timer" || r.t === "seatJoined" || r.t === "seatLeft" || r.t === "seatChanged";
+export type InputRecord = Extract<LogRecord, { t: "intent" | "timer" | "seatJoined" | "seatChanged" }>;
+export const isInput = (r: LogRecord): r is InputRecord => r.t === "intent" || r.t === "timer" || r.t === "seatJoined" || r.t === "seatChanged";
 
 /**
  * Feed one logged record to a replaying runtime as the table did; records that are not inputs are skipped. An exception
@@ -578,7 +565,6 @@ export function feedInput(rt: GameRuntime, r: LogRecord) {
     if (r.t === "intent") rt.submit(r.seat, r.intent, r.by); // rejected ones too: a rule may draw randomness before rejecting
     else if (r.t === "timer") rt.fireTimer(r.id);
     else if (r.t === "seatJoined") rt.seatJoined(r.seat);
-    else if (r.t === "seatLeft") rt.seatLeft(r.seat);
     else if (r.t === "seatChanged") rt.seatChanged(r.seat, r.aiOptions);
   } catch {
     // the same exception the game threw when it was played

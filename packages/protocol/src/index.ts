@@ -3,6 +3,25 @@ import { z } from "zod";
 
 export const PROTOCOL_VERSION = 1;
 
+// ---------- Game logs ----------
+
+/**
+ * The format of a game's log (D-355): every log's `start` record carries it as `logFormat`, and its run.json says
+ * `gametable-log/<LOG_FORMAT>`. A log without it, or with an older one, is from before the log change of 30 November
+ * 2026: it is still listed and downloaded as a file, but never replayed, verified, opened in the Game Viewer, turned
+ * into moves or resumed as a saved game. Games never read it.
+ */
+export const LOG_FORMAT = 3;
+/** What the table says wherever an old log (D-355) would be replayed: the same words for every game. */
+export const OLD_LOG_NOTE = "This game was recorded before the log change of 30 November 2026 and can't be replayed.";
+/** What the saves list says of a game saved before the log change (D-355). */
+export const OLD_SAVE_NOTE = "This game was saved before the log change of 30 November 2026 and can't be resumed.";
+
+/** Whether a log's format number (a start record's `logFormat`) is the current one (D-355). */
+export function isCurrentLogFormat(n: unknown): boolean {
+  return typeof n === "number" && Number.isInteger(n) && n >= LOG_FORMAT;
+}
+
 // ---------- Envelope ----------
 
 type Channel = "system" | "lobby" | "game" | "store";

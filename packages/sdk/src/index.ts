@@ -56,19 +56,23 @@ export interface AiContext {
 
 export type StepResult<S> = { state: S; events?: GameEvent[] } | { reject: string };
 
-/** onSeatLeft's way of ending the game with its own reason (D-119). */
+/**
+ * onSeatLeft's way of ending the game with its own reason (D-119).
+ * @deprecated Unused since D-355, like onSeatLeft; removed in the next release.
+ */
 export interface SeatLeftEnd {
   end: { text: string; highlights?: Record<string, unknown> };
 }
 
 /**
  * One step of a game as the Game Viewer and log readers see it (D-120): a player's move (`intent`, refused ones too), a
- * timer, or a player joining or leaving, with the game's state before and after it. Only for finished games, so it may
- * reveal everything. `names` maps seats to player names.
+ * timer, a player joining, or another player taking over a seat, with the game's state before and after it. Only for
+ * finished games, so it may reveal everything. `names` maps seats to player names.
  */
 export interface StepInfo<S = unknown> {
+  /** `seatLeft` is never given since D-355 (only logs from before the log change had it); it goes in the next release. */
   kind: "intent" | "timer" | "seatJoined" | "seatLeft" | "seatChanged";
-  /** The seat that moved, joined or left; null for a timer. */
+  /** The seat that moved, joined or was taken over; null for a timer. */
   seat: number | null;
   intent?: Intent;
   by?: "human" | "ai" | "board";
@@ -116,16 +120,17 @@ export interface GameDefinition<S = unknown> {
    */
   onSeatChanged?(state: S, seat: SeatInfo, ctx: GameContext): StepResult<S>;
   /**
-   * A seat left for good. Kept for logs written before D-159: a running game never loses a player now (the board
-   * exchanges players instead, onSeatChanged), so the platform does not call this during games. Return "end" to end
-   * the game, or `{ end: { text } }` to end it with the game's own reason (D-119). Otherwise the new state.
+   * Never called (D-355): a running game never loses a player (D-159; the board exchanges players instead,
+   * onSeatChanged), and logs from before the log change, the only ones that had players leave, are no longer replayed.
+   * Games drop it; it stays in the type for one release so that a game still defining it keeps compiling.
+   * @deprecated Never called since D-355; removed in the next release.
    */
   onSeatLeft?(state: S, seat: number, ctx: GameContext): StepResult<S> | "end" | SeatLeftEnd;
   /**
    * Can the game go on without this seat (D-119)? Asked when its player's phone goes away. `true`: go on; the seat
    * waits for them, and the board offers to exchange them (D-144, D-159). `{ wait: text }`: the game needs this player:
    * while they are away the game pauses, and the board says the text and offers to exchange them or end the game.
-   * Must not change the state (it is a question, asked again during replay). Without it, games go on.
+   * Must not change the state (it is a question). Without it, games go on.
    */
   canContinueWithout?(state: S, seat: number): true | { wait: string };
   /**

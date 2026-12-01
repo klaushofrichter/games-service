@@ -5,10 +5,14 @@ import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, writeFileSync,
 import { mkdir, readdir, readFile, rename, rm, writeFile, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import JSZip from "jszip";
-import type { LogRecord } from "./runtime.ts";
+import { isCurrentLogFormat, LOG_FORMAT, OLD_SAVE_NOTE } from "../../../packages/protocol/src/index.ts";
+import { isCurrentLog, type LogRecord } from "./runtime.ts";
 import type { MoveRow } from "./moves.ts";
 
-/** What a log says about itself (run.json). Format 2 (D-116) adds everything after `gameSource`. */
+/**
+ * What a log says about itself (run.json). Format 2 (D-116) added everything after `gameSource`; format 3 is the log
+ * change of D-355 (LOG_FORMAT): only logs of the current format are replayed.
+ */
 export interface RunMeta {
   id: string;
   tableName: string;
@@ -18,7 +22,8 @@ export interface RunMeta {
   startedAt: string;
   endedAt: string;
   games: number;
-  format: "gametable-log/1" | "gametable-log/2";
+  /** `gametable-log/<n>`; new logs: `gametable-log/${LOG_FORMAT}` (RUN_FORMAT). */
+  format: string;
   /** Extra games only (D-097): "owner/name@ref commit (bundle <hash>)", so a log names the exact code it ran. */
   gameSource?: string;
   kind?: "game" | "simulation";
@@ -59,6 +64,25 @@ export interface VerifySummary {
   ok: number;
   failed: number[];
   skipped?: string;
+}
+
+/** run.json's `format` of every new log (D-355). */
+export const RUN_FORMAT = `gametable-log/${LOG_FORMAT}`;
+
+/** Whether a log's run.json says it is of the current format (D-355); older logs are listed, never replayed. */
+export function isCurrentMeta(meta: Pick<RunMeta, "format">): boolean {
+  const m = /^gametable-log\/(\d+)$/.exec(String(meta.format ?? ""));
+  return !!m && isCurrentLogFormat(Number(m[1]));
+}
+
+/** A saved game in the saves list: one from before the log change (D-355) can't be resumed, and says so. */
+export interface SaveEntry {
+  id: string;
+  gameId: string;
+  savedAt: string;
+  players: unknown;
+  resumable: boolean;
+  note?: string;
 }
 
 /** The README in every zip: the log format, for a person or an LLM who has only the zip. */
@@ -235,14 +259,26 @@ export class LogStore {
     await writeFile(join(this.savesDir, `${id}.json`), JSON.stringify(save));
   }
 
-  async listSaves(): Promise<{ id: string; gameId: string; savedAt: string; players: unknown }[]> {
+  async listSaves(): Promise<SaveEntry[]> {
     await mkdir(this.savesDir, { recursive: true });
-    const out = [];
+    const out: SaveEntry[] = [];
     for (const f of (await readdir(this.savesDir)).filter((f) => f.endsWith(".json"))) {
       const s = JSON.parse(await readFile(join(this.savesDir, f), "utf8"));
-      out.push({ id: s.id, gameId: s.gameId, savedAt: s.savedAt, players: s.players });
+      const resumable = Array.isArray(s.log) && isCurrentLog(s.log);
+      out.push({ id: s.id, gameId: s.gameId, savedAt: s.savedAt, players: s.players, resumable, ...(resumable ? {} : { note: OLD_SAVE_NOTE }) });
     }
     return out.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  }
+
+  /** Delete a saved game (D-355: the way out for one saved before the log change). False if there is none. */
+  async deleteSave(id: string): Promise<boolean> {
+    if (!/^[A-Za-z0-9-]+$/.test(id)) return false;
+    try {
+      await unlink(join(this.savesDir, `${id}.json`));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async list(): Promise<{ id: string; bytes: number; modified: string }[]> {

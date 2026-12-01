@@ -1,10 +1,11 @@
 // The Game Viewer's side on the table (D-120): finished games' logs as lists of moves, a page at a time, and one step in
 // full with the state before and after it. Read-only; the board, remote players with board control, scripts and LLMs use
 // the same endpoints (GET /api/v1/history…).
+import { OLD_LOG_NOTE } from "../../../packages/protocol/src/index.ts";
 import type { InstalledGame } from "./games.ts";
-import type { LogStore, RunMeta } from "./logs.ts";
+import { isCurrentMeta, type LogStore, type RunMeta } from "./logs.ts";
 import { buildMoves, packedList, pageMoves, stateAt, type MoveList, type MoveQuery, type MoveRow } from "./moves.ts";
-import type { LogRecord } from "./runtime.ts";
+import { isCurrentLog, OldLogError, type LogRecord } from "./runtime.ts";
 import { withStatistics } from "./stats.ts";
 
 /** A log in the viewer's list. */
@@ -23,6 +24,9 @@ interface HistoryEntry {
   games: number;
   players: { seat: number; name: string; kind: "human" | "ai" }[];
   counts: RunMeta["counts"] | null;
+  /** false for a log from before the log change (D-355): listed, never opened; `note` says why. */
+  replayable: boolean;
+  note?: string;
 }
 
 function entryOf(id: string, m: RunMeta): HistoryEntry {
@@ -41,6 +45,7 @@ function entryOf(id: string, m: RunMeta): HistoryEntry {
     games: m.games,
     players: (m.players ?? []).map((p) => ({ seat: p.seat, name: p.name, kind: p.kind })),
     counts: m.counts ?? null,
+    ...(isCurrentMeta(m) ? { replayable: true } : { replayable: false, note: OLD_LOG_NOTE }),
   };
 }
 
@@ -70,8 +75,15 @@ export class History {
     return g && g.manifest.version === meta.gameVersion ? g : undefined;
   }
 
-  private async load(id: string, game: number) {
+  /** A stored log the viewer may open; one from before the log change (D-355) is refused with OldLogError. */
+  private async opened(id: string) {
     const log = await this.logs.open(id);
+    if (log && !(isCurrentMeta(log.meta) && log.games.every(isCurrentLog))) throw new OldLogError();
+    return log;
+  }
+
+  private async load(id: string, game: number) {
+    const log = await this.opened(id);
     if (!log) return null;
     const records = log.games[game - 1];
     if (!records) return null;
@@ -101,7 +113,7 @@ export class History {
 
   /** One log: its metadata and, per game, how many moves and rows it has and how it ended. */
   async info(id: string) {
-    const log = await this.logs.open(id);
+    const log = await this.opened(id);
     if (!log) return null;
     const game = this.games().get(log.meta.gameId);
     const rules = this.rules(log.meta);
@@ -112,7 +124,7 @@ export class History {
     return value;
   }
 
-  private async infoOf(id: string, log: NonNullable<Awaited<ReturnType<LogStore["open"]>>>) {
+  private async infoOf(id: string, log: NonNullable<Awaited<ReturnType<History["opened"]>>>) {
     const out = [];
     let firstRows: MoveRow[] = [];
     for (let g = 1; g <= log.games.length; g++) {

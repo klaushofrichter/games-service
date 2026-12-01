@@ -133,15 +133,6 @@ describe("rules", () => {
     expect(state().turn === first ? state().die === 6 : true).toBe(true);
   });
 
-  it("keeps going when a player leaves, and the last one standing wins", () => {
-    const { rt, state } = start(game, 3, { turnSeconds: 0 });
-    const t = state().turn;
-    expect(rt.seatLeft(t)).toBe(false);
-    expect(state().order).toHaveLength(2);
-    expect(state().turn).not.toBe(t);
-    expect(rt.seatLeft(state().order[0])).toBe(true);
-    expect(rt.summary?.highlights.winner).toBeTruthy();
-  });
 });
 
 describe("AI", () => {

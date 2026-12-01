@@ -123,7 +123,7 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 
 | Term | What it is | In the code | Avoid |
 | --- | --- | --- | --- |
-| **Log** | The record of a game: settings, players and every intent, kept to replay it. | `logs` | history (in the code, the Game Viewer's API, `/api/v1/history`), transcript |
+| **Log** | The record of a game: settings, players and every intent, kept to replay it. Each records its format (`logFormat`); logs from before 30 November 2026 are kept as files but no longer replayed (D-355). | `logs` | history (in the code, the Game Viewer's API, `/api/v1/history`), transcript |
 | **Replay** | Running a finished game's log through the rules again, to check it reaches the same state. | `replay` | — |
 | **Game Viewer** | The board's window that walks through a game's moves. | `viewer.js` | replay viewer, debugger |
 | **Simulation** | Games played by AI players only, as fast as possible, to test a game. | `simulation` | bot run |

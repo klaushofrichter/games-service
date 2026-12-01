@@ -51,8 +51,8 @@ function allGuessed(state: State) {
 }
 
 /**
- * The Game Viewer's line for a step (D-120). A flip happens in the step that completes the round: the last guess, a
- * player leaving, or the round timer. It shows as an automatic sub-step: nobody chose the coin.
+ * The Game Viewer's line for a step (D-120). A flip happens in the step that completes the round: the last guess or the
+ * round timer. It shows as an automatic sub-step: nobody chose the coin.
  */
 function describeStep(step: StepInfo<State>): StepDescription | null {
   const { before, after } = step;
@@ -84,7 +84,6 @@ function describeStep(step: StepInfo<State>): StepDescription | null {
       details: picks(),
     };
   }
-  if (step.kind === "seatLeft" && flipped) return { text: `${step.names[step.seat!] ?? "A player"} left; everyone else had guessed`, columns: { round, coin: after.lastFlip }, steps: [flip()] };
   return null;
 }
 
@@ -94,8 +93,7 @@ export default defineGame<State>({
     const state: State = {
       round: 1,
       rounds: Number(settings.rounds ?? 3),
-      // Seconds since D-090; logs from before it carry roundMs, and replay must still read them.
-      roundMs: settings.roundSeconds !== undefined ? Number(settings.roundSeconds) * 1000 : Number(settings.roundMs ?? 15000),
+      roundMs: Number(settings.roundSeconds ?? 15) * 1000,
       active: seats,
       guesses: {},
       scores: Object.fromEntries(seats.map((s) => [s, 0])),
@@ -145,16 +143,6 @@ export default defineGame<State>({
   // Another player took over the seat (games-service D-159): the board names them.
   onSeatChanged(state, seat) {
     return { state: { ...state, names: { ...state.names, [seat.seat]: seat.name } } };
-  },
-
-  onSeatLeft(state, seat, ctx) {
-    const active = state.active.filter((s) => s !== seat);
-    const guesses = { ...state.guesses };
-    delete guesses[seat];
-    const next = { ...state, active, guesses };
-    if (active.length === 0) return "end";
-    if (allGuessed(next)) return flip(next, ctx);
-    return { state: next };
   },
 
   view(state, seat) {

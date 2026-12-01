@@ -254,8 +254,9 @@ characters, and an error counts as `true`. With `{ wait }` the game pauses until
 the board shows the text (e.g. "Partners can't go on without a full team."). A question about the state: it must not
 change anything.
 
-**`onSeatLeft(state, seat, ctx)`** → kept for old logs only. A running game never loses a player (section 6), so the
-platform does not call it during games. Do not build game logic on it.
+**`onSeatLeft(state, seat, ctx)`** → deprecated and never called (D-355): a running game never loses a player
+(section 6), and the logs from before 30 November 2026 that had players leave are no longer replayed. Drop it; it stays
+in the SDK types until the next release, so a game that still has it keeps compiling.
 
 **`ai`, `aiFallback`** → section 7. **`describe`** → section 12.
 
@@ -625,11 +626,17 @@ table's settings (by their manifest labels) on top.
 - The host logs the seed and every input (intents, accepted or refused, timer firings, seats joining or changing
   hands) with its game time. `replay()` rebuilds the game from that, and the host checks every finished game this way.
   A game that does not replay exactly has a bug: usually randomness or time outside `ctx`, or a mutated input state.
+- Every log records its format (`logFormat` in its start record, `LOG_FORMAT` in `packages/protocol`; D-355). Logs from
+  before the log change of 30 November 2026 have none: the table keeps and lists them as files, but never replays,
+  verifies or shows them in the Game Viewer, and games saved before then can't be resumed, with the same note for
+  every game. So a game needs no code for old logs or saves: no stand-ins for state fields that older versions lacked,
+  no settings kept only for old logs, no `onSeatLeft`. Games never read `logFormat`; a change to a game's state shape
+  needs nothing but a new version.
 - Each log is a zip with `game-001.jsonl` (records), `game-001.moves.jsonl` (readable rows) `run.json`, the final state and a `README.md`
   (`apps/table-host/src/log-format.md`). `node scripts/game-log.ts <zip>` reads one from the command line (`info`,
   `moves 40-45`, `move 43` with the state before and after); `--games DIR` adds game folders from other repositories.
 - **`describe(step)`** (optional) says what a step meant, for the Game Viewer on the board, the move list and readers
-  of logs. `step` has `kind` (`intent`, `timer`, `seatJoined`, `seatLeft`, `seatChanged`), `seat`, `intent` and `by`
+  of logs. `step` has `kind` (`intent`, `timer`, `seatJoined`, `seatChanged`), `seat`, `intent` and `by`
   (`human`, `ai`, `board`), `timer`, `accepted`, `reason`, `events`, `names` (seat → name) and the state `before` and
   `after`. Return `{ text, columns?, details?, steps? }` or `null` for the generic line: `text` without the player's
   name ("plays a Seven: 4 steps for marble 3"); `columns` for the manifest's `viewer.columns`; `steps` for things that

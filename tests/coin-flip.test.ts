@@ -1,4 +1,4 @@
-// Coin Flip 0.2 (D-090, D-091): what the board may show when, statistics, and old logs still replaying.
+// Coin Flip 0.2 (D-090, D-091): what the board may show when, and statistics.
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectReplay, loadGame, start } from "./harness.ts";
 
@@ -54,11 +54,8 @@ describe("Coin Flip", () => {
     expect(expectReplay(game, rt)).toBe(true);
   });
 
-  it("counts the time to guess in seconds, and still reads roundMs from logs made before 0.2", () => {
+  it("counts the time to guess in seconds", () => {
     const fresh = start(game, 1, { rounds: 1, roundSeconds: 10 });
     expect((fresh.rt.state as any).roundMs).toBe(10_000);
-    // a 0.1 log carries roundMs in its settings; replay passes them to setup as they were
-    const old = game.def.setup({ seats: [{ seat: 0, playerId: "a", name: "A", kind: "human", edge: "south" }], random: () => 0.5, setTimer() {}, clearTimer() {} } as any, { rounds: 1, roundMs: 7000 }) as any;
-    expect(old.roundMs).toBe(7000);
   });
 });

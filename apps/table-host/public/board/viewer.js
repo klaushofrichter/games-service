@@ -5,6 +5,7 @@ import { esc, copyText } from "/shared/board-kit.js";
 
 const PAGE = 16;
 const LIST_PAGE = 14;
+// `seatLeft` only in logs from before D-159, which are listed but no longer opened (D-355).
 const END = { finished: "finished", terminated: "ended from the lobby", seatLeft: "a player left", interrupted: "interrupted" };
 
 /**
@@ -55,8 +56,9 @@ export function openViewer({ api, overlayRoot, face, toast, openStats }) {
     const pages = Math.max(1, Math.ceil(v.logs.length / LIST_PAGE));
     panel.innerHTML = `${head("Game logs")}
       <p class="muted intro">Finished games on this table, newest first. Tap one to see its moves.</p>
+      ${v.logs.some((e) => e.replayable === false) ? `<p class="faint intro old-note">Games marked “old”: ${esc(v.logs.find((e) => e.replayable === false).note ?? "")}</p>` : ""}
       ${v.logs.length ? `<table class="vtable logs"><thead><tr><th>Started</th><th>Game</th><th>Players</th><th>Ended</th><th class="num">Moves</th><th class="num">Length</th></tr></thead><tbody>
-        ${rows.map((e) => `<tr data-log="${esc(e.id)}"><td>${esc(fmtDate(e.startedAt))}</td><td>${esc(e.gameName)}<div class="logid">${esc(e.id)}</div></td>
+        ${rows.map((e) => `<tr data-log="${esc(e.id)}"${e.replayable === false ? ` class="old" data-old="1"` : ""}><td>${esc(fmtDate(e.startedAt))}</td><td>${esc(e.gameName)}${e.replayable === false ? ` <span class="flag old">old</span>` : ""}<div class="logid">${esc(e.id)}</div></td>
           <td class="players">${esc(e.players.map((p) => p.name).join(", "))}</td><td>${esc(ended(e))}${e.counts?.errors ? ` <span class="flag err">errors</span>` : ""}</td>
           <td class="num">${e.counts?.intents ?? ""}</td><td class="num">${esc(dur(e.durationMs))}</td></tr>`).join("")}
         </tbody></table>
@@ -268,6 +270,8 @@ export function openViewer({ api, overlayRoot, face, toast, openStats }) {
       return toast(ok ? `Copied: ${v.step.reference}` : v.step.reference);
     }
     if (b?.dataset.stepmove) return openStep({ move: Number(b.dataset.stepmove) });
+    // A log from before the log change (D-355) is listed, never opened: its note instead.
+    if (tr?.dataset.log && tr.dataset.old) return toast(v.logs.find((x) => x.id === tr.dataset.log)?.note ?? "");
     if (tr?.dataset.log) return openLog(tr.dataset.log);
     if (tr?.dataset.line) return openStep({ line: Number(tr.dataset.line) });
   });
