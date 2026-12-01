@@ -6,7 +6,8 @@ keys, buttons and swipes move, endlessly (D-351: Next on the last picture shows 
 between, Previous on the first the last), the other games' links above the pictures as at the end, the points for
 developers, the Amazon link's tag and rel; no big gap between a picture and the dots (D-359). On an iPhone (390 px):
 every picture's place kept before it loads, nothing already passed moves when the pictures come late, a small layout
-shift (CLS), and no section still hidden by the reveal once scrolled to (D-359). Screenshots of the hero and each section.
+shift (CLS), and no section still hidden by the reveal once scrolled to (D-359); no headline with more than 90 px of empty
+space above it (D-360). Screenshots of the hero and each section.
 Starts its own cloud service (port 8189, or WEBSITE_PORT).
   python3 scripts/e2e/website.py out/
 """
@@ -59,6 +60,15 @@ CAROUSEL_GAPS = """(() => { const dots = document.querySelector('#cr-dots').getB
     const shown = getComputedStyle(i).objectFit === 'contain' ? r.top + (r.height + h * Math.min(r.width / w, r.height / h)) / 2 : r.bottom;
     return Math.round(dots.top - Math.min(shown, f.bottom)); }); })()"""
 MAX_GAP = 120
+# The empty space above each headline of a game's page (D-360): from the last text, picture or button before it to the
+# headline (a section's eyebrow), or to the card's edge for a card's head; on a phone it stays under MAX_HEAD_GAP.
+HEAD_GAPS = """() => { const heads = [...document.querySelectorAll('main .section-head, main .side-card h3, main .vc-head, main .scorecard h2')];
+  const content = [...document.querySelectorAll('main *')].filter((e) => e.getClientRects().length && (!e.children.length
+    || /^(IMG|SVG|BUTTON|INPUT|HR)$/i.test(e.tagName) || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())));
+  return heads.map((h) => { const box = h.closest('.side-card, .video-card, .scorecard') || h, top = box.getBoundingClientRect().top;
+    const above = content.filter((e) => !box.contains(e) && !e.contains(box)).map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height && r.bottom <= top + 1);
+    return [h.textContent.trim().split(/\\s+/).slice(0, 4).join(' '), above.length ? Math.round(top - Math.max(...above.map((r) => r.bottom))) : 0]; }); }"""
+MAX_HEAD_GAP = 90
 # Layout shifts (D-359), counted from the start of the page as Chrome reports them, without those right after an input.
 CLS = """window.__cls = 0; window.__shifts = [];
   new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value;
@@ -495,7 +505,10 @@ try:
             assert cls < 0.05, f"{href}: layout shift {cls:.3f} ({page.evaluate('window.__shifts')[:4]})"
             gaps = page.evaluate(CAROUSEL_GAPS)
             assert max(gaps) <= MAX_GAP, f"{href} on an iPhone: a gap of {max(gaps)}px between a picture and the dots ({gaps})"
-            print(f"{href} on an iPhone: CLS {cls:.4f}, largest gap between a picture and the dots {max(gaps)}px")
+            heads = page.evaluate(HEAD_GAPS)
+            wide = [f"{t!r} {g}px" for t, g in heads if g > MAX_HEAD_GAP]
+            assert not wide, f"{href} on an iPhone: too much space above a headline (D-360): {wide}"
+            print(f"{href} on an iPhone: CLS {cls:.4f}, largest gap between a picture and the dots {max(gaps)}px, above a headline {max(g for _, g in heads)}px")
             if href == "/games/skat":
                 page.screenshot(path=os.path.join(OUT, "website-skat-iphone-full.png"), full_page=True)
         ctx.close()

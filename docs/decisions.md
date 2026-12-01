@@ -3902,3 +3902,12 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   reveal on the big blocks), `site-pages/shell.html` (the reveal, the logo's size), `apps/cloud/src/site-games.ts`
   (`pictureSize`, `sizedPictures`, the thumbnail's size), `apps/cloud/src/server.ts` (the logo's size);
   `tests/site-games.test.ts`, `tests/website.test.ts`, `scripts/e2e/website.py`.
+- **D-360 · 2026-12-01 · Klaus** — **A game's page on a phone: section spacing sized for a phone.** After D-359, Klaus
+  checked `/games/skat` on his iPhone: "Looks ok. There is a large space above each headline, but that's manageable."
+  The sections kept their desktop spacing on a phone: 90 px under the carousel plus 40 px above the rules (130 px of
+  empty space between the dots and "How to play"), 90 px above "For developers", and 56 px gaps in the grids and under
+  each section's head. Under 640 px the carousel and rules sections now have 16 px above and 36 px below, the hero
+  36 px below, the grids' gaps 36 px, a section's head 28 px under it and "For developers" 56 px above; desktop is
+  unchanged, and the page stays within its size budget (D-323). The space above each headline at 390 px is now 36–67 px (130 and 101 px before). `website.py`'s iPhone
+  pass measures, on every game's page, the space from the last text, picture or button before each headline (or a
+  card's edge, for a card's head) and fails above 90 px.
