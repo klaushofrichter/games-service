@@ -25,15 +25,8 @@ export interface DevPoint { text: string; links: string[] }
 export interface GameVideo {
   /** The video's ID, as in https://www.youtube.com/watch?v=<youtubeId>. */
   youtubeId: string;
+  /** The only text under the picture (D-361). */
   title: string;
-  /** The channel that published it. */
-  channel?: string;
-  /** Its length as people read it, e.g. "12:34". */
-  length?: string;
-  /** A few words more about it after the length and channel, e.g. "no narration". */
-  detail?: string;
-  /** The short line under the title; "Watch on YouTube" when none. */
-  note?: string;
 }
 export interface GamePage {
   id: string;
@@ -186,8 +179,8 @@ export const GAME_PAGES: GamePage[] = [
       { text: "Played from all four edges (`facing: \"any\"`): the cards face their players, the texts turn with the board.", links: ["games/skat/board.js", "#9-the-board-ui-boardjs"] },
     ],
     // Klaus's own video of Skat on the board; its title on YouTube is only the website's address (D-356).
-    // No length shown: Klaus may edit the video without changing the page (D-358).
-    video: { youtubeId: "D-wh7wDRM4Q", title: "Skat on the Game Table", channel: "Klaus Hofrichter", detail: "no narration" },
+    // Only the title, no length or other line: Klaus may edit the video without changing the page (D-358, D-361).
+    video: { youtubeId: "D-wh7wDRM4Q", title: "Skat on the Game Table" },
   },
   {
     id: "freecell", from: "built-in",
@@ -378,19 +371,15 @@ export const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIC
 function videoBox(page: GamePage): string {
   const v = page.video;
   if (!v) return "";
-  const note = v.note ?? "Watch on YouTube";
-  // "A 1:51 video by Klaus Hofrichter, no narration · Watch on YouTube".
-  const about = [v.length || v.channel ? `A${v.length ? ` ${v.length}` : ""} video${v.channel ? ` by ${v.channel}` : ""}` : "", v.detail ?? ""].filter(Boolean).join(", ");
-  const label = `Watch ${v.title}${v.length ? `, a ${v.length} video,` : ""} on YouTube`;
+  const label = `Watch ${v.title} on YouTube`;
   // Four card suits, faint, around the play button.
   const suits = [["♠", 22, 30, -12], ["♥", 138, 28, 10], ["♣", 30, 80, 8], ["♦", 108, 84, -8]]
     .map(([c, x, y, r]) => `<text x="${x}" y="${y}" transform="rotate(${r} ${x} ${y})"${c === "♥" || c === "♦" ? ' class="red"' : ""}>${c}</text>`)
     .join("");
   return `<a class="video-card rv" style="--d:.14s" id="video" href="${esc(youtubeUrl(v.youtubeId))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">
         <span class="vc-head">Video</span>
-        <span class="vc-tile"><svg class="vc-suits" viewBox="0 0 160 90" aria-hidden="true" focusable="false">${suits}</svg><img class="vc-thumb" src="${esc(youtubeThumb(v.youtubeId))}" alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="vc-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>${v.length ? `<span class="vc-len">${esc(v.length)}</span>` : ""}</span>
+        <span class="vc-tile"><svg class="vc-suits" viewBox="0 0 160 90" aria-hidden="true" focusable="false">${suits}</svg><img class="vc-thumb" src="${esc(youtubeThumb(v.youtubeId))}" alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="vc-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></span>
         <span class="vc-title">${esc(v.title)}</span>
-        <span class="vc-line">${about ? `${esc(about)} · ` : ""}<span class="vc-note">${esc(note)} <span aria-hidden="true">↗</span></span></span>
       </a>`;
 }
 
