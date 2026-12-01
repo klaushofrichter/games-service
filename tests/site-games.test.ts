@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { devLinkHref, GAME_PAGES, youtubeUrl, youtubeThumb, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
+import { devLinkHref, GAME_PAGES, pictureSize, sizedPictures, youtubeUrl, youtubeThumb, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
 import { licenceOf, missingDevLinks, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -240,5 +240,26 @@ describe("the games' pages (D-344)", () => {
       expect(a).toContain("A video by Klaus Hofrichter, no narration · ");
       expect(a).toContain("Watch on YouTube");
     }
+  });
+  it("gives every picture on a game's page its width and height, so nothing moves when it loads (D-359)", async () => {
+    await start();
+    for (const { id } of GAME_PAGES) {
+      const html = await (await get(`/games/${id}`)).text();
+      const main = html.slice(html.indexOf("<main>"), html.indexOf("</main>"));
+      const imgs = main.match(/<img\b[^>]*>/g) ?? [];
+      expect(imgs.length, id).toBeGreaterThan(3);
+      for (const img of imgs) expect(img, `${id}: ${img}`).toMatch(/\swidth="\d+"[^>]*\sheight="\d+"/);
+      // The rules' pictures as their files are, never wider than the column or taller than 520 px.
+      for (const [img, src, w, h, shown] of main.matchAll(/<img src="\/site\/(rules\/[^"]+)" width="(\d+)" height="(\d+)" style="width:min\(100%, (\d+)px\)"/g)) {
+        expect(pictureSize(await readFile(join(SITE, src!)), src!), img).toEqual({ width: Number(w), height: Number(h) });
+        expect(Number(shown), img).toBe(Math.round(Math.min(Number(w), (520 * Number(w)) / Number(h))));
+      }
+      // No big blocks behind the reveal: the carousel and the rules show at once (D-359).
+      expect(main, id).not.toMatch(/class="(carousel|rules|dev-list) rv"/);
+    }
+    expect(pictureSize(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 300, height: 120 });
+    expect(pictureSize(Buffer.from('<svg stroke-width="2" width="64px" height="32">'), "a.svg")).toEqual({ width: 64, height: 32 });
+    expect(pictureSize(Buffer.from("<svg>"), "a.svg")).toBeNull();
+    expect(await sizedPictures('<p><img src="/site/rules/none/x.svg" alt=""></p>')).toBe('<p><img src="/site/rules/none/x.svg" alt=""></p>');
   });
 });
