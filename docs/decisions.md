@@ -4042,3 +4042,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   each file five times and gives up on a stalled connection after 30 s, and the install is tried up to three times
   (4.5 minutes each, with a short pause between) within 15 minutes. Only this setup is retried; a failing test still
   fails the job. Asked for by Cluster after the second failure.
+- **D-364 · 2026-12-01 · Claude** — **The Windows package check of game keys ends cleanly.** The first installer build
+  with game keys (D-362) failed on both Windows runners after every check had passed: GitHub ends each PowerShell step
+  with `exit $LASTEXITCODE`, so the refused key's exit code 3, which the last check expects, failed the step. The step
+  now resets `$LASTEXITCODE` once its checks have passed, and stopping the stand-in service ignores one that already
+  ended. Checked by running the workflow from the branch on Windows only, without publishing.
