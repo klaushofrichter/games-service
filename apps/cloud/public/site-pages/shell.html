@@ -119,6 +119,8 @@ footer a.terms { display: inline; margin: 0; }
   .top .gh span { display: none; }
   .logo { white-space: nowrap; }
   .preview-sash { transform: scale(.55); }
+  /* On a phone a section fills the screen: a shorter, smaller reveal, so nothing reads as empty while it fades (D-359). */
+  .js .rv { transform: translateY(14px); transition-duration: .45s; }
   body:has(.preview-sash) .top .wrap { padding-right: 100px; gap: 10px; }
 }
 @media (min-width: 641px) and (max-width: 1320px) {
@@ -153,7 +155,7 @@ footer a.terms { display: inline; margin: 0; }
 <footer>
   <div class="wrap">
     <div>
-      <a class="logo" href="/" style="margin:0 0 14px"><img src="/favicon.svg" alt="">Game Table</a>
+      <a class="logo" href="/" style="margin:0 0 14px"><img src="/favicon.svg" alt="" width="30" height="30">Game Table</a>
       <p>Board and card games around one touchscreen, with each player's phone as their private screen. Free and open source under the MIT licence, with no warranty.</p>
       <p style="margin-top:14px">Version {{version}} · <a class="terms" href="/terms">Terms of service</a> · {{admin}}</p>
     </div>
@@ -178,8 +180,12 @@ const site = (() => {
   const onScroll = () => top.classList.toggle("scrolled", scrollY > 30);
   addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
-  // Reveal on scroll.
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
+  // Reveal on scroll (D-359): as soon as any part of it comes near the view, so a block taller than the screen never
+  // stays hidden while it is read; and what is already above the view (a jump down the page, a restored scroll
+  // position) shows at once.
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting || e.boundingClientRect.bottom < 0) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { threshold: 0, rootMargin: "0px 0px 40px 0px" });
   $$(".rv").forEach((el) => io.observe(el));
 
   // A soft light follows the pointer over cards.

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { esc } from "./auth.ts";
 
 const DATA_DIR = fileURLToPath(new URL("../public/site-games/", import.meta.url));
+const SITE_DIR = fileURLToPath(new URL("../public/site/", import.meta.url));
 
 export interface GameLink { href: string; label: string; note: string; sponsored?: boolean }
 /**
@@ -359,7 +360,7 @@ function devSection(page: GamePage, repo: string): string {
       <h2 class="rv" style="--d:.06s">Points of interest for developers</h2>
     </div>
     <p class="dev-note rv">What this game does that another game can reuse, and where to find it: in the game's code, and in the <a href="${GUIDE_URL}" target="_blank" rel="noopener noreferrer">developer guide</a>.</p>
-    <ul class="dev-list rv">
+    <ul class="dev-list">
       ${items.join("\n      ")}
     </ul>
   </div>`;
@@ -387,10 +388,59 @@ function videoBox(page: GamePage): string {
     .join("");
   return `<a class="video-card rv" style="--d:.14s" id="video" href="${esc(youtubeUrl(v.youtubeId))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">
         <span class="vc-head">Video</span>
-        <span class="vc-tile"><svg class="vc-suits" viewBox="0 0 160 90" aria-hidden="true" focusable="false">${suits}</svg><img class="vc-thumb" src="${esc(youtubeThumb(v.youtubeId))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="vc-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>${v.length ? `<span class="vc-len">${esc(v.length)}</span>` : ""}</span>
+        <span class="vc-tile"><svg class="vc-suits" viewBox="0 0 160 90" aria-hidden="true" focusable="false">${suits}</svg><img class="vc-thumb" src="${esc(youtubeThumb(v.youtubeId))}" alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="vc-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>${v.length ? `<span class="vc-len">${esc(v.length)}</span>` : ""}</span>
         <span class="vc-title">${esc(v.title)}</span>
         <span class="vc-line">${about ? `${esc(about)} · ` : ""}<span class="vc-note">${esc(note)} <span aria-hidden="true">↗</span></span></span>
       </a>`;
+}
+
+/** A picture's own width and height from its file: an SVG's width and height (or viewBox), a PNG's, GIF's or WebP's header. */
+export function pictureSize(file: Buffer, name: string): { width: number; height: number } | null {
+  if (/\.svg$/i.test(name)) {
+    const tag = file.toString("utf8").match(/<svg\b[^>]*>/)?.[0] ?? "";
+    const attr = (a: string) => Number.parseFloat(tag.match(new RegExp(`\\s${a}="([\\d.]+)(px)?"`))?.[1] ?? "");
+    const box = tag.match(/\sviewBox="[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)"/);
+    const width = attr("width") || Number(box?.[1]), height = attr("height") || Number(box?.[2]);
+    return width > 0 && height > 0 ? { width: Math.round(width), height: Math.round(height) } : null;
+  }
+  if (file.subarray(1, 4).toString("latin1") === "PNG") return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
+  if (file.subarray(0, 3).toString("latin1") === "GIF") return { width: file.readUInt16LE(6), height: file.readUInt16LE(8) };
+  if (file.subarray(8, 12).toString("latin1") === "WEBP") {
+    const kind = file.subarray(12, 16).toString("latin1");
+    if (kind === "VP8X") return { width: 1 + file.readUIntLE(24, 3), height: 1 + file.readUIntLE(27, 3) };
+    if (kind === "VP8 ") return { width: file.readUInt16LE(26) & 0x3fff, height: file.readUInt16LE(28) & 0x3fff };
+    if (kind === "VP8L") { const b = file.readUInt32LE(21); return { width: 1 + (b & 0x3fff), height: 1 + ((b >> 14) & 0x3fff) }; }
+  }
+  return null;
+}
+
+/** The tallest a picture of the rules stands on the page, in CSS pixels. */
+const RULES_PICTURE_MAX_HEIGHT = 520;
+const sizes = new Map<string, { stamp: string; size: { width: number; height: number } | null }>();
+/**
+ * The rules' pictures with their width and height (D-359), so the page keeps their place before they load: without
+ * them a lazy picture had no height until it came, and everything under it moved. The width is also its largest on the
+ * page (its own width, or less for a tall one, at most RULES_PICTURE_MAX_HEIGHT high), and never wider than the column.
+ */
+export async function sizedPictures(html: string): Promise<string> {
+  const pictures = [...new Set([...html.matchAll(/<img src="\/site\/(rules\/[^"]+)"/g)].map((m) => m[1]!))];
+  const found = new Map<string, { width: number; height: number }>();
+  for (const rel of pictures) {
+    if (rel.includes("..")) continue;
+    const path = SITE_DIR + rel;
+    const s = await stat(path).catch(() => null);
+    if (!s) continue;
+    const stamp = `${s.mtimeMs}/${s.size}`;
+    let k = sizes.get(path);
+    if (k?.stamp !== stamp) sizes.set(path, (k = { stamp, size: pictureSize(await readFile(path), rel) }));
+    if (k.size) found.set(rel, k.size);
+  }
+  return html.replace(/<img src="\/site\/(rules\/[^"]+)"(?![^>]*\swidth=)/g, (tag, rel: string) => {
+    const size = found.get(rel);
+    if (!size) return tag;
+    const shown = Math.round(Math.min(size.width, (RULES_PICTURE_MAX_HEIGHT * size.width) / size.height));
+    return `${tag} width="${size.width}" height="${size.height}" style="width:min(100%, ${shown}px)"`;
+  });
 }
 
 /** The parts of a game's page, for the {{…}} places of game.html. */
@@ -414,7 +464,7 @@ export async function gameParts(id: string): Promise<Record<string, string> | nu
     count: String(shots.length),
     slides: carousel(d.name, shots),
     rulesTitle: d.rules.title,
-    rules: d.rules.html,
+    rules: await sizedPictures(d.rules.html),
     links: linkList(d, page),
     developers: devSection(page, d.repo),
     video: videoBox(page),
