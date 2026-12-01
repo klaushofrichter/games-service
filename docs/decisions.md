@@ -3917,3 +3917,95 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   no narration · Watch on YouTube ↗" goes. The whole box stays the one link to YouTube, and its label for screen
   readers still says "Watch Skat on the Game Table on YouTube". `GameVideo` loses `channel`, `length`, `detail` and
   `note`, which only fed that line (the length was already unused, D-358).
+- **D-362 · 2026-12-01 · Klaus** — **Game keys: released private games for people without GitHub access.** Klaus: "I
+  would like to be able to provide a released version of the Private Game Repositories outside of Github. The idea is
+  that I can issue a token that covers some or all private repositories, and a script that knows that token can create
+  a game that has a local installation of the private repositories. The repos packages could be hosted at
+  games.skylar.technology, but again, would be protected by a token. The tokens can be managed by the games console
+  service. ... The intent is to allow private games for people who have no github access." His answers to the
+  proposal:
+  - "The token should have a scope, one, multiple or all private game repositories. "All" would include also game
+    repositories that do not exist yet."
+  - "The token enables the download, and it should expire after a month or 3 month, 6 month or one year. There is no
+    forever. Default is one month. Once the token is expired, a user can not download anymore with that token, but the
+    already downloaded games are still working beyond the validity of the download token."
+  - "The token should be managed on the games console, and content can be hosted there. When we build a new
+    installer, we want to update to content packages that are accessible. Older tokens allow for download of newer
+    packages. We do not need to keep old packages available."
+  - "The table launch script should be reporting the versions of the packages and that the private game version is
+    locally installed, and not from the live sources."
+  - "The download script can be integrated with the launch script, and operated independently. The token should be
+    passed through ENV or commandline option or some other means."
+  - "The scripts need to be executable by a local LLM like Claude code. Add enough --help information."
+  - "We will need instructions in Github that informs how to use the tokens and how to get them (i.e. by asking
+    Klaus), without revealing which private games are available."
+  - He accepted the recommendations: game keys are separate from access codes (D-113); a key only allows downloads, it
+    connects no table to the service (`--code` stays for that); a key may cover any private repository on the
+    service's list; a key is long and random, shown once with a copy button and a ready command line, stored only as
+    SHA-256, listed with a short prefix, last-used time and download count; its scope can be edited; revoking is
+    immediate; rate limits and the same 401 for a wrong, expired or revoked key; downloads logged per key; the script
+    downloads only bundles whose hash changed and keeps working offline with what it has.
+
+  The name is **game key** (console section *Game keys*), apart from download tokens (logs, D-008/D-051), `TABLE_KEY`
+  and access codes. *Implementation (Claude):*
+  - **Keys.** `gtk_` and 32 random bytes in base64url (43 characters): safe unquoted on any command line and in an
+    environment variable. The service keeps the SHA-256 (`gametable-game-key:` + key), the first nine characters
+    (`gtk_AbC12`, the *prefix* in lists and the service's log), who it is for, the scope, the validity, created,
+    expiry, revoked, last used, the download count and the last 20 downloads (repository, commit, time); store kind
+    `gamekey` (D-114), so a copy of the volume grants nothing. Validity: 1, 3, 6 or 12 calendar months (UTC) from
+    creation, one by default; any other value is refused, and it can't be edited (a new key for longer). At most 1,000
+    keys; one expired or revoked more than a year ago is deleted by the housekeeping pass, as access codes are.
+  - **Scope.** `all`, or one or more repository ids from the console's list (`GET /admin/api/repos`). Only a
+    repository whose current bundle GitHub calls private (D-287) can be chosen; a public one needs no key, and one not
+    fetched yet can't be told apart, so both are refused with the reason. `all` is resolved at every request, so a
+    private repository added later is covered at once; an edited scope counts from the next request.
+  - **Console.** *Game keys*, below *Game repositories*: name, validity (default 1 month), scope (*all private
+    repositories*, also ones added later, or ticked ones); the new key shown once with a copy button and two command
+    lines with copy buttons (`game-table download-games --game-key … --save-game-key`, and a start that downloads
+    first); the list with prefix, name, scope and what it reaches now, valid until (an expired key's row in red), last
+    used, downloads (the last ones as its tooltip); *Edit* (name, scope), *Revoke*, *Delete*. Admin API under the
+    console's sign-in and its Origin check (D-067): `GET/POST /admin/api/game-keys`,
+    `PATCH/DELETE /admin/api/game-keys/<id>`, `POST /admin/api/game-keys/<id>/revoke`.
+  - **Downloads.** Bearer key only, on the public host: `GET /api/game-keys/bundles` lists the current bundles the
+    key reaches (repository id, `owner/name`, ref, commit, hash, bytes, fetch time, games with id, name and version)
+    and the key's expiry; `GET /api/game-keys/bundles/<hash>` serves a bundle in the format tables already unpack
+    (D-097), only if that hash is the current bundle of a repository in scope. Only current bundles exist (a refresh
+    replaces them), so an older key always gets the newest released content. A wrong, expired or revoked key gets the
+    same 401; a hash outside the scope gets the same 404 as an unknown one, so nothing says which repositories exist.
+    120 requests a minute per client address, and after 10 refused keys in a minute every key from that address is
+    refused (429) for the rest of the minute. Each download is counted on the key and logged with its prefix and name.
+  - **The starter** (`scripts/package/launch.ts`, the client in `scripts/package/game-keys.ts`, copied into the
+    packages by `build.ts`): the key from `--game-key`, `--game-key-file` (first line not empty or a `#` comment),
+    `GAME_KEY`, or the key saved with `--save-game-key` in `<home>/game-key` (mode 600; saved only once the service
+    has accepted it, or couldn't be asked); `--forget-game-key` deletes it. `game-table download-games` downloads
+    without starting a table; `game-table installed-games` reports what is installed without the network; both take
+    `--json` (one object on stdout). Exit codes: 0 ok, 1 usage or no key, 3 key refused, 4 service unreachable or a
+    package failed, 5 nothing installed. A start that knows a key downloads first, instead of asking for private
+    repositories and signing in to GitHub (`--repos` still adds repositories through GitHub); `--no-update` downloads
+    nothing. Only bundles whose hash changed are downloaded; each is checked against its hash and unpacked through a
+    staging folder into `<home>/repos/<owner>/<name>/games`, where a private repository from GitHub goes, with
+    `<name>.json` saying `"via": "game-key"`, the service, commit, hash and download time. Where the service lists one
+    repository at two branches, the start's `--branch` wins. Nothing installed is ever removed by a refused key, an
+    unreachable service or a failed package: the installed games are on the table at every start, also without a
+    key; the starter says why nothing was downloaded in one line (for an expired key, when it expired, from the
+    expiry the service gave last time, kept in `<home>/game-key.json` without the key).
+  - **Reporting.** At start, each installed package in one line: repository, branch, commit, each game with its
+    version, "installed package from games.skylar.technology (game key), downloaded …; not from the live GitHub
+    sources". `games.json` and `--version` mark those games (`installed: "package"`, `source: "game key, …"`, hash);
+    `.sources.json` gives the table host `"via": "package"`, and a local table's board notice (D-289) lists them under
+    *Games installed from packages* of the service, as released when downloaded, not GitHub as it is now.
+  - **Docs.** `docs/install/private-games.md` (served at `/docs/install/private-games.md`, linked from the README,
+    the three install guides, their option tables and `llms.txt`): what a key is, how to get one (ask Klaus
+    Hofrichter), how to pass it, the standalone download, expiry, and a section for AI agents; it names no private
+    game or repository. *Game key* is in the glossary. The Windows script `scripts/windows/game-table.ps1` (D-255) has
+    no game keys; its help points to the package. The Windows installer needed no change: `game-table.cmd` passes the
+    command and options to the starter.
+  - **Checks.** `tests/game-keys.test.ts` (validity 1/3/6/12 and the default, other values refused; scope one, several
+    and all, a private repository added later, public and unknown ones refused; edit, revoke, delete; expired,
+    revoked and wrong keys answered alike; out-of-scope and old hashes refused; a newer bundle for an older key; the
+    counters; the rate limit; restart with no plain key on disk; the starter as a program against a service started
+    in the test: first download into a temporary folder with the key saved (mode 600), unchanged hashes not
+    downloaded again, a changed one downloaded, then with the service stopped (exit 4) and the key expired (exit 3) the
+    installed games still listed; a wrong key, an access code and an empty scope; where the key comes from);
+    `scripts/e2e/admin.py` (the console creates a key with a private repository ticked, copies the key and the command
+    line, edits its scope, revokes it, and the key is refused afterwards).

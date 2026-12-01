@@ -13,6 +13,9 @@
     - GitHub CLI (gh), only when you name private repositories: it signs you in to GitHub in the browser
   Git is not needed: the code comes as zip archives of each repository's production branch.
 
+  Private games with a game key (D-362), for people without GitHub access, need the installed package instead of
+  this script: game-table.cmd download-games --game-key ... (docs/install/private-games.md).
+
   Install and start (PowerShell):
     irm https://raw.githubusercontent.com/klaushofrichter/games-service/production/scripts/windows/game-table.ps1 -OutFile $env:TEMP\game-table.ps1
     powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\game-table.ps1

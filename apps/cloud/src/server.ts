@@ -18,6 +18,7 @@ import { directoryCards, gamePage, gameParts, siteDataFiles } from "./site-games
 import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
 import { DEFAULT_RETENTION, fate, HOUSEKEEPING_MS, policyLine, REMOVED_MEMORY_DAYS, removalAt, type TableRetention } from "./retention.ts";
+import { DEFAULT_KEY_MONTHS, hashKey, keyExpiry, keyNameFrom, keyPrefix, keyStale, keyState, keyUsable, newGameKey, newKeyId, normalizeKey, parseKeyScope, parseMonths, RECENT_DOWNLOADS, type GameKey, type KeyScope } from "./game-keys.ts";
 import { check, codeState, expiryFor, formatCode, hashCode, isExpired, newCode, newCodeId, normalizeCode, parseScope, stale, VALIDITIES, type AccessCode, type CodeScope, type CodeStatus, type Validity } from "./access-codes.ts";
 
 const ADMIN_PAGE = fileURLToPath(new URL("../public/admin.html", import.meta.url));
@@ -29,7 +30,8 @@ const GAME_GUIDE = fileURLToPath(new URL("../../../docs/developers/game-developm
 const LOCAL_RUNBOOK = fileURLToPath(new URL("../../../docs/runbooks/local-docker.md", import.meta.url));
 // The install guides of the packages for one computer, which the website and llms.txt point to (D-256, D-257).
 const INSTALL_GUIDES: Record<string, string> = Object.fromEntries(
-  ["windows", "macos", "linux"].map((os) => [`/docs/install/${os}.md`, fileURLToPath(new URL(`../../../docs/install/${os}.md`, import.meta.url))]),
+  // (and private-games.md: private games with a game key, D-362)
+  ["windows", "macos", "linux", "private-games"].map((os) => [`/docs/install/${os}.md`, fileURLToPath(new URL(`../../../docs/install/${os}.md`, import.meta.url))]),
 );
 const REMOTE_SW = fileURLToPath(new URL("../public/remote-sw.js", import.meta.url));
 /** The icons: SVG, and for browsers without SVG favicons (Safari) and iOS home screens (D-212). */
@@ -174,6 +176,12 @@ const MAX_LOG_BYTES = 256 * 1024 * 1024;
  */
 const reserveFor = (total: number) => Math.max(100 * 1024 * 1024, Math.round(total * 0.15));
 const MAX_CODES = 1000;
+/** Game keys the console can hold (D-362), like access codes. */
+const MAX_GAME_KEYS = 1000;
+/** Wrong, expired or revoked game keys per client address and minute before every game-key request is refused. */
+const MAX_GAME_KEY_FAILURES = 10;
+/** Game-key requests per client address and minute (the list and each bundle count). */
+const MAX_GAME_KEY_REQUESTS = 120;
 /** Wrong access codes per client address and minute before hellos with a code are refused (a waiting table retries every 5 s). */
 const MAX_CODE_FAILURES = 30;
 
@@ -296,6 +304,9 @@ export function startCloud(o: CloudOptions) {
   const downloadTokens = new Map<string, DownloadToken>();
   const codes = new Map<string, AccessCode>(); // by id
   const codeByHash = new Map<string, string>(); // code hash -> id
+  /** Game keys by id, and their ids by hash (D-362): only the hash of a key is kept, as for access codes (D-114). */
+  const gameKeys = new Map<string, GameKey>();
+  const gameKeyByHash = new Map<string, string>();
   const settings = { logRetentionDays: o.logRetentionDays ?? 90 };
   const gameRepos = new GameRepoStore({ token: o.gameRepoToken, apiUrl: o.githubApiUrl, fetchTimeoutMs: o.gameRepoFetchMs });
   for (const spec of o.gameRepos ?? []) {
@@ -326,6 +337,7 @@ export function startCloud(o: CloudOptions) {
     seenOnly.clear();
   };
   const saveCode = (c: AccessCode) => store.put("code", c.id, c);
+  const saveGameKey = (k: GameKey) => store.put("gamekey", k.id, k);
   const saveSettings = () => store.put("setting", "service", settings);
   const saveRemote = (key: string, s: { tableId: string; expiresAt: number; invite?: string }) => store.put("session", key, { tableId: s.tableId, expiresAt: s.expiresAt, invite: s.invite });
 
@@ -361,6 +373,10 @@ export function startCloud(o: CloudOptions) {
     codes.set(c.id, c);
     codeByHash.set(c.hash, c.id);
   }
+  for (const { value: k } of store.all<GameKey>("gamekey")) {
+    gameKeys.set(k.id, { ...k, recent: k.recent ?? [] });
+    gameKeyByHash.set(k.hash, k.id);
+  }
   for (const { value: s } of store.all<StoredTable>("table")) {
     const t: TableRecord = { ...s, pairingCode: "", repos: (s.repos ?? []).map(repoIdOf).filter((x): x is string => !!x), codeId: s.codeId ?? null };
     tables.set(t.tableId, t);
@@ -384,7 +400,7 @@ export function startCloud(o: CloudOptions) {
   const dropDownload = persisted("download", downloadTokens, (v: Partial<DownloadToken> & { expiresAt: number }, key) => ({ gameId: v.gameId ?? null, tableId: v.tableId ?? null, from: v.from ?? null, to: v.to ?? null, label: v.label ?? "", createdAt: v.createdAt ?? 0, createdBy: v.createdBy ?? "", expiresAt: v.expiresAt, id: v.id ?? `d_${key.slice(0, 12)}` }));
   if (store.persistent) {
     const n = (k: Parameters<typeof store.all>[0]) => store.all(k).length;
-    console.log(`[cloud] state ${store.opened.how} in ${store.dataDir}: ${tables.size} tables, ${codes.size} access codes, ${logs.size} logs, ${n("repo")} console repositories`);
+    console.log(`[cloud] state ${store.opened.how} in ${store.dataDir}: ${tables.size} tables, ${codes.size} access codes, ${gameKeys.size} game keys, ${logs.size} logs, ${n("repo")} console repositories`);
   }
 
   void gameRepos.refreshAll();
@@ -456,6 +472,8 @@ export function startCloud(o: CloudOptions) {
       },
     };
   };
+  /** Refused game keys per client address (D-362); past MAX_GAME_KEY_FAILURES in a minute, every key is refused. */
+  const keyFailures = perMinute();
   /** Wrong codes per client address; a hello with a code is refused once a client has too many in a minute. */
   const codeFailures = perMinute();
   const codeBlocked = (ip: string) => codeFailures.count(ip) >= MAX_CODE_FAILURES;
@@ -518,6 +536,50 @@ export function startCloud(o: CloudOptions) {
     return v as Validity;
   };
   const labelFrom = (v: unknown) => String(v ?? "").trim().slice(0, 60);
+
+  // ----- game keys (D-362) -----
+  /** The repository ids a key reaches now; null for "all", which the repository list resolves at each request. */
+  const keyRepoIds = (k: GameKey) => (k.scope.kind === "all" ? null : k.scope.repos);
+  /** The key presented in a request's Authorization header, if it is one the service issued (in any state). */
+  const keyFor = (req: IncomingMessage) => {
+    const n = normalizeKey(bearer(req));
+    return n ? gameKeys.get(gameKeyByHash.get(hashKey(n)) ?? "") : undefined;
+  };
+  /**
+   * A scope from the console: well formed, and every named repository one on the list that GitHub calls private.
+   * A public repository needs no key, and one not fetched yet can't be told apart: both are refused with the reason.
+   */
+  const keyScopeFrom = (v: unknown): KeyScope => {
+    const s = parseKeyScope(v);
+    if (s.kind === "repos") {
+      const bad = s.repos.filter((id) => gameRepos.repos.get(id)?.bundle?.private !== true);
+      if (bad.length) fail(400, `not a private repository on the list (or not fetched yet): ${bad.join(", ")}`);
+    }
+    return s;
+  };
+  /** A key as the console shows it: never the key itself, which exists only in the answer that created it. */
+  const keyView = (k: GameKey) => ({
+    id: k.id,
+    name: k.name,
+    prefix: k.prefix,
+    scope: k.scope,
+    months: k.months,
+    createdAt: k.createdAt,
+    createdBy: k.createdBy,
+    expiresAt: k.expiresAt,
+    revokedAt: k.revokedAt,
+    state: keyState(k, clock()),
+    lastUsedAt: k.lastUsedAt,
+    downloads: k.downloads,
+    recent: k.recent,
+    // What it reaches now, by repository id: "all" resolved against today's list.
+    reaches: gameRepos.forGameKey(keyRepoIds(k)).map((b) => b.id),
+  });
+  const removeGameKey = (k: GameKey) => {
+    gameKeys.delete(k.id);
+    gameKeyByHash.delete(k.hash);
+    store.delete("gamekey", k.id);
+  };
   const createdBy = (who: { via: "google"; email: string } | { via: "token" }) => (who.via === "google" ? who.email : "admin token");
 
   /** What the table should run besides its built-in games: its repositories' current bundles. */
@@ -684,6 +746,9 @@ export function startCloud(o: CloudOptions) {
     for (const [k, r] of remoteSessions) if (r.expiresAt < now) (r.ws?.close(4002, "expired"), dropSession(k));
     lookups.prune(now);
     codeFailures.prune(now);
+    keyFailures.prune(now);
+    // Game keys too, by the same rule (D-362).
+    for (const k of [...gameKeys.values()]) if (keyStale(k, now)) removeGameKey(k);
     // Codes expired or revoked more than a year ago go, unless a table still uses one (D-113).
     for (const c of [...codes.values()]) {
       const t = c.tableId ? tables.get(c.tableId) : undefined;
@@ -980,6 +1045,45 @@ export function startCloud(o: CloudOptions) {
         res.writeHead(200, { "content-type": "application/gzip", "cache-control": "no-store" });
         return res.end(data);
       }
+      // ----- game keys (D-362): the current bundles of the private repositories a key reaches, for the packages' starter -----
+      if (m === "GET" && (match = p.match(/^\/api\/game-keys\/bundles(?:\/([0-9a-f]{64}))?$/))) {
+        const ip = clientIp(req);
+        if (keyFailures.count(ip) >= MAX_GAME_KEY_FAILURES || limited(`gamekey:${ip}`, MAX_GAME_KEY_REQUESTS)) return json(res, 429, { error: "too many requests; wait a minute" });
+        const k = keyFor(req);
+        // Wrong, expired and revoked keys get the same answer, so a guess learns nothing about which keys exist.
+        if (!keyUsable(k, clock())) {
+          keyFailures.hit(ip);
+          res.setHeader("www-authenticate", 'Bearer realm="game keys"');
+          return json(res, 401, { error: "game key not accepted: wrong, expired or revoked" });
+        }
+        const offered = gameRepos.forGameKey(keyRepoIds(k));
+        k.lastUsedAt = clock();
+        if (!match[1]) {
+          saveGameKey(k);
+          return json(res, 200, {
+            format: "game-table-game-key/1",
+            key: { prefix: k.prefix, expiresAt: k.expiresAt, expires: new Date(k.expiresAt).toISOString() },
+            bundles: offered,
+          });
+        }
+        // Only a current bundle of a repository in the key's scope: no old versions are kept (Klaus), and an unknown
+        // hash and one outside the scope are answered alike.
+        const b = offered.find((x) => x.hash === match![1]);
+        const data = b ? gameRepos.payloadFor([b.id], b.hash) : null;
+        if (!b || !data) {
+          saveGameKey(k);
+          return json(res, 404, { error: "no such bundle for this key" });
+        }
+        // (HEAD, which uptime monitors send, is answered like GET but downloads nothing, so it isn't counted.)
+        if (req.method !== "HEAD") {
+          k.downloads++;
+          k.recent = [{ at: clock(), repo: b.id, commit: b.commit }, ...k.recent].slice(0, RECENT_DOWNLOADS);
+        }
+        saveGameKey(k);
+        if (req.method !== "HEAD") console.log(`[cloud] game key ${k.prefix}… (${k.name || "no name"}): downloaded ${b.source} ${b.commit} (bundle ${b.hash.slice(0, 12)})`);
+        res.writeHead(200, { "content-type": "application/gzip", "cache-control": "no-store", "content-length": String(data.length) });
+        return res.end(data);
+      }
       if (m === "PUT" && (match = p.match(/^\/api\/tables\/logs\/([\w-]+)$/))) {
         const owner = requireTable(req);
         if (logs.get(match[1]) && logs.get(match[1])!.meta.tableId !== owner.tableId) return json(res, 409, { error: "a log with this id belongs to another table" });
@@ -1246,6 +1350,61 @@ export function startCloud(o: CloudOptions) {
           if (!k) return json(res, 404, { error: "no such download token" });
           dropDownload(k);
           return json(res, 200, { ok: true });
+        }
+
+        // ----- game keys (D-362) -----
+        if (m === "GET" && p === "/admin/api/game-keys") {
+          return json(res, 200, [...gameKeys.values()].sort((a, b) => b.createdAt - a.createdAt).map(keyView));
+        }
+        if (m === "POST" && p === "/admin/api/game-keys") {
+          const b = await jsonBody(req);
+          const k0 = { name: keyNameFrom(b.name), months: parseMonths(b.months ?? DEFAULT_KEY_MONTHS), scope: keyScopeFrom(b.scope ?? { kind: "all" }) };
+          if (gameKeys.size >= MAX_GAME_KEYS) return json(res, 409, { error: `at most ${MAX_GAME_KEYS} game keys; delete old ones first` });
+          let plain = newGameKey();
+          while (gameKeyByHash.has(hashKey(plain))) plain = newGameKey();
+          const now = clock();
+          const k: GameKey = {
+            id: newKeyId(),
+            prefix: keyPrefix(plain),
+            hash: hashKey(plain),
+            ...k0,
+            createdAt: now,
+            createdBy: createdBy(who),
+            expiresAt: keyExpiry(k0.months, now),
+            revokedAt: null,
+            lastUsedAt: null,
+            downloads: 0,
+            recent: [],
+          };
+          gameKeys.set(k.id, k);
+          gameKeyByHash.set(k.hash, k.id);
+          saveGameKey(k);
+          // The only time the key itself leaves the service.
+          return json(res, 201, { ...keyView(k), key: plain });
+        }
+        if ((match = p.match(/^\/admin\/api\/game-keys\/(k_[0-9a-f]{12})(?:\/(revoke))?$/))) {
+          const k = gameKeys.get(match[1]);
+          if (!k) return json(res, 404, { error: "no such game key" });
+          if (m === "PATCH" && !match[2]) {
+            const b = await jsonBody(req);
+            // Name and scope only: the validity is set when the key is made. Every field checked before any change.
+            if (b.months !== undefined || b.expiresAt !== undefined) fail(400, "a game key's validity can't be changed; make a new key");
+            const name = b.name !== undefined ? keyNameFrom(b.name) : k.name;
+            const scope = b.scope !== undefined ? keyScopeFrom(b.scope) : k.scope;
+            Object.assign(k, { name, scope });
+            saveGameKey(k);
+            return json(res, 200, keyView(k));
+          }
+          if (m === "POST" && match[2] === "revoke") {
+            // At once: the next request with it is refused. What it downloaded stays installed where it went.
+            if (!k.revokedAt) k.revokedAt = clock();
+            saveGameKey(k);
+            return json(res, 200, keyView(k));
+          }
+          if (m === "DELETE" && !match[2]) {
+            removeGameKey(k);
+            return json(res, 200, { ok: true });
+          }
         }
 
         // ----- access codes (D-113) -----

@@ -1,19 +1,24 @@
 """Browser end-to-end check of the cloud admin portal with Google sign-in: anonymous visitors land on the public
 page; a signed-in admin approves a waiting table, issues a download token and changes retention; logout really
 logs out (200 signed-out page with a Sign in link, cookie gone, /admin no longer reachable). A second pass checks the
-development mode (no Google, ADMIN_TOKEN only). Starts its own cloud services and table host.
+development mode (no Google, ADMIN_TOKEN only), and there the game keys (D-362): with a fake GitHub serving two
+private repositories and a public one (invented names), the console creates a key for one private repository (the
+public one can't be chosen), copies the key and its command line, edits its scope, revokes and deletes it, and the
+key's download API follows each step. Starts its own cloud services, table host and fake GitHub.
   python3 scripts/e2e/admin.py out/
+Ports: ADMIN_E2E_PORT (default 8093) and the next five (8093 cloud, 8094 table, 8097 dev cloud, 8098 fake GitHub).
 
 Google itself is not contacted: the test signs a session cookie with the service's COOKIE_SECRET, exactly as the
 callback does after Google confirms an allowed account (the callback is covered by tests/auth.test.ts).
 """
-import base64, hashlib, hmac, json, os, sys, time
+import base64, hashlib, hmac, http.server, io, json, os, re, sys, tarfile, threading, time, urllib.error, urllib.request
 from playwright.sync_api import sync_playwright
-from common import api, errors, start_cloud, start_table, wait, watch
+from common import REPO, api, errors, start_cloud, start_table, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-CLOUD = "http://127.0.0.1:8093"
+PORT = int(os.environ.get("ADMIN_E2E_PORT", "8093"))
+CLOUD = f"http://127.0.0.1:{PORT}"
 SECRET = "e2e-cookie-secret-" + "0" * 40
 ADMIN_EMAIL = "admin@example.com"
 errors = []
@@ -30,12 +35,12 @@ def session_cookie(email, secret=SECRET):
 
 google_env = dict(GOOGLE_CLIENT_ID="40017202035-e2e.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET="e2e",
                   GOOGLE_REDIRECT_URI=CLOUD + "/auth/google/callback", ALLOWED_EMAILS=ADMIN_EMAIL, COOKIE_SECRET=SECRET)
-cloud = start_cloud(8093, PUBLIC_URL=CLOUD, **google_env)
-host = start_table(8094, TABLE_KEY="k", TABLE_NAME="Living room", CLOUD_URL=CLOUD)
+cloud = start_cloud(PORT, PUBLIC_URL=CLOUD, **google_env)
+host = start_table(PORT + 1, TABLE_KEY="k", TABLE_NAME="Living room", CLOUD_URL=CLOUD)
 
 
 def state():
-    return api("GET", "/state", base="http://127.0.0.1:8094", key="k")
+    return api("GET", "/state", base=f"http://127.0.0.1:{PORT + 1}", key="k")
 
 
 try:
@@ -124,9 +129,67 @@ finally:
     host.terminate()
     cloud.terminate()
 
-# Development mode: no Google, the portal asks for ADMIN_TOKEN.
-DEV = "http://127.0.0.1:8097"
-dev = start_cloud(8097, PUBLIC_URL=DEV, ADMIN_TOKEN="admin-token-for-e2e-0001")
+# Development mode: no Google, the portal asks for ADMIN_TOKEN. With a fake GitHub for the game keys (D-362).
+GH_TOKEN = "github_pat_e2e_fake_token"
+FIXTURE = os.path.join(REPO, "scripts", "e2e", "fixtures", "extra-repo", "games", "dice-duel")
+# Invented repositories: two private, one public; each with one game made from the fixture under another id.
+FAKE_REPOS = {"acme/puzzle-games": ("tile-twist", True), "acme/card-games": ("snap-race", True), "acme/open-games": ("free-roll", False)}
+
+
+def tarball(repo, game_id):
+    """A repository as GitHub's tarball endpoint serves it, with the fixture game renamed to game_id."""
+    buf = io.BytesIO()
+    top = repo.replace("/", "-") + "-e2e0001"
+    with tarfile.open(fileobj=buf, mode="w:gz", format=tarfile.PAX_FORMAT) as tar:
+        for root, _dirs, files in os.walk(FIXTURE):
+            for f in sorted(files):
+                path = os.path.join(root, f)
+                data = open(path, "rb").read()
+                if f == "manifest.json":
+                    m = json.loads(data)
+                    m["id"], m["name"] = game_id, game_id.replace("-", " ").title()
+                    data = json.dumps(m).encode()
+                info = tarfile.TarInfo(f"{top}/games/{game_id}/{os.path.relpath(path, FIXTURE)}")
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+class FakeGitHub(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        m = re.match(r"^/repos/([^/]+/[^/]+)(/tarball/main)?$", self.path)
+        r = FAKE_REPOS.get(m.group(1)) if m else None
+        if not r or (r[1] and self.headers.get("authorization") != f"Bearer {GH_TOKEN}"):
+            self.send_response(404)
+            self.end_headers()
+            return self.wfile.write(b'{"message":"Not Found"}')
+        body = tarball(m.group(1), r[0]) if m.group(2) else json.dumps({"full_name": m.group(1), "private": r[1]}).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/x-gzip" if m.group(2) else "application/json")
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+def with_key(path, key):
+    """A game-key request to the dev service: (status, JSON answer)."""
+    req = urllib.request.Request(DEV + path, headers={"authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+DEV = f"http://127.0.0.1:{PORT + 4}"
+DEV_ADMIN = "admin-token-for-e2e-0001"
+github = http.server.ThreadingHTTPServer(("127.0.0.1", PORT + 5), FakeGitHub)
+threading.Thread(target=github.serve_forever, daemon=True).start()
+dev = start_cloud(PORT + 4, PUBLIC_URL=DEV, ADMIN_TOKEN=DEV_ADMIN, GAME_REPO_TOKEN=GH_TOKEN, GAME_REPO_API_URL=f"http://127.0.0.1:{PORT + 5}",
+                  GAME_REPOS=",".join(f"{r}@main" for r in FAKE_REPOS))
 try:
     with sync_playwright() as p:
         b = p.chromium.launch()
@@ -136,14 +199,77 @@ try:
         page.fill("#token", "wrong-token")
         page.click("#signin-form button")
         page.wait_for_selector("#signin-msg:has-text('not accepted')")
-        page.fill("#token", "admin-token-for-e2e-0001")
+        page.fill("#token", DEV_ADMIN)
         page.click("#signin-form button")
         page.wait_for_selector("#metrics .tile")
+
+        # ----- game keys (D-362) -----
+        def dev_admin(method, path, body=None):
+            req = urllib.request.Request(DEV + path, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                         headers={"authorization": f"Bearer {DEV_ADMIN}", "content-type": "application/json"})
+            with urllib.request.urlopen(req) as r:
+                return json.loads(r.read() or b"{}")
+
+        wait(lambda: sum(1 for r in dev_admin("GET", "/admin/api/repos")["repos"] if (r.get("bundle") or {}).get("private") is True) == 2, 20, "the private repositories")
+        page.reload()
+        page.wait_for_selector("#key-scope input[value='puzzle-games']", state="attached")
+        # Only private repositories can be chosen; "all" is the default.
+        assert page.is_checked("#key-scope input[value='all']")
+        offered = page.eval_on_selector_all("#key-scope [data-scope-repos] input", "els => els.map((e) => e.value)")
+        assert sorted(offered) == ["card-games", "puzzle-games"], offered
+        assert page.input_value("#key-months") == "1", "one month by default"
+        assert page.eval_on_selector_all("#key-months option", "els => els.map((e) => e.value)") == ["1", "3", "6", "12"]
+        page.fill("#key-name", "Anna")
+        page.select_option("#key-months", "3")
+        page.check("#key-scope input[value='repos']")
+        page.check("#key-scope input[value='puzzle-games']")
+        page.click("#key-form button")
+        page.wait_for_selector("#key-msg .newcode")
+        key = page.inner_text("#key-new")
+        assert re.fullmatch(r"gtk_[A-Za-z0-9_-]{43}", key), key
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=DEV)
+        page.click("#key-copy")
+        page.wait_for_selector("#key-copy.done")
+        assert page.evaluate("() => navigator.clipboard.readText()") == key, "the key's copy button"
+        page.click("[data-key-copy='key-cmd-download']")
+        page.wait_for_selector("[data-key-copy='key-cmd-download'].done")
+        assert page.evaluate("() => navigator.clipboard.readText()") == f"game-table download-games --game-key {key} --save-game-key"
+        assert page.inner_text("#key-cmd-start") == f"game-table --game-key {key} --save-game-key"
+        page.screenshot(path=os.path.join(OUT, "admin-game-key-new.png"), full_page=True)
+        # The row: prefix only, never the key; 3 months; the chosen repository.
+        row = page.locator("#game-keys tr").first
+        row.wait_for()
+        assert key[:9] in row.inner_text() and key not in page.inner_text("#game-keys"), row.inner_text()
+        assert "3 months" in row.inner_text() and "puzzle-games" in row.inner_text(), row.inner_text()
+        status, j = with_key("/api/game-keys/bundles", key)
+        assert status == 200 and [b["id"] for b in j["bundles"]] == ["puzzle-games"], (status, j)
+        # Edit: all private repositories.
+        page.click("[data-key-edit]")
+        edit = page.locator("tr.editing")
+        edit.locator("input[value='all']").check()
+        edit.locator("[data-key-edit-name]").fill("Anna's table")
+        edit.locator("[data-key-save]").click()
+        page.wait_for_selector("#key-msg.ok")
+        status, j = with_key("/api/game-keys/bundles", key)
+        assert status == 200 and sorted(b["id"] for b in j["bundles"]) == ["card-games", "puzzle-games"], (status, j)
+        page.wait_for_selector("#game-keys tr:has-text(\"Anna's table\")")
+        # Revoke: refused at once, the same 401 as a wrong key.
+        page.once("dialog", lambda d: d.accept())
+        page.click("[data-key-revoke]")
+        page.wait_for_selector("#game-keys .pill.revoked")
+        assert with_key("/api/game-keys/bundles", key) == with_key("/api/game-keys/bundles", "gtk_" + "x" * 43), "revoked and wrong keys alike"
+        assert with_key("/api/game-keys/bundles", key)[0] == 401
+        page.screenshot(path=os.path.join(OUT, "admin-game-keys.png"), full_page=True)
+        page.once("dialog", lambda d: d.accept())
+        page.click("[data-key-delete]")
+        page.wait_for_selector("#game-keys:has-text('No game keys yet.')")
+
         page.click("#signout")
         page.wait_for_selector("#signin-form")
         b.close()
 finally:
     dev.terminate()
+    github.shutdown()
 
 if errors:
     print("BROWSER ERRORS:\n" + "\n".join(errors))

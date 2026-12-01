@@ -139,6 +139,19 @@
     <table><thead><tr><th>Repository</th><th>Games</th><th>Fetched</th><th></th></tr></thead><tbody id="repos"></tbody></table>
   </section>
 
+  <section id="keys-section">
+    <h2>Game keys</h2>
+    <p class="muted">A game key lets someone without GitHub access download the private repositories' games for a table on their own computer: the packages' starter downloads the current version of each private repository the key covers from this service and installs it there (<span class="mono">game-table download-games</span>, or at every start once the key is saved). The key only downloads games: it doesn't connect a table to the service. It stops downloading when it expires or is revoked (at once); games already downloaded keep working. Newer versions reach older keys: there is only ever the current version of each repository.</p>
+    <form id="key-form" class="row" style="margin-bottom:6px">
+      <input id="key-name" placeholder="Who it's for, e.g. Anna" maxlength="80" style="width:240px" autocomplete="off">
+      <select id="key-months" aria-label="Validity"><option value="1" selected>1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">1 year</option></select>
+      <span class="scope" id="key-scope"></span>
+      <button class="primary">Create key</button>
+    </form>
+    <div class="msg" id="key-msg"></div>
+    <table><thead><tr><th>Key</th><th>Repositories</th><th>Valid until</th><th>Last used</th><th>Downloads</th><th></th></tr></thead><tbody id="game-keys"></tbody></table>
+  </section>
+
   <section style="margin-bottom:22px">
     <h2>Game logs</h2>
     <p class="muted">Every game's log, uploaded by its table when the game ends (also simulations, and games a table stopped in the middle of). Each zip has a README describing its format, for reading it yourself or with Claude.</p>
@@ -280,9 +293,10 @@ function drawRepos(data) {
 
 async function refresh() {
   try {
-    const [m, tables, logs, repoData, codeList, tokenList] = await Promise.all([api("GET", "/admin/api/metrics"), api("GET", "/admin/api/tables"), api("GET", "/admin/api/logs"), api("GET", "/admin/api/repos"), api("GET", "/admin/api/codes"), api("GET", "/admin/api/download-tokens")]);
+    const [m, tables, logs, repoData, codeList, tokenList, keyList] = await Promise.all([api("GET", "/admin/api/metrics"), api("GET", "/admin/api/tables"), api("GET", "/admin/api/logs"), api("GET", "/admin/api/repos"), api("GET", "/admin/api/codes"), api("GET", "/admin/api/download-tokens"), api("GET", "/admin/api/game-keys")]);
     drawRepos(repoData);
     drawCodes(codeList);
+    drawKeys(keyList);
     // Remote players and watchers at an online table, from its last heartbeat (D-214); a dropped player is "away".
     const presenceLine = (p) => {
       if (!p || !(p.remote || p.watchers)) return "";
@@ -440,6 +454,107 @@ document.addEventListener("click", async (e) => {
       await api("DELETE", `/admin/api/codes/${encodeURIComponent(c.id)}`); msg("#code-msg", `Deleted ${what}.`, true); refresh();
     }
   } catch (err) { msg("#code-msg", err.message); }
+});
+
+// ----- game keys (D-362) -----
+// Like access codes: shown once with a copy button, then only its first characters; name and repositories can be
+// edited, the validity can't (a new key for longer). Only private repositories can be chosen: public ones need no key.
+const MONTHS = { 1: "1 month", 3: "3 months", 6: "6 months", 12: "1 year" };
+const privateRepos = () => repos.filter((r) => r.bundle?.private === true);
+function keyScopeControls(name, scope) {
+  const kind = scope?.kind ?? "all";
+  const picked = scope?.repos ?? [];
+  const priv = privateRepos();
+  return `<span class="faint">covers:</span>
+    <label title="Every private repository on the list, also ones added later"><input type="radio" name="${name}" value="all" ${kind === "all" ? "checked" : ""}>all private repositories</label>
+    ${priv.length ? `<label><input type="radio" name="${name}" value="repos" ${kind === "repos" ? "checked" : ""}>chosen:</label>
+    <span class="checks repos" data-scope-repos="${name}" ${kind === "repos" ? "" : "hidden"}>${priv.map((r) => `<label title="${esc(r.repo)}@${esc(r.ref)}"><input type="checkbox" value="${esc(r.id)}" ${picked.includes(r.id) ? "checked" : ""}>${esc(r.id)}</label>`).join("")}</span>` : `<span class="faint">(no private repository on the list yet)</span>`}`;
+}
+const keyScopeText = (k) => (k.scope.kind === "all" ? "all private repositories" : k.scope.repos.map(esc).join(", "))
+  + `<div class="faint" style="font-size:12px">${k.reaches.length ? `now: ${k.reaches.map(esc).join(", ")}` : "reaches no package now"}</div>`;
+let gameKeys = [];
+let keyEditing = null; // the key being edited: the 10-second refresh leaves its row alone
+let keyScopeKey = null;
+function drawKeys(list) {
+  gameKeys = list;
+  // The create form's choices follow the private repositories on the list, keeping what is chosen.
+  const key = privateRepos().map((r) => r.id).join(",");
+  if (key !== keyScopeKey) { const cur = readScope($("#key-form"), "key-scope"); $("#key-scope").innerHTML = keyScopeControls("key-scope", cur.kind === "none" ? { kind: "all" } : cur); keyScopeKey = key; }
+  if (keyEditing && gameKeys.some((k) => k.id === keyEditing)) return;
+  keyEditing = null;
+  $("#game-keys").innerHTML = gameKeys.map(keyRow).join("") || `<tr><td colspan="6" class="faint">No game keys yet.</td></tr>`;
+}
+const keyTips = { active: "Can download", expired: "Past its validity: downloads nothing; games already downloaded keep working", revoked: "Revoked: downloads nothing; games already downloaded keep working" };
+function keyRow(k) {
+  const recent = k.recent?.length ? k.recent.slice(0, 10).map((d) => `${new Date(d.at).toLocaleString()}: ${d.repo} ${d.commit}`).join("\n") : "";
+  return `<tr class="${k.state === "expired" ? "flag" : ""}" data-key-row="${esc(k.id)}">
+    <td><div><span class="codehint">${esc(k.prefix)}…</span> <span class="pill ${k.state}" title="${esc(keyTips[k.state] ?? "")}">${k.state}</span></div><div>${esc(k.name) || `<span class="faint">no name</span>`}</div><div class="faint" style="font-size:12px">by ${esc(k.createdBy)}, ${day(k.createdAt)}</div></td>
+    <td class="games">${keyScopeText(k)}</td>
+    <td>${day(k.expiresAt)}<div class="faint" style="font-size:12px">${esc(MONTHS[k.months] ?? `${k.months} months`)}${k.revokedAt ? `, revoked ${day(k.revokedAt)}` : ""}</div></td>
+    <td>${ago(k.lastUsedAt)}</td>
+    <td${recent ? ` title="${esc(recent)}"` : ""}>${k.downloads}</td>
+    <td style="text-align:right;white-space:nowrap"><button data-key-edit="${esc(k.id)}">Edit</button>
+      ${k.state !== "revoked" ? `<button class="danger" data-key-revoke="${esc(k.id)}">Revoke</button>` : ""}
+      <button class="danger" data-key-delete="${esc(k.id)}">Delete</button></td></tr>`;
+}
+function keyEditRow(k) {
+  const name = `key-edit-${k.id}`;
+  return `<tr class="editing" data-key-row="${esc(k.id)}"><td colspan="6"><div class="row" style="align-items:flex-start">
+    <span class="codehint">${esc(k.prefix)}…</span>
+    <input data-key-edit-name value="${esc(k.name)}" maxlength="80" placeholder="Who it's for" style="width:220px">
+    <span class="scope">${keyScopeControls(name, k.scope)}</span>
+    <span style="margin-left:auto"><button data-key-cancel>Cancel</button> <button class="primary" data-key-save="${esc(k.id)}">Save</button></span></div>
+    <div class="faint" style="font-size:13px;margin-top:6px">Valid until ${day(k.expiresAt)}; the validity can't be changed (make a new key for longer).</div></td></tr>`;
+}
+/** The command lines the console offers with a new key: a start that keeps the key, and the download alone. */
+const keyCommands = (key) => ({ start: `game-table --game-key ${key} --save-game-key`, download: `game-table download-games --game-key ${key} --save-game-key` });
+$("#key-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const scope = readScope($("#key-form"), "key-scope");
+  if (scope.kind === "repos" && !scope.repos.length) return msg("#key-msg", "Tick at least one repository, or choose all private repositories.");
+  try {
+    const r = await api("POST", "/admin/api/game-keys", { name: $("#key-name").value.trim(), months: Number($("#key-months").value), scope });
+    const c = keyCommands(r.key);
+    const line = (id, label, text) => `<div class="faint" style="font-size:13px;margin-top:8px">${label}</div>
+      <div class="copyline"><span class="mono" id="${id}">${esc(text)}</span><button type="button" class="copy" data-key-copy="${id}" title="Copy" aria-label="Copy">${COPY_ICON}</button></div>`;
+    $("#key-msg").className = "msg";
+    $("#key-msg").innerHTML = `<div class="newcode"><div class="eyebrow">New game key${r.name ? ` · ${esc(r.name)}` : ""}</div>
+      <div class="copyline"><span class="mono" id="key-new" style="font-size:17px;color:var(--brass)">${esc(r.key)}</span><button type="button" class="copy" data-key-copy="key-new" id="key-copy" title="Copy key" aria-label="Copy key">${COPY_ICON}</button></div>
+      ${line("key-cmd-download", "Download the games (no table is started; then start Game Table as usual):", c.download)}
+      ${line("key-cmd-start", "Or start the table, downloading first:", c.start)}
+      <div class="muted" style="margin-top:8px">Downloads until ${day(r.expiresAt)} · ${r.scope.kind === "all" ? "all private repositories, also ones added later" : esc(r.scope.repos.join(", "))}. On Windows the command is <span class="mono">game-table.cmd</span> in Game Table's folder; on a Mac, <span class="mono">game-table.command</span> in the app (the install guide, <em>Private games with a game key</em>).
+      Copy it now: the service keeps only a fingerprint, so it is not shown again.</div></div>`;
+    $("#key-name").value = "";
+    refresh();
+  } catch (err) { msg("#key-msg", err.message); }
+});
+$("#key-msg").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-key-copy]"); if (!b) return;
+  const shown = document.getElementById(b.dataset.keyCopy);
+  copyWith(b, shown.textContent, shown);
+});
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const k = gameKeys.find((x) => x.id === (b.dataset.keyEdit || b.dataset.keyRevoke || b.dataset.keyDelete || b.dataset.keySave));
+  const what = k ? `${k.prefix}…${k.name ? ` (${k.name})` : ""}` : "";
+  try {
+    if (b.dataset.keyEdit && k) {
+      keyEditing = k.id;
+      document.querySelector(`[data-key-row="${CSS.escape(k.id)}"]`).outerHTML = keyEditRow(k);
+    } else if (b.dataset.keyCancel !== undefined) {
+      keyEditing = null; refresh();
+    } else if (b.dataset.keySave && k) {
+      const row = b.closest("tr");
+      const scope = readScope(row, `key-edit-${k.id}`);
+      if (scope.kind === "repos" && !scope.repos.length) return msg("#key-msg", "Tick at least one repository, or choose all private repositories.");
+      await api("PATCH", `/admin/api/game-keys/${encodeURIComponent(k.id)}`, { name: row.querySelector("[data-key-edit-name]").value.trim(), scope });
+      keyEditing = null; msg("#key-msg", `Saved ${what}.`, true); refresh();
+    } else if (b.dataset.keyRevoke && k && confirm(`Revoke ${what}? It downloads nothing from now on; games already downloaded with it keep working.`)) {
+      await api("POST", `/admin/api/game-keys/${encodeURIComponent(k.id)}/revoke`); msg("#key-msg", `Revoked ${what}.`, true); refresh();
+    } else if (b.dataset.keyDelete && k && confirm(`Delete ${what}? It downloads nothing from now on, and leaves this list.`)) {
+      await api("DELETE", `/admin/api/game-keys/${encodeURIComponent(k.id)}`); msg("#key-msg", `Deleted ${what}.`, true); refresh();
+    }
+  } catch (err) { msg("#key-msg", err.message); }
 });
 
 /** The service's volume (D-114): how full it is, and what of it is logs. Red when free space nears the reserve. */

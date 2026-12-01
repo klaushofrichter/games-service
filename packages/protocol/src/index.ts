@@ -484,8 +484,9 @@ export interface GameAvailability {
   /**
    * How the game reached the table (D-289): "service" for a bundle from the Game Table service, "download" for the
    * packages' starter; with the repository's branch and short commit when known. Absent for built-in games and clones.
+   * "package": a package the starter installed with a game key (D-362), as released then, not GitHub as it is now.
    */
-  via?: "service" | "download";
+  via?: "service" | "download" | "package";
   branch?: string;
   commit?: string;
   /** Where the game's rules for players are, or null (D-099). */
