@@ -8,6 +8,24 @@ on:
 
 permissions:
   contents: read
+  checks: read # already-tested.sh: earlier check runs and what they recorded
+  pull-requests: read # already-tested.sh: the PRs that produced main's commits
+
+# Don't test the same code twice (D-376): on a release PR (main into production), `test`, the e2e shards and `windows`
+# report "already tested" and skip their steps when the same Git tree with the same setup already passed all of them;
+# anything else runs the full suite. Every run records its tree and setup: the base image's digest (both images and
+# the Docker runbook build from it) and the extra-games commit the runbook adds, resolved at the start of each job
+# and used by its steps. See .github/scripts/already-tested.sh. `e2e` collects the shards; `codeql` always runs.
+env:
+  GATE_RELEASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'production' }}
+  GATE_CHECKS: test, e2e (1/4), e2e (2/4), e2e (3/4), e2e (4/4), windows
+  GATE_RUNS_ANYWAY: codeql, e2e
+  GATE_INPUTS: |
+    node-image docker node:26-bookworm-slim
+    extra-games git https://github.com/klaushofrichter/extra-games production
+  GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  GATE_MAIN: main
+  GATE_BASE: production
 
 jobs:
   test:
@@ -17,30 +35,55 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the game-version check compares with the branch the PR goes into
+      # Records the tree and setup this run tests; on a release PR, says whether they already passed (D-376).
+      - id: gate
+        run: .github/scripts/already-tested.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GATE_CHECK: test
       - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
       - run: npm ci
-      # A game's version changes exactly when its folder does (D-127).
+        if: steps.gate.outputs.tested != 'true'
+      # A game's version changes exactly when its folder does (D-127). It also runs when already tested: it compares
+      # with production, not main, and needs only Node.
       - name: Game versions
         if: github.event_name == 'pull_request'
         run: node scripts/check-game-versions.ts --base "origin/${{ github.base_ref }}"
+      # The gate's own tests (stub API, local repositories).
+      - run: .github/scripts/already-tested.test.sh
+        if: steps.gate.outputs.tested != 'true'
       - run: npm test
+        if: steps.gate.outputs.tested != 'true'
         timeout-minutes: 5
       # noEmit over apps, packages, games, tests and scripts: vitest strips types, so nothing else checks them.
       - run: npm run typecheck
+        if: steps.gate.outputs.tested != 'true'
       # Dependabot notices a vulnerable dependency; noticing is not blocking. `high`, so a moderate advisory whose
       # only fix is a major upgrade cannot wedge unrelated merges.
       # High-severity advisories stop the job, except the few let through for a while (scripts/npm-audit-allow.json, D-305).
       - run: node scripts/npm-audit.mjs
+        if: steps.gate.outputs.tested != 'true'
+      # The base image the run records (D-376); the builds take it from the local store. Unresolved: from the tag.
+      - name: Base image
+        if: steps.gate.outputs.tested != 'true'
+        env:
+          DIGEST: ${{ steps.gate.outputs.node_image }}
+        run: |
+          if [ -z "$DIGEST" ]; then exit 0; fi
+          docker pull -q "node:26-bookworm-slim@$DIGEST"
+          docker tag "node:26-bookworm-slim@$DIGEST" node:26-bookworm-slim
       # Every artifact is built by the PR checks, not only by the deploy: both images, run the way the cluster runs them.
       - name: Build both images
+        if: steps.gate.outputs.tested != 'true'
         timeout-minutes: 5
         run: |
           docker build -f deploy/cloud.Dockerfile --build-arg APP_VERSION=ci -t games-cloud:ci .
           docker build -f deploy/table-host.Dockerfile --build-arg APP_VERSION=ci -t games-table-host:ci .
       - name: Run them non-root with every capability dropped
+        if: steps.gate.outputs.tested != 'true'
         run: |
           set -euo pipefail
           for img in games-cloud games-table-host; do
@@ -65,61 +108,107 @@ jobs:
             curl -fs "http://127.0.0.1:8081/$doc" > /dev/null || { echo "::error::the cloud image does not serve /$doc"; exit 1; }
           done
 
-  e2e:
+  # The browser checks in 4 shards side by side (D-375): run-all.sh's table puts each check in one shard, balanced by
+  # the seconds each took; every shard repeats the setup (about a minute) and starts its own dev Table Host.
+  e2e-shard:
+    name: e2e (${{ matrix.shard }}/4)
     # On GitHub's runners, never the self-hosted one (Playwright OOM-kills at its 512Mi).
-    timeout-minutes: 45
+    timeout-minutes: 30
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
+      # Records the tree and setup this run tests; on a release PR, says whether they already passed (D-376).
+      - id: gate
+        run: .github/scripts/already-tested.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GATE_CHECK: e2e (${{ matrix.shard }}/4)
       - uses: actions/setup-node@v7
+        if: steps.gate.outputs.tested != 'true'
         with:
           node-version: 26
           cache: npm
       - uses: actions/setup-python@v7
+        if: steps.gate.outputs.tested != 'true'
         with:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: scripts/e2e/requirements.txt
       - run: npm ci
+        if: steps.gate.outputs.tested != 'true'
       - run: pip install -r scripts/e2e/requirements.txt
+        if: steps.gate.outputs.tested != 'true'
       # Chromium as Playwright downloads it, kept per Playwright version (requirements.txt pins it); the system
       # libraries it needs come from apt either way.
       - uses: actions/cache@v4
         id: browsers
+        if: steps.gate.outputs.tested != 'true'
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('scripts/e2e/requirements.txt') }}
       - run: python -m playwright install chromium
-        if: steps.browsers.outputs.cache-hit != 'true'
+        if: steps.browsers.outputs.cache-hit != 'true' && steps.gate.outputs.tested != 'true'
         timeout-minutes: 5
       # The system libraries and fonts Chromium needs, from apt (D-363): Ubuntu's mirrors stalled this step twice on
       # 2026-12-01 (security.ubuntu.com fonts, 5-minute timeout). apt retries each file and gives up on a stalled
       # connection after 30 s, and the whole install is tried up to three times; only this setup is retried, never
-      # the tests.
+      # the tests. `timeout` ends Playwright's installer but not the apt-get it started as root, which goes on holding
+      # dpkg's lock, so a retry waits up to 5 minutes for that lock instead of failing at once (D-375).
       - name: Chromium's system dependencies
+        if: steps.gate.outputs.tested != 'true'
         timeout-minutes: 15
         run: |
-          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nDPkg::Lock::Timeout "300";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
           for i in 1 2 3; do
             timeout 270 python -m playwright install-deps chromium && exit 0
             echo "::warning::installing Chromium's system dependencies failed (attempt $i of 3)"
             sleep $((i * 15))
           done
           exit 1
-      - run: scripts/e2e/run-all.sh e2e-out
-        timeout-minutes: 40
+      # Each check's seconds go into the job's summary.
+      - run: scripts/e2e/run-all.sh --shard ${{ matrix.shard }}/4 e2e-out
+        if: steps.gate.outputs.tested != 'true'
+        timeout-minutes: 20
       # The local Docker runbook (docs/runbooks/local-docker.md, D-165), as written: its setup script and compose file,
       # the image built from this checkout, the board and a phone over plain http on the runner's LAN address, more
-      # games from a folder (Part B), and the cloud profile (Part C).
+      # games from a folder (Part B), and the cloud profile (Part C). In one shard only, one whose checks are shorter
+      # than the longest shard's.
+      # Shard 4: the base image the run records (D-376); the builds take it from the local store. Unresolved: from the tag.
+      - name: Base image
+        if: steps.gate.outputs.tested != 'true' && matrix.shard == 4
+        env:
+          DIGEST: ${{ steps.gate.outputs.node_image }}
+        run: |
+          if [ -z "$DIGEST" ]; then exit 0; fi
+          docker pull -q "node:26-bookworm-slim@$DIGEST"
+          docker tag "node:26-bookworm-slim@$DIGEST" node:26-bookworm-slim
       - name: Local Docker runbook
+        if: matrix.shard == 4 && steps.gate.outputs.tested != 'true'
         timeout-minutes: 10
+        env:
+          EXTRA_GAMES_SHA: ${{ steps.gate.outputs.extra_games }} # the commit the run records (D-376)
         run: scripts/ci/local-docker-runbook.sh
-      - if: always()
+      - if: always() && steps.gate.outputs.tested != 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-${{ matrix.shard }}
           path: e2e-out
           retention-days: 14
+
+  # One context named `e2e` for all the shards, which is what branch protection requires (as `codeql` below).
+  e2e:
+    if: always()
+    needs: e2e-shard
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: '[ "$RESULT" = "success" ] || { echo "::error::e2e shards: $RESULT"; exit 1; }'
 
   windows:
     # A Windows PC with Docker Desktop (D-208): deploy/local/setup.ps1 in Windows PowerShell 5.1 and PowerShell 7, its
@@ -129,12 +218,22 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      # Records the tree and setup this run tests; on a release PR, says whether they already passed (D-376).
+      - id: gate
+        run: .github/scripts/already-tested.sh
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GATE_CHECK: windows
       - uses: actions/setup-node@v7
+        if: steps.gate.outputs.tested != 'true'
         with:
           node-version: 26
           cache: npm
       - run: npm ci
+        if: steps.gate.outputs.tested != 'true'
       - run: pwsh -NoProfile -File scripts/windows-check.ps1
+        if: steps.gate.outputs.tested != 'true'
         timeout-minutes: 5
 
   codeql-scan:

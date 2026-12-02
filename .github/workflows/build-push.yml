@@ -41,11 +41,13 @@ jobs:
         image: [cloud, table-host]
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      # (a sign-in that fails, as ghcr.io's 503 once did, is tried again, up to 3 times; D-377)
+      - name: Sign in to ghcr.io
+        timeout-minutes: 3
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/ci/registry-login.sh ghcr.io
       - uses: docker/build-push-action@v7
         timeout-minutes: 5
         with:

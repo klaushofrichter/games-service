@@ -95,7 +95,8 @@ What it can't do: change the cluster, its runners or its secrets. Those belong t
 
 - **`gh pr view` fails with a GraphQL 403** in cloud sessions. Use the REST API instead, for example
   `gh api repos/klaushofrichter/games-service/pulls/N`.
-- **e2e failures:** the e2e job sometimes fails once on timing. Re-run the failed jobs once before you investigate.
+- **e2e failures:** the e2e job sometimes fails once on timing. Re-run the failed jobs once before you investigate;
+  the suite runs in 4 shard jobs (D-375), so re-running the failed ones repeats only their shard, then `e2e`.
   Recent real races were fixed by waiting for the state, not by sleeping (a tile being present; Last Card's armed
   state).
 - **Local e2e in a cloud container:** Playwright's own Chromium download isn't there. Point it at the pre-installed

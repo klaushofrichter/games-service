@@ -32,6 +32,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-032, D-090, D-116, D-126, D-159 | D-355 | Logs from before 30 November 2026 are kept but no longer replayed; saves from before can't be resumed; `onSeatLeft` is never called |
 | D-352, D-346 | D-357 | The table's board names its connection in `POST /exchange/hold`; a remote board lets go of its hold without board control; the remote service worker leaves only the website's pages alone |
 | D-356 | D-368 | The side column of a game's page stays in view only where it fits the window |
+| D-374, D-375 | D-377 | The wide bar hides only when there is still less to scroll a frame later; `touch_scroll.py` takes the bar's box at once, without D-375's 2 s wait |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4211,3 +4212,102 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the thumb gone right after the bar was measured). The check waits up to a second
   for the bar instead of looking at the instant of the click. `picture_choice.py` passed five times in a row with this,
   `touch_scroll.py` and the unit tests too.
+- **D-375 · 2026-12-02 · Klaus** — **The e2e suite runs in 4 shards side by side.** Klaus: "It is suggested that you
+  would split and parallelize some workflow. Go ahead with that." The review he forwarded: releases take about 18
+  minutes of checks (41 at the slowest) with no wait for a runner; almost all of it is the e2e suite, about 37 browser
+  scripts one after another, with setup under a minute; 11 release check runs failed that week, each costing a full
+  re-run. Its advice: log how long each script takes, then run the suite as 3–4 parallel jobs on GitHub's machines
+  (free for public repositories), from about 18 minutes to roughly 7, keeping the required check's name `e2e`.
+  Measured from the logs of two green runs on `main` (jobs 143769375417 and 143679784092): the e2e job took 21.6 and
+  21.2 minutes, its `run-all.sh` step 20.1, setup 0.8 and the Docker runbook 0.5; the 51 checks (`play.py` once per
+  game) 1195 s in all. The `test` job takes about a minute and stays one job.
+
+  | Seconds | Checks |
+  | ---: | --- |
+  | 402 | `website.py` |
+  | 115, 73, 65, 59 | `codes.py`, `freecell.py`, `play.py pachisi`, `extra.py` |
+  | 36–29 | `watch_lobby.py`, `remote.py`, `retention.py`, `admin.py` |
+  | 19–10 | `layout.py`, `card_sling.py`, `away.py`, `next_hand.py`, `picture_choice.py`, `play.py roulette`, `seats_full.py`, `watch.py`, `touch_scroll.py`, `developer.py`, `one_board.py`, `exchange_ai.py`, `screensaver.py` |
+  | under 10 | the other 30 |
+
+  `scripts/e2e/run-all.sh --shard N/4` runs one shard: a table at its top lists every check with its shard and its
+  seconds, in the order they ran before. Shard 1 is `website.py` alone (402 s, the floor for any split unless that
+  script is split itself); shards 2–4 hold the rest at about 275 s each, the Docker runbook (31 s) counted in shard 4,
+  where it runs. Shard 2 keeps all `play.py` games and `layout.py`, the checks on the dev Table Host, in their old
+  order. Every shard repeats the setup and starts its own dev Table Host on 8090. Without `--shard` it runs every check
+  as before; `--list` prints a shard's checks. Each check's seconds are printed after it and, as a table, into the
+  job's summary and `times.md` in its screenshots. In `production-checks.yml` the job `e2e-shard` is a matrix named
+  `e2e (1/4)` … `e2e (4/4)` (no fail-fast, 30 minutes, the script 20; apt retry (D-363), cache and `ubuntu-latest`
+  kept), each uploading `e2e-screenshots-N`; the job `e2e` needs them, runs always and fails unless all succeeded, so
+  `production`'s required check `e2e` is unchanged (as `codeql` for its matrix). `tests/e2e-shards.test.ts` fails
+  when a script of `scripts/e2e/` is in no shard or a check in two, when the shards together differ from the whole
+  run, or when the workflow's matrix differs from the table. A new check goes into the shortest shard; the times in
+  the job summaries show when the table needs balancing again.
+
+  The first run on the pull request failed in two shards for reasons the split only made likelier, and both were
+  fixed rather than re-run: (1) in shard 1, apt's download outlasted the first 270 s attempt; `timeout` ended
+  Playwright's installer but not the apt-get it had started as root, so both retries failed at once on dpkg's lock.
+  apt now waits up to 5 minutes for that lock (`DPkg::Lock::Timeout`), so a retry takes over when the stalled one
+  ends; four shards run this step four times as often. (2) In shard 3, `touch_scroll.py` found no box for the bar's
+  thumb right after measuring the bar (the flicker D-374 describes: a window drawn anew takes the bar out until the
+  next frame puts it back, D-327); it now waits up to 2 s for the thumb and the bar to show before taking their box.
+- **D-376 · 2026-12-02 · Klaus** — **Release PRs don't test the same code twice.** Klaus approved the proposal ("Do
+  all except 4"): "the release PR's checks confirm that the exact same code (compared by Git tree, so squash merges
+  count) already passed on main, and report green within a minute. They run the full suite only when the code
+  differs", with the required check names unchanged and a summary saying "already tested on <sha> (run <link>)" so
+  Cluster, who merges releases, can verify it. Cluster's condition: "'Already tested' only when all required checks
+  passed on exactly the same code and test setup, otherwise the full suite runs." *Why:* each change ran the full
+  checks twice, on its PR into `main` and again on the release PR, usually on code that had just been tested.
+  *Implementation (Claude):* `.github/scripts/already-tested.sh` (the same script as in the game repositories) is the
+  step after checkout in `test`, each `e2e (n/4)` and `windows`. Every run records, as a notice annotation on its
+  check run, the Git tree it tests and its setup: the digest of `node:26-bookworm-slim`, which both Dockerfiles and the
+  Docker runbook build from, and the `production` commit of extra-games that the runbook adds (Part B). Both are
+  resolved at the start of each job and used by its steps (the image is pulled by digest and tagged before the
+  builds; `scripts/ci/local-docker-runbook.sh` checks out `EXTRA_GAMES_SHA`), so a run uses exactly what it records.
+  On a release PR (a PR into `production`) the step looks at the PR head, main's commits with the release's tree and
+  the heads of the PRs that produced them. When every gated check last passed there with the same tree and setup,
+  each job writes "already tested on <sha> with node-image <digest>, extra-games <sha> (run <link>)" to its summary
+  and skips its remaining steps; it still reports under its own name, and `e2e` still collects the shards. Anything
+  else runs the full suite: another tree; a new base image or extra-games commit; a run that recorded no setup; a
+  check that failed or was cancelled last on that code; a check that branch protection requires on `production` and
+  that the gate neither covers nor always runs; any API error. The game-version check still runs on an
+  already-tested release (it compares with `production`). `codeql` always runs. The same setup means the same tree
+  (code, workflows, lockfiles, the pinned Playwright and Node) and the same recorded inputs; the runner images, the
+  browser's system packages from apt and Playwright's own Python dependencies count as the runner's. PRs into `main`
+  and pushes only record. Tests: `.github/scripts/already-tested.test.sh` (run by `test`), `tests/ci-scripts.test.ts`
+  (the runbook's pinned commit), `tests/e2e-shards.test.ts` (every shard gated; the recorded image is the
+  Dockerfiles').
+- **D-377 · 2026-12-02 · Klaus** — **Failed checks of two weeks listed; the bar's flicker, the registry sign-in and the
+  deploy's push fixed at their cause.** Klaus: "fewer failed runs: list every failed check of the last two weeks, sorted into real bugs and
+  flaky tests, and fix the flaky ones the way we did today, with a root cause and a test, not more retries." The list,
+  with every failed run of the Game Table repositories from 18 November to 2 December and what fixed it, is
+  `docs/runbooks/ci-failures-2026-12.md` (private repositories named only as such). Here:
+  1. **The wide bar hides only when there is still less to scroll a frame later.** After D-374, #538's CI still found
+     the thumb with no box right after the bar was measured, and masked it with a 2 s wait (D-375). The cause is
+     `touchScroll()`'s `update()`: it hid the bar the moment there was less to scroll, and a window drawn anew in two
+     steps, or measured by its caller between them (`setPanel` calls `touchScroll(panel)` right after a redraw), has
+     less content for a moment, so the bar went and came back. Now less to scroll hides the bar (and the `scrolls`
+     class) only when that still holds one animation frame later; more shows it at once, as before. Opening and
+     redrawing the settings window did not show it here even at 6× CPU throttling, so `touch_scroll.py` now checks it
+     deterministically on a scroller of its own: every `hidden` set on the bar is recorded as it happens (a
+     MutationObserver with old values) while the content is drawn anew at once, in two steps with the caller's
+     `touchScroll` between them, and resized; and really less to scroll must still hide the bar within two frames.
+     Before the change it failed 10 times out of 10 redraws; after it, the check passed six runs in a row, as did
+     `picture_choice.py` and the unit tests. #538's wait is gone: the check takes the thumb's box at once and fails if
+     there is none.
+  2. **The main build signs in to ghcr.io up to three times.** `Build main` failed on 2 Dec at `docker/login-action`:
+     ghcr.io answered "503 Service Unavailable" (the table host's image job was cancelled with it). The sign-in is now
+     `scripts/ci/registry-login.sh`: three attempts, 15 and 30 s apart, then it fails. Only the sign-in is retried, not
+     the build or the push. `tests/ci-scripts.test.ts` runs it with a stand-in `docker` that fails twice (signed in on
+     the third), always (fails after three), and checks that `build-push.yml` uses it.
+  3. **The production deploy pushes each image tag up to three times.** The deploy of 1 Dec failed at `docker push`:
+     ghcr.io answered a layer upload with "unknown blob", and the run passed when re-run. Each `docker push` of
+     `deploy-production.yml` (the SHA tags before the deploy, `v<version>` and `latest` after the smoke test) is now
+     `scripts/ci/registry-push.sh`: three attempts, 15 and 30 s apart, then the step fails. Only the push is retried;
+     pushing a tag again is safe, as the registry keeps the layers it has. `tests/ci-scripts.test.ts` runs it with a
+     stand-in `docker` that answers "unknown blob" twice (pushed on the third) and always (fails after three), and
+     checks that the workflow pushes only through it.
+  *Implementation (Claude):* `apps/table-host/public/shared/board-kit.js` (`touchScroll`), `scripts/e2e/touch_scroll.py`,
+  `scripts/ci/registry-login.sh`, `scripts/ci/registry-push.sh`, `.github/workflows/build-push.yml`,
+  `.github/workflows/deploy-production.yml`, `tests/ci-scripts.test.ts`,
+  `docs/runbooks/ci-failures-2026-12.md`.

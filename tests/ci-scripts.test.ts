@@ -19,7 +19,7 @@ const exe = (file: string, text: string) => {
 };
 
 /** A checkout with a stand-in setup.sh, and stand-ins for docker, curl, git, python3 and sleep; FAIL_URL fails curl there. */
-function runbook(failUrl = "") {
+function runbook(failUrl = "", extra: Record<string, string> = {}) {
   const root = mkdtempSync(join(tmpdir(), "runbook-"));
   dirs.push(root);
   const work = join(root, "work");
@@ -29,7 +29,7 @@ function runbook(failUrl = "") {
   exe(join(bin, "docker"), `echo "docker $*" >> "${root}/calls"`);
   exe(join(bin, "sleep"), "true");
   exe(join(bin, "python3"), "true");
-  exe(join(bin, "git"), `mkdir -p ../extra-games/games/chess`);
+  exe(join(bin, "git"), `echo "git $*" >> "${root}/calls"\nmkdir -p ../extra-games/games/chess`);
   exe(
     join(bin, "curl"),
     `url="\${@: -1}"
@@ -42,8 +42,9 @@ case "$url" in
   *) echo ok;;
 esac`,
   );
-  const r = spawnSync("bash", [SCRIPT], { cwd: work, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAIL_URL: failUrl }, encoding: "utf8" });
-  return { status: r.status, out: r.stdout + r.stderr };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAIL_URL: failUrl, EXTRA_GAMES_SHA: "", ...extra };
+  const r = spawnSync("bash", [SCRIPT], { cwd: work, env, encoding: "utf8" });
+  return { status: r.status, out: r.stdout + r.stderr, calls: readFileSync(join(root, "calls"), "utf8") };
 }
 
 describe("the local Docker runbook's CI script (D-357)", () => {
@@ -51,6 +52,14 @@ describe("the local Docker runbook's CI script (D-357)", () => {
     const r = runbook();
     expect(r.out).not.toContain("::error::");
     expect(r.status).toBe(0);
+  });
+
+  it("checks out the extra-games commit the run recorded, or production's tip without one (D-376)", () => {
+    expect(runbook().calls).not.toContain("git -C ../extra-games fetch");
+    const r = runbook("", { EXTRA_GAMES_SHA: "0123456789abcdef0123456789abcdef01234567" });
+    expect(r.status).toBe(0);
+    expect(r.calls).toContain("git -C ../extra-games fetch -q --depth 1 origin 0123456789abcdef0123456789abcdef01234567");
+    expect(r.calls).toContain("git -C ../extra-games checkout -q FETCH_HEAD");
   });
 
   for (const url of ["http://localhost:8081/health", "http://localhost:8080/health", "http://192.168.1.5:8080/health"]) {
@@ -109,5 +118,79 @@ describe("the Windows package's game-key step (D-364)", () => {
     expect(problems(noCheck)).toEqual([expect.stringContaining("no exit-code check after")]);
     const early = step.replace(/\n\s*\$global:LASTEXITCODE = 0/, "").replace("Remove-Item Env:CI", "$global:LASTEXITCODE = 0\n          Remove-Item Env:CI");
     expect(problems(early)).toContain("the reset is not the step's last line");
+  });
+});
+
+describe("the registry sign-in for the main build (D-377)", () => {
+  const LOGIN = join(import.meta.dirname, "..", "scripts", "ci", "registry-login.sh");
+  /** Runs the sign-in with a stand-in docker that fails its first `failures` calls; returns its exit code and the calls. */
+  function signIn(failures: number) {
+    const root = mkdtempSync(join(tmpdir(), "login-"));
+    dirs.push(root);
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    exe(join(bin, "docker"), `n=$(cat "${root}/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "${root}/n"
+echo "docker $* token=$(cat)" >> "${root}/calls"; [ $n -gt ${failures} ]`);
+    exe(join(bin, "sleep"), `echo "sleep $*" >> "${root}/calls"`);
+    const r = spawnSync("bash", [LOGIN, "ghcr.io"], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, REGISTRY_USER: "bot", REGISTRY_TOKEN: "t0ken" }, encoding: "utf8" });
+    return { status: r.status, calls: readFileSync(join(root, "calls"), "utf8").trim().split("\n"), out: r.stdout };
+  }
+
+  it("signs in once when the registry answers", () => {
+    expect(signIn(0)).toMatchObject({ status: 0, calls: ["docker login ghcr.io -u bot --password-stdin token=t0ken"] });
+  });
+
+  it("tries again after a failed sign-in (ghcr.io's 503), and gives up after three", () => {
+    const twice = signIn(2);
+    expect(twice.status).toBe(0);
+    expect(twice.calls.filter((c) => c.startsWith("docker login"))).toHaveLength(3);
+    expect(twice.calls.filter((c) => c.startsWith("sleep"))).toEqual(["sleep 15", "sleep 30"]);
+    const down = signIn(99);
+    expect(down.status).toBe(1);
+    expect(down.calls.filter((c) => c.startsWith("docker login"))).toHaveLength(3);
+    expect(down.out).toContain("could not sign in to ghcr.io after 3 attempts");
+  });
+
+  it("is how the main build signs in, retrying the sign-in only", () => {
+    const wf = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "build-push.yml"), "utf8");
+    expect(wf).toContain("run: scripts/ci/registry-login.sh ghcr.io");
+    expect(wf).not.toContain("docker/login-action");
+  });
+});
+
+describe("the registry push of the production deploy (D-377)", () => {
+  const PUSH = join(import.meta.dirname, "..", "scripts", "ci", "registry-push.sh");
+  /** Runs the push with a stand-in docker that fails its first `failures` calls ("unknown blob"); returns its exit code and the calls. */
+  function push(failures: number) {
+    const root = mkdtempSync(join(tmpdir(), "push-"));
+    dirs.push(root);
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    exe(join(bin, "docker"), `n=$(cat "${root}/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "${root}/n"
+echo "docker $*" >> "${root}/calls"; [ $n -gt ${failures} ] || { echo "unknown blob" >&2; exit 1; }`);
+    exe(join(bin, "sleep"), `echo "sleep $*" >> "${root}/calls"`);
+    const r = spawnSync("bash", [PUSH, "ghcr.io/o/games-cloud:abc"], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8" });
+    return { status: r.status, calls: readFileSync(join(root, "calls"), "utf8").trim().split("\n"), out: r.stdout };
+  }
+
+  it("pushes once when the registry takes it", () => {
+    expect(push(0)).toMatchObject({ status: 0, calls: ["docker push ghcr.io/o/games-cloud:abc"] });
+  });
+
+  it("pushes again after a failed push (\"unknown blob\"), with a pause that grows, and gives up after three", () => {
+    const twice = push(2);
+    expect(twice.status).toBe(0);
+    expect(twice.calls).toEqual(["docker push ghcr.io/o/games-cloud:abc", "sleep 15", "docker push ghcr.io/o/games-cloud:abc", "sleep 30", "docker push ghcr.io/o/games-cloud:abc"]);
+    const down = push(99);
+    expect(down.status).toBe(1);
+    expect(down.calls.filter((c) => c.startsWith("docker push"))).toHaveLength(3);
+    expect(down.out).toContain("could not push ghcr.io/o/games-cloud:abc after 3 attempts");
+  });
+
+  it("is how the deploy pushes every tag, and only the push is retried", () => {
+    const wf = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "deploy-production.yml"), "utf8");
+    expect(wf).not.toMatch(/^\s*docker push /m);
+    expect(wf.match(/scripts\/ci\/registry-push\.sh /g)).toHaveLength(2);
+    expect(wf).not.toMatch(/for i in [^\n]*\n[^\n]*docker (build|tag)/); // (no retry loop around anything else)
   });
 });

@@ -17,7 +17,7 @@ from common import api, errors, open_board, start_table, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-PORT = 8153
+PORT = int(os.environ.get("PORT", "8153"))
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "touch-scroll-e2e"
 
@@ -25,6 +25,60 @@ KEY = "touch-scroll-e2e"
 def a(method, path, body=None):
     return api(method, path, body, base=BASE, key=KEY)
 
+
+# Scenarios of a scroller drawn anew (D-377), run in the board's page with the board kit's touchScroll; returns what went
+# wrong. The bar may hide only when there is really less to scroll, and then within two frames.
+FLICKER = """async () => {
+  const { touchScroll } = await import('/shared/board-kit.js');
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const rows = (n) => Array.from({ length: n }, (_, i) => `<p style="margin:0;height:40px">row ${i}</p>`).join('');
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:20px;top:20px;width:320px;height:200px;overflow:auto;z-index:99999;background:#222';
+  el.innerHTML = rows(20);
+  document.body.append(el);
+  touchScroll(el);
+  const problems = [];
+  let hides = 0;
+  // (Each time `hidden` was set on the bar, as it happened: by the time this runs the bar may be out of the page again.)
+  const watchBar = new MutationObserver((ms) => { for (const m of ms) if (m.oldValue === null && m.target.classList.contains('scroll-bar')) hides++; });
+  watchBar.observe(el, { subtree: true, attributes: true, attributeFilter: ['hidden'], attributeOldValue: true });
+  const shown = () => { const b = el.querySelector(':scope > .scroll-rail > .scroll-bar'); return !!b && !b.hidden; };
+  await frame(); await frame();
+  if (!shown()) problems.push('no bar to start with');
+  // 1. Drawn anew at once: the bar is back before any other script runs (a microtask after the change).
+  for (let i = 0; i < 10; i++) {
+    el.innerHTML = rows(20);
+    await Promise.resolve();
+    if (!shown()) { problems.push('drawn anew at once: the bar was out until the next frame'); break; }
+  }
+  await frame(); await frame();
+  // 2. Drawn anew in two steps, the window's own measuring in between (as setPanel calls touchScroll after a redraw):
+  //    for a moment less to scroll, then as much as before. The bar must not hide.
+  hides = 0;
+  for (let i = 0; i < 10; i++) {
+    el.innerHTML = rows(2);
+    touchScroll(el);
+    el.innerHTML = rows(20);
+    await frame();
+  }
+  await frame(); await frame();
+  await Promise.resolve();
+  if (hides) problems.push(`drawn anew in two steps: the bar hid ${hides} times though the content ended as long`);
+  if (!shown()) problems.push('drawn anew in two steps: no bar at the end');
+  // 3. Still as long, the size checked again on the next frames (a ResizeObserver round): no hiding either.
+  hides = 0;
+  el.style.height = '199px'; await frame(); el.style.height = '200px'; await frame(); await frame();
+  if (hides) problems.push(`resized: the bar hid ${hides} times`);
+  // 4. Really less to scroll: the bar goes, within two frames, and comes back with more.
+  el.innerHTML = rows(2); touchScroll(el);
+  await frame(); await frame(); await frame();
+  if (shown() || el.classList.contains('scrolls')) problems.push('less to scroll: the bar stayed');
+  el.innerHTML = rows(20); touchScroll(el);
+  if (!shown()) problems.push('more to scroll again: no bar');
+  watchBar.disconnect();
+  el.remove();
+  return { problems };
+}"""
 
 proc = start_table(PORT, TABLE_KEY=KEY, PUBLIC_URL=BASE)
 try:
@@ -49,6 +103,19 @@ try:
 
         top = lambda sel: page.evaluate("(s) => document.querySelector(s).scrollTop", sel)
 
+        def box(sel):
+            """Where sel is on the screen, at once: the bar stays while its window is drawn anew (D-377), so no wait for
+            it (D-375 waited up to 2 s, which hid that flicker)."""
+            b = page.locator(sel).bounding_box()
+            assert b, f"{sel} is not on the screen right after the bar was measured (D-377)"
+            return b
+
+        # The bar does not flicker while its content is drawn anew (D-377). Checked on a scroller of the board kit's own,
+        # so every step is in the check's hands: each hiding of the bar is recorded the moment it happens (a
+        # MutationObserver on its `hidden`), and the bar is looked for at the first moment a script can see it.
+        flicker = page.evaluate(FLICKER)
+        assert not flicker["problems"], "the wide bar flickered while its content was drawn anew: " + "; ".join(flicker["problems"])
+
         for which, button, sel in (("settings", "#settings-button", ".overlay.settings .panel"), ("advanced", "#tools-button", ".overlay.advanced .panel")):
             page.click(button)
             page.wait_for_selector(f"{sel}.touch-scroll.scrolls")
@@ -64,7 +131,7 @@ try:
             assert m["room"] > 80, f"{which}: the window has nothing to scroll at this size: {m}"
 
             # The thumb, dragged with the mouse (a touchscreen may reach the browser as one).
-            t = page.locator(f"{sel} .scroll-thumb").bounding_box()
+            t = box(f"{sel} .scroll-thumb")
             page.mouse.move(t["x"] + t["width"] / 2, t["y"] + 20)
             page.mouse.down()
             page.mouse.move(t["x"] + t["width"] / 2, t["y"] + 20 + 60, steps=5)
@@ -72,7 +139,7 @@ try:
             assert top(sel) > 20, f"{which}: dragging the thumb did not scroll ({top(sel)})"
             page.evaluate("(s) => (document.querySelector(s).scrollTop = 0)", sel)
             # A tap on the track below the thumb: a page down.
-            bar = page.locator(f"{sel} .scroll-bar").bounding_box()
+            bar = box(f"{sel} .scroll-bar")
             page.mouse.click(bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] - 6)
             assert top(sel) > 20, f"{which}: a tap on the track did not turn the page ({top(sel)})"
             page.evaluate("(s) => (document.querySelector(s).scrollTop = 0)", sel)
