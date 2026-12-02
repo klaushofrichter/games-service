@@ -107,6 +107,9 @@ $ProgressPreference = "SilentlyContinue" # Invoke-WebRequest is many times slowe
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 # The packages' spellings (D-362), so one command line works with game-table.cmd from either install: --game-key,
 # --game-key-file, --save-game-key, --forget-game-key, --json, --no-update, --repos, --branch, --help.
+# A wrong command line: said on stderr, as the starter says it, so stdout stays empty for -Json (D-368). -Json may come
+# after the wrong option, so it is not known yet here.
+function Stop-Usage([string]$Text) { [Console]::Error.WriteLine($Text); exit 1 }
 $reposGiven = $PSBoundParameters.ContainsKey("Repos")
 for ($i = 0; $i -lt $Rest.Count; $i++) {
   $arg = $Rest[$i]
@@ -115,7 +118,7 @@ for ($i = 0; $i -lt $Rest.Count; $i++) {
   $name = ($arg -replace "^-+", "").ToLowerInvariant() -replace "-", ""
   $takeValue = {
     if ($null -ne $inline) { return $inline }
-    if ($i + 1 -ge $Rest.Count) { Write-Host "$arg needs a value" -ForegroundColor Red; exit 1 }
+    if ($i + 1 -ge $Rest.Count) { Stop-Usage "$arg needs a value" }
     $script:i++
     return $Rest[$script:i]
   }
@@ -130,12 +133,12 @@ for ($i = 0; $i -lt $Rest.Count; $i++) {
     "repos" { $Repos = @(& $takeValue); $reposGiven = $true }
     "branch" { $Branch = & $takeValue }
     { $_ -in "help", "h", "?" } { Get-Help $PSCommandPath -Full; exit 0 }
-    default { Write-Host "unknown option $($Rest[$i]) (see: Get-Help $PSCommandPath -Full)" -ForegroundColor Red; exit 1 }
+    default { Stop-Usage "unknown option $($Rest[$i]) (see: Get-Help $PSCommandPath -Full)" }
   }
 }
 $Command = $Command.ToLowerInvariant()
-if (@("", "download-games", "installed-games") -notcontains $Command) { Write-Host "unknown command $Command (download-games, installed-games, or none to start the table)" -ForegroundColor Red; exit 1 }
-if ($Json -and -not $Command) { Write-Host "-Json goes with download-games or installed-games" -ForegroundColor Red; exit 1 }
+if (@("", "download-games", "installed-games") -notcontains $Command) { Stop-Usage "unknown command $Command (download-games, installed-games, or none to start the table)" }
+if ($Json -and -not $Command) { Stop-Usage "-Json goes with download-games or installed-games" }
 
 $Owner = "klaushofrichter"
 $PublicRepos = @("$Owner/games-service", "$Owner/extra-games", "$Owner/synth-game", "$Owner/ge150pro-game")

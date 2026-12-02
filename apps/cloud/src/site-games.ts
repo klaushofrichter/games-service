@@ -25,8 +25,10 @@ export interface DevPoint { text: string; links: string[] }
 export interface GameVideo {
   /** The video's ID, as in https://youtu.be/<youtubeId>. */
   youtubeId: string;
-  /** The only text under the picture (D-361). */
+  /** The text under the picture (D-361). */
   title: string;
+  /** A few words under the title, only where the video needs them (D-370); none for the others (D-361). */
+  note?: string;
 }
 export interface GamePage {
   id: string;
@@ -219,10 +221,18 @@ export const GAME_PAGES: GamePage[] = [
   },
   {
     id: "ge150-pro", from: "ge150",
+    // Klaus's own video (D-370), with his note: it shows the pedal answering the table, not how the guitar sounds.
+    video: {
+      youtubeId: "iyQmCAJi84E",
+      title: "GE150 Pro on the Game Table",
+      note: "This video is showing that the connected GE150 PRO is responding to the input on the game table and the phone, without demonstrating how the guitar sound changes, or any other detail about the sound pipeline.",
+    },
     line: "Not a game either: remote control for a Mooer GE150 Pro guitar effects pedal.",
     lede: "Not a game either: remote control for a Mooer GE150 Pro multi-effects pedal, for electric guitar players. It needs the pedal, connected to the table's computer by USB. The board shows the signal chain, every module's settings and the presets; the phone is a second screen on the music stand that switches sounds and runs a click while you play.",
     keeps: "Saved configurations and quick slots.",
     links: [
+      // The companion web app for the pedal's presets, Klaus's own (D-370; in the game's rules since ge150pro-game E-036).
+      { href: "https://klaushofrichter.github.io/ge150pro-editor/", label: "GE150 Pro web editor", note: "Our companion web app: edit and organise the pedal's presets in the browser." },
       { href: "https://www.mooeraudio.com/products/207.html", label: "GE150 Pro at Mooer", note: "The maker's page for the GE150 Pro and the GE150 Pro Li." },
       { href: "https://www.mooeraudio.com/", label: "Mooer Audio", note: "The maker of the pedal." },
       { href: "https://www.amazon.com/dp/B0FKH1X1YP?tag=game-table-20", label: "MOOER GE150 Pro Li on Amazon (sponsored link)", note: "The battery-powered version of the pedal. This is an affiliate link: as an Amazon Associate we earn from qualifying purchases, at no extra cost to you.", sponsored: true },
@@ -386,7 +396,7 @@ function videoBox(page: GamePage): string {
   return `<a class="video-card rv" style="--d:.14s" id="video" href="${esc(youtubeUrl(v.youtubeId))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">
         <span class="vc-head">Video</span>
         <span class="vc-tile"><svg class="vc-suits" viewBox="0 0 160 90" aria-hidden="true" focusable="false">${suits}</svg><img class="vc-thumb" src="${esc(youtubeThumb(v.youtubeId))}" alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="vc-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></span>
-        <span class="vc-title">${esc(v.title)}</span>
+        <span class="vc-title">${esc(v.title)}</span>${v.note ? `\n        <span class="vc-note">${esc(v.note)}</span>` : ""}
       </a>`;
 }
 
@@ -396,7 +406,12 @@ export function pictureSize(file: Buffer, name: string): { width: number; height
     const tag = file.toString("utf8").match(/<svg\b[^>]*>/)?.[0] ?? "";
     const attr = (a: string) => Number.parseFloat(tag.match(new RegExp(`\\s${a}="([\\d.]+)(px)?"`))?.[1] ?? "");
     const box = tag.match(/\sviewBox="[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)"/);
-    const width = attr("width") || Number(box?.[1]), height = attr("height") || Number(box?.[2]);
+    // One of width and height alone: the other from the viewBox's proportions, as a browser draws it.
+    const bw = Number(box?.[1]), bh = Number(box?.[2]);
+    let width = attr("width"), height = attr("height");
+    if (!width && !height) [width, height] = [bw, bh];
+    else if (!height) height = (width * bh) / bw;
+    else if (!width) width = (height * bw) / bh;
     return width > 0 && height > 0 ? { width: Math.round(width), height: Math.round(height) } : null;
   }
   if (file.subarray(1, 4).toString("latin1") === "PNG") return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };

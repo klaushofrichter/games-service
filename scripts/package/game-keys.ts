@@ -181,6 +181,20 @@ export function pickBundles(offered: OfferedBundle[], branch: string): OfferedBu
   return [...by.values()].sort((a, b) => a.repo.localeCompare(b.repo));
 }
 
+/**
+ * Put a staged folder in place of `dir` (D-368). The old folder is moved aside in one rename and deleted afterwards,
+ * never deleted in place: a deletion that stops half way (a file another program holds open on Windows, a crash) left
+ * a half-deleted games folder that the next start took for the installed one. If moving it aside fails, nothing has
+ * changed; a crash between the two renames leaves no folder, which the next download fills.
+ */
+export async function swapIn(staging: string, dir: string) {
+  const old = `${dir}.old`;
+  await rm(old, { recursive: true, force: true });
+  if (existsSync(dir)) await rename(dir, old);
+  await rename(staging, dir);
+  await rm(old, { recursive: true, force: true }).catch(() => {}); // a held file: it goes at the next install
+}
+
 /** Unpack one bundle into <reposDir>/<owner>/<name>/games (through a staging folder) and write its <name>.json. */
 async function install(reposDir: string, b: OfferedBundle, payload: Buffer, service: string): Promise<InstalledPackage> {
   const bundle = decodeBundle(payload, b.hash); // the hash checked again, every path checked (games/ only, no "..")
@@ -195,8 +209,7 @@ async function install(reposDir: string, b: OfferedBundle, payload: Buffer, serv
     await writeFile(out, data);
   }
   if (!existsSync(join(staging, "games"))) throw new Error("the package has no games");
-  await rm(dir, { recursive: true, force: true });
-  await rename(staging, dir);
+  await swapIn(staging, dir);
   const info: InstalledPackage = { repository: b.repo, branch: b.ref, commit: b.commit, downloaded: iso(), via: "game-key", service, hash: b.hash, package: b.id, games: b.games };
   await writeFile(join(reposDir, owner, `${name}.json`), JSON.stringify(info, null, 2) + "\n");
   return info;

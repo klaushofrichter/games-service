@@ -52,6 +52,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/D-wh7wDRM4Q",
   "https://youtu.be/DbE1e7w6mkA",
   "https://youtu.be/1TUPg8MP-4A",
+  "https://youtu.be/iyQmCAJi84E", // GE150 Pro (D-370)
 ]);
 
 describe("the games' pages (D-344)", () => {
@@ -208,14 +209,15 @@ describe("the games' pages (D-344)", () => {
 
   it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "fm1-synth", "freecell", "skat"]);
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "fm1-synth", "freecell", "ge150-pro", "skat"]);
     expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
       const at = html.indexOf('id="video"');
       if (!page.video) {
         expect(at, page.id).toBe(-1);
-        expect(html, page.id).not.toContain("youtube");
+        // Nothing of YouTube's: no link (the short links are youtu.be, D-366) and no thumbnail (D-358).
+        expect(html, page.id).not.toMatch(/youtu\.be|youtube\.com|ytimg/);
         continue;
       }
       expect(page.video.youtubeId, page.id).toMatch(/^[A-Za-z0-9_-]{11}$/);
@@ -243,7 +245,9 @@ describe("the games' pages (D-344)", () => {
       expect(a).toContain(`aria-label="Watch ${title} on YouTube"`);
       expect(a).toContain(`>${title}</span>`);
       // Only the title under the picture (D-361): no line with the channel, a note or "Watch on YouTube".
-      expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe(`Video ${title}`);
+      expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe(`Video ${title}${page.video.note ? ` ${page.video.note}` : ""}`);
+      // A note only where the video needs one (D-370): GE150 Pro's says what the video does not show.
+      expect(!!page.video.note, page.id).toBe(page.id === "ge150-pro");
     }
   });
   it("gives every picture on a game's page its width and height, so nothing moves when it loads (D-359)", async () => {
@@ -265,6 +269,11 @@ describe("the games' pages (D-344)", () => {
     expect(pictureSize(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 300, height: 120 });
     expect(pictureSize(Buffer.from('<svg stroke-width="2" width="64px" height="32">'), "a.svg")).toEqual({ width: 64, height: 32 });
     expect(pictureSize(Buffer.from("<svg>"), "a.svg")).toBeNull();
+    // Only one of width and height: the other from the viewBox's proportions, as the browser draws it (D-369).
+    expect(pictureSize(Buffer.from('<svg width="64" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 64, height: 26 });
+    expect(pictureSize(Buffer.from('<svg height="60" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 150, height: 60 });
+    expect(pictureSize(Buffer.from('<svg width="100%" height="60" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 150, height: 60 });
+    expect(pictureSize(Buffer.from('<svg width="64">'), "a.svg")).toBeNull();
     expect(await sizedPictures('<p><img src="/site/rules/none/x.svg" alt=""></p>')).toBe('<p><img src="/site/rules/none/x.svg" alt=""></p>');
   });
 });
