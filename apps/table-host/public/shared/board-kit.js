@@ -418,8 +418,23 @@ export function touchScroll(el) {
   let fling = 0;
   const stop = () => cancelAnimationFrame(fling);
 
+  // Less to scroll hides the bar only when that still holds a frame later (D-377): a window drawn anew in two steps, or
+  // measured by its caller between them, has less content for a moment, and hiding the bar then made it flicker (CI
+  // caught a thumb with no box right after the bar was measured). More to scroll shows it at once, as before.
+  let hideDue = 0;
   function update() {
     if (rail.parentElement !== el) el.prepend(rail); // (the content was drawn anew)
+    const over = room() > 1;
+    if (!over && !bar.hidden) {
+      if (!hideDue) hideDue = requestAnimationFrame(() => ((hideDue = 0), update2()));
+      return;
+    }
+    update2();
+  }
+  function update2() {
+    if (rail.parentElement !== el) el.prepend(rail);
+    cancelAnimationFrame(hideDue);
+    hideDue = 0;
     const over = room() > 1;
     el.classList.toggle("scrolls", over);
     bar.hidden = !over;
