@@ -414,7 +414,10 @@ export function touchScroll(el) {
   rail.innerHTML = `<div class="scroll-bar" hidden><i class="scroll-thumb"></i></div>`;
   const bar = rail.firstElementChild;
   const thumb = bar.firstElementChild;
-  const room = () => el.scrollHeight - el.clientHeight;
+  // Only what the element really scrolls counts (D-378): content cut off by overflow hidden (as a game's page that
+  // scrolls only while something is open) has nothing to scroll, so no bar, however often the content changes.
+  const scrolls = () => /^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY);
+  const room = () => (scrolls() ? el.scrollHeight - el.clientHeight : 0);
   let fling = 0;
   const stop = () => cancelAnimationFrame(fling);
 
