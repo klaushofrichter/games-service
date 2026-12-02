@@ -227,6 +227,23 @@ try:
                 page.evaluate("() => document.getElementById('e2e-inner').remove()")
             page.click(f"{sel} [data-close-overlay]")
             wait(lambda: page.locator(sel).count() == 0, 5, f"the {which} window to close")
+        # Content cut off by overflow hidden has nothing to scroll (D-378): a page that scrolls only while something is
+        # open (Skat's hint beside the board) gets no bar while it is closed, however often its content changes; once it
+        # scrolls, the bar comes.
+        r = page.evaluate("""async () => {
+          const { touchScroll } = await import('/shared/board-kit.js');
+          const p = document.createElement('div');
+          p.id = 'e2e-cut'; p.style.cssText = 'position:fixed;left:20px;top:20px;width:300px;height:200px;overflow:hidden;z-index:999';
+          p.innerHTML = '<div style="height:900px">tall</div>';
+          document.body.appendChild(p);
+          touchScroll(p);
+          const shown = () => { const b = p.querySelector('.scroll-bar'); return !!b && !b.hidden; };
+          const seen = [];
+          for (let i = 0; i < 5; i++) { p.appendChild(document.createElement('span')); await new Promise((r) => requestAnimationFrame(r)); seen.push(shown()); }
+          p.style.overflowY = 'auto'; touchScroll(p); await new Promise((r) => requestAnimationFrame(r));
+          const after = shown(); p.remove(); return { seen, after }; }""")
+        assert not any(r["seen"]), f"a bar on content cut off by overflow hidden: {r}"
+        assert r["after"], f"no bar once the element scrolls: {r}"
         br.close()
 finally:
     proc.terminate()
