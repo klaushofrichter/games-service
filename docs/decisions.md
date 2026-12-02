@@ -4242,3 +4242,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   when a script of `scripts/e2e/` is in no shard or a check in two, when the shards together differ from the whole
   run, or when the workflow's matrix differs from the table. A new check goes into the shortest shard; the times in
   the job summaries show when the table needs balancing again.
+
+  The first run on the pull request failed in two shards for reasons the split only made likelier, and both were
+  fixed rather than re-run: (1) in shard 1, apt's download outlasted the first 270 s attempt; `timeout` ended
+  Playwright's installer but not the apt-get it had started as root, so both retries failed at once on dpkg's lock.
+  apt now waits up to 5 minutes for that lock (`DPkg::Lock::Timeout`), so a retry takes over when the stalled one
+  ends; four shards run this step four times as often. (2) In shard 3, `touch_scroll.py` found no box for the bar's
+  thumb right after measuring the bar (the flicker D-374 describes: a window drawn anew takes the bar out until the
+  next frame puts it back, D-327); it now waits up to 2 s for the thumb and the bar to show before taking their box.
