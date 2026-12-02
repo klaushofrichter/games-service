@@ -555,8 +555,8 @@ document.addEventListener("click", (e) => {
  * two fingers with the wide bar (D-306) when they don't fit. A tap on a card picks it and closes the window; ✕, a tap
  * beside it or Escape close it without a change. It starts facing the edge the board's windows face and follows the
  * board as they do, until one of its four turn buttons turns it to read from another edge of the table; a remote
- * board's window is upright for its player already and has none. `valid()` says whether the
- * choice can still be made (the game not started, the setting still applying): when it can't, the window goes.
+ * board's window is upright for its player already and has none. `valid()` says whether the choice can still be made
+ * (the game not started, the setting still applying): when it can't, the window goes.
  */
 const pictureFaceHtml = (f, v, game) => {
   const c = pictureFace(f, v, game);
