@@ -451,7 +451,9 @@ export function touchScroll(el) {
   // Content added or taken away inside (a pulldown's list opened in a window already at its highest) changes how much
   // there is to scroll without changing the element's own size, which is all the ResizeObserver sees (D-374).
   if (typeof MutationObserver === "function") {
-    const mo = new MutationObserver(() => (el.isConnected ? update() : mo.disconnect())); // (once per batch of changes)
+    // Only towards more: a window drawn anew in two steps has, for a moment, less to scroll, and hiding the bar then
+    // makes it flicker (CI caught one); taking it away stays with a change of size and the caller's own call, as before.
+    const mo = new MutationObserver(() => (!el.isConnected ? mo.disconnect() : room() > 1 ? update() : undefined)); // (once per batch)
     mo.observe(el, { childList: true, subtree: true });
   }
 
