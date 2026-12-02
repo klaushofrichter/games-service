@@ -8,6 +8,8 @@ history.
 
 ## [Unreleased]
 
+- Board: the wide scroll bar no longer leaves a window that still scrolls for a frame while the window is drawn anew
+  (with less content for a moment): it is put back at once, not a frame later (D-378).
 - CI: the browser checks run in 4 parallel jobs, balanced by how long each check takes, so the `e2e` check takes
   about 8 minutes instead of 21; each job lists its checks' times in its summary (D-375).
 - Settings: a game's choice can be a picture choice (`pictures` in the manifest): a window of cards with a picture, a

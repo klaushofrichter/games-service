@@ -64,7 +64,7 @@ Dates are UTC. "Release" is a release check: a `main` → `production` pull requ
 | 21 | 12-02 | games-service | Build main / images (cloud), table-host cancelled | `main` | `docker/login-action`: ghcr.io "503 Service Unavailable" | infrastructure (registry) | **D-377**: the sign-in is tried up to 3 times |
 | 22 | 12-02 | games-service | PR checks / e2e | release #536 | `picture_choice.py` "no wide bar on the window" | flaky | D-374 |
 | 23 | 12-02 | games-service | PR checks / e2e | `fix/touchscroll-content` | `touch_scroll.py`: the thumb had no box (D-374's first version) | flaky | D-374 |
-| 24 | 12-02 | games-service | PR checks / e2e (3/4) | `ci/e2e-shards` (#538) | `touch_scroll.py:68`: the thumb had no box right after the bar was measured | flaky | **D-377**; #538's 2 s wait is removed |
+| 24 | 12-02 | games-service | PR checks / e2e (3/4) | `ci/e2e-shards` (#538) | `touch_scroll.py:68`: the thumb had no box right after the bar was measured | flaky | **D-377**, **D-378**; #538's 2 s wait is removed |
 | 25 | 12-02 | games-service | PR checks / e2e (1/4) | `ci/e2e-shards` (#538) | apt: "Could not get lock /var/lib/dpkg/lock-frontend" (held by the previous attempt's `apt-get`, which `timeout` did not end) | infrastructure (apt) | #538 (`DPkg::Lock::Timeout`) |
 | 26 | 11-23 | extra-games | PR checks / e2e | release | `last_card.py:256` "the hand is -3 px under the buttons": measured while it moved | flaky | #114 waits for what it reads |
 | 27 | 11-23 | extra-games | PR checks / e2e | release | `chess.py:206` "Your move" read before the view | flaky | #114 |
@@ -97,6 +97,9 @@ Dates are UTC. "Release" is a release check: a `main` → `production` pull requ
     10 redraws.
   - *Fix:* less to scroll hides the bar only if that still holds one frame later.
   - *Runs:* the check passed 6 times in a row without #538's 2 s wait, which is removed.
+  - *Second cause (D-378):* a redraw that has less to scroll for a moment took the bar's rail out of the window
+    until the next frame while the window still scrolled (the second observer put it back only then). One observer
+    now puts it back at once; `touch_scroll.py` checks it a microtask after such a redraw (it failed before).
 - **The main build's registry sign-in is tried up to 3 times** (`scripts/ci/registry-login.sh`, tested with a
   stand-in `docker`). Only the sign-in is retried.
 - **The production deploy's pushes are tried up to 3 times** (`scripts/ci/registry-push.sh`, tested with a stand-in

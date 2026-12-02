@@ -52,6 +52,19 @@ FLICKER = """async () => {
     if (!shown()) { problems.push('drawn anew at once: the bar was out until the next frame'); break; }
   }
   await frame(); await frame();
+  // 1b. Drawn anew in two steps a task apart, nobody measuring in between (D-378): the first step has less to scroll, and
+  //     the window still scrolls, so its bar must be in the window at once all the same, not only on the next frame.
+  //     (Whether it hides in between is not checked here: a task apart may also be a frame or two apart.)
+  for (let i = 0; i < 10; i++) {
+    el.innerHTML = rows(2);
+    await Promise.resolve();
+    if (!shown() && el.classList.contains('scrolls')) { problems.push('drawn anew with less for a moment: the window scrolls but its bar was out until the next frame'); break; }
+    await new Promise((r) => setTimeout(r, 0));
+    el.innerHTML = rows(20);
+    await Promise.resolve();
+    if (!shown()) { problems.push('drawn anew in two steps a task apart: no bar after the second'); break; }
+  }
+  await frame(); await frame();
   // 2. Drawn anew in two steps, the window's own measuring in between (as setPanel calls touchScroll after a redraw):
   //    for a moment less to scroll, then as much as before. The bar must not hide.
   hides = 0;

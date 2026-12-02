@@ -33,6 +33,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-352, D-346 | D-357 | The table's board names its connection in `POST /exchange/hold`; a remote board lets go of its hold without board control; the remote service worker leaves only the website's pages alone |
 | D-356 | D-368 | The side column of a game's page stays in view only where it fits the window |
 | D-374, D-375 | D-377 | The wide bar hides only when there is still less to scroll a frame later; `touch_scroll.py` takes the bar's box at once, without D-375's 2 s wait |
+| D-327, D-374 | D-378 | One observer of the scroller's content: the bar's rail goes back in at once, not on the next frame, and less content no longer waits for a change of size to hide the bar |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4311,3 +4312,22 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/ci/registry-login.sh`, `scripts/ci/registry-push.sh`, `.github/workflows/build-push.yml`,
   `.github/workflows/deploy-production.yml`, `tests/ci-scripts.test.ts`,
   `docs/runbooks/ci-failures-2026-12.md`.
+- **D-378 · 2026-12-02 · Claude** — **The wide bar stays in a window that still scrolls: one observer of its content.**
+  After D-374 `touchScroll()` (D-306) watched the scroller's content twice. D-374's `MutationObserver` measured the bar
+  again at once, but only when there was more to scroll; D-327's older one, for every change, put the bar's rail back
+  and measured on the next animation frame. A window drawn anew whose first step has less to scroll (its rest a task
+  later, or never) was seen only by the older one, so until that frame the window kept its `scrolls` class while its
+  rail was out of the page: a thumb with no box, which is what #538's CI found in `touch_scroll.py` right after the bar
+  was measured. D-377 made `update()` hide the bar only when there is still less to scroll a frame later, so the
+  "only towards more" rule no longer needs an observer of its own: the two are now one, which calls `update()` at once
+  (once per batch) for every change. The rail goes back in before any other script can look; more to scroll shows
+  the bar at once; less hides it a frame later, now also without a change of size or a call from the window (before,
+  D-327's frame did that). Out of the page the observer only puts the rail back, as D-327's did, and it is never
+  disconnected (D-374's was, at the first change while out of the page, leaving a window that came back to D-327's).
+  *Why:* the rail went out and came back on every redraw, one frame apart, and the D-375 wait only hid it.
+  *Implementation (Claude):* `apps/table-host/public/shared/board-kit.js` (`touchScroll`); `scripts/e2e/touch_scroll.py`
+  draws its own scroller anew with less and then, a task later, as much as before, and fails if the window scrolls
+  while its bar is out of it a microtask after the first step (failed on `main` at the first of ten redraws; whether
+  the bar hides in between is not checked, as a task apart may be a frame apart). `touch_scroll.py` and
+  `picture_choice.py` passed six runs in a row each, as did `admin.py`, `board_deck.py`, `remote.py`, `npm test` and
+  the typecheck. `docs/runbooks/ci-failures-2026-12.md` names the second cause.

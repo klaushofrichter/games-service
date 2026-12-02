@@ -463,13 +463,17 @@ export function touchScroll(el) {
     const ro = new ResizeObserver(() => (el.isConnected ? update() : ro.disconnect()));
     ro.observe(el);
   }
-  // Content added or taken away inside (a pulldown's list opened in a window already at its highest) changes how much
-  // there is to scroll without changing the element's own size, which is all the ResizeObserver sees (D-374).
+  // Content drawn anew, added or taken away inside (D-327; a pulldown's list opened in a window already at its highest
+  // changes how much there is to scroll without changing the element's own size, which is all the ResizeObserver sees,
+  // D-374): the rail goes back in and the bar is measured again at once, once per batch, before anything else can look.
+  // One observer for all of it (D-378): more to scroll shows the bar at once, less hides it only a frame later
+  // (update(), D-377), so the bar is never out of a window that still scrolls. Adding its own rail settles after one
+  // round. Out of the page, the rail only goes back in (measuring there would find nothing to scroll).
   if (typeof MutationObserver === "function") {
-    // Only towards more: a window drawn anew in two steps has, for a moment, less to scroll, and hiding the bar then
-    // makes it flicker (CI caught one); taking it away stays with a change of size and the caller's own call, as before.
-    const mo = new MutationObserver(() => (!el.isConnected ? mo.disconnect() : room() > 1 ? update() : undefined)); // (once per batch)
-    mo.observe(el, { childList: true, subtree: true });
+    new MutationObserver(() => (el.isConnected ? update() : rail.parentElement !== el && el.prepend(rail))).observe(el, {
+      childList: true,
+      subtree: true,
+    });
   }
 
   // The content under one finger or two: it follows the fingers' middle.
@@ -563,15 +567,6 @@ export function touchScroll(el) {
   bar.addEventListener("pointerup", letGo);
   bar.addEventListener("pointercancel", letGo);
   bar.addEventListener("click", (e) => e.stopPropagation()); // (not a tap on the window behind it)
-
-  // Content drawn anew or grown: the bar goes back in and is measured again, by itself (D-327).
-  if (typeof MutationObserver === "function") {
-    let due = 0;
-    new MutationObserver(() => {
-      cancelAnimationFrame(due);
-      due = requestAnimationFrame(update);
-    }).observe(el, { childList: true, subtree: true });
-  }
   touchScrolls.set(el, update);
   update();
 }
