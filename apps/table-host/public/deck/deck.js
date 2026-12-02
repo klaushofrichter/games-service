@@ -469,9 +469,35 @@ async function openRules() {
     const { title, html } = renderRules(md, base);
     if (title) modal.querySelector(".rules-head h2").innerHTML = title;
     modal.querySelector(".rules-body").innerHTML = settings + `<div class="md">${html}</div>`;
+    zoomPictures(modal.querySelector(".md"));
   } catch {
     modal.querySelector(".rules-body").innerHTML = settings + `<p class="muted">The rules could not be loaded. Try again in a moment.</p>`;
   }
+}
+
+/**
+ * A picture in the rules, tapped, shows large over everything; a second tap anywhere closes it (D-372). Not a
+ * picture inside a link (the link goes on). Escape closes it too.
+ */
+function zoomPictures(md) {
+  md?.addEventListener("click", (e) => {
+    const img = e.target.closest?.("img");
+    if (!img || img.closest("a")) return;
+    e.stopPropagation();
+    const o = document.createElement("div");
+    o.className = "rules-zoom";
+    o.setAttribute("role", "dialog");
+    o.setAttribute("aria-label", img.alt ? `${img.alt}, enlarged. Tap to close.` : "Picture, enlarged. Tap to close.");
+    const big = document.createElement("img");
+    big.src = img.currentSrc || img.src;
+    big.alt = img.alt;
+    o.appendChild(big);
+    const close = () => (o.remove(), removeEventListener("keydown", onKey, true));
+    const onKey = (k) => k.key === "Escape" && (k.stopPropagation(), close());
+    o.addEventListener("click", (c) => (c.stopPropagation(), close()));
+    addEventListener("keydown", onKey, true);
+    document.body.appendChild(o);
+  });
 }
 
 // The terms of service in the same kind of sheet (D-108), not a page of their own: no "Back" that might go nowhere.

@@ -4154,3 +4154,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   (screenshot 2) should be a yellow background button for higher attention". The Gamers card's badge reads **Install**,
   and the table section's **Build the table →** is the site's primary (brass) button, like Build a game and the game
   directory. `tests/website.test.ts` checks both.
+- **D-372 · 2026-12-02 · Klaus** — **A picture in a game's rules enlarges when tapped.** Klaus: "in the rules for
+  Starforge, we have images associated to the action cards. when the image is tapped, I would like to see a larger
+  version, which goes away on a second tap." For every game, since the platform shows the rules: in the phone's Rules
+  sheet and on the website's game pages, a tapped picture shows as large as the screen allows over a dimmed page; a
+  tap anywhere closes it (Escape too, on the phone), and the sheet stays open. A picture inside a link stays a link.
+  The Skat page's size budget (D-323) grows from 54 000 / 16 000 to 55 000 / 16 300 bytes for the few lines this takes,
+  as D-369 foresaw. `scripts/e2e/play.py rules` taps the first picture of every game's rules, checks it is large and
+  closes with a tap, leaving the sheet open.
