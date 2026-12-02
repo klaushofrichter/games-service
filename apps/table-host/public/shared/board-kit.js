@@ -448,6 +448,12 @@ export function touchScroll(el) {
     const ro = new ResizeObserver(() => (el.isConnected ? update() : ro.disconnect()));
     ro.observe(el);
   }
+  // Content added or taken away inside (a pulldown's list opened in a window already at its highest) changes how much
+  // there is to scroll without changing the element's own size, which is all the ResizeObserver sees (D-374).
+  if (typeof MutationObserver === "function") {
+    const mo = new MutationObserver(() => (el.isConnected ? update() : mo.disconnect())); // (once per batch of changes)
+    mo.observe(el, { childList: true, subtree: true });
+  }
 
   // The content under one finger or two: it follows the fingers' middle.
   const fingers = new Map(); // pointerId -> { x, y }

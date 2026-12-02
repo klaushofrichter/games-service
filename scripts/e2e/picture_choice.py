@@ -126,7 +126,8 @@ try:
             # wide bar (D-306); lying across the screen it has the screen's width, and keeps the middle.
             if edge in ("south", "north"):
                 assert form.evaluate("e => e.scrollHeight > e.clientHeight"), "the window should scroll with the list open"
-                assert form.locator(":scope > .scroll-rail .scroll-bar").is_visible(), "no wide bar on the window"
+                # The bar comes with the list, whatever else the board does meanwhile (D-374: it once waited for a redraw).
+                wait(lambda: form.locator(":scope > .scroll-rail .scroll-bar").is_visible(), 1, "the wide bar on the window")
             else:
                 assert form.evaluate("e => e.offsetHeight") > H, "the list should make the window longer than the screen is high"
             board.screenshot(path=os.path.join(OUT, f"picture-choice-pulldown-{edge}.png"))
