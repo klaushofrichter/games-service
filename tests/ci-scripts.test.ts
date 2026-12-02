@@ -120,3 +120,40 @@ describe("the Windows package's game-key step (D-364)", () => {
     expect(problems(early)).toContain("the reset is not the step's last line");
   });
 });
+
+describe("the registry sign-in for the main build (D-377)", () => {
+  const LOGIN = join(import.meta.dirname, "..", "scripts", "ci", "registry-login.sh");
+  /** Runs the sign-in with a stand-in docker that fails its first `failures` calls; returns its exit code and the calls. */
+  function signIn(failures: number) {
+    const root = mkdtempSync(join(tmpdir(), "login-"));
+    dirs.push(root);
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    exe(join(bin, "docker"), `n=$(cat "${root}/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "${root}/n"
+echo "docker $* token=$(cat)" >> "${root}/calls"; [ $n -gt ${failures} ]`);
+    exe(join(bin, "sleep"), `echo "sleep $*" >> "${root}/calls"`);
+    const r = spawnSync("bash", [LOGIN, "ghcr.io"], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, REGISTRY_USER: "bot", REGISTRY_TOKEN: "t0ken" }, encoding: "utf8" });
+    return { status: r.status, calls: readFileSync(join(root, "calls"), "utf8").trim().split("\n"), out: r.stdout };
+  }
+
+  it("signs in once when the registry answers", () => {
+    expect(signIn(0)).toMatchObject({ status: 0, calls: ["docker login ghcr.io -u bot --password-stdin token=t0ken"] });
+  });
+
+  it("tries again after a failed sign-in (ghcr.io's 503), and gives up after three", () => {
+    const twice = signIn(2);
+    expect(twice.status).toBe(0);
+    expect(twice.calls.filter((c) => c.startsWith("docker login"))).toHaveLength(3);
+    expect(twice.calls.filter((c) => c.startsWith("sleep"))).toEqual(["sleep 15", "sleep 30"]);
+    const down = signIn(99);
+    expect(down.status).toBe(1);
+    expect(down.calls.filter((c) => c.startsWith("docker login"))).toHaveLength(3);
+    expect(down.out).toContain("could not sign in to ghcr.io after 3 attempts");
+  });
+
+  it("is how the main build signs in, retrying the sign-in only", () => {
+    const wf = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "build-push.yml"), "utf8");
+    expect(wf).toContain("run: scripts/ci/registry-login.sh ghcr.io");
+    expect(wf).not.toContain("docker/login-action");
+  });
+});
