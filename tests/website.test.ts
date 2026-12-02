@@ -25,6 +25,13 @@ describe("the public website (D-176)", () => {
     expect(html).toMatch(/img\[hidden\]\s*\{\s*display:\s*none;?\s*\}/); // a global img { display: block } would keep the last game's phone
   });
 
+  it("labels the gamers' card Install and gives Build the table a yellow button (D-371)", async () => {
+    await start();
+    const html = await (await get("/")).text();
+    expect(html).toContain('<span class="badge">Install</span>');
+    expect(html).not.toContain(">Start here<");
+    expect(html).toContain('<a class="btn primary" href="/build-the-table">Build the table');
+  });
   it("serves the page with its sections, the admin link, the version and no unfilled placeholders", async () => {
     await start();
     const r = await get("/");
@@ -181,7 +188,7 @@ describe("the public website (D-176)", () => {
       expect(cut(page, '<header class="top"', "</header>")).not.toContain("admin-link");
     }
     expect(pages["/"]!.match(/href="\/build-the-table"/g)!.length).toBeGreaterThanOrEqual(2);
-    expect(pages["/"]!).toContain('<a class="btn" href="/build-the-table">');
+    expect(pages["/"]!).toContain('<a class="btn primary" href="/build-the-table">');
     expect(table).not.toContain("tb-draft");
     // Search engines may list every page (D-333): none carries a robots meta.
     for (const page of Object.values(pages)) expect(page).not.toContain('name="robots"');

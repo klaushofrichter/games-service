@@ -4149,3 +4149,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   "GE150 Pro web editor", the companion web app (already in the game's rules, ge150pro-game E-036). The video was
   checked live before release (public, by Klaus Hofrichter, thumbnail served). `tests/site-games.test.ts`: the five
   pages with a video, and a note on GE150 Pro's only.
+- **D-371 · 2026-12-02 · Klaus** — **The landing page: "Install" on the gamers' card, a yellow Build the table button.**
+  Klaus, with screenshots: "the "start here" badge (screenshot) should say "install"" and "the "build the table" button
+  (screenshot 2) should be a yellow background button for higher attention". The Gamers card's badge reads **Install**,
+  and the table section's **Build the table →** is the site's primary (brass) button, like Build a game and the game
+  directory. `tests/website.test.ts` checks both.
