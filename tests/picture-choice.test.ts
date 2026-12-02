@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { manifestSchema } from "../packages/protocol/src/index.ts";
 import { EDGES, isPictureChoice, picturePathOk, pictureCards, pictureFace, pictureSrc, sideways, turnButtons } from "../apps/table-host/public/board/picture-choice.js";
+// @ts-expect-error plain browser module without type declarations
 import { ROT } from "../apps/table-host/public/shared/board-kit.js";
 
 const base = { id: "garden", name: "Garden", version: "1.0.0", sdk: "^0.1", players: { min: 1, max: 4 }, turnModel: "sequential", seatLayouts: [2, 4], edges: ["north", "south"] };
@@ -69,7 +70,8 @@ describe("the picture choice (D-373)", () => {
       expect(t[0]).toEqual({ pos: "bottom", edge, current: true });
       expect(new Set(t.map((b) => b.edge)).size).toBe(4);
       const left = t.find((b) => b.pos === "left")!.edge;
-      expect((((ROT[left] - ROT[edge]) % 360) + 360) % 360).toBe(90);
+      const rot = ROT as Record<string, number>;
+      expect((((rot[left] - rot[edge]) % 360) + 360) % 360).toBe(90);
     }
     expect(EDGES.map(sideways)).toEqual([false, true, false, true]);
   });
