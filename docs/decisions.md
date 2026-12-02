@@ -4311,3 +4311,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/ci/registry-login.sh`, `scripts/ci/registry-push.sh`, `.github/workflows/build-push.yml`,
   `.github/workflows/deploy-production.yml`, `tests/ci-scripts.test.ts`,
   `docs/runbooks/ci-failures-2026-12.md`.
+- **D-378 · 2026-12-02 · Claude** — **The wide bar counts only what really scrolls.** extra-games release #167 failed in
+  Skat's check beside the board: "the wide bar shows before the hint is open". Skat's page is cut off (overflow
+  hidden) until its hint opens, and the board kit's `touchScroll` counted the cut-off content as something to scroll;
+  before D-374 it measured only on its own calls and resizes, so the bar stayed hidden, but D-374/D-377 measure again
+  whenever the content changes, and the bar came while the hint was still closed. `touchScroll` now counts content
+  only while the element really scrolls (`overflow-y` auto, scroll or overlay). `scripts/e2e/touch_scroll.py` builds
+  such a page, changes its content five times (no bar), then lets it scroll (the bar comes); it failed before this
+  change and passed three times after, and extra-games' Skat check passes against it.
