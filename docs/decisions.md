@@ -4138,3 +4138,14 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     at once); the lazy pictures' width and height; the messages between the deck, `play.html` and the board (each
     checks the origin and the window it comes from; the deck's observer and listener go with its field; a keyboard the
     board opened itself is never closed by the deck).
+- **D-370 · 2026-12-02 · Klaus** — **GE150 Pro's page: a video with a note, and the web editor in the links.** Klaus:
+  "There is also a new video for the GE150-pro page https://youtu.be/iyQmCAJi84E In this case I will need some text
+  under the video: "This video is showing that the connected GE150 PRO is responding to the input on the game table
+  and the phone, without demonstrating how the guitar sound changes, or any other detail about the sound pipeline. ""
+  and "you should also add the https://klaushofrichter.github.io/ge150pro-editor/ link to the link box: this is our
+  GE150 Webapp". The page gets the video box of D-356/D-358 ("GE150 Pro on the Game Table") and, for this video only,
+  his text under the title: `GameVideo` gains an optional `note`, styled as the links' notes (no new style, so the
+  pages stay within their size budget, D-323); the other videos keep only their titles (D-361). The links start with
+  "GE150 Pro web editor", the companion web app (already in the game's rules, ge150pro-game E-036). The video was
+  checked live before release (public, by Klaus Hofrichter, thumbnail served). `tests/site-games.test.ts`: the five
+  pages with a video, and a note on GE150 Pro's only.
