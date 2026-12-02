@@ -342,7 +342,7 @@ feature branch → PR → main → (PR) → production → deploy
 
 | Workflow | Trigger | Does |
 | --- | --- | --- |
-| `production-checks.yml` | PR to `main` or `production` | `test` (game versions, tests, typecheck, `scripts/npm-audit.mjs`: `npm audit` at high severity, D-305, both images built and run non-root), `e2e` (all browser checks and the local Docker runbook), `codeql` (fails on any finding not in `.github/codeql-accepted.tsv`) |
+| `production-checks.yml` | PR to `main` or `production` | `test` (game versions, tests, typecheck, `scripts/npm-audit.mjs`: `npm audit` at high severity, D-305, both images built and run non-root), `e2e` (all browser checks in 4 shards side by side, `e2e (1/4)` … `e2e (4/4)`, and the local Docker runbook in the fourth; the job `e2e` passes when all four do, D-375), `codeql` (fails on any finding not in `.github/codeql-accepted.tsv`) |
 | `build-push.yml` | push to `main` | tests and typecheck, then both images as `:main`, and nothing else |
 | `deploy-production.yml` | push to `production` | on the in-cluster runner: calendar version, images as `:<sha>`, `:v<version>`, `:latest`, the cluster repository's manifest updated (push, then apply), rollout, smoke test until `/health` serves the new version, then a GitHub release with what the deploy verified |
 
@@ -354,7 +354,8 @@ feature branch → PR → main → (PR) → production → deploy
 npm test                                   # rules, fuzzing, lobby, concurrency, API limits, platform, pause, cloud, sign-in, access codes, the persistent store, remote play, extra-game repositories, rules for players, seat names, SDK texts, game logs (Vitest)
 npm run typecheck                          # tsconfig.check.json: apps, packages, games, tests, scripts
 node scripts/soak.ts 100                   # 100 AI-only games per game and player count
-scripts/e2e/run-all.sh out/                # every browser check, as CI runs them (pip install -r scripts/e2e/requirements.txt && python -m playwright install chromium)
+scripts/e2e/run-all.sh out/                # every browser check (pip install -r scripts/e2e/requirements.txt && python -m playwright install chromium)
+scripts/e2e/run-all.sh --shard 2/4 out/    # only CI's shard 2 of 4 (D-375); --list shows a shard's checks
 # single checks; play.py and layout.py need a running host on port 8090 with TABLE_KEY=devkey
 python3 scripts/e2e/play.py roulette out/  # also: pachisi, holdem, coinflip, endings, dialogs, rules (every game's rules on a 320 px phone), tabs
 python3 scripts/e2e/admin.py out/          # the console, sign-in and logout (starts its own cloud and host)

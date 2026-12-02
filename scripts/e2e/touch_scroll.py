@@ -49,6 +49,13 @@ try:
 
         top = lambda sel: page.evaluate("(s) => document.querySelector(s).scrollTop", sel)
 
+        def box(sel):
+            """Where sel is on the screen, once it shows: a window drawn anew takes the bar out until the next frame puts
+            it back (D-327), and a bar measured in that moment has no box (D-375: seen once in CI)."""
+            loc = page.locator(sel)
+            loc.wait_for(state="visible", timeout=2000)
+            return loc.bounding_box()
+
         for which, button, sel in (("settings", "#settings-button", ".overlay.settings .panel"), ("advanced", "#tools-button", ".overlay.advanced .panel")):
             page.click(button)
             page.wait_for_selector(f"{sel}.touch-scroll.scrolls")
@@ -64,7 +71,7 @@ try:
             assert m["room"] > 80, f"{which}: the window has nothing to scroll at this size: {m}"
 
             # The thumb, dragged with the mouse (a touchscreen may reach the browser as one).
-            t = page.locator(f"{sel} .scroll-thumb").bounding_box()
+            t = box(f"{sel} .scroll-thumb")
             page.mouse.move(t["x"] + t["width"] / 2, t["y"] + 20)
             page.mouse.down()
             page.mouse.move(t["x"] + t["width"] / 2, t["y"] + 20 + 60, steps=5)
@@ -72,7 +79,7 @@ try:
             assert top(sel) > 20, f"{which}: dragging the thumb did not scroll ({top(sel)})"
             page.evaluate("(s) => (document.querySelector(s).scrollTop = 0)", sel)
             # A tap on the track below the thumb: a page down.
-            bar = page.locator(f"{sel} .scroll-bar").bounding_box()
+            bar = box(f"{sel} .scroll-bar")
             page.mouse.click(bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] - 6)
             assert top(sel) > 20, f"{which}: a tap on the track did not turn the page ({top(sel)})"
             page.evaluate("(s) => (document.querySelector(s).scrollTop = 0)", sel)

@@ -8,6 +8,8 @@ history.
 
 ## [Unreleased]
 
+- CI: the browser checks run in 4 parallel jobs, balanced by how long each check takes, so the `e2e` check takes
+  about 8 minutes instead of 21; each job lists its checks' times in its summary (D-375).
 - Settings: a game's choice can be a picture choice (`pictures` in the manifest): a window of cards with a picture, a
   name and a short detail each, which turns to any edge of the table with its four buttons and scrolls for one or two
   fingers with the wide bar. The window that chooses a game stays in the middle of the screen and scrolls when a long
