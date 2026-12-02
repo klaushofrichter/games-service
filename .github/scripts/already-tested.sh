@@ -183,6 +183,7 @@ gate() {
   else
     required_from="branch protection on $BASE is not readable here (HTTP $api_status): the workflow's list"
   fi
+  echo "Required checks: $required_from; gated: $CHECKS; never skipped: ${RUNS_ANYWAY:-none}"
 
   api "repos/$REPO/commits?sha=$(urlencode "$MAIN")&per_page=30" || { reason="the API did not answer for $MAIN's commits (HTTP $api_status)"; return 1; }
   commits=$api_body
