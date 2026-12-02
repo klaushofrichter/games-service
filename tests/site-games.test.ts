@@ -52,6 +52,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/D-wh7wDRM4Q",
   "https://youtu.be/DbE1e7w6mkA",
   "https://youtu.be/1TUPg8MP-4A",
+  "https://youtu.be/iyQmCAJi84E", // GE150 Pro (D-370)
 ]);
 
 describe("the games' pages (D-344)", () => {
@@ -208,7 +209,7 @@ describe("the games' pages (D-344)", () => {
 
   it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "fm1-synth", "freecell", "skat"]);
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "fm1-synth", "freecell", "ge150-pro", "skat"]);
     expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
@@ -244,7 +245,9 @@ describe("the games' pages (D-344)", () => {
       expect(a).toContain(`aria-label="Watch ${title} on YouTube"`);
       expect(a).toContain(`>${title}</span>`);
       // Only the title under the picture (D-361): no line with the channel, a note or "Watch on YouTube".
-      expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe(`Video ${title}`);
+      expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe(`Video ${title}${page.video.note ? ` ${page.video.note}` : ""}`);
+      // A note only where the video needs one (D-370): GE150 Pro's says what the video does not show.
+      expect(!!page.video.note, page.id).toBe(page.id === "ge150-pro");
     }
   });
   it("gives every picture on a game's page its width and height, so nothing moves when it loads (D-359)", async () => {
