@@ -65,10 +65,17 @@ jobs:
             curl -fs "http://127.0.0.1:8081/$doc" > /dev/null || { echo "::error::the cloud image does not serve /$doc"; exit 1; }
           done
 
-  e2e:
+  # The browser checks in 4 shards side by side (D-375): run-all.sh's table puts each check in one shard, balanced by
+  # the seconds each took; every shard repeats the setup (about a minute) and starts its own dev Table Host.
+  e2e-shard:
+    name: e2e (${{ matrix.shard }}/4)
     # On GitHub's runners, never the self-hosted one (Playwright OOM-kills at its 512Mi).
-    timeout-minutes: 45
+    timeout-minutes: 30
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -106,20 +113,34 @@ jobs:
             sleep $((i * 15))
           done
           exit 1
-      - run: scripts/e2e/run-all.sh e2e-out
-        timeout-minutes: 40
+      # Each check's seconds go into the job's summary.
+      - run: scripts/e2e/run-all.sh --shard ${{ matrix.shard }}/4 e2e-out
+        timeout-minutes: 20
       # The local Docker runbook (docs/runbooks/local-docker.md, D-165), as written: its setup script and compose file,
       # the image built from this checkout, the board and a phone over plain http on the runner's LAN address, more
-      # games from a folder (Part B), and the cloud profile (Part C).
+      # games from a folder (Part B), and the cloud profile (Part C). In one shard only, one whose checks are shorter
+      # than the longest shard's.
       - name: Local Docker runbook
+        if: matrix.shard == 4
         timeout-minutes: 10
         run: scripts/ci/local-docker-runbook.sh
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-${{ matrix.shard }}
           path: e2e-out
           retention-days: 14
+
+  # One context named `e2e` for all the shards, which is what branch protection requires (as `codeql` below).
+  e2e:
+    if: always()
+    needs: e2e-shard
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: '[ "$RESULT" = "success" ] || { echo "::error::e2e shards: $RESULT"; exit 1; }'
 
   windows:
     # A Windows PC with Docker Desktop (D-208): deploy/local/setup.ps1 in Windows PowerShell 5.1 and PowerShell 7, its

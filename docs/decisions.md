@@ -4211,3 +4211,34 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the thumb gone right after the bar was measured). The check waits up to a second
   for the bar instead of looking at the instant of the click. `picture_choice.py` passed five times in a row with this,
   `touch_scroll.py` and the unit tests too.
+- **D-375 · 2026-12-02 · Klaus** — **The e2e suite runs in 4 shards side by side.** Klaus: "It is suggested that you
+  would split and parallelize some workflow. Go ahead with that." The review he forwarded: releases take about 18
+  minutes of checks (41 at the slowest) with no wait for a runner; almost all of it is the e2e suite, about 37 browser
+  scripts one after another, with setup under a minute; 11 release check runs failed that week, each costing a full
+  re-run. Its advice: log how long each script takes, then run the suite as 3–4 parallel jobs on GitHub's machines
+  (free for public repositories), from about 18 minutes to roughly 7, keeping the required check's name `e2e`.
+  Measured from the logs of two green runs on `main` (jobs 143769375417 and 143679784092): the e2e job took 21.6 and
+  21.2 minutes, its `run-all.sh` step 20.1, setup 0.8 and the Docker runbook 0.5; the 51 checks (`play.py` once per
+  game) 1195 s in all. The `test` job takes about a minute and stays one job.
+
+  | Seconds | Checks |
+  | ---: | --- |
+  | 402 | `website.py` |
+  | 115, 73, 65, 59 | `codes.py`, `freecell.py`, `play.py pachisi`, `extra.py` |
+  | 36–29 | `watch_lobby.py`, `remote.py`, `retention.py`, `admin.py` |
+  | 19–10 | `layout.py`, `card_sling.py`, `away.py`, `next_hand.py`, `picture_choice.py`, `play.py roulette`, `seats_full.py`, `watch.py`, `touch_scroll.py`, `developer.py`, `one_board.py`, `exchange_ai.py`, `screensaver.py` |
+  | under 10 | the other 30 |
+
+  `scripts/e2e/run-all.sh --shard N/4` runs one shard: a table at its top lists every check with its shard and its
+  seconds, in the order they ran before. Shard 1 is `website.py` alone (402 s, the floor for any split unless that
+  script is split itself); shards 2–4 hold the rest at about 275 s each, the Docker runbook (31 s) counted in shard 4,
+  where it runs. Shard 2 keeps all `play.py` games and `layout.py`, the checks on the dev Table Host, in their old
+  order. Every shard repeats the setup and starts its own dev Table Host on 8090. Without `--shard` it runs every check
+  as before; `--list` prints a shard's checks. Each check's seconds are printed after it and, as a table, into the
+  job's summary and `times.md` in its screenshots. In `production-checks.yml` the job `e2e-shard` is a matrix named
+  `e2e (1/4)` … `e2e (4/4)` (no fail-fast, 30 minutes, the script 20; apt retry (D-363), cache and `ubuntu-latest`
+  kept), each uploading `e2e-screenshots-N`; the job `e2e` needs them, runs always and fails unless all succeeded, so
+  `production`'s required check `e2e` is unchanged (as `codeql` for its matrix). `tests/e2e-shards.test.ts` fails
+  when a script of `scripts/e2e/` is in no shard or a check in two, when the shards together differ from the whole
+  run, or when the workflow's matrix differs from the table. A new check goes into the shortest shard; the times in
+  the job summaries show when the table needs balancing again.
