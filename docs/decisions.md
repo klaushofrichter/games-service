@@ -4199,3 +4199,15 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     with a drag in its own frame without picking, each turn button, picking; then the settings window (✕, Escape and a
     tap beside it change nothing, following the board until turned by hand, the dependent setting, the window gone and
     the row locked at the start).
+- **D-374 · 2026-12-02 · Claude** — **The wide bar comes when the content grows, not only when the window does.** Release
+  #536's e2e failed in `picture_choice.py`: "no wide bar on the window" with the game window's pulldown list open. The
+  board kit's `touchScroll` (D-306) measured its bar again only when the scroller's own box changed size (a
+  `ResizeObserver` on it); a list opened in a window already at its greatest height adds content without changing the
+  window's size, so the bar stayed hidden until something else redrew the window (locally a redraw usually came in
+  time, in CI not). It now measures again whenever content inside is added or taken away (a `MutationObserver`,
+  childList and subtree, once per batch; adding its own rail settles after one round), and only towards more: when
+  the content shrinks the bar is left to a change of size and the caller's own call, as before, since a window drawn anew
+  in two steps has less content for a moment and hiding the bar then made it flicker (CI caught it in `touch_scroll.py`:
+  the thumb gone right after the bar was measured). The check waits up to a second
+  for the bar instead of looking at the instant of the click. `picture_choice.py` passed five times in a row with this,
+  `touch_scroll.py` and the unit tests too.
