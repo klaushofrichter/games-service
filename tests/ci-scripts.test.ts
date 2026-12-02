@@ -157,3 +157,40 @@ echo "docker $* token=$(cat)" >> "${root}/calls"; [ $n -gt ${failures} ]`);
     expect(wf).not.toContain("docker/login-action");
   });
 });
+
+describe("the registry push of the production deploy (D-377)", () => {
+  const PUSH = join(import.meta.dirname, "..", "scripts", "ci", "registry-push.sh");
+  /** Runs the push with a stand-in docker that fails its first `failures` calls ("unknown blob"); returns its exit code and the calls. */
+  function push(failures: number) {
+    const root = mkdtempSync(join(tmpdir(), "push-"));
+    dirs.push(root);
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    exe(join(bin, "docker"), `n=$(cat "${root}/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "${root}/n"
+echo "docker $*" >> "${root}/calls"; [ $n -gt ${failures} ] || { echo "unknown blob" >&2; exit 1; }`);
+    exe(join(bin, "sleep"), `echo "sleep $*" >> "${root}/calls"`);
+    const r = spawnSync("bash", [PUSH, "ghcr.io/o/games-cloud:abc"], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8" });
+    return { status: r.status, calls: readFileSync(join(root, "calls"), "utf8").trim().split("\n"), out: r.stdout };
+  }
+
+  it("pushes once when the registry takes it", () => {
+    expect(push(0)).toMatchObject({ status: 0, calls: ["docker push ghcr.io/o/games-cloud:abc"] });
+  });
+
+  it("pushes again after a failed push (\"unknown blob\"), with a pause that grows, and gives up after three", () => {
+    const twice = push(2);
+    expect(twice.status).toBe(0);
+    expect(twice.calls).toEqual(["docker push ghcr.io/o/games-cloud:abc", "sleep 15", "docker push ghcr.io/o/games-cloud:abc", "sleep 30", "docker push ghcr.io/o/games-cloud:abc"]);
+    const down = push(99);
+    expect(down.status).toBe(1);
+    expect(down.calls.filter((c) => c.startsWith("docker push"))).toHaveLength(3);
+    expect(down.out).toContain("could not push ghcr.io/o/games-cloud:abc after 3 attempts");
+  });
+
+  it("is how the deploy pushes every tag, and only the push is retried", () => {
+    const wf = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "deploy-production.yml"), "utf8");
+    expect(wf).not.toMatch(/^\s*docker push /m);
+    expect(wf.match(/scripts\/ci\/registry-push\.sh /g)).toHaveLength(2);
+    expect(wf).not.toMatch(/for i in [^\n]*\n[^\n]*docker (build|tag)/); // (no retry loop around anything else)
+  });
+});

@@ -33,7 +33,7 @@ and 1 sharding run on 2 Dec.
 | Infrastructure | 10 |
 
 The sharding run of 2 Dec failed for two causes, one flaky and one infrastructure, and counts in both rows. Every flaky or infrastructure failure that can
-still happen is fixed at its cause. What remains open is one latent real bug in a private game (row 37).
+still happen is fixed at its cause. The one latent real bug the list found, in a private game (row 37), is fixed in that repository.
 
 ## Every failure
 
@@ -58,7 +58,7 @@ Dates are UTC. "Release" is a release check: a `main` → `production` pull requ
 | 15 | 11-30 | games-service | PR checks / test | `site/refresh-game-rules` | `site-games.test.ts`: an external link not on the list | real bug | #500 |
 | 16 | 11-30 | games-service | PR checks / test | `feat/table-retention` | `exchange-hold.test.ts`: `log.at(-1)` was the AI player's next move | flaky | in the branch (D-357): records found by kind |
 | 17 | 12-01 | games-service | PR checks / e2e (attempt 1) | release #513 | `playwright install --with-deps`: apt connections timed out | infrastructure (apt) | D-363 |
-| 18 | 12-01 | games-service | Deploy production / deploy (attempt 1) | `production` | `docker push`: "unknown blob" | infrastructure (registry) | the unknown-blob fix, made separately |
+| 18 | 12-01 | games-service | Deploy production / deploy (attempt 1) | `production` | `docker push`: "unknown blob" | infrastructure (registry) | **D-377**: each push is tried up to 3 times |
 | 19 | 12-01 | games-service | PR checks / e2e (attempt 1) | release #517 | `playwright install --with-deps` timed out after 5 min (apt) | infrastructure (apt) | D-363 |
 | 20 | 12-01 | games-service | local-table-packages / test-windows (×2 jobs) | `main` | game-key step: `exit $LASTEXITCODE` with the expected 3 | real bug (CI script) | D-364 |
 | 21 | 12-02 | games-service | Build main / images (cloud), table-host cancelled | `main` | `docker/login-action`: ghcr.io "503 Service Unavailable" | infrastructure (registry) | **D-377**: the sign-in is tried up to 3 times |
@@ -70,21 +70,21 @@ Dates are UTC. "Release" is a release check: a `main` → `production` pull requ
 | 27 | 11-23 | extra-games | PR checks / e2e | release | `chess.py:206` "Your move" read before the view | flaky | #114 |
 | 28 | 11-23 | extra-games | PR checks / e2e | `fix/chess-check-wait` (#114) | `last_card.py:256` "-27 px under the buttons" | flaky | in that PR |
 | 29 | 11-29 | extra-games | PR checks / e2e | `feat/skat` | `skat.py` "the small phone never announced a game": random deals | flaky | in the branch: a fixed seed (E-056) |
-| 30 | 11-29 | extra-games | PR checks / e2e | `production` | `last_card.py` "the line does not light up with a card above it" | flaky | **E-079** |
-| 31 | 11-30 | extra-games | PR checks / e2e (attempt 1) | `refactor/simplify` (#144) | as row 30 | flaky | E-069 (in part), **E-079** |
-| 32 | 11-30 | extra-games | PR checks / test | release | `backgammon-host.test.ts` worker thread: "expected +0 to be 1" (a random game, 25 s deadline) | flaky | **E-079** |
+| 30 | 11-29 | extra-games | PR checks / e2e | `production` | `last_card.py` "the line does not light up with a card above it" | flaky | **E-080** |
+| 31 | 11-30 | extra-games | PR checks / e2e (attempt 1) | `refactor/simplify` (#144) | as row 30 | flaky | E-069 (in part), **E-080** |
+| 32 | 11-30 | extra-games | PR checks / test | release | `backgammon-host.test.ts` worker thread: "expected +0 to be 1" (a random game, 25 s deadline) | flaky | **E-080** |
 | 33 | 11-30 | extra-games | PR checks / e2e | `feat/skat-last-hand` | `skat.py` Pass: "element is not stable / detached" | flaky | in the branch (the one-hand Skat check) |
 | 34 | 12-01 | extra-games | PR checks / test | `fix/skat-final-wording` | `skat-hint.test.ts`: `hint.js` not rebuilt | real bug | in the branch |
-| 35 | 12-01 | extra-games | PR checks / e2e | release | `last_card.py` "the dragged card's middle (340) is not above the line (184)", after E-069 | flaky | **E-079** |
-| 36 | 12-01 | extra-games | PR checks / e2e | `production` | `playwright install --with-deps`: apt connections timed out | infrastructure (apt) | **E-079** (as D-363) |
-| 37 | 11-23 | a private game repository | PR checks / e2e (weekly, games-service `main`) | `main` | layout rule: two choice buttons 35 px high, under 40 px; only in games that need that choice | real bug, open | not changed here (see Still open) |
+| 35 | 12-01 | extra-games | PR checks / e2e | release | `last_card.py` "the dragged card's middle (340) is not above the line (184)", after E-069 | flaky | **E-080** |
+| 36 | 12-01 | extra-games | PR checks / e2e | `production` | `playwright install --with-deps`: apt connections timed out | infrastructure (apt) | **E-080** (as D-363) |
+| 37 | 11-23 | a private game repository | PR checks / e2e (weekly, games-service `main`) | `main` | layout rule: two choice buttons 35 px high, under 40 px; only in games that need that choice | real bug | that repository: the choice buttons are 40 px high, checked on every run |
 | 38 | 11-30 | a private game repository | PR checks / codeql-scan | release | CodeQL `run-queries` killed (exit 137, out of memory on a self-hosted runner) | infrastructure (runner) | the repository's CodeQL memory and runner changes |
 | 39 | 11-30 | another private game repository | PR checks / codeql-scan | release | as row 38 | infrastructure (runner) | not changed here (CodeQL workflows) |
 | 40 | 12-01 | another private game repository | PR checks / test | release | typecheck: a test compared with an event kind removed by the log cut-over | real bug | that repository's next PR |
 | 41 | 11-18 | ge150pro-game | PR checks / e2e | `feat/confirm-switch` | `ge150_pro.py:201` `.gp-discard` not found: the feature was half done | real bug | the branch's next push |
 | 42 | 11-23 | synth-game | PR checks / emulator (×2 runs) | `upstream-merge-2026-11-23` | `cargo test`: two `fm1-soc` tests need upstream's new `fm1-sid` submodule | real bug (CI) | the branch: the submodule is checked out |
 | 43 | 11-23 | synth-game | PR checks / e2e | `upstream-merge-2026-11-23` | `fm1_synth.py` "dragging the bar moved the list from 7739 to 7739 px only": a fling still running | flaky | in the branch: it waits for the fling to settle |
-| 44 | 11-23 | synth-game | PR checks / e2e | `production` | `fm1_synth.py` browser error: a firmware site answered 503 (every step passed) | infrastructure (third-party site) | **synth-game E-028** |
+| 44 | 11-23 | synth-game | PR checks / e2e | `production` | `fm1_synth.py` browser error: a firmware site answered 503 (every step passed) | infrastructure (third-party site) | **synth-game E-029** |
 
 ## What was fixed at its cause (2 Dec)
 
@@ -99,8 +99,10 @@ Dates are UTC. "Release" is a release check: a `main` → `production` pull requ
   - *Runs:* the check passed 6 times in a row without #538's 2 s wait, which is removed.
 - **The main build's registry sign-in is tried up to 3 times** (`scripts/ci/registry-login.sh`, tested with a
   stand-in `docker`). Only the sign-in is retried.
+- **The production deploy's pushes are tried up to 3 times** (`scripts/ci/registry-push.sh`, tested with a stand-in
+  `docker` that answers "unknown blob"). Only the push is retried.
 
-### extra-games, E-079
+### extra-games, E-080
 
 - **Last Card dragged a card that was still coming in.**
   - *Cause:* the incoming card's animation held its transform, so the drag did not move it. This was the cause of
@@ -114,13 +116,11 @@ Dates are UTC. "Release" is a release check: a `main` → `production` pull requ
   - It took 1.1–1.6 s in eight runs, where a random game took 2–13 s against a 25 s deadline.
 - **Chromium's system packages from apt are retried**, as in games-service D-363 and D-375.
 
-### synth-game, E-028
+### synth-game, E-029
 
 - **A firmware site's 5xx is a download that failed, as a 404 is.** The game passes over that firmware.
 - The check's own refused download now answers 503, so every run exercises an outage.
 
 ## Still open
 
-- **Row 37** is a real layout bug, not a flaky test. It shows only in games that offer that choice.
-- **Row 18:** the unknown-blob fix for the deploy workflow's `docker push` was made separately from this list.
 - **Rows 38 and 39** are CodeQL on self-hosted runners. They are left to those repositories' CodeQL settings.

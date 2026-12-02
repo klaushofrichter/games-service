@@ -4277,8 +4277,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   and pushes only record. Tests: `.github/scripts/already-tested.test.sh` (run by `test`), `tests/ci-scripts.test.ts`
   (the runbook's pinned commit), `tests/e2e-shards.test.ts` (every shard gated; the recorded image is the
   Dockerfiles').
-- **D-377 · 2026-12-02 · Klaus** — **Failed checks of two weeks listed; the bar's flicker and the registry sign-in fixed
-  at their cause.** Klaus: "fewer failed runs: list every failed check of the last two weeks, sorted into real bugs and
+- **D-377 · 2026-12-02 · Klaus** — **Failed checks of two weeks listed; the bar's flicker, the registry sign-in and the
+  deploy's push fixed at their cause.** Klaus: "fewer failed runs: list every failed check of the last two weeks, sorted into real bugs and
   flaky tests, and fix the flaky ones the way we did today, with a root cause and a test, not more retries." The list,
   with every failed run of the Game Table repositories from 18 November to 2 December and what fixed it, is
   `docs/runbooks/ci-failures-2026-12.md` (private repositories named only as such). Here:
@@ -4299,8 +4299,15 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
      ghcr.io answered "503 Service Unavailable" (the table host's image job was cancelled with it). The sign-in is now
      `scripts/ci/registry-login.sh`: three attempts, 15 and 30 s apart, then it fails. Only the sign-in is retried, not
      the build or the push. `tests/ci-scripts.test.ts` runs it with a stand-in `docker` that fails twice (signed in on
-     the third), always (fails after three), and checks that `build-push.yml` uses it. The deploy workflow's `docker push`
-     ("unknown blob", 1 Dec) is fixed separately.
+     the third), always (fails after three), and checks that `build-push.yml` uses it.
+  3. **The production deploy pushes each image tag up to three times.** The deploy of 1 Dec failed at `docker push`:
+     ghcr.io answered a layer upload with "unknown blob", and the run passed when re-run. Each `docker push` of
+     `deploy-production.yml` (the SHA tags before the deploy, `v<version>` and `latest` after the smoke test) is now
+     `scripts/ci/registry-push.sh`: three attempts, 15 and 30 s apart, then the step fails. Only the push is retried;
+     pushing a tag again is safe, as the registry keeps the layers it has. `tests/ci-scripts.test.ts` runs it with a
+     stand-in `docker` that answers "unknown blob" twice (pushed on the third) and always (fails after three), and
+     checks that the workflow pushes only through it.
   *Implementation (Claude):* `apps/table-host/public/shared/board-kit.js` (`touchScroll`), `scripts/e2e/touch_scroll.py`,
-  `scripts/ci/registry-login.sh`, `.github/workflows/build-push.yml`, `tests/ci-scripts.test.ts`,
+  `scripts/ci/registry-login.sh`, `scripts/ci/registry-push.sh`, `.github/workflows/build-push.yml`,
+  `.github/workflows/deploy-production.yml`, `tests/ci-scripts.test.ts`,
   `docs/runbooks/ci-failures-2026-12.md`.

@@ -80,7 +80,7 @@ jobs:
           # retry that reuses the version number cannot overwrite a tag someone already pulled.
           for img in cloud table-host; do
             docker build -f "deploy/$img.Dockerfile" --build-arg "APP_VERSION=$VERSION" -t "$REGISTRY/games-$img:$GITHUB_SHA" .
-            docker push "$REGISTRY/games-$img:$GITHUB_SHA"
+            scripts/ci/registry-push.sh "$REGISTRY/games-$img:$GITHUB_SHA" # (a failed push is tried again, up to 3 times; D-377)
           done
 
       - name: Update the cluster repository's manifest and apply it
@@ -181,7 +181,7 @@ jobs:
           for img in cloud table-host; do
             for t in "v$VERSION" latest; do
               docker tag "$REGISTRY/games-$img:$GITHUB_SHA" "$REGISTRY/games-$img:$t"
-              docker push "$REGISTRY/games-$img:$t"
+              scripts/ci/registry-push.sh "$REGISTRY/games-$img:$t"
             done
           done
           docker system prune -af --filter "until=168h" || true
