@@ -81,6 +81,12 @@ PLACES = """() => { const top = (e) => { let y = 0; for (; e; e = e.offsetParent
 # What the reveal still hides in view (D-359): a .rv element on the screen that is not yet (nearly) visible.
 HIDDEN_IN_VIEW = """() => [...document.querySelectorAll('.rv')].filter((e) => { const r = e.getBoundingClientRect();
   return r.height > 0 && r.bottom > 0 && r.top < innerHeight && +getComputedStyle(e).opacity < 0.5; }).map((e) => e.tagName + '.' + e.className)"""
+# The side column (D-356) halfway down the rules: whether it stays in view (sticky), its height and top, and where its
+# end is on the screen.
+SIDE_COL = """() => { const r = document.querySelector('.rules').getBoundingClientRect();
+  scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
+  const c = document.querySelector('.side-col'), s = getComputedStyle(c);
+  return { sticky: s.position === 'sticky', height: c.offsetHeight, top: parseFloat(s.top), bottom: c.getBoundingClientRect().bottom, view: innerHeight }; }"""
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
 
@@ -457,6 +463,25 @@ try:
                     page.locator("#developers").scroll_into_view_if_needed()
                     page.wait_for_timeout(600)
                     page.locator("#developers").screenshot(path=os.path.join(OUT, f"website-{href.split('/')[-1]}-developers-{width}.png"))
+            page.close()
+        # The side column stays in view while the rules scroll only where it fits (D-369): on a laptop (1366 × 768,
+        # 1280 × 720) Skat's links and video are taller than the window, and stuck at the top its video stayed below
+        # the window until the rules ended; there it scrolls with the page. Where it fits (1440 × 900) it stays.
+        for width, height in [(1366, 768), (1280, 720), (1440, 900)]:
+            page = b.new_page(viewport={"width": width, "height": height})
+            watch(page, f"side column {width}x{height}")
+            stuck = []
+            for href in games:
+                page.goto(BASE + href)
+                page.wait_for_selector("#scorecard")
+                page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
+                page.wait_for_timeout(100)
+                c = page.evaluate(SIDE_COL)
+                fits = c["top"] + c["height"] <= c["view"]
+                assert c["sticky"] == fits, f"{href} at {width}x{height}: the side column ({c['height']}px) {'stays' if c['sticky'] else 'scrolls'} though it {'fits' if fits else 'does not fit'}"
+                assert not c["sticky"] or c["bottom"] <= c["view"], f"{href} at {width}x{height}: the side column's end is below the window ({c})"
+                stuck.append(c["sticky"])
+            assert any(stuck), f"no game's side column stays in view at {width}x{height}"
             page.close()
         # Each game's page on an iPhone (D-359; Klaus: "I scroll through empty space, then it loads and there is content
         # above"). The pictures of the website are held back until the page has been scrolled to its end, as on a slow

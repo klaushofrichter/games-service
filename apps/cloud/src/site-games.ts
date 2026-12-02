@@ -396,7 +396,12 @@ export function pictureSize(file: Buffer, name: string): { width: number; height
     const tag = file.toString("utf8").match(/<svg\b[^>]*>/)?.[0] ?? "";
     const attr = (a: string) => Number.parseFloat(tag.match(new RegExp(`\\s${a}="([\\d.]+)(px)?"`))?.[1] ?? "");
     const box = tag.match(/\sviewBox="[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)"/);
-    const width = attr("width") || Number(box?.[1]), height = attr("height") || Number(box?.[2]);
+    // One of width and height alone: the other from the viewBox's proportions, as a browser draws it.
+    const bw = Number(box?.[1]), bh = Number(box?.[2]);
+    let width = attr("width"), height = attr("height");
+    if (!width && !height) [width, height] = [bw, bh];
+    else if (!height) height = (width * bh) / bw;
+    else if (!width) width = (height * bw) / bh;
     return width > 0 && height > 0 ? { width: Math.round(width), height: Math.round(height) } : null;
   }
   if (file.subarray(1, 4).toString("latin1") === "PNG") return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };

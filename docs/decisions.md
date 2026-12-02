@@ -31,6 +31,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-159 | D-352 | The exchange window chooses the incoming AI player's options, and the game holds while it is open |
 | D-032, D-090, D-116, D-126, D-159 | D-355 | Logs from before 30 November 2026 are kept but no longer replayed; saves from before can't be resumed; `onSeatLeft` is never called |
 | D-352, D-346 | D-357 | The table's board names its connection in `POST /exchange/hold`; a remote board lets go of its hold without board control; the remote service worker leaves only the website's pages alone |
+| D-356 | D-368 | The side column of a game's page stays in view only where it fits the window |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4108,3 +4109,32 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     with an error instead of exit 4: only a broken service sends one. The apt retry could meet a `dpkg` interrupted by
     its time-out, which apt then refuses until `dpkg --configure -a`; the time-out falls in the downloads, which apt's
     own 30-second time-out ends first, so this was not seen and not changed.
+- **D-369 · 2026-12-01 · Claude** — **Fixes from a code review and a simplify pass of the website's game pages and the
+  board's name keyboard for the deck (D-356 to D-361, D-366, D-367).** Klaus: "we still have a lot of tokens until the
+  reset later today. Do you want to do a /code-review and a /simplify ?" Each finding was checked first; what was fixed
+  has a check that failed before.
+  1. **The side column stays in view only where it fits.** Since D-356 the links and the video box stand in one column
+     that sticks 96 px under the top while the rules scroll. Skat's column is 753 px tall, FM-1 Synth's 660 px: in a
+     1366 × 768 window (and Skat and FM-1 Synth at 1280 × 720) its end stayed below the window, so the video's title
+     and part of its picture could not be seen until the rules (about 4 000 px) were over. A few lines in `game.html`
+     now let the column scroll with the page (`.side-col.tall`) when it is taller than the window under its top; where
+     it fits (1440 × 900, or any game without a video) it stays as before. `scripts/e2e/website.py` checks every game's
+     page at 1366 × 768, 1280 × 720 and 1440 × 900, halfway down the rules.
+  2. **A picture's size from an SVG with only a width or a height.** `pictureSize` took the missing one from the
+     viewBox as it was (`width="64" viewBox="0 0 300 120"` gave 64 × 120 instead of 64 × 26), so such a picture would
+     have had the wrong place kept and moved when it came (no rules picture today has only one). The other now follows
+     the viewBox's proportions; `tests/site-games.test.ts`.
+  3. **A check that could no longer fail:** a page without a video was checked for "youtube", but since D-366 the links
+     are `youtu.be` and the thumbnails `i.ytimg.com`; it now looks for those.
+  - **Simplified, no change on the page:** `.video-card` and its head share `.side-card`'s box and heading styles, and
+    the thumbnail and the drawn suits one placement rule (computed styles compared before and after); the video box's
+    own "no transition with reduced motion" goes, as the site's rule for reduced motion already ends every transition;
+    in `play.html` the comment on switching back to the board alone stands over its own listener again. Skat's page:
+    52 384 → 52 466 bytes, 15 880 → 15 987 compressed, within its bounds (54 000 and 16 000, D-323) but with little
+    room left compressed: the next addition to a game's page needs a look at the bound.
+  - **Looked at, no change:** the escaping in `site-games.ts` (the video's address, thumbnail, label and title; the
+    pictures' sizes are numbers); the phone-only CSS (all of it under `max-width: 640px`; the phone's shorter reveal is
+    overridden by reduced motion, which comes later); the reveal's observer (threshold 0, what is above the view shows
+    at once); the lazy pictures' width and height; the messages between the deck, `play.html` and the board (each
+    checks the origin and the window it comes from; the deck's observer and listener go with its field; a keyboard the
+    board opened itself is never closed by the deck).
