@@ -157,7 +157,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `edges` | Edges seats may be on; must include `north` and `south`. |
 | `localSeat` | Optional edge for a single person at the table when everyone else is remote or AI (they are moved there at the start). For games whose board has a front, like chess. |
 | `dynamicPlayers` | `true`: people who join during a game get a free seat and `onSeatJoined` is called. Default `false`: newcomers wait for the next game. |
-| `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default?, label?, when?, random?, hints?, labels? }`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
+| `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default?, label?, when?, random?, hints?, labels?, pictures? }`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. `pictures: { value: { image?, detail? } }` makes a choice a picture choice: a window of cards instead of a pulldown (section 9, *Settings: the table's and the game's*). On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
 | `ai` | `{ supported, options, timeoutSeconds = 20 (1–600), worker = false, hostConfig = [], notice? }`. `options` uses the settings format (e.g. a play style), plus `random: true` on an enum to give each new AI player a random value (D-226); each AI player has its own values, shown beside its name in the board's settings. `notice` (up to 600 characters, plain text, `https://` links become links) shows under the AI player's options on the board: credit and licence for an engine the AI uses (D-224). Section 7. |
 | `simulation` | `{ supported, headless }`: AI-only games for testing, without a board. |
 | `boardIntents` | Intent names players may also send by touching the board (section 9). |
@@ -457,6 +457,24 @@ The gear on the board opens one window. What is in it comes from three places, a
   with it. Its item names the setting, acts, and asks the table to remember it:
   `{ type: "toggle", setting: "takeBack", label, value: view.takeBack, onChange: async (on) => { if ((await ctx.act(seat, "rule", { takeBack: on })).ok) remember({ takeBack: on }); } }`.
   The locked row of that setting is left out while the item is there. FreeCell's house rule is the example.
+- **A choice worth seeing: pictures** (D-373). A choice (`enum`) with `pictures` is not a pulldown: the board shows the
+  value chosen as a button with its picture, which opens a window of cards, one per value, each with its picture, its
+  name (`labels`) and a short detail (up to 80 characters, such as a map's size). A tap on a card picks it and closes
+  the window; ✕, Escape or a tap beside it close it without a change. The window starts facing the edge the board's
+  windows face, and its four turn buttons turn it to read from any edge of the table; it scrolls for one or two
+  fingers, with the wide bar, when the cards don't fit. It follows the settings' rules: only before the start (then the
+  row is locked, and an open window goes), only while the setting applies (`when`), not on a board that may only watch.
+  `image` is a path in the game's `assets/` folder; draw the pictures from the game's own data (a script, with a test
+  that they are current) rather than copying them from elsewhere. A value without an entry is a card without a picture
+  (a "Random" choice); `{}` gives the window without pictures.
+
+  ```json
+  { "key": "garden", "type": "enum", "label": "Garden", "default": "Random",
+    "values": ["Random", "Rose Court", "Long Walk"],
+    "pictures": {
+      "Rose Court": { "image": "assets/gardens/rose-court.svg", "detail": "1 bed · 8 × 8" },
+      "Long Walk": { "image": "assets/gardens/long-walk.svg", "detail": "2 beds · 16 × 8" } } }
+  ```
 - **The developer settings** (the tools button › Advanced) are the platform's alone: games without a player at the
   table, play from the board, the Game Viewer, simulations. A game adds nothing there and need not know them.
 

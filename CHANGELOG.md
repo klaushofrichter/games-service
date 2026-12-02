@@ -8,6 +8,10 @@ history.
 
 ## [Unreleased]
 
+- Settings: a game's choice can be a picture choice (`pictures` in the manifest): a window of cards with a picture, a
+  name and a short detail each, which turns to any edge of the table with its four buttons and scrolls for one or two
+  fingers with the wide bar. The window that chooses a game stays in the middle of the screen and scrolls when a long
+  pulldown makes it taller than the screen, also facing east or west (D-373).
 - Game keys, from a code review (D-368): a newer package (and a download from GitHub) replaces the installed games
   without a half-deleted moment, so a deletion that stops half way on Windows no longer leaves a broken game that
   later downloads take for current; `download-games --json` with an unreadable key file still prints its JSON; the

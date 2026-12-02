@@ -115,7 +115,33 @@ const settingSchema = z.object({
   /** How each value reads in forms and the settings window (D-248), e.g. `{ "beginner": "Beginner" }`; the value is
    *  what the game gets. */
   labels: z.record(z.string(), z.string()).optional(),
+  /** A choice shown as pictures (D-373): an enum whose values the board offers as cards in a window of their own, each
+   *  with an optional picture (a path in the game's `assets/` folder) and a short detail, e.g. a map's size. Values
+   *  without an entry are cards too; `{}` gives the window without pictures. */
+  pictures: z
+    .record(
+      z.string(),
+      z.object({
+        image: z
+          .string()
+          .regex(/^assets\/[\w./-]+$/, "a picture is a path in the game's assets/ folder")
+          .refine((p) => !p.split("/").includes(".."), "a picture's path stays in the game's assets/ folder")
+          .optional(),
+        detail: z.string().max(80).optional(),
+      }),
+    )
+    .optional(),
 });
+
+/** A picture choice (D-373) is an enum, and its pictures name its own values. */
+const checkPictures = (fields: z.infer<typeof settingSchema>[], ctx: z.RefinementCtx) => {
+  fields.forEach((f, i) => {
+    if (!f.pictures) return;
+    if (f.type !== "enum") ctx.addIssue({ code: "custom", path: [i, "pictures"], message: `${f.key}: only a choice (enum) can be shown as pictures` });
+    for (const v of Object.keys(f.pictures))
+      if (!(f.values ?? []).includes(v)) ctx.addIssue({ code: "custom", path: [i, "pictures", v], message: `${f.key}: "${v}" is not one of its values` });
+  });
+};
 
 /** An AI player's option (play style, level): a setting that may also be picked at random (D-226). */
 const aiOptionSchema = settingSchema.extend({
@@ -156,11 +182,11 @@ export const manifestSchema = z.object({
   localSeat: z.enum(["north", "east", "south", "west"]).optional(),
   dynamicPlayers: z.boolean().default(false),
   saveGame: z.boolean().default(false),
-  settings: z.array(settingSchema).default([]),
+  settings: z.array(settingSchema).superRefine(checkPictures).default([]),
   ai: z
     .object({
       supported: z.boolean(),
-      options: z.array(aiOptionSchema).default([]),
+      options: z.array(aiOptionSchema).superRefine(checkPictures).default([]),
       hostConfig: z.array(z.unknown()).default([]),
       /**
        * Time an AI player may think about one move before the game pauses and the board offers "Play now" (D-112).
