@@ -23,6 +23,11 @@ curl -fs -H "X-Table-Key: $TABLE_KEY" -X POST "$PUBLIC_URL/api/v1/simulation" \
 BASE="$PUBLIC_URL" python3 scripts/e2e/play.py coinflip e2e-out/local-docker
 # Part B: more games from a folder.
 git clone -q --depth 1 -b production https://github.com/klaushofrichter/extra-games ../extra-games
+# The production commit the check recorded at its start (EXTRA_GAMES_SHA, D-376), even when production moved since.
+if [ -n "${EXTRA_GAMES_SHA:-}" ]; then
+  git -C ../extra-games fetch -q --depth 1 origin "$EXTRA_GAMES_SHA"
+  git -C ../extra-games checkout -q FETCH_HEAD
+fi
 mkdir -p ../table-games
 cp -r games/* ../extra-games/games/* ../table-games/
 echo "GAMES=\"$(cd ../table-games && pwd)\"" >> deploy/local/.env

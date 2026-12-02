@@ -67,4 +67,14 @@ describe("the e2e shards (D-375)", () => {
     expect(gate).toContain("needs: e2e-shard");
     expect(gate).toMatch(/\[ "\$RESULT" = "success" \]/);
   });
+
+  it("release PRs gate every shard, and record the base image the Dockerfiles build from (D-376)", () => {
+    const wf = readFileSync(join(root, ".github", "workflows", "production-checks.yml"), "utf8");
+    const names = /^  GATE_CHECKS: (.*)$/m.exec(wf)?.[1].split(",").map((s) => s.trim()) ?? [];
+    expect(names.filter((n) => n.startsWith("e2e ("))).toEqual(Array.from({ length: shards }, (_, i) => `e2e (${i + 1}/${shards})`));
+    const image = /^    node-image docker (\S+)$/m.exec(wf)?.[1];
+    for (const f of ["cloud.Dockerfile", "table-host.Dockerfile"]) {
+      expect(readFileSync(join(root, "deploy", f), "utf8")).toMatch(new RegExp(`^FROM ${image}$`, "m"));
+    }
+  });
 });
