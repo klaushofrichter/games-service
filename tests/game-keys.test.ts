@@ -404,6 +404,10 @@ describe("game keys: the packages' starter", () => {
     expect(existsSync(join(home, "game-key"))).toBe(false); // a refused key isn't saved
     expect((await run(["download-games", "--home", home, "--game-key", "ABCD-EFGH"])).code).toBe(3); // an access code isn't a game key
     expect((await run(["installed-games", "--home", home])).code).toBe(5);
+    // A key file that can't be read: with --json, still one JSON object on stdout (D-368).
+    const unreadable = await run(["download-games", "--home", home, "--json", "--game-key-file", join(home, "missing.txt")]);
+    expect(unreadable.code).toBe(1);
+    expect(JSON.parse(unreadable.out)).toMatchObject({ status: "no-key", exitCode: 1, message: expect.stringMatching(/--game-key-file .* can't be read/) });
     // A key that reaches nothing: the private repositories went from the list.
     const k = await newKey({ scope: { kind: "repos", repos: ["acme/card-games"] } });
     await admin("DELETE", "/admin/api/repos/card-games");
@@ -490,6 +494,14 @@ describe("game keys on Windows (static: no Windows runner for the script in thes
     for (const n of ["gamekey", "gamekeyfile", "savegamekey", "forgetgamekey", "json", "noupdate", "repos", "branch"]) expect(ps1).toMatch(new RegExp(`^\\s+"${n}" \\{`, "m"));
     expect(ps1).toContain('@("", "download-games", "installed-games") -notcontains $Command');
     expect(ps1).toContain("$env:GAME_KEY"); // a key in the environment counts as known (no GitHub question)
+  });
+
+  it("a wrong command line is said on stderr, so -Json leaves stdout empty (D-368)", () => {
+    expect(ps1).toContain("function Stop-Usage([string]$Text) { [Console]::Error.WriteLine($Text); exit 1 }");
+    // Everything from the parameters to the first use of Say is argument checking: nothing there writes to stdout.
+    const parsing = ps1.slice(ps1.indexOf("function Stop-Usage"), ps1.indexOf('$Owner = "klaushofrichter"'));
+    expect(parsing.match(/Stop-Usage "/g)?.length).toBe(4);
+    expect(parsing).not.toContain("Write-Host");
   });
 
   it("forwards to games-service's starter with its home and branch, and exits with its code", () => {

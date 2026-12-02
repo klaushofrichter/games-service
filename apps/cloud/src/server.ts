@@ -552,7 +552,7 @@ export function startCloud(o: CloudOptions) {
   const keyScopeFrom = (v: unknown): KeyScope => {
     const s = parseKeyScope(v);
     if (s.kind === "repos") {
-      const priv = new Set([...gameRepos.repos.values()].filter((r) => r.bundle?.private === true).map((r) => r.repo.toLowerCase()));
+      const priv = new Set(gameRepos.forGameKey(null).map((b) => b.repo.toLowerCase()));
       const bad = s.repos.filter((name) => !priv.has(name));
       if (bad.length) fail(400, `not a private repository on the list (or not fetched yet): ${bad.join(", ")}`);
     }

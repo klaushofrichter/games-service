@@ -8,6 +8,10 @@ history.
 
 ## [Unreleased]
 
+- Game keys, from a code review (D-368): a newer package (and a download from GitHub) replaces the installed games
+  without a half-deleted moment, so a deletion that stops half way on Windows no longer leaves a broken game that
+  later downloads take for current; `download-games --json` with an unreadable key file still prints its JSON; the
+  Windows script's usage errors go to stderr, so `-Json` output stays clean.
 - Fixes from a code review (D-357): a remote board that exchanged its own player away, lost its player or its board
   control lets go of the game's exchange hold at once; a board ends only its own windows' holds, and one replaced by
   another window holds no more; an away player isn't handed to an AI player while an exchange is open for their seat;

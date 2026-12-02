@@ -4079,3 +4079,32 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   that field is gone (saved, or its sheet closed) the board's keyboard closes too; a name keyboard the board opened for
   itself is never closed by the deck. Phones and remote players are unchanged. `scripts/e2e/board_deck.py` takes the
   seat, renames on the board's keyboard, renames on a real keyboard and closes the sheet, each closing the keyboard.
+- **D-368 · 2026-12-01 · Klaus** — **Game keys reviewed: fixes from a code review and a simplify pass.** Klaus: "we
+  still have a lot of tokens until the reset later today. Do you want to do a /code-review and a /simplify ?" Reviewed:
+  game keys (D-362, D-364, D-365: the service's routes and admin API, the console's section, the starter, the Windows
+  script, the packages' workflow, the tests and guides) and the e2e job's apt retry (D-363). The service side held: a
+  key is looked up only by its hash and logged only by its prefix; wrong, expired and revoked keys get the same 401,
+  checked before any 404; the scope is resolved at each request against private repositories still on the list;
+  revoking, deleting and expiry count from the next request; months, scope names, name length and the 1,000-key cap
+  are checked before anything is stored. *Implementation (Claude):* three fixes, each with a test that failed before.
+  - **A newer package replaces the old one without a half-deleted moment.** The starter deleted the installed folder
+    in place and then renamed the new one in. A deletion that stops half way (on Windows, a file another program holds
+    open) left a half-deleted games folder, and since `<name>.json` still named the old hash, every later download
+    took it for the installed package ("unchanged") and the broken game stayed. Now the old folder is moved aside in one
+    rename and deleted afterwards (`swapIn` in `scripts/package/game-keys.ts`); if moving it fails nothing has changed,
+    and a crash between the two renames leaves no folder, which the next download fills. Downloads from GitHub
+    (`fetchGames` in `launch.ts`) use the same function instead of their own copy of the steps.
+    `tests/game-key-install.test.ts` makes the old folder's deletion fail half way.
+  - **`download-games --json` with a key file that can't be read** printed only a line on stderr, no JSON. It now
+    answers as for no key: one object with `status: "no-key"`, `exitCode: 1` and the file's reason as `message`.
+  - **The Windows script's wrong command lines went to stdout.** An unknown option or command, an option without its
+    value, or `-Json` without a command was written with `Write-Host`, which a redirected `powershell -File` sends to
+    stdout, so `-Json` callers got text where they expected JSON or nothing. They now go to stderr (`Stop-Usage`), as
+    the starter's own do; checked with PowerShell 7 on Linux, and statically in `tests/game-keys.test.ts`.
+  - **Simplified:** the console's scope check takes the private repositories from `forGameKey`, the one place that
+    says which repositories a key can reach, instead of repeating its filter.
+  - **Left as they are:** the per-address limits can be spread over many addresses (an IPv6 range), as for access
+    codes (D-113); a 256-bit key can't be guessed anyway. A malformed list from the service (no `key`) ends the starter
+    with an error instead of exit 4: only a broken service sends one. The apt retry could meet a `dpkg` interrupted by
+    its time-out, which apt then refuses until `dpkg --configure -a`; the time-out falls in the downloads, which apt's
+    own 30-second time-out ends first, so this was not seen and not changed.
