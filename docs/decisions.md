@@ -4250,3 +4250,29 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   ends; four shards run this step four times as often. (2) In shard 3, `touch_scroll.py` found no box for the bar's
   thumb right after measuring the bar (the flicker D-374 describes: a window drawn anew takes the bar out until the
   next frame puts it back, D-327); it now waits up to 2 s for the thumb and the bar to show before taking their box.
+- **D-376 · 2026-12-02 · Klaus** — **Release PRs don't test the same code twice.** Klaus approved the proposal ("Do
+  all except 4"): "the release PR's checks confirm that the exact same code (compared by Git tree, so squash merges
+  count) already passed on main, and report green within a minute. They run the full suite only when the code
+  differs", with the required check names unchanged and a summary saying "already tested on <sha> (run <link>)" so
+  Cluster, who merges releases, can verify it. Cluster's condition: "'Already tested' only when all required checks
+  passed on exactly the same code and test setup, otherwise the full suite runs." *Why:* each change ran the full
+  checks twice, on its PR into `main` and again on the release PR, usually on code that had just been tested.
+  *Implementation (Claude):* `.github/scripts/already-tested.sh` (the same script as in the game repositories) is the
+  step after checkout in `test`, each `e2e (n/4)` and `windows`. Every run records, as a notice annotation on its
+  check run, the Git tree it tests and its setup: the digest of `node:26-bookworm-slim`, which both Dockerfiles and the
+  Docker runbook build from, and the `production` commit of extra-games that the runbook adds (Part B). Both are
+  resolved at the start of each job and used by its steps (the image is pulled by digest and tagged before the
+  builds; `scripts/ci/local-docker-runbook.sh` checks out `EXTRA_GAMES_SHA`), so a run uses exactly what it records.
+  On a release PR (a PR into `production`) the step looks at the PR head, main's commits with the release's tree and
+  the heads of the PRs that produced them. When every gated check last passed there with the same tree and setup,
+  each job writes "already tested on <sha> with node-image <digest>, extra-games <sha> (run <link>)" to its summary
+  and skips its remaining steps; it still reports under its own name, and `e2e` still collects the shards. Anything
+  else runs the full suite: another tree; a new base image or extra-games commit; a run that recorded no setup; a
+  check that failed or was cancelled last on that code; a check that branch protection requires on `production` and
+  that the gate neither covers nor always runs; any API error. The game-version check still runs on an
+  already-tested release (it compares with `production`). `codeql` always runs. The same setup means the same tree
+  (code, workflows, lockfiles, the pinned Playwright and Node) and the same recorded inputs; the runner images, the
+  browser's system packages from apt and Playwright's own Python dependencies count as the runner's. PRs into `main`
+  and pushes only record. Tests: `.github/scripts/already-tested.test.sh` (run by `test`), `tests/ci-scripts.test.ts`
+  (the runbook's pinned commit), `tests/e2e-shards.test.ts` (every shard gated; the recorded image is the
+  Dockerfiles').

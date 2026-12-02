@@ -19,7 +19,7 @@ const exe = (file: string, text: string) => {
 };
 
 /** A checkout with a stand-in setup.sh, and stand-ins for docker, curl, git, python3 and sleep; FAIL_URL fails curl there. */
-function runbook(failUrl = "") {
+function runbook(failUrl = "", extra: Record<string, string> = {}) {
   const root = mkdtempSync(join(tmpdir(), "runbook-"));
   dirs.push(root);
   const work = join(root, "work");
@@ -29,7 +29,7 @@ function runbook(failUrl = "") {
   exe(join(bin, "docker"), `echo "docker $*" >> "${root}/calls"`);
   exe(join(bin, "sleep"), "true");
   exe(join(bin, "python3"), "true");
-  exe(join(bin, "git"), `mkdir -p ../extra-games/games/chess`);
+  exe(join(bin, "git"), `echo "git $*" >> "${root}/calls"\nmkdir -p ../extra-games/games/chess`);
   exe(
     join(bin, "curl"),
     `url="\${@: -1}"
@@ -42,8 +42,9 @@ case "$url" in
   *) echo ok;;
 esac`,
   );
-  const r = spawnSync("bash", [SCRIPT], { cwd: work, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAIL_URL: failUrl }, encoding: "utf8" });
-  return { status: r.status, out: r.stdout + r.stderr };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAIL_URL: failUrl, EXTRA_GAMES_SHA: "", ...extra };
+  const r = spawnSync("bash", [SCRIPT], { cwd: work, env, encoding: "utf8" });
+  return { status: r.status, out: r.stdout + r.stderr, calls: readFileSync(join(root, "calls"), "utf8") };
 }
 
 describe("the local Docker runbook's CI script (D-357)", () => {
@@ -51,6 +52,14 @@ describe("the local Docker runbook's CI script (D-357)", () => {
     const r = runbook();
     expect(r.out).not.toContain("::error::");
     expect(r.status).toBe(0);
+  });
+
+  it("checks out the extra-games commit the run recorded, or production's tip without one (D-376)", () => {
+    expect(runbook().calls).not.toContain("git -C ../extra-games fetch");
+    const r = runbook("", { EXTRA_GAMES_SHA: "0123456789abcdef0123456789abcdef01234567" });
+    expect(r.status).toBe(0);
+    expect(r.calls).toContain("git -C ../extra-games fetch -q --depth 1 origin 0123456789abcdef0123456789abcdef01234567");
+    expect(r.calls).toContain("git -C ../extra-games checkout -q FETCH_HEAD");
   });
 
   for (const url of ["http://localhost:8081/health", "http://localhost:8080/health", "http://192.168.1.5:8080/health"]) {
