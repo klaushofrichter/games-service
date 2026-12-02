@@ -1,0 +1,195 @@
+{
+  "id": "orchard",
+  "name": "Orchard",
+  "version": "1.0.0",
+  "sdk": "^0.1",
+  "description": "Test game for the picture choice (D-373): the orchard is chosen from cards with a picture, a name and a size, in a window of their own that turns to any edge and scrolls. Baskets to win applies only to a harvest (D-245). The week is a plain pulldown with 24 choices, which stays centred and on the screen at every edge. Orchard: {orchard}.",
+  "players": {
+    "min": 1,
+    "max": 4
+  },
+  "turnModel": "simultaneous",
+  "seatLayouts": [
+    2,
+    4
+  ],
+  "edges": [
+    "north",
+    "south",
+    "east",
+    "west"
+  ],
+  "test": true,
+  "settings": [
+    {
+      "key": "mode",
+      "type": "enum",
+      "values": [
+        "stroll",
+        "harvest"
+      ],
+      "default": "stroll",
+      "label": "Mode",
+      "labels": {
+        "stroll": "Stroll",
+        "harvest": "Harvest"
+      }
+    },
+    {
+      "key": "orchard",
+      "type": "enum",
+      "values": [
+        "Any orchard",
+        "Amber Hill",
+        "Birch Hollow",
+        "Cider Lane",
+        "Dew Meadow",
+        "Elder Row",
+        "Fern Gate",
+        "Gold Terrace",
+        "Hazel Bend",
+        "Ivy Court",
+        "Juniper Field",
+        "Kestrel Rise",
+        "Linden Walk",
+        "Maple Steps",
+        "Nettle Bank",
+        "Oak Ring",
+        "Pear Hollow",
+        "Quince Yard",
+        "Rowan Plot",
+        "Sorrel Patch"
+      ],
+      "default": "Any orchard",
+      "label": "Orchard",
+      "pictures": {
+        "Amber Hill": {
+          "image": "assets/orchards/amber-hill.svg",
+          "detail": "2 fields · 16 × 8"
+        },
+        "Birch Hollow": {
+          "image": "assets/orchards/birch-hollow.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Cider Lane": {
+          "image": "assets/orchards/cider-lane.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Dew Meadow": {
+          "image": "assets/orchards/dew-meadow.svg",
+          "detail": "2 fields · 16 × 8"
+        },
+        "Elder Row": {
+          "image": "assets/orchards/elder-row.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Fern Gate": {
+          "image": "assets/orchards/fern-gate.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Gold Terrace": {
+          "image": "assets/orchards/gold-terrace.svg",
+          "detail": "2 fields · 16 × 8"
+        },
+        "Hazel Bend": {
+          "image": "assets/orchards/hazel-bend.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Ivy Court": {
+          "image": "assets/orchards/ivy-court.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Juniper Field": {
+          "image": "assets/orchards/juniper-field.svg",
+          "detail": "2 fields · 16 × 8"
+        },
+        "Kestrel Rise": {
+          "image": "assets/orchards/kestrel-rise.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Linden Walk": {
+          "image": "assets/orchards/linden-walk.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Maple Steps": {
+          "image": "assets/orchards/maple-steps.svg",
+          "detail": "2 fields · 16 × 8"
+        },
+        "Nettle Bank": {
+          "image": "assets/orchards/nettle-bank.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Oak Ring": {
+          "image": "assets/orchards/oak-ring.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Pear Hollow": {
+          "image": "assets/orchards/pear-hollow.svg",
+          "detail": "2 fields · 16 × 8"
+        },
+        "Quince Yard": {
+          "image": "assets/orchards/quince-yard.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Rowan Plot": {
+          "image": "assets/orchards/rowan-plot.svg",
+          "detail": "1 field · 8 × 8"
+        },
+        "Sorrel Patch": {
+          "image": "assets/orchards/sorrel-patch.svg",
+          "detail": "2 fields · 16 × 8"
+        },
+        "Any orchard": {
+          "detail": "one of them at random"
+        }
+      }
+    },
+    {
+      "key": "week",
+      "type": "enum",
+      "values": [
+        "Week 1",
+        "Week 2",
+        "Week 3",
+        "Week 4",
+        "Week 5",
+        "Week 6",
+        "Week 7",
+        "Week 8",
+        "Week 9",
+        "Week 10",
+        "Week 11",
+        "Week 12",
+        "Week 13",
+        "Week 14",
+        "Week 15",
+        "Week 16",
+        "Week 17",
+        "Week 18",
+        "Week 19",
+        "Week 20",
+        "Week 21",
+        "Week 22",
+        "Week 23",
+        "Week 24"
+      ],
+      "default": "Week 1",
+      "label": "Week (a long pulldown)"
+    },
+    {
+      "key": "baskets",
+      "type": "int",
+      "min": 1,
+      "max": 9,
+      "default": 3,
+      "label": "Baskets to win a harvest",
+      "when": {
+        "mode": "harvest"
+      }
+    }
+  ],
+  "ai": {
+    "supported": true,
+    "options": []
+  }
+}

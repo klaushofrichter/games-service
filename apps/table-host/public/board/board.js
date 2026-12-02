@@ -4,6 +4,7 @@ import { renderRules } from "/shared/markdown.js";
 import { ROT, W, H, SEAT_COLORS, audio, copyText, esc, gameStore, localFrame, seatName, seatPositions, touchScroll, claimServiceWorkerPage, openTableSocket } from "/shared/board-kit.js";
 import { openViewer } from "/board/viewer.js";
 import { hasStatistics, openStatistics, seatsByName, table as statsTable } from "/board/stats.js";
+import { isPictureChoice, labelFor, pictureCards, pictureFace, sideways, turnButtons } from "/board/picture-choice.js";
 
 const KEY = window.TABLE_KEY;
 // A remote player's copy of the board (phase 1c): it runs inside the cloud's invite page, which carries
@@ -262,7 +263,10 @@ function toast(msg) {
 // turned surface, so on a remote board it is upright for its player already: there they face no edge (D-157).
 const overlayEdge = () => (REMOTE ? "south" : viewEdge());
 function faceFront(el) {
-  if (state) el.style.transform = `rotate(${ROT[overlayEdge()]}deg)`;
+  if (!state) return el;
+  el.style.transform = `rotate(${ROT[overlayEdge()]}deg)`;
+  // Lying across the screen, a window's height is the screen's width (D-373): `faces-side` lets its CSS bound it so.
+  el.classList.toggle("faces-side", sideways(overlayEdge()));
   return el;
 }
 
@@ -302,7 +306,7 @@ function setPanel(o, html) {
  * themselves, also in windows that are not filled with setPanel and in the lists inside them. Looked for when a window
  * is drawn; `touchScroll` sets an element up once and only measures after that.
  */
-const SCROLLERS = ".overlay > .panel:not(.stats-panel):not(.viewer-panel), .viewer-panel .scroll, .viewer-panel .step, pre.raw, .live-trace, .summary-scroll";
+const SCROLLERS = ".overlay > .panel:not(.stats-panel):not(.viewer-panel), .dialog-backdrop > .dialog.form, .viewer-panel .scroll, .viewer-panel .step, pre.raw, .live-trace, .summary-scroll";
 let scrollersDue = 0;
 function findScrollers() {
   cancelAnimationFrame(scrollersDue);
@@ -508,8 +512,7 @@ function settingActive(f, values, fields = []) {
 }
 /** What a choice means (D-246): a setting's `hints` for its value, e.g. a board's description; "" without one. */
 const hintFor = (f, v) => (f.hints && f.hints[String(v)]) || "";
-/** How a setting's value reads (D-248): its `labels` entry ("Beginner" for "beginner"), else the value itself. */
-const labelFor = (f, v) => (f.labels && f.labels[String(v)]) || String(v);
+// How a setting's value reads (D-248), `labelFor`, comes from picture-choice.js, which needs it for its cards.
 
 /**
  * A pulldown that turns with its window (D-248). A native <select> opens its list upright on the screen, so on a board
@@ -546,6 +549,76 @@ document.addEventListener("click", (e) => {
   m.innerHTML = [...sel.options].map((o) => `<button type="button" role="option" class="${o.selected ? "on" : ""}" aria-selected="${o.selected}" data-val="${esc(o.value)}">${esc(o.textContent)}</button>`).join("");
   pick.appendChild(m);
 });
+/**
+ * The picture choice (D-373): a choice setting with `pictures` opens a window of its own instead of a pulldown. Cards
+ * in a grid, each with the value's picture (from the game's assets), its name and a short detail; it scrolls for one or
+ * two fingers with the wide bar (D-306) when they don't fit. A tap on a card picks it and closes the window; ✕, a tap
+ * beside it or Escape close it without a change. It starts facing the edge the board's windows face and follows the
+ * board as they do, until one of its four turn buttons turns it to read from another edge of the table; a remote
+ * board's window is upright for its player already and has none. `valid()` says whether the
+ * choice can still be made (the game not started, the setting still applying): when it can't, the window goes.
+ */
+const pictureFaceHtml = (f, v, game) => {
+  const c = pictureFace(f, v, game);
+  if (!c) return "";
+  return `${c.image ? `<img class="pc-thumb" src="${esc(c.image)}" alt="" draggable="false">` : `<span class="pc-thumb none" aria-hidden="true"></span>`}<span class="pc-face-text"><span class="pc-face-name">${esc(c.label)}</span>${c.detail ? `<small class="pc-face-detail">${esc(c.detail)}</small>` : ""}</span><span class="chev" aria-hidden="true">›</span>`;
+};
+const pictureButton = (f, v, game, attr) => `<button type="button" class="pc-open" ${attr} aria-haspopup="dialog" aria-label="${esc(f.label ?? f.key)}: ${esc(labelFor(f, v))}. Tap to choose">${pictureFaceHtml(f, v, game)}</button>`;
+function openPictureChoice(f, value, { game = null, onPick = () => {}, valid = () => true } = {}) {
+  overlayRoot.querySelector(".overlay.picture-choice")?.remove();
+  const o = document.createElement("div");
+  o.className = "overlay picture-choice";
+  const title = f.label ?? f.key;
+  const cards = pictureCards(f, value, game);
+  let edge = overlayEdge();
+  let ownEdge = false; // turned by its own buttons: it no longer follows the board
+  o.innerHTML = `<div class="pc-frame" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="pc-window"><div class="pc-head"><h2>${esc(title)}</h2><span class="faint pc-count">${cards.length} to choose from · tap one</span>
+        <button type="button" class="pc-close" data-pc-close aria-label="Close without a change">✕</button></div>
+        <div class="pc-scroll"><div class="pc-grid">${cards.map((c) => `<button type="button" class="pc-card ${c.on ? "on" : ""}" data-pc-value="${esc(c.value)}" aria-pressed="${c.on}">
+          <span class="pc-pic">${c.image ? `<img src="${esc(c.image)}" alt="" loading="lazy" draggable="false">` : `<span class="pc-none" aria-hidden="true"></span>`}</span>
+          <span class="pc-name">${esc(c.label)}</span>${c.detail ? `<span class="pc-detail">${esc(c.detail)}</span>` : ""}${c.on ? `<span class="pc-chosen">Chosen</span>` : ""}</button>`).join("")}</div></div></div>
+      <div class="pc-turns"></div></div>`;
+  const frame = o.querySelector(".pc-frame");
+  const scroller = o.querySelector(".pc-scroll");
+  const turn = (to) => {
+    edge = to;
+    frame.style.transform = `rotate(${ROT[edge]}deg)`;
+    frame.classList.toggle("faces-side", sideways(edge));
+    frame.dataset.edge = edge;
+    o.querySelector(".pc-turns").innerHTML = REMOTE
+      ? ""
+      : turnButtons(edge).map((t) => `<button type="button" class="pc-turn ${t.pos} ${t.current ? "current" : ""}" data-pc-turn="${t.edge}" aria-label="Turn this window to the ${t.edge} side" aria-pressed="${t.current}"><span class="arrow" aria-hidden="true">➜</span><small>${t.edge[0].toUpperCase()}${t.edge.slice(1)}</small></button>`).join("");
+  };
+  const close = () => o.remove();
+  // Called as the board draws (render): the board turned, or the choice can no longer be made.
+  o.follow = () => {
+    if (!valid()) return close();
+    if (!ownEdge && overlayEdge() !== edge) turn(overlayEdge());
+  };
+  o.addEventListener("click", (e) => {
+    if (e.target === o) return close();
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.pcClose !== undefined) return close();
+    if (b.dataset.pcTurn) return ((ownEdge = true), turn(b.dataset.pcTurn));
+    if (b.dataset.pcValue !== undefined) {
+      close();
+      if (valid()) onPick(b.dataset.pcValue);
+    }
+  });
+  turn(edge);
+  overlayRoot.appendChild(o);
+  touchScroll(scroller);
+  // The chosen card in sight, in the middle where it can be.
+  const on = o.querySelector(".pc-card.on");
+  if (on) {
+    scroller.scrollTop = Math.max(0, on.offsetTop - (scroller.clientHeight - on.offsetHeight) / 2);
+    on.focus({ preventScroll: true });
+  }
+  return o;
+}
+
 /** A fresh value for an int setting with `random: true` (D-245), e.g. a board's seed: from max(min, 1) to max. */
 const randomFor = (f) => {
   const lo = Math.max(f.min ?? 1, 1);
@@ -635,7 +708,10 @@ function withSettings(text, fields = [], values = {}, { hints = true } = {}) {
 /** Settings whose meaning the description shows as `{key.hint}` (D-249): no second copy under the field. */
 const hintsInText = (text) => new Set([...String(text ?? "").matchAll(/\{(\w+)\.hint\}/g)].map((m) => m[1]));
 
-function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLabel = null, note = "") {
+function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLabel = null, note = "", game = null) {
+  // Pictures of a picture choice (D-373) come from the game's assets: the game being chosen, else the chosen game's
+  // (an AI player's options).
+  const pictureGame = game ?? games.find((x) => x.id === state?.game?.id) ?? null;
   return new Promise((resolve) => {
     const d = document.createElement("div");
     d.className = "dialog-backdrop";
@@ -643,6 +719,11 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
     const inIntro = hintsInText(intro);
     const input = (f) => {
       let v = values[f.key] ?? f.default;
+      // A picture choice (D-373): its value in a hidden field, and a button showing it that opens the window of cards.
+      if (isPictureChoice(f)) {
+        const on = settingActive(f, now, fields);
+        return `<input type="hidden" name="${esc(f.key)}" value="${on ? esc(v ?? "") : ""}" ${on ? "" : "disabled"}>${pictureButton(f, v, pictureGame, `data-pictures="${esc(f.key)}"`)}`;
+      }
       // A setting that doesn't apply now (D-245): disabled and blank; a random one that does, with a fresh value.
       if (!settingActive(f, now, fields)) return padInput(f, "", true);
       // (A number: an AI option's `random` value, D-226, is drawn by the table or the exchange window, D-352.)
@@ -692,7 +773,34 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
       const vals = current();
       for (const el of d.querySelectorAll("[data-hint]")) el.textContent = hintFor(fields.find((f) => f.key === el.dataset.hint), vals[el.dataset.hint]);
     };
-    const follow = (e) => (e && digitsOnly(e), whens(), hints(), introEl() && (introEl().textContent = withSettings(intro, fields, current())));
+    // A picture choice's button shows the value chosen (D-373).
+    const faces = () => {
+      for (const b of d.querySelectorAll("[data-pictures]")) {
+        const f = fields.find((x) => x.key === b.dataset.pictures);
+        const v = d.querySelector(`[name="${f.key}"]`).value || f.default;
+        const html = pictureFaceHtml(f, v, pictureGame);
+        if (b.dataset.face !== html) (b.innerHTML = html), (b.dataset.face = html);
+        b.setAttribute("aria-label", `${f.label ?? f.key}: ${labelFor(f, v)}. Tap to choose`);
+      }
+    };
+    const follow = (e) => (e && digitsOnly(e), whens(), hints(), faces(), introEl() && (introEl().textContent = withSettings(intro, fields, current())));
+    d.addEventListener("click", (e) => {
+      const b = e.target.closest?.("[data-pictures]");
+      if (!b) return;
+      const f = fields.find((x) => x.key === b.dataset.pictures);
+      const el = d.querySelector(`[name="${f.key}"]`);
+      if (el.disabled) return;
+      openPictureChoice(f, el.value, {
+        game: pictureGame,
+        valid: () => d.isConnected && !el.disabled,
+        onPick: (v) => {
+          if (el.value === v) return;
+          el.value = v;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+      });
+    });
     d.addEventListener("input", follow);
     d.addEventListener("change", follow);
     d.addEventListener("click", (e) => {
@@ -731,7 +839,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
 async function chooseGame(id) {
   const g = games.find((x) => x.id === id);
   if (!g) return;
-  const settings = await formDialog(g.name, g.description, g.settings ?? [], {}, "Choose this game");
+  const settings = await formDialog(g.name, g.description, g.settings ?? [], {}, "Choose this game", null, "", g);
   if (settings) act("POST", "/game/select", { gameId: id, settings });
 }
 
@@ -1320,6 +1428,8 @@ function openSettings() {
         return `<span class="stepper"><button data-setting="${esc(f.key)}" data-delta="-1" ${f.min !== undefined && v <= f.min ? "disabled" : ""} aria-label="Less">−</button>
           <span class="value">${esc(v)}</span><button data-setting="${esc(f.key)}" data-delta="1" ${f.max !== undefined && v >= f.max ? "disabled" : ""} aria-label="More">+</button></span>`;
       if (f.type === "bool") return `<button data-setting="${esc(f.key)}" data-toggle class="${v ? "on" : ""}" role="switch" aria-checked="${!!v}">${v ? "On" : "Off"}</button>`;
+      // A picture choice (D-373): the value chosen, as a button that opens the window of cards.
+      if (isPictureChoice(f)) return pictureButton(f, v, state.game, `data-setting-pictures="${esc(f.key)}"`);
       if (f.type === "enum")
         return f.values.length > SEG_MAX
           ? pulldown(`data-setting-select="${esc(f.key)}"`, f.values.map((x) => ({ value: x, label: labelFor(f, x), on: String(v) === x })), f.label ?? f.key)
@@ -1410,6 +1520,7 @@ function openSettings() {
     fsDoc.removeEventListener("fullscreenchange", draw);
     o.remove();
     settingsOverlay = null;
+    overlayRoot.querySelector(".overlay.picture-choice")?.follow(); // a picture choice opened from here goes too (D-373)
   };
   draw();
   const unsub = onState(draw);
@@ -1463,6 +1574,19 @@ function openSettings() {
       } else if (b.dataset.toggle !== undefined) next = !v;
       else if (b.dataset.value !== undefined) next = b.dataset.value;
       if (next !== v) act("POST", "/game/settings", { settings: settingPatch(f.key, next) });
+      return;
+    }
+    if (b.dataset.settingPictures) {
+      const f = gameFields().find((x) => x.key === b.dataset.settingPictures);
+      if (!f) return;
+      const gameId = state.game?.id;
+      // While the game can still be set up, the setting applies and this window is open; otherwise the window goes.
+      const valid = () => settingsOverlay === o && state.phase === "ready" && state.game?.id === gameId && settingActive(f, state.game.settings ?? {}, gameFields());
+      openPictureChoice(f, state.game.settings?.[f.key] ?? f.default, {
+        game: state.game,
+        valid,
+        onPick: (v) => v !== String(state.game.settings?.[f.key] ?? f.default) && act("POST", "/game/settings", { settings: settingPatch(f.key, v) }),
+      });
       return;
     }
     if (b.dataset.settingPad) {
@@ -1698,6 +1822,8 @@ function render() {
   for (const p of overlayRoot.querySelectorAll(".overlay.key-pad > .panel")) faceFront(p);
   // Dialogs too (D-252): a pad opened from one turns with the board, and the window behind it must turn with it.
   for (const d of overlayRoot.querySelectorAll(".dialog-backdrop > .dialog")) faceFront(d);
+  // And a picture choice's window (D-373), which also goes when its choice can no longer be made.
+  for (const o of overlayRoot.querySelectorAll(".overlay.picture-choice")) o.follow?.();
   gameEdge(); // keeps the last north/south facing current, so a game starts facing the way the lobby last did
   if (lobbyPhase()) renderSeats(); // hidden while a game runs: no rebuild on every lobby message then
   if (REMOTE) fit();
