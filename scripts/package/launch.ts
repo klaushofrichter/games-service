@@ -28,7 +28,7 @@ import { gunzipSync } from "node:zlib";
 import JSZip from "jszip";
 import { readTarGz } from "../../packages/protocol/src/bundle.ts";
 import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, type ScreenOptionsGiven } from "../../apps/table-host/src/screen-options.ts";
-import { downloadExit, EXIT, forgetGameKey, installedPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
+import { downloadExit, EXIT, forgetGameKey, installedPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
 
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, and synth-game (FM-1 Synth, a solo game). */
@@ -467,8 +467,7 @@ async function fetchGames(repo: string, branch: string, reposDir: string, token:
     count++;
   }
   if (!count) throw new Error(`no games/ folder on ${branch}`);
-  await rm(at.dir, { recursive: true, force: true });
-  await rename(staging, at.dir);
+  await swapIn(staging, at.dir);
   // The API names the folder <owner>-<name>-<sha>; both keep the full commit in the global header.
   const commit = tarCommit(gz) || (token ? (top.split("-").at(-1) ?? "") : "");
   const info: Download = { repository: repo, branch, commit, downloaded: new Date().toISOString().replace(/\.\d+Z$/, "Z") };
@@ -883,9 +882,16 @@ const packagesJson = (pkgs: InstalledPackage[], changed: Set<string> = new Set()
 
 /** `download-games` (D-362): the key's packages, then stop. Returns the exit code (EXIT). */
 async function downloadGames(o: Options, home: string, reposDir: string): Promise<number> {
-  const k = await gameKeyFor(o, home);
+  // A key file that can't be read is no key either: with --json it is said in the JSON too (D-368), not only on stderr.
+  let k: Awaited<ReturnType<typeof resolveGameKey>> = null;
+  let unreadable = "";
+  try {
+    k = await resolveGameKey({ option: o.gameKey, file: o.gameKeyFile, env: process.env.GAME_KEY, home });
+  } catch (e) {
+    unreadable = (e as Error).message;
+  }
   if (!k) {
-    const message = "No game key: give --game-key KEY, --game-key-file FILE or GAME_KEY, or save one with --save-game-key. A key comes from the person who runs Game Table (ask Klaus Hofrichter).";
+    const message = unreadable || "No game key: give --game-key KEY, --game-key-file FILE or GAME_KEY, or save one with --save-game-key. A key comes from the person who runs Game Table (ask Klaus Hofrichter).";
     if (o.json) say(JSON.stringify({ format: "game-table-download-games/1", status: "no-key", exitCode: EXIT.usage, message, home, packages: packagesJson(await installedPackages(reposDir)) }, null, 2));
     else console.error(message);
     return EXIT.usage;
