@@ -215,7 +215,8 @@ describe("the games' pages (D-344)", () => {
       const at = html.indexOf('id="video"');
       if (!page.video) {
         expect(at, page.id).toBe(-1);
-        expect(html, page.id).not.toContain("youtube");
+        // Nothing of YouTube's: no link (the short links are youtu.be, D-366) and no thumbnail (D-358).
+        expect(html, page.id).not.toMatch(/youtu\.be|youtube\.com|ytimg/);
         continue;
       }
       expect(page.video.youtubeId, page.id).toMatch(/^[A-Za-z0-9_-]{11}$/);
@@ -265,6 +266,11 @@ describe("the games' pages (D-344)", () => {
     expect(pictureSize(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 300, height: 120 });
     expect(pictureSize(Buffer.from('<svg stroke-width="2" width="64px" height="32">'), "a.svg")).toEqual({ width: 64, height: 32 });
     expect(pictureSize(Buffer.from("<svg>"), "a.svg")).toBeNull();
+    // Only one of width and height: the other from the viewBox's proportions, as the browser draws it (D-369).
+    expect(pictureSize(Buffer.from('<svg width="64" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 64, height: 26 });
+    expect(pictureSize(Buffer.from('<svg height="60" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 150, height: 60 });
+    expect(pictureSize(Buffer.from('<svg width="100%" height="60" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 150, height: 60 });
+    expect(pictureSize(Buffer.from('<svg width="64">'), "a.svg")).toBeNull();
     expect(await sizedPictures('<p><img src="/site/rules/none/x.svg" alt=""></p>')).toBe('<p><img src="/site/rules/none/x.svg" alt=""></p>');
   });
 });
