@@ -77,6 +77,15 @@ def check_window(page, edge, chosen):
     assert win.locator(".pc-card.on .pc-chosen").count() == 1
     # A picture for each orchard but the random one, each loaded; name and size on the card.
     wait(lambda: win.evaluate("w => [...w.querySelectorAll('.pc-card img')].every((i) => i.complete && i.naturalWidth > 0)"), 10, "the pictures to load")
+    # Every picture whole and centred in its box, whatever its shape: a square one is not stretched to the card's width
+    # and cut (Klaus: "the one square should show in the middle, centered").
+    cut = win.evaluate("""w => [...w.querySelectorAll('.pc-card')].filter((c) => c.querySelector('img')).map((c) => {
+      const p = c.querySelector('.pc-pic').getBoundingClientRect(), i = c.querySelector('img'), r = i.getBoundingClientRect();
+      const k = Math.min(r.width / i.naturalWidth, r.height / i.naturalHeight), dw = i.naturalWidth * k, dh = i.naturalHeight * k;
+      const inside = r.left >= p.left - 0.5 && r.right <= p.right + 0.5 && r.top >= p.top - 0.5 && r.bottom <= p.bottom + 0.5;
+      const centred = Math.abs((r.left + r.right) / 2 - (p.left + p.right) / 2) < 1 && Math.abs((r.top + r.bottom) / 2 - (p.top + p.bottom) / 2) < 1;
+      return inside && centred && getComputedStyle(i).objectFit === 'contain' && dw <= p.width + 0.5 && dh <= p.height + 0.5 ? null : c.dataset.pcValue; }).filter(Boolean)""")
+    assert not cut, f"pictures cut or off centre in their cards: {cut}"
     assert win.locator(".pc-card img").count() == ORCHARDS - 1
     gold = win.locator(".pc-card[data-pc-value='Gold Terrace']")
     assert gold.locator(".pc-name").inner_text() == "Gold Terrace" and gold.locator(".pc-detail").inner_text() == "2 fields · 16 × 8"
