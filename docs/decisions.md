@@ -4154,3 +4154,60 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   (screenshot 2) should be a yellow background button for higher attention". The Gamers card's badge reads **Install**,
   and the table section's **Build the table →** is the site's primary (brass) button, like Build a game and the game
   directory. `tests/website.test.ts` checks both.
+- **D-372 · 2026-12-02 · Klaus** — **A picture in a game's rules enlarges when tapped.** Klaus: "in the rules for
+  Starforge, we have images associated to the action cards. when the image is tapped, I would like to see a larger
+  version, which goes away on a second tap." For every game, since the platform shows the rules: in the phone's Rules
+  sheet and on the website's game pages, a tapped picture shows as large as the screen allows over a dimmed page; a
+  tap anywhere closes it (Escape too, on the phone), and the sheet stays open. A picture inside a link stays a link.
+  The Skat page's size budget (D-323) grows from 54 000 / 16 000 to 55 000 / 16 300 bytes for the few lines this takes,
+  as D-369 foresaw. `scripts/e2e/play.py rules` taps the first picture of every game's rules, checks it is large and
+  closes with a tap, leaving the sheet open.
+- **D-373 · 2026-12-02 · Klaus** — **A choice can be shown as pictures, in a window of its own that turns; the window
+  that chooses a game stays in the middle.** Klaus, about a game's long choice (a map): "in the settings before starting
+  a … game, there is a pulldown that allows to select the "factory". The pulldown is our own, and it extends beyond the
+  screen, and can't scrolled. Picking the factory is actually an important part of the game. can we open another window
+  when touching the "factory" in the settings?", with "the window should be orientable to the four directions. It
+  should show a set of cards with the name of the factory and the size … It should show a thumbnail of the factory
+  layout, if that is possible … the window needs to be able to handle the number of factory layouts that we have, i.e.
+  ensure that the field of factories can be scrolled when needed", and "a one/two finger scroll is good enough, we do
+  not need a scrollbar. If we do the scrollbar, we want to use the "thick" scrollbar." And: "When the board is in
+  East/West orientation, and we select [the game] in the lobby, we see the "settings". when then touching "factory",
+  the window is not centered anymore."
+  - **The picture choice, for any game** (agreed with Klaus as a platform feature, not one game's window): a setting
+    of type `enum` with `pictures: { value: { image?, detail? } }`. On the board, in the window that chooses the game
+    and in the settings window, the value chosen shows as a button with its picture, name and detail; a tap opens a
+    window of cards, one per value: its picture (a path in the game's `assets/`), its name (`labels`) and a short
+    detail (such as the size). A tap on a card picks it and closes the window; ✕, Escape or a tap beside it close it
+    without a change. It starts facing the edge the board's windows face and follows the board while they do; four
+    turn buttons, one on each side, turn the whole window to read from any edge, as a game's own explanation window already did, and
+    from then on it keeps that edge (a remote board, upright for its player, has none). The cards scroll for one or two
+    fingers, with the wide bar (D-306), when they don't fit. The settings' rules hold: a picture choice is set only
+    before the start (an open window goes when the game starts, the game changes or the setting stops applying, and the
+    row is then locked as any other), only while it applies (`when`, D-245), and a board that may only watch cannot open
+    the window that chooses a game. The manifest checks that `pictures` is on an `enum`, names its values, and points
+    inside `assets/`; a table with an older platform drops the field and shows the pulldown as before.
+  - **The window that chooses a game stays in the middle of the screen and on it.** A long list opened from a pulldown
+    (D-248) made the window taller than the screen: it could not scroll, and facing east or west, where its height lies
+    across the screen, it moved out of the middle (the grid put an item taller than the screen at its start). It now
+    keeps the middle whatever its size, is at most the screen's height (facing north or south) or width (facing east or
+    west), and scrolls inside, for a finger with the wide bar.
+  - *Implementation (Claude):* `apps/table-host/public/board/picture-choice.js` (what the cards say, the turn buttons;
+    `tests/picture-choice.test.ts`) and `openPictureChoice` in `board.js`; `faceFront` marks a window lying across the
+    screen (`faces-side`) for its CSS. `scripts/e2e/picture_choice.py` uses the test game Orchard
+    (`tests/fixtures/picture-choice`) at all four edges: the window that chooses the game centred and on the screen,
+    also with a 24-entry pulldown open; the window of cards centred, facing the board, its pictures loaded, scrolling
+    with a drag in its own frame without picking, each turn button, picking; then the settings window (✕, Escape and a
+    tap beside it change nothing, following the board until turned by hand, the dependent setting, the window gone and
+    the row locked at the start).
+- **D-374 · 2026-12-02 · Claude** — **The wide bar comes when the content grows, not only when the window does.** Release
+  #536's e2e failed in `picture_choice.py`: "no wide bar on the window" with the game window's pulldown list open. The
+  board kit's `touchScroll` (D-306) measured its bar again only when the scroller's own box changed size (a
+  `ResizeObserver` on it); a list opened in a window already at its greatest height adds content without changing the
+  window's size, so the bar stayed hidden until something else redrew the window (locally a redraw usually came in
+  time, in CI not). It now measures again whenever content inside is added or taken away (a `MutationObserver`,
+  childList and subtree, once per batch; adding its own rail settles after one round), and only towards more: when
+  the content shrinks the bar is left to a change of size and the caller's own call, as before, since a window drawn anew
+  in two steps has less content for a moment and hiding the bar then made it flicker (CI caught it in `touch_scroll.py`:
+  the thumb gone right after the bar was measured). The check waits up to a second
+  for the bar instead of looking at the instant of the click. `picture_choice.py` passed five times in a row with this,
+  `touch_scroll.py` and the unit tests too.

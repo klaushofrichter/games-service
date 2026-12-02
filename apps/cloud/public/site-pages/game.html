@@ -62,7 +62,9 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
 .rules blockquote { padding: 12px 18px; border-left: 2px solid var(--brass-deep); background: rgba(15,42,36,.55); border-radius: 0 12px 12px 0; }
 .rules hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
 /* A picture's width and height come with it (site-games.ts, D-359), so its place is kept before it loads. */
-.rules img { margin: 18px auto; border-radius: 12px; }
+.rules img { margin: 18px auto; border-radius: 12px; cursor: zoom-in; }
+.zoom { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(4,14,11,.9); cursor: zoom-out; }
+.zoom img { width: min(92vw, 92vh); height: min(92vw, 92vh); object-fit: contain; }
 .rules .md-table { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--line); border-radius: 12px; }
 .rules table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
 .rules th, .rules td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--line); vertical-align: top; }
@@ -196,6 +198,17 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
 </section>
 </main>
 <script>
+// A rules picture, tapped, shows large; a tap anywhere closes it (D-372).
+document.querySelector(".rules")?.addEventListener("click", (e) => {
+  const i = e.target.closest("img");
+  if (!i || i.closest("a")) return;
+  const o = document.createElement("div");
+  o.className = "zoom";
+  o.innerHTML = '<img alt="">';
+  o.firstChild.src = i.currentSrc || i.src;
+  o.onclick = () => o.remove();
+  document.body.append(o);
+});
 // The carousel (D-344): the track scrolls sideways with snap points, so a finger swipes it, and the buttons, the dots
 // and the arrow keys move it one picture at a time. No library.
 // An endless loop (D-351): a copy of the last picture stands before the first and a copy of the first after the last.

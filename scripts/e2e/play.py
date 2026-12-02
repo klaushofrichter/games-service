@@ -739,6 +739,18 @@ def rules(browser, board):
         for k in range(imgs.count()):
             imgs.nth(k).scroll_into_view_if_needed()
             wait(lambda: imgs.nth(k).evaluate("i => i.complete && i.naturalWidth > 0"), 10, f"{g['id']} image {k}")
+        # A rules picture, tapped, shows large over the sheet; a second tap closes it, the sheet stays (D-372).
+        if imgs.count():
+            imgs.first.click()
+            z = d.locator(".rules-zoom img")
+            z.wait_for(timeout=3000)
+            box = z.bounding_box()
+            assert box["width"] >= 0.85 * 320, f"{g['id']}: the enlarged picture is {box['width']:.0f} px wide"
+            if g["id"] == "pachisi":
+                shot(d, "rules-zoom")
+            d.locator(".rules-zoom").click()
+            wait(lambda: d.locator(".rules-zoom").count() == 0, 3, f"{g['id']}: the enlarged picture to close")
+            assert d.locator(".rules-modal").count() == 1, f"{g['id']}: closing the picture closed the rules"
         if g["settings"]:
             assert d.locator(".rules-settings tr").count() == len(g["settings"]), f"{g['id']}: settings at this table"
         wide = d.evaluate("() => [...document.querySelectorAll('.rules-modal *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.md-table')).map(e => e.tagName + '.' + e.className).slice(0, 3)")
