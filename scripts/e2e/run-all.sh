@@ -67,6 +67,7 @@ CHECKS=(
   "3    3  join_restart.py"
   "4    5  local_table.py"
   "4   52  request_join.py"
+  "2   12  lobby_swipe.py"
 )
 SHARDS=4
 
