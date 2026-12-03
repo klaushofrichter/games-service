@@ -121,6 +121,13 @@ Dates are UTC. "Release" is a release check: a `main` → `production` pull requ
 - **A firmware site's 5xx is a download that failed, as a 404 is.** The game passes over that firmware.
 - The check's own refused download now answers 503, so every run exercises an outage.
 
+### games-service, D-380 (3 Dec)
+
+- **`play.py coinflip` pressed the thumb of Awards and Results where it was before the resize** (a full local run;
+  not seen in CI). The window already scrolls at 1080 px, so the wait for its bar passed before the 420 px viewport
+  reached the bar; the check now measures the bar once it fits the window and holds still for a frame. Before: 7 of
+  10 local runs failed; after: 10 of 10 passed.
+
 ## Still open
 
 - **Rows 38 and 39** are CodeQL on self-hosted runners. They are left to those repositories' CodeQL settings.

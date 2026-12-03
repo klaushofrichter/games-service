@@ -386,11 +386,26 @@ def coinflip(browser, board):
     size = board.viewport_size
     board.set_viewport_size({"width": size["width"], "height": 420})
     board.wait_for_selector(".stats-body.touch-scroll.scrolls .scroll-bar:not([hidden])")
-    bar = board.evaluate("""() => { const b = document.querySelector('.stats-body'), r = b.querySelector('.scroll-bar').getBoundingClientRect(), t = b.querySelector('.scroll-thumb').getBoundingClientRect(),
-      last = [...b.querySelectorAll('.award, td, th, p')].reduce((m, e) => Math.max(m, e.getBoundingClientRect().right), 0);
-      return { width: r.width, left: r.left, own: getComputedStyle(b).scrollbarWidth, last, x: t.left + t.width / 2, y: t.top + t.height / 2 }; }""")
+    # The window may already scroll a little at full height, so the bar can be there before the new size reaches it:
+    # its ResizeObserver measures it again a frame later, and a thumb measured before that is pressed where it no
+    # longer is (D-380). So measure it once it is sized for the window as it is now and holds still for a frame.
+    bar = board.evaluate("""async () => { const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+      const b = document.querySelector('.stats-body');
+      const measure = () => { const bar = b.querySelector('.scroll-bar'), r = bar.getBoundingClientRect(), t = b.querySelector('.scroll-thumb').getBoundingClientRect();
+        const last = [...b.querySelectorAll('.award, td, th, p')].reduce((m, e) => Math.max(m, e.getBoundingClientRect().right), 0);
+        return { width: r.width, left: r.left, top: r.top, height: r.height, fits: !bar.hidden && Math.abs(r.height - (b.clientHeight - 16)) < 1,
+          own: getComputedStyle(b).scrollbarWidth, last, x: t.left + t.width / 2, y: t.top + t.height / 2, thumb: t.height }; };
+      let was = null;
+      for (let i = 0; i < 120; i++) {
+        await frame();
+        const now = measure();
+        if (now.fits && was && JSON.stringify(now) === JSON.stringify(was)) return now;
+        was = now;
+      }
+      throw new Error('the bar of Awards and Results did not settle: ' + JSON.stringify(was)); }""")
     assert 26 <= bar["width"] <= 32 and bar["own"] == "none", f"Awards and Results has no wide bar of its own: {bar}"
     assert bar["last"] <= bar["left"], f"Awards and Results lies under its bar: {bar}"
+    assert bar["top"] < bar["y"] < bar["top"] + bar["height"], f"the thumb of Awards and Results is not on its bar: {bar}"
     board.mouse.move(bar["x"], bar["y"])
     board.mouse.down()
     board.mouse.move(bar["x"], bar["y"] + 60, steps=4)
