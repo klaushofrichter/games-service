@@ -285,13 +285,36 @@ function putHtml(el, html) {
  * an unchanged panel reset its scroll position (Done scrolled out of reach) and could lose a tap that started on a
  * button that was replaced before the finger lifted. So it is rebuilt only when its content changes, and keeps its
  * scroll position when it is.
+ *
+ * A window drawn anew keeps its panel element (D-381): only what is inside it is replaced, and the panel takes the new
+ * markup's attributes. Its wide bar stays in place with it (the same thumb, never out of the page) and a finger
+ * dragging it or the thumb keeps going: a window that redraws while it opens (Advanced, when the platform's version
+ * arrives) replaced the whole panel, which ended a drag that had started and left the thumb found a moment before out
+ * of the page.
  */
+const PANEL_OWN = ["touch-scroll", "scrolls", "faces-side"]; // classes the panel gets from touchScroll and faceFront
 function setPanel(o, html) {
   if (o.dataset.html !== html) {
-    const top = o.querySelector(".panel")?.scrollTop ?? 0;
-    o.innerHTML = html;
+    const old = o.querySelector(":scope > .panel");
+    const top = old?.scrollTop ?? 0;
+    const t = document.createElement("template");
+    t.innerHTML = html;
+    const fresh = t.content.firstElementChild;
+    if (old && o.childElementCount === 1 && t.content.childElementCount === 1 && fresh.classList.contains("panel")) {
+      for (const a of [...old.attributes]) if (a.name !== "class" && a.name !== "style" && !fresh.hasAttribute(a.name)) old.removeAttribute(a.name);
+      for (const a of fresh.attributes) if (a.name !== "class" && a.name !== "style") old.setAttribute(a.name, a.value);
+      const own = PANEL_OWN.filter((c) => old.classList.contains(c));
+      old.className = fresh.className;
+      old.classList.add(...own);
+      const turn = old.style.transform; // (faceFront's)
+      old.style.cssText = fresh.style.cssText;
+      old.style.transform ||= turn;
+      // Everything but the bar's rail goes (taking the rail out, even for a moment, would let go of a thumb in hand).
+      for (const n of [...old.childNodes]) if (!n.classList?.contains("scroll-rail")) n.remove();
+      old.append(...fresh.childNodes);
+    } else o.innerHTML = html;
     o.dataset.html = html;
-    const panel = o.querySelector(".panel");
+    const panel = o.querySelector(":scope > .panel");
     if (panel) {
       panel.scrollTop = top;
       touchScroll(panel); // a wide bar and the fingers themselves, for the table's touchscreen (D-306); drawn anew, so again
