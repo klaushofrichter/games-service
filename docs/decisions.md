@@ -34,6 +34,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-356 | D-368 | The side column of a game's page stays in view only where it fits the window |
 | D-374, D-375 | D-377 | The wide bar hides only when there is still less to scroll a frame later; `touch_scroll.py` takes the bar's box at once, without D-375's 2 s wait |
 | D-026, D-033 | D-379 | The local join code is 4 digits; a remote player's invite code is 8 letters (no I or O); pairing and access codes keep the alphabet |
+| D-363, D-375 | D-383 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4451,3 +4452,18 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/e2e/lobby_swipe.py` (new, shard 2: mid-drag the next page in sight and moving, four titles, a redraw
   mid-drag, past half, a short slow drag, flicks both ways and round the end, up-or-down first, arrows and dots, a tap
   and a drag on a tile, a resize, reduce motion); `layout.py`'s swipe on a board facing west passes unchanged.
+- **D-383 · 2026-12-03 · Claude** — **The apt retry of the browser's system packages, hardened (D-375).** A review of
+  D-375's step "Chromium's system dependencies" found: apt waited up to 300 s for dpkg's lock, longer than a try
+  (`timeout 270`), so a try waiting for the lock of the try before it could never succeed; a try ended mid-install left
+  dpkg interrupted, which apt refuses until `dpkg --configure -a`; the loop also waited after its last try; it always
+  used `sudo`, though a job on a self-hosted runner can run as root; and the `e2e-shard` job's cap was below the step's
+  worst case. Now apt waits at most 120 s for the lock (`DPkg::Lock::Timeout "120"`); each try is `timeout -k 10 270`
+  (killed 10 s after its SIGTERM); before the second and third try the step waits 15, then 30 s and, as root, runs
+  `dpkg --configure -a` and `apt-get -f install -y` (within `timeout -k 5 90`, failures ignored), so dpkg finishes what
+  an ended try left, and the apt-get that try started as root, which `timeout` cannot end, is bounded by apt's own
+  30-second time-outs while the next try waits for its lock; `sudo` is used only when not root
+  (`SUDO=$([ "$(id -u)" = 0 ] || echo sudo)`). The worst case is 3 × 280 s + 45 s + 2 × 95 s, about 18 minutes: the
+  step's cap goes from 15 to 20 minutes and the `e2e-shard` job's from 30 to 60, enough for the setup, the browser, this
+  step and the browser checks with their own caps. The shards still run only on GitHub's runners; the step is the same
+  as the game repositories'. Only this setup is retried, never a check. *Implementation (Claude):*
+  `.github/workflows/production-checks.yml`.

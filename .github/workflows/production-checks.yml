@@ -113,7 +113,7 @@ jobs:
   e2e-shard:
     name: e2e (${{ matrix.shard }}/4)
     # On GitHub's runners, never the self-hosted one (Playwright OOM-kills at its 512Mi).
-    timeout-minutes: 30
+    timeout-minutes: 60
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -153,20 +153,27 @@ jobs:
       - run: python -m playwright install chromium
         if: steps.browsers.outputs.cache-hit != 'true' && steps.gate.outputs.tested != 'true'
         timeout-minutes: 5
-      # The system libraries and fonts Chromium needs, from apt (D-363): Ubuntu's mirrors stalled this step twice on
-      # 2026-12-01 (security.ubuntu.com fonts, 5-minute timeout). apt retries each file and gives up on a stalled
-      # connection after 30 s, and the whole install is tried up to three times; only this setup is retried, never
-      # the tests. `timeout` ends Playwright's installer but not the apt-get it started as root, which goes on holding
-      # dpkg's lock, so a retry waits up to 5 minutes for that lock instead of failing at once (D-375).
+      # The system libraries and fonts Chromium needs, from apt (D-363, D-375, D-383): Ubuntu's mirrors stalled this
+      # step twice on 2026-12-01 (security.ubuntu.com fonts, 5-minute timeout); apt gives up on a stalled connection
+      # after 30 s.
+      # apt tries each file again; the install is tried up to three times, 15 and 30 s apart (about 18 minutes at
+      # most). A try ended by its time-out can leave dpkg interrupted and the apt-get it started as root still holding
+      # dpkg's lock: before each retry dpkg finishes its work (`dpkg --configure -a`, `apt-get -f install`), and apt
+      # waits up to 2 minutes for the lock, well within a try. As root (a self-hosted runner) no sudo. Only this setup
+      # is retried, never a check.
       - name: Chromium's system dependencies
         if: steps.gate.outputs.tested != 'true'
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
-          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nDPkg::Lock::Timeout "300";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
+          SUDO=$([ "$(id -u)" = 0 ] || echo sudo)
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nDPkg::Lock::Timeout "120";\n' | $SUDO tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
           for i in 1 2 3; do
-            timeout 270 python -m playwright install-deps chromium && exit 0
+            if [ "$i" -gt 1 ]; then
+              sleep $(((i - 1) * 15))
+              $SUDO timeout -k 5 90 sh -c 'export DEBIAN_FRONTEND=noninteractive; dpkg --configure -a; apt-get -f install -y' || true
+            fi
+            timeout -k 10 270 python -m playwright install-deps chromium && exit 0
             echo "::warning::installing Chromium's system dependencies failed (attempt $i of 3)"
-            sleep $((i * 15))
           done
           exit 1
       # Each check's seconds go into the job's summary.
