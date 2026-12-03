@@ -5,6 +5,7 @@ import { ROT, W, H, SEAT_COLORS, audio, copyText, esc, gameStore, localFrame, se
 import { openViewer } from "/board/viewer.js";
 import { hasStatistics, openStatistics, seatsByName, table as statsTable } from "/board/stats.js";
 import { isPictureChoice, labelFor, pictureCards, pictureFace, sideways, turnButtons } from "/board/picture-choice.js";
+import { PAGE_SIZE, dragOffset, jumpStep, neighbours, pageCount, pageStride, releaseSpeed, settle, snapMs, wrapPage } from "/board/games-pager.js";
 
 const KEY = window.TABLE_KEY;
 // A remote player's copy of the board (phase 1c): it runs inside the cloud's invite page, which carries
@@ -2054,21 +2055,30 @@ function renderLobby() {
       ${toolbar()}
     </section>${joinPanel()}`;
   sizeTiles();
+  keepStrip();
 }
 
 // The lobby shows the games a page at a time (three tiles fit beside the join panel), with arrows and dots. The pages
-// go round (D-295): after the last comes the first again, by the arrows or by a swipe across the tiles.
-const PAGE_SIZE = 3;
+// go round (D-295): after the last comes the first again, by the arrows or by a swipe across the tiles. The page
+// arithmetic is in games-pager.js.
 let gamePage = 0;
-let slideIn = ""; // "next" or "prev": the page just turned slides in from that side, once
-const gamePages = () => Math.max(1, Math.ceil(games.length / PAGE_SIZE));
-/** Turn the games page by `step` (±1), round the end to the other end, with the slide. */
+const gamePages = () => pageCount(games.length);
+/** Turn the games page by `step` (±1), round the end to the other end; the new page slides in from that side. */
 function turnPage(step) {
   const pages = gamePages();
   if (pages < 2) return;
-  gamePage = (((gamePage + step) % pages) + pages) % pages;
-  slideIn = step > 0 ? "next" : "prev";
+  showPage(wrapPage(gamePage + step, pages), step);
+}
+/**
+ * Show games page `to`, sliding in from the side `step` gives (+1 from the right, -1 from the left): at once the page
+ * shown in the grid (the dots and a tap see it), the page before it beside it on the other side, and the strip slides
+ * from `from` px (a whole page by default; where a finger left it after a swipe) to rest.
+ */
+function showPage(to, step, from = step * pageStrideNow()) {
+  const was = gamePage;
+  gamePage = to;
   render();
+  if (was !== to) slideStrip({ from, peek: was });
 }
 /** A remote board that may not operate the table: a watcher, or board control switched off (D-167, D-170). */
 /**
@@ -2090,58 +2100,150 @@ const tileHtml = (g) => `<button class="tile ${g.selectable ? "selectable" : ""}
 function gameTiles() {
   const pages = gamePages();
   gamePage = Math.min(gamePage, pages - 1);
-  const tiles = games.slice(gamePage * PAGE_SIZE, (gamePage + 1) * PAGE_SIZE).map(tileHtml).join("");
+  const tiles = pageTiles(gamePage);
   const pager = pages < 2 ? "" : `<div class="pager">
       <button data-page="-1" aria-label="Previous games">‹</button>
       ${Array.from({ length: pages }, (_, i) => `<button class="dot ${i === gamePage ? "on" : ""}" data-page-to="${i}" aria-label="Games page ${i + 1}"></button>`).join("")}
       <button data-page="1" aria-label="More games">›</button>
       <span class="faint">${games.length} games</span></div>`;
-  const slide = slideIn ? ` slide-${slideIn}` : "";
-  slideIn = ""; // the slide plays once: a redraw for a lobby message shows the page as it is
-  return `<div class="games${slide}"${pages > 1 ? " data-swipe" : ""}>${tiles}</div>${pager}`;
+  // The pages are a strip (D-382): the page shown in its grid, and while a finger drags it or a page slides in, the
+  // pages beside it (.games-peek, drawn when needed); the view clips the strip at the grid's edges.
+  return `<div class="games-view"${pages > 1 ? " data-swipe" : ""}><div class="games-track"><div class="games">${tiles}</div></div></div>${pager}`;
 }
+const pageTiles = (page) => games.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(tileHtml).join("");
 
 /**
  * A swipe across the game tiles turns the page (D-295): toward the left the next three, toward the right the ones
  * before, round the ends. Left and right are the lobby's own, however the board turns it (the table's front edge, a
  * remote board turned to its player): the finger's movement is taken back through the tiles' on-screen transform.
- * The tiles follow the finger; let go past a fifth of their width (or 80 px) and the next page slides in, short of it
- * they spring back. A swipe is not a tap: the tile under the finger is not chosen.
+ * The pages move with the finger as one strip (D-382): the page beside slides in while the finger moves, so up to four
+ * titles show, two whole and two cut at the edges. Let go and the strip snaps to the nearest page; a quick flick turns
+ * the page however short the drag. The first movement decides: across the pages it is a swipe, else it never becomes
+ * one. A drag of either kind is not a tap: the tile under the finger is not chosen. With *reduce motion* the strip
+ * still follows the finger, but snaps and turns without sliding.
  */
-let swipe = null; // { id, x, y, dx, moving, frame }
+let swipe = null; // { id, x, y, dx, moving, dead, frame, samples }
+let slide = null; // the strip sliding to rest: { timer }
 let swallowClick = false;
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const stripParts = () => {
+  const view = center.querySelector(".games-view[data-swipe]");
+  const track = view?.querySelector(".games-track");
+  const grid = track?.querySelector(".games");
+  return grid ? { view, track, grid } : null;
+};
+/** The distance between two pages in the strip as it is laid out now (the grid's own width, before any transform). */
+const pageStrideNow = () => pageStride(center.querySelector(".games")?.offsetWidth ?? 0);
+/** Draw the pages beside the one shown: `sides` maps -1 (left) and +1 (right) to a page. They can't be tapped. */
+function drawPeeks({ track, grid }, sides) {
+  for (const p of track.querySelectorAll(".games-peek")) p.remove();
+  const stride = pageStride(grid.offsetWidth);
+  for (const [side, page] of Object.entries(sides)) {
+    const peek = document.createElement("div");
+    peek.className = "games-peek";
+    peek.inert = true;
+    peek.setAttribute("aria-hidden", "true");
+    peek.innerHTML = pageTiles(page);
+    for (const t of peek.querySelectorAll("[data-game], [data-room]")) (t.removeAttribute("data-game"), t.removeAttribute("data-room"));
+    peek.style.setProperty("--tile-min", grid.style.getPropertyValue("--tile-min"));
+    peek.style.width = `${grid.offsetWidth}px`;
+    peek.style.transform = `translate3d(${Number(side) * stride}px,0,0)`;
+    peek.dataset.side = side;
+    track.appendChild(peek);
+  }
+}
+const placeTrack = (track, x) => (track.style.transform = x ? `translate3d(${x}px,0,0)` : "");
+/** The strip at rest: the page shown in place, nothing beside it. */
+function restStrip() {
+  if (slide) clearTimeout(slide.timer);
+  slide = null;
+  const parts = stripParts();
+  if (!parts) return;
+  parts.track.classList.remove("moving");
+  parts.track.style.transition = "";
+  placeTrack(parts.track, 0);
+  for (const p of parts.track.querySelectorAll(".games-peek")) p.remove();
+}
+/**
+ * Slide the strip from `from` px to rest. `peek`: the page drawn beside the one shown, on the side the strip comes
+ * from (the page that was shown before a turn); without it the pages already drawn stay. No slide with reduce motion.
+ */
+function slideStrip({ from, peek }) {
+  if (slide) clearTimeout(slide.timer);
+  slide = null;
+  const parts = stripParts();
+  if (!parts || !from || reduceMotion()) return restStrip();
+  const { track } = parts;
+  const stride = pageStride(parts.grid.offsetWidth);
+  if (peek !== undefined) drawPeeks(parts, { [from > 0 ? -1 : 1]: peek });
+  const ms = snapMs(from, stride);
+  track.classList.add("moving");
+  track.style.transition = "none";
+  placeTrack(track, from);
+  void track.offsetWidth; // the start in place before the transition begins
+  track.style.transition = `transform ${ms}ms cubic-bezier(.2,.7,.3,1)`;
+  placeTrack(track, 0);
+  slide = { timer: setTimeout(restStrip, ms + 40) };
+}
+/** After the lobby was drawn anew: a finger still dragging keeps the strip where it was; a slide ends at rest. */
+function keepStrip() {
+  if (slide) clearTimeout(slide.timer);
+  slide = null;
+  if (!swipe?.moving) return;
+  const parts = stripParts();
+  if (!parts) return void (swipe = null);
+  const { prev, next } = neighbours(gamePage, gamePages());
+  drawPeeks(parts, { [-1]: prev, 1: next });
+  parts.track.classList.add("moving");
+  placeTrack(parts.track, dragOffset(swipe.dx, pageStride(parts.grid.offsetWidth)));
+}
+// The click a lifted finger may still bring is swallowed, not a later tap: a new press is never one to swallow.
+addEventListener("pointerdown", () => (swallowClick = false), true);
 center.addEventListener("pointerdown", (e) => {
-  const grid = e.target.closest?.(".games[data-swipe]");
-  if (!grid || swipe) return;
-  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, moving: false };
+  const view = e.target.closest?.(".games-view[data-swipe]");
+  if (!view || swipe) return;
+  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, moving: false, dead: false, samples: [] };
 });
 addEventListener("pointermove", (e) => {
-  if (!swipe || e.pointerId !== swipe.id) return;
-  const grid = center.querySelector(".games[data-swipe]");
-  if (!grid) return void (swipe = null);
-  // taken once per swipe: the board doesn't turn under a finger, and the tiles' own slide doesn't turn a vector
-  swipe.frame ??= localFrame(grid);
+  if (!swipe || e.pointerId !== swipe.id || swipe.dead) return;
+  const parts = stripParts();
+  if (!parts) return void (swipe = null);
+  // taken once per swipe: the board doesn't turn under a finger, and the strip's own movement doesn't turn a vector
+  swipe.frame ??= localFrame(parts.grid);
   const d = swipe.frame(e.clientX - swipe.x, e.clientY - swipe.y);
-  if (!swipe.moving && Math.abs(d.x) > 12 && Math.abs(d.x) > Math.abs(d.y) * 1.2) swipe.moving = true;
-  if (!swipe.moving) return;
+  if (!swipe.moving) {
+    if (Math.hypot(d.x, d.y) <= 12) return;
+    // The first movement decides: along the pages a swipe, else none for this finger (still not a tap).
+    if (Math.abs(d.x) <= Math.abs(d.y) * 1.2) return void (swipe.dead = true);
+    swipe.moving = true;
+    restStrip(); // a page still sliding in stops where it is going
+    const { prev, next } = neighbours(gamePage, gamePages());
+    drawPeeks(parts, { [-1]: prev, 1: next });
+    parts.track.classList.add("moving");
+    parts.track.style.transition = "none";
+  }
   swipe.dx = d.x;
-  grid.style.transition = "none";
-  grid.style.transform = `translateX(${d.x}px)`;
-  grid.style.opacity = String(Math.max(0.35, 1 - Math.abs(d.x) / (grid.clientWidth || 1)));
+  swipe.samples.push({ t: e.timeStamp, x: d.x });
+  if (swipe.samples.length > 12) swipe.samples.shift();
+  placeTrack(parts.track, dragOffset(d.x, pageStride(parts.grid.offsetWidth)));
 });
 const endSwipe = (e) => {
   if (!swipe || e.pointerId !== swipe.id) return;
-  const { moving, dx } = swipe;
+  const { moving, dead, dx, samples } = swipe;
   swipe = null;
-  if (!moving) return;
+  if (!moving && !dead) return;
   swallowClick = true; // the click that follows the lifted finger
   setTimeout(() => (swallowClick = false), 400);
-  const grid = center.querySelector(".games[data-swipe]");
-  if (e.type !== "pointercancel" && Math.abs(dx) > Math.min(80, (grid?.clientWidth ?? 400) / 5)) return turnPage(dx < 0 ? 1 : -1);
-  if (!grid) return;
-  grid.style.transition = "transform .2s ease-out, opacity .2s ease-out";
-  grid.style.transform = "";
-  grid.style.opacity = "";
+  if (!moving) return;
+  const parts = stripParts();
+  if (!parts) return;
+  const stride = pageStride(parts.grid.offsetWidth);
+  const at = dragOffset(dx, stride);
+  const pages = gamePages();
+  const step = e.type === "pointercancel" ? 0 : settle({ dx, stride, speed: releaseSpeed(samples, e.timeStamp), pages });
+  if (!step) return slideStrip({ from: at });
+  // The strip slides on from where the finger left it: the page that was shown is now the one beside.
+  showPage(wrapPage(gamePage + step, pages), step, at + step * stride);
 };
 addEventListener("pointerup", endSwipe);
 addEventListener("pointercancel", endSwipe);
@@ -2664,7 +2766,7 @@ center.addEventListener("click", async (e) => {
   if (d.game) chooseGame(d.game);
   else if (d.room) makeRoom(d.room);
   else if (d.page) turnPage(Number(d.page));
-  else if (d.pageTo && Number(d.pageTo) !== gamePage) ((slideIn = Number(d.pageTo) > gamePage ? "next" : "prev"), (gamePage = Number(d.pageTo)), render());
+  else if (d.pageTo && Number(d.pageTo) !== gamePage) showPage(Number(d.pageTo), jumpStep(gamePage, Number(d.pageTo)));
   else if (d.config) configureAi(d.config);
   else if (d.layout) act("POST", "/layout", { seats: Number(d.layout) });
   else if ("addAi" in d) act("POST", "/ai", {});

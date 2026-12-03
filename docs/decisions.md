@@ -4422,3 +4422,32 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   not scroll Awards and Results" fails now and then with and without this change; #546 deals with it, D-380.) No wait
   was added: the thumb's box is still taken at once.
   *Implementation (Claude):* `apps/table-host/public/board/board.js` (`setPanel`), `scripts/e2e/touch_scroll.py`.
+- **D-382 · 2026-12-03 · Klaus** — **The lobby's pages of games move with the finger.** "In the lobby, there are three
+  game squares, that show pages of games that are available. Users can use left/right or direct page access. They can
+  also swipe. When swiping, it only shows the current page and reveals the new page with three squares when the swipe
+  ends. I would like to keep the pagination, but the swipe should show the new page content while the swipe happens.
+  So there are up to four game titles visible (two of three complete, and possibly a third and fourth partially). It's
+  OK to "snap" to pages with an animation when the swipe movement ends in-between pages." The pages stay pages of
+  three, round and round (D-295), with the arrows, the dots and the count. They are now a strip: the page shown in its
+  grid and, while a finger drags it or a page slides in, the pages beside it, a grid's width apart (with the gap
+  between two tiles), cut off at the grid's edges. The strip follows the finger 1:1 (in the lobby's own left and right,
+  however the board turns, D-295), at most one page either way, so mid-swipe up to four titles show: two whole, two
+  cut. Let go and it snaps, with a slide of 120–320 ms (the shorter the less is left), to the nearest page: past half a
+  page turns it (D-295's fifth of the width, at most 80 px, is gone), short of it springs back; a quick flick (450 px a
+  second or faster over the last 100 ms, the way it was dragged) turns the page however short the drag, and a flick
+  back the other way returns to the page it started on. There is no end to clamp at: past the last page comes the first
+  (D-295), so the page beside the last is the first. The arrows and the dots slide the same strip (a dot's later page
+  comes in from the right, as before); the dots, and what a tap or the browser checks see, are the new page at once, the
+  slide runs on top. The first movement decides (past 12 px): along the pages it is a swipe, up or down it never becomes
+  one; either drag is not a tap, and a new press is never swallowed as the click of an earlier drag. With *reduce
+  motion* the strip still follows the finger (that is the person moving it), but the arrows, the dots and a let-go
+  swipe jump. A lobby message that redraws the lobby mid-drag keeps the strip under the finger; one mid-slide ends it at
+  rest. Nothing is kept between drags: a resize, a turn of the board or a changed list of games is measured at the next
+  drag. The strip moves by `translate3d` on one element. The phone has no pager; the website's photo stack (D-330)
+  already follows the finger and its screenshot carousel (D-344) scrolls natively, so neither changed.
+  *Implementation (Claude):* `apps/table-host/public/board/games-pager.js` (new: the page and snap arithmetic),
+  `board.js` (`gameTiles`, `showPage`, `slideStrip`, `keepStrip`, the swipe handlers), `board.css` (`.games-view`,
+  `.games-track`, `.games-peek`; the slide keyframes are gone). Checks: `tests/games-pager.test.ts`;
+  `scripts/e2e/lobby_swipe.py` (new, shard 2: mid-drag the next page in sight and moving, four titles, a redraw
+  mid-drag, past half, a short slow drag, flicks both ways and round the end, up-or-down first, arrows and dots, a tap
+  and a drag on a tile, a resize, reduce motion); `layout.py`'s swipe on a board facing west passes unchanged.
