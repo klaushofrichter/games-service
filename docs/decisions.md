@@ -4388,6 +4388,19 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `tests/lobby.test.ts`, `tests/away.test.ts`, `tests/cloud.test.ts`, `tests/service.test.ts`, `tests/remote.test.ts`,
   an old-format invite in `tests/store.test.ts`; `scripts/e2e/request_join.py` (new, shard 4), and the 4 digits in
   `scripts/e2e/join_restart.py` and `scripts/e2e/local_table.py`.
+- **D-380 · 2026-12-03 · Claude** — **The coinflip check presses the bar's thumb where it is after the resize.**
+  `play.py coinflip` failed in a full local run: "dragging the bar did not scroll Awards and Results". It sets a
+  420 px high viewport, waits for the window's wide bar (D-306) and measures its thumb. Awards and Results already
+  scrolls a little at 1080 px (885 px of content in 864 px here), so the bar was there before the resize and the wait
+  passed at once; the thumb was measured with its size for the old window (827 px in an 848 px bar), and the bar's
+  ResizeObserver sized it for the new one (90 px in 267 px) a frame later. The press landed below the bar, on the
+  window's body, and nothing scrolled (an instrumented run logged the press's target, the thumb's box and `scrollTop`).
+  In CI the window does not scroll at 1080 px, so the wait waited for the resize and the check passed. The product is
+  right: the bar is measured again in the frame of the resize, before anyone can press it. The check now measures the
+  bar once it is sized for the window as it is (its height is the window's less 16 px) and two measurements a frame
+  apart are equal, and asserts that the thumb lies on the bar before it presses. Before: 7 of 10 runs failed locally;
+  after: 10 of 10 passed.
+  *Implementation (Claude):* `scripts/e2e/play.py` (`coinflip`), `docs/runbooks/ci-failures-2026-12.md`.
 - **D-381 · 2026-12-03 · Claude** — **A window drawn anew keeps its panel.** PR #546's e2e (a change only to
   `play.py`) failed in `touch_scroll.py`: ".overlay.advanced .panel .scroll-thumb is not on the screen right after the
   bar was measured (D-377)". The bar never left the screen: the board's `setPanel` drew a window anew by replacing its
