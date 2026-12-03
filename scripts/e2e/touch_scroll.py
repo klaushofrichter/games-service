@@ -119,6 +119,7 @@ try:
         for which, button, sel in (("settings", "#settings-button", ".overlay.settings .panel"), ("advanced", "#tools-button", ".overlay.advanced .panel")):
             page.click(button)
             page.wait_for_selector(f"{sel}.touch-scroll.scrolls")
+            page.evaluate("(s) => (window.e2ePanel = document.querySelector(s))", sel)  # (the same one until it closes, D-381)
             m = page.evaluate("""(s) => { const p = document.querySelector(s), b = p.querySelector('.scroll-bar').getBoundingClientRect(), r = p.getBoundingClientRect(),
               done = p.querySelector('[data-close-overlay]').getBoundingClientRect();
               return { bar: b.width, barRight: r.right - b.right, barLeft: b.left, native: p.offsetWidth - p.clientWidth, own: getComputedStyle(p).scrollbarWidth, doneRight: done.right, doneBottom: done.bottom, bottom: r.bottom,
@@ -225,6 +226,12 @@ try:
                 inner = top("#e2e-inner")
                 assert inner >= 80 and top(sel) == 0, f"a drag on a list inside the window: the list scrolled by {inner}, the window by {top(sel)}"
                 page.evaluate("() => document.getElementById('e2e-inner').remove()")
+            # A window drawn anew while open keeps its panel, and with it the bar and a drag in progress (D-381): Advanced
+            # is drawn anew when the platform's version arrives, right after it opened (the thumb found a moment before
+            # was out of the page, and a finger's drag ended).
+            if which == "advanced":
+                page.wait_for_function("(s) => !document.querySelector(s).querySelector('.versions .vlist').textContent.includes('…')", arg=sel)
+            assert page.evaluate("(s) => window.e2ePanel === document.querySelector(s)", sel), f"{which}: the window's panel was replaced while it was open (D-381)"
             page.click(f"{sel} [data-close-overlay]")
             wait(lambda: page.locator(sel).count() == 0, 5, f"the {which} window to close")
         # Content cut off by overflow hidden has nothing to scroll (D-378): a page that scrolls only while something is
