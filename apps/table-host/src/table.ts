@@ -4,7 +4,7 @@ import type { ScreenOptions } from "./screen-options.ts";
 import { EventEmitter } from "node:events";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import {
-  CODE_ALPHABET,
+  JOIN_CODE_DIGITS,
   OLD_LOG_NOTE,
   PLAYER_COLORS,
   allowedPlayerCounts,
@@ -27,6 +27,7 @@ import { HOW_TO_PLAY, settingsWithDefaults, type InstalledGame } from "./games.t
 import { withStatistics } from "./stats.ts";
 import { GameRuntime, isCurrentLog, realClock, type AiMoveMeta, type LogRecord, type PauseReason, type ResumeReason } from "./runtime.ts";
 import { movesFor } from "./moves.ts";
+import { JoinRequests, type JoinRequestAnswer } from "./join-requests.ts";
 import { baseMeta, countRecords, rebuild, verifyGame, verifySummary } from "./game-log.ts";
 import { AiCancelled, AiWorker, aiMove, isPromise, usesWorker } from "./ai.ts";
 import { isCurrentMeta, type LogStore, type PlayerMeta, type RunningLog } from "./logs.ts";
@@ -85,6 +86,8 @@ export interface TableConfig {
   logSnapshotEvery: number;
   /** The developer setting's value at start (ALLOW_NO_LOCAL_PLAYER, D-118); the board can change it until a restart. */
   allowNoLocalPlayer: boolean;
+  /** How long a request to join waits for the board's answer (D-379); 2 minutes, shorter for tests (JOIN_REQUEST_TTL_MS). */
+  joinRequestTtlMs?: number;
   /** Play from the board (D-175): the developer setting at start (BOARD_DECK=1). */
   boardDeck: boolean;
 }
@@ -106,16 +109,20 @@ interface Player extends PlayerInfo {
 /** A remote player who takes one of the table's remote places (D-168); one who left only watches (D-170). */
 const isRemotePlace = (p: Player) => p.location === "remote" && !p.leftGame;
 
-/** A join or exchange code, from the alphabet without look-alike characters (D-026). */
-function shortToken(len = 8): string {
-  let s = "";
-  for (let i = 0; i < len; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-  return s;
+/**
+ * A local join or exchange code (D-379): 4 digits, 0000 to 9999, each equally likely, from the cryptographic source.
+ * Guessing is held back by the server's lock-out after wrong codes (code-guard.ts).
+ */
+function shortToken(): string {
+  return String(randomInt(10 ** JOIN_CODE_DIGITS)).padStart(JOIN_CODE_DIGITS, "0");
 }
 
 function newId(prefix: string) {
   return `${prefix}_${randomBytes(6).toString("hex")}`;
 }
+
+/** A table's refusal as a sentence for a phone: "ann is …; choose another name" → "Ann is …; choose another name." */
+const sentence = (m: string) => m[0].toUpperCase() + m.slice(1) + (/[.!?]$/.test(m) ? "" : ".");
 
 /** "takes exactly 2 players", "takes at most 4 players": what the game takes, for a refusal. */
 function takesText(m: Manifest): string {
@@ -202,6 +209,7 @@ export class Table extends EventEmitter {
     super();
     this.setMaxListeners(32); // every AI player that waits for the board listens for boardShown (D-141)
     this.config = config;
+    this.joinRequests = new JoinRequests(() => this.changed(), config.joinRequestTtlMs ? { ttlMs: config.joinRequestTtlMs } : {});
     this.data = data;
     for (const [id, prefs] of data.allPrefs()) this.prefs.set(id, prefs);
     this.allowNoLocalPlayer = config.allowNoLocalPlayer;
@@ -268,6 +276,11 @@ export class Table extends EventEmitter {
   private changed() {
     // A remote board that can no longer act (board control off, its player exchanged or gone) holds no more (D-357).
     if (this.exchangeHolds?.size) this.releaseUncontrolledHolds();
+    // Requests to join end once nobody can join that way any more: a game started, the seats filled (D-379).
+    if (this.joinRequests?.pending().length) {
+      const why = this.joinRequestClosed();
+      if (why) this.joinRequests.endAll(why);
+    }
     this.stateRev++;
     this.emit("state", this.state());
   }
@@ -321,6 +334,7 @@ export class Table extends EventEmitter {
       ...(this.config.screen ? { screen: { start: this.startedAt, ...this.config.screen } } : {}),
       noSeat: this.noFreeSeat(),
       suggestedName: this.suggestedName(),
+      joinRequest: this.joinRequests.boardView(),
       localTable: this.localTable,
       ...(this.boardResting ? { boardResting: true } : {}),
       checkouts: this.checkouts,
@@ -868,6 +882,117 @@ export class Table extends EventEmitter {
     return p;
   }
 
+  // ---------- request to join (D-379) ----------
+
+  /** The requests of phones that ask the board instead of typing the code. */
+  readonly joinRequests: JoinRequests;
+  /** Players seated by a Yes whose phone has not connected yet: if it does not come, they go as an away phone would. */
+  private awaitingDeck = new Map<string, NodeJS.Timeout>();
+  /** How long a Yes waits for the phone to connect (a test may shorten it). */
+  static deckAfterYesMs = 30_000;
+
+  /**
+   * Why nobody can ask to join now, or null: only in the lobby (no game running) with a seat free for a new player,
+   * and not while the table is played from its board (D-175).
+   */
+  joinRequestClosed(): string | null {
+    if (this.boardDeck) return "This table is played from its board right now; phones can't join it.";
+    if (this.playing) return "A game is running now; ask again after it.";
+    return this.noFreeSeat();
+  }
+
+  /** Why `raw` can't be the name of a request, or null: the join rules (D-148), and not a name another phone asks with. */
+  private joinRequestNameError(raw: unknown, client?: string): string | null {
+    if (!trimName(raw)) return "Type your name first.";
+    try {
+      const n = this.cleanName(raw);
+      if (this.joinRequests.nameAsked((x) => nameKey(x) === nameKey(n), client)) return `${n} is asking to join already; choose another name.`;
+      return null;
+    } catch (e) {
+      if (e instanceof TableError) return sentence(e.message);
+      throw e;
+    }
+  }
+
+  /** What the phone's code screen shows (D-379): whether it may ask now, the name to start with, and what is wrong with `name`. */
+  checkJoinRequest(name?: unknown, client?: string) {
+    const reason = this.joinRequestClosed();
+    return { open: !reason, reason, name: this.suggestedName(), nameError: name === undefined ? null : this.joinRequestNameError(name, client) };
+  }
+
+  /** A phone asks to join (D-379); `client` is its address, for the limits. The board asks its player. */
+  requestToJoin(raw: unknown, client: string) {
+    const closed = this.joinRequestClosed();
+    if (closed) throw new TableError(409, closed, "closed");
+    const nameError = this.joinRequestNameError(raw, client);
+    if (nameError) throw new TableError(409, nameError, "name-taken");
+    const limit = this.joinRequests.refusal(client);
+    if (limit) throw new TableError(429, limit, "too-many");
+    const r = this.joinRequests.add(trimName(raw), client);
+    this.changed();
+    return { request: r.secret, expiresAt: r.expiresAt, ...this.joinRequests.answer(r.secret) };
+  }
+
+  /** What the phone with this request hears (D-379): still waiting, seated (with its session), or why not. */
+  joinRequestStatus(secret: string): JoinRequestAnswer {
+    const a = this.joinRequests.answer(secret);
+    if (!a) throw new TableError(404, "The table no longer knows this request (it restarted, or the request ended a while ago).", "unknown");
+    return a;
+  }
+
+  /** The phone takes its request back (D-379). */
+  cancelJoinRequest(secret: string) {
+    const r = this.joinRequests.bySecret(secret);
+    if (!r || (r.status !== "waiting" && r.status !== "asking")) return;
+    this.joinRequests.finish(r, "cancelled", "You took your request back.");
+    this.changed();
+  }
+
+  /**
+   * The board answers a request (D-379). Yes seats the player exactly as the join code would (`join`: name, seat,
+   * session); their phone takes the session and opens the deck. No tells the phone it was declined.
+   */
+  answerJoinRequest(id: string, allow: boolean) {
+    const r = this.joinRequests.byId(id);
+    if (!r || (r.status !== "waiting" && r.status !== "asking")) throw new TableError(404, "this request has ended already");
+    if (!allow) {
+      this.joinRequests.finish(r, "declined", "Your request was declined.");
+      this.changed();
+      return { status: "declined" as const };
+    }
+    const closed = this.joinRequestClosed();
+    if (closed) {
+      this.joinRequests.finish(r, "ended", closed);
+      this.changed();
+      throw new TableError(409, closed, "closed");
+    }
+    // Out of the queue first: seating the player may fill the last seat, which ends the requests still waiting.
+    this.joinRequests.finish(r, "seating");
+    let seated: { playerId: string; sessionToken: string };
+    try {
+      seated = this.join(this.currentJoin().token, r.name);
+    } catch (e) {
+      this.joinRequests.finish(r, "ended", e instanceof TableError ? sentence(e.message) : "The table could not seat you.");
+      this.changed();
+      throw e;
+    }
+    this.joinRequests.finish(r, "accepted", undefined, seated.sessionToken);
+    // The phone connects with the session in a moment; one that never does goes as an away phone would.
+    this.awaitingDeck.set(seated.playerId, setTimeout(() => {
+      this.awaitingDeck.delete(seated.playerId);
+      this.disconnected(seated.playerId);
+    }, Table.deckAfterYesMs).unref());
+    this.changed();
+    return { status: "accepted" as const, playerId: seated.playerId };
+  }
+
+  /** A deck connected for this player: a Yes no longer waits for it. */
+  private deckCame(playerId: string) {
+    const t = this.awaitingDeck.get(playerId);
+    if (t) clearTimeout(t);
+    this.awaitingDeck.delete(playerId);
+  }
+
   /** The player a session token belongs to, without resuming them (the server checks room first). */
   playerIdFor(sessionToken: string): string | undefined {
     return [...this.players.values()].find((x) => x.sessionToken && x.sessionToken === sessionToken)?.id;
@@ -879,6 +1004,7 @@ export class Table extends EventEmitter {
     if (!p) throw new TableError(403, "session expired; scan the QR code to join again (during a game: Settings › Show join code on the board)");
     if (p.graceTimer) clearTimeout(p.graceTimer);
     p.graceTimer = undefined;
+    this.deckCame(p.id);
     const wasAway = !p.connected;
     p.connected = true;
     if (wasAway && this.inRunningGame(p)) this.runtime!.noteConnection(p.seat!, true);
@@ -1823,9 +1949,10 @@ export class Table extends EventEmitter {
     return !!this.exchangeOpen && this.exchangeOpen.kind === "local" && token.toUpperCase() === this.exchangeOpen.token;
   }
 
+  /** A code that is neither the join code nor the open exchange's (both are 4 digits now, D-379). */
   private freshToken() {
     let t = shortToken();
-    while (t === this.joinToken) t = shortToken();
+    while (t === this.joinToken || t === this.exchangeOpen?.token) t = shortToken();
     return t;
   }
 
@@ -2559,6 +2686,8 @@ export class Table extends EventEmitter {
     clearInterval(this.joinTimer);
     this.stopAllAi(true);
     for (const p of this.players.values()) if (p.graceTimer) clearTimeout(p.graceTimer);
+    this.joinRequests.close();
+    for (const t of this.awaitingDeck.values()) clearTimeout(t);
     this.runtime?.clearAllTimers();
   }
 }

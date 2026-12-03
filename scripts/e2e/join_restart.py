@@ -58,11 +58,15 @@ try:
             problems.append(f"the phone's heading for an old code: {phone.inner_text('h1')!r}")
         phone.screenshot(path=os.path.join(OUT, "join-restart-phone.png"))
         # It takes the code the board shows now, typed (D-309): a wrong one is said and the field stays; the right
-        # one (in small letters too) leads to the name form, and the phone takes a seat.
-        phone.fill("#code input[name=code]", "ZZZZ9999")
+        # one leads to the name form, and the phone takes a seat.
+        # A wrong code: 4 digits (D-379), never the current ones.
+        current = new.rsplit("/", 1)[-1]
+        phone.fill("#code input[name=code]", str((int(current) + 1) % 10000).zfill(4))
         phone.click("#code button[type=submit]")
         wait(lambda: "not the board's current code" in phone.inner_text("#code-error"), 5, "a wrong code to be refused")
-        phone.fill("#code input[name=code]", new.rsplit("/", 1)[-1].lower())
+        if phone.get_attribute("#code input[name=code]", "inputmode") != "numeric":
+            problems.append("the code field does not open the phone's number pad")
+        phone.fill("#code input[name=code]", current)
         phone.click("#code button[type=submit]")
         phone.wait_for_selector("#join input[name=name]", timeout=10000)
         phone.fill("#join input[name=name]", "Late")

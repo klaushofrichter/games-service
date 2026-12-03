@@ -33,9 +33,9 @@ describe("access", () => {
 });
 
 describe("joining", () => {
-  it("issues one short, speakable join code that every player at the table can use", async () => {
+  it("issues one short join code of 4 digits that every player at the table can use (D-379)", async () => {
     const { token, url } = await t.ok("GET", "/join");
-    expect(token).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+    expect(token).toMatch(/^\d{4}$/);
     expect(url).toContain(`/j/${token}`);
     for (const name of ["Ann", "Ben", "Cleo"]) await Deck.connect(t.base, { joinToken: token, name }).then((d) => t.decks.push(d));
     expect(t.host.table.state().players.map((p) => p.name)).toEqual(["Ann", "Ben", "Cleo"]);
@@ -67,9 +67,14 @@ describe("joining", () => {
   });
 
   it("redirects the short join URL to the deck page", async () => {
-    const res = await fetch(`${t.base}/j/abcd2345`, { redirect: "manual" });
+    const res = await fetch(`${t.base}/j/0427`, { redirect: "manual" });
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/deck/?t=ABCD2345");
+    expect(res.headers.get("location")).toBe("/deck/?t=0427");
+    // A link with a code of the old format (8 letters and digits, before D-379) still opens the deck, which then says
+    // the code is no longer current and asks for the one the board shows.
+    const old = await fetch(`${t.base}/j/abcd2345`, { redirect: "manual" });
+    expect(old.headers.get("location")).toBe("/deck/?t=ABCD2345");
+    expect((await fetch(`${t.base}/j/ABCD2345/seat`)).status).toBe(403);
   });
 
   it("seats players automatically in seat order and cleans up names", async () => {

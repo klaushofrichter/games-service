@@ -98,7 +98,7 @@ describe("players away during a game (D-144)", () => {
     const { ann } = await partners("free");
     const seat = (await state()).players.find((p: any) => p.id === ann.playerId).seat;
     const r = await t.ok("POST", "/exchange", { seat, kind: "local" });
-    expect(r.url).toMatch(/\/j\/[A-Z0-9]{8}$/);
+    expect(r.url).toMatch(/\/j\/\d{4}$/); // 4 digits, as the join code (D-379)
     expect(r.state.exchange).toMatchObject({ seat, kind: "local", url: r.url, playerId: ann.playerId, name: "Ann" });
     const token = r.url.split("/").pop();
     expect(token).not.toBe((await t.ok("GET", "/join")).token);

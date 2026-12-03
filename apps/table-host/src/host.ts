@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { loadGames } from "./games.ts";
 import { checkoutsOf } from "./checkouts.ts";
 import { LogStore } from "./logs.ts";
+import type { CodeGuessLimits } from "./code-guard.ts";
 import { startServer } from "./server.ts";
 import { Table, type TableConfig } from "./table.ts";
 import { CloudLink } from "./cloud.ts";
@@ -43,6 +44,8 @@ export interface HostOptions extends Partial<TableConfig> {
   /** A table of scripts/local-table.sh (LOCAL_TABLE=1, D-251): the board says once that it is local, and which
    *  checkouts its games come from. */
   localTable?: boolean;
+  /** The lock-out after wrong join codes (D-379); the defaults of code-guard.ts unless a test sets its own. */
+  codeGuess?: Partial<CodeGuessLimits>;
 }
 
 function lanAddress(): string {
@@ -75,6 +78,7 @@ export async function startHost(o: HostOptions = {}) {
     logSnapshotEvery: o.logSnapshotEvery ?? 0,
     allowNoLocalPlayer: o.allowNoLocalPlayer ?? false,
     boardDeck: o.boardDeck ?? false,
+    joinRequestTtlMs: o.joinRequestTtlMs, // 2 minutes unless JOIN_REQUEST_TTL_MS (D-379)
   };
   // What games keep on this table between games (D-302): on its own computer, with or without the cloud service.
   const gameData = new GameData(join(dataDir, "game-data"));
@@ -86,6 +90,7 @@ export async function startHost(o: HostOptions = {}) {
     for (const c of table.checkouts) if (!c.platform) for (const id of c.games) { const g = games.get(id); if (g && !g.from) g.from = { repo: c.name }; }
   }
   const server = await startServer(table, logs, {
+    codeGuess: o.codeGuess,
     port: o.port ?? 8080,
     host: o.host,
     tableKey,

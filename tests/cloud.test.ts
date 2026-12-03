@@ -165,7 +165,7 @@ describe("cloud service", () => {
       await pairTable(t, base, ADMIN);
       const token = JSON.parse((await import("node:fs")).readFileSync(`${(t.host.logs.dir as string).replace(/\/logs$/, "")}/table.json`, "utf8")).tableToken;
       const inv = await (await fetch(`${base}/api/tables/invites`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" })).json();
-      expect(inv.token).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+      expect(inv.token).toMatch(/^[A-HJ-NP-Z]{8}$/); // 8 letters, no I or O (D-379)
       expect(inv.url).toBe(`https://games.skylar.technology/i/${inv.token}`);
       expect((await fetch(`${base}/i/${inv.token.toLowerCase()}`)).status).toBe(200);
       expect((await fetch(`${base}/i/ZZZZZZZZ`)).status).toBe(404);

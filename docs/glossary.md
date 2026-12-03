@@ -84,8 +84,9 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 | Term | What it is | In the code | Avoid |
 | --- | --- | --- | --- |
 | **Lobby** | The board's screen before and between games: seats, the chosen game, its settings, the QR code. | `lobby` | menu, home |
-| **Join code** | The code (and QR code) on the board that gives a phone a seat. | `joinUrl`, `joinToken`, `/j/…` | room code, PIN |
-| **Invite** | A link from the game service that brings a remote player or watcher to the table. | `invite` | — |
+| **Join code** | The code (and QR code) on the board that gives a phone a seat: 4 digits, new at every start of the table (D-066, D-379). | `joinUrl`, `joinToken`, `/j/…` | room code, PIN |
+| **Request to join** | A phone without the join code asks the board; the board asks "Let *name* join the board?" over its QR code, and Yes seats the player as the code would (D-379). Only in the lobby with a free seat. | `joinRequest`, `/join-requests` | join request, knock |
+| **Invite** | A link from the game service that brings a remote player or watcher to the table; its code is 8 letters (D-379). | `invite` | — |
 | **Table key** | The secret that lets a browser control the table (the board, its settings, the board control API). | `TABLE_KEY` | password |
 | **Board control** | What a board may do for players: moves by touching the board (`boardIntents`) for the seats in `info.controlSeats`, and skipping a wait. A remote board controls only its own player's seat. | `boardControl`, `controlSeats`, `remoteControl` | — |
 | **Play from the board** | A developer setting: one player's deck shown beside the board, to test without a phone (D-175). | `boardDeck` | — |

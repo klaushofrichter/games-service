@@ -94,6 +94,8 @@ let keepName = false; // the player typed or changed their name: the one the tab
 let seatTimer = null;
 /** The code this page was opened with is not the table's current one (D-309): ask for the current one. */
 let oldCode = false;
+/** Why a code can't be tried now (too many wrong ones, D-379), shown under the code field. */
+let codeNote = "";
 
 /** Ask the table whether a seat is free for this join code; look again every few seconds while there is none. */
 async function checkSeat() {
@@ -103,6 +105,12 @@ async function checkSeat() {
     // The page then asks for the code the board shows now (D-309).
     if (r.status === 403 && !me) {
       oldCode = true;
+      return render();
+    }
+    // Too many wrong codes from this phone or at the table (D-379): the code field, with why, and Request to join.
+    if (r.status === 429 && !me) {
+      oldCode = true;
+      codeNote = (await r.json().catch(() => ({}))).error ?? "";
       return render();
     }
     if (!r.ok) return;
@@ -598,30 +606,224 @@ function render() {
  * address may not open the camera itself.
  */
 function renderCode() {
+  watchAsk();
   if (body.querySelector("#code")) return;
-  body.innerHTML = `<div><div class="eyebrow">Game Table</div><h1>${oldCode ? "This code is no longer current" : "Join the table"}</h1></div>
+  // The code has 4 digits (D-379): the phone's number pad. Locked out after wrong codes, the reason shows instead.
+  const stale = oldCode && !codeNote;
+  body.innerHTML = `<div><div class="eyebrow">Game Table</div><h1>${stale ? "This code is no longer current" : "Join the table"}</h1></div>
     <form id="code" class="card" style="display:flex;flex-direction:column;gap:14px">
-      <p class="muted" style="margin:0">${oldCode ? "The table restarted or made a new code since this one was shown. " : ""}Type the code the board shows now: the letters and digits at the end of the address under its QR code.</p>
-      <input type="text" name="code" maxlength="12" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Code" aria-label="The code the board shows" style="text-transform:uppercase;letter-spacing:.12em;font-family:var(--mono)">
-      <div id="code-error" class="join-error" role="alert"></div>
+      <p class="muted" style="margin:0">${stale ? "The table restarted or made a new code since this one was shown. " : ""}Type the 4 digits the board shows now, at the end of the address under its QR code.</p>
+      <input type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="0000" aria-label="The 4 digits the board shows" style="letter-spacing:.3em;font-family:var(--mono);text-align:center;font-size:1.4em">
+      <div id="code-error" class="join-error" role="alert">${esc(codeNote)}</div>
       <button class="primary big" type="submit">Join</button>
+      <div class="ask-or" hidden>or</div>
+      <button class="big" type="button" id="ask-join" hidden>Request to join</button>
       <div class="faint" style="font-size:.8em">Or scan the QR code on the board again with your camera. During a game, the board shows it under Settings › Show join code.</div>
     </form>`;
+  if (askOpen) showAskButton(true);
+  body.querySelector("#ask-join").addEventListener("click", (e) => openAsk(e.currentTarget));
   body.querySelector("#code").addEventListener("submit", async (e) => {
     e.preventDefault();
     const error = body.querySelector("#code-error");
-    const code = String(new FormData(e.target).get("code") ?? "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-    if (code.length < 4) return void (error.textContent = "Type the whole code, as the board shows it.");
+    const code = String(new FormData(e.target).get("code") ?? "").replace(/\D/g, "");
+    if (code.length !== 4) return void (error.textContent = "Type the 4 digits the board shows.");
     error.textContent = "";
     try {
       const r = await fetch(`/j/${encodeURIComponent(code)}/seat`, { cache: "no-store" });
       if (r.status === 403) return void (error.textContent = "That is not the board's current code. Check it and try again.");
+      if (r.status === 429) return void (error.textContent = (await r.json().catch(() => ({}))).error ?? "Too many wrong codes; wait a few minutes.");
       if (!r.ok) throw new Error(String(r.status));
       location.href = `/j/${encodeURIComponent(code)}`; // as the QR code would: the page opens again with this code
     } catch {
       error.textContent = "The table did not answer. Try again in a moment.";
     }
   });
+}
+
+// ---------- request to join (D-379) ----------
+/**
+ * A phone without the code asks the board instead: *Request to join* under Join, only while the table is in the lobby
+ * with a seat free for a new player (the page asks every few seconds, as for "no free seat"). Its sheet takes the
+ * name (the kept or suggested one, D-307/D-244), checked with the table as it is typed; Request asks the board "Let
+ * <name> join the board?". Yes: the table seats the player as the code would and hands this page the session, and the
+ * deck opens as after a join. No, no answer in time, or the lobby closing: said, and OK goes back to the code screen.
+ */
+let askOpen = false;
+let askTimer = null;
+function watchAsk() {
+  if (askTimer || REMOTE || BOARD) return;
+  void refreshAsk();
+  askTimer = setInterval(() => (me || !body.querySelector("#code") ? (clearInterval(askTimer), (askTimer = null)) : refreshAsk()), 4000);
+}
+async function refreshAsk() {
+  try {
+    const r = await fetch("/join-requests/check", { cache: "no-store" });
+    const b = r.ok ? await r.json() : { open: false };
+    if (b.name) suggested = b.name;
+    askOpen = !!b.open;
+  } catch {
+    // offline for a moment: keep what we know
+  }
+  showAskButton(askOpen);
+}
+function showAskButton(on) {
+  for (const el of body.querySelectorAll("#ask-join, #code .ask-or")) el.hidden = !on;
+}
+
+function openAsk(back) {
+  if (rulesOpen) return;
+  const modal = document.createElement("div");
+  modal.className = "rules-modal top ask-sheet"; // the field at the top, clear of a phone's keyboard (D-245)
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-label", "Request to join");
+  modal.innerHTML = `<div class="rules-sheet"><div class="rules-head"><div><div class="eyebrow">Game Table</div><h2>Request to join</h2></div>
+      <button type="button" class="rules-close" data-close aria-label="Cancel">✕</button></div>
+    <div class="rules-body"></div></div>`;
+  document.body.appendChild(modal);
+  document.body.classList.add("modal-open");
+  rulesOpen = modal;
+  const bodyEl = modal.querySelector(".rules-body");
+  let secret = null; // the request, once made
+  let poll = null;
+  let checkSeq = 0;
+  let checkTimer = null;
+  const close = () => {
+    if (secret) void fetch(`/join-requests/${secret}`, { method: "DELETE" }).catch(() => {}); // taken back
+    secret = null;
+    clearInterval(poll);
+    clearTimeout(checkTimer);
+    modal.remove();
+    document.body.classList.remove("modal-open");
+    document.removeEventListener("keydown", onKey);
+    rulesOpen = null;
+    back?.isConnected && back.focus();
+    void refreshAsk();
+  };
+  const onKey = (e) => e.key === "Escape" && close();
+  document.addEventListener("keydown", onKey);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal || e.target.closest("[data-close]")) close();
+  });
+
+  // 1. The name, checked with the table as it is typed: Request only for a name the table would take.
+  bodyEl.innerHTML = `<form id="ask" style="display:flex;flex-direction:column;gap:12px">
+      <p class="muted" style="margin:0">The board asks the people at the table to let you in.</p>
+      <input type="text" name="name" maxlength="12" autocomplete="nickname" placeholder="Your name" aria-label="Your name" value="${esc(ownName.get() || suggested)}">
+      <div id="ask-error" class="join-error" role="alert"></div>
+      <div class="ask-actions"><button type="button" class="big" data-close>Cancel</button><button type="submit" class="primary big" disabled>Request</button></div>
+      <div class="faint" style="font-size:.8em">Up to 12 characters; each name once at a table.</div></form>`;
+  const form = bodyEl.querySelector("#ask");
+  const input = form.querySelector("input");
+  const submit = form.querySelector("button[type=submit]");
+  const error = form.querySelector("#ask-error");
+  const check = async () => {
+    const mine = ++checkSeq;
+    const name = input.value;
+    if (!name.trim()) {
+      submit.disabled = true;
+      error.textContent = "Type your name first.";
+      return;
+    }
+    try {
+      const r = await fetch(`/join-requests/check?name=${encodeURIComponent(name)}`, { cache: "no-store" });
+      const b = await r.json();
+      if (mine !== checkSeq) return; // a later keystroke asked again
+      const why = !r.ok ? b.error : !b.open ? b.reason : b.nameError;
+      submit.disabled = !!why;
+      error.textContent = why ?? "";
+    } catch {
+      if (mine !== checkSeq) return;
+      submit.disabled = true;
+      error.textContent = "The table did not answer. Try again in a moment.";
+    }
+  };
+  input.addEventListener("input", () => {
+    submit.disabled = true; // until the table says the new name is free
+    checkSeq++; // an answer still on its way is about the name as it was
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(check, 250);
+  });
+  void check();
+  input.focus();
+  input.select();
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    checkSeq++; // a check still on its way must not overwrite the request's answer
+    clearTimeout(checkTimer);
+    const name = input.value;
+    try {
+      const r = await fetch("/join-requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }), cache: "no-store" });
+      const b = await r.json();
+      if (r.status !== 201) {
+        error.textContent = b.error ?? "The table did not take the request.";
+        submit.disabled = false;
+        return;
+      }
+      secret = b.request;
+      waiting(b.name, b.position);
+      poll = setInterval(follow, 1500);
+    } catch {
+      error.textContent = "The table did not answer. Try again in a moment.";
+      submit.disabled = false;
+    }
+  });
+
+  // 2. Waiting for the board's answer.
+  const waiting = (name, position) => {
+    const place = position > 0 ? `${position} ${position === 1 ? "phone asks" : "phones ask"} before you; the board answers them first.` : "Someone at the board answers Yes or No.";
+    const html = `<div id="ask-wait" style="display:flex;flex-direction:column;gap:12px">
+      <div class="muted">Asking the board:</div><div class="ask-question">Let ${esc(name)} join the board?</div>
+      <div class="muted" id="ask-place">${esc(place)}</div>
+      <button type="button" class="big" data-close>Cancel request</button></div>`;
+    if (bodyEl.dataset.html !== html) bodyEl.innerHTML = bodyEl.dataset.html = html;
+  };
+  const follow = async () => {
+    if (!secret) return;
+    let r;
+    try {
+      r = await fetch(`/join-requests/${secret}`, { cache: "no-store" });
+    } catch {
+      return; // offline for a moment: ask again
+    }
+    if (!secret) return;
+    const b = await r.json().catch(() => ({}));
+    if (r.status === 404) return done("The request ended", b.error ?? "The table no longer knows this request.");
+    if (!r.ok) return;
+    if (b.status === "waiting") return waiting(b.name, b.position);
+    if (b.status === "accepted") return seated(b);
+    if (b.status === "declined") return done("Your request was declined", "Ask someone at the table for the code, or scan the QR code on the board.", "ask-declined");
+    if (b.status === "expired") return done("Nobody answered", b.message);
+    return done("You can't join this way now", b.message);
+  };
+  // 3a. Yes: the session is this phone's, as after a join with the code; the deck opens.
+  const seated = (b) => {
+    secret = null;
+    clearInterval(poll);
+    storage.set(b.sessionToken);
+    keepName = b.name !== suggested; // kept on this phone, unless it is the table's proposal (D-307)
+    modal.remove();
+    document.body.classList.remove("modal-open");
+    document.removeEventListener("keydown", onKey);
+    rulesOpen = null;
+    clearInterval(askTimer);
+    askTimer = null;
+    banner = "";
+    body.innerHTML = `<p class="muted center">Taking your seat…</p>`;
+    connect({ sessionToken: b.sessionToken });
+  };
+  // 3b. No, no answer, or the lobby closed: said, and OK goes back to the code screen.
+  const done = (title, text, id = "ask-done") => {
+    secret = null;
+    clearInterval(poll);
+    bodyEl.dataset.html = "";
+    bodyEl.innerHTML = `<div id="${id}" class="ask-done" style="display:flex;flex-direction:column;gap:12px">
+      <div class="ask-question">${esc(title)}</div><div class="muted">${esc(text)}</div>
+      <button type="button" class="primary big" data-close>OK</button></div>`;
+    bodyEl.querySelector("button").focus();
+  };
 }
 
 function renderJoin() {

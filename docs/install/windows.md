@@ -194,7 +194,7 @@ still keeps every phone out.
 - **Let Node.js in on Private networks:** Windows asks at the first start; allow **Private networks**. If that was
   missed: Windows Security › Firewall & network protection › *Allow an app through firewall* › Node.js JavaScript
   Runtime › Private.
-- The QR code holds the computer's address on the network (WiFi or Ethernet) and the table's port, like `http://192.168.1.20:8080/j/ABCD`. Open
+- The QR code holds the computer's address on the network (WiFi or Ethernet) and the table's port, like `http://192.168.1.20:8080/j/4821`. Open
   that address in the phone's browser to check.
 - Open the address exactly as the QR code has it. `/board/` answers 403 from another device, because the board is for
   this computer ([another screen](#the-board-on-another-screen) needs its own link).

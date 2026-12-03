@@ -33,6 +33,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-352, D-346 | D-357 | The table's board names its connection in `POST /exchange/hold`; a remote board lets go of its hold without board control; the remote service worker leaves only the website's pages alone |
 | D-356 | D-368 | The side column of a game's page stays in view only where it fits the window |
 | D-374, D-375 | D-377 | The wide bar hides only when there is still less to scroll a frame later; `touch_scroll.py` takes the bar's box at once, without D-375's 2 s wait |
+| D-026, D-033 | D-379 | The local join code is 4 digits; a remote player's invite code is 8 letters (no I or O); pairing and access codes keep the alphabet |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4319,3 +4320,71 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   only while the element really scrolls (`overflow-y` auto, scroll or overlay). `scripts/e2e/touch_scroll.py` builds
   such a page, changes its content five times (no bar), then lets it scroll (the bar comes); it failed before this
   change and passed three times after, and extra-games' Skat check passes against it.
+- **D-379 · 2026-12-03 · Klaus** — **Request to join, and shorter codes.** "It shows the deck when attempting to
+  connect without a code. I would like to add a button "Request to join". The button should show only when the game
+  board is in Lobby Mode and a new player can actually join. When tapped, it should show a subwindow that shows the
+  name in an entry field (i.e. it can be changed), and there is a cancel and request button. If the name is already
+  used in the game, the "request" button is disabled. If "request" is used, the game shows a pop-up window over the QR
+  code that shows "Let <name> join the board?" with a "yes"/"no" option. If "no", the deck shows that this request is
+  rejected and after "OK" on the deck we are back at the original place. If "yes", the board adds the player as usual
+  with a code and the deck shows the usual screen as if one had joined with a code." And: "a four number code will be
+  good enough for the local setup - this is a secure environment, no external access happens. For the remote access we
+  should maintain the eight character code length. Generate that remote code with letters only, to simplify entry on
+  a mobile device. I understand that this is a reduction in security, but accept it." And: "leave the console access
+  codes as they are." This replaces D-026's format for the local join code and the remote invite code; the console's
+  access codes (D-113) and the pairing codes keep the alphabet of D-033.
+  - **Codes.** The local join code (on the board, in its QR code and in `/j/…`) and a local exchange's code (D-159)
+    are 4 digits, 0000 to 9999, each equally likely (`randomInt` of `node:crypto`), and never the same as each other.
+    The phone's code field opens the number pad (`inputmode="numeric"`, 4 digits) and says "Type the 4 digits the
+    board shows". A remote player's invite code is 8 letters from A to Z without I and O (24 letters, about 36.7 bits
+    instead of 40), so it is typed on a phone's letter keyboard and read aloud without "one or I?". Pairing (6) and
+    access codes (8, `ABCD-EFGH`) are unchanged.
+  - **Old codes.** An invite made before keeps working until it expires (a day at most): the service looks invites up
+    by the hash of the code, whatever its letters. Remote sessions and the sessions phones keep are random tokens, not
+    codes, and are unchanged. A local join code is new at every start of the table anyway (D-066); an old link
+    (`/j/ABCD2345`) still opens the deck, which says the code is no longer current and asks for the 4 digits (D-309).
+  - **Wrong codes.** 10 000 codes are few, so the table limits guessing (`code-guard.ts`), where before it did not
+    limit it at all: a wrong 4-digit code from a phone's seat check (`/j/<code>/seat`) or its hello counts. 10 wrong
+    codes from one address within 10 minutes lock it out for 10 minutes; 30 from all addresses together within 10
+    minutes pause every code check for 10 minutes. While locked, a code is not compared, so the answer (429, with the
+    reason and a pointer to *Request to join*) tells nothing. One address tries at most 10 codes per 20 minutes, about
+    0.3 % of the codes an hour; all together at most 30 per 20 minutes, about 0.9 % an hour; and every start of the
+    table makes a new code. Codes of another length (an old 8-character link, a typing slip) don't count. Request to
+    join, phones already seated (their session) and the deck beside the board (the table key) are not affected. The
+    service's invite lookups keep their limit (D-075, D-202).
+  - **The phone.** On the code screen (a phone without a code, or with one that is not current) *Request to join*
+    shows under *Join* only while the table is in the lobby (no game running or ending) with a seat free for a new
+    player (D-129), and not while the table is played from its board (D-175); the page asks the table every 4 s, as
+    for "no free seat". It opens a sheet with the remembered or suggested name (D-307, D-244) in a field, *Cancel* and
+    *Request*. *Request* is disabled with the reason while the name is empty, taken at the table (any case, as
+    joining), ends in "(AI)", or is the name of another phone's request; the table checks as the name is typed. Then the
+    sheet says "Let <name> join the board?" and how many ask before; *Cancel request* takes it back. Yes: the table
+    seats the player and hands this phone the session, which it keeps as after a join with the code, and the deck
+    opens; a typed name is kept on the phone (D-307). No: "Your request was declined"; no answer in time: "Nobody
+    answered"; the lobby closing or the seats filling: why. *OK* goes back to the code screen.
+  - **The board.** The question lies over the QR code inside the join panel, so it faces the board's edge with the
+    lobby (east and west too) and leaves the rest of the lobby free: "Let <name> join the board?", *No* and *Yes*, and
+    how many more ask after it. Yes seats the player exactly as the code does (`join` with the current code: name rules,
+    the free seat, the session; a player an AI player stood in for gets the seat back, D-222); if that is refused (the
+    name taken meanwhile), the board shows why and the phone hears it. Only the table's own board: remote boards never
+    get the request.
+  - **Limits.** One request is asked at a time; up to 5 wait at once, oldest first, and more are refused until one
+    ends. A phone (its address) asks at most once in 10 s and 4 times a minute; asking again ends its earlier request.
+    A request ends unanswered after 2 minutes (`JOIN_REQUEST_TTL_MS` shortens it for the browser check). When a game
+    starts or the last seat is taken, the requests still waiting end with the reason. A phone seated by Yes that does
+    not connect within 30 s goes as an away phone would (D-192). Remote players can't ask: they keep their invites.
+  - **API.** Unauthenticated, at the table only (never over remote play, only from a private address):
+    `GET /join-requests/check[?name=]` → `{open, reason, name, nameError}`; `POST /join-requests {name}` → 201
+    `{request, status, position, expiresAt}` (409 `closed`/`name-taken`, 429 `too-many`); `GET /join-requests/{request}`
+    → `{status: "waiting", position}`, `{status: "accepted", sessionToken, name}` or `{status, message}` for declined,
+    expired, ended and cancelled; `DELETE /join-requests/{request}`. The board answers with
+    `POST /api/v1/join-requests/{id} {allow}` (the table key; refused to remote players); the lobby state carries
+    `joinRequest: {id, name, expiresAt, waiting}` (null for remote clients).
+  *Implementation (Claude):* `apps/table-host/src/join-requests.ts`, `apps/table-host/src/code-guard.ts`, `table.ts`
+  (`requestToJoin`, `answerJoinRequest`), `server.ts`, `deck.js` (`renderCode`, `openAsk`), `board.js` (`joinAsk`),
+  `packages/protocol` (`JOIN_CODE_DIGITS`, `INVITE_ALPHABET`), `apps/cloud/src/access-codes.ts` (`newInviteCode`).
+  Checks: `tests/request-join.test.ts` (the lifecycle: Yes, No, expiry, a game starting, the seats filling, taken names,
+  limits, the queue, remote refused; the code formats and the lock-out), updated code formats in
+  `tests/lobby.test.ts`, `tests/away.test.ts`, `tests/cloud.test.ts`, `tests/service.test.ts`, `tests/remote.test.ts`,
+  an old-format invite in `tests/store.test.ts`; `scripts/e2e/request_join.py` (new, shard 4), and the 4 digits in
+  `scripts/e2e/join_restart.py` and `scripts/e2e/local_table.py`.

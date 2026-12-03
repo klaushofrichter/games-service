@@ -112,12 +112,12 @@ describe("invites", () => {
     expect(hours(await t.as("POST", "/api/tables/invites", { ttlMinutes: 99999 }))).toBeLessThanOrEqual(24);
   });
 
-  it("are 8 characters from the speakable alphabet and resolve case-insensitively", async () => {
+  it("are 8 letters without I and O (D-379) and resolve case-insensitively", async () => {
     const t = await pairedTable();
     const seen = new Set<string>();
     for (let i = 0; i < 30; i++) {
       const { token } = (await t.as("POST", "/api/tables/invites", {})).body;
-      expect(token).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+      expect(token).toMatch(/^[A-HJ-NP-Z]{8}$/);
       seen.add(token);
     }
     expect(seen.size).toBe(30);

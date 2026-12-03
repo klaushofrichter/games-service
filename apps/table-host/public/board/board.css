@@ -119,7 +119,18 @@ html, body { overflow: hidden; }
 .seg button { border: 0; border-radius: 0; padding: 0.5em 0.9em; }
 .seg button.on { background: var(--brass); color: #1b1407; }
 
-.join { align-self: start; display: flex; flex-direction: column; align-items: center; gap: 14px; background: rgba(0,0,0,0.22); border: 1px solid var(--felt-line); border-radius: var(--radius); padding: 22px; }
+.join { align-self: start; display: flex; flex-direction: column; align-items: center; gap: 14px; background: rgba(0,0,0,0.22); border: 1px solid var(--felt-line); border-radius: var(--radius); padding: 22px; position: relative; }
+/* Request to join (D-379): the board's question over the QR code, inside the join panel, so it turns with the lobby. */
+.join-ask { position: absolute; inset: -1px; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  padding: 22px; text-align: center; border-radius: var(--radius); border: 2px solid var(--brass); background: var(--felt-deep);
+  box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+.join-ask .eyebrow { color: var(--brass); }
+.join-ask-q { font-family: var(--display); font-size: 1.45em; line-height: 1.25; overflow-wrap: anywhere; }
+.join-ask-q b { color: var(--brass); }
+.join-ask-more { font-size: .75em; }
+.join-ask-actions { display: flex; gap: 14px; width: 100%; max-width: 300px; }
+.join-ask-actions button { flex: 1; min-height: 64px; font-size: 1.05em; }
+#center.sideways .join > div.join-ask { grid-column: auto; grid-row: auto; }
 .join img { width: 250px; height: 250px; border-radius: 10px; background: #fff; padding: 8px; }
 /* No free seat (D-129): the code faded, the reason in its place of honour. */
 .join.full .eyebrow { color: #f1a197; }

@@ -50,7 +50,7 @@ try:
             problems.append("the local table's notice came back after Got it")
         board.locator("aside.join img").wait_for()
         url = board.locator("aside.join .url").inner_text().strip()
-        if not re.match(rf"^http://\d+\.\d+\.\d+\.\d+:{PORT}/j/[A-Z0-9]+$", url):
+        if not re.match(rf"^http://\d+\.\d+\.\d+\.\d+:{PORT}/j/\d{{4}}$", url):  # 4 digits (D-379)
             problems.append(f"the QR code carries {url!r}, not this computer's network address and port {PORT}")
         elif url.startswith("http://127.") or "localhost" in url:
             problems.append(f"the QR code carries a local-only address: {url}")
