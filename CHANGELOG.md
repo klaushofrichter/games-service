@@ -8,6 +8,8 @@ history.
 
 ## [Unreleased]
 
+- Board: a window drawn anew while it is open (Advanced, right after it opens) keeps its wide bar and a finger's drag
+  in progress, instead of ending the drag (D-381).
 - Joining: a phone without the code can tap **Request to join** (in the lobby, with a free seat): the board asks "Let
   *name* join the board?" over its QR code, and Yes seats the player as the code would. The local join code is now 4
   digits (the phone's number pad), with a lock-out after repeated wrong codes; a remote player's invite code is 8

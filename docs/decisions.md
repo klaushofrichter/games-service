@@ -4388,3 +4388,24 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `tests/lobby.test.ts`, `tests/away.test.ts`, `tests/cloud.test.ts`, `tests/service.test.ts`, `tests/remote.test.ts`,
   an old-format invite in `tests/store.test.ts`; `scripts/e2e/request_join.py` (new, shard 4), and the 4 digits in
   `scripts/e2e/join_restart.py` and `scripts/e2e/local_table.py`.
+- **D-381 · 2026-12-03 · Claude** — **A window drawn anew keeps its panel.** PR #546's e2e (a change only to
+  `play.py`) failed in `touch_scroll.py`: ".overlay.advanced .panel .scroll-thumb is not on the screen right after the
+  bar was measured (D-377)". The bar never left the screen: the board's `setPanel` drew a window anew by replacing its
+  whole markup, panel included, and Advanced is drawn anew about 30 ms after it opens, when the platform's version
+  (`GET /version`) arrives. The new panel had its bar and thumb at once (checked in a MutationObserver right after each
+  redraw: `scrolls` set, the bar shown, the thumb 279 px high), but the thumb the check had just found was the old
+  panel's, out of the page by the time its box was asked for, so Playwright had no box. The same replacement is a
+  real fault for a person: a finger dragging the window, or its thumb, when it is drawn anew loses the drag, since what
+  it started on is gone. With `/version` held back by up to 300 ms in the browser, `touch_scroll.py` failed 8 times out
+  of 20 with "one finger dragged up by 120 px scrolled by 15…90"; held back up to 60 ms, 3 of 20 with CI's message;
+  without the delay 0 of 20 (and 0 of 20 at 4× CPU throttling), which is why CI rarely sees it.
+  `setPanel` now keeps the panel element when the window is drawn anew: only what is inside it is replaced (the bar's
+  rail stays where it is, so a thumb in hand is not let go), the panel takes the new markup's attributes and classes,
+  and keeps the classes `touchScroll` and `faceFront` give it and its turn. `touch_scroll.py` checks that the Settings
+  and Advanced windows keep the same panel while they are open, Advanced until its version has arrived; that fails
+  every time without the change. After it: 0 of 20 runs plain, 0 of 20 with `/version` held back up to 60 ms and to
+  300 ms, and 0 of 20 at 4× throttling with up to 100 ms; `picture_choice.py`, `settings_choice.py`, the exchange,
+  watch, game data and layout checks, `play.py` and the unit tests passed. (`play.py coinflip`'s "dragging the bar did
+  not scroll Awards and Results" fails now and then with and without this change; #546 deals with it, D-380.) No wait
+  was added: the thumb's box is still taken at once.
+  *Implementation (Claude):* `apps/table-host/public/board/board.js` (`setPanel`), `scripts/e2e/touch_scroll.py`.
