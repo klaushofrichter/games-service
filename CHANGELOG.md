@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- Lobby: swiping through the games moves the pages with the finger, so the next page's games slide in while the
+  finger moves; let go and it snaps to the nearest page, and a quick flick turns the page. The arrows and dots slide
+  the same way (D-382).
 - Board: a window drawn anew while it is open (Advanced, right after it opens) keeps its wide bar and a finger's drag
   in progress, instead of ending the drag (D-381).
 - Joining: a phone without the code can tap **Request to join** (in the lobby, with a free seat): the board asks "Let
