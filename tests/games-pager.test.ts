@@ -57,6 +57,21 @@ describe("the strip under the finger", () => {
     expect(releaseSpeed(samples, 600)).toBe(0); // held still since
     expect(releaseSpeed([{ t: 10, x: 5 }], 20)).toBe(0);
   });
+
+  it("a finger held still that twitches as it lifts is no flick (D-384)", () => {
+    // 100 px slowly, held still for 200 ms, then 4 px in the last 4 ms as the finger lifts (a touchscreen's jitter):
+    // over the last 100 ms the finger moved 4 px, 0.04 px per ms, not the 1 px per ms of the last two samples.
+    const samples = [
+      { t: 0, x: -20 },
+      { t: 100, x: -100 },
+      { t: 296, x: -101 },
+      { t: 300, x: -104 },
+    ];
+    expect(releaseSpeed(samples, 300)).toBeCloseTo(-0.04);
+    expect(settle({ dx: -104, stride: pageStride(900), speed: releaseSpeed(samples, 300), pages: 3 })).toBe(0);
+    // A quick flick younger than the window is measured over its own time.
+    expect(releaseSpeed([{ t: 0, x: -12 }, { t: 20, x: -40 }, { t: 40, x: -80 }], 40)).toBeCloseTo(-1.7);
+  });
 });
 
 describe("where a let-go swipe goes", () => {

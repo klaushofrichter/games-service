@@ -4,8 +4,9 @@
 A Table Host of its own (port 8096), two seats. Ann joins by phone and an AI player takes the other seat: + AI player
 and Invite are greyed out (Invite because this host has no service, D-169), and the board's QR panel says there is no
 free seat. A second phone that scans the code
-sees why instead of the name form; when the AI player is removed on the board, that phone shows the form by itself
-and Ben takes the seat. Then Ann and Ben play Coin Flip: a third phone is told to join after the game, still has no
+sees why instead of the name form; a new code while it waits: it asks for the code the board shows now and stops asking
+with the old one (D-384); when the AI player is removed on the board, that phone shows the form by itself and Ben
+takes the seat. Then Ann and Ben play Coin Flip: a third phone is told to join after the game, still has no
 seat once it ended, and gets the form when the board chooses four seats.
 """
 import os, sys
@@ -50,11 +51,23 @@ try:
 
         # A second phone scans the code: why not, instead of the name form.
         ben = br.new_context(viewport={"width": 390, "height": 844}).new_page()
-        watch(ben, "Ben", ignore=("409",))
+        watch(ben, "Ben", ignore=("409", "403"))
         ben.goto(url)
         ben.wait_for_selector("#no-seat :text('No free seat')")
         assert ben.locator("input[name=name]").count() == 0
         ben.screenshot(path=os.path.join(OUT, "seats-full-phone.png"))
+
+        # A new code while the phone waits for a seat: it asks for the code the board shows now and stops asking with
+        # the old one, which the table counts as a wrong code each time (D-379, D-384: it was locked out in 40 s).
+        asked = []
+        ben.on("response", lambda r: "/seat" in r.url and asked.append(r.status))
+        a("POST", "/join/new")
+        ben.wait_for_selector("h1:text('no longer current')", timeout=10000)
+        ben.wait_for_timeout(9000)  # two of its 4-second rounds
+        assert asked == [403], f"the phone went on asking with the old code: {asked}"
+        url = a("GET", "/join")["url"]
+        ben.goto(url)
+        ben.wait_for_selector("#no-seat :text('No free seat')")
 
         # A seat frees up: the phone shows the form by itself, and Ben joins.
         a("DELETE", f"/players/{ai}")

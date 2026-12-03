@@ -35,12 +35,14 @@ export class CodeGuard {
   /** Why `client` may not try a code now (the words its phone shows), or null. */
   locked(client: string): string | null {
     const now = this.now();
-    const mins = (until: number) => Math.max(1, Math.ceil((until - now) / 60_000));
+    const minutes = (until: number) => {
+      const n = Math.max(1, Math.ceil((until - now) / 60_000));
+      return `${n} minute${n === 1 ? "" : "s"}`;
+    };
     const until = this.lockedUntil.get(client) ?? 0;
-    if (until > now) return `Too many wrong codes from this phone. Try again in ${mins(until)} minute${mins(until) === 1 ? "" : "s"}, or ask the board with Request to join.`;
+    if (until > now) return `Too many wrong codes from this phone. Try again in ${minutes(until)}, or ask the board with Request to join.`;
     if (until) this.lockedUntil.delete(client);
-    if (this.pausedUntil > now)
-      return `Too many wrong codes at this table. Codes work again in ${mins(this.pausedUntil)} minute${mins(this.pausedUntil) === 1 ? "" : "s"}; or ask the board with Request to join.`;
+    if (this.pausedUntil > now) return `Too many wrong codes at this table. Codes work again in ${minutes(this.pausedUntil)}; or ask the board with Request to join.`;
     return null;
   }
 
