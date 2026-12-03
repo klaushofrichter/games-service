@@ -4,7 +4,7 @@
 // Validity only matters for binding: a bound table keeps working after its code expires, and the console flags it.
 // Only a hash of each code is kept; the code itself is shown once, when it is created.
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { ACCESS_CODE_LENGTH as CODE_LENGTH, CODE_ALPHABET, normalizeAccessCode } from "../../../packages/protocol/src/index.ts";
+import { ACCESS_CODE_LENGTH as CODE_LENGTH, CODE_ALPHABET, INVITE_ALPHABET, INVITE_CODE_LENGTH, normalizeAccessCode } from "../../../packages/protocol/src/index.ts";
 
 export type Validity = "week" | "month" | "year" | "forever";
 export const VALIDITIES: Validity[] = ["week", "month", "year", "forever"];
@@ -44,8 +44,10 @@ export interface AccessCode {
 /** What a table hears about the code it presented. */
 export type CodeStatus = "accepted" | "unknown" | "expired" | "revoked" | "in-use";
 
-/** A code of `n` letters from the easy-to-read alphabet (D-026): access codes (8), pairing and invite codes too. */
+/** A code of `n` letters from the easy-to-read alphabet (D-026): access codes (8), and pairing codes (6) too. */
 export const newCode = (n = CODE_LENGTH) => Array.from({ length: n }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+/** A remote player's invite code (D-379): 8 letters without I and O, each equally likely, from the cryptographic source. */
+export const newInviteCode = () => Array.from({ length: INVITE_CODE_LENGTH }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join("");
 export const newCodeId = () => `c_${randomBytes(6).toString("hex")}`;
 
 /** Upper case, without spaces and dashes, so "abcd-efgh" and "ABCD EFGH" are the same code. Null if it can't be one. */

@@ -6,6 +6,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
 import { startCloud } from "../apps/cloud/src/server.ts";
 import { Store } from "../apps/cloud/src/store.ts";
 import { testHost, until } from "./helpers.ts";
@@ -84,6 +85,19 @@ describe("persistent store", () => {
     // The access code still works after the restart.
     const r = await get(`${base()}/api/tables/hello`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tableId: "t_another_table_1234", accessCode: code.code }) });
     expect((await r.json()).status).toBe("approved");
+  });
+
+  it("keeps an invite of the old format (letters and digits, before D-379) working until it expires", async () => {
+    await start();
+    await stop();
+    const key = (code: string) => createHash("sha256").update(code).digest("hex");
+    const s = new Store({ dataDir: dir, snapshotMs: 0, log: () => {} });
+    s.put("invite", key("AB2C3D4E"), { tableId: "t_old_table_1234", expiresAt: Date.now() + 3600_000, used: false });
+    s.put("invite", key("ZX9Y8W7V"), { tableId: "t_old_table_1234", expiresAt: Date.now() - 1000, used: false });
+    s.close();
+    await start();
+    expect((await get(`${base()}/i/ab2c3d4e`)).status).toBe(200);
+    expect((await get(`${base()}/i/ZX9Y8W7V`)).status).toBe(404); // expired: gone as any invite
   });
 
   it("writes no usable secret to disk: tokens and codes are kept as hashes", async () => {

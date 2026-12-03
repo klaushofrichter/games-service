@@ -47,6 +47,7 @@ const host = await startHost({
   allowNoLocalPlayer: env.ALLOW_NO_LOCAL_PLAYER === "1",
   boardDeck: env.BOARD_DECK === "1",
   localTable: env.LOCAL_TABLE === "1",
+  joinRequestTtlMs: num(env.JOIN_REQUEST_TTL_MS), // a shorter wait for the board's answer, for the browser tests (D-379)
   accessCode,
 }).catch((e: NodeJS.ErrnoException) => {
   // Another table (or program) on the port: say so instead of a stack trace.

@@ -142,7 +142,7 @@ describe("remote play", { timeout: 60_000 }, () => {
   it("joins a remote player through an invite, peer to peer, with the table as the only server", async () => {
     const t = await pairedHost();
     const inv = await t.ok("POST", "/invites");
-    expect(inv.token).toMatch(/^[A-Z0-9]{1,8}$/);
+    expect(inv.token).toMatch(/^[A-HJ-NP-Z]{8}$/); // 8 letters (D-379)
     expect(inv.url).toBe(`https://games.skylar.technology/i/${inv.token}`);
     expect((await fetch(`${base}/i/${inv.token}`)).status).toBe(200);
     // the local board can render a QR code for the invite

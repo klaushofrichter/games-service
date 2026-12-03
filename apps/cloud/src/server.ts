@@ -19,7 +19,7 @@ import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
 import { DEFAULT_RETENTION, fate, HOUSEKEEPING_MS, policyLine, REMOVED_MEMORY_DAYS, removalAt, type TableRetention } from "./retention.ts";
 import { DEFAULT_KEY_MONTHS, hashKey, keyExpiry, keyNameFrom, keyPrefix, keyStale, keyState, keyUsable, newGameKey, newKeyId, normalizeKey, parseKeyScope, parseMonths, RECENT_DOWNLOADS, type GameKey, type KeyScope } from "./game-keys.ts";
-import { check, codeState, expiryFor, formatCode, hashCode, isExpired, newCode, newCodeId, normalizeCode, parseScope, stale, VALIDITIES, type AccessCode, type CodeScope, type CodeStatus, type Validity } from "./access-codes.ts";
+import { check, codeState, expiryFor, formatCode, hashCode, isExpired, newCode, newCodeId, newInviteCode, normalizeCode, parseScope, stale, VALIDITIES, type AccessCode, type CodeScope, type CodeStatus, type Validity } from "./access-codes.ts";
 
 const ADMIN_PAGE = fileURLToPath(new URL("../public/admin.html", import.meta.url));
 const REMOTE_PAGE = fileURLToPath(new URL("../public/remote.html", import.meta.url));
@@ -1149,8 +1149,9 @@ export function startCloud(o: CloudOptions) {
           return json(res, 429, { error: "too many open invites for this table; wait until some expire" });
         }
         const exp = expiry(lifetime(b.ttlMinutes, 120, 24 * 60) * 60_000);
-        let token = newCode(8);
-        while (invites.has(tokenKey(token))) token = newCode(8);
+        // 8 letters (D-379); an invite made before keeps working until it expires (at most a day): lookups take any.
+        let token = newInviteCode();
+        while (invites.has(tokenKey(token))) token = newInviteCode();
         const inv = { tableId: t.tableId, expiresAt: exp.at, used: false };
         invites.set(tokenKey(token), inv);
         store.put("invite", tokenKey(token), inv);

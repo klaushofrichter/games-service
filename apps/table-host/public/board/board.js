@@ -1976,7 +1976,7 @@ function joinPanel() {
     <div class="offline-note">Connecting to the table… The code shows again once it answers.</div>
     <button data-new-code style="font-size:.7em">New code</button>
   </aside>`;
-  return `<aside class="join">
+  return `<aside class="join">${joinAsk()}
     <div class="eyebrow">Scan to join locally</div>
     <div class="offline-note">Connecting to the table… The code shows again once it answers.</div>
     <img src="/qr.svg?u=${encodeURIComponent(state.joinUrl)}" alt="QR code to join this table locally">
@@ -1984,6 +1984,23 @@ function joinPanel() {
     <div class="faint" style="font-size:.7em;text-align:center">Everyone at the table scans this same code</div>
     <button data-new-code style="font-size:.7em">New code</button>
   </aside>`;
+}
+
+/**
+ * Request to join (D-379): a phone without the code asks, and the board asks the people at the table over its QR code
+ * "Let <name> join the board?". It lies in the join panel, so it faces the board's edge with the lobby and leaves the
+ * rest of the lobby free. One request at a time; how many more wait shows below. Yes seats the player as the code
+ * would; No declines. Only the table's own board: a remote board never gets the request.
+ */
+function joinAsk() {
+  const r = state.joinRequest;
+  if (!r || REMOTE) return "";
+  return `<div class="join-ask" role="alertdialog" aria-label="Request to join" data-request="${esc(r.id)}">
+      <div class="eyebrow">Request to join</div>
+      <div class="join-ask-q">Let <b>${esc(r.name)}</b> join the board?</div>
+      <div class="faint join-ask-more">${r.waiting ? `${r.waiting} more ${r.waiting === 1 ? "asks" : "ask"} after this one` : "Asked from a phone without the code"}</div>
+      <div class="join-ask-actions"><button data-join-ask="no">No</button><button class="primary" data-join-ask="yes">Yes</button></div>
+    </div>`;
 }
 
 /** Seat layout buttons: only the layouts that may be chosen now (the chosen game's, or any visible game's). */
@@ -2643,6 +2660,11 @@ center.addEventListener("click", async (e) => {
   else if ("stats" in d) showStatistics();
   else if ("again" in d) act("POST", "/game/select", { gameId: state.game.id, settings: state.game.settings });
   else if ("invite" in d) openInvite(d.invite === "watch");
+  else if (d.joinAsk) {
+    // Answer the request shown (D-379); a refusal (the name was taken meanwhile, the seats filled) shows as a toast.
+    const id = b.closest("[data-request]")?.dataset.request;
+    if (id) api("POST", `/join-requests/${id}`, { allow: d.joinAsk === "yes" }, { quiet: [404] }).catch(() => {});
+  }
   else if ("newCode" in d && (await confirmDialog("New join code?", "The current QR code stops working. Players already at the table stay in.", "New code"))) act("POST", "/join/new");
 });
 
