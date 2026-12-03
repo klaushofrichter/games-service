@@ -2123,7 +2123,7 @@ const pageTiles = (page) => games.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE
  * still follows the finger, but snaps and turns without sliding.
  */
 let swipe = null; // { id, x, y, dx, moving, dead, frame, samples }
-let slide = null; // the strip sliding to rest: { timer }
+let slideTimer = 0; // the strip sliding to rest: when it is there
 let swallowClick = false;
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const stripParts = () => {
@@ -2155,8 +2155,7 @@ function drawPeeks({ track, grid }, sides) {
 const placeTrack = (track, x) => (track.style.transform = x ? `translate3d(${x}px,0,0)` : "");
 /** The strip at rest: the page shown in place, nothing beside it. */
 function restStrip() {
-  if (slide) clearTimeout(slide.timer);
-  slide = null;
+  clearTimeout(slideTimer);
   const parts = stripParts();
   if (!parts) return;
   parts.track.classList.remove("moving");
@@ -2169,8 +2168,7 @@ function restStrip() {
  * from (the page that was shown before a turn); without it the pages already drawn stay. No slide with reduce motion.
  */
 function slideStrip({ from, peek }) {
-  if (slide) clearTimeout(slide.timer);
-  slide = null;
+  clearTimeout(slideTimer);
   const parts = stripParts();
   if (!parts || !from || reduceMotion()) return restStrip();
   const { track } = parts;
@@ -2183,12 +2181,11 @@ function slideStrip({ from, peek }) {
   void track.offsetWidth; // the start in place before the transition begins
   track.style.transition = `transform ${ms}ms cubic-bezier(.2,.7,.3,1)`;
   placeTrack(track, 0);
-  slide = { timer: setTimeout(restStrip, ms + 40) };
+  slideTimer = setTimeout(restStrip, ms + 40);
 }
 /** After the lobby was drawn anew: a finger still dragging keeps the strip where it was; a slide ends at rest. */
 function keepStrip() {
-  if (slide) clearTimeout(slide.timer);
-  slide = null;
+  clearTimeout(slideTimer);
   if (!swipe?.moving) return;
   const parts = stripParts();
   if (!parts) return void (swipe = null);

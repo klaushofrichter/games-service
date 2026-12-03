@@ -29,15 +29,19 @@ export const dragOffset = (dx, stride) => Math.max(-stride, Math.min(stride, dx)
 
 /**
  * The finger's speed along the pages when it lets go (px per ms, negative toward the left), from its recent positions
- * `samples` ([{t, x}], oldest first) at time `now`: over the last FLICK_WINDOW_MS; 0 when it has stood still that long.
+ * `samples` ([{t, x}], oldest first) at time `now`: how far it moved over the last FLICK_WINDOW_MS (or since its first
+ * sample, when younger); 0 when it has stood still that long. The window starts where the finger was then, the last
+ * position before it (it stays there until it moves again): from the first sample inside the window, a finger held
+ * still that twitched a few pixels as it lifted read as a flick (D-384).
  */
 export function releaseSpeed(samples, now, windowMs = FLICK_WINDOW_MS) {
-  const recent = samples.filter((s) => now - s.t <= windowMs);
-  if (recent.length < 2) return 0;
-  const first = recent[0];
-  const last = recent.at(-1);
-  const dt = last.t - first.t;
-  return dt > 0 ? (last.x - first.x) / dt : 0;
+  const from = now - windowMs;
+  const last = samples.at(-1);
+  if (!last || last.t <= from) return 0;
+  const before = samples.findLast((s) => s.t <= from);
+  const start = before ? { t: from, x: before.x } : samples[0];
+  const dt = now - start.t;
+  return dt > 0 ? (last.x - start.x) / dt : 0;
 }
 
 /**

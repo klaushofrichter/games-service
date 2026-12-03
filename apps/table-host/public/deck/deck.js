@@ -101,6 +101,10 @@ let codeNote = "";
 async function checkSeat() {
   try {
     const r = await fetch(`/j/${encodeURIComponent(joinToken)}/seat`, { cache: "no-store" });
+    // A code that no longer works is not asked about again: the table counts every wrong code (D-379), so a phone
+    // waiting for a seat that went on asking with an old one was locked out, and three such phones locked every
+    // phone out (D-384).
+    if ((r.status === 403 || r.status === 429) && !me) (clearInterval(seatTimer), (seatTimer = null));
     // An old code (the table restarted, or a new code was made): said at once, before the name is typed (D-241).
     // The page then asks for the code the board shows now (D-309).
     if (r.status === 403 && !me) {
@@ -688,8 +692,10 @@ function openAsk(back) {
   let poll = null;
   let checkSeq = 0;
   let checkTimer = null;
-  const close = () => {
-    if (secret) void fetch(`/join-requests/${secret}`, { method: "DELETE" }).catch(() => {}); // taken back
+  let closed = false; // Cancel came while the request was on its way: it is taken back once it arrives (D-384)
+  /** The sheet goes, and with it what it does on its own: its checks, its asking, its keys. */
+  const dismiss = () => {
+    closed = true;
     secret = null;
     clearInterval(poll);
     clearTimeout(checkTimer);
@@ -697,6 +703,10 @@ function openAsk(back) {
     document.body.classList.remove("modal-open");
     document.removeEventListener("keydown", onKey);
     rulesOpen = null;
+  };
+  const close = () => {
+    if (secret) void fetch(`/join-requests/${secret}`, { method: "DELETE" }).catch(() => {}); // taken back
+    dismiss();
     back?.isConnected && back.focus();
     void refreshAsk();
   };
@@ -757,6 +767,7 @@ function openAsk(back) {
     try {
       const r = await fetch("/join-requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }), cache: "no-store" });
       const b = await r.json();
+      if (closed) return void (r.status === 201 && fetch(`/join-requests/${b.request}`, { method: "DELETE" }).catch(() => {}));
       if (r.status !== 201) {
         error.textContent = b.error ?? "The table did not take the request.";
         submit.disabled = false;
@@ -766,6 +777,7 @@ function openAsk(back) {
       waiting(b.name, b.position);
       poll = setInterval(follow, 1500);
     } catch {
+      if (closed) return;
       error.textContent = "The table did not answer. Try again in a moment.";
       submit.disabled = false;
     }
@@ -800,14 +812,9 @@ function openAsk(back) {
   };
   // 3a. Yes: the session is this phone's, as after a join with the code; the deck opens.
   const seated = (b) => {
-    secret = null;
-    clearInterval(poll);
+    dismiss();
     storage.set(b.sessionToken);
     keepName = b.name !== suggested; // kept on this phone, unless it is the table's proposal (D-307)
-    modal.remove();
-    document.body.classList.remove("modal-open");
-    document.removeEventListener("keydown", onKey);
-    rulesOpen = null;
     clearInterval(askTimer);
     askTimer = null;
     banner = "";
