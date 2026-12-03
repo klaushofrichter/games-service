@@ -42,10 +42,18 @@ export function envelope<P>(ch: Channel, type: string, payload?: P, extra: Parti
 // ---------- Codes ----------
 
 /**
- * The easy-to-read alphabet of join, invite, pairing and access codes (D-026): no 0/O, no 1/I, so a code can be read
- * out loud and typed. The board keeps a copy for its code keypad (board.js, checked by tests/access-codes.test.ts).
+ * The easy-to-read alphabet of pairing and access codes (D-026, D-113): no 0/O, no 1/I, so a code can be read out loud
+ * and typed. The board keeps a copy for its code keypad (board.js, checked by tests/access-codes.test.ts).
  */
 export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/**
+ * A remote player's invite code (D-379): 8 letters, no digits, so a phone's letter keyboard types it without switching.
+ * The letters of CODE_ALPHABET: 24, without I and O, which read as 1 and 0 (about 36.7 bits).
+ */
+export const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const INVITE_CODE_LENGTH = 8;
+/** The table's local join code (D-379): 4 digits, 0000 to 9999, typed on a phone's number pad. */
+export const JOIN_CODE_DIGITS = 4;
 /** An access code's length (D-113): ABCD-EFGH. */
 export const ACCESS_CODE_LENGTH = 8;
 
@@ -438,6 +446,11 @@ export interface LobbyState {
   noSeat: string | null;
   /** "Player N" for someone joining without a name (D-244): the deck's name field and the invite start with it. */
   suggestedName: string;
+  /**
+   * Request to join (D-379): the phone asking the board now, if any, as the table's own board shows it ("Let <name>
+   * join the board?"), with how many more wait behind it. Never sent to remote boards.
+   */
+  joinRequest?: { id: string; name: string; expiresAt: number; waiting: number } | null;
   /**
    * The git checkouts on this computer the games run from (D-251): a table of scripts/local-table.sh plays local
    * clones at their branches, not what the service delivers. Empty on a table whose games aren't in a checkout.

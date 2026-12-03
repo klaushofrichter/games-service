@@ -122,6 +122,15 @@ body.in-game #top { gap: 8px; }
 .join-error { color: #f1a197; font-size: .85em; min-height: 1.1em; }
 .join-error:empty { display: none; }
 
+/* Request to join (D-379): under Join on the code screen, and its sheet with Cancel and Request side by side. */
+.ask-or { display: flex; align-items: center; gap: 10px; color: var(--ink-soft); font-size: .8em; }
+.ask-or::before, .ask-or::after { content: ""; flex: 1; border-top: 1px solid var(--felt-line); }
+.ask-or[hidden] { display: none; }
+.ask-actions { display: flex; gap: 10px; }
+.ask-actions button { flex: 1; }
+.ask-question { font-family: var(--display); font-size: 1.25em; line-height: 1.25; margin: 4px 0 8px; overflow-wrap: anywhere; }
+.ask-sheet .rules-body { display: flex; flex-direction: column; gap: 12px; }
+
 /* Leave the game (D-158): quiet, below everything else, and a confirmation in a sheet. */
 .leave-row { margin: 18px 0 6px; }
 .leave-btn { background: transparent; border: 1px solid rgba(241, 161, 151, .45); color: #f1a197; }

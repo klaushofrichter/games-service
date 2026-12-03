@@ -8,6 +8,10 @@ history.
 
 ## [Unreleased]
 
+- Joining: a phone without the code can tap **Request to join** (in the lobby, with a free seat): the board asks "Let
+  *name* join the board?" over its QR code, and Yes seats the player as the code would. The local join code is now 4
+  digits (the phone's number pad), with a lock-out after repeated wrong codes; a remote player's invite code is 8
+  letters without I and O. Older invites work until they expire; console access codes are unchanged (D-379).
 - CI: the browser checks run in 4 parallel jobs, balanced by how long each check takes, so the `e2e` check takes
   about 8 minutes instead of 21; each job lists its checks' times in its summary (D-375).
 - Settings: a game's choice can be a picture choice (`pictures` in the manifest): a window of cards with a picture, a

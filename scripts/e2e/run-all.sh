@@ -66,6 +66,7 @@ CHECKS=(
   "4   18  next_hand.py"
   "3    3  join_restart.py"
   "4    5  local_table.py"
+  "4   52  request_join.py"
 )
 SHARDS=4
 
