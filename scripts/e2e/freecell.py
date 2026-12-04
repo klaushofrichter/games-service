@@ -4,7 +4,9 @@
     game is on the board;
   - a card dropped where it may not go slides back; a tap moves a card where it fits; Undo takes it back;
   - Hint lights a card and its place; dragging the card there makes the move. Following the hints solves the deal:
-    cards go home by themselves, and the game ends with "Solved";
+    cards go home by themselves, one after the other a quarter second apart, each with its sound as it starts, and the
+    game ends with "Solved" (and its sound) only when the last card has landed (D-385); while cards go home, a tap on
+    a card does nothing;
   - turned to face north the board is upside down and dragging still follows the pointer;
   - a deal's number entered in the board's settings (number pad, asked first) deals that deal;
   - Awards and Results shows what was earned (a game for one keeps its awards).
@@ -91,7 +93,7 @@ try:
         def settle():
             """Until every card lies still (cards going home by themselves follow one after the other)."""
             last = None
-            for _ in range(60):
+            for _ in range(120):
                 board.wait_for_timeout(150)
                 now = [(c["x"], c["y"]) for c in state()["cards"]]
                 if now == last:
@@ -140,9 +142,13 @@ try:
         settle()
         assert state()["moves"] == 0 and state()["home"].startswith("0")
 
+        poked = []
+
         def follow_hint(turned=False):
-            """Ask for a hint and make the hinted move by dragging the card to its place."""
+            """Ask for a hint and make the hinted move by dragging the card to its place. The first time cards go home
+            by themselves (four or more), a card is tapped while they go: nothing happens (D-385)."""
             before = state()["moves"]
+            home_before = sum(a("GET", "/game/board")["view"]["home"])
             board.click(".fc-btn[data-do=hint]")
             board.wait_for_selector(".fc-card.fc-hint")
             h = state()
@@ -160,6 +166,14 @@ try:
                 board.screenshot(path=os.path.join(OUT, "freecell-stuck.png"))
                 print("src", src, "dst", dst, "hinted", [(c["card"], c["movable"]) for c in hinted])
                 raise
+            if not poked and not turned and sum(a("GET", "/game/board")["view"]["home"]) - home_before >= 4:
+                # still going home: a tap on a column's top card that can move is not taken
+                t = next((c for c in state()["cards"] if c["movable"] and c["y"] > 300 and c["card"] not in (src["card"],)), None)
+                if t:
+                    board.mouse.click(t["x"], t["top"] + 20)
+                    poked.append(t["card"])
+                    settle()
+                    assert state()["moves"] == before + 1, "a tap while cards went home made a move"
             settle()
 
         for _ in range(6):
@@ -218,7 +232,16 @@ try:
         house_rule(True)
         assert board.evaluate(FOUND)["movable"]
 
-        # Follow the hints to the end: the game solves.
+        # Follow the hints to the end: the game solves. The last move sends the rest home by themselves (deal 1: about
+        # a dozen cards), one after the other: when each lands, each one's sound, and when "Solved" shows, from the page.
+        board.evaluate("""() => { const rec = (window.fcRun = { ends: [], sounds: [], won: null });
+          document.querySelector('.fc-cards').addEventListener('transitionend', (e) => { const c = e.target.closest('.fc-card');
+            if (c && e.propertyName === 'transform') rec.ends.push({ card: Number(c.dataset.card), t: performance.now() }); });
+          const list = (window.gameTableSounds = []); const push = list.push;
+          list.push = function (...a) { for (const n of a) rec.sounds.push({ name: n, t: performance.now() }); return push.apply(this, a); };
+          const note = document.querySelector('.fc-note');
+          new MutationObserver(() => { if (rec.won === null && note.classList.contains('fc-won')) rec.won = performance.now(); })
+            .observe(note, { attributes: true, childList: true, characterData: true, subtree: true }); }""")
         for k in range(400):
             if a("GET", "/state")["phase"] != "active":
                 break
@@ -227,6 +250,30 @@ try:
             follow_hint()
         board.wait_for_selector(".fc-note.fc-won", timeout=20000)
         assert state()["home"].startswith("52"), state()["home"]
+        assert poked, "no move sent four cards home by themselves to tap during"
+        settle()
+        run = board.evaluate("() => window.fcRun")
+        # the last run: the landings at a steady pace back from the last one (the move's own card lands first)
+        ends = [e["t"] for e in run["ends"]]
+        last = [ends[-1]]
+        for t in reversed(ends[:-1]):
+            if last[-1] - t > 400:
+                break
+            last.append(t)
+        last.reverse()
+        gaps = [round(b - a) for a, b in zip(last, last[1:])]
+        print(f"freecell: the last run: {len(last)} cards land, gaps {min(gaps)}..{max(gaps)} ms; Solved {round(run['won'] - last[-1])} ms after the last")
+        assert len(last) >= 8, f"the last move sent only {len(last)} cards home one after the other: {gaps}"
+        assert all(200 <= g <= 330 for g in gaps), f"cards going home are not a quarter second apart: {gaps}"
+        assert run["won"] is not None and run["won"] >= last[-1] and run["won"] - last[-2] >= 200, \
+            f"'Solved' showed {run['won'] and round(run['won'] - last[-1])} ms after the last card landed"
+        sounds = [x for x in run["sounds"] if x["t"] >= last[0] - 400]
+        homes = [x["t"] for x in sounds if x["name"] == "fc-home"]
+        won = [x["t"] for x in sounds if x["name"] == "fc-won"]
+        assert len(homes) >= len(last) - 1 and len(won) == 1, f"the sounds of the last run: {[x['name'] for x in sounds]}; dropped {board.evaluate('() => window.gameTableSoundsDropped ?? []')}"
+        sgaps = [round(b - a) for a, b in zip(homes, homes[1:])]
+        assert all(200 <= g <= 330 for g in sgaps), f"the home sounds are not a quarter second apart: {sgaps}"
+        assert won[0] >= homes[-1] + 180 and won[0] >= last[-1], "the win's sound played before the last card landed"
         board.screenshot(path=os.path.join(OUT, "freecell-solved.png"))
 
         # Awards and Results: a game for one keeps its awards.

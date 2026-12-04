@@ -4497,3 +4497,31 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `apps/table-host/public/board/games-pager.js` (`releaseSpeed`), `apps/table-host/public/shared/board-kit.js`,
   `apps/table-host/public/board/board.js`, `apps/table-host/src/code-guard.ts`; checks `scripts/e2e/seats_full.py`,
   `scripts/e2e/request_join.py` (and its wait for 4 requests a minute), `tests/games-pager.test.ts`.
+- **D-385 · 2026-12-03 · Klaus** — **FreeCell: cards going home by themselves are seen one after the other.** "In
+  Freecell, when the cards are directly solveable without any movement, the game immediately shows the final stage
+  with the four foundations filled up. I would like to see the solution, the game should move one card after another
+  with a little delay, e.g. a quarter second. Right now the delay seems very short only". The rules still send every
+  card that goes home by itself in the update of the move that set them off (deterministic, unchanged); the board
+  paces them. Before, it started them 90 ms apart while each slide takes 230 ms, so they flew together, every card's
+  sound played at once and "Solved!" with its fanfare showed before they arrived.
+  - **A quarter second per card** (`HOME_PACE`, 250 ms): the first starts when the move's own card has landed, each next
+    one when the one before has. This is every run home by itself, not only the last one that finishes the game: a
+    move that sends three cards home in the middle of a game shows them in turn too (the same rule, as asked).
+  - **Each card's sound when it starts to move; the win when the last has landed.** The fanfare, "Solved! …" and its
+    look (`fc-won`) come 80 ms after the last card's slide is due to end (a browser starts a slide at its next frame);
+    the *Home* count goes up as each card leaves. `whenIdle()` waits for the win, so a replay or a board catching up
+    waits for the run.
+  - **A new update that moves cards ends the run:** Undo, Start again, another deal or the next move clears the sounds
+    and the win still to come; cards on their way go straight to their new place from where they are. An update that
+    moves nothing (a hint, the house rule) leaves the run going.
+  - **Input during a run:** the cards can't be picked up or tapped until the last has landed (the rules have moved them
+    already; a card could otherwise be taken from where it is no longer). The buttons stay; what they ask, the rules
+    decide (Undo mid-run takes the move back with its cards).
+  - The board's slides don't follow *reduce motion* (no game does; only the lobby's pager, D-382), so neither does this.
+    The deal is dealt out as before.
+  *Implementation (Claude):* `games/freecell/assets/pace.js` (new: the schedule of an update's slides, sounds and win),
+  `games/freecell/board.js` (`update`, `status`, the run's timers), `how-to-play.md` (and the website's copy,
+  `apps/cloud/public/site-games/freecell.json`); FreeCell 2026.12.03.1. Checks: `tests/freecell-pace.test.ts` (new);
+  `scripts/e2e/freecell.py`: the last move of deal 1 sends about a dozen cards home, each landing 250 ms after the one
+  before, each one's sound a quarter second apart, "Solved" and its sound only after the last has landed; a tap on a
+  card while four or more go home makes no move.
