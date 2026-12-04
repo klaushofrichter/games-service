@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- Joining: a phone waiting for a free seat no longer locks itself out after the board makes a new code; a request to
+  join cancelled while it was still on its way is taken back; a finger that twitches as it lifts after a slow swipe
+  through the games no longer turns the page (D-384).
 - Lobby: swiping through the games moves the pages with the finger, so the next page's games slide in while the
   finger moves; let go and it snaps to the nearest page, and a quick flick turns the page. The arrows and dots slide
   the same way (D-382).

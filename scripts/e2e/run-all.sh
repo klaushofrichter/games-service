@@ -52,7 +52,7 @@ CHECKS=(
   "4   10  seat_names.py"
   "1  402  website.py"
   "3    5  seat_loss.py"
-  "3   15  seats_full.py"
+  "3   25  seats_full.py"
   "2    2  rejoin.py"
   "4    3  names.py"
   "3   18  away.py"
@@ -66,7 +66,7 @@ CHECKS=(
   "4   18  next_hand.py"
   "3    3  join_restart.py"
   "4    5  local_table.py"
-  "4   52  request_join.py"
+  "4   72  request_join.py"
   "2   12  lobby_swipe.py"
 )
 SHARDS=4

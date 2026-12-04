@@ -2,8 +2,8 @@
   python3 scripts/e2e/request_join.py out/
 
 A Table Host of its own (port 8146), with requests that end unanswered after 8 seconds (JOIN_REQUEST_TTL_MS). The
-phones all reach it from this computer's address, and a phone (an address) asks at most once in 10 seconds (D-379), so
-the check waits for that between requests.
+phones all reach it from this computer's address, and a phone (an address) asks at most once in 10 seconds and 4 times
+a minute (D-379), so the check waits for that between requests.
 - The code screen of a phone without a code takes 4 digits on the number pad and offers *Request to join*, only in the
   lobby with a free seat: it goes when the seats fill and during a game, and comes back after.
 - The request sheet starts with the suggested name; Request is disabled with the reason for a name taken at the table.
@@ -11,12 +11,13 @@ the check waits for that between requests.
   opens the deck with its session kept (a reload stays in).
 - Dora asks with the board facing east: the question turns with the lobby; No, and her phone says she was declined;
   OK goes back to the code screen.
-- Eve asks and nobody answers: her phone says so after the request's time, and OK goes back.
+- Eve asks and nobody answers: her phone says so after the request's time, and OK goes back. She asks again and
+  cancels while the request is on its way: it is taken back when it arrives, and her phone asks no more (D-384).
 - Finn asks and the last seat goes to an AI player: his phone says why the request ended.
 Screenshots: request-join-code.png, -sheet.png, -taken.png, -board-south.png, -board-east.png, -waiting.png,
 -seated.png, -declined.png, -expired.png.
 """
-import os, sys, time
+import os, re, sys, time
 from playwright.sync_api import sync_playwright
 from common import api, errors, join_deck, start_table, wait, watch
 
@@ -32,14 +33,18 @@ def a(method, path, body=None):
     return api(method, path, body, base=BASE, key=KEY)
 
 
-last_ask = [0.0]
+asked_at = []
 
 
 def ask(pg):
-    """Tap Request on the phone's sheet, at least 10 s after the last request from this computer (D-379's limit)."""
-    time.sleep(max(0.0, last_ask[0] + 10.5 - time.time()))
+    """Tap Request on the phone's sheet, within D-379's limits for this computer: at least 10 s after its last request
+    and at most 4 a minute."""
+    wait_until = asked_at[-1] + 10.5 if asked_at else 0.0
+    if len(asked_at) >= 4:
+        wait_until = max(wait_until, asked_at[-4] + 60.5)
+    time.sleep(max(0.0, wait_until - time.time()))
     pg.click(".ask-sheet button[type=submit]")
-    last_ask[0] = time.time()
+    asked_at.append(time.time())
 
 
 problems = []
@@ -185,6 +190,24 @@ try:
         eve.click("#ask-done button")
         eve.wait_for_selector("#code input[name=code]")
         check(eve.locator(".ask-sheet").count() == 0, "the sheet stayed after OK")
+
+        # Cancel while the request is still on its way (D-384): it is taken back once it arrives, and the phone does
+        # not go on asking about it (it was left on the board, and a Yes seated the phone that had cancelled).
+        held, polls = [], []
+        eve.route("**/join-requests", lambda route: held.append(route) if route.request.method == "POST" else route.continue_())
+        eve.on("request", lambda r: r.method == "GET" and re.search(r"/join-requests/[0-9a-f]{32}$", r.url) and polls.append(r.url))
+        eve.click("#ask-join")
+        eve.locator(".ask-sheet input[name=name]").fill("Eve")
+        wait(lambda: eve.locator(".ask-sheet button[type=submit]").is_enabled(), 5, "Request for Eve again")
+        ask(eve)
+        wait(lambda: held, 5, "the request on its way")
+        eve.keyboard.press("Escape")
+        eve.wait_for_selector(".ask-sheet", state="detached")
+        held[0].continue_()
+        eve.wait_for_timeout(4000)  # the answer arrives; the sheet asked every 1.5 s
+        check(a("GET", "/state")["joinRequest"] is None, "a request cancelled on its way stays on the board")
+        check(not polls, f"the phone asks about a request it cancelled: {len(polls)} times")
+        eve.unroute("**/join-requests")
 
         # 6. The seats fill while Finn asks: his request ends with the reason.
         finn = phone("Finn")

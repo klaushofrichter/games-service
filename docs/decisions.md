@@ -34,6 +34,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-356 | D-368 | The side column of a game's page stays in view only where it fits the window |
 | D-374, D-375 | D-377 | The wide bar hides only when there is still less to scroll a frame later; `touch_scroll.py` takes the bar's box at once, without D-375's 2 s wait |
 | D-026, D-033 | D-379 | The local join code is 4 digits; a remote player's invite code is 8 letters (no I or O); pairing and access codes keep the alphabet |
+| D-363, D-375 | D-383 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4451,3 +4452,48 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/e2e/lobby_swipe.py` (new, shard 2: mid-drag the next page in sight and moving, four titles, a redraw
   mid-drag, past half, a short slow drag, flicks both ways and round the end, up-or-down first, arrows and dots, a tap
   and a drag on a tile, a resize, reduce motion); `layout.py`'s swipe on a board facing west passes unchanged.
+- **D-383 · 2026-12-03 · Claude** — **The apt retry of the browser's system packages, hardened (D-375).** A review of
+  D-375's step "Chromium's system dependencies" found: apt waited up to 300 s for dpkg's lock, longer than a try
+  (`timeout 270`), so a try waiting for the lock of the try before it could never succeed; a try ended mid-install left
+  dpkg interrupted, which apt refuses until `dpkg --configure -a`; the loop also waited after its last try; it always
+  used `sudo`, though a job on a self-hosted runner can run as root; and the `e2e-shard` job's cap was below the step's
+  worst case. Now apt waits at most 120 s for the lock (`DPkg::Lock::Timeout "120"`); each try is `timeout -k 10 270`
+  (killed 10 s after its SIGTERM); before the second and third try the step waits 15, then 30 s and, as root, runs
+  `dpkg --configure -a` and `apt-get -f install -y` (within `timeout -k 5 90`, failures ignored), so dpkg finishes what
+  an ended try left, and the apt-get that try started as root, which `timeout` cannot end, is bounded by apt's own
+  30-second time-outs while the next try waits for its lock; `sudo` is used only when not root
+  (`SUDO=$([ "$(id -u)" = 0 ] || echo sudo)`). The worst case is 3 × 280 s + 45 s + 2 × 95 s, about 18 minutes: the
+  step's cap goes from 15 to 20 minutes and the `e2e-shard` job's from 30 to 60, enough for the setup, the browser, this
+  step and the browser checks with their own caps. The shards still run only on GitHub's runners; the step is the same
+  as the game repositories'. Only this setup is retried, never a check. *Implementation (Claude):*
+  `.github/workflows/production-checks.yml`.
+- **D-384 · 2026-12-03 · Claude** — **A review of D-379 to D-382: an old code is not asked about again, a request
+  cancelled on its way is taken back, and a twitch as the finger lifts is no flick.** A correctness review of the day's
+  changes found three faults, each shown by a check that failed before the change and passes after:
+  1. **A phone waiting for a seat stops asking with a code that no longer works.** A phone that scanned the code while
+     the table was full asks every 4 s whether a seat is free (D-129). When the board made a new code, or the table
+     restarted, it said "This code is no longer current" (D-309) but went on asking with the old code, and since D-379
+     every one of those answers is a wrong code: the phone was locked out after 40 s, and three such phones paused every
+     code at the table for 10 minutes. It now stops asking on a refused code (403) or a lock-out (429).
+     `seats_full.py` makes a new code while a phone waits and allows it one refused answer in 9 s (it had three).
+  2. **Cancel while the request is on its way takes it back.** *Cancel* (or Escape) on the Request to join sheet after
+     *Request* but before the table answered closed the sheet; the answer then arrived, the request stayed on the board,
+     the closed sheet asked about it every 1.5 s, and a Yes seated the phone that had cancelled. The request is now taken
+     back as soon as it arrives. `request_join.py` holds Eve's request back, cancels, lets it go: before, the board
+     still asked and her phone asked twice in 4 s; now neither.
+  3. **A flick is measured from where the finger was 100 ms before it lets go** (D-382: "450 px a second or faster
+     over the last 100 ms"). It was measured from the first position *inside* those 100 ms, so a finger held still
+     that twitched a few pixels in the last milliseconds (a touchscreen's lift-off jitter) read as a fast flick and
+     turned the page after a short slow drag (4 px in 4 ms: 1 px/ms; over the last 100 ms it is 0.04 px/ms).
+     `tests/games-pager.test.ts` has the case.
+  Also simpler, behaviour unchanged: `touchScroll`'s two MutationObservers (D-327 and D-374) are one; the pager's slide
+  is a timer, not an object; the request sheet's two copies of its teardown are one; `code-guard.ts` words its minutes
+  once. Looked at and left: the join code is compared as a string, not in constant time (4 digits behind the lock-out,
+  over a network; nothing to learn from a few nanoseconds); answering a request as it expires (the lookup ends it first,
+  so the board's Yes gets "ended already", quietly); the requests and the code guard's memory (bounded by the per-phone
+  limits, the queue and the guard's 1000 addresses); `setPanel`'s merging (only `touchScroll`'s and `faceFront`'s
+  classes are put on a panel by code, and kept; its turn is kept for `touchScroll`'s measuring before `faceFront`).
+  *Implementation (Claude):* `apps/table-host/public/deck/deck.js` (`checkSeat`, `openAsk`),
+  `apps/table-host/public/board/games-pager.js` (`releaseSpeed`), `apps/table-host/public/shared/board-kit.js`,
+  `apps/table-host/public/board/board.js`, `apps/table-host/src/code-guard.ts`; checks `scripts/e2e/seats_full.py`,
+  `scripts/e2e/request_join.py` (and its wait for 4 requests a minute), `tests/games-pager.test.ts`.
