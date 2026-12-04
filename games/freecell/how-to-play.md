@@ -22,7 +22,7 @@ Sort all 52 cards onto the four foundations. A solitaire for 1 player, played on
 - Any card, or a run, may go to an **empty column**.
 - **House rule, on by default:** a foundation's top card may be dragged back to a column or a free cell. Switch it off in the board's settings (the gear) for the strict game, where cards on the foundations stay there. The table remembers your choice.
 
-Cards that are not needed in the columns any more go to the foundations by themselves. Once every column is in order, the game finishes itself.
+Cards that are not needed in the columns any more go to the foundations by themselves, one after the other. Once every column is in order, the game finishes itself, card by card.
 
 ## The buttons
 

@@ -8,6 +8,8 @@ history.
 
 ## [Unreleased]
 
+- FreeCell: cards that go home by themselves move one after the other, a quarter second apart, each with its sound;
+  "Solved!" shows when the last has landed (D-385).
 - Joining: a phone waiting for a free seat no longer locks itself out after the board makes a new code; a request to
   join cancelled while it was still on its way is taken back; a finger that twitches as it lifts after a slow swipe
   through the games no longer turns the page (D-384).

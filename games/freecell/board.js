@@ -4,6 +4,7 @@
 // undo and card going home slides there by itself.
 import { html, localFrame, ping, playSound, seatPlates, useStyles } from "/shared/board-kit.js";
 import { DEFAULT_DESIGN, DESIGNS, RANKS, SUITS, cardClass, face, isDesign, rank, suit } from "/games/freecell/assets/cards.js";
+import { SLIDE, schedule } from "/games/freecell/assets/pace.js";
 
 const W = 140, H = 196, GAP = 22; // a card, and the gap between columns
 const X0 = (1920 - (8 * W + 7 * GAP)) / 2;
@@ -12,7 +13,6 @@ const TAB = 292; // the columns start here …
 const TAB_END = 930; // … and their last card ends here at the latest (the seat plate is below)
 const FAN = 46; // how far each card in a column lies below the one before, while there is room
 const HOME = 12;
-const SLIDE = 230; // ms a card takes to slide to its place
 const DRAG_START = 8; // px a press may wander and still be a tap
 
 const cardName = (c) => `${RANKS[rank(c)]}${SUITS[suit(c)]}`;
@@ -28,6 +28,7 @@ function homeSound(ctx, t, out) {
 function winSound(ctx, t, out) {
   [1047, 1319, 1568, 2093].forEach((f, i) => ping(ctx, out, t + i * 0.13, { freq: f, decay: 0.5, gain: 0.25 }));
 }
+const SOUNDS = { "fc-move": tick, "fc-home": homeSound, "fc-won": winSound };
 
 export function mount(root, ctx) {
   useStyles("/games/freecell/assets/cards.css");
@@ -78,6 +79,15 @@ export function mount(root, ctx) {
   let confirm = null; // { what, timer }: "Start again" and "Give up" ask once more
   let received = 0; // performance.now() when the latest view came
   let gone = false; // unmounted: nothing asks the table again
+  // Cards going home by themselves (D-385): one after the other, each with its sound as it starts; the win is shown when
+  // the last has landed. Until then the cards can't be picked up (the buttons still work: the rules decide), and the
+  // next update that moves a card ends the run: what is still to come is not played.
+  let run = { timers: [], until: 0, homeLeft: 0, winLeft: false };
+  function endRun() {
+    for (const t of run.timers) clearTimeout(t);
+    run = { timers: [], until: 0, homeLeft: 0, winLeft: false };
+  }
+  const running = () => performance.now() < run.until;
 
   // The cards' design (D-310): chosen on the phone, kept on the table (`design` in the game's data), changed at any
   // time. This screen reads it at the start and hears of every change.
@@ -128,12 +138,14 @@ export function mount(root, ctx) {
   function draw(delays = new Map()) {
     const next = layout(view);
     let longest = 0;
+    let anyMoved = false;
     for (let c = 0; c < 52; c++) {
       const p = next.get(c);
       if (!p) continue;
       const old = where.get(c);
       const moved = !old || old.x !== p.x || old.y !== p.y;
       const delay = delays.get(c) ?? 0;
+      if (moved) anyMoved = true;
       if (drag?.moved && drag.cards.includes(c)) continue; // (in the hand)
       put(cards[c], p, delay, moved);
       if (moved) longest = Math.max(longest, delay + SLIDE);
@@ -163,6 +175,7 @@ export function mount(root, ctx) {
       cards[card]?.classList.add("fc-hint", "fc-hint-from");
       target(h.to, card)?.classList.add("fc-hint");
     }
+    return anyMoved;
   }
 
   /** The element that stands for a place a card can go to: the top card of a column, or the empty slot. */
@@ -177,7 +190,7 @@ export function mount(root, ctx) {
     if (!view) return;
     box.querySelector(".fc-deal").textContent = `#${view.deal}`;
     box.querySelector(".fc-moves").textContent = view.moves;
-    box.querySelector(".fc-home").textContent = `${view.home.reduce((a, b) => a + b, 0)} / 52`;
+    box.querySelector(".fc-home").textContent = `${view.home.reduce((a, b) => a + b, 0) - run.homeLeft} / 52`;
     const can = mine();
     const set = (what, on, label) => {
       const b = box.querySelector(`[data-do="${what}"]`);
@@ -191,8 +204,9 @@ export function mount(root, ctx) {
     set("giveUp", can, "Give up");
     box.querySelector(".fc-buttons").hidden = !!view.over || !info?.controlSeats?.includes(view.seat);
     let text = "";
-    if (view.over === "won") text = `Solved! Deal ${view.deal} in ${view.moves} moves.`;
-    else if (view.over) text = `Deal ${view.deal} given up.`;
+    const won = view.over === "won" && !run.winLeft; // (shown when the last card has landed)
+    if (won) text = `Solved! Deal ${view.deal} in ${view.moves} moves.`;
+    else if (view.over === "gaveUp") text = `Deal ${view.deal} given up.`;
     else if (view.stuck) text = "No card can move. Undo, start again, or give up.";
     else if (view.noWay) text = "No way to win from here was found. Take some moves back.";
     else if (view.hint) {
@@ -202,7 +216,7 @@ export function mount(root, ctx) {
     }
     note.hidden = !text;
     note.textContent = text;
-    note.classList.toggle("fc-won", view.over === "won");
+    note.classList.toggle("fc-won", won);
     clock();
   }
 
@@ -255,7 +269,7 @@ export function mount(root, ctx) {
   }
 
   layer.addEventListener("pointerdown", (e) => {
-    if (drag || e.button > 0 || !mine()) return;
+    if (drag || e.button > 0 || !mine() || running()) return;
     const el = e.target.closest(".fc-card");
     if (!el) return;
     const g = grab(Number(el.dataset.card));
@@ -333,15 +347,9 @@ export function mount(root, ctx) {
       received = performance.now();
       box.classList.toggle("fc-north", north());
       seatPlates(root, info).classList.toggle("fc-north", north());
-      // Cards that go home by themselves follow one after the other; a new deal is dealt out card by card.
-      const delays = new Map();
-      let k = 0;
-      for (const ev of events ?? []) {
-        if (ev.name === "home") delays.set(ev.data.card, ++k * 90);
-        if (ev.name === "moved") playSound(info, "fc-move", tick);
-        if (ev.name === "home") playSound(info, "fc-home", homeSound);
-        if (ev.name === "won") playSound(info, "fc-won", winSound);
-      }
+      // Cards that go home by themselves follow one after the other (D-385); a new deal is dealt out card by card.
+      const plan = schedule(events);
+      const delays = plan.delays;
       if (first) {
         if (v.moves === 0 && !v.over) {
           // from the middle of the top row, card by card
@@ -355,7 +363,19 @@ export function mount(root, ctx) {
         drag = null;
         for (const el of box.querySelectorAll(".fc-target, .fc-over, .fc-drag")) el.classList.remove("fc-target", "fc-over", "fc-drag");
       }
-      draw(delays);
+      if (draw(delays) || first) endRun(); // (the cards lie elsewhere now: what was still to come of a run is over)
+      const later = (at, f) => (at > 0 ? run.timers.push(setTimeout(f, at)) : f());
+      for (const s of plan.sounds) later(s.at, () => playSound(info, s.name, SOUNDS[s.name]));
+      if (plan.home.length) {
+        run.until = performance.now() + plan.end;
+        run.homeLeft += plan.home.length;
+        for (const h of plan.home) later(h.at, () => (run.homeLeft--, status()));
+      }
+      if (plan.won !== null) {
+        run.winLeft = true;
+        idleAt = Math.max(idleAt, performance.now() + plan.won);
+        later(plan.won, () => ((run.winLeft = false), status()));
+      }
       status();
     },
     whenIdle() {
@@ -402,6 +422,7 @@ export function mount(root, ctx) {
       clearTimeout(designRetry);
       stopStore?.();
       clearInterval(ticking);
+      endRun();
       clearTimeout(confirm?.timer);
       box.remove();
     },
