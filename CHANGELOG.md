@@ -1,8 +1,8 @@
 # Changelog
 
 Curated notes for the next release go under **[Unreleased]**, one line (or a few wrapped lines) per change worth a
-note. The deploy puts the lines added here since the previous release into that release's notes on GitHub, followed
-by the commit list and what the deploy verified (`scripts/release-notes.sh`), so each note is published once even if
+note. The deploy puts the lines added here since the previous release into that release's notes on GitHub, after
+the summary of the commits (D-386) and before what the deploy verified (`scripts/release-notes.sh`), so each note is published once even if
 the section is not emptied; empty it now and then. The file needs no version headings: the releases page is the
 history.
 

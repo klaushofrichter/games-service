@@ -4525,3 +4525,13 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/e2e/freecell.py`: the last move of deal 1 sends about a dozen cards home, each landing 250 ms after the one
   before, each one's sound a quarter second apart, "Solved" and its sound only after the last has landed; a tap on a
   card while four or more go home makes no move.
+- **D-386 · 2026-12-05 · Klaus (cluster's rule)** — **The release notes start with a summary of the commits, as Tasker's.**
+  The cluster's rule for every repository with a deploy workflow: the notes list the commits since the previous
+  release, each subject in bold with its explanation (the commit message) below it, and a link comparing the two
+  versions, at the top; then the existing "Verified at release". `scripts/release-notes.sh` now does that with Tasker's
+  `section` (commits oldest first, merge commits and the Co-Authored-By, Claude-Session and Signed-off-by lines left
+  out, matched in any case since squash merges write "Co-authored-by"): first "Changes to the tables and the site"
+  (commits touching `apps/` or `games/`), then "Documentation and development", then the comparison. The curated
+  CHANGELOG notes (D-173) follow under "Notes", then "Verified at release". `deploy-production.yml` already checks out
+  the whole history (`fetch-depth: 0`). Tested by rendering v2026.12.03.2 and v2026.12.03.3 against their previous
+  releases; existing releases keep their notes. *Implementation (Claude):* `scripts/release-notes.sh`.
