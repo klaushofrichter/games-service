@@ -4,9 +4,10 @@
     game is on the board;
   - a card dropped where it may not go slides back; a tap moves a card where it fits; Undo takes it back;
   - Hint lights a card and its place; dragging the card there makes the move. Following the hints solves the deal:
-    cards go home by themselves, one after the other a quarter second apart, each with its sound as it starts, and the
-    game ends with "Solved" (and its sound) only when the last card has landed (D-385); while cards go home, a tap on
-    a card does nothing;
+    cards go home by themselves, one after the other 125 ms apart, each with its sound as it starts, and the game ends
+    with "Solved" (and its sound) only when the last card has landed (D-385, D-387), also when the table's finished
+    state redraws the board right after the winning move (measured from where the cards are, frame by frame); while
+    cards go home, a tap on a card does nothing;
   - turned to face north the board is upside down and dragging still follows the pointer;
   - a deal's number entered in the board's settings (number pad, asked first) deals that deal;
   - Awards and Results shows what was earned (a game for one keeps its awards).
@@ -17,6 +18,8 @@ A Table Host of its own (port 8154).
 import os, sys
 from playwright.sync_api import sync_playwright
 from common import api, errors, join_deck, open_board, start_table, wait, watch
+
+HOME_PACE = 125  # ms between two cards going home by themselves (games/freecell/assets/pace.js)
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -35,6 +38,26 @@ try:
         br = p.chromium.launch()
         board = br.new_page(viewport={"width": 1920, "height": 1080})
         watch(board, "board")
+        # The end of a game as the board gets it at the table: the update with the winning move, and right after it the
+        # table's state with the game finished, which redraws the game's board (without the move's events). At the
+        # table both often come before the board's next frame; here, once window.fcHoldWin is set, the winning update is
+        # held and handed to the board in one task with the message after it. The games list the board may fetch for
+        # that state (D-347: when it was loaded during the game) comes from the last one fetched (the request still goes
+        # to the table), so that the redraw stays in that task. window.fcHeld says what came with the winning update.
+        board.add_init_script("""(() => { const WS = window.WebSocket, get = window.fetch; let games = null, now = false;
+          window.fetch = function (url, opts) { const list = String(url).endsWith('/api/v1/games') && (opts?.method ?? 'GET') === 'GET';
+            if (list && now && games !== null) { get.call(this, url, opts); return Promise.resolve(new Response(games, { status: 200, headers: { 'content-type': 'application/json' } })); }
+            const r = get.call(this, url, opts); if (list) r.then((x) => x.clone().text()).then((t) => (games = t), () => {}); return r; };
+          window.WebSocket = class extends WS { constructor(...args) { super(...args); let on = null, held = null;
+            Object.defineProperty(this, 'onmessage', { get: () => on, set: (f) => (on = f) });
+            const hand = (e) => on?.call(this, e);
+            this.addEventListener('message', (e) => {
+              const m = (() => { try { return JSON.parse(e.data); } catch { return {}; } })();
+              if (held) { const h = held; held = null; clearTimeout(h.timer); window.fcHeld = { with: `${m.ch}/${m.type}` };
+                now = true; try { hand(h.e); hand(e); } finally { now = false; } return; }
+              if (window.fcHoldWin && m.ch === 'game' && m.type === 'board' && (m.payload?.events ?? []).some((x) => x.name === 'won')) {
+                window.fcHoldWin = false; held = { e, timer: setTimeout(() => { held = null; window.fcHeld = { with: null }; hand(e); }, 1000) }; return; }
+              hand(e); }); } }; })();""")
         open_board(board, BASE + "/board/")
         phone = br.new_context(viewport={"width": 320, "height": 568}, has_touch=True).new_page()  # the narrowest phone
         watch(phone, "phone")
@@ -233,10 +256,15 @@ try:
         assert board.evaluate(FOUND)["movable"]
 
         # Follow the hints to the end: the game solves. The last move sends the rest home by themselves (deal 1: about
-        # a dozen cards), one after the other: when each lands, each one's sound, and when "Solved" shows, from the page.
-        board.evaluate("""() => { const rec = (window.fcRun = { ends: [], sounds: [], won: null });
-          document.querySelector('.fc-cards').addEventListener('transitionend', (e) => { const c = e.target.closest('.fc-card');
-            if (c && e.propertyName === 'transform') rec.ends.push({ card: Number(c.dataset.card), t: performance.now() }); });
+        # a dozen cards), one after the other, through the platform's end of a game as at the table: the winning update,
+        # then at once the table's state with the game finished, which redraws the board without the run's delays
+        # (here both are handed to the board in one go, as a board gets them when they arrive before its next frame).
+        # Read from the page, every frame: where each card is (when it leaves and when it lands), each sound, and when
+        # "Solved" shows.
+        board.evaluate("""() => { const rec = (window.fcRun = { frames: [], sounds: [], won: null, on: true }); window.fcHoldWin = true;
+          const cards = [...document.querySelectorAll('.fc-card')];
+          const frame = () => { if (!rec.on) return; rec.frames.push({ t: performance.now(), at: cards.map((el) => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; }) });
+            requestAnimationFrame(frame); }; requestAnimationFrame(frame);
           const list = (window.gameTableSounds = []); const push = list.push;
           list.push = function (...a) { for (const n of a) rec.sounds.push({ name: n, t: performance.now() }); return push.apply(this, a); };
           const note = document.querySelector('.fc-note');
@@ -247,33 +275,51 @@ try:
                 break
             if board.locator(".fc-note.fc-won").count():
                 break
+            board.evaluate("() => (window.fcRun.frames.length = 0, window.fcRun.sounds.length = 0)")  # (the last move's only)
             follow_hint()
         board.wait_for_selector(".fc-note.fc-won", timeout=20000)
         assert state()["home"].startswith("52"), state()["home"]
         assert poked, "no move sent four cards home by themselves to tap during"
         settle()
-        run = board.evaluate("() => window.fcRun")
-        # the last run: the landings at a steady pace back from the last one (the move's own card lands first)
-        ends = [e["t"] for e in run["ends"]]
-        last = [ends[-1]]
-        for t in reversed(ends[:-1]):
-            if last[-1] - t > 400:
-                break
-            last.append(t)
-        last.reverse()
-        gaps = [round(b - a) for a, b in zip(last, last[1:])]
-        print(f"freecell: the last run: {len(last)} cards land, gaps {min(gaps)}..{max(gaps)} ms; Solved {round(run['won'] - last[-1])} ms after the last")
-        assert len(last) >= 8, f"the last move sent only {len(last)} cards home one after the other: {gaps}"
-        assert all(200 <= g <= 330 for g in gaps), f"cards going home are not a quarter second apart: {gaps}"
-        assert run["won"] is not None and run["won"] >= last[-1] and run["won"] - last[-2] >= 200, \
-            f"'Solved' showed {run['won'] and round(run['won'] - last[-1])} ms after the last card landed"
-        sounds = [x for x in run["sounds"] if x["t"] >= last[0] - 400]
-        homes = [x["t"] for x in sounds if x["name"] == "fc-home"]
-        won = [x["t"] for x in sounds if x["name"] == "fc-won"]
-        assert len(homes) >= len(last) - 1 and len(won) == 1, f"the sounds of the last run: {[x['name'] for x in sounds]}; dropped {board.evaluate('() => window.gameTableSoundsDropped ?? []')}"
-        sgaps = [round(b - a) for a, b in zip(homes, homes[1:])]
-        assert all(200 <= g <= 330 for g in sgaps), f"the home sounds are not a quarter second apart: {sgaps}"
-        assert won[0] >= homes[-1] + 180 and won[0] >= last[-1], "the win's sound played before the last card landed"
+        run = board.evaluate("() => (window.fcRun.on = false, window.fcRun)")
+        held = board.evaluate("() => window.fcHeld")
+        assert held and held["with"] == "lobby/state", f"the winning update was not followed by the table's finished state: {held}"
+        # each card that moved: when it left its place and when it lay at its new one for good
+        frames = run["frames"]
+        first, final = frames[0]["at"], frames[-1]["at"]
+        moves = []
+        for c in range(52):
+            if first[c] == final[c]:
+                continue
+            # landed: the first frame from which it lies at its place; left: where its slide there began (a card that
+            # was dragged first lay still where it was let go until then)
+            i = next(i for i in range(len(frames)) if all(g["at"][c] == final[c] for g in frames[i:]))
+            j = i - 1
+            while j > 0 and frames[j - 1]["at"][c] != frames[j]["at"][c]:
+                j -= 1
+            moves.append((frames[j]["t"], frames[i]["t"], c))
+        moves.sort()
+        found_x = board.evaluate("() => Math.min(...[...document.querySelectorAll('.fc-found')].map((e) => Math.round(e.getBoundingClientRect().left)))")
+        homes = [m for m in moves if final[m[2]][0] >= found_x - 2]  # (to a foundation: the move's own card too, if it went there)
+        lands = [m[1] for m in homes]
+        starts = [m[0] for m in homes]
+        gaps = [round(b - a) for a, b in zip(lands, lands[1:])]
+        t0 = frames[0]["t"]
+        print("freecell: the last move, card: left -> landed (ms):", ", ".join(f"{c}: {round(l - t0)} -> {round(d - t0)}" for l, d, c in moves))
+        sgaps = [round(b - a) for a, b in zip(starts, starts[1:])]
+        print(f"freecell: the last move: {len(homes)} cards go home, leaving {min(sgaps)}..{max(sgaps)} ms and landing {min(gaps)}..{max(gaps)} ms apart; Solved {round(run['won'] - lands[-1])} ms after the last landed")
+        assert len(homes) >= 8, f"the last move sent only {len(homes)} cards home"
+        assert lands == sorted(lands) and all(80 <= g <= 175 for g in gaps), f"the cards going home don't land one after the other, {HOME_PACE} ms apart: {gaps}"
+        assert all(80 <= g <= 175 for g in sgaps), f"the cards going home don't leave one after the other, {HOME_PACE} ms apart: {sgaps}"
+        assert run["won"] is not None and run["won"] >= lands[-1], f"'Solved' showed {round(run['won'] - lands[-1])} ms before the last card landed"
+        home_sounds = [x["t"] for x in run["sounds"] if x["name"] == "fc-home"]
+        won = [x["t"] for x in run["sounds"] if x["name"] == "fc-won"]
+        own = len(home_sounds) == len(homes) - 1  # (the move's own card went home: its sound is the move's tick)
+        assert len(won) == 1 and (own or len(home_sounds) == len(homes)), f"the sounds of the last move: {[x['name'] for x in run['sounds']]}; dropped {board.evaluate('() => window.gameTableSoundsDropped ?? []')}"
+        # each card's sound as it leaves (the first card is the move's own, with its tick); the win when the last has landed
+        off = [round(t - s) for t, s in zip(home_sounds, starts[1:] if own else starts)]
+        assert all(-60 <= o <= 60 for o in off), f"the home sounds are not played as their cards leave: {off} ms"
+        assert won[0] >= lands[-1], f"the win's sound played {round(lands[-1] - won[0])} ms before the last card landed"
         board.screenshot(path=os.path.join(OUT, "freecell-solved.png"))
 
         # Awards and Results: a game for one keeps its awards.

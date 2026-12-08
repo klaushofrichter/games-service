@@ -4,7 +4,7 @@
 // undo and card going home slides there by itself.
 import { html, localFrame, ping, playSound, seatPlates, useStyles } from "/shared/board-kit.js";
 import { DEFAULT_DESIGN, DESIGNS, RANKS, SUITS, cardClass, face, isDesign, rank, suit } from "/games/freecell/assets/cards.js";
-import { SLIDE, schedule } from "/games/freecell/assets/pace.js";
+import { SLIDE, schedule, writes } from "/games/freecell/assets/pace.js";
 
 const W = 140, H = 196, GAP = 22; // a card, and the gap between columns
 const X0 = (1920 - (8 * W + 7 * GAP)) / 2;
@@ -74,14 +74,16 @@ export function mount(root, ctx) {
   let view = null;
   let info = null;
   let where = new Map(); // card -> { place, index, x, y, z }
+  const shown = new Map(); // card -> the transform it was last given (none while in the hand, or set elsewhere)
   let idleAt = 0;
   let drag = null; // { id, cards, from, n, x, y: the press (board pixels), moved, targets }
   let confirm = null; // { what, timer }: "Start again" and "Give up" ask once more
   let received = 0; // performance.now() when the latest view came
   let gone = false; // unmounted: nothing asks the table again
-  // Cards going home by themselves (D-385): one after the other, each with its sound as it starts; the win is shown when
-  // the last has landed. Until then the cards can't be picked up (the buttons still work: the rules decide), and the
-  // next update that moves a card ends the run: what is still to come is not played.
+  // Cards going home by themselves (D-385, D-387): one after the other, each with its sound as it starts; the win is
+  // shown when the last has landed. Until then the cards can't be picked up (the buttons still work: the rules decide),
+  // and the next update that moves a card ends the run: what is still to come is not played. An update that moves
+  // nothing (the table's state when the game ends, a hint) leaves the run going, the cards' delays too.
   let run = { timers: [], until: 0, homeLeft: 0, winLeft: false };
   function endRun() {
     for (const t of run.timers) clearTimeout(t);
@@ -128,26 +130,31 @@ export function mount(root, ctx) {
     return at;
   }
 
-  function put(el, p, delay = 0, lift = false) {
+  const spot = (p) => `translate(${p.x}px, ${p.y}px)`;
+  function put(c, p, delay = 0, lift = false) {
+    const el = cards[c];
     el.style.transitionDelay = delay ? `${delay}ms` : "";
-    el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    el.style.transform = spot(p);
     el.style.zIndex = String(lift ? 500 + p.z : p.z);
+    shown.set(c, spot(p));
   }
 
   /** The cards and what is lit: from the view, and the hint. */
   function draw(delays = new Map()) {
     const next = layout(view);
     let longest = 0;
-    let anyMoved = false;
-    for (let c = 0; c < 52; c++) {
-      const p = next.get(c);
-      if (!p) continue;
-      const old = where.get(c);
-      const moved = !old || old.x !== p.x || old.y !== p.y;
-      const delay = delays.get(c) ?? 0;
-      if (moved) anyMoved = true;
+    const moves = (c) => {
+      const old = where.get(c), p = next.get(c);
+      return !old || old.x !== p.x || old.y !== p.y;
+    };
+    const anyMoved = [...next.keys()].some(moves);
+    // An update that moves nothing leaves the cards that have their place as they are: those still waiting for their
+    // turn to go home keep their delays (D-387).
+    const write = writes(shown, new Map([...next].map(([c, p]) => [c, spot(p)])), delays, anyMoved);
+    for (const [c, delay] of write) {
       if (drag?.moved && drag.cards.includes(c)) continue; // (in the hand)
-      put(cards[c], p, delay, moved);
+      const moved = moves(c);
+      put(c, next.get(c), delay, moved);
       if (moved) longest = Math.max(longest, delay + SLIDE);
       cards[c].classList.remove("fc-drag");
     }
@@ -290,6 +297,7 @@ export function mount(root, ctx) {
     }
     drag.cards.forEach((c, i) => {
       const p = where.get(c);
+      shown.delete(c);
       cards[c].style.transform = `translate(${p.x + dx}px, ${p.y + dy}px)`;
       cards[c].style.zIndex = String(900 + i);
     });
@@ -353,7 +361,7 @@ export function mount(root, ctx) {
       if (first) {
         if (v.moves === 0 && !v.over) {
           // from the middle of the top row, card by card
-          for (let c = 0; c < 52; c++) cards[c].style.transform = `translate(${1920 / 2 - W / 2}px, ${TOP}px)`;
+          for (let c = 0; c < 52; c++) (cards[c].style.transform = `translate(${1920 / 2 - W / 2}px, ${TOP}px)`), shown.delete(c);
           v.cols.forEach((col, ci) => col.forEach((card, ri) => delays.set(card, 60 + (ri * 8 + ci) * 18)));
           void layer.offsetWidth; // (so the cards slide from there)
         }

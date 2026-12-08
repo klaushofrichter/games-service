@@ -8,6 +8,8 @@ history.
 
 ## [Unreleased]
 
+- FreeCell: cards that go home by themselves move twice as fast (125 ms apart), and at the end of a game they are
+  seen going home one after the other too, instead of all at once followed by their sounds with nothing moving (D-387).
 - FreeCell: cards that go home by themselves move one after the other, a quarter second apart, each with its sound;
   "Solved!" shows when the last has landed (D-385).
 - Joining: a phone waiting for a free seat no longer locks itself out after the board makes a new code; a request to
