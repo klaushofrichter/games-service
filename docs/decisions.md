@@ -4535,3 +4535,34 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   CHANGELOG notes (D-173) follow under "Notes", then "Verified at release". `deploy-production.yml` already checks out
   the whole history (`fetch-depth: 0`). Tested by rendering v2026.12.03.2 and v2026.12.03.3 against their previous
   releases; existing releases keep their notes. *Implementation (Claude):* `scripts/release-notes.sh`.
+- **D-387 · 2026-12-08 · Klaus** — **FreeCell: cards going home by themselves twice as fast, and seen one after the
+  other at the end of a game too.** "regarding the Freecell auto-move to the Foundation: * make it 2x faster * when
+  the final automove to the foundation happens, the game shows first all cards in the foundation, and then makes the
+  sounds of the cards moving but there are no cards. Doublecheck the movement when the game is solved!"
+  - **125 ms per card** (`HOME_PACE`, was 250 ms in D-385): each card starts when the one before is about halfway
+    (a slide takes 230 ms), the first 125 ms after the move. The rest of D-385 holds: each card's sound as it starts,
+    the win when the last has landed, a run in the middle of a game paced the same way.
+  - **The cause:** the update with the winning move is followed at once by the table's state with the game finished;
+    the platform's board then draws the game again (`update(view, [], info)`, as on every state message during a
+    game). FreeCell's `draw()` gave every card its place again, and with it no delay: the delays of the cards still
+    waiting were gone. Whether that showed depended on the browser and the timing: when the board had drawn no frame
+    between the two messages (the state comes about 10 ms after the update), the browser started every card's slide
+    with the last delay it was given, none, so all cards flew home together while the sounds, timed by the board,
+    played on one after the other with nothing moving, and "Solved!" came seconds later. Recorded frame by frame:
+    Firefox did this as the messages came; Chromium when the two messages reached the board before its next frame (both handed
+    over in one go: all 28 cards of the winning move left at 69 ms and landed at 269 ms, the 27 home sounds came
+    125 ms apart until 3.4 s, "Solved!" at 3.7 s). Any other state message during a run (a phone coming or going)
+    could do the same in the middle of a game.
+  - **The fix:** an update that moves no card leaves the cards that already have their place as they are: a card still
+    waiting keeps the delay it was given and starts when it was to, whenever the browser draws its frame. An update
+    that moves cards (Undo, Start again, another deal, the next move) still ends the run as before: every card is
+    given its place again, what was still to come goes at once, its sounds and the win are not played.
+  *Implementation (Claude):* `games/freecell/assets/pace.js` (`HOME_PACE`; `writes`: which cards an update writes,
+  and with what delay), `games/freecell/board.js` (`draw`, `put`, the place each card was last given); FreeCell
+  2026.12.07.1 (and its version on the website, `apps/cloud/public/site-games/freecell.json`). Checks:
+  `tests/freecell-pace.test.ts`; `scripts/e2e/freecell.py`: the winning move now comes with the
+  table's finished state handed to the board in the same task (as when both arrive before a frame; the games list the
+  board fetches for that state is answered from the last one, so that its redraw stays in that task), and the check
+  reads every card's position every frame: the cards of the last move leave and land one after the other, 125 ms
+  apart, each one's sound within 60 ms of its card leaving, "Solved!" and its sound after the last has landed. On
+  `main`'s board it fails (all 11 cards land within 17 ms of each other); with the fix it passes.
