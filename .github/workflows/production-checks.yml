@@ -144,7 +144,7 @@ jobs:
         if: steps.gate.outputs.tested != 'true'
       # Chromium as Playwright downloads it, kept per Playwright version (requirements.txt pins it); the system
       # libraries it needs come from apt either way.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: browsers
         if: steps.gate.outputs.tested != 'true'
         with:
