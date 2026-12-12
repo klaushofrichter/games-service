@@ -8,7 +8,8 @@ Intel Macs with macOS 13.5 or later.
 You get the built-in games, the games of
 [extra-games](https://github.com/klaushofrichter/extra-games), FM-1 Synth from
 [synth-game](https://github.com/klaushofrichter/synth-game), GE150 Pro from
-[ge150pro-game](https://github.com/klaushofrichter/ge150pro-game), and the private game repositories your GitHub
+[ge150pro-game](https://github.com/klaushofrichter/ge150pro-game), Smart Box from
+[smartbox-game](https://github.com/klaushofrichter/smartbox-game), and the private game repositories your GitHub
 account can read.
 
 This guide describes the newest package on the release page. An older installation can behave differently: compare

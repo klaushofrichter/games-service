@@ -1,0 +1,19 @@
+# Desktop backgrounds for a Game Table PC
+
+Three 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
+2026-12-11). Generated with Higgsfield (gpt_image_2_6) and cropped to Full HD.
+
+| File | Theme |
+|---|---|
+| `game-table-wood.jpg` | a glowing touchscreen game table in warm wood, cards, dice, pieces and two phones |
+| `game-table-cyber.jpg` | a steel-and-chrome table with a holographic board, chess pieces, dice and phones |
+| `game-table-steampunk.jpg` | a brass steampunk table with Mexican Train dominoes and its little steam locomotive |
+
+**Layout:** the subject sits centre-right. The left part, where a desktop's icon column usually is
+(about the left 430 px and the top half), and the far right edge are kept dark and empty, so icons
+there stay readable. No text in the pictures.
+
+On Klaus's table PC they live in `~/Pictures/game-table-wallpapers/`. A script there picks one at
+random (it finds the pictures anew each time, so adding a file is enough): a user timer runs it once
+a night between midnight and 1 AM, and a "New Background" desktop icon runs it on demand. Script,
+timer and icon are kept with the cluster's host setup, not in this repository.

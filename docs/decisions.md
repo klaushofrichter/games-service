@@ -4566,3 +4566,12 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   reads every card's position every frame: the cards of the last move leave and land one after the other, 125 ms
   apart, each one's sound within 60 ms of its card leaving, "Solved!" and its sound after the last has landed. On
   `main`'s board it fails (all 11 cards land within 17 ms of each other); with the fix it passes.
+- **D-388 · 2026-12-12 · Klaus** — **Smart Box is a public game repository for every table.** Klaus: "Yes, add it."
+  `klaushofrichter/smartbox-game` (public; the remote control for a SONICAKE QME-20 Smart Box pedal connected to the
+  table by USB, built like GE150 Pro) joins GE150 Pro everywhere it is listed: the service's deploy-time list
+  (`deploy/game-repos.json`, D-098, on its `production` branch), and for local tables the public lists of D-365
+  (`PUBLIC_REPOS` in `launch.ts`, `$PublicRepos` in `game-table.ps1`, the package's notes and the three install
+  guides): downloaded without a sign-in, shown without "private". The game needs nothing new from the platform: it
+  reaches the pedal through Web MIDI in the board's browser, as GE150 Pro does (smartbox-game E-015). The website's
+  game pages are left for later.
+  *Implementation (Claude):* the lists above; `tests/extra-games.test.ts` and `tests/launcher.test.ts` updated.

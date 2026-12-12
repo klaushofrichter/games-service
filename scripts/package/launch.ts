@@ -1,6 +1,6 @@
 // Starts a Game Table from an installed package (D-256): Windows, macOS and Linux alike. The package brings Node.js and
 // games-service's runtime (the table host, the SDK, the built-in games, the runtime packages); this launcher copies that
-// runtime into the user's own folder, downloads extra-games, synth-game, ge150pro-game and the private game repositories the user names (with
+// runtime into the user's own folder, downloads extra-games, synth-game, ge150pro-game, smartbox-game and the private game repositories the user names (with
 // the GitHub CLI's sign-in), puts all games in one folder and starts the table host without the Game Table service.
 // With --service it joins the service instead (remote players; approval in the console or an access code, D-113).
 // Private games come without GitHub too, as packages from the service with a game key (D-362, game-keys.ts): at a start
@@ -32,8 +32,8 @@ import { downloadExit, EXIT, forgetGameKey, installedPackages, KEY_FILE, KEY_STA
 
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, and synth-game (FM-1 Synth, a solo game). */
-/** Public game repositories, downloaded without a sign-in and shown as public; ge150pro-game since D-365. */
-const PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`];
+/** Public game repositories, downloaded without a sign-in and shown as public; ge150pro-game since D-365, smartbox-game since D-388. */
+const PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`, `${OWNER}/smartbox-game`];
 const SERVICE_URL = "https://games.skylar.technology";
 const CONSOLE_URL = "https://games-console.skylar.technology";
 const UA = { "User-Agent": "game-table-launcher" };
