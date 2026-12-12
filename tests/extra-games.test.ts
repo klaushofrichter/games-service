@@ -708,9 +708,9 @@ import { parseRepoConfig } from "../apps/cloud/src/game-repos.ts";
 import { spawn } from "node:child_process";
 
 describe("the deploy-time repository list", () => {
-  it("deploy/game-repos.json is valid and lists extra-games, loopy-game, starforge-game, synth-game and ge150pro-game on their production branches", async () => {
+  it("deploy/game-repos.json is valid and lists extra-games, loopy-game, starforge-game, synth-game, ge150pro-game and smartbox-game on their production branches", async () => {
     const text = await readFile(new URL("../deploy/game-repos.json", import.meta.url), "utf8");
-    expect(parseRepoConfig(text)).toEqual(["klaushofrichter/extra-games@production", "klaushofrichter/loopy-game@production", "klaushofrichter/starforge-game@production", "klaushofrichter/synth-game@production", "klaushofrichter/ge150pro-game@production"]);
+    expect(parseRepoConfig(text)).toEqual(["klaushofrichter/extra-games@production", "klaushofrichter/loopy-game@production", "klaushofrichter/starforge-game@production", "klaushofrichter/synth-game@production", "klaushofrichter/ge150pro-game@production", "klaushofrichter/smartbox-game@production"]);
   });
 
   it("parses entries with and without a branch, and refuses anything malformed", () => {
@@ -793,6 +793,7 @@ describe("the deploy-time repository list", () => {
       ["klaushofrichter/starforge-game", "production", "deploy"],
       ["klaushofrichter/synth-game", "production", "deploy"],
       ["klaushofrichter/ge150pro-game", "production", "deploy"],
+      ["klaushofrichter/smartbox-game", "production", "deploy"],
       ["someone/more-games", "main", "deploy"],
     ]);
   }, 20000);
