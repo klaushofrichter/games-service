@@ -1,6 +1,6 @@
 # Desktop backgrounds for a Game Table PC
 
-Six 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
+Seven 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
 2026-12-11). Generated with Higgsfield (gpt_image_2_6) and cropped to Full HD.
 
 | File | Theme |
@@ -11,6 +11,7 @@ Six 1920×1080 desktop backgrounds that show the game table, made for the Game T
 | `game-table-ge150-stage.jpg` | the GE150 Pro on an empty, smoky pub stage: the table shows an effects app, a Strat-style guitar on a stand |
 | `game-table-skat-court.jpg` | the Kings, Queens and Jacks of all four suits standing around the card table |
 | `game-table-freecell-castle.jpg` | a castle above the clouds, banners in the card styles, the table on the terrace showing FreeCell |
+| `game-table-roulette-noir.jpg` | roulette in a smoky 1940s club, black and white, with original period characters |
 
 **Layout:** the subject sits centre-right. The left part, where a desktop's icon column usually is
 (about the left 430 px and the top half), and the far right edge are kept dark and empty, so icons
