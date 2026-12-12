@@ -8,6 +8,8 @@ history.
 
 ## [Unreleased]
 
+- FreeCell: the sound of each card going home plays as that card leaves, and "Solved!" after the last has landed,
+  also on a busy board, where they could come up to a tenth of a second early (D-391).
 - The website has a page of the table PC's desktop images, `/desktop-images`: a carousel with arrow keys, swipe and
   full screen, each picture full size, how they change every night, and that they are AI generated, slop included;
   the landing page's table section leads there (D-390).

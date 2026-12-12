@@ -4688,3 +4688,23 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the full-size link follow; the next picture loads ahead; a swipe on the phone; full screen on and off with the
   arrow keys working in it and the picture filling the screen; every picture answers 200 and loads; the texts; no
   sideways scrolling; every link has a place to go).
+- **D-391 · 2026-12-12 · Claude** — **FreeCell: the sounds of the cards going home are timed from when the cards'
+  slides start, not from the update.** The browser check of D-387 failed now and then (PR #570's first run, e2e
+  shard 4: "the home sounds are not played as their cards leave: [-53, -62, -53, -61, …] ms"; a re-run passed). The
+  board was at fault, not the check: the offset was the same for every card, so every sound came about 57 ms before
+  its card left, and "Solved" only 24 ms after the last card landed instead of 80 ms. The board started its timers
+  (`setTimeout`) when the update came, but a slide starts with the browser's next frame after its card is given its
+  place, and its `transition-delay` counts from there; when the board is busy after the update (here the winning update
+  and the table's finished state redraw the board in one task), that frame comes later, and every sound, the count of
+  cards home and the win came that much early. It happened locally too, without any load (once -53/-61 ms, once -31 ms).
+  - **The fix:** after an update that plays sounds or sends cards home, the board asks the browser when the slides it
+    set going start (`getAnimations()`: the new transform transition's `ready` and `startTime`, on the same clock as
+    `performance.now()`) and times the sounds, the count and the win from there; without a slide, or when the browser
+    can't say within half a second, from the update as before. A later update that ends the run before then still
+    drops what was to come. The pace of D-385 and D-387 is unchanged.
+  *Implementation (Claude):* `games/freecell/board.js` (`slidesStart`, `update`); FreeCell 2026.12.12.1 (also
+  `apps/cloud/public/site-games/freecell.json`). Check: `scripts/e2e/freecell.py` keeps the board busy for 100 ms
+  after handing it the winning update and the finished state (as a slow computer or a loaded runner would be) and
+  prints each sound's offset from its card leaving; the ±60 ms tolerance is unchanged. On `main`'s board it fails
+  every time (sounds 122 to 131 ms before their cards, "Solved" 29 to 45 ms before the last card landed); with the fix
+  it passes (offsets −5 to +16 ms, "Solved" 85 ms after the last landed).

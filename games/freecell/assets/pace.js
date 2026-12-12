@@ -13,7 +13,7 @@ export const HOME_PACE = 125;
 export const LANDED = 80;
 
 /**
- * The schedule of an update's events, in ms from the update:
+ * The schedule of an update's events, in ms from the update (on the board: from when its slides start, D-391):
  *  - `delays`: card → when it starts to move home (the first one HOME_PACE after the move that set them off);
  *  - `sounds`: [{ at, name }] in order: the move's tick at once, each card's home sound as it starts to move, the win's
  *    fanfare when the last card has landed;
