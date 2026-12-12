@@ -41,7 +41,7 @@ CHECKS=(
   "2   12  developer.py"
   "4    8  board_deck.py"
   "2   18  card_sling.py"
-  "3    3  board_screen.py"
+  "3    8  board_screen.py"
   "2   10  screensaver.py"
   "3   13  touch_scroll.py"
   "4   79  freecell.py"

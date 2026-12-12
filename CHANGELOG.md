@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- The board on another screen: its settings offer *Back to the table's computer*, and the table's own window takes the
+  board back by itself; the link works also when opened from another app; the screen keeps its own fullscreen,
+  pointer, volume and screensaver, and *Quit the table* there says it stops the table's computer (D-389).
 - FreeCell: cards that go home by themselves move twice as fast (125 ms apart), and at the end of a game they are
   seen going home one after the other too, instead of all at once followed by their sounds with nothing moving (D-387).
 - FreeCell: cards that go home by themselves move one after the other, a quarter second apart, each with its sound;

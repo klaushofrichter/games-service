@@ -45,6 +45,8 @@ type Client = ({ ws: WebSocket; role: "board" } | { ws: WebSocket; role: "deck";
   tab?: string;
   /** A local board connection's own id (D-357): its exchange windows' holds are its own, and end when it goes. */
   boardId?: string;
+  /** A local board on another screen (D-190, D-389): not the table's own computer; it may hand the board back. */
+  screen?: boolean;
   session?: string;
   alive?: boolean;
   /** A remote board counted against the remote places (D-133). */
@@ -161,6 +163,19 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   const screenCookieOk = (req: IncomingMessage) => (req.headers.cookie ?? "").split(/;\s*/).includes(`${SCREEN_COOKIE}=${screenToken}`);
   // Never over remote play (D-202): a remote browser gets its own board, without the key, from the board route itself.
   const boardAllowed = (req: IncomingMessage) => !remoteOf(req) && (opts.allowRemoteBoard || isLoopback(req) || (isPrivate(req) && screenCookieOk(req)));
+  /**
+   * A board on another screen (D-389): the table's own board from anywhere but the table's computer. Where every
+   * device gets the board (ALLOW_REMOTE_BOARD, Docker) the table's computer can't be told apart: no board is one there.
+   */
+  const isScreen = (req: IncomingMessage) => !remoteOf(req) && !isLoopback(req) && !opts.allowRemoteBoard;
+  /**
+   * The board handed back to the table's computer (D-389): set when a screen gives it back, cleared when a local board
+   * takes it. A board window on the table's computer that waits for it (it shows "The board moved to another screen")
+   * asks every 2 s, and takes it over; `homeAsked` is when one last asked, so the screen can say whether one waits.
+   */
+  let handedBack = false;
+  let homeAsked = 0;
+  const HOME_WAITS_MS = 5000;
 
   // ---------- broadcasting ----------
 
@@ -405,6 +420,13 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       setTimeout(quit, 300);
       return json(res, 200, { ok: true, quitting: true });
     }
+    // Is the board handed back (D-389)? Asked by a board window on the table's computer while another screen has the
+    // board; only there: never over remote play, never from another device (a screen takes the board with its link).
+    if (m === "GET" && path === "/board/home") {
+      if (remote || !isLoopback(req)) return json(res, 403, { error: "only the table's computer takes the board back" });
+      homeAsked = Date.now();
+      return json(res, 200, { takeBack: handedBack && !localBoards().length });
+    }
     // The table's own board starts or ends its screensaver (D-328); never a remote board (that is someone's own screen).
     if (m === "POST" && path === "/board/resting" && !remote) return (table.setBoardResting(body.on === true), ok());
     if (m === "POST" && path === "/remote") return (table.setRemoteBoardControl(!!body.boardControl), ok());
@@ -627,7 +649,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       if (path === "/board/screen") {
         if (remoteOf(req) || !isPrivate(req)) return json(res, 403, { error: "the board's link works only on the table's own network" });
         if (!keyOk(url.searchParams.get("key"))) return json(res, 403, { error: "this board link is not valid for this table" });
-        res.writeHead(302, { location: "/board/#screen", "set-cookie": `${SCREEN_COOKIE}=${screenToken}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` });
+        res.writeHead(302, { location: "/board/#screen", "set-cookie": `${SCREEN_COOKIE}=${screenToken}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000` });
         return res.end();
       }
       if (path === "/qr.svg") {
@@ -766,7 +788,10 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
               if (!remote) table.setLocalBoard(true); // AI players pace themselves on it (D-141)
               // The table's own board learns its connection's id: it names it when it holds the game (D-357).
               if (!remote) c.boardId = randomUUID();
-              reply("welcome", { role: "board", remote, ...(remote ? {} : { board: c.boardId }) }, msg.seq);
+              // A board on another screen is told so: it offers to hand the board back (D-389).
+              if (!remote) c.screen = isScreen(req);
+              if (!remote) handedBack = false; // a local board has the table again
+              reply("welcome", { role: "board", remote, ...(remote ? {} : { board: c.boardId, ...(c.screen ? { screen: true } : {}) }) }, msg.seq);
               welcomeState();
             };
             if (remote) {
@@ -802,7 +827,9 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
               if (ws.readyState !== ws.OPEN) return;
               if (others().some((o) => answered.has(o))) {
                 const st = table.state();
-                return reply("elsewhere", { phase: st.phase, game: st.game?.name ?? null }, msg.seq);
+                // On another screen (D-389): a window on the table's computer waits for it to be handed back.
+                const screen = others().some((o) => answered.has(o) && o.screen);
+                return reply("elsewhere", { phase: st.phase, game: st.game?.name ?? null, ...(screen ? { screen: true } : {}) }, msg.seq);
               }
               for (const o of others()) (o.ws.terminate(), clients.delete(o));
               acceptBoard();
@@ -841,6 +868,16 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
           return;
         }
         if (c.role !== "deck" && c.role !== "board") throw new TableError(401, "say hello first");
+        if (msg.ch === "system" && msg.type === "handback") {
+          // A board on another screen hands the board back to the table's computer (D-389): only that screen (a local
+          // board, not the table's computer, never over remote play). It is told whether a window there waits for it,
+          // and closed; the waiting window takes the board over by itself.
+          if (c.role !== "board" || remote || !c.screen) throw new TableError(403, "only a board on another screen hands the board back");
+          handedBack = true;
+          send(ws, envelope("system", "handedback", { waiting: Date.now() - homeAsked < HOME_WAITS_MS }, { seq: msg.seq }));
+          ws.close(4011, "handed back to the table's computer");
+          return;
+        }
         if (c.role === "deck" && msg.ch === "lobby" && msg.type === "rename") {
           // A player changes their own name (D-148).
           table.rename(c.playerId, msg.payload?.name);

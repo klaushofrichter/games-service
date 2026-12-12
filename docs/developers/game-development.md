@@ -689,7 +689,8 @@ Tests use Vitest and run against the real host code.
   plays every game you have checked out at a table of its own (D-247). `--code ABCD-EFGH` connects the table to a game service with an
   access code. The table keeps its identity and key in `~/.gametable-local`. To see the board on an iPad or a TV
   while the table runs on your computer, use the board's settings › *Board on another screen…* (a QR code and link
-  for any screen on the same network, D-190). A table in Docker instead:
+  for any screen on the same network, D-190); on that screen, settings › *Back to the table's computer* hands it back
+  to your computer's board window, which takes it over by itself (D-389). A table in Docker instead:
   [`docs/runbooks/local-docker.md`](https://games.skylar.technology/docs/local-docker.md). On Windows 11, for playing rather than developing:
   `scripts/windows/game-table.ps1` downloads the released games and starts a table without the service
   ([`docs/runbooks/windows.md`](https://github.com/klaushofrichter/games-service/blob/main/docs/runbooks/windows.md), D-255). Packages for Windows, macOS and Linux, for players
