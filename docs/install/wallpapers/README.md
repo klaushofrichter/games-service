@@ -23,3 +23,7 @@ On Klaus's table PC they live in `~/Pictures/game-table-wallpapers/`. A script t
 random (it finds the pictures anew each time, so adding a file is enough): a user timer runs it once
 a night between midnight and 1 AM, and a "New Background" desktop icon runs it on demand. Script,
 timer and icon are kept with the cluster's host setup, not in this repository.
+
+The website shows them at [games.skylar.technology/desktop-images](https://games.skylar.technology/desktop-images)
+(D-390), from this folder: its pictures and captions come from the table above, so a new picture is a file here and a
+row in the table.

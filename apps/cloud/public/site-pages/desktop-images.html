@@ -1,0 +1,206 @@
+<!--
+title: Game Table desktop images · Game Table
+description: Desktop backgrounds for the Linux computer in a Game Table: pictures of the game table in Full HD, to look through, view full screen and download.
+-->
+<style>
+/* The desktop images (/desktop-images, D-390): a carousel of the table PC's desktop backgrounds, the notes, the list. */
+.dw { padding-top: 150px; }
+.dw-stack { position: relative; max-width: 1100px; outline: none; }
+.dw-stack:focus-visible, .dw-stack button:focus-visible, .dw-stack a:focus-visible, .dw-list a:focus-visible { outline: 2px solid var(--brass-hi); outline-offset: 3px; }
+.dw-frame { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid var(--line-2); background: #05100d; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.dw-track { display: flex; transition: transform .35s ease; }
+.dw-track.dragging { transition: none; }
+.dw-shot { flex: 0 0 100%; margin: 0; }
+.dw-shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; pointer-events: none; }
+.dw-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line-2); background: rgba(10,29,25,.72); backdrop-filter: blur(6px); color: var(--ink); font-size: 26px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.dw-nav:hover { border-color: var(--brass-deep); }
+.dw-nav:disabled { opacity: .3; cursor: default; }
+.dw-prev { left: 12px; }
+.dw-next { right: 12px; }
+.dw-below { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 14px; }
+.dw-caption { flex: 1 1 320px; margin: 0; color: var(--soft); font-size: 15.5px; }
+.dw-count { color: var(--faint); font-size: 14px; font-variant-numeric: tabular-nums; }
+.dw-tools { display: flex; gap: 10px; }
+.dw-tools .btn { padding: 9px 16px; font: 600 14.5px/1.2 var(--text); cursor: pointer; }
+.dw-tools .btn[hidden] { display: none; }
+.dw-dots { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+.dw-dots button { width: 10px; height: 10px; padding: 0; border-radius: 50%; border: 0; background: var(--line-2); cursor: pointer; }
+.dw-dots button[aria-current="true"] { background: var(--brass); }
+/* Full screen: the picture fills the screen, the caption and the buttons along its foot. */
+.dw-stack.full { max-width: none; width: 100vw; height: 100vh; background: #000; display: flex; flex-direction: column; }
+.dw-stack.full .dw-frame { flex: 1; border: 0; border-radius: 0; background: #000; }
+.dw-stack.full .dw-track, .dw-stack.full .dw-shot { height: 100%; }
+.dw-stack.full .dw-shot img { height: 100%; aspect-ratio: auto; }
+.dw-stack.full .dw-below { margin: 0; padding: 10px 20px 14px; background: #000; }
+.dw-stack.full .dw-dots { display: none; }
+@media (max-width: 640px) { .dw-nav { width: 42px; height: 42px; font-size: 22px; } .dw-prev { left: 6px; } .dw-next { right: 6px; } .dw { padding-top: 120px; } }
+@media (prefers-reduced-motion: reduce) { .dw-track { transition: none; } }
+/* the notes */
+.dw-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; margin-top: 64px; max-width: 1100px; }
+.dw-note { padding: 24px 26px; border: 1px solid var(--line-2); border-radius: 16px; background: rgba(255,255,255,.03); }
+.dw-note h3 { font-size: 23px; color: var(--brass-hi); margin-bottom: 10px; }
+.dw-note p { color: var(--soft); font-size: 15.5px; }
+.dw-note p + p { margin-top: 10px; }
+.dw-note code { font-size: .88em; color: var(--ink); overflow-wrap: anywhere; }
+.dw-note.ai { border-color: var(--brass-deep); background: rgba(214,169,74,.06); }
+/* the list */
+.dw-list { list-style: none; padding: 0; margin: 18px 0 0; max-width: 1100px; }
+.dw-list li { display: flex; gap: 14px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line-2); color: var(--soft); font-size: 15.5px; }
+.dw-list li span:nth-child(2) { flex: 1; }
+.dw-n { color: var(--faint); font-variant-numeric: tabular-nums; min-width: 1.4em; }
+.dw-list a { white-space: nowrap; }
+.dw-more { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+</style>
+<main>
+<!-- ============ DESKTOP IMAGES ============ -->
+<!-- Klaus (D-390): "Bonus: Game Table Desktop images". The pictures and their captions come from
+     docs/install/wallpapers/ (site-wallpapers.ts fills in the slides, the list and the link to the README). -->
+<section class="dw" id="desktop-images">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow rv">Bonus</p>
+      <h2 class="rv" style="--d:.06s">Game Table desktop images</h2>
+      <p class="lede rv" style="--d:.12s">Pictures of the game table, made as backgrounds for the Linux desktop of a table PC. Go through them with the arrows, the arrow keys or a swipe, look at them full screen, and take the ones you like.</p>
+    </div>
+
+    <div class="dw-stack" id="dw-gallery" role="region" aria-roledescription="carousel" aria-label="Desktop images" tabindex="0">
+      <div class="dw-frame">
+        <div class="dw-track">
+            {{slides}}
+        </div>
+        <button class="dw-nav dw-prev" type="button" aria-label="Previous picture">&#8249;</button>
+        <button class="dw-nav dw-next" type="button" aria-label="Next picture">&#8250;</button>
+      </div>
+      <div class="dw-below">
+        <p class="dw-caption" id="dw-caption" aria-live="polite"></p>
+        <span class="dw-count" id="dw-count"></span>
+        <span class="dw-tools">
+          <button class="btn" type="button" id="dw-full" aria-pressed="false" hidden>Full screen</button>
+          <a class="btn" id="dw-open" href="#dw-list" target="_blank" rel="noopener">Full size</a>
+        </span>
+      </div>
+      <div class="dw-dots" aria-label="Choose a picture"></div>
+    </div>
+
+    <div class="dw-notes">
+      <div class="dw-note rv" id="dw-desktop">
+        <h3>For the desktop, not the game</h3>
+        <p>These pictures are made as desktop backgrounds for the Linux computer of a table: Full HD (1920 × 1080), with the left part and the right edge kept dark and empty, so the desktop's icons stay readable.</p>
+        <p>They are not shown during a game: then the board covers the whole screen.</p>
+      </div>
+      <div class="dw-note rv" id="dw-daily" style="--d:.06s">
+        <h3>A new one every night</h3>
+        <p>On our table PC a small script picks one of the pictures at random: a user timer runs it once a night, between midnight and 1 AM, and a <i>New Background</i> icon on the desktop runs it on demand. The script, the timer and the icon belong to that computer's own setup, not to this repository; <a href="{{readme}}" target="_blank" rel="noopener noreferrer">the pictures' README on GitHub</a> describes it.</p>
+        <p>To build your own: keep the pictures in a folder, write a script that picks one and sets it with your desktop's own command (on GNOME, for example, <code>gsettings set org.gnome.desktop.background picture-uri file:///…</code>), and call it from a systemd user timer and from a desktop launcher.</p>
+      </div>
+      <div class="dw-note ai rv" id="dw-ai" style="--d:.12s">
+        <h3>Made by AI, slop included</h3>
+        <p>The pictures are AI generated: made with an image model (Higgsfield, gpt_image_2_6) and cropped to Full HD.</p>
+        <p>They clearly contain AI slop: oddly attached limbs among the Kings, Queens and Jacks of the Skat court, for example, and odd sizes in the chess picture. There is more to find.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:72px">All pictures</h3>
+    <ol class="dw-list" id="dw-list">
+        {{list}}
+    </ol>
+    <p class="dw-more"><a class="btn" href="/build-the-table">Build the table →</a><a class="btn" href="https://github.com/klaushofrichter/games-service/tree/main/deploy/table-pc" target="_blank" rel="noopener noreferrer">Table PC kit on GitHub →</a></p>
+  </div>
+</section>
+</main>
+<script>
+(() => {
+  "use strict";
+  // The desktop images (D-390): one at a time. The arrows, the arrow keys (anywhere on the page, and in full screen), a
+  // swipe or the dots go on or back. A picture loads when it is shown or next to the one shown (data-src).
+  const stack = document.getElementById("dw-gallery");
+  const track = stack.querySelector(".dw-track"), frame = stack.querySelector(".dw-frame");
+  const shots = [...track.children], prev = stack.querySelector(".dw-prev"), next = stack.querySelector(".dw-next");
+  const caption = document.getElementById("dw-caption"), count = document.getElementById("dw-count"), dots = stack.querySelector(".dw-dots");
+  const open = document.getElementById("dw-open"), full = document.getElementById("dw-full");
+  let at = 0;
+  dots.innerHTML = shots.map((s, i) => `<button type="button" aria-label="Picture ${i + 1}"></button>`).join("");
+  const load = (i) => {
+    const img = shots[i] && shots[i].querySelector("img[data-src]");
+    if (img) (img.src = img.dataset.src, img.removeAttribute("data-src"));
+  };
+  const show = (i) => {
+    at = Math.max(0, Math.min(shots.length - 1, i));
+    [at, at + 1, at - 1].forEach(load);
+    track.style.transform = `translateX(${-100 * at}%)`;
+    prev.disabled = at === 0;
+    next.disabled = at === shots.length - 1;
+    shots.forEach((s, k) => (k === at ? s.removeAttribute("aria-hidden") : s.setAttribute("aria-hidden", "true")));
+    caption.textContent = shots[at].dataset.caption || "";
+    count.textContent = `${at + 1} / ${shots.length}`;
+    open.href = shots[at].dataset.full;
+    open.setAttribute("aria-label", `Full size: picture ${at + 1}, ${shots[at].dataset.caption}`);
+    [...dots.children].forEach((d, k) => d.setAttribute("aria-current", String(k === at)));
+  };
+  prev.addEventListener("click", () => show(at - 1));
+  next.addEventListener("click", () => show(at + 1));
+  dots.addEventListener("click", (e) => {
+    const d = e.target.closest("button");
+    if (d) show([...dots.children].indexOf(d));
+  });
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]"))) return;
+    if (e.key === "ArrowLeft") (show(at - 1), e.preventDefault());
+    if (e.key === "ArrowRight") (show(at + 1), e.preventDefault());
+  });
+  // A swipe: the picture follows the finger; past a fifth of its width (or a quick flick) it goes on, else back.
+  let drag = null;
+  frame.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || e.target.closest(".dw-nav")) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, moved: false };
+  });
+  frame.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.dx = e.clientX - drag.x;
+    if (!drag.moved) {
+      if (Math.abs(drag.dx) < 8) return;
+      if (Math.abs(e.clientY - drag.y) > Math.abs(drag.dx)) return void (drag = null); // (scrolling the page)
+      drag.moved = true;
+      frame.setPointerCapture?.(e.pointerId);
+      track.classList.add("dragging");
+    }
+    const edge = (at === 0 && drag.dx > 0) || (at === shots.length - 1 && drag.dx < 0) ? 0.3 : 1;
+    track.style.transform = `translateX(calc(${-100 * at}% + ${drag.dx * edge}px))`;
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) return;
+    track.classList.remove("dragging");
+    const fast = Math.abs(d.dx) > 40 && Math.abs(d.dx) / Math.max(1, e.timeStamp - d.t) > 0.5; // (a flick, not a nudge)
+    show(Math.abs(d.dx) > frame.clientWidth / 5 || fast ? at - Math.sign(d.dx) : at);
+  };
+  frame.addEventListener("pointerup", end);
+  frame.addEventListener("pointercancel", end);
+
+  // Full screen: the carousel itself (the Fullscreen API, or Safari's prefixed one); Escape or the button leaves. A
+  // browser without it (an iPhone) has no button.
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const enter = stack.requestFullscreen || stack.webkitRequestFullscreen;
+  const leave = document.exitFullscreen || document.webkitExitFullscreen;
+  if (enter && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+    full.hidden = false;
+    full.addEventListener("click", () => {
+      const p = fsEl() ? leave.call(document) : enter.call(stack);
+      if (p && p.catch) p.catch(() => {});
+    });
+    const changed = () => {
+      const on = fsEl() === stack;
+      stack.classList.toggle("full", on);
+      full.textContent = on ? "Leave full screen" : "Full screen";
+      full.setAttribute("aria-pressed", String(on));
+      if (on) stack.focus({ preventScroll: true });
+      show(at); // (the track's place, for the frame's new width)
+    };
+    document.addEventListener("fullscreenchange", changed);
+    document.addEventListener("webkitfullscreenchange", changed);
+  }
+  show(0);
+})();
+</script>

@@ -15,6 +15,7 @@ import type { IceServer } from "../../../packages/protocol/src/index.ts";
 import { createAdminAuth, esc, HTML_HEADERS, randomToken, same, sendPage, type GoogleAuthOptions } from "./auth.ts";
 import { GameRepoStore, type GameRepo } from "./game-repos.ts";
 import { directoryCards, gamePage, gameParts, siteDataFiles } from "./site-games.ts";
+import { fillWallpapers, wallpaperFile, WALLPAPER_README } from "./site-wallpapers.ts";
 import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
 import { DEFAULT_RETENTION, fate, HOUSEKEEPING_MS, policyLine, REMOVED_MEMORY_DAYS, removalAt, type TableRetention } from "./retention.ts";
@@ -45,9 +46,10 @@ const SITE_PAGES_DIR = fileURLToPath(new URL("../public/site-pages/", import.met
  * developers' page and the questions and answers. shell.html there is what they share: the styles of the one look,
  * the top bar, the foot and the script every page uses. A page's file has its title and description, the styles and
  * the script only it needs, and its `<main>`, so no page carries another's. "/build-the-table" (D-329) is linked from
- * the top bar, the landing page's table section and the foot since D-333.
+ * the top bar, the landing page's table section and the foot since D-333. "/desktop-images" (D-390), the table PC's
+ * desktop backgrounds, from the landing page's table section and the foot.
  */
-export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games" } as const;
+export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games", "/desktop-images": "desktop-images" } as const;
 export type SitePath = keyof typeof SITE_PAGES;
 
 /**
@@ -109,7 +111,7 @@ const reloadSite = () => appVersion() === "dev";
 async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
   const kept = sitePages.get(path);
   if (kept && !reloadSite()) return kept;
-  const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${path in SITE_PAGES ? SITE_PAGES[path as SitePath] : "game"}.html`, ...siteDataFiles(path)];
+  const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${path in SITE_PAGES ? SITE_PAGES[path as SitePath] : "game"}.html`, ...siteDataFiles(path), ...(path === "/desktop-images" ? [WALLPAPER_README] : [])];
   const stamp = (await Promise.all(files.map((f) => stat(f)))).map((s) => `${s.mtimeMs}/${s.size}`).join(" ");
   if (kept?.stamp === stamp) return kept;
   const [shell, page] = await Promise.all(files.slice(0, 2).map((f) => readFile(f, "utf8")));
@@ -123,6 +125,7 @@ async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
  */
 async function fillSitePage(path: SiteRoute, html: string): Promise<string> {
   if (path === "/games") return html.replace("{{directory}}", await directoryCards());
+  if (path === "/desktop-images") return fillWallpapers(html); // (the pictures from docs/install/wallpapers/, D-390)
   if (!path.startsWith("/games/")) return html;
   const parts = (await gameParts(path.slice("/games/".length)))!;
   return html.replace(/\{\{(\w+)\}\}/g, (all, name: string) => parts[name] ?? all);
@@ -919,6 +922,13 @@ export function startCloud(o: CloudOptions) {
         const version = versionLabel();
         const html = page.html.replace("{{admin}}", admin).replace("{{note}}", note).replace("{{preview}}", preview).replace("{{version}}", version);
         return sendHtml(req, res, html, page, [admin, note, preview, version].join("\n"));
+      }
+      // The desktop images (D-390): only the pictures docs/install/wallpapers/README.md lists, from that folder.
+      if (m === "GET" && (match = p.match(/^\/site\/wallpapers\/([a-z0-9-]+\.jpg)$/))) {
+        const file = await wallpaperFile(match[1]!);
+        if (!file) return json(res, 404, { error: "not found" });
+        res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "public, max-age=86400" });
+        return res.end(await readFile(file));
       }
       // The pictures: the website's own, a game page's carousel (games/<id>/) and its rules' (rules/<id>/…, D-344).
       if (m === "GET" && (match = p.match(/^\/site\/((?:(?:games|rules)\/[a-z0-9-]+\/(?:[a-z0-9-]+\/){0,2})?[a-z0-9-]+)\.(webp|png|svg|jpg)$/))) {
