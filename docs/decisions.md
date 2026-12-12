@@ -4649,3 +4649,62 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   status), the API's reads and the exchange QR code's route from the screen, *Back to the table's computer* with
   the table's window taking the board untouched, the link moving it to the screen again, and Quit from the screen
   ending the table (`TABLE_QUIT=1`).
+
+## The table PC's desktop images on the public website (12 Dec 2026)
+
+- **D-390 · 2026-12-12 · Klaus** — **The website shows the table PC's desktop backgrounds on a page of their own,
+  `/desktop-images`.** Klaus: "on the Games web app, in the section "The table, with the screen built in.", add a
+  button after "Table PC kit on github" button, add a Button to a new page "Bonus: Game Table Desktop images", which
+  leads to a page that shows the backgrounds we have in a carrousel, with option to do fullscreen and left/right
+  cursor navigation. Add a note on the page that these images can be used as background for the Linux desktop. These
+  are not shown during the game. Point to the automation to exchange the picture once a day or on demand. Also add
+  the disclaimer that the images are AI generated, and that these clearly include AI "slob", e.g. oddly attached
+  limbs (Skat) and sizes (Chess)." ("slob" is "slop", as the page says.)
+  - **The button:** *Bonus: Game Table desktop images →* right after *Table PC kit on GitHub →* in the landing page's
+    table section, in the same style; the page is also in the foot's *Build* column (*Desktop images*). Not in the
+    top bar, which is full (D-344).
+  - **The page:** *Game Table desktop images*, in the shell of every page (D-323). A carousel of the pictures of
+    `docs/install/wallpapers/` with their captions: Previous and Next, the arrow keys anywhere on the page, a swipe,
+    dots, "3 / 9", a *Full screen* button (the Fullscreen API on the carousel; Escape or the button leaves; the arrow
+    keys go on there; hidden where the browser has no Fullscreen API, as on an iPhone) and a *Full size* link to the
+    picture shown; below, every picture with its own *Full size* link. Then three notes: the pictures are desktop
+    backgrounds for a Linux table PC (Full HD, the left part and the right edge kept dark for the icons) and are not
+    shown during a game, when the board covers the screen; on Klaus's table PC a script picks one at random each
+    night between midnight and 1 AM (a user timer) and a *New Background* icon on demand — they belong to that
+    computer's own setup, not this repository, so the page links to the folder's README on GitHub and says in a
+    sentence how to build one's own; and the disclaimer: AI generated (Higgsfield's image model, as the README says),
+    clearly with AI slop, such as oddly attached limbs in the Skat court picture and odd sizes in the chess picture.
+  *Implementation (Claude):* the folder stays the pictures' one source, with no copies: the cloud image already
+  carries `docs/install` (`deploy/cloud.Dockerfile`), so `apps/cloud/src/site-wallpapers.ts` reads the README's
+  table for the files and captions, fills the page's slides and list, and the service serves
+  `/site/wallpapers/<file>.jpg` from that folder, only files the README lists. A new picture is a file and a row in
+  the README. Page weight: the pictures are 0.2 to 0.5 MB each, so only the first two load with the page and the
+  others as the carousel comes next to them (`data-src`). `apps/cloud/public/site-pages/desktop-images.html`,
+  `SITE_PAGES` in `server.ts`, the foot in `shell.html`, `scripts/check-site-links.mjs`. Checks:
+  `tests/website.test.ts` (the button after the kit's, the page, every picture of the folder in the README and on the
+  page in its order with its caption as alt text, served as JPEG byte for byte, other paths refused, only two loading
+  at first, the texts and the README link, the controls' labels); `scripts/e2e/website.py` (at a desktop and a phone
+  width: the button leads there; Next, Previous and the arrow keys move the carousel and "n / 9", the caption and
+  the full-size link follow; the next picture loads ahead; a swipe on the phone; full screen on and off with the
+  arrow keys working in it and the picture filling the screen; every picture answers 200 and loads; the texts; no
+  sideways scrolling; every link has a place to go).
+- **D-391 · 2026-12-12 · Claude** — **FreeCell: the sounds of the cards going home are timed from when the cards'
+  slides start, not from the update.** The browser check of D-387 failed now and then (PR #570's first run, e2e
+  shard 4: "the home sounds are not played as their cards leave: [-53, -62, -53, -61, …] ms"; a re-run passed). The
+  board was at fault, not the check: the offset was the same for every card, so every sound came about 57 ms before
+  its card left, and "Solved" only 24 ms after the last card landed instead of 80 ms. The board started its timers
+  (`setTimeout`) when the update came, but a slide starts with the browser's next frame after its card is given its
+  place, and its `transition-delay` counts from there; when the board is busy after the update (here the winning update
+  and the table's finished state redraw the board in one task), that frame comes later, and every sound, the count of
+  cards home and the win came that much early. It happened locally too, without any load (once -53/-61 ms, once -31 ms).
+  - **The fix:** after an update that plays sounds or sends cards home, the board asks the browser when the slides it
+    set going start (`getAnimations()`: the new transform transition's `ready` and `startTime`, on the same clock as
+    `performance.now()`) and times the sounds, the count and the win from there; without a slide, or when the browser
+    can't say within half a second, from the update as before. A later update that ends the run before then still
+    drops what was to come. The pace of D-385 and D-387 is unchanged.
+  *Implementation (Claude):* `games/freecell/board.js` (`slidesStart`, `update`); FreeCell 2026.12.12.1 (also
+  `apps/cloud/public/site-games/freecell.json`). Check: `scripts/e2e/freecell.py` keeps the board busy for 100 ms
+  after handing it the winning update and the finished state (as a slow computer or a loaded runner would be) and
+  prints each sound's offset from its card leaving; the ±60 ms tolerance is unchanged. On `main`'s board it fails
+  every time (sounds 122 to 131 ms before their cards, "Solved" 29 to 45 ms before the last card landed); with the fix
+  it passes (offsets −5 to +16 ms, "Solved" 85 ms after the last landed).

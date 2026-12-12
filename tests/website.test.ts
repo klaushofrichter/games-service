@@ -5,6 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import { assembleSitePage, SITE_PAGES, startCloud } from "../apps/cloud/src/server.ts";
+import { parseWallpapers, WALLPAPER_DIR, WALLPAPER_README } from "../apps/cloud/src/site-wallpapers.ts";
 
 let cloud: Awaited<ReturnType<typeof startCloud>> | null = null;
 let base = "";
@@ -126,7 +127,7 @@ describe("the public website (D-176)", () => {
     await start();
     const pages: Record<string, string> = {};
     for (const path of Object.keys(SITE_PAGES)) pages[path] = await (await get(path)).text();
-    expect(Object.keys(pages)).toEqual(["/", "/build", "/faq", "/build-the-table", "/games"]);
+    expect(Object.keys(pages)).toEqual(["/", "/build", "/faq", "/build-the-table", "/games", "/desktop-images"]);
     pages["/games/skat"] = await (await get("/games/skat")).text(); // a game's page (D-344): the same shell
     const cut = (page: string, from: string, to: string, nth = 0) => {
       let at = -1;
@@ -250,6 +251,46 @@ describe("the public website (D-176)", () => {
     // Klaus's points, in the words the code bears out: AI players run as code on the Table Host, not an LLM; seats
     // change in the lobby; colours are the board's; remote play needs the service; the edges; Advanced.
     for (const text of ["No LLM is involved", "Table Host", "Lichess cloud", "wildbg", "tap a player's seat plate", "never during a game", "Picking one someone else has swaps the two", "With the Game Table service", "north or south", "Skat turns to all four edges", "<i>Quit the table</i>"]) expect(section).toContain(text);
+  });
+
+  it("shows the table PC's desktop images from docs/install/wallpapers/, with the note, the automation and the AI disclaimer (D-390)", async () => {
+    await start();
+    // The landing page's table section: the button right after the table PC kit's, in the same style.
+    const home = await (await get("/")).text();
+    const kit = home.indexOf('href="https://github.com/klaushofrichter/games-service/tree/main/deploy/table-pc"');
+    expect(kit).toBeGreaterThan(home.indexOf('id="table"'));
+    expect(home.slice(kit)).toMatch(/^[^>]*>Table PC kit on GitHub →<\/a><a class="btn" href="\/desktop-images">Bonus: Game Table desktop images →<\/a>/);
+    const r = await get("/desktop-images");
+    expect(r.status).toBe(200);
+    const page = await r.text();
+    expect(page).toContain("<title>Game Table desktop images · Game Table</title>");
+    expect(page).not.toMatch(/\{\{\w+\}\}/);
+    // The folder is the one source: every picture there is in the README's table and on the page, served byte for byte.
+    const files = (await readdir(WALLPAPER_DIR)).filter((f) => f.endsWith(".jpg")).sort();
+    const listed = parseWallpapers(await readFile(WALLPAPER_README, "utf8"));
+    expect(files.length).toBeGreaterThanOrEqual(9);
+    expect(listed.map((w) => w.file).sort()).toEqual(files);
+    const slides = [...page.matchAll(/<figure class="dw-shot" data-caption="([^"]+)" data-full="([^"]+)"[^>]*><img (src|data-src)="([^"]+)" alt="([^"]+)" width="1920" height="1080"/g)];
+    expect(slides.map((m) => m[2])).toEqual(listed.map((w) => `/site/wallpapers/${w.file}`));
+    expect(slides.map((m) => m[5])).toEqual(listed.map((w) => w.caption));
+    // Only the first two load with the page; the others when the carousel comes near them.
+    expect(slides.map((m) => m[3])).toEqual(listed.map((_, i) => (i < 2 ? "src" : "data-src")));
+    for (const w of listed) {
+      expect(page).toContain(`<a href="/site/wallpapers/${w.file}" target="_blank" rel="noopener">Full size</a>`);
+      const img = await get(`/site/wallpapers/${w.file}`);
+      expect(img.status, w.file).toBe(200);
+      expect(img.headers.get("content-type")).toBe("image/jpeg");
+      expect(Buffer.from(await img.arrayBuffer()).equals(await readFile(WALLPAPER_DIR + w.file)), w.file).toBe(true);
+    }
+    for (const bad of ["/site/wallpapers/README.md", "/site/wallpapers/missing.jpg", "/site/wallpapers/../README.md", "/site/wallpapers/%2e%2e%2fREADME.md", "/site/wallpapers/", "/site/wallpapers/game-table-wood.webp"]) {
+      expect((await get(bad)).status, bad).not.toBe(200);
+    }
+    // Klaus's points: the note, the automation (with the README on GitHub), the disclaimer.
+    for (const text of ["desktop backgrounds for the Linux computer", "They are not shown during a game", "between midnight and 1 AM", "<i>New Background</i>", "systemd user timer", "AI generated", "AI slop", "oddly attached limbs", "Skat court", "odd sizes in the chess picture"]) expect(page).toContain(text);
+    expect(page).toContain('href="https://github.com/klaushofrichter/games-service/blob/main/docs/install/wallpapers/README.md"');
+    // The controls: the arrows with their labels, the caption read out, the full screen button (shown by the script where
+    // the browser has the Fullscreen API).
+    for (const text of ['aria-label="Previous picture"', 'aria-label="Next picture"', 'aria-live="polite"', 'id="dw-full" aria-pressed="false" hidden', 'aria-roledescription="carousel"']) expect(page).toContain(text);
   });
 
   it("keeps the pages small: none as large as the one page for all was, the questions a fraction of the landing page (D-323)", async () => {

@@ -139,6 +139,18 @@ export function mount(root, ctx) {
     shown.set(c, spot(p));
   }
 
+  /**
+   * When the slides an update has just set going start, in performance.now() time (D-391), or null when none does or
+   * the browser can't say within half a second. A slide does not start when its card is given its place but at a
+   * frame after that, and its delay counts from there; under load that frame can come 50 ms and more after the update.
+   */
+  function slidesStart() {
+    const slide = layer.getAnimations?.({ subtree: true }).find((a) => a.pending && a.transitionProperty === "transform");
+    if (!slide) return Promise.resolve(null);
+    const late = new Promise((r) => setTimeout(r, 500, null));
+    return Promise.race([slide.ready.then((a) => a.startTime, () => null), late]);
+  }
+
   /** The cards and what is lit: from the view, and the hint. */
   function draw(delays = new Map()) {
     const next = layout(view);
@@ -372,17 +384,29 @@ export function mount(root, ctx) {
         for (const el of box.querySelectorAll(".fc-target, .fc-over, .fc-drag")) el.classList.remove("fc-target", "fc-over", "fc-drag");
       }
       if (draw(delays) || first) endRun(); // (the cards lie elsewhere now: what was still to come of a run is over)
-      const later = (at, f) => (at > 0 ? run.timers.push(setTimeout(f, at)) : f());
-      for (const s of plan.sounds) later(s.at, () => playSound(info, s.name, SOUNDS[s.name]));
-      if (plan.home.length) {
-        run.until = performance.now() + plan.end;
-        run.homeLeft += plan.home.length;
-        for (const h of plan.home) later(h.at, () => (run.homeLeft--, status()));
-      }
-      if (plan.won !== null) {
-        run.winLeft = true;
-        idleAt = Math.max(idleAt, performance.now() + plan.won);
-        later(plan.won, () => ((run.winLeft = false), status()));
+      if (plan.sounds.length || plan.home.length) {
+        // The sounds, the count and the win are timed from when this update's slides start, the cards' own clock: the
+        // browser starts them at a frame after the update, later the busier the board is (D-391).
+        const r = run, now = performance.now();
+        if (plan.home.length) (run.until = now + plan.end), (run.homeLeft += plan.home.length);
+        if (plan.won !== null) (run.winLeft = true), (idleAt = Math.max(idleAt, now + plan.won));
+        slidesStart().then((begin) => {
+          if (run !== r) return; // (a later update ended the run: what was still to come is not played)
+          const from = begin ?? now;
+          const later = (at, f) => {
+            const wait = from + at - performance.now();
+            return wait > 0 ? r.timers.push(setTimeout(f, wait)) : f();
+          };
+          for (const s of plan.sounds) later(s.at, () => playSound(info, s.name, SOUNDS[s.name]));
+          if (plan.home.length) {
+            r.until = Math.max(r.until, from + plan.end);
+            for (const h of plan.home) later(h.at, () => (r.homeLeft--, status()));
+          }
+          if (plan.won !== null) {
+            idleAt = Math.max(idleAt, from + plan.won);
+            later(plan.won, () => ((r.winLeft = false), status()));
+          }
+        });
       }
       status();
     },

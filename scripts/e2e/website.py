@@ -7,7 +7,8 @@ between, Previous on the first the last), the other games' links above the pictu
 developers, the Amazon link's tag and rel; no big gap between a picture and the dots (D-359). On an iPhone (390 px):
 every picture's place kept before it loads, nothing already passed moves when the pictures come late, a small layout
 shift (CLS), and no section still hidden by the reveal once scrolled to (D-359); no headline with more than 90 px of empty
-space above it (D-360). Screenshots of the hero and each section.
+space above it (D-360). The desktop images (D-390): the landing page's button, the carousel's buttons, keys, swipe and
+full screen, its pictures, its texts. Screenshots of the hero and each section.
 Starts its own cloud service (port 8189, or WEBSITE_PORT).
   python3 scripts/e2e/website.py out/
 """
@@ -134,6 +135,103 @@ try:
                 page.click(".faq-toc a >> text=Gameplay")
                 page.wait_for_function("document.getElementById('faq-play').getBoundingClientRect().top < innerHeight / 2")
             page.close()
+        # The desktop images (D-390), at both widths: the landing page's button after the table PC kit's leads there; the
+        # carousel moves with its buttons and the arrow keys (also in full screen) and shows where it is; its pictures
+        # load (the current and the next one first); the note, the automation and the AI disclaimer are there; nothing
+        # sticks out sideways. On a phone a swipe moves it too.
+        for width, height in [(1440, 900), (390, 844)]:
+            ctx = b.new_context(viewport={"width": width, "height": height}, has_touch=width < 600, is_mobile=width < 600)
+            page = ctx.new_page()
+            watch(page, f"desktop images {width}")
+            page.goto(BASE + "/")
+            kit = page.locator("#table a.btn", has_text="Table PC kit on GitHub")
+            bonus = page.locator("#table a.btn", has_text="Bonus: Game Table desktop images")
+            assert bonus.count() == 1 and bonus.get_attribute("href") == "/desktop-images", "the button to the desktop images"
+            assert kit.evaluate("(a) => a.nextElementSibling && a.nextElementSibling.textContent") == bonus.inner_text(), "the button is not right after the kit's"
+            assert bonus.get_attribute("class") == kit.get_attribute("class"), "the button's style"
+            bonus.scroll_into_view_if_needed()
+            page.wait_for_timeout(1200)
+            bonus.click()
+            page.wait_for_url(BASE + "/desktop-images")
+            page.wait_for_selector("#desktop-images h2")
+            page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
+            n = page.locator(".dw-shot").count()
+            assert n >= 9, f"{n} pictures"
+            count = lambda: page.text_content("#dw-count")
+            assert count() == f"1 / {n}", count()
+            loaded = page.evaluate("[...document.querySelectorAll('.dw-shot img')].map((i) => !!i.getAttribute('src'))")
+            assert loaded == [True, True] + [False] * (n - 2), f"only the first two load with the page: {loaded}"
+            page.click(".dw-next")
+            page.click(".dw-next")
+            assert count() == f"3 / {n}", count()
+            assert page.evaluate("!!document.querySelectorAll('.dw-shot img')[3].getAttribute('src')"), "the next picture is not asked for"
+            caption = page.text_content("#dw-caption")
+            assert caption and caption == page.get_attribute(".dw-shot:nth-child(3) img", "alt"), caption
+            assert page.get_attribute("#dw-open", "href") == page.get_attribute(".dw-shot:nth-child(3)", "data-full")
+            page.click(".dw-prev")
+            assert count() == f"2 / {n}", count()
+            page.keyboard.press("ArrowRight")
+            page.keyboard.press("ArrowRight")
+            assert count() == f"4 / {n}", count()
+            page.keyboard.press("ArrowLeft")
+            assert count() == f"3 / {n}", count()
+            if width < 600:
+                # A swipe to the left (a real touch): the next picture.
+                page.locator(".dw-frame").scroll_into_view_if_needed()
+                box = page.locator(".dw-frame").bounding_box()
+                y = box["y"] + box["height"] / 2
+                cdp, x0, x1 = ctx.new_cdp_session(page), box["x"] + box["width"] * 0.8, box["x"] + box["width"] * 0.2
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y}]})
+                for k in range(1, 11):
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + (x1 - x0) * k / 10, "y": y}]})
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                page.wait_for_timeout(200)
+                assert count() == f"4 / {n}", f"the swipe: {count()}"
+                page.keyboard.press("ArrowLeft")
+            # Full screen: the carousel itself; the arrow keys go on there; the button (or Escape) leaves.
+            full = page.locator("#dw-full")
+            assert full.is_visible(), "no full screen button"
+            full.click()
+            page.wait_for_function("document.fullscreenElement && document.fullscreenElement.id === 'dw-gallery'", timeout=5000)
+            page.wait_for_timeout(300)
+            assert full.inner_text() == "Leave full screen" and full.get_attribute("aria-pressed") == "true"
+            shown = page.evaluate("(() => { const r = document.querySelector('.dw-shot:nth-child(3) img').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), innerWidth]; })()")
+            assert shown[0] == 0 and shown[1] == shown[2], f"the picture does not fill the screen: {shown}"
+            page.keyboard.press("ArrowRight")
+            assert count() == f"4 / {n}", f"the arrow key in full screen: {count()}"
+            page.wait_for_timeout(400)
+            if width >= 1000:
+                page.screenshot(path=os.path.join(OUT, f"website-desktop-images-full-{width}.png"))
+            full.click()
+            page.wait_for_function("!document.fullscreenElement", timeout=5000)
+            assert full.inner_text() == "Full screen" and full.get_attribute("aria-pressed") == "false"
+            page.keyboard.press("ArrowLeft")
+            assert count() == f"3 / {n}", count()
+            # Every picture answers, and every picture shown loads.
+            for href in page.eval_on_selector_all(".dw-shot", "(fs) => fs.map((f) => f.dataset.full)"):
+                r = page.request.get(BASE + href)
+                assert r.status == 200 and r.headers["content-type"] == "image/jpeg", f"{href}: {r.status}"
+            for i in range(n):
+                page.click(f".dw-dots button:nth-child({i + 1})")
+            page.wait_for_timeout(1500)
+            broken = page.evaluate("[...document.images].filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src)")
+            assert not broken, f"desktop images: pictures that did not load: {broken}"
+            text = page.inner_text("main")
+            for t in ["They are not shown during a game", "between midnight and 1 AM", "New Background", "systemd user timer", "AI generated", "AI slop", "oddly attached limbs", "odd sizes in the chess picture"]:
+                assert t in text, f"desktop images: {t!r} is missing"
+            assert page.locator("a[href$='/docs/install/wallpapers/README.md']").count() == 1, "the link to the README"
+            for y in range(0, page.evaluate("document.body.scrollHeight"), 500):
+                page.evaluate(f"window.scrollTo(0, {y})")
+                page.wait_for_timeout(120)
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            assert wide <= 0, f"the desktop images' page scrolls sideways by {wide}px at {width}px"
+            hidden = page.evaluate("[...document.querySelectorAll('.rv')].filter((e) => getComputedStyle(e).opacity === '0').length")
+            assert hidden == 0, f"desktop images: {hidden} elements never revealed at {width}px"
+            check_links(page, f"/desktop-images at {width}px")
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f"website-desktop-images-{width}.png"))
+            ctx.close()
         for width, height in [(1440, 900), (390, 844)]:
             page = b.new_page(viewport={"width": width, "height": height})
             watch(page, f"build {width}")

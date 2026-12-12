@@ -44,6 +44,9 @@ try:
         # held and handed to the board in one task with the message after it. The games list the board may fetch for
         # that state (D-347: when it was loaded during the game) comes from the last one fetched (the request still goes
         # to the table), so that the redraw stays in that task. window.fcHeld says what came with the winning update.
+        # The board is then kept busy for 100 ms more in that task, as a slow computer or a loaded CI runner is: the
+        # browser's next frame, and with it the start of the cards' slides, comes that much later, and the sounds must
+        # still go with their cards (D-391).
         board.add_init_script("""(() => { const WS = window.WebSocket, get = window.fetch; let games = null, now = false;
           window.fetch = function (url, opts) { const list = String(url).endsWith('/api/v1/games') && (opts?.method ?? 'GET') === 'GET';
             if (list && now && games !== null) { get.call(this, url, opts); return Promise.resolve(new Response(games, { status: 200, headers: { 'content-type': 'application/json' } })); }
@@ -54,7 +57,8 @@ try:
             this.addEventListener('message', (e) => {
               const m = (() => { try { return JSON.parse(e.data); } catch { return {}; } })();
               if (held) { const h = held; held = null; clearTimeout(h.timer); window.fcHeld = { with: `${m.ch}/${m.type}` };
-                now = true; try { hand(h.e); hand(e); } finally { now = false; } return; }
+                now = true; try { hand(h.e); hand(e); } finally { now = false; }
+                const busy = performance.now() + 100; while (performance.now() < busy); return; }
               if (window.fcHoldWin && m.ch === 'game' && m.type === 'board' && (m.payload?.events ?? []).some((x) => x.name === 'won')) {
                 window.fcHoldWin = false; held = { e, timer: setTimeout(() => { held = null; window.fcHeld = { with: null }; hand(e); }, 1000) }; return; }
               hand(e); }); } }; })();""")
@@ -308,16 +312,17 @@ try:
         print("freecell: the last move, card: left -> landed (ms):", ", ".join(f"{c}: {round(l - t0)} -> {round(d - t0)}" for l, d, c in moves))
         sgaps = [round(b - a) for a, b in zip(starts, starts[1:])]
         print(f"freecell: the last move: {len(homes)} cards go home, leaving {min(sgaps)}..{max(sgaps)} ms and landing {min(gaps)}..{max(gaps)} ms apart; Solved {round(run['won'] - lands[-1])} ms after the last landed")
+        home_sounds = [x["t"] for x in run["sounds"] if x["name"] == "fc-home"]
+        won = [x["t"] for x in run["sounds"] if x["name"] == "fc-won"]
+        own = len(home_sounds) == len(homes) - 1  # (the move's own card went home: its sound is the move's tick)
+        # each card's sound as it leaves (the first card is the move's own, with its tick); the win when the last has landed
+        off = [round(t - s) for t, s in zip(home_sounds, starts[1:] if own else starts)]
+        print(f"freecell: each home sound against its card leaving (ms): {off}")
         assert len(homes) >= 8, f"the last move sent only {len(homes)} cards home"
         assert lands == sorted(lands) and all(80 <= g <= 175 for g in gaps), f"the cards going home don't land one after the other, {HOME_PACE} ms apart: {gaps}"
         assert all(80 <= g <= 175 for g in sgaps), f"the cards going home don't leave one after the other, {HOME_PACE} ms apart: {sgaps}"
         assert run["won"] is not None and run["won"] >= lands[-1], f"'Solved' showed {round(run['won'] - lands[-1])} ms before the last card landed"
-        home_sounds = [x["t"] for x in run["sounds"] if x["name"] == "fc-home"]
-        won = [x["t"] for x in run["sounds"] if x["name"] == "fc-won"]
-        own = len(home_sounds) == len(homes) - 1  # (the move's own card went home: its sound is the move's tick)
         assert len(won) == 1 and (own or len(home_sounds) == len(homes)), f"the sounds of the last move: {[x['name'] for x in run['sounds']]}; dropped {board.evaluate('() => window.gameTableSoundsDropped ?? []')}"
-        # each card's sound as it leaves (the first card is the move's own, with its tick); the win when the last has landed
-        off = [round(t - s) for t, s in zip(home_sounds, starts[1:] if own else starts)]
         assert all(-60 <= o <= 60 for o in off), f"the home sounds are not played as their cards leave: {off} ms"
         assert won[0] >= lands[-1], f"the win's sound played {round(lands[-1] - won[0])} ms before the last card landed"
         board.screenshot(path=os.path.join(OUT, "freecell-solved.png"))
