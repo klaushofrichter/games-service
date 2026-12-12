@@ -1,6 +1,6 @@
 # Desktop backgrounds for a Game Table PC
 
-Eight 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
+Nine 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
 2026-12-11). Generated with Higgsfield (gpt_image_2_6) and cropped to Full HD.
 
 | File | Theme |
@@ -13,6 +13,7 @@ Eight 1920×1080 desktop backgrounds that show the game table, made for the Game
 | `game-table-freecell-castle.jpg` | a castle above the clouds, banners in the card styles, the table on the terrace showing FreeCell |
 | `game-table-roulette-noir.jpg` | roulette in a smoky 1940s club, black and white, with original period characters |
 | `game-table-backgammon.jpg` | backgammon seen from the board itself: towering checkers, two big dice and the doubling cube |
+| `game-table-chess.jpg` | chess seen from the board: black king and knight square off against the white queen and rook, cold and tense |
 
 **Layout:** the subject sits centre-right. The left part, where a desktop's icon column usually is
 (about the left 430 px and the top half), and the far right edge are kept dark and empty, so icons
