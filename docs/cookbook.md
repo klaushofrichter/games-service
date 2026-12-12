@@ -40,7 +40,8 @@ add AI players and press *Start game*; or turn on *Play from the board*; or ask 
 
 **Tip, an iPad as the board:** open the board's settings (the gear) › *Board on another screen…* and scan the QR
 code with the iPad. The board moves there; the table keeps running on the computer. Good enough to try a game or
-test your own. Sound starts after the first tap on the iPad.
+test your own. Sound starts after the first tap on the iPad. The iPad's settings › *Back to the table's computer*
+hands the board back (D-389).
 
 ## 2. Build a simple game
 

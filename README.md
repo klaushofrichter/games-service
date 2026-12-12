@@ -65,6 +65,13 @@ board moves there; the table's own window says "The board moved to another scree
 - The screen is remembered (a cookie derived from the table key), so it shows the board again after a reload or a
   restart. The link carries the table key: whoever opens it can run the table, so show it only on your own screens.
 - One board at a time (D-132): opening it on another screen moves it, and *Show the board here* moves it back.
+- Back from the screen (D-389): on the other screen the settings offer *Back to the table's computer* instead of the
+  link. The board then goes back to the table's own window, which takes it over by itself (a kiosk need not be
+  touched); with no window open there, the screen says to open the board there. The screen stays remembered, so
+  the same link or QR code moves the board there again.
+- On the screen the board does all it does on the table's computer (settings, join codes, game logs, game data,
+  developer settings). *Quit the table* stops the table on its computer and says so; the start's options for the
+  table's own screen (`--kiosk`, `--pointer`, `--sound`, `--screensaver`) are not applied to the other screen.
 - Sound: browsers play sound only after the page has been touched, except the table's own kiosk browser. Until then a
   board with sound on shows *Tap to turn the sound on* at the top; any tap or click on the board does it (D-195).
 - No configuration and no extra port: the table already listens on the network for the phones. `ALLOW_REMOTE_BOARD=1`

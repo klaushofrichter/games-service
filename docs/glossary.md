@@ -13,7 +13,7 @@ messages, UI text and new code; the *Avoid* column lists words that mean the sam
 | **Deck** | A player's private screen, on their own phone: their cards, their buttons, what only they may see. In text for players we say *your phone*. | `deck`, `deck.js`, `/deck/` | hand (a game's cards on the deck are its *hand*), client |
 | **Table Host** | The program (and the PC under the table) that runs the lobby and the game's rules, keeps the logs and serves the board and the decks on the local network. | `apps/table-host` | server, backend |
 | **Kiosk** | The table PC's own browser showing the board full screen, at `localhost`. | — | — |
-| **Board on another screen** | The board moved to an iPad, a TV or another computer on the same network with its link or QR code; the Table Host keeps running (D-190). | `/board/screen`, `#screen` | second screen, mirror |
+| **Board on another screen** | The board moved to an iPad, a TV or another computer on the same network with its link or QR code; the Table Host keeps running (D-190). Its settings offer *Back to the table's computer* (D-389). | `/board/screen`, `#screen`, `onScreen` | second screen, mirror |
 | **Remote board** | The board in a remote player's or watcher's browser, turned toward their seat. | `REMOTE` | — |
 | **Edge** | One side of the board: `north`, `east`, `south`, `west`. Seats sit along the edges; the board turns its text toward an edge. | `edge`, `edges` | side |
 

@@ -40,7 +40,7 @@ Key rules for every game: rules are pure and deterministic (randomness only from
 - [Run Game Table locally with Docker](https://games.skylar.technology/docs/local-docker.md): the runbook for a local installation, written for agents: the Table Host with the built-in games on one machine, phones on the LAN, no cloud service, DNS or HTTPS; games from other repositories, private ones by cloning; optionally a local cloud service (the same file in the repository: https://raw.githubusercontent.com/klaushofrichter/games-service/main/docs/runbooks/local-docker.md)
 
 - **Without Docker:** `scripts/local-table.sh` (macOS or Linux, Node 26) runs a table from the latest `main` or any `--branch`, with `--extra ../other-repo` for games not released yet (developer guide, section 14).
-- **The board on another screen:** an iPad, a TV or a second computer on the same network can show the board while the table runs elsewhere: board settings › *Board on another screen…* gives a QR code and link that move the board there and remember that screen. Same network only; the link carries the table key, so only for your own screens (README, "The board on another screen").
+- **The board on another screen:** an iPad, a TV or a second computer on the same network can show the board while the table runs elsewhere: board settings › *Board on another screen…* gives a QR code and link that move the board there and remember that screen; on that screen the settings offer *Back to the table's computer*, which hands the board back to the window there (it takes it over by itself, D-389). Same network only; the link carries the table key, so only for your own screens (README, "The board on another screen").
 
 ## Testing
 
