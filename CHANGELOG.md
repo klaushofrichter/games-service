@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- The website has a page of the table PC's desktop images, `/desktop-images`: a carousel with arrow keys, swipe and
+  full screen, each picture full size, how they change every night, and that they are AI generated, slop included;
+  the landing page's table section leads there (D-390).
 - The board on another screen: its settings offer *Back to the table's computer*, and the table's own window takes the
   board back by itself; the link works also when opened from another app; the screen keeps its own fullscreen,
   pointer, volume and screensaver, and *Quit the table* there says it stops the table's computer (D-389).
