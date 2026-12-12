@@ -35,6 +35,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-374, D-375 | D-377 | The wide bar hides only when there is still less to scroll a frame later; `touch_scroll.py` takes the bar's box at once, without D-375's 2 s wait |
 | D-026, D-033 | D-379 | The local join code is 4 digits; a remote player's invite code is 8 letters (no I or O); pairing and access codes keep the alphabet |
 | D-363, D-375 | D-383 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
+| D-190 | D-389 | The screen's cookie is `SameSite=Lax`; on the screen, *Back to the table's computer* replaces the link; a start's screen options are not the screen's |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4575,3 +4576,76 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   reaches the pedal through Web MIDI in the board's browser, as GE150 Pro does (smartbox-game E-015). The website's
   game pages are left for later.
   *Implementation (Claude):* the lists above; `tests/extra-games.test.ts` and `tests/launcher.test.ts` updated.
+- **D-389 · 2026-12-12 · Klaus** — **The board on another screen goes back to the table's computer from that screen,
+  and does there what it does on the table's computer.** Klaus: "in the board lobby settings, I can select "board
+  another screen" … When I transfer to that screen, and use the same option, the QR code is not showing, instead a
+  "broken link" icon can be seen. But when we are already on another board, we should see a "go back to the original
+  host screen" button, and not a redirect to another screen. Once back, the player can move to another screen
+  again." And: "some other functions seem not to work on the transferred screen either: for example, the developer
+  option "Quit Table". Probably everything that is targeting the original Host may not work?"
+  - **Back to the table's computer.** A board that got the board through its link (D-190) is told so in its welcome
+    (`screen: true`: the table's own board, not from the table's computer, not over remote play, and not where every
+    device gets the board, `ALLOW_REMOTE_BOARD`, whose table's computer can't be told apart). Its settings › Display
+    show *Back to the table's computer* in place of *Board on another screen…*: never the link or its QR code there.
+    Pressed, the screen sends `system handback`; the table refuses it from any other connection (the table's
+    computer, a phone, a remote board: 403), marks the board handed back, answers `system handedback {waiting}` and
+    closes the screen's connection (4011). The screen then shows *The board went back to the table's computer*, with
+    "The table's computer shows it again" when a window there waits for it, else that none is open there (open the
+    board there, or start Game Table there again), and *Show the board here* to take it again.
+  - **The window on the table's computer takes it over by itself** (it is often a kiosk or a touch table nobody
+    touches). While it shows *The board moved to another screen* (replaced by a screen), or *The board is open in
+    another window* about a screen (`elsewhere` now says `screen: true`, as when the table's kiosk opens while a screen
+    has the board), it asks `GET /api/v1/board/home` at once and every 2 s; once the answer is `{takeBack: true}`
+    (handed back, and no board connected) it connects with `takeover` as *Show the board here* does. That route
+    answers only the table's computer: loopback with the table key; another device (even with the screen's cookie)
+    and a remote player's channel get 403, and the window stops asking. A window that asked in the last 5 s counts as
+    waiting. Nothing new listens on the network, and no launcher feature was added: a table whose window was closed
+    gets its board as at start, by opening it there. The screen keeps its cookie, so the table's computer's link or
+    QR code moves the board there again.
+  - **Why the QR code was a broken image on the screen.** `/qr.svg?screen` (and every `/qr.svg`) answers only a board
+    (`boardAllowed`): on a screen, only a request that carries the screen's cookie; without it, a 403 in JSON, which
+    an `<img>` shows as a broken image. Nothing else on the screen depends on the cookie: the page's calls carry the
+    table key. The cookie was `SameSite=Strict`, so a browser withholds it from any request of a chain that started on
+    another site: opened from another app or site (a camera app's preview, a message, a mail), the link set the
+    cookie and then the board itself was refused, also after a reload (reproduced in Chromium and WebKit; opened
+    from the address bar it worked, which is why the browser check passed). The iPad's Safari itself could not be run
+    here: the broken image says its request came without the cookie, and the Strict cookie is the one cause found
+    (with it, both browsers here sent the cookie only when the whole chain began on the table's own site). It never affected the table's own computer
+    (loopback needs no cookie), but it breaks the link's own use, so the cookie is now `SameSite=Lax`: sent on the
+    link's redirect and on the board's own requests, still never to another site's frames or requests (the board and
+    QR codes are only readable by the page itself; changes need the table key in a header). And with the item above
+    the screen no longer asks for that QR code at all.
+  - **Every function of the board, on the screen** (audited against the table's computer: each `api(…)` of the
+    board, every route it loads, the board's WebSocket role):
+    - *Worked, still works:* the board page and its WebSocket (the cookie, then the table key in the hello); every
+      board action and window through `/api/v1` (seats, games, settings, table rules, colours, AI players, exchanges
+      and their holds, invites, watchers, requests to join, the access code, the screensaver's `/board/resting`,
+      Simulation, Game logs and the game viewer (`/history`), saves, Game data (export, import, delete), Developer
+      settings, Live status (`/debug`), `/connections`, Versions): the API checks the table key, not the address;
+      the join QR code, a local exchange's QR code and *Play from the board* (`/board/play.html`, its deck proves
+      itself with the key): `boardAllowed`, with the cookie; game assets (no check); copying a link (over plain http
+      the older copy command, D-094).
+    - *Quit the table* worked (the table may be quit when it was started for it, `TABLE_QUIT`, D-315, wherever the
+      board is), but said "stops Game Table on this computer" and "Start it again from its icon": on a screen it is
+      now in a group *The table's computer*, "stops Game Table on the table's computer (this screen only shows its
+      board)", and its question and the note after it say so. Kept rather than hidden: the screen is the table's
+      board, a kiosk on the table's computer may have no way out but this, and the question says what happens.
+    - *Was wrong on the screen:* a start's options for the table's own screen (`--kiosk`, `--pointer`, `--sound`,
+      `--screensaver`, D-319) were applied to the screen too: with `--kiosk` its Fullscreen row said "on: this
+      browser shows nothing but the board" and offered no Fullscreen, and the table's pointer, volume and screensaver
+      replaced the screen's own. A screen keeps its own settings now, as in this browser.
+    - *Was wrong on the screen:* *Board on another screen…* showed the table's link there (and the broken QR code);
+      now *Back to the table's computer*.
+  *Implementation (Claude):* `apps/table-host/src/server.ts` (`isScreen`, the welcome's and `elsewhere`'s `screen`,
+  `system handback`, `GET /api/v1/board/home`, the cookie's `SameSite=Lax`), `apps/table-host/public/board/board.js`
+  (`onScreen`, the settings row, `handBack`, `waitForHandBack`, the *back* panel, Quit's wording, no start options on a
+  screen); README, `llms.txt`, `AGENTS.md`, the developer guide (section 14), the glossary and the cookbook. Checks:
+  `tests/board-screen.test.ts` (the cookie is Lax and lets the screen have the board, its QR codes and Play from the
+  board; the welcome's and `elsewhere`'s `screen`; the hand-back with a waiting window, which then takes the board,
+  and without one; refused from the table's computer and a phone; `/board/home` refused to another device, a remote
+  player and without the key); `scripts/e2e/board_screen.py`, extended: the link opened from another site, the
+  screen's settings (Back, no link, its own volume while the table was started with `TABLE_SOUND=40`), the join QR
+  code, Advanced (Quit under *The table's computer*, the developer setting on and off, Game logs, Game data, Live
+  status), the API's reads and the exchange QR code's route from the screen, *Back to the table's computer* with
+  the table's window taking the board untouched, the link moving it to the screen again, and Quit from the screen
+  ending the table (`TABLE_QUIT=1`).

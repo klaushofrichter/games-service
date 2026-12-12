@@ -362,13 +362,15 @@ document.addEventListener(
  * the browser. If the browser stays, the page says what happened.
  */
 async function quitTable() {
-  if (!(await confirmDialog("Quit the table?", state.phase === "active" || state.phase === "paused" ? "Game Table stops on this computer. The game that is on ends, and the phones lose the table." : "Game Table stops on this computer, and the phones lose the table.", "Quit the table"))) return;
+  // On another screen (D-389) the table runs on the table's computer, and that is where it stops.
+  const where = onScreen ? "on the table's computer, not only on this screen" : "on this computer";
+  if (!(await confirmDialog("Quit the table?", state.phase === "active" || state.phase === "paused" ? `Game Table stops ${where}. The game that is on ends, and the phones lose the table.` : `Game Table stops ${where}, and the phones lose the table.`, "Quit the table"))) return;
   try {
     await api("POST", "/quit");
   } catch (err) {
     return toast(err.message || "The table could not be quit");
   }
-  document.body.innerHTML = `<div id="quit-note" style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;font:28px var(--text);color:var(--ink)"><div><div style="font:600 44px var(--display);margin-bottom:14px">Game Table has quit</div><div style="color:var(--ink-soft)">Start it again from its icon. This window can be closed.</div></div></div>`;
+  document.body.innerHTML = `<div id="quit-note" style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;font:28px var(--text);color:var(--ink)"><div><div style="font:600 44px var(--display);margin-bottom:14px">Game Table has quit</div><div style="color:var(--ink-soft)">Start it again from its icon${onScreen ? " on the table's computer" : ""}. This window can be closed.</div></div></div>`;
 }
 
 function confirmDialog(title, text, okLabel = "Confirm") {
@@ -1517,7 +1519,7 @@ function openSettings() {
       <div class="group"><div class="eyebrow">Display</div>
         <div class="row"><span>Sound effects</span><button data-sound class="${state.display?.sound !== false ? "on" : ""}" role="switch" aria-checked="${state.display?.sound !== false}">${state.display?.sound !== false ? "On" : "Off"}</button></div>
         <div class="row volume-row"><span>Volume of this screen <span class="faint" data-volume-value></span></span><input type="range" data-volume min="0" max="100" step="1" aria-label="Master volume of this screen"></div>
-        ${REMOTE || IN_PLAY ? "" : `<div class="row"><span>Another screen on this LAN, such as an iPad or a TV, shows the board instead</span><button data-screen>Board on another screen…</button></div>`}
+        ${REMOTE ? "" : onScreen ? `<div class="row"><span>This screen shows the board in place of the table's computer</span><button data-screen-back>Back to the table's computer</button></div>` : IN_PLAY ? "" : `<div class="row"><span>Another screen on this LAN, such as an iPad or a TV, shows the board instead</span><button data-screen>Board on another screen…</button></div>`}
         ${fullscreenRow()}</div>
       <div class="group"><div class="eyebrow">Joining</div>
         ${state.developer?.boardDeck ? `<div class="row"><span class="faint">Played from the board (Developer settings): no phone joins at the table</span></div>` : `<div class="row"><span>The QR code and address for phones, to join or rejoin, also during a game</span><button data-join-code>Show join code…</button></div>`}
@@ -1582,6 +1584,7 @@ function openSettings() {
     if (b.dataset.ruleDistinct !== undefined) return void act("POST", "/rules", { distinctAiStyles: !(state.rules?.distinctAiStyles ?? true) });
     if (b.dataset.joinCode !== undefined) return openJoinCode();
     if (b.dataset.screen !== undefined) return openScreenLink();
+    if (b.dataset.screenBack !== undefined) return (close(), handBack());
     if (b.dataset.colorPlayer) return void act("POST", `/players/${encodeURIComponent(b.dataset.colorPlayer)}/color`, { color: b.dataset.color });
     if (b.dataset.watcherRemove || b.dataset.watcherPlay) return void watcherAction(b);
     if (b.dataset.invite !== undefined) return void openInvite(b.dataset.invite === "watch"); // D-169
@@ -2965,8 +2968,8 @@ function openAdvanced() {
         <div class="row" style="margin-top:10px"><span>Play from the board: one player's deck beside the board, no phone</span><button data-adv="board-deck" class="${state.developer?.boardDeck ? "on" : ""}" role="switch" aria-checked="${!!state.developer?.boardDeck}">${state.developer?.boardDeck ? "On" : "Off"}</button></div>
         <div class="faint" style="font-size:.7em;margin-top:6px">For developing games without a phone: the board shows one player's deck, like a remote player's page, and nobody else joins at the table (the QR code goes); remote and AI players as usual. Off again when the table restarts; that player stays.</div>
         <div class="row" style="margin-top:10px"><span>What holds the game up right now: AI players, the board, the phones</span><button data-adv="live">Live status…</button></div></div>`}
-      ${state.canQuit && !REMOTE ? `<div class="group"><div class="eyebrow">This computer</div>
-        <div class="row"><span>Quit the table <span class="faint">· stops Game Table on this computer; a game that is on ends</span></span><button data-adv="quit">Quit the table…</button></div></div>` : ""}
+      ${state.canQuit && !REMOTE ? `<div class="group"><div class="eyebrow">${onScreen ? "The table's computer" : "This computer"}</div>
+        <div class="row"><span>Quit the table <span class="faint">· stops Game Table on ${onScreen ? "the table's computer (this screen only shows its board)" : "this computer"}; a game that is on ends</span></span><button data-adv="quit">Quit the table…</button></div></div>` : ""}
       ${serviceSettings()}
       ${versionsGroup(platform)}
       <div class="actions settings-actions"><button class="primary" data-close-overlay>Done</button></div></div>`);
@@ -3607,7 +3610,8 @@ const screenSettings = {
   },
 };
 function applyStartOptions() {
-  const s = (!REMOTE && state?.screen) || null;
+  // Not on another screen (D-389): a start's options are for the table's own screen, not an iPad's or a TV's.
+  const s = (!REMOTE && !onScreen && state?.screen) || null;
   if ((s?.start ?? null) === (startOptions?.start ?? null)) return;
   const before = startOptions;
   startOptions = s;
@@ -3658,7 +3662,9 @@ const TAB = (() => {
     return "";
   }
 })();
-let elsewhere = null; // why this window does not show the table: "elsewhere" (another window has it) or "replaced"
+let elsewhere = null; // why this window does not show the table: "elsewhere" (another window has it), "replaced" or "back"
+/** This board is on another screen (D-190), not the table's computer: the table says so in its welcome (D-389). */
+let onScreen = false;
 // Opened with the board's link for another screen (D-190): this screen takes the board over at once.
 let takeover = location.hash === "#screen";
 if (takeover) history.replaceState(null, "", location.pathname + location.search);
@@ -3669,6 +3675,8 @@ document.body.appendChild(elsewhereLayer);
 function renderElsewhere(why, info = {}) {
   elsewhere = why;
   elsewhereLayer.hidden = !why;
+  // A window on the table's computer whose board went to another screen waits for it to come back (D-389).
+  waitForHandBack(!REMOTE && ((why === "replaced" && info.from && !info.local) || (why === "elsewhere" && info.screen === true)));
   if (!why) return void (elsewhereLayer.innerHTML = "");
   // The board is shown elsewhere: its exchange windows close and stop renewing their holds (D-357).
   for (const close of [...exchangeClosers]) close();
@@ -3676,9 +3684,13 @@ function renderElsewhere(why, info = {}) {
   // Where it went (D-190): another screen on the network, or back to the table's own computer.
   const screen = why === "replaced" && info.from && !info.local;
   const home = why === "replaced" && info.local && !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  const title = screen ? "The board moved to another screen" : home ? "The board moved back to the table's computer" : why === "replaced" ? "The board moved to another window" : "The board is open in another window";
+  const title = why === "back" ? "The board went back to the table's computer" : screen ? "The board moved to another screen" : home ? "The board moved back to the table's computer" : why === "replaced" ? "The board moved to another window" : "The board is open in another window";
   const text =
-    screen
+    why === "back"
+      ? info.waiting
+        ? "The table's computer shows it again. This screen can take it again at any time."
+        : "No board window is open on the table's computer right now: open the board there (or start Game Table there again), or take it again here."
+      : screen
       ? `It shows on the screen at ${esc(info.from)} now, opened with the board's link. Only one screen shows the board at a time, so that a game is never shown twice.`
       : why === "replaced"
       ? "Another window took over the table. Only one window shows the board, so that a game is never shown twice."
@@ -3687,8 +3699,40 @@ function renderElsewhere(why, info = {}) {
         : "Only one window shows the board at a time.";
   elsewhereLayer.innerHTML = `<div class="panel"><h2>${title}</h2><p>${text}</p><div class="row">
     <button class="primary" type="button" data-elsewhere="here">Show the board here</button>
-    <button type="button" data-elsewhere="leave">${why === "replaced" ? "Leave it there" : "Keep the other window"}</button></div>
+    <button type="button" data-elsewhere="leave">${why === "elsewhere" ? "Keep the other window" : "Leave it there"}</button></div>
     <p class="note" hidden>You can close this window.</p></div>`;
+}
+/**
+ * The board handed back (D-389): while another screen has the board, a window on the table's computer asks the table
+ * every 2 s whether the screen gave it back, and then takes it over by itself (the table's computer may be a kiosk that
+ * nobody touches). Only there: the table answers no other device, and then this stops.
+ */
+let handBackTimer = null;
+function waitForHandBack(on) {
+  clearInterval(handBackTimer);
+  handBackTimer = null;
+  if (!on) return;
+  const ask = async () => {
+    let r;
+    try {
+      r = await fetch("/api/v1/board/home", { headers: { "x-table-key": KEY } });
+    } catch {
+      return; // the table is away for a moment: ask again
+    }
+    if (r.status === 403 || r.status === 401) return waitForHandBack(false);
+    const a = await r.json().catch(() => ({}));
+    if (!a.takeBack || !handBackTimer) return;
+    takeover = true;
+    renderElsewhere(null);
+    if (ws && ws.readyState <= 1) ws.close();
+    else connect();
+  };
+  handBackTimer = setInterval(ask, 2000);
+  ask(); // at once too: the table then knows a window waits here
+}
+/** On another screen (D-389): give the board back to the table's computer. The table answers "handedback" and closes. */
+function handBack() {
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ v: 1, ch: "system", type: "handback", seq: ++wsSeq }));
 }
 elsewhereLayer.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-elsewhere]");
@@ -3755,8 +3799,10 @@ function connect() {
     }
     if (m.ch === "system" && m.type === "welcome") {
       boardConn = typeof m.payload?.board === "string" ? m.payload.board : "";
+      onScreen = m.payload?.screen === true;
       return;
     }
+    if (m.ch === "system" && m.type === "handedback") return void renderElsewhere("back", m.payload ?? {});
     if (m.ch === "system" && (m.type === "elsewhere" || m.type === "replaced")) {
       renderElsewhere(m.type, m.payload ?? {});
       if (m.type === "elsewhere") ws.close();
