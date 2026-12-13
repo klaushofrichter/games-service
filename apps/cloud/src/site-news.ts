@@ -60,7 +60,7 @@ export const NEWS: NewsEntry[] = [
     id: "2026-12-12-copper-pipes",
     date: "2026-12-12",
     title: "Copper Pipes, a new game for one to eight",
-    image: { src: "/site/copper-pipes.webp", alt: "Copper Pipes on the board: six players' coloured steam fronts running through brass fittings on a hex board, three of them sealed in the Boiler in the middle", width: 1600, height: 900 },
+    image: { src: "/site/copper-pipes.webp", alt: "Copper Pipes on the board: six players' coloured steam fronts running through brass fittings on a hex board, one sealed in the Boiler in the middle, and a brass pressure gauge beside the plate of the player on turn", width: 1600, height: 900 },
     body: [
       "Copper Pipes is a new game in extra-games, on every table since 12 December. It is a game of our own, made for Game Table, for one to eight players in a steampunk world of copper and brass.",
       "Every player's steam front starts at a valve on the rim of a hex board. On your turn you pick one of your fittings on your phone, where nobody else sees them, turn it, and lay it where your front waits. Every front at that cell then follows the pipes: it waits at the next empty cell, vents at the rim, bursts against another front, or reaches the Boiler in the middle. The phone shows the route your steam would take before you place the fitting.",

@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- The website's Copper Pipes pictures and page follow the game as it is now: the brass gauge on its pipe mount,
+  the hand of 3 or 2, the phone's double-tap map and shorter status, at least 5 seconds per turn,
+  and two more pictures: the end of a game for eight and a game for one (D-400).
 - News: an entry about a game names the game in its title (a round-up in its item's heading); the AI players' entry
   is now "New AI players start the way you choose, and Last Card gets levels" (D-399).
 - News: new features only, about one post a week (no fixes); the page and the RSS feed carry the 15 latest entries,

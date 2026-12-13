@@ -5074,3 +5074,28 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   *Implementation (Claude):* `roundup` in `NewsEntry` (`apps/cloud/src/site-news.ts`). Check: `tests/site-news.test.ts`
   (each game an entry links to, by its name from `public/site-games/<id>.json`, is in the title, or for a round-up in
   an item's heading; at least four such ties today, so the rule is checked, not skipped).
+
+## Copper Pipes' website pictures, near final (13 Dec 2026)
+
+- **D-400 · 2026-12-13 · Klaus** — **Copper Pipes' pictures and page taken again from 2026.12.13.6.** Klaus: "redo the
+  Copper Pipes website screenshots; the game is close to final." The ten pictures of D-393 are taken again with its
+  command, and the page's data regenerated, from Copper Pipes 2026.12.13.6 (extra-games production): the larger brass
+  gauge on its pipe mount in the landing picture (30 s per turn, Klaus on turn), *Fittings in each hand* as a choice
+  of 3 or 2 in the settings window, the phone's shorter status with *Place* in view, and the whole board on the phone
+  by a double-tap on the map (it was a tap). The scripts give the hand as the choice `"3"`, and the double-tap; Start
+  still works as before, since the scripts wait for Klaus's turn after the draw's 2.6 s. The page's text says the time
+  per turn is at least 5 seconds, that a fitting may be picked and turned before one's turn, and that a double-tap
+  shows the whole board. Klaus also asked for two more: **a finished game for eight** (Klaus and seven AI players of
+  every character and three levels: the end text, the ranking of all eight beside the board, the winning pipe glowing
+  and the brass *Awards and Results* button; it replaces the end of a game for four, and *Awards and Results* is now
+  from this game) and **a game for one** (Klaus alone, for points; mid-game, his pipe winding over the board, chosen
+  over the end, whose single short pipe shows less). Eleven pictures. A game for one also waits for *Start* on the
+  board, so the script presses it. The board's "Tap to turn the sound on" (D-195), which a browser no one taps
+  showed during the longer games, is hidden in the pictures, as the DEV tag is. The captions are shorter (at most about 110
+  characters): the carousel's buttons and dots stand under its longest caption, and the longer ones left 158 px
+  between a picture and the dots on a phone, over D-359's 120 px (`website.py` caught it).
+  The News entry about Copper Pipes (D-394) shows the landing picture: its description follows the new one.
+  *Implementation (Claude):* `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `apps/cloud/src/site-games.ts`,
+  `apps/cloud/src/site-news.ts`,
+  `apps/cloud/public/site-games/{copper-pipes,shots}.json`, `apps/cloud/public/site/copper-pipes*.webp`,
+  `apps/cloud/public/site/games/copper-pipes/`. Checks: `tests/site-games.test.ts`, `scripts/e2e/website.py`.
