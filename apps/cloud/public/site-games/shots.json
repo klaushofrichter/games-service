@@ -545,21 +545,21 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Six players mid-game: three fronts already sealed in the Boiler, and the pressure gauge rising beside the plate of the player on turn."
+   "caption": "Six players mid-game, and the brass pressure gauge rising beside the plate of the player on turn."
   },
   {
    "src": "/site/games/copper-pipes/settings.webp",
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "Copper Pipes' settings window: how to win, the Boiler in the middle, fittings in each hand, teams of two and a time per turn."
+   "caption": "The settings window: how to win, the Boiler, fittings in each hand, teams and time per turn."
   },
   {
    "src": "/site/games/copper-pipes/ai.webp",
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "An AI player's window: four characters, Cautious, Long-pipe, Boiler-runner and Saboteur, at three levels."
+   "caption": "An AI player's window: four characters at three levels."
   },
   {
    "src": "/site/games/copper-pipes/starter.webp",
@@ -573,14 +573,14 @@
    "width": 500,
    "height": 1082,
    "kind": "phone",
-   "caption": "Your fittings stay on your phone: pick one, turn it, and see where your steam would go before you place it."
+   "caption": "Your fittings stay on your phone: turn one and see where your steam would go."
   },
   {
    "src": "/site/games/copper-pipes/eight.webp",
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Eight AI players at Hard with the Boiler turned off: the middle is a cell like any other."
+   "caption": "Eight AI players with the Boiler turned off: the middle is a cell like any other."
   },
   {
    "src": "/site/games/copper-pipes/teams.webp",
@@ -594,21 +594,28 @@
    "width": 500,
    "height": 1082,
    "kind": "phone",
-   "caption": "Klaus's phone with the whole board (a tap on the map): his partner's pipe dashed, the fitting he picked on his cell."
+   "caption": "A double-tap shows the whole board on the phone, the partner's pipe dashed."
   },
   {
    "src": "/site/games/copper-pipes/end.webp",
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "The end: the winning pipe glows, the ranking stands beside the board, and the brass button opens Awards and Results."
+   "caption": "The end of a game for eight: the ranking beside the board, the winning pipe glowing, the brass Awards button."
   },
   {
    "src": "/site/games/copper-pipes/results.webp",
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Awards and Results: points, pipe and how each front ended, and awards such as Master Plumber and Survivor."
+   "caption": "Awards and Results after the game for eight: awards such as Master Plumber and Survivor."
+  },
+  {
+   "src": "/site/games/copper-pipes/solo.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "One player, for points: Klaus alone, his pipe winding across the board."
   }
  ],
  "fm1-synth": [

@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- The website's Copper Pipes pictures and page follow the game as it is now: the brass gauge on its pipe mount,
+  the hand of 3 or 2, the phone's double-tap map and shorter status, at least 5 seconds per turn,
+  and two more pictures: the end of a game for eight and a game for one (D-398).
 - The website has a News page, `/news`: what changed on Game Table, newest first, each entry with its date, author
   (written by Claude unless an entry says otherwise), a picture and links; with an RSS feed at `/news.xml`, linked from
   the page and every page's head. In the foot of every page (D-394).

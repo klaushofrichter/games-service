@@ -71,7 +71,8 @@ class Game:
         self.board = ctx.new_page()
         self.board.goto(BASE + "/board/")
         self.board.wait_for_selector("button.tile")
-        self.board.add_style_tag(content="#tools-button.dev::after { display: none !important; }")
+        # (no DEV tag on the tools, and no "Tap to turn the sound on": a browser here has no one to tap, D-195)
+        self.board.add_style_tag(content="#tools-button.dev::after, #sound-hint { display: none !important; }")
         return self.board
 
     def phone(self, name):
@@ -497,25 +498,25 @@ def cp_laid(g):
 def copper_pipes(g):
     # Kept apart from the others so that it can be taken again alone (the game is still growing in extra-games):
     #   python3 scripts/site-screenshots.py ../extra-games pages copper-pipes
-    base = {"mode": "scoring", "boiler": True, "hand": 3, "teams": False, "turnSeconds": 0}
-    ids = g.setup(8, ["Klaus"], 7, base, dialog="Copper Pipes' settings window: how to win, the Boiler in the middle, fittings in each hand, teams of two and a time per turn.",
+    base = {"mode": "scoring", "boiler": True, "hand": "3", "teams": False, "turnSeconds": 0}
+    ids = g.setup(8, ["Klaus"], 7, base, dialog="The settings window: how to win, the Boiler, fittings in each hand, teams and time per turn.",
                   ai_options=[{"character": c, "level": "normal"} for c in ["cautious", "longpipe", "boiler", "saboteur"] * 2])
-    g.ai_window("ai", "An AI player's window: four characters, Cautious, Long-pipe, Boiler-runner and Saboteur, at three levels.", ids[3])
+    g.ai_window("ai", "An AI player's window: four characters at three levels.", ids[3])
     # Who starts: the board asks; a tap on Klaus's plate picks him, Start begins.
     g.start(0)
     g.board.locator(".cp-start:not([hidden])").wait_for(timeout=20000)
     g.board.locator(".cp-root .kit-plate").first.click()
     time.sleep(1.5)
     g.shot("starter", "Who starts? A random draw, or a tap on a player's plate; Start on the board begins.")
-    g.reuse("copper-pipes.webp", "Six players mid-game: three fronts already sealed in the Boiler, and the pressure gauge rising beside the plate of the player on turn.")
-    g.reuse("copper-pipes-phone.webp", "Your fittings stay on your phone: pick one, turn it, and see where your steam would go before you place it.", "phone")
+    g.reuse("copper-pipes.webp", "Six players mid-game, and the brass pressure gauge rising beside the plate of the player on turn.")
+    g.reuse("copper-pipes-phone.webp", "Your fittings stay on your phone: turn one and see where your steam would go.", "phone")
     # Eight AI players, a little past the middle of a game without the Boiler.
     g.setup(8, [], 8, {**base, "boiler": False},
             ai_options=[{"character": c, "level": "hard"} for c in ["cautious", "longpipe", "boiler", "saboteur"] * 2])
     g.start(0)
     wait(lambda: cp_laid(g) >= 30 or phase() != "active", 300, "thirty fittings on the board")
     time.sleep(2.5)
-    g.shot("eight", "Eight AI players at Hard with the Boiler turned off: the middle is a cell like any other.")
+    g.shot("eight", "Eight AI players with the Boiler turned off: the middle is a cell like any other.")
     # Teams of two with four: Klaus and his partner opposite against two AI players.
     g.setup(4, ["Klaus"], 3, {**base, "teams": True})
     g.start(0)
@@ -532,17 +533,40 @@ def copper_pipes(g):
     time.sleep(2)
     g.shot("teams", "Teams of two, partners opposite: the letter on each plate shows who plays with whom.")
     box = ph.locator(".cpd-map").bounding_box()
-    ph.mouse.click(box["x"] + box["width"] * 0.8, box["y"] + box["height"] * 0.2)  # a tap on the map: the whole board
+    ph.mouse.dblclick(box["x"] + box["width"] * 0.8, box["y"] + box["height"] * 0.2)  # a double-tap on the map: the whole board
     time.sleep(1.2)
-    g.shot("teams-phone", "Klaus's phone with the whole board (a tap on the map): his partner's pipe dashed, the fitting he picked on his cell.", ph, "phone")
-    # Longest pipe with four AI players, to the end: the ranking beside the board.
-    g.setup(4, [], 4, base, ai_options=[{"character": c, "level": "hard"} for c in ["cautious", "longpipe", "boiler", "saboteur"]])
+    g.shot("teams-phone", "A double-tap shows the whole board on the phone, the partner's pipe dashed.", ph, "phone")
+    # Klaus and seven AI players, two of each character, to the end of a game of Longest pipe: the end text, the
+    # ranking of all eight beside the board, the winning pipe glowing and the brass Awards and Results button.
+    g.setup(8, ["Klaus"], 7, base, ai_options=[{"character": c, "level": l} for c, l in zip(["longpipe", "boiler", "saboteur", "cautious", "longpipe", "boiler", "saboteur"], ["hard", "normal", "hard", "normal", "easy", "hard", "normal"])])
     g.start(0)
-    g.finish(600)
+    g.board.locator(".cp-start:not([hidden])").click(timeout=20000)
+    ph, end = g.phones[0], time.time() + 900
+    while time.time() < end and phase() == "active":
+        if ph.locator(".cpd-status.go").count():
+            cp_turn(ph)
+            time.sleep(1)
+        time.sleep(0.4)
+    g.finish(60)
     g.board.locator(".cp-rank:not([hidden])").wait_for(timeout=30000)
     time.sleep(3)
-    g.shot("end", "The end: the winning pipe glows, the ranking stands beside the board, and the brass button opens Awards and Results.")
-    g.stats("results", "Awards and Results: points, pipe and how each front ended, and awards such as Master Plumber and Survivor.")
+    g.shot("end", "The end of a game for eight: the ranking beside the board, the winning pipe glowing, the brass Awards button.")
+    g.stats("results", "Awards and Results after the game for eight: awards such as Master Plumber and Survivor.")
+    # Klaus alone, for points: mid-game, his pipe winding over the board.
+    g.setup(1, ["Klaus"], 0, base)
+    g.start(0)
+    g.board.locator(".cp-start:not([hidden])").click(timeout=20000)
+    ph, end = g.phones[0], time.time() + 300
+    while time.time() < end and phase() == "active":
+        if ph.locator(".cpd-status.go").count():
+            laid = cp_laid(g)
+            cp_turn(ph, place=laid < 16)
+            if laid >= 16:
+                break
+            time.sleep(1)
+        time.sleep(0.4)
+    time.sleep(2.5)
+    g.shot("solo", "One player, for points: Klaus alone, his pipe winding across the board.")
 
 RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "coin-flip": coin_flip,
            "backgammon": backgammon, "liars-dice": liars_dice, "chess": chess, "mexican-train": mexican_train,
