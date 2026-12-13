@@ -197,7 +197,7 @@ export const GAME_PAGES: GamePage[] = [
       { text: "A preview from the rules: the phone's view carries what each fitting in each position would do, from public facts and the player's own hand, so the phone shows the steam's route before *Place*.", links: ["games/copper-pipes/rules.ts", "#5-the-rules-rulests"] },
       { text: "Who starts, chosen on the board without anybody's move: a tap on a plate or *Start* fires one of the rules' timers early (`skipTimers`), so the platform's time per move never counts the choosing.", links: ["games/copper-pipes/board.js", "games/copper-pipes/rules.ts", "#9-the-board-ui-boardjs"] },
       { text: "A pressure gauge for the time per turn, driven by the platform's turn timer (`remainingMs`), and badges on the platform's seat plates (`seatPlates`): Steam, Vented, Burst, Boiler and a team's letter.", links: ["games/copper-pipes/board.js", "games/copper-pipes/assets/geometry.js", "#9-the-board-ui-boardjs"] },
-      { text: "Eighteen awards, from Master Plumber to Grand Network, each backed by statistics the rules keep from the first move; ties share the win.", links: ["games/copper-pipes/rules.ts", "#8-the-end-of-a-game"] },
+      { text: "A look of its own on the whole board: its own art behind the platform's seat plates, which it restyles, and the platform's *Awards and Results* button in brass, with styles that apply only while Copper Pipes is on the board (`body:has(.cp-root)`), so no other game changes.", links: ["games/copper-pipes/board.css", "games/copper-pipes/assets/", "#9-the-board-ui-boardjs"] },
     ],
     // Klaus's video (D-401), like Skat's.
     video: { youtubeId: "-mwuT5ypyHY", title: "Copper Pipes on the Game Table" },

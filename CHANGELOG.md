@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Copper Pipes' page, for developers: its own look on the whole board and its brass *Awards and Results* button, kept to Copper Pipes (in place of the awards point; the landing page's awards tab shows them).
 - News is in the website's top bar, after FAQ (D-402).
 - Copper Pipes' page has its video, *Copper Pipes on the Game Table*, in a box under the links, like Skat's (D-401).
 - The website's Copper Pipes pictures and page follow the game as it is now: the brass gauge on its pipe mount,
