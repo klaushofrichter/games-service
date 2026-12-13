@@ -199,6 +199,8 @@ export const GAME_PAGES: GamePage[] = [
       { text: "A pressure gauge for the time per turn, driven by the platform's turn timer (`remainingMs`), and badges on the platform's seat plates (`seatPlates`): Steam, Vented, Burst, Boiler and a team's letter.", links: ["games/copper-pipes/board.js", "games/copper-pipes/assets/geometry.js", "#9-the-board-ui-boardjs"] },
       { text: "Eighteen awards, from Master Plumber to Grand Network, each backed by statistics the rules keep from the first move; ties share the win.", links: ["games/copper-pipes/rules.ts", "#8-the-end-of-a-game"] },
     ],
+    // Klaus's video (D-401), like Skat's.
+    video: { youtubeId: "-mwuT5ypyHY", title: "Copper Pipes on the Game Table" },
   },
   {
     id: "freecell", from: "built-in",
