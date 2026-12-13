@@ -68,7 +68,7 @@ CHECKS=(
   "4    5  local_table.py"
   "4   72  request_join.py"
   "2   12  lobby_swipe.py"
-  "2   14  pace.py"
+  "2   28  pace.py"
 )
 SHARDS=4
 

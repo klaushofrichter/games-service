@@ -7,7 +7,7 @@ while she is away. Eight seconds later her phone is back and she guesses at once
 Results on the board shows a short time per move and longest move for Ann: the eight seconds away are not counted
 (before D-395 her round-2 move took them all). The log has her phone going away and coming back.
 """
-import json, os, sys, time
+import json, os, re, sys, time
 from playwright.sync_api import sync_playwright
 from common import errors, join_deck, start_game, start_table, table_api, table_down, wait, watch
 
@@ -68,6 +68,81 @@ try:
         # Each guess came within moments of her phone having the round in front of it; the time away is not counted.
         assert seconds(ann_row[3]) < AWAY_S / 2, f"Ann's longest move counts her time away: {ann_row}"
         assert seconds(ann_row[2]) < AWAY_S / 3, f"Ann's time per move counts her time away: {ann_row}"
+        br.close()
+finally:
+    proc.terminate()
+
+# ---------- the turn clock waits for the board (D-396) ----------
+BASE2 = "http://127.0.0.1:8148"
+KEY2 = "pacek2"
+ROUND_S = 8
+BOARD_S = 6
+b2 = table_api(BASE2, KEY2)
+# The AI player waits 2 s before its first guess, so Ann guesses round 1 first and its guess ends the round.
+proc = start_table(8148, TABLE_KEY=KEY2, PUBLIC_URL=BASE2, AI_DELAY_MS="2000")
+try:
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        board = br.new_page(viewport={"width": 1920, "height": 1080})
+        watch(board, "board 2")
+        # The board's socket through the page: its "idle" for the flip that ends round 1 is held back (a slow board).
+        slow = {"seq": None, "held": [], "server": None}
+
+        def route(ws):
+            server = ws.connect_to_server()
+            slow["server"] = server
+
+            def down(m):
+                d = json.loads(m) if isinstance(m, str) else None
+                if d and d.get("ch") == "game" and d.get("type") == "board" and slow["seq"] is None:
+                    if any(e.get("name") == "coinFlipped" for e in d["payload"].get("events") or []):
+                        slow["seq"] = d["payload"]["seq"]
+                ws.send(m)
+
+            def up(m):
+                d = json.loads(m) if isinstance(m, str) else None
+                if d and d.get("ch") == "game" and d.get("type") == "idle" and slow["seq"] is not None and d["payload"]["seq"] >= slow["seq"] and slow["held"] is not None:
+                    slow["held"].append(m)
+                    return
+                server.send(m)
+
+            server.on_message(down)
+            ws.on_message(up)
+
+        board.route_web_socket("**/ws", route)
+        board.goto(BASE2 + "/board/")
+        ann = br.new_page(viewport={"width": 390, "height": 844})
+        watch(ann, "Ann 2")
+        join_deck(ann, b2("GET", "/join")["url"], "Ann")
+        b2("POST", "/ai", {})
+        b2("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 3, "roundSeconds": ROUND_S}})
+        start_game([ann], b2)
+        ann.click("[data-guess=heads]:not([disabled])")  # Ann first; the AI player's guess ends round 1
+        # (Waiting in the browser, so the socket's messages go through meanwhile.)
+        for _ in range(100):
+            if slow["seq"] is not None:
+                break
+            board.wait_for_timeout(100)
+        assert slow["seq"] is not None, "the flip on the board"
+        board.wait_for_timeout(BOARD_S * 1000)  # the board shows the flip for 6 s
+        assert "round 1" in ann.text_content(".cf-round").lower(), "the phone gets round 2 only once the board has shown the flip"
+        held, slow["held"] = slow["held"], None
+        assert held, "the board's idle for the flip was held back"
+        for m in held:
+            slow["server"].send(m)
+        ann.wait_for_selector(".cf-round:has-text('Round 2')")
+        clock = lambda: int(re.search(r"(\d+) s", ann.text_content(".cf-clock")).group(1))
+        ann.wait_for_selector(".cf-clock span", timeout=3000)
+        first = clock()
+        print(f"pace: round 2 reaches the phone with {first} s on its countdown")
+        assert first >= ROUND_S - 1, f"the 6 s on the board took time from round 2: {first} s"
+        # The countdown is the time really left: at 3 s the round is still open and her guess counts for round 2.
+        ann.wait_for_function("() => /(^|\\D)3 s/.test(document.querySelector('.cf-clock')?.textContent ?? '')", timeout=ROUND_S * 1000)
+        ann.click("[data-guess=tails]:not([disabled])")
+        ann.wait_for_selector(".cf-last:has-text('Round 2 came up')", timeout=5000)
+        last = ann.inner_text(".cf-last")
+        ann.screenshot(path=os.path.join(OUT, "pace-turn-clock.png"))
+        assert "you picked tails" in last, f"round 2 ran out before the phone's countdown did: {last}"
         br.close()
 finally:
     proc.terminate()

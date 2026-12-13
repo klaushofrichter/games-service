@@ -3889,6 +3889,11 @@ function connect() {
     } else if (m.ch === "game" && m.type === "gesture") {
       // A phone's live sling gesture (D-189), for the game's board to show at once.
       game?.inst?.gesture?.(m.payload.seat, m.payload.data);
+    } else if (m.ch === "game" && m.type === "timers") {
+      // The game's clock went on after the board showed an AI player's move (D-396): the countdowns from now.
+      if (!gameMsg) return;
+      gameMsg = { ...gameMsg, timers: m.payload.timers ?? {}, now: m.payload.now, receivedAt: Date.now() };
+      if (game?.inst && state) game.inst.update(gameMsg.view, [], gameInfo());
     } else if (m.ch === "game" && m.type === "board") {
       gameMsg = { ...m.payload, receivedAt: Date.now() };
       if (game?.inst && state) game.inst.update(gameMsg.view, gameMsg.events ?? [], gameInfo());

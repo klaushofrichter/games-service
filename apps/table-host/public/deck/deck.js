@@ -234,6 +234,10 @@ function connect(hello) {
       phoneRests(!!state.boardResting);
     } else if (m.ch === "store" && m.type === "changed") {
       game?.store?.changed(m.payload); // the game's data on the table changed (D-302)
+    } else if (m.ch === "game" && m.type === "timers") {
+      // The game's clock went on after the board showed an AI player's move (D-396): the countdowns from now.
+      if (!gameMsg) return;
+      gameMsg = { ...gameMsg, timers: m.payload.timers ?? {}, now: m.payload.now, receivedAt: Date.now() };
     } else if (m.ch === "game" && m.type === "view") {
       gameMsg = { ...m.payload, receivedAt: Date.now() };
       // When it becomes this player's turn the game's tab comes to the front (D-123).
