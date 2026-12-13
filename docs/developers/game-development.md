@@ -366,7 +366,11 @@ What this means for a game:
 - **The platform adds** each seat's final player (`players`), a moves-and-thinking-time table (`play`) read from the
   log, and two pace awards for people (*Quick Draw* and *Deep Thinker*; a game award with the id `quick-draw` or
   `deep-thinker` replaces the platform's). A seat another player took over during the game shows the last player's name
-  with *; a note explains it.
+  with *; a note explains it. A move's time is the time the player had it in front of them (D-395): from the game's
+  previous step, or from when their phone got it after the board had shown the moves before, without the time the game
+  stood paused or their phone was away. The platform does not know whose turn it is: in a phase where several players
+  move at once, each move still counts from the previous step, whoever made it. A game that needs exact per-player
+  times (a chess clock) keeps them itself with `ctx.now()`. Your game needs no code for this.
 
 The board keeps the game's final screen until someone taps **Awards and Results**, so the end can be seen. That
 opens Awards and Results (`isOver`'s awards and table), whose *Done* leads to the results in the lobby; a game

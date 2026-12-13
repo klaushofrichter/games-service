@@ -1058,6 +1058,15 @@ export class Table extends EventEmitter {
     return p.seat !== null && !!this.liveRuntime?.hasSeat(p.seat);
   }
 
+  /**
+   * The player's phone got the game's updates held back while the table's board showed them (D-143): logged, so a
+   * move's time starts when the player had it in front of them (D-395).
+   */
+  deckCaughtUp(playerId: string) {
+    const p = this.players.get(playerId);
+    if (p && p.connected && this.inRunningGame(p)) this.runtime!.noteDelivered(p.seat!);
+  }
+
   disconnected(playerId: string) {
     if (this.closed) return;
     const p = this.players.get(playerId);

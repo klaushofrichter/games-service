@@ -4756,3 +4756,60 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   replacement, simulations), `scripts/e2e/ai_style.py` (no group for Coin Flip; Duel's group with Random first; Random
   and 2000: the AI player at the table follows, a new one starts with them, Settings shows both beside their names; one
   changed by hand there keeps its strength when Duel is chosen again with 1200, the other follows).
+
+## The time a move took, in the statistics (13 Dec 2026)
+
+- **D-395 · 2026-12-13 · Klaus** — **A move's time in the statistics is the time the player had their move in front
+  of them: it starts when their phone got it, and the time their phone was away is not counted.** For every game. It
+  amends D-140 (a move's time ran from the game's previous step, less paused time). Klaus played Copper Pipes with
+  seven AI players: the statistics said 5 moves, 70 s per move, longest 342 s, although each of his moves took a few
+  seconds. Klaus: fix every game.
+  - **Why it was wrong.** A move's time ran from the game's previous step (anyone's move, a timer, a seat change, the
+    start) and left out only pauses. It counted (1) the time the mover's phone was away: a locked phone disconnects,
+    and a game that goes on without a player waits for them without pausing (D-119, D-144); and (2) the board showing
+    the moves before: after an AI player's move the phones get it only once the table's board has shown it (D-143), up
+    to the 20 s pacing timeout (D-141). Reproduced: a phone away for 15 s while an AI player moved, back, a move within
+    0.5 s, and the statistics said 15 s. Klaus's game reads exactly so: four moves of 2 s and one of 342 s, the phone
+    locked while the AI players moved and back five and a half minutes later (`tests/statistics.test.ts` has it:
+    1.8 s per move, longest 3.0 s now).
+  - **What it measures now.** A move's time starts at the game's previous step, or later when the mover's phone got
+    that step only then: after the board had shown it (D-143). From there to the move, the time the game stood paused
+    and the time the mover's phone was away (from going away to coming back) are left out, counted once where they
+    overlap (a game waiting for a player pauses while their phone is away, D-119). A phone that comes back gets the
+    game as it is, so the move starts again then. A phone that goes silent without closing is noticed as away by the
+    table's ping within 20 s; that much can still count. Time per move, longest move, *Quick Draw* and *Deep Thinker* all read
+    these times; as before, times are shown for people only, from three moves on for the awards.
+  - **Without the records** (an AI player, a seat with no phone of its own, a log written before this change): today's
+    rule, the time since the previous step less the pauses; away time is left out wherever the log has it (it has
+    since D-119). Not the board's display end: a seat without a phone has no record of when it saw its move, and
+    logging every board message's display for it would add a record per step for little.
+  - **Several players at once** (Coin Flip's guesses, a programming phase): each move still
+    starts at the game's previous step, whoever made it, as before: the platform does not know whose turn it is, and
+    a game's view is its own. A player's move in a simultaneous phase can look shorter than the time they had; a game
+    that wants exact per-player times counts them itself (`ctx.now()`, as Chess's clocks). **Moves made on the board for
+    a player** (`by: "board"`, D-102) count as that seat's moves, timed the same way: their phone, if they have one,
+    caught up with the board when the board had shown the moves before.
+  - **The log** gets one new record, additive, not an input (replay skips it; the log format stays 3):
+    `{ t: "delivered", at, seat }`, the player's phone got the game's updates it was held back for while the board
+    showed them (D-143). Written only when something was held, once per release, so games without AI players or
+    without a board's pacing get none. `disconnected` and `reconnected` (D-119) were there already. The Game Viewer's
+    move list shows no row for it.
+  - **Old logs** are recomputed, not kept as they were: the statistics are always read from the log (the table's and
+    the Game Viewer's, D-140), so a finished game shows the new times, without the time away its log records; their
+    board delays stay counted, since those logs have no `delivered`. A log without any of these records gives the same
+    statistics as before, without errors.
+  - **Turn timers are unchanged** (statistics only). They have the same flaw, reported to Klaus and not changed
+    without his say: a game's turn timer (Pachisi, Hold'em, Backgammon, Copper Pipes, Last Card) starts at the step on
+    the table, so it runs while the board shows the moves before and the phone has not got its turn (up to 20 s), and
+    while the phone is away. And the countdown a phone shows for a message held for the board (`remainingMs`, `info.now`
+    is the host's clock when the message was made, not when it went out) shows that much more time than is left.
+  *Implementation (Claude):* `apps/table-host/src/stats.ts` (`paceOf`: the spans paused and away, `covered`, the
+  phones' catch-up), `apps/table-host/src/runtime.ts` (the `delivered` record, `noteDelivered`), `table.ts`
+  (`deckCaughtUp`), `server.ts` (`releaseShown` notes a phone that got what was held for it), `moves.ts` (no row);
+  `apps/table-host/src/log-format.md`, the developer guide (section 8). Checks: `tests/statistics.test.ts` (a phone
+  away during its turn and before it, the board's display delay, a pause and time away overlapping and a game waiting
+  for the player, AI players and other seats untouched, old logs without the records and a seat taken over while
+  away, Klaus's game with the pace awards), `tests/board-pacing.test.ts` (the `delivered` record when the board has
+  shown an AI's move, and the human's move timed from it), `scripts/e2e/pace.py` (Coin Flip: Ann's phone goes away
+  before her turn, the AI player guesses meanwhile, she comes back after 8 s and guesses at once: Awards and Results
+  shows 3 moves, 0.0 s per move, longest 0.1 s; `main` showed 2.3 s and 6.9 s).
