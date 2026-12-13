@@ -35,6 +35,8 @@ TABLE_KEY=dev npm run host
 
 Open `http://localhost:8080/board/` on the table PC (full screen, 1920 × 1080 or 4K). Phones on the same WiFi scan the QR code, or type the URL shown under it; a phone that opens the table's address without the code types its 4 digits, or taps *Request to join* in the lobby and the board answers Yes or No (D-379). When no seat is free, the QR panel and the phone say so, and *+ AI player* and *Invite* are greyed out (D-129): choose more seats on the board, or remove a player. During a game the lobby's QR panel is not shown: *Settings › Show join code* shows the QR code and the address, so a phone that lost its seat can rejoin (D-130).
 
+A game with AI options (a play style, a level, a character) shows *New AI players* in the window that chooses it: how each AI player added from then on starts, a value or *Random* per option, kept per game on the table. AI players at the table follow it unless one was changed by hand; each one can still be changed beside its name in *Settings* (D-392).
+
 **On one machine with Docker, without the cloud service, DNS or HTTPS:** [`docs/runbooks/local-docker.md`](docs/runbooks/local-docker.md),
 written for people and for coding agents (`deploy/local/`). It needs no cloud service, also not for games from other
 repositories, private ones included (cloned, runbook Part B). On a Windows PC with Docker Desktop, in PowerShell:

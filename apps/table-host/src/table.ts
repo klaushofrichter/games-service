@@ -104,6 +104,11 @@ interface Player extends PlayerInfo {
   keptColor?: string;
   /** An AI player that took a person's seat in an exchange (D-159): that person's name, who gets the seat back (D-222). */
   standsInFor?: string;
+  /** An AI player's options chosen by hand (D-392): in its own window or the exchange window; the table's starting
+   *  values for new AI players no longer change them. */
+  aiByHand?: string[];
+  /** The game whose starting values for new AI players this AI player's other options came from (D-392). */
+  aiStartOf?: string;
 }
 
 /** A remote player who takes one of the table's remote places (D-168); one who left only watches (D-170). */
@@ -1259,7 +1264,7 @@ export class Table extends EventEmitter {
     const target = seat ?? free[0];
     if (target === undefined || !free.includes(target)) throw new TableError(409, "no free seat");
     const p = newAi(this.aiName(), target);
-    if (m) pickRandomAiOptions(m, p, this.otherAiOptions(p));
+    if (m) this.startAiOptions(m, p); // D-226, D-237, D-392
     this.players.set(p.id, p);
     if (this.phase === "ready") this.revalidateSelection();
     this.changed();
@@ -1283,6 +1288,12 @@ export class Table extends EventEmitter {
     // During a game only an AI player in it (D-159): the board changes how it plays from its next move.
     if (this.inGame && !this.inRunningGame(p)) this.assertNotPlaying("change AI options");
     this.checkAiOptions(options, p.aiOptions);
+    // A value that differs from what the AI player has is chosen by hand (D-392): the table's starting values for new
+    // AI players leave it alone from now on. (The window sends every option; those not changed stay the table's.)
+    const m = (this.inGame ? this.runningGame : this.selected?.game)?.manifest;
+    const now = (k: string) => p.aiOptions?.[k] ?? m?.ai.options.find((o) => o.key === k)?.default;
+    const hand = Object.keys(options).filter((k) => String(options[k]) !== String(now(k)));
+    if (hand.length) p.aiByHand = [...new Set([...(p.aiByHand ?? []), ...hand])];
     p.aiOptions = { ...(p.aiOptions ?? {}), ...options };
     // During a game (D-159): from its next move on; the log notes it.
     if (this.runtime && this.inRunningGame(p)) this.runtime.setAiOptions(p.seat!, aiDefaults(this.runningGame!.manifest, p.aiOptions));
@@ -1422,6 +1433,8 @@ export class Table extends EventEmitter {
   private runningGame: InstalledGame | null = null;
   /** Counts the changes to the installed games (setExtraGames), for gamesKey. */
   private gamesRev = 0;
+  /** Counts the changes to the starting values for new AI players (D-392), for gamesKey. */
+  private newAiRev = 0;
 
   /**
    * Everything availability() depends on besides the installed games themselves (counted by gamesRev): when this stays
@@ -1431,6 +1444,7 @@ export class Table extends EventEmitter {
     const seated = this.seated();
     return [
       this.gamesRev,
+      this.newAiRev,
       this.playing ? "p" : "",
       this.config.requireCloud && !this.cloudOnline ? "o" : "",
       this.layout,
@@ -1528,6 +1542,7 @@ export class Table extends EventEmitter {
         players: allowedPlayerCounts(m),
         settings: m.settings,
         aiOptions: m.ai.options,
+        newAiOptions: newAiStart(m, this.newAiChosen(m)),
         ...(m.ai.notice ? { aiNotice: m.ai.notice } : {}),
         howToPlay: howToPlayUrl(g),
         ...(source || g.from ? { extra: true } : {}),
@@ -1802,9 +1817,21 @@ export class Table extends EventEmitter {
       // "Ann (AI)", the old name cut to fit twelve characters with the mark (D-148), unless taken.
       const base = current ? `${Array.from(current.name).slice(0, MAX_NAME - 5).join("").trim()} (AI)` : "";
       const name = base && !this.nameTaken(base) ? base : this.aiName();
-      const chosen = { aiOptions: { ...((opts.aiOptions as Record<string, unknown> | undefined) ?? {}) } };
-      const options = pickRandomAiOptions(game.manifest, chosen, this.otherAiOptions({ id: current?.id })).aiOptions;
-      const ai = newAi(name, null, { aiOptions: aiDefaults(game.manifest, options), ...(current?.kind === "human" ? { standsInFor: current.name } : {}) });
+      // The table's starting values for new AI players of the game (D-392) fill what the window left out; a value
+      // the window gives that differs from a fixed starting value was chosen by hand (under Random, any is a draw).
+      const given = (opts.aiOptions as Record<string, unknown> | undefined) ?? {};
+      const m = game.manifest;
+      const tableChose = this.newAiChosen(m);
+      const start = newAiStart(m, tableChose);
+      const chosen: { aiOptions?: Record<string, unknown> } = { aiOptions: { ...given } };
+      fillAiOptions(m, chosen, start, this.otherAiOptions({ id: current?.id }), new Set(Object.keys(tableChose)));
+      const hand = Object.keys(given).filter((k) => !isRandomStart(start[k]) && String(given[k]) !== String(start[k]));
+      const ai = newAi(name, null, {
+        aiOptions: aiDefaults(m, chosen.aiOptions),
+        aiStartOf: m.id,
+        ...(hand.length ? { aiByHand: hand } : {}),
+        ...(current?.kind === "human" ? { standsInFor: current.name } : {}),
+      });
       this.players.set(ai.id, ai);
       this.takeSeat(ai, seat);
       return { playerId: ai.id };
@@ -2019,6 +2046,52 @@ export class Table extends EventEmitter {
     this.changed();
   }
 
+  /** What the table chose for new AI players of a game (D-392), as far as it fits the game's manifest now. */
+  private newAiChosen(m: Manifest): Record<string, unknown> {
+    const kept = this.data.newAiOptions(m.id);
+    const out: Record<string, unknown> = {};
+    for (const o of m.ai.options) if (kept[o.key] !== undefined && newAiValueOk(o, kept[o.key])) out[o.key] = kept[o.key];
+    return out;
+  }
+
+  /** A new AI player's options in game `m` (D-226, D-237, D-392): the table's starting values, a draw for Random. */
+  private startAiOptions(m: Manifest, p: Player) {
+    const chosen = this.newAiChosen(m);
+    fillAiOptions(m, p, newAiStart(m, chosen), this.otherAiOptions(p), new Set(Object.keys(chosen)));
+    if (p.aiOptions && !Object.keys(p.aiOptions).length) delete p.aiOptions;
+    p.aiStartOf = m.id;
+  }
+
+  /**
+   * The game `m` is chosen (D-392), with `given` starting values for new AI players when the window chose them: they
+   * are kept, and the AI players at the table follow. An AI player's option chosen by hand stays; the others are the
+   * starting values: those of an AI player that had another game's are all taken anew, and otherwise those whose
+   * starting value changed (a fixed value, or a new draw for Random). Choosing the game again with the same starting
+   * values changes nothing (D-226).
+   */
+  private restartAiOptions(m: Manifest, given?: Record<string, unknown>) {
+    const before = newAiStart(m, this.newAiChosen(m));
+    if (given) {
+      try {
+        this.data.setNewAiOptions(this.gameRef(m), { ...this.newAiChosen(m), ...given });
+        this.newAiRev++;
+      } catch (e) {
+        console.error(`[table-host] the starting values for new AI players of ${m.id} were not kept: ${(e as Error).message}`);
+      }
+    }
+    const after = newAiStart(m, this.newAiChosen(m));
+    const changed = new Set(Object.keys(after).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k])));
+    const ais = [...this.players.values()].filter((p) => p.kind === "ai").sort((a, b) => (a.seat ?? 99) - (b.seat ?? 99));
+    // First let go of what changes for everyone, so that the draws below see only the values that stay (D-237).
+    for (const p of ais) {
+      if (!p.aiOptions) continue;
+      const hand = new Set(p.aiByHand ?? []);
+      const anew = p.aiStartOf === m.id ? [...changed] : Object.keys(p.aiOptions);
+      for (const k of anew) if (!hand.has(k)) delete p.aiOptions[k];
+    }
+    for (const p of ais) this.startAiOptions(m, p);
+  }
+
   /** The other AI players' options, when the table wants AI players to differ (D-237); none otherwise. */
   private otherAiOptions(p: { id?: string }): Record<string, unknown>[] {
     if (!this.distinctAiStyles) return [];
@@ -2072,13 +2145,19 @@ export class Table extends EventEmitter {
     this.changed();
   }
 
-  selectGame(gameId: string, settings: Record<string, unknown> = {}) {
+  /**
+   * Choose a game. `newAiOptions` (D-392): how the table's new AI players of this game start, from the window that
+   * chooses it: per AI option a value or `{ random: true }`; kept with the game's data, and the AI players at the table
+   * that still have the starting values follow it.
+   */
+  selectGame(gameId: string, settings: Record<string, unknown> = {}, newAiOptions?: unknown) {
     if (this.phase !== "idle" && this.phase !== "finished" && this.phase !== "ready")
       throw new TableError(409, "a game is running");
     const g = this.games.get(gameId);
     if (!g) throw new TableError(404, "no such game");
     const reasons = this.blockersFor(g.manifest);
     if (reasons.length) throw new TableError(409, `${g.manifest.name} ${reasons.join("; ")}`);
+    if (newAiOptions !== undefined) checkNewAiOptions(g.manifest, newAiOptions);
     // A game begins with the settings it was last played with on this table (D-325); what is given here wins. Kept
     // settings that fit the game no longer (another version of it) are let go.
     let merged: Record<string, unknown>;
@@ -2094,7 +2173,7 @@ export class Table extends EventEmitter {
     this.placeLocalPlayer(g.manifest); // and the one player at the table on the game's edge (D-128b)
     this.summary = null;
     for (const p of this.players.values()) p.ready = p.kind === "ai";
-    for (const p of this.players.values()) if (p.kind === "ai") pickRandomAiOptions(g.manifest, p, this.otherAiOptions(p)); // D-226, D-237
+    this.restartAiOptions(g.manifest, newAiOptions as Record<string, unknown> | undefined); // D-226, D-237, D-392
     this.phase = "ready";
     this.changed();
   }
@@ -2715,22 +2794,80 @@ const AI_NAMES = [
   "Ben", "Bob", "Finn", "Jack", "Leo", "Max", "Noah", "Otto", "Paul", "Sam", "Tom", "Theo",
 ];
 
+type AiOption = Manifest["ai"]["options"][number];
+
+/** A starting value for new AI players that is drawn for each of them (D-392): `{ random: true }`. */
+export const isRandomStart = (v: unknown): v is { random: true } =>
+  !!v && typeof v === "object" && !Array.isArray(v) && (v as { random?: unknown }).random === true && Object.keys(v).length === 1;
+
+/** A value AI option `o` may have: one of an enum's values, a number in range, yes/no, a short text. */
+function aiValueOk(o: AiOption, v: unknown): boolean {
+  if (o.values) return o.values.includes(String(v)) && (typeof v === "string" || typeof v === "number");
+  if (o.type === "int" || o.type === "number") {
+    if (typeof v !== "number" || !Number.isFinite(v) || (o.type === "int" && !Number.isInteger(v))) return false;
+    return (o.min === undefined || v >= o.min) && (o.max === undefined || v <= o.max);
+  }
+  if (o.type === "bool") return typeof v === "boolean";
+  return typeof v === "string" && v.length <= 60;
+}
+
+/** A starting value for new AI players of option `o` (D-392): a value it may have, or Random for a choice. */
+const newAiValueOk = (o: AiOption, v: unknown) => (isRandomStart(v) ? o.type === "enum" && !!o.values?.length : aiValueOk(o, v));
+
+/** Check starting values for new AI players as the board sends them (D-392); a TableError (400) otherwise. */
+export function checkNewAiOptions(m: Manifest, v: unknown): asserts v is Record<string, unknown> {
+  plainObject(v, "newAiOptions");
+  for (const [k, x] of Object.entries(v)) {
+    const o = m.ai.options.find((q) => q.key === k);
+    if (!o) throw new TableError(400, `${m.name} has no AI option ${k.slice(0, 40)}`);
+    if (!newAiValueOk(o, x)) throw new TableError(400, `${o.label ?? k} for new AI players must be ${o.values ? `one of ${o.values.join(", ")}, or { random: true }` : `a ${o.type} the option takes`}`);
+  }
+}
+
+/**
+ * How new AI players of game `m` start (D-392), per AI option: what the table chose (`chosen`, checked), else
+ * `{ random: true }` for an option the manifest marks `random` (D-226), else the manifest's default.
+ */
+export function newAiStart(m: Manifest, chosen: Record<string, unknown> = {}): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const o of m.ai.options) {
+    const c = chosen[o.key];
+    if (c !== undefined && newAiValueOk(o, c)) out[o.key] = c;
+    else if (o.random && o.values?.length) out[o.key] = { random: true };
+    else if (o.default !== undefined) out[o.key] = o.default;
+  }
+  return out;
+}
+
+/**
+ * Options of game `m` this AI player doesn't have yet get their starting value (`start`, newAiStart), kept on the
+ * player, so the board shows it and it stays until changed: a draw for Random, where values `others` (the other AI
+ * players' options) have are left out while any remain (D-237); a fixed value only for `explicit` keys (the table's own
+ * choice, D-392), since a manifest default needs no copy on the player. Returns the player.
+ */
+export function fillAiOptions<P extends { aiOptions?: Record<string, unknown> }>(m: Manifest, p: P, start: Record<string, unknown>, others: Record<string, unknown>[] = [], explicit: Set<string> = new Set()): P {
+  for (const o of m.ai.options) {
+    const v = p.aiOptions?.[o.key];
+    if (v !== undefined && (!o.values || o.values.includes(String(v)))) continue;
+    const s = start[o.key];
+    if (isRandomStart(s)) {
+      if (!o.values?.length) continue;
+      const taken = new Set(others.map((x) => String(x[o.key])));
+      const free = o.values.filter((x) => !taken.has(x));
+      const pool = free.length ? free : o.values;
+      p.aiOptions = { ...(p.aiOptions ?? {}), [o.key]: pool[randomInt(pool.length)] };
+    } else if (s !== undefined && explicit.has(o.key)) p.aiOptions = { ...(p.aiOptions ?? {}), [o.key]: s };
+  }
+  return p;
+}
+
 /**
  * Options the manifest marks `random` (D-226) that this AI player doesn't have yet get a random value, kept on the
  * player, so the board shows it and it stays until changed. Values `others` (the other AI players' options) have are
- * left out while any remain (D-237). Returns the player.
+ * left out while any remain (D-237). Returns the player. (The table uses its own starting values, fillAiOptions.)
  */
 export function pickRandomAiOptions<P extends { aiOptions?: Record<string, unknown> }>(m: InstalledGame["manifest"], p: P, others: Record<string, unknown>[] = []): P {
-  for (const o of m.ai.options) {
-    if (!o.random || !o.values?.length) continue;
-    const v = p.aiOptions?.[o.key];
-    if (v !== undefined && o.values.includes(String(v))) continue;
-    const taken = new Set(others.map((x) => String(x[o.key])));
-    const free = o.values.filter((x) => !taken.has(x));
-    const pool = free.length ? free : o.values;
-    p.aiOptions = { ...(p.aiOptions ?? {}), [o.key]: pool[randomInt(pool.length)] };
-  }
-  return p;
+  return fillAiOptions(m, p, newAiStart(m), others);
 }
 
 /** AI options with manifest defaults; a seat's own choices (setAiOptions, the board's AI window) win where valid. */
