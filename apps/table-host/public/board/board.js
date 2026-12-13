@@ -252,12 +252,13 @@ async function api(method, path, body, { quiet = [] } = {}) {
 }
 const act = (method, path, body) => api(method, path, body).catch(() => {});
 
+/** A short message at the bottom of the board; a longer one, such as a refusal that says why (D-397), stays longer. */
 function toast(msg) {
   const t = document.createElement("div");
   t.className = "toast";
   t.textContent = msg;
   document.body.appendChild(t);
-  setTimeout(() => t.remove(), 3500);
+  setTimeout(() => t.remove(), Math.max(3500, String(msg).length * 50));
 }
 
 // Dialogs and overlays face the current front edge, like the rest of the board. The overlay root lies outside the
@@ -3006,7 +3007,7 @@ function openAdvanced() {
         <div class="row"><span>Games without a player at the table</span><button data-adv="no-local" data-dev-no-local class="${dev ? "on" : ""}" role="switch" aria-checked="${dev}">${dev ? "On" : "Off"}</button></div>
         <div class="faint" style="font-size:.7em;margin-top:6px">For testing: games with remote and AI players only, or AI players only. Off again when the table restarts.</div>
         <div class="row" style="margin-top:10px"><span>Play from the board: one player's deck beside the board, no phone</span><button data-adv="board-deck" class="${state.developer?.boardDeck ? "on" : ""}" role="switch" aria-checked="${!!state.developer?.boardDeck}">${state.developer?.boardDeck ? "On" : "Off"}</button></div>
-        <div class="faint" style="font-size:.7em;margin-top:6px">For developing games without a phone: the board shows one player's deck, like a remote player's page, and nobody else joins at the table (the QR code goes); remote and AI players as usual. Off again when the table restarts; that player stays.</div>
+        <div class="faint" style="font-size:.7em;margin-top:6px">For developing games without a phone: the board shows one player's deck, like a remote player's page, and nobody else joins at the table (the QR code goes); remote and AI players as usual. Only while nobody is at the table with a phone. Off again when the table restarts; that player stays.</div>
         <div class="row" style="margin-top:10px"><span>What holds the game up right now: AI players, the board, the phones</span><button data-adv="live">Live status…</button></div></div>`}
       ${state.canQuit && !REMOTE ? `<div class="group"><div class="eyebrow">${onScreen ? "The table's computer" : "This computer"}</div>
         <div class="row"><span>Quit the table <span class="faint">· stops Game Table on ${onScreen ? "the table's computer (this screen only shows its board)" : "this computer"}; a game that is on ends</span></span><button data-adv="quit">Quit the table…</button></div></div>` : ""}

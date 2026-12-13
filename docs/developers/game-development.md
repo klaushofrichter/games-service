@@ -722,7 +722,9 @@ Tests use Vitest and run against the real host code.
 
 - **By hand, without a phone:** *Developer settings › Play from the board* on the board (the tools button) (or `BOARD_DECK=1`) puts one
   player's deck beside the board, as on a remote player's page, so you can play your game at one screen with AI players
-  (D-175). Only one person plays at the table meanwhile, since the deck is private; remote players can still join.
+  (D-175). Only one person plays at the table meanwhile, since the deck is private: it can't be switched on while
+  someone is at the table with a phone (remove them first), and no phone joins while it is on (D-397); remote and AI
+  players can still join.
 - **Browser:** `scripts/e2e/` drives a board and phones in Chromium with Playwright; `common.py` has the helpers.
 - What every game should test: a whole game to the end with AI players or scripted moves, that it replays exactly,
   that a seat's view never contains another seat's secrets, that illegal intents are rejected with a reason, an

@@ -640,6 +640,9 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
         // Wrong codes count, and too many lock out (D-379): a 429 with the reason, which the phone shows.
         if (!tryCode(req, match[1])) return json(res, 403, bad);
         if (table.isExchangeToken(match[1])) return json(res, 200, { free: true, message: null, exchange: true }); // D-159
+        // Played from the board (D-175): no phone joins at the table, said before a name is typed (D-397); the page looks
+        // again by itself, so it can join once the setting is off.
+        if (table.boardDeck) return json(res, 200, { free: false, message: table.joinRequestClosed(), boardDeck: true });
         const noSeat = table.noFreeSeat();
         return json(res, 200, { free: !noSeat, message: noSeat, name: table.suggestedName() }); // the name to start with (D-244)
       }
