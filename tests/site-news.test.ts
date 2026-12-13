@@ -48,7 +48,9 @@ function wellFormed(xml: string): string[] {
   return problems;
 }
 const tag = (xml: string, name: string) => [...xml.matchAll(new RegExp(`<${name}(?: [^>]*)?>([\\s\\S]*?)</${name}>`, "g"))].map((m) => m[1]!);
-const sentences = (html: string) => html.replace(/<[^>]+>/g, "").split(/(?<=[.!?])\s+(?=[A-Z0-9"“(<])/).filter((s) => s.trim()).length;
+// The text between the tags (the entries are our own HTML; this only counts their sentences).
+const textOf = (html: string) => html.split("<").map((part, i) => (i ? part.slice(part.indexOf(">") + 1) : part)).join("");
+const sentences = (html: string) => textOf(html).split(/(?<=[.!?])\s+(?=[A-Z0-9"“(<])/).filter((s) => s.trim()).length;
 
 describe("the news (D-394)", () => {
   it("keeps its entries as data: ids unique, dates real, newest first, 5 to 20 sentences, a link and alt text each", () => {
