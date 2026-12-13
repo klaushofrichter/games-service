@@ -506,7 +506,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     if (m === "DELETE" && path === "/exchange") return (table.cancelExchange(), ok());
     if (m === "DELETE" && (match = path.match(/^\/players\/([\w-]+)$/))) return (table.removePlayer(match[1], "evicted"), ok());
     if (m === "POST" && path === "/game/select") {
-      table.selectGame(String(body.gameId), (body.settings as Record<string, unknown>) ?? {});
+      // How new AI players of the game start (D-392), from the window that chooses it.
+      table.selectGame(String(body.gameId), (body.settings as Record<string, unknown>) ?? {}, body.newAiOptions);
       return ok();
     }
     if (m === "POST" && path === "/game/start") return (table.start(), ok());

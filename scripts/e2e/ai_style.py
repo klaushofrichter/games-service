@@ -8,10 +8,14 @@ the row says so. Nothing in the players' rows overlaps. Then a second table (por
 AI options have long labels like Chess's: the rows keep their colours on one line and stay low.
 In the lobby each AI player's seat plate shows its style after "Ready", on the same line and inside the plate (D-234);
 Ann's plate shows none.
+New AI players (D-392): the window that chooses Coin Flip (no AI options) has no group "New AI players"; the one that
+chooses Duel has it, with Random first for each choice. Engine Random and Strength 2000 there: the AI player at the
+table follows, a new one starts with them (a different engine), both show it beside their names in Settings; one changed
+by hand there keeps its strength when the window chooses Duel again with 1200 and the other follows.
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, players, REPO, start_game, start_table, table_api, wait, watch
+from common import api, errors, join_deck, pick_game, players, REPO, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -58,6 +62,13 @@ try:
         ann = br.new_page(viewport={"width": 390, "height": 844})
         watch(ann, "Ann")
         join_deck(ann, a("GET", "/join")["url"], "Ann")
+        # A game without AI options: its window has no group for new AI players (D-392).
+        board.wait_for_selector("button.tile")
+        pick_game(board, "coin-flip")
+        board.wait_for_selector(".dialog.form")
+        assert board.locator(".dialog.form .fields-group").count() == 0, board.inner_text(".dialog.form")
+        assert board.locator(".dialog.form select[name^='newAi:']").count() == 0
+        board.click(".dialog.form [data-x=no]")
         a("POST", "/game/select", {"gameId": "roulette"})
         for _ in range(2):
             a("POST", "/ai", {})
@@ -107,7 +118,7 @@ try:
         # Long option labels (like Chess's engine and strength): values on the row, the rows stay one line high.
         duel = start_table(8140, TABLE_KEY=KEY, PUBLIC_URL="http://127.0.0.1:8140", GAMES_DIR=os.path.join(REPO, "tests", "fixtures", "local-seat"), SHOW_TEST_GAMES="1")
         try:
-            b2 = br.new_page(viewport={"width": 1920, "height": 1080})
+            b2 = br.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=2)
             watch(b2, "duel board")
             b2.goto("http://127.0.0.1:8140/board/")
             api("POST", "/game/select", {"gameId": "duel"}, base="http://127.0.0.1:8140", key=KEY)
@@ -127,6 +138,55 @@ try:
             clear = b2.evaluate(ROWS_CLEAR)
             assert clear == [], clear
             b2.screenshot(path=os.path.join(OUT, "ai-style-long-labels.png"))
+            b2.click(".overlay.settings [data-close-overlay]")
+
+            # New AI players (D-392): the window that chooses Duel has the group, preset to the manifest's start.
+            d = lambda path, body=None: api("POST" if body is not None else "GET", path, body, base="http://127.0.0.1:8140", key=KEY)
+            duel_players = lambda: {pl["name"]: pl for pl in d("/state")["players"] if pl["kind"] == "ai"}
+            first = next(iter(duel_players().values()))
+            b2.click("button[data-close]")  # Change game: back to the games
+            b2.wait_for_selector("button.tile[data-game=duel]")
+            pick_game(b2, "duel")
+            b2.wait_for_selector(".dialog.form .fields-group")
+            group = b2.text_content(".dialog.form .fields-group")
+            assert "New AI players" in group and "changed by hand" in group, group
+            eng, strength = ".dialog.form select[name='newAi:engine']", ".dialog.form select[name='newAi:strength']"
+            assert b2.eval_on_selector(eng, "e => e.value") == "(random)", b2.eval_on_selector(eng, "e => e.value")
+            assert b2.eval_on_selector(eng, "e => e.options[0].textContent") == "Random"
+            assert b2.eval_on_selector(strength, "e => e.value") == "1600"
+            b2.select_option(strength, "2000")
+            b2.locator(".dialog.form .fields-group").scroll_into_view_if_needed()
+            b2.locator(".dialog.form").screenshot(path=os.path.join(OUT, "ai-new-players-window.png"))
+            b2.click(".dialog.form [data-x=yes]")
+            wait(lambda: duel_players()[first["name"]].get("aiOptions", {}).get("strength") == "2000", 10, "the AI player at the table following")
+            second = d("/ai", {})["playerId"]
+            ais = duel_players()
+            opts = [pl["aiOptions"] for pl in ais.values()]
+            assert [o["strength"] for o in opts] == ["2000", "2000"], opts
+            assert {o["engine"] for o in opts} == {"own engine", "online engine"}, opts
+            b2.click("#settings-button")
+            b2.wait_for_selector(f".overlay.settings [data-ai-options='{second}']")
+            for pl in ais.values():
+                text = b2.inner_text(f".overlay.settings [data-ai-options='{pl['id']}']")
+                assert text == f"{pl['aiOptions']['engine']} · 2000", text
+            b2.screenshot(path=os.path.join(OUT, "ai-new-players-settings.png"))
+            # A change by hand in Settings works as before, and stays when the starting values change.
+            b2.click(f".overlay.settings [data-ai-options='{second}']")
+            b2.wait_for_selector(".dialog.form select[name=strength]")
+            b2.select_option(".dialog.form select[name=strength]", "800")
+            b2.click(".dialog.form [data-x=yes]")
+            wait(lambda: b2.inner_text(f".overlay.settings [data-ai-options='{second}']").endswith("· 800"), 10, "the row showing 800")
+            b2.click(".overlay.settings [data-close-overlay]")
+            b2.click("button[data-close]")  # Change game: back to the games
+            b2.wait_for_selector("button.tile[data-game=duel]")
+            pick_game(b2, "duel")
+            b2.wait_for_selector(".dialog.form .fields-group")
+            assert b2.eval_on_selector(strength, "e => e.value") == "2000", "the window shows what the table kept"
+            b2.select_option(strength, "1200")
+            b2.click(".dialog.form [data-x=yes]")
+            wait(lambda: duel_players()[first["name"]]["aiOptions"]["strength"] == "1200", 10, "the untouched AI player following")
+            by_id = {pl["id"]: pl for pl in duel_players().values()}
+            assert by_id[second]["aiOptions"]["strength"] == "800", by_id[second]
         finally:
             duel.terminate()
         problems = list(errors)
