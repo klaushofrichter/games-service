@@ -3,6 +3,8 @@
 // another author. An entry with `draft: true` is on neither the page nor the feed, until it is set to false.
 // What goes here (D-398): new features only, not fixes; about one post a week, which may gather the week's features.
 // The page and the feed carry the 15 latest; older entries move to the archive, "/news/archive".
+// An entry about a game names the game in its title (D-399): one that links to the game's page ("/games/<id>") or its
+// folder ("…/games/<id>"); a round-up names it in the bold heading of its item instead.
 import { esc } from "./auth.ts";
 
 export interface NewsImage {
@@ -24,6 +26,11 @@ export interface NewsEntry {
   author?: string;
   /** Not published yet: on neither the page nor the feed (D-394). */
   draft?: boolean;
+  /**
+   * A round-up of several smaller features (D-399): a game it is about is named in its item's bold heading rather than
+   * in the title.
+   */
+  roundup?: boolean;
   image?: NewsImage;
   /**
    * The paragraphs, as HTML: plain text with <a href>, <i> and <b>. Links within the website start with "/" (the feed
@@ -68,7 +75,7 @@ export const NEWS: NewsEntry[] = [
   {
     id: "2026-12-12-new-ai-players",
     date: "2026-12-12",
-    title: "New AI players start the way you choose",
+    title: "New AI players start the way you choose, and Last Card gets levels",
     image: { src: "/site/games/skat/ai.webp", alt: "An AI player's window in the lobby: Noah (AI) at Skat, with the play style Expert chosen", width: 1280, height: 720 },
     body: [
       "The window that opens when you tap a game in the lobby has a new group, <i>New AI players</i>, for every game with AI players. It has one field for each of the game's AI options, such as a level or a character, and each field offers <i>Random</i> as well as the values.",
@@ -103,6 +110,7 @@ export const NEWS: NewsEntry[] = [
     id: "2026-12-12-smaller-changes",
     date: "2026-12-12",
     title: "Smaller changes since late November",
+    roundup: true,
     body: [
       "Not every new feature needs an entry of its own. These are the smaller ones from the last three weeks that players and builders may notice.",
       "<b>Phones rest with the board</b> (24 November): when the board's screensaver starts, the phones at the table show a screensaver too, with a clock and a note that the board rests. A touch shows the phone again for a minute; when the board wakes, the phones do too.",
@@ -195,7 +203,6 @@ export const NEWS: NewsEntry[] = [
     ],
     links: [
       { href: "/games", text: "The game directory" },
-      { href: "/games/backgammon", text: "Backgammon, with its video" },
       { href: DECISIONS, text: "Decisions D-344 and D-366" },
     ],
   },

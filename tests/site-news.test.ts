@@ -215,4 +215,20 @@ describe("the news (D-394)", () => {
     expect(fillNews(template, many.slice(0, 3))).not.toContain('id="nw-older"');
     expect(fillNews(template, many.slice(0, 3), true)).toContain('id="nw-empty"');
   });
+  it("names the game in the title of an entry about it; a round-up in its item's heading (D-399)", async () => {
+    const name = async (id: string) => (JSON.parse(await readFile(new URL(`../apps/cloud/public/site-games/${id}.json`, import.meta.url), "utf8")) as { name: string }).name;
+    let tied = 0;
+    for (const e of NEWS) {
+      // Tied to a game: a link to its page (/games/<id>) or to its folder in a repository (…/tree/main/games/<id>).
+      const hrefs = [...e.links.map((l) => l.href), ...e.body.flatMap((p) => [...p.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!))];
+      const games = new Set(hrefs.flatMap((h) => [...h.matchAll(/^(?:\/games\/|https:\/\/github\.com\/[^/]+\/[^/]+\/tree\/main\/games\/)([a-z0-9-]+)\/?$/g)].map((m) => m[1]!)));
+      for (const id of games) {
+        tied++;
+        const game = await name(id);
+        if (e.roundup) expect(e.body.some((p) => [...p.matchAll(/<b>([^<]+)<\/b>/g)].some((m) => m[1]!.includes(game))), `${e.id}: a heading naming ${game}`).toBe(true);
+        else expect(e.title, `${e.id}: the title names ${game}`).toContain(game);
+      }
+    }
+    expect(tied).toBeGreaterThanOrEqual(4); // (Copper Pipes, Last Card, Skat, FreeCell today: the rule is checked, not skipped)
+  });
 });

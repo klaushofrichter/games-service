@@ -8,6 +8,8 @@ history.
 
 ## [Unreleased]
 
+- News: an entry about a game names the game in its title (a round-up in its item's heading); the AI players' entry
+  is now "New AI players start the way you choose, and Last Card gets levels" (D-399).
 - News: new features only, about one post a week (no fixes); the page and the RSS feed carry the 15 latest entries,
   older ones move to `/news/archive`, linked under *Older news*, and their old links lead there. The desktop images'
   entry shows all ten pictures (D-398).
