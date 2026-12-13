@@ -127,7 +127,7 @@ describe("the public website (D-176)", () => {
     await start();
     const pages: Record<string, string> = {};
     for (const path of Object.keys(SITE_PAGES)) pages[path] = await (await get(path)).text();
-    expect(Object.keys(pages)).toEqual(["/", "/build", "/faq", "/build-the-table", "/games", "/desktop-images"]);
+    expect(Object.keys(pages)).toEqual(["/", "/build", "/faq", "/build-the-table", "/games", "/desktop-images", "/news"]);
     pages["/games/skat"] = await (await get("/games/skat")).text(); // a game's page (D-344): the same shell
     const cut = (page: string, from: string, to: string, nth = 0) => {
       let at = -1;
@@ -305,7 +305,9 @@ describe("the public website (D-176)", () => {
     // room for new text, not for another page's parts.
     // The game directory and a game's page (D-344): the rules and the score card, well below the landing page. Skat's
     // page grew by its video box (D-356): 47 887 bytes before, 51 328 with it (15 432 compressed).
-    const most = { "/": { text: 112_000, gzip: 30_500 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 16_300 } };
+    // The news (D-394): every page's head links its feed and the foot links the page (about 130 bytes each); the news
+    // page itself grows with its entries (twelve: 40 524 bytes, 12 783 compressed).
+    const most = { "/": { text: 112_000, gzip: 30_500 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 16_500 }, "/news": { text: 60_000, gzip: 18_000 } };
     for (const [path, max] of Object.entries(most)) {
       expect(size[path]!.text, `${path}: bytes`).toBeLessThan(max.text);
       expect(size[path]!.gzip, `${path}: bytes compressed`).toBeLessThan(max.gzip);

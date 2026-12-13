@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- The website has a News page, `/news`: what changed on Game Table, newest first, each entry with its date, author
+  (written by Claude unless an entry says otherwise), a picture and links; with an RSS feed at `/news.xml`, linked from
+  the page and every page's head. In the foot of every page (D-394).
 - Lobby: the window that chooses a game with AI options has *New AI players*: how each new AI player starts, a value
   or *Random* for each option (a level, a character), kept per game on the table. AI players at the table follow it
   unless one was changed by hand, an exchange to an AI player starts with it, and each AI player can still be changed
