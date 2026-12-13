@@ -545,14 +545,14 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Six players: each steam front runs from its valve on the rim; two are already sealed in the Boiler."
+   "caption": "Six players mid-game: three fronts already sealed in the Boiler, and the pressure gauge rising beside the plate of the player on turn."
   },
   {
    "src": "/site/games/copper-pipes/settings.webp",
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "Copper Pipes' settings window: how to win, teams of two and a time limit per turn."
+   "caption": "Copper Pipes' settings window: how to win, the Boiler in the middle, fittings in each hand, teams of two and a time per turn."
   },
   {
    "src": "/site/games/copper-pipes/ai.webp",
@@ -562,11 +562,11 @@
    "caption": "An AI player's window: four characters, Cautious, Long-pipe, Boiler-runner and Saboteur, at three levels."
   },
   {
-   "src": "/site/games/copper-pipes/lobby.webp",
+   "src": "/site/games/copper-pipes/starter.webp",
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Up next: eight players, Klaus by phone and seven AI players."
+   "caption": "Who starts? A random draw, or a tap on a player's plate; Start on the board begins."
   },
   {
    "src": "/site/copper-pipes-phone.webp",
@@ -580,7 +580,7 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Eight AI players at Hard, two of each character: eight steam fronts winding in from the rim."
+   "caption": "Eight AI players at Hard with the Boiler turned off: the middle is a cell like any other."
   },
   {
    "src": "/site/games/copper-pipes/teams.webp",
@@ -594,14 +594,14 @@
    "width": 500,
    "height": 1082,
    "kind": "phone",
-   "caption": "Klaus's phone with the whole board: his partner's pipe dashed, the fitting he picked on his cell."
+   "caption": "Klaus's phone with the whole board (a tap on the map): his partner's pipe dashed, the fitting he picked on his cell."
   },
   {
    "src": "/site/games/copper-pipes/end.webp",
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Last front running: the winner's pipe glows, with steam puffing along it."
+   "caption": "The end: the winning pipe glows, the ranking stands beside the board, and the brass button opens Awards and Results."
   },
   {
    "src": "/site/games/copper-pipes/results.webp",

@@ -4774,14 +4774,14 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     eight players (the manifest's; alone it is for points); hidden fittings on the phone, turned before they are
     placed; the longest pipe, doubled in the Boiler, or the last front running; teams of two; four AI characters at
     three levels. The art and the sounds are said to be AI generated, made with Higgsfield (E-089), as the site says
-    of its other AI art (D-390). Nothing that the extra-games work in progress may change is promised: no hand size,
-    no tie rule, no gauge.
+    of its other AI art (D-390). Until the extra-games work in progress was released, nothing it might change was
+    promised (no hand size, no tie rule, no gauge); once it was, the text took it in (below).
   - **Screenshots** of the real game, by the site's scripts: the landing pictures from `scripts/site-screenshots.py`
     (six players, Klaus by phone keeping his front in play until about thirty fittings lie on the board, then his turn
     with a fitting picked and its route on show; two fronts already sealed in the Boiler), and ten for the page's
     carousel from `scripts/site_game_pages.py` (the settings window, an AI player's window, the lobby with eight, the
     landing pictures, eight Hard AI players mid-game, teams of two with Klaus's phone showing the whole board and his
-    partner, the end of a *Last front running* game with the winner's pipe glowing, Awards and Results). Copper Pipes
+    partner, the end of a game with the winner's pipe glowing, Awards and Results; as taken again below). Copper Pipes
     alone is taken again with `python3 scripts/site-screenshots.py ../extra-games copper-pipes`, then `… pages
     copper-pipes`, then `node scripts/site-games.ts --extra ../extra-games copper-pipes` for its rules and score card.
   - **The counts and lists of games, made to stay right (Klaus: "yes").** The landing page said "Ten games, and more"
@@ -4798,6 +4798,17 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     repository cards, the build page's example repository, the README's sentence, the games page's AI sentence and
     llms.txt's example games) are checked against `GAME_PAGES` and the games' manifests by a test, so a new game
     missing from any of them fails it.
+  - **Copper Pipes 2026.12.13.3 (extra-games E-094 to E-099), taken again before merging.** The pictures and the page
+    follow the released game: the settings window with *Boiler in the middle* and *Fittings in each hand*; *Who
+    starts?* on the board (a tap on Klaus's plate, *Start with Klaus*), replacing the lobby picture; the landing
+    picture in a game with 30 s per turn, Klaus on turn with the pressure gauge risen beside his plate (his phone
+    helper now also keeps his front out of the Boiler, so that the picture is mid-game); eight AI players with the
+    Boiler off; the end of a game of Longest pipe with the ranking beside the board and the brass *Awards and
+    Results* button; the phone's whole board by a tap on the map (its buttons are gone). Ten pictures, as before. The
+    text: the Boiler, the hand of two or three and the time per turn are game settings (the rules now mark such parts
+    "if enabled in the game settings"), ties share the win, the board shows the ranking, and who starts is chosen on
+    the board; the developers' points gain who starts (`skipTimers`, no one's move) and the gauge (`remainingMs`), in
+    place of the shared geometry.
   *Implementation (Claude):* `apps/cloud/src/site-games.ts`, `apps/cloud/public/site-games/copper-pipes.json` and
   `shots.json`, `apps/cloud/public/site/copper-pipes*.webp`, `site/games/copper-pipes/`, `site/rules/copper-pipes/`,
   `site-pages/{home,games,build,faq}.html`, `README.md`, `llms.txt`, `scripts/site-screenshots.py`,
