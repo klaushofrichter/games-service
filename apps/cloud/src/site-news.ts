@@ -1,6 +1,8 @@
 // The website's news (D-394): a page like a blog, "/news", and its RSS feed, "/news.xml", both made from NEWS below. An
 // entry is written here once; the page and the feed follow. Entries are written by Claude unless an entry names
 // another author. An entry with `draft: true` is on neither the page nor the feed, until it is set to false.
+// What goes here (D-398): new features only, not fixes; about one post a week, which may gather the week's features.
+// The page and the feed carry the 15 latest; older entries move to the archive, "/news/archive".
 import { esc } from "./auth.ts";
 
 export interface NewsImage {
@@ -34,9 +36,12 @@ export interface NewsEntry {
 
 export const NEWS_AUTHOR = "Claude";
 export const FEED_PATH = "/news.xml";
+export const ARCHIVE_PATH = "/news/archive";
+/** How many entries "/news" and the feed carry; older ones are on the archive (D-398). */
+export const NEWS_PAGE_SIZE = 15;
 export const NEWS_TITLE = "Game Table news";
 export const NEWS_DISCLOSURE = "All entries are written by Claude, an AI model, unless an entry says otherwise.";
-const NEWS_ABOUT = "What changed on Game Table: new games, new pages of the website and changes to the platform, newest first.";
+const NEWS_ABOUT = "New features of Game Table: new games, new pages of the website and new things on the platform, newest first.";
 
 const GS = "https://github.com/klaushofrichter/games-service";
 const EXTRA = "https://github.com/klaushofrichter/extra-games";
@@ -44,23 +49,6 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
-  {
-    id: "2026-12-13-smaller-changes",
-    date: "2026-12-13",
-    title: "Fairer move times, and Play from the board for one",
-    body: [
-      "Three smaller changes from today, the first two for every game.",
-      "<b>Move times in the statistics</b> now count only the time a player had their move in front of them. The time starts when their phone got the move, after the board had shown the moves before, and the time their phone was away is left out, so a locked phone no longer makes a move of several minutes.",
-      "<b>Turn timers</b> start when the phones show the turn. After an AI player's move the game's clock waits until the board has shown it, and the countdown on a phone is the time really left. A phone that is away does not stop the timer.",
-      "<b>Play from the board</b>, a developer setting that shows a player's phone beside the board, is for one person at the table. It can't be switched on while someone is at the table with a phone, and while it is on, a phone that scans the QR code is told so before it asks for a name.",
-      "This News page and its RSS feed are new today too.",
-    ],
-    links: [
-      { href: `${GS}/blob/main/CHANGELOG.md`, text: "The changelog" },
-      { href: DECISIONS, text: "Decisions D-395 to D-397" },
-      { href: FEED_PATH, text: "The RSS feed" },
-    ],
-  },
   {
     id: "2026-12-12-copper-pipes",
     date: "2026-12-12",
@@ -98,12 +86,13 @@ export const NEWS: NewsEntry[] = [
     id: "2026-12-12-desktop-images",
     date: "2026-12-12",
     title: "Desktop images for the table PC",
-    image: { src: "/site/wallpapers/game-table-wood.jpg", alt: "A glowing touchscreen game table in warm wood, with cards, dice, pieces and two phones", width: 1920, height: 1080 },
+    image: { src: "/site/news/desktop-images.webp", alt: "All ten desktop images side by side: the game table in warm wood, in steel and chrome, as a steampunk table with dominoes, on a pub stage with the GE150 Pro, among the Skat court, on a castle terrace with FreeCell, in a 1940s roulette club, backgammon and chess seen from the board, and a Copper Pipes machine room", width: 1968, height: 456 },
     body: [
-      "The computer under our table now has desktop backgrounds of its own: ten pictures of the game table, each in another setting, from warm wood to a castle above the clouds. They are Full HD, with the left part and the right edge kept dark so the desktop's icons stay readable.",
-      "They are not shown during a game: then the board covers the whole screen. They are for the desktop of the computer itself, around the games.",
-      "A new page, <a href=\"/desktop-images\">Game Table desktop images</a>, shows them in a carousel, full screen if you like, with a full-size link to each. On Klaus's table PC a small script picks one at random every night, and an icon on the desktop does it on demand; the page says how to build the same.",
-      "The pictures are AI generated, made with an image model on Higgsfield. They contain AI slop, such as oddly attached limbs in the Skat court picture.",
+      "The computer under our table has desktop backgrounds of its own: ten pictures of the game table, each in another world. There is the table in warm wood, in steel and chrome with a holographic board, and as a brass steampunk table with Mexican Train's dominoes and their little locomotive. The GE150 Pro waits on a smoky pub stage, the Kings, Queens and Jacks of Skat stand around a card table, and FreeCell is laid out on a castle terrace above the clouds.",
+      "Roulette plays in a black-and-white club of the 1940s, and backgammon and chess are seen from the board itself, between towering checkers and pieces. The tenth, added on 13 December, is a machine room of copper pipes, valves and gauges for Copper Pipes.",
+      "They are made for the Linux desktop of a table PC: Full HD, with the left part and the right edge kept dark so the desktop's icons stay readable. They are not shown during a game, when the board covers the whole screen.",
+      "On Klaus's table PC a small script picks one at random: a user timer runs it every night between midnight and 1 AM, and a <i>New Background</i> icon on the desktop runs it on demand. The script finds the pictures anew each time, so adding a file is enough. The page <a href=\"/desktop-images\">Game Table desktop images</a> says how to build the same, and shows every picture in a carousel, full screen if you like, with a full-size link to each.",
+      "The pictures are AI generated, made with an image model on Higgsfield and cropped to Full HD. They contain AI slop, such as oddly attached limbs in the Skat court picture and odd sizes in the chess picture.",
     ],
     links: [
       { href: "/desktop-images", text: "Game Table desktop images" },
@@ -115,12 +104,12 @@ export const NEWS: NewsEntry[] = [
     date: "2026-12-12",
     title: "Smaller changes since late November",
     body: [
-      "Not every change needs an entry of its own. These are the smaller ones from the last three weeks that players and builders may notice.",
+      "Not every new feature needs an entry of its own. These are the smaller ones from the last three weeks that players and builders may notice.",
       "<b>Phones rest with the board</b> (24 November): when the board's screensaver starts, the phones at the table show a screensaver too, with a clock and a note that the board rests. A touch shows the phone again for a minute; when the board wakes, the phones do too.",
       "<b>Pictures in the rules</b> (2 December): a picture in a game's rules for players shows large when tapped. A game's settings can also offer a choice as pictures, in a window of its own.",
       "<b>The lobby's pages of games</b> (3 December) move with the finger during a swipe, so the next page's games show while you swipe, not only at the end.",
-      "<b>FreeCell</b> (3, 7 and 12 December): cards that go home by themselves move one after the other, each with its sound, so you can follow them. They now go twice as fast, and the sounds are timed to each card's slide, so they no longer come early on a busy computer.",
-      "<b>GE150 Pro on every local table</b> (1 December): the packages for Windows, macOS and Linux fetch it without a GitHub sign-in, and the board no longer marks it as private.",
+      "<b>FreeCell</b> (3 and 7 December): cards that go home by themselves move one after the other, each with its sound, so you can follow them, and at the end of a game too, twice as fast.",
+      "<b>GE150 Pro on every local table</b> (1 December): it joins the public games of the packages for Windows, macOS and Linux, fetched without a GitHub sign-in.",
       "<b>Game keys</b> (1 December): people without access to GitHub can now install private games, with a key that the service's console issues for some or all private repositories. A key expires after one to twelve months, but games already downloaded keep working.",
     ],
     links: [
@@ -137,7 +126,6 @@ export const NEWS: NewsEntry[] = [
       "The board can move from the table's computer to another screen on the same network, such as an iPad or a TV: board settings, <i>Board on another screen…</i>, then open the link or scan its QR code there.",
       "Until now there was no easy way back. On the other screen, the settings now show <i>Back to the table's computer</i> in that place. Tap it, and the window on the table's computer takes the board again by itself, which matters for a kiosk or a touch table nobody touches.",
       "The other screen then says that the board went back, with a button to show it there again. From the table's computer, the link or its QR code moves the board to that screen again at any time.",
-      "We also checked every function of the board on the other screen. Two things were wrong and are fixed: the QR code there was a broken image when the link was opened from another app, and the table's start options for its own screen, such as kiosk mode and the volume, were applied to the other screen too.",
     ],
     links: [
       { href: `${GS}#readme`, text: "games-service README" },
@@ -253,7 +241,7 @@ export const NEWS: NewsEntry[] = [
     image: { src: "/site/news/freecell-designs.webp", alt: "Five cards of each of FreeCell's six designs: Classic, Plain and Mosaic above, Botanical, Linea and Speakeasy below", width: 1600, height: 640 },
     body: [
       "FreeCell, the solitaire played on the board, comes with six card designs. Classic is the table's own set, and Plain has large letters and no decoration. Mosaic has geometric letters and tiled court cards, Botanical a flower for every rank, Linea line drawings in a colour for each suit, and Speakeasy sketches from the twenties on old paper.",
-      "The design is chosen on the phone, which shows a king, a queen, an ace and a seven of each. A tap changes the board at once, also during a game, and the table keeps the choice for the next one. A day later Linea's corners became plain red and black, because in FreeCell a card's colour has to read at a glance.",
+      "The design is chosen on the phone, which shows a king, a queen, an ace and a seven of each. A tap changes the board at once, also during a game, and the table keeps the choice for the next one.",
       "The pictures on the faces, thirteen flowers and the court cards of three designs, are AI generated with an image model on Higgsfield and then trimmed by hand. The number cards are drawn by the game itself. The designs follow the manner of decks Klaus showed, without copying any of them.",
       "The same release added a house rule: the top card of a foundation may be taken back to a column or a free cell.",
     ],
@@ -301,24 +289,65 @@ function entryHtml(e: NewsEntry, first: boolean): string {
       <p class="nw-more"><span>More:</span>${more}</p>
     </article>`;
 }
-/** The page's places: {{entries}}, the published entries; {{feed}}, the feed's address. */
-export function fillNews(html: string, all: NewsEntry[] = NEWS): string {
-  const entries = publishedNews(all).map((e, i) => entryHtml(e, i === 0)).join("\n    ");
-  return html.replace(/\{\{(entries|feed)\}\}/g, (_, name: string) => (name === "feed" ? FEED_PATH : entries));
+/**
+ * The latest entries, on "/news" and in the feed, and the older ones, on the archive (D-398): the page shows the
+ * NEWS_PAGE_SIZE latest; older entries move to ARCHIVE_PATH, newest first.
+ */
+export function newsPages(all: NewsEntry[] = NEWS): { latest: NewsEntry[]; archived: NewsEntry[] } {
+  const published = publishedNews(all);
+  return { latest: published.slice(0, NEWS_PAGE_SIZE), archived: published.slice(NEWS_PAGE_SIZE) };
+}
+/** Where an entry lives: "/news#<id>", or "/news/archive#<id>" once it has moved there. */
+export function newsHref(e: NewsEntry, all: NewsEntry[] = NEWS): string {
+  return `${newsPages(all).archived.some((x) => x.id === e.id) ? ARCHIVE_PATH : "/news"}#${e.id}`;
+}
+const PAGE_TEXT = {
+  news: { eyebrow: "News", heading: "What's new on Game Table", lede: "New features of Game Table: new games, new pages of this website and new things on the platform, newest first. Each entry links to more." },
+  archive: { eyebrow: "News archive", heading: "Older news", lede: `The entries that left the News page, newest first. The ${NEWS_PAGE_SIZE} latest are on <a href="/news">News</a>.` },
+};
+/**
+ * A news page's places: {{entries}}; {{feed}}, the feed's address; {{eyebrow}}, {{heading}} and {{lede}}; {{older}}, on
+ * "/news" the link to the archive with every archived entry under its own id (so an old permalink "/news#<id>" lands on
+ * the link to where it is now; the page's script follows it), nothing while the archive is empty. The archive is the
+ * same page file (news.html) with its own title and words; empty, it says so.
+ */
+export function fillNews(html: string, all: NewsEntry[] = NEWS, archive = false): string {
+  const { latest, archived } = newsPages(all);
+  const shown = archive ? archived : latest;
+  const entries = shown.length
+    ? shown.map((e, i) => entryHtml(e, i === 0)).join("\n    ")
+    : `<p class="nw-empty" id="nw-empty">Nothing here yet: every entry is on the <a href="/news">News</a> page.</p>`;
+  const older = archive || !archived.length
+    ? ""
+    : `<div class="nw-older" id="nw-older">
+      <h3>Older news</h3>
+      <ul>
+        ${archived.map((e) => `<li class="nw-moved" id="${esc(e.id)}"><time datetime="${e.date}">${newsDate(e.date)}</time> <a href="${ARCHIVE_PATH}#${esc(e.id)}">${esc(e.title)}</a></li>`).join("\n        ")}
+      </ul>
+      <p><a class="btn" href="${ARCHIVE_PATH}">All older news →</a></p>
+    </div>`;
+  const text: Record<string, string> = { ...PAGE_TEXT[archive ? "archive" : "news"], entries, older, feed: FEED_PATH };
+  let out = html.replace(/\{\{(entries|feed|eyebrow|heading|lede|older)\}\}/g, (_, name: string) => text[name]!);
+  if (archive) {
+    out = out
+      .replace("<title>News · Game Table</title>", "<title>Older news · Game Table</title>")
+      .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="The older entries of Game Table's news, newest first: new games, new pages of the website and new features of the platform.">`);
+  }
+  return out;
 }
 
 /** Links within the website made absolute, for the feed. */
 const absolute = (html: string, base: string) => html.replace(/(href|src)="\/(?!\/)/g, `$1="${base}/`);
 const cdata = (s: string) => `<![CDATA[${s.replaceAll("]]>", "]]]]><![CDATA[>")}]]>`;
 /**
- * The RSS 2.0 feed of the published entries, newest first, with absolute links from `publicUrl` (the service's own
+ * The RSS 2.0 feed of the NEWS_PAGE_SIZE latest entries (D-398), newest first, with absolute links from `publicUrl` (the service's own
  * address). Each item's link and guid are the entry's permalink; its description is the entry as HTML, with its picture.
  */
 export function newsFeed(publicUrl: string, all: NewsEntry[] = NEWS): string {
   const base = publicUrl.replace(/\/+$/, "");
-  const entries = publishedNews(all);
+  const entries = newsPages(all).latest;
   const items = entries.map((e) => {
-    const link = `${base}/news#${e.id}`;
+    const link = `${base}${newsHref(e, all)}`;
     const img = e.image ? `<p><img src="${e.image.src}" alt="${esc(e.image.alt)}" width="${e.image.width}" height="${e.image.height}"></p>` : "";
     const html = `${img}${e.body.map((p) => `<p>${p}</p>`).join("")}<p>More: ${e.links.map((l) => `<a href="${esc(l.href)}">${esc(l.text)}</a>`).join(" · ")}</p><p><i>Written by ${esc(e.author ?? NEWS_AUTHOR)}.</i></p>`;
     return `    <item>

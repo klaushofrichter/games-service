@@ -7,7 +7,7 @@
 // Fails (exit 1) on a link that is gone (404, 410), a server error or a host that does not answer. A page that only
 // refuses a program (401, 403, 429: sign-in walls, rate limits) is listed as not checked.
 const base = (process.argv[2] ?? "https://games.skylar.technology").replace(/\/$/, "");
-const pages = ["/", "/build", "/faq", "/build-the-table", "/terms", "/games", "/desktop-images", "/news"];
+const pages = ["/", "/build", "/faq", "/build-the-table", "/terms", "/games", "/desktop-images", "/news", "/news/archive"];
 const found = new Map(); // url -> the pages that link to it
 for (let i = 0; i < pages.length; i++) {
   const path = pages[i];

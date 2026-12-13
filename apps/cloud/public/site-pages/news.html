@@ -1,9 +1,10 @@
 <!--
 title: News · Game Table
-description: What changed on Game Table: new games, new pages of the website and changes to the platform, newest first, with an RSS feed.
+description: New features of Game Table: new games, new pages of the website and new things on the platform, newest first, with an RSS feed.
 -->
 <style>
-/* The news (/news, D-394): one column of entries, newest first, like a blog. site-news.ts fills in the entries. */
+/* The news (/news, D-394) and its archive (/news/archive, D-398): one column of entries, newest first, like a blog.
+   site-news.ts fills in the entries and the words of each. */
 .nw { padding-top: 150px; }
 .nw-feed { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 4px; }
 .nw-feed .btn { padding: 9px 16px; font-size: 14.5px; }
@@ -23,6 +24,13 @@ description: What changed on Game Table: new games, new pages of the website and
 .nw-more { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; font-size: 15px; }
 .nw-more span { color: var(--faint); }
 .nw-entry:target h3 a { color: var(--brass-hi); }
+.nw-older { max-width: 760px; margin-top: 24px; padding-top: 36px; border-top: 1px solid var(--line-2); }
+.nw-older h3 { font-size: 26px; margin-bottom: 12px; }
+.nw-older ul { list-style: none; margin: 0 0 22px; padding: 0; }
+.nw-older li { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--soft); font-size: 15.5px; scroll-margin-top: 90px; }
+.nw-older li time { color: var(--faint); min-width: 9.5em; }
+.nw-older li:target a { color: var(--brass-hi); text-decoration: underline; }
+.nw-empty { color: var(--soft); max-width: 760px; }
 @media (max-width: 640px) { .nw { padding-top: 120px; } .nw-entry { padding: 34px 0; } .nw-entry > p:not(.nw-meta):not(.nw-more) { font-size: 16px; } }
 </style>
 <main>
@@ -30,15 +38,25 @@ description: What changed on Game Table: new games, new pages of the website and
 <section class="nw" id="news">
   <div class="wrap">
     <div class="section-head">
-      <p class="eyebrow rv">News</p>
-      <h2 class="rv" style="--d:.06s">What's new on Game Table</h2>
-      <p class="lede rv" style="--d:.12s">New games, new pages of this website and changes to the platform, newest first. Each entry links to more.</p>
+      <p class="eyebrow rv">{{eyebrow}}</p>
+      <h2 class="rv" style="--d:.06s">{{heading}}</h2>
+      <p class="lede rv" style="--d:.12s">{{lede}}</p>
       <p class="nw-note rv" id="nw-ai" style="--d:.18s"><b>Written by Claude.</b> All entries are written by Claude, an AI model, unless an entry says otherwise; each entry names its author.</p>
       <p class="nw-feed rv" style="--d:.24s"><a class="btn" href="{{feed}}" type="application/rss+xml"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="13" r="2"/><path d="M1 6.5v2.2A6.3 6.3 0 0 1 7.3 15h2.2A8.5 8.5 0 0 0 1 6.5Z"/><path d="M1 2v2.2A10.8 10.8 0 0 1 11.8 15H14A13 13 0 0 0 1 2Z"/></svg>RSS feed</a><span class="faint">Subscribe in a feed reader to see new entries.</span></p>
     </div>
     <div class="nw-list">
     {{entries}}
     </div>
+    {{older}}
   </div>
 </section>
 </main>
+<script>
+(() => {
+  "use strict";
+  // An entry that moved to the archive (D-398): its old permalink "/news#<id>" lands on its line under Older news,
+  // whose link goes where the entry is now; follow it at once.
+  const moved = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (moved && moved.classList.contains("nw-moved")) location.replace(moved.querySelector("a").href);
+})();
+</script>

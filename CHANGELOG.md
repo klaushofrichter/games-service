@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- News: new features only, about one post a week (no fixes); the page and the RSS feed carry the 15 latest entries,
+  older ones move to `/news/archive`, linked under *Older news*, and their old links lead there. The desktop images'
+  entry shows all ten pictures (D-398).
 - The website has a News page, `/news`: what changed on Game Table, newest first, each entry with its date, author
   (written by Claude unless an entry says otherwise), a picture and links; with an RSS feed at `/news.xml`, linked from
   the page and every page's head. In the foot of every page (D-394).
