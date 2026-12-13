@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- Turn timers in every game start when the phone shows the turn: after an AI player's move the game's clock waits
+  until the board has shown it, and a phone's countdown is the time really left. A phone that is away doesn't stop
+  the timer (D-396).
 - Statistics: a move's time is the time the player had it in front of them: it starts when their phone got the move
   (after the board had shown the moves before) and leaves out the time their phone was away, so a locked phone no
   longer makes a move of minutes. For every game; the log notes when a phone caught up with the board (D-395).

@@ -2221,6 +2221,8 @@ export class Table extends EventEmitter {
     rt.onChange((kind, events) => {
       if (kind === "over") void this.onGameOver(events);
       else {
+        // Any change that is not an AI player's goes to the phones at once, with what was held (D-143): the clock goes on.
+        if (!this.changeByAi) this.releaseClock(false);
         this.emit("game", events);
         this.scheduleAi(); // timers and leaving players move games on too, not only intents
       }
@@ -2330,14 +2332,48 @@ export class Table extends EventEmitter {
   /** A checked intent goes to the game for `seat`: by a person, an AI player (D-143: decks follow the board) or the board. */
   private submitFor(rt: GameRuntime, seat: number, intent: Intent, by: "human" | "ai" | "board", ai?: AiMoveMeta) {
     this.changeByAi = by === "ai";
+    // An AI player's move reaches the phones once the board has shown it (D-143): the game's clock stands still until
+    // then (D-396), so a turn timer starts when the next player's phone shows their turn. Held before the step, so the
+    // timers it sets wait too and the messages carry no running countdown.
+    const sentBefore = this.boardSent;
+    const held = this.changeByAi && this.pacedByBoard ? rt.holdForBoard() : false;
     let r: ReturnType<GameRuntime["submit"]>;
     try {
       r = rt.submit(seat, { name: intent.name, payload: intent.payload }, by, ai);
     } finally {
       this.changeByAi = false;
+      if (rt.heldForBoard) {
+        if (this.boardSent !== sentBefore && !rt.over) this.holdClockUntil(rt, this.boardSent);
+        else if (held) rt.releaseForBoard(); // nothing went to the board (a refused move): nothing to wait for
+      }
     }
     if (r.ok) this.lastActorSeat = seat;
     return r;
+  }
+
+  // ---------- the game's clock waits for the board (D-396) ----------
+  private clockHold: { rt: GameRuntime; seq: number; timer: ReturnType<typeof setTimeout> } | null = null;
+
+  /** The clock stands still until the board has shown message `seq`, or stayed silent for the pacing timeout (D-141). */
+  private holdClockUntil(rt: GameRuntime, seq: number) {
+    if (this.clockHold) clearTimeout(this.clockHold.timer);
+    const timer = setTimeout(() => this.releaseClock(), this.config.boardPaceTimeoutMs);
+    timer.unref?.();
+    this.clockHold = { rt, seq, timer };
+  }
+
+  /**
+   * The phones have (or get now) what the board showed: the game's clock goes on. `tell`: boards and phones get the
+   * timers' new deadlines (`timers`), unless the change that ends the hold sends them anyway.
+   */
+  private releaseClock(tell = true) {
+    const h = this.clockHold;
+    if (!h) return;
+    clearTimeout(h.timer);
+    this.clockHold = null;
+    if (!h.rt.heldForBoard) return;
+    h.rt.releaseForBoard();
+    if (tell && h.rt === this.runtime && !h.rt.over) this.emit("timers");
   }
 
   /** True while the game changes because of an AI player's move: decks see it once the board has shown it (D-143). */
@@ -2426,6 +2462,7 @@ export class Table extends EventEmitter {
   boardIdle(n: number) {
     if (!Number.isInteger(n) || n <= this.boardShown || n > this.boardSent) return;
     this.boardShown = n;
+    if (this.clockHold && n >= this.clockHold.seq) this.releaseClock(); // before the phones get it (D-396)
     this.emit("boardShown", n);
   }
   /** The table's own board starts or ends its screensaver (D-328); the phones at the table hear of it. */
@@ -2440,6 +2477,7 @@ export class Table extends EventEmitter {
     if (!connected && this.boardResting) this.setBoardResting(false); // (a board that is gone rests no more)
     if (!connected) {
       this.boardShown = this.boardSent;
+      this.releaseClock();
       this.emit("boardShown", this.boardShown);
     }
   }
