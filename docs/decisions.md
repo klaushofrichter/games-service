@@ -37,6 +37,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-363, D-375 | D-383 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
 | D-190 | D-389 | The screen's cookie is `SameSite=Lax`; on the screen, *Back to the table's computer* replaces the link; a start's screen options are not the screen's |
 | D-226, D-352 | D-392 | New AI players start with the table's starting values for the game (the window that chooses it), not only the manifest's; choosing the game again with other starting values changes the AI players that still have them |
+| D-175, D-288 | D-397 | *Play from the board* can't be switched on while someone is at the table with a phone (it no longer takes over that phone's seat); a phone is told before it types a name |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4869,3 +4870,55 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the table's within 150 ms; an away phone's round runs out and the game goes on; AI players without a board never
   hold), `scripts/e2e/pace.py` (a second part: the board's `idle` for the flip held back 6 s; the phone gets round 2
   with 8 s on its countdown and a guess when it says 3 s counts for round 2).
+
+## Play from the board: one person at the table, on the board (13 Dec 2026)
+
+- **D-397 · 2026-12-13 · Klaus** — **Play from the board can't be switched on while someone is at the table with a
+  phone; while it is on, no phone joins at the table.** Klaus: with the lobby setting "Deck on the board, no phone"
+  (*Play from the board*, Developer settings, `boardDeck`, D-175) the table has only one local player, the person playing
+  on the board; so with a local player already at the table it can't be switched on: trying it shows an error that
+  says why in plain words, and the setting stays off. The other way round, while it is on no further local player can
+  be added or join, by any way. It amends D-175 and D-288, where one person at the table with a phone could stay and
+  the deck beside the board took over their seat under their name.
+  - **Who counts.** A *local player* in the code is a person with `kind: "human"` and `location: "local"` (AI players
+    have `location: "local"` too, so the kind matters) still in the game (`localPeople()`: one who left a running game,
+    D-158, has no session and doesn't count). Away phones count: the person is still at the table. The board's own player
+    counts as local too, so the rule is "a person at the table other than the board's own": a player who joined from
+    the deck beside the board (`onBoard`, private to the table) is not in the way, also after the setting was off and
+    goes on again (they take their seat back on the board). A phone that takes that seat (back by name after leaving a
+    game) makes them a phone's player again. **Remote players** don't count, also on a phone (an invite opened there):
+    they are not at the table, so the deck beside the board stays private (D-175: "Remote players are OK, and so are
+    watchers"); nor do AI players and watchers.
+  - **Switching on is refused** (409, code `board-deck-local`, in `setDeveloper`, the table's own check: a remote
+    board, the API and the board all go through it; a refused change leaves everything as it was) with: "Ann is at the
+    table with a phone. Play from the board is for a single player at the table, the one on the board: remove Ann
+    first." With more: "Ann and Ben are at the table with phones. … remove them first." The board shows it as it shows
+    every refusal, in a toast; a toast now stays 50 ms per character, at least 3.5 s as before, so a reason that says
+    why can be read. D-288's "Game is full, first remove a player." stays for a table without a free seat and without
+    the board's own player. The setting's description in Advanced adds "Only while nobody is at the table with a phone."
+  - **Joining while it is on**, every way checked (all were closed already, by `join()` and `joinRequestClosed()`):
+    the join QR code and a typed code (`join`, 403 `board-deck`); Request to join (D-379: not offered, refused, a
+    request waiting when the setting goes on ends, and the board's Yes can't seat it); an exchange for someone at the
+    table (409, hidden on the board; an open one closes when the setting goes on, so its code stops working); a person
+    who left a game, or whose seat an AI player took (D-222), coming back with their name on a phone; the board's
+    add-seat controls (+ AI player, invites, the seat count) add no local player. What was missing was the phone's
+    side: its seat check said "free", so a phone asked for a name before being turned away. Now `/j/<code>/seat`
+    answers `{ free: false, boardDeck: true, message }` and the phone shows "Played from the board" with: "This table
+    is played from its board right now: its one player at the table plays on the board, without a phone, so phones
+    can't join here. Remote players join with an invite." (the same text for every refusal above), and looks again
+    by itself, so it can join once the setting is off. The board needs no message of its own: nothing gets that far.
+  - **Edge cases.** The board's player leaves: in the lobby the seat is free and the deck beside the board takes a
+    name again; during a game the seat waits (D-158) for an AI player, a remote player, or the board's deck with that
+    name, never a phone. The setting is in memory, on at start only with `BOARD_DECK=1`, when nobody is at the table
+    yet, and kept from game to game; since it can't go on while a phone is at the table, a kept "on" never drops a
+    seated player. *Board on another screen* (D-190, D-389): the screen's browser has the board's page and its deck
+    has its own saved session, so taking the board there (or back to the table's computer) the deck takes over the
+    board's player by name, as after a reload; still one person.
+  *Implementation (Claude):* `apps/table-host/src/table.ts` (`setDeveloper`, `onBoard`, `boardDeckPhonesText`,
+  `BOARD_DECK_NO_PHONES`), `server.ts` (the seat check), `public/deck/deck.js` (the page instead of the name form),
+  `public/board/board.js` (the toast's time, Advanced's text). Checks: `tests/board-deck.test.ts` (refused with one
+  phone, away or not, state unchanged; two; remote and AI players fine; the board's own player off and on again; every
+  way to join while on; an exchange's code closed; the board's player leaving in the lobby and in a game; on from the
+  start and over two games), `scripts/e2e/board_deck.py` (Ann on her phone: the toast with the reason, the board stays
+  and the switch off; on: a phone by the QR code's link and one typing the code see "Played from the board" without a
+  name form, and no Request to join).

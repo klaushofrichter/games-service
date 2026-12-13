@@ -129,7 +129,7 @@ board moves there; the table's own window says "The board moved to another scree
 | `MAX_REMOTE_PLAYERS` | 4 | Remote players and watchers together (D-168) |
 | `ALLOW_REMOTE_BOARD` | 0 | Serve the board to every client, not only loopback: for Docker setups, where the browser is outside the container's loopback (the local Docker setup sets it). Not needed for *Board on another screen…* |
 | `ALLOW_NO_LOCAL_PLAYER` | 0 | `1` starts with the developer setting *Games without a player at the table* on (D-118); *Advanced* on the board (hammer and wrench, D-128) turns it on or off until the next restart |
-| `BOARD_DECK` | 0 | `1` starts with the developer setting *Play from the board* on (D-175): one player at the table plays from a deck beside the board, without a phone; *Advanced* turns it on or off until the next restart |
+| `BOARD_DECK` | 0 | `1` starts with the developer setting *Play from the board* on (D-175): one player at the table plays from a deck beside the board, without a phone, and no phone joins (D-397); *Advanced* turns it on or off until the next restart, on only while nobody is at the table with a phone |
 | `BOARD_PACING` | 1 | `0`: AI players don't wait for the board's animations (D-141) |
 | `LOG_SNAPSHOT_EVERY` | 0 | A snapshot of the whole game state in the log every N moves (D-116); 0: only the final state |
 | `SHOW_TEST_GAMES` | 0 | `1` lists the test games (`quartet`, `card-sling`) in the game menu; the tests and `run-all.sh` turn it on |

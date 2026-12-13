@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- *Play from the board* (Developer settings) is for one person at the table, the one on the board: it can't be
+  switched on while someone is at the table with a phone (the board says who, and to remove them first), and while it
+  is on a phone that scans the QR code or types the code is told so before it asks for a name (D-397).
 - Turn timers in every game start when the phone shows the turn: after an AI player's move the game's clock waits
   until the board has shown it, and a phone's countdown is the time really left. A phone that is away doesn't stop
   the timer (D-396).

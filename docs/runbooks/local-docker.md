@@ -142,7 +142,8 @@ from its log to the same result. Every built-in game id works the same way.
 
 No phone at hand (a developer trying a game alone): on the board, open *Advanced* (hammer and wrench) › *Developer settings* ›
 *Play from the board*. The board then shows one player's deck beside it, like a remote player's page; enter a name
-there instead of scanning the QR code. It lasts until the Table Host restarts, or set `BOARD_DECK=1` in `.env`, then
+there instead of scanning the QR code. It is for one person at the table: it can't be switched on while a phone has
+joined at the table (remove that player first), and no phone joins while it is on (D-397). It lasts until the Table Host restarts, or set `BOARD_DECK=1` in `.env`, then
 `docker compose -f deploy/local/docker-compose.yml up -d`.
 
 **The board on an iPad or a TV:** the board's settings › *Board on another screen…* show a QR code and link that move
