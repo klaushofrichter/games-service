@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- News is in the website's top bar, after FAQ (D-402).
 - Copper Pipes' page has its video, *Copper Pipes on the Game Table*, in a box under the links, like Skat's (D-401).
 - The website's Copper Pipes pictures and page follow the game as it is now: the brass gauge on its pipe mount,
   the hand of 3 or 2, the phone's double-tap map and shorter status, at least 5 seconds per turn,

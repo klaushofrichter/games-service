@@ -155,7 +155,7 @@ describe("the public website (D-176)", () => {
     const nav = (page: string) => [...cut(page, '<nav class="main"', "</nav>").matchAll(/<a( class="on")? href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)].map((m) => ({ on: !!m[1], current: !!m[3], href: m[2]!, label: m[4]! }));
     const home = nav(pages["/"]!);
     // D-344: Games leads to the game directory; The lobby, Docker and Build the table moved to the foot.
-    expect(home.map((a) => a.href)).toEqual(["#room", "#games", "/build", "#download", "#table", "/faq"]);
+    expect(home.map((a) => a.href)).toEqual(["#room", "#games", "/build", "#download", "#table", "/faq", "/news"]); // News since D-402
     expect(home.some((a) => a.on)).toBe(false);
     expect(pages["/"]).toContain('<a class="logo" href="#"><img src="/favicon.svg" alt="" width="30" height="30">Game Table</a>');
     for (const path of ["/build", "/faq"]) {
@@ -229,6 +229,8 @@ describe("the public website (D-176)", () => {
     expect(html.indexOf("<style>")).toBeLessThan(html.indexOf("<header>"));
     expect(html.endsWith("</footer><script>let a = `${1}`;</script>")).toBe(true);
     expect(html).toContain('<a class="on" href="/faq" aria-current="page">FAQ</a>');
+    expect(html).toContain('<a href="/news">News</a>'); // News in the top bar (D-402)
+    expect(assembleSitePage(shell, page, "/news/archive")).toContain('<a class="on" href="/news">News</a>');
     expect(html).toContain("{{admin}}"); // what a request decides stays open
     expect(html).toContain("{{version}}");
     // A file without its head comment, or without a title, is refused with its name.

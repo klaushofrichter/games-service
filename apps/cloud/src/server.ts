@@ -58,6 +58,7 @@ export type SitePath = keyof typeof SITE_PAGES;
 /**
  * The top bar's links, the same on every page (D-323). "#x" is a place on the landing page; the others are pages.
  * "Games" leads to the game directory (D-344); The lobby, Docker and Build the table are in the foot since then.
+ * News (D-394) is in the top bar too (D-402), marked on /news and /news/archive.
  */
 const SITE_NAV: [href: string, label: string][] = [
   ["#room", "How it plays"],
@@ -66,6 +67,7 @@ const SITE_NAV: [href: string, label: string][] = [
   ["#download", "Download"],
   ["#table", "The table"],
   ["/faq", "FAQ"],
+  ["/news", "News"], // D-402: Klaus wants News in the top bar
 ];
 /** A game's own page (D-344): /games/<id>, from the template site-pages/game.html. */
 export type SiteRoute = SitePath | `/games/${string}`;
