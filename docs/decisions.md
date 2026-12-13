@@ -5062,3 +5062,15 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `SITE_PAGES` in `server.ts`, `scripts/check-site-links.mjs`. Checks: `tests/site-news.test.ts` (with 18 entries of
   test data and a draft: 15 on the page and in the feed, 3 on the archive, the link and each old id leading there; the
   live archive empty and saying so), `tests/website.test.ts`, `scripts/e2e/website.py` (the archive at both widths).
+- **D-399 · 2026-12-13 · Klaus** — **A news entry about a game names the game in its title.** Klaus, on the News page
+  (the entry "Fairer move times…" of D-394 named no game; D-398 removed it). It adds to D-398's guidance for entries.
+  - **The rule:** an entry about a specific game has the game's name in its title. An entry is about a game when it
+    links to the game's page (`/games/<id>`) or its folder in a repository (`…/tree/main/games/<id>`). A round-up of
+    smaller features (`roundup: true`, like *Smaller changes since late November*) names the game in the bold heading
+    of its item instead (there: **FreeCell**).
+  - **Titles changed:** "New AI players start the way you choose" is now "New AI players start the way you choose,
+    and Last Card gets levels". *A page for every game* is about all games: its example link to Backgammon's page goes,
+    so it is tied to none. The others already named their game (Copper Pipes, Skat, FreeCell, Smart Box).
+  *Implementation (Claude):* `roundup` in `NewsEntry` (`apps/cloud/src/site-news.ts`). Check: `tests/site-news.test.ts`
+  (each game an entry links to, by its name from `public/site-games/<id>.json`, is in the title, or for a round-up in
+  an item's heading; at least four such ties today, so the rule is checked, not skipped).
