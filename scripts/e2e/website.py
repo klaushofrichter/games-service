@@ -9,7 +9,8 @@ every picture's place kept before it loads, nothing already passed moves when th
 shift (CLS), and no section still hidden by the reveal once scrolled to (D-359); no headline with more than 90 px of empty
 space above it (D-360). The desktop images (D-390): the landing page's button, the carousel's buttons, keys, swipe and
 full screen, its pictures, its texts. The news (D-394): reached from the foot, its entries newest first with
-date, author, anchor and links, pictures with alt text, no sideways scrolling, and its RSS feed parsed as XML.
+date, author, anchor and links, pictures with alt text, no sideways scrolling, and its RSS feed parsed as XML;
+the archive of older news (D-398).
 Screenshots of the hero and each section.
 Starts its own cloud service (port 8189, or WEBSITE_PORT).
   python3 scripts/e2e/website.py out/
@@ -280,6 +281,20 @@ try:
             page.evaluate("window.scrollTo(0, 0)")
             page.wait_for_timeout(300)
             page.screenshot(path=os.path.join(OUT, f"website-news-{width}.png"))
+            # The archive (D-398): the entries beyond the 15 latest. Linked under Older news only when there are some;
+            # empty, it says so. The same look, nothing sideways.
+            older = page.locator("#nw-older").count()
+            assert older == (1 if len(entries) >= 15 and page.locator(".nw-moved").count() else 0), "Older news"
+            page.goto(BASE + "/news/archive")
+            page.wait_for_selector("#news h2")
+            assert page.title() == "Older news · Game Table", page.title()
+            if not older:
+                assert page.locator("#nw-empty").is_visible() and page.locator(".nw-entry").count() == 0, "the empty archive"
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            assert wide <= 0, f"the news archive scrolls sideways by {wide}px at {width}px"
+            check_links(page, f"/news/archive at {width}px")
+            page.wait_for_timeout(1200)
+            page.screenshot(path=os.path.join(OUT, f"website-news-archive-{width}.png"))
             if width == 1440:
                 r = page.request.get(BASE + "/news.xml")
                 assert r.status == 200 and r.headers["content-type"].startswith("application/rss+xml"), r.status

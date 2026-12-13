@@ -5032,3 +5032,33 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   start and over two games), `scripts/e2e/board_deck.py` (Ann on her phone: the toast with the reason, the board stays
   and the switch off; on: a phone by the QR code's link and one typing the code see "Played from the board" without a
   name form, and no Request to join).
+
+## News: new features only, about weekly, with an archive (13 Dec 2026)
+
+- **D-398 · 2026-12-13 · Klaus** — **The News page is for new features, not fixes; about one post a week; it shows
+  the 15 latest entries, older ones move to an archive, `/news/archive`.** Klaus, on the live page of D-394. It
+  follows D-394 (which stays as it was).
+  - **What goes in:** new features for players and builders: new games, new pages of the website, new things on the
+    platform. Not bug fixes, and not restrictions that only guard behaviour. So the 13 December entry (the move times
+    in the statistics, D-395; the turn timers, D-396; *Play from the board* for one person, D-397) is gone, and so are
+    the sentences about fixes in the others: FreeCell's sound timing (D-391) and Linea's red and black corners (D-310's
+    follow-up), the board's two fixes on another screen (D-389), the GE150 Pro's "private" label (D-365). FreeCell's
+    cards going home one after the other (D-385, D-387) is a feature and stays.
+  - **Cadence, for the entries to come:** about one post a week, not one a day. One post may gather the week's new
+    features; a week without one has no post; no post for fixes. The entries out today keep their dates.
+  - **The archive:** `/news` and the RSS feed carry the **15 latest** entries (`NEWS_PAGE_SIZE`). Older ones are on
+    `/news/archive`, newest first, from the same page file in the same look, with its own title ("Older news"); empty,
+    it says so (today: 12 entries, nothing archived). Under the latest, while something is archived, *Older news*
+    lists each archived entry, under its old id, with a link to `/news/archive#<id>` and *All older news →*; with
+    nothing archived there is no link. An old permalink `/news#<id>` keeps working: it lands on that entry's line, and
+    the page's script follows its link to the archive at once (without the script the line is a link). The feed's
+    items link where each entry lives (`newsHref`); a moved entry has left the feed.
+  - **The desktop images' entry, made complete** (Klaus): all ten pictures, the tenth (Copper Pipes, #575) added on
+    13 December, in one strip of thumbnails (`/site/news/desktop-images.webp`, made from the folder's pictures); what
+    each shows, from the README; for the Linux desktop, not shown during a game; the nightly and on-demand change;
+    AI generated, slop included; the link to `/desktop-images`.
+  *Implementation (Claude):* `apps/cloud/src/site-news.ts` (`NEWS_PAGE_SIZE`, `ARCHIVE_PATH`, `newsPages`, `newsHref`,
+  `fillNews` for both pages), `site-pages/news.html` (the places for each page's words, *Older news*, the script),
+  `SITE_PAGES` in `server.ts`, `scripts/check-site-links.mjs`. Checks: `tests/site-news.test.ts` (with 18 entries of
+  test data and a draft: 15 on the page and in the feed, 3 on the archive, the link and each old id leading there; the
+  live archive empty and saying so), `tests/website.test.ts`, `scripts/e2e/website.py` (the archive at both widths).
