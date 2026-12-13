@@ -1,0 +1,44 @@
+<!--
+title: News · Game Table
+description: What changed on Game Table: new games, new pages of the website and changes to the platform, newest first, with an RSS feed.
+-->
+<style>
+/* The news (/news, D-394): one column of entries, newest first, like a blog. site-news.ts fills in the entries. */
+.nw { padding-top: 150px; }
+.nw-feed { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 4px; }
+.nw-feed .btn { padding: 9px 16px; font-size: 14.5px; }
+.nw-feed svg { width: 16px; height: 16px; }
+.nw-note { max-width: 760px; padding: 14px 18px; border: 1px solid var(--brass-deep); border-radius: 14px; background: rgba(214,169,74,.06); color: var(--soft); font-size: 15.5px; }
+.nw-list { display: grid; gap: 0; max-width: 760px; }
+.nw-entry { padding: 44px 0; border-top: 1px solid var(--line-2); scroll-margin-top: 90px; }
+.nw-entry:first-child { border-top: 0; padding-top: 12px; }
+.nw-meta { color: var(--faint); font-size: 14px; letter-spacing: .02em; }
+.nw-entry h3 { font-size: clamp(26px, 3vw, 32px); margin: 6px 0 18px; overflow-wrap: anywhere; }
+.nw-entry h3 a { color: var(--ink); }
+.nw-entry h3 a:hover { color: var(--brass-hi); text-decoration: none; }
+.nw-pic { margin: 0 0 20px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line-2); background: #05100d; }
+.nw-pic img { width: 100%; height: auto; max-height: 520px; object-fit: contain; }
+.nw-entry > p:not(.nw-meta):not(.nw-more) { color: var(--soft); margin-top: 12px; overflow-wrap: anywhere; }
+.nw-entry b { color: var(--ink); font-weight: 600; }
+.nw-more { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; font-size: 15px; }
+.nw-more span { color: var(--faint); }
+.nw-entry:target h3 a { color: var(--brass-hi); }
+@media (max-width: 640px) { .nw { padding-top: 120px; } .nw-entry { padding: 34px 0; } .nw-entry > p:not(.nw-meta):not(.nw-more) { font-size: 16px; } }
+</style>
+<main>
+<!-- ============ NEWS (D-394) ============ -->
+<section class="nw" id="news">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow rv">News</p>
+      <h2 class="rv" style="--d:.06s">What's new on Game Table</h2>
+      <p class="lede rv" style="--d:.12s">New games, new pages of this website and changes to the platform, newest first. Each entry links to more.</p>
+      <p class="nw-note rv" id="nw-ai" style="--d:.18s"><b>Written by Claude.</b> All entries are written by Claude, an AI model, unless an entry says otherwise; each entry names its author.</p>
+      <p class="nw-feed rv" style="--d:.24s"><a class="btn" href="{{feed}}" type="application/rss+xml"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="13" r="2"/><path d="M1 6.5v2.2A6.3 6.3 0 0 1 7.3 15h2.2A8.5 8.5 0 0 0 1 6.5Z"/><path d="M1 2v2.2A10.8 10.8 0 0 1 11.8 15H14A13 13 0 0 0 1 2Z"/></svg>RSS feed</a><span class="faint">Subscribe in a feed reader to see new entries.</span></p>
+    </div>
+    <div class="nw-list">
+    {{entries}}
+    </div>
+  </div>
+</section>
+</main>

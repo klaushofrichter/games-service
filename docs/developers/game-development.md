@@ -205,9 +205,9 @@ export default defineGame<State>({
 | --- | --- |
 | `ctx.random()` | A number in `[0, 1)` from the game's logged seed. **The only source of randomness.** |
 | `ctx.randomInt(min, max)` | An integer in `[min, max]`, from the same stream. |
-| `ctx.setTimer(id, ms)` | Call `onTimer(state, id)` after `ms`. Setting an id again replaces it. Timers stop while the game is paused. |
+| `ctx.setTimer(id, ms)` | Call `onTimer(state, id)` after `ms`. Setting an id again replaces it. Timers stop while the game is paused, and after an AI player's move until the phones have it (D-396). |
 | `ctx.clearTimer(id)` | Cancel a timer. |
-| `ctx.now()` | Game time in ms since the start, pauses left out, logged with every input (for chess clocks and the like). **The only clock.** |
+| `ctx.now()` | Game time in ms since the start, pauses and the board's showing of AI players' moves left out (D-396), logged with every input (for chess clocks and the like). **The only clock.** |
 | `ctx.seats` | `SeatInfo[]`: `{ seat, playerId, name, kind: "human" \| "ai", edge }` for the seats at the start (and as they change). |
 
 Never use `Math.random()`, `Date.now()`, `new Date()`, `performance.now()`, the network, files or global mutable state
@@ -238,7 +238,11 @@ position. Put `myTurn: true` in it while the game waits for this player: the pho
 **`isOver(state)`** → `null` while the game runs, else the summary (section 8). Called after every step.
 
 **`onTimer(state, id, ctx)`** → like `onIntent`, for a timer the game set. Turn timers, a pause on a hand's result,
-an automatic move when a player runs out of time.
+an automatic move when a player runs out of time. **A turn timer starts when the player's phone shows the turn**
+(D-396): after an AI player's move the phones get it once the table's board has shown it (D-143), and until then
+the game's clock stands still (timers keep their time, `ctx.now()` stops), so set the timer in the step that gives the
+turn, as usual; the platform does the rest. A player whose phone is away is not waited for: their turn timer runs and
+your `onTimer` plays for them, as it does for anyone out of time (the board offers to exchange them, D-144).
 
 **`onSeatChanged(state, seatInfo, ctx)`** → `{ state, events? }`; `seatInfo` is `{ seat, playerId, name, kind, edge }`, the
 new player. Another player plays this seat from now on (section 6). Update what the state
@@ -532,7 +536,7 @@ places itself on the plate.
 | `frontEdge`, `rotation` | Which way the game faces on this board. |
 | `controlSeats`, `boardControl` | Seats this board may act for; whether it may use table controls. |
 | `settings`, `prefs` | The game's settings for this game; display choices. |
-| `timers`, `now`, `receivedAt` | Timer deadlines in host time, the host's clock and when the message arrived: `remainingMs(info, id)` gives a countdown. |
+| `timers`, `now`, `receivedAt` | Timer deadlines in host time, the host's clock when the message went out and when it arrived: `remainingMs(info, id)` gives a countdown. A timer waiting for the board (D-396) is not listed; `update` is called again (`events` empty) when it starts. |
 | `over` | The game has ended. |
 | `aiThinking` | AI players thinking for more than a moment: `{ playerId, seat, since, deadline }`. |
 | `sound` | Sound effects on. |
@@ -718,7 +722,9 @@ Tests use Vitest and run against the real host code.
 
 - **By hand, without a phone:** *Developer settings › Play from the board* on the board (the tools button) (or `BOARD_DECK=1`) puts one
   player's deck beside the board, as on a remote player's page, so you can play your game at one screen with AI players
-  (D-175). Only one person plays at the table meanwhile, since the deck is private; remote players can still join.
+  (D-175). Only one person plays at the table meanwhile, since the deck is private: it can't be switched on while
+  someone is at the table with a phone (remove them first), and no phone joins while it is on (D-397); remote and AI
+  players can still join.
 - **Browser:** `scripts/e2e/` drives a board and phones in Chromium with Playwright; `common.py` has the helpers.
 - What every game should test: a whole game to the end with AI players or scripted moves, that it replays exactly,
   that a seat's view never contains another seat's secrets, that illegal intents are rejected with a reason, an

@@ -37,6 +37,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-363, D-375 | D-383 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
 | D-190 | D-389 | The screen's cookie is `SameSite=Lax`; on the screen, *Back to the table's computer* replaces the link; a start's screen options are not the screen's |
 | D-226, D-352 | D-392 | New AI players start with the table's starting values for the game (the window that chooses it), not only the manifest's; choosing the game again with other starting values changes the AI players that still have them |
+| D-175, D-288 | D-397 | *Play from the board* can't be switched on while someone is at the table with a phone (it no longer takes over that phone's seat); a phone is told before it types a name |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4757,6 +4758,116 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   and 2000: the AI player at the table follows, a new one starts with them, Settings shows both beside their names; one
   changed by hand there keeps its strength when Duel is chosen again with 1200, the other follows).
 
+## Copper Pipes on the public website (13 Dec 2026)
+
+- **D-393 · 2026-12-13 · Klaus** — **Copper Pipes is on the website, with a page of its own.** Asked: add Copper Pipes
+  (extra-games `games/copper-pipes`, in production) everywhere the other public games appear, with its own page
+  `/games/copper-pipes`, the same way as Skat (D-343, D-344) and Last Card; the screenshots taken now from the current
+  game, and taken again once the work in progress in extra-games (more options, a new ranking) is released.
+  - **Where:** the fourteenth game of `GAME_PAGES` (after Skat, with the other extra-games games), so its page, the
+    game directory's card and the previous/next links come from the one template (D-344); the landing page's game card
+    (1–8 players, extra-games, the board and phone pictures), both marquee lines, an awards tab (Master Plumber,
+    Boiler Hero, Saboteur, Lucky Escape; the page and the game have all eighteen), the extra-games repository card,
+    the build page's example repository, the games page's AI players sentence and count (fourteen, seven from
+    extra-games), the README, and one question in the FAQ (how to place a fitting), as Last Card has one.
+  - **The words** come from the game's rules for players, manifest and extra-games E-085 to E-092: an original game
+    (E-085), so no other game is named or linked and the page has no *More about* links but its repository; one to
+    eight players (the manifest's; alone it is for points); hidden fittings on the phone, turned before they are
+    placed; the longest pipe, doubled in the Boiler, or the last front running; teams of two; four AI characters at
+    three levels. The art and the sounds are said to be AI generated, made with Higgsfield (E-089), as the site says
+    of its other AI art (D-390). Until the extra-games work in progress was released, nothing it might change was
+    promised (no hand size, no tie rule, no gauge); once it was, the text took it in (below).
+  - **Screenshots** of the real game, by the site's scripts: the landing pictures from `scripts/site-screenshots.py`
+    (six players, Klaus by phone keeping his front in play until about thirty fittings lie on the board, then his turn
+    with a fitting picked and its route on show; two fronts already sealed in the Boiler), and ten for the page's
+    carousel from `scripts/site_game_pages.py` (the settings window, an AI player's window, the lobby with eight, the
+    landing pictures, eight Hard AI players mid-game, teams of two with Klaus's phone showing the whole board and his
+    partner, the end of a game with the winner's pipe glowing, Awards and Results; as taken again below). Copper Pipes
+    alone is taken again with `python3 scripts/site-screenshots.py ../extra-games copper-pipes`, then `… pages
+    copper-pipes`, then `node scripts/site-games.ts --extra ../extra-games copper-pipes` for its rules and score card.
+  - **The counts and lists of games, made to stay right (Klaus: "yes").** The landing page said "Ten games, and more"
+    and "10 games playable out of the box", left from before Last Card, Skat and Copper Pipes (and the games page
+    "Thirteen"). What each counts: the headline, the number and the directory count every public game the website shows
+    (`GAME_PAGES`: fourteen; a local table downloads all their repositories without a sign-in, D-365, so all are playable
+    out of the box); "come with the platform" the built-in ones (five); "more come from extra-games" that repository's
+    (seven). The headline now reads "Fourteen games, and room for yours." ("and more" stood for the synthesizer and
+    the pedal, now among the fourteen). None is written in the pages any more: `{{gameCount}}`, `{{GameCountWord}}`,
+    `{{builtInWord}}`, `{{extraWord}}` and their capitalised forms are filled from `GAME_PAGES` when a page is made
+    (`gameCounts`, `fillGameCounts`). `llms.txt` named five games of extra-games ("five games", without Skat and Copper
+    Pipes), and of the built-in games left out FreeCell; it now lists FreeCell, all seven of extra-games ("seven
+    games"), and synth-game and ge150pro-game with their games. The lists that can't be computed (the marquee, the
+    repository cards, the build page's example repository, the README's sentence, the games page's AI sentence and
+    llms.txt's example games) are checked against `GAME_PAGES` and the games' manifests by a test, so a new game
+    missing from any of them fails it.
+  - **Copper Pipes 2026.12.13.3 (extra-games E-094 to E-099), taken again before merging.** The pictures and the page
+    follow the released game: the settings window with *Boiler in the middle* and *Fittings in each hand*; *Who
+    starts?* on the board (a tap on Klaus's plate, *Start with Klaus*), replacing the lobby picture; the landing
+    picture in a game with 30 s per turn, Klaus on turn with the pressure gauge risen beside his plate (his phone
+    helper now also keeps his front out of the Boiler, so that the picture is mid-game); eight AI players with the
+    Boiler off; the end of a game of Longest pipe with the ranking beside the board and the brass *Awards and
+    Results* button; the phone's whole board by a tap on the map (its buttons are gone). Ten pictures, as before. The
+    text: the Boiler, the hand of two or three and the time per turn are game settings (the rules now mark such parts
+    "if enabled in the game settings"), ties share the win, the board shows the ranking, and who starts is chosen on
+    the board; the developers' points gain who starts (`skipTimers`, no one's move) and the gauge (`remainingMs`), in
+    place of the shared geometry.
+  *Implementation (Claude):* `apps/cloud/src/site-games.ts`, `apps/cloud/public/site-games/copper-pipes.json` and
+  `shots.json`, `apps/cloud/public/site/copper-pipes*.webp`, `site/games/copper-pipes/`, `site/rules/copper-pipes/`,
+  `site-pages/{home,games,build,faq}.html`, `README.md`, `llms.txt`, `scripts/site-screenshots.py`,
+  `scripts/site_game_pages.py`; the counts in `gameCounts`/`fillGameCounts` (`site-games.ts`), filled by
+  `fillSitePage` (`server.ts`). Checks: `tests/site-games.test.ts` (fourteen games; *the counts and lists of games*:
+  each count as served, each list against `GAME_PAGES`), `scripts/e2e/website.py` (seven extra-games games, fourteen
+  pages, the Copper Pipes awards tab).
+
+## News on the public website (13 Dec 2026)
+
+- **D-394 · 2026-12-13 · Klaus** — **The website has a News page, `/news`, with an RSS feed, `/news.xml`; its entries
+  are written by Claude unless one says otherwise.** (D-394, not D-393: games-service PR #577, Copper Pipes on the
+  website, takes D-393 and is not merged yet.) Klaus asked for a page that reads like a blog, newest entry first, on the
+  relevant changes to Game Table, especially new pages and new games, with an RSS feed; public games only: no private
+  game or repository is named. Each entry has a date (the day it reached production, America/Chicago as the releases'
+  versions), a title, 5 to 20 sentences, a picture where one fits and at least one link to a page of the website or a
+  place on GitHub. The page and the feed say that all entries are written by Claude unless an entry says otherwise;
+  every entry has an author ("Claude" when none is given), shown on the page and in the feed.
+  - **One place for an entry:** `NEWS` in `apps/cloud/src/site-news.ts`, a typed list, newest first, renders both the
+    page (`site-pages/news.html`, one more page of the shell, D-323) and the feed. An entry's `id`
+    (`<date>-<words>`) is its anchor on the page, its permalink `/news#<id>` and the feed item's link and guid, so it
+    never changes once out.
+  - **The feed:** RSS 2.0 at the stable address `/news.xml`, with `atom:link rel="self"`, the channel's description
+    carrying the disclosure, and per item the title, link, `guid isPermaLink="true"`, `pubDate` (noon in Chicago on the
+    entry's day), `dc:creator` (the author) and the entry as HTML in the description, its picture first; every link and
+    picture absolute, from the service's `PUBLIC_URL`. Every page's head links it (`<link rel="alternate"
+    type="application/rss+xml">`), so feed readers find it from any page; the news page has an *RSS feed* button.
+  - **Where:** in the foot of every page, first in the *Play* column. Not in the top bar, which is full (D-344, D-390).
+  - **Not out yet (Claude):** an entry with `draft: true` is on neither the page nor the feed. The Copper Pipes entry is
+    written and marked so: its page and picture come with #577; once #577 is merged, a follow-up sets `draft` to
+    false. *Why:* one flag, one line to change, and a test that drafts stay out; a date in the future would also hide
+    it, but only if #577 happened to merge on that day.
+  - **Pictures:** the website's own where they fit (the table's banner, Skat's and an AI player's window from the game
+    pages, a desktop image); three new ones in `apps/cloud/public/site/news/` (WebP, served under `/site/news/`): the
+    six FreeCell designs side by side, made from the website's pictures of the fans (D-311); the game directory, a
+    screenshot of `/games`; and Smart Box's board with the simulated pedal, from smartbox-game's README (no vendor
+    picture). Every picture has alt text.
+  - **The first entries** (Klaus's list and his later additions), from `git log`, the decisions, the CHANGELOG
+    and the production merges: FreeCell's card designs (21 Nov, D-310), the table page (28 Nov, D-329 to D-333), Skat
+    (29 Nov, extra-games E-056; its pages D-343, D-344, D-356), a page for every game (30 Nov, D-344, D-350, D-351;
+    videos D-366, D-370), request to join (2 Dec, D-379), release notes on GitHub (7 Dec, D-386, extra-games E-082),
+    Smart Box (11 Dec, D-388), the board's hand-back (11 Dec, D-389), new AI players' starting values and Last Card's
+    levels (12 Dec, D-392, extra-games E-093), the desktop images (12 Dec, D-390), smaller changes (D-328, D-362,
+    D-365, D-372, D-373, D-382, D-385, D-387, D-391), and Copper Pipes (12 Dec, a draft until #577).
+  - *2026-12-13, after #577 was merged:* the Copper Pipes entry is out (`draft: false`), brought up to the game in
+    production (2026.12.13.4: who starts, two or three fittings in a hand, the Boiler as a setting, the pressure gauge
+    with a time per turn, the ranking at the end), with the landing page's picture from #577. One more entry, dated
+    13 Dec, the day of the release that brings this page: the move times in the statistics (D-395), the turn timers
+    (D-396), *Play from the board* for one person at the table (D-397), and this page.
+  *Implementation (Claude):* `apps/cloud/src/site-news.ts`, `apps/cloud/public/site-pages/news.html`, `SITE_PAGES`,
+  the feed's route and `/site/news/` in `server.ts`, the head and the foot in `shell.html`,
+  `scripts/check-site-links.mjs`. Checks: `tests/site-news.test.ts` (the entries' fields, 5 to 20 sentences, links,
+  alt text, nothing private; drafts left out and the order; the feed well-formed, newest first, with every field and
+  only absolute links, the disclosure; the page with every entry's date, author, anchor, links and pictures, the feed
+  linked, the foot's link), `tests/website.test.ts` (the pages, sizes), `scripts/e2e/website.py` (at a desktop and a
+  phone width: from the foot to the page, the entries newest first, every picture loads with alt text, a permalink
+  lands on its entry, no sideways scrolling; the feed parsed by an XML parser).
+
 ## The time a move took, in the statistics (13 Dec 2026)
 
 - **D-395 · 2026-12-13 · Klaus** — **A move's time in the statistics is the time the player had their move in front
@@ -4803,6 +4914,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     the table, so it runs while the board shows the moves before and the phone has not got its turn (up to 20 s), and
     while the phone is away. And the countdown a phone shows for a message held for the board (`remainingMs`, `info.now`
     is the host's clock when the message was made, not when it went out) shows that much more time than is left.
+    *Fixed by D-396.*
   *Implementation (Claude):* `apps/table-host/src/stats.ts` (`paceOf`: the spans paused and away, `covered`, the
   phones' catch-up), `apps/table-host/src/runtime.ts` (the `delivered` record, `noteDelivered`), `table.ts`
   (`deckCaughtUp`), `server.ts` (`releaseShown` notes a phone that got what was held for it), `moves.ts` (no row);
@@ -4813,3 +4925,110 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   shown an AI's move, and the human's move timed from it), `scripts/e2e/pace.py` (Coin Flip: Ann's phone goes away
   before her turn, the AI player guesses meanwhile, she comes back after 8 s and guesses at once: Awards and Results
   shows 3 moves, 0.0 s per move, longest 0.1 s; `main` showed 2.3 s and 6.9 s).
+
+- **D-396 · 2026-12-13 · Klaus** — **A game's timers start when the phones show what came before: after an AI
+  player's move the game's clock stands still until the phones have it, and a phone's countdown is the time really
+  left.** For every game, with no change to any game. Klaus: "yes: fix the turn timers too, for every game." It
+  follows D-395, which found the flaw, and amends D-126 (game time) and D-143.
+  - **The flaw.** A turn timer (`ctx.setTimer` in the step that gives the turn) started on the table at that step. After
+    an AI player's move the phones get it only once the table's board has shown it (D-143, up to the 20 s pacing
+    timeout of D-141), so the next player lost that time before their phone showed the turn. And the countdown was
+    wrong the other way: a message held for the board carried `now`, the host's clock when it was made, so the phone
+    counted from then. Measured on `main` (`tests/board-clock.test.ts` against the old code): Coin Flip with 5 s rounds
+    and the board taking 1.5 s over the flip, the phone said 5.0 s left while the table had 3.45 s; with 8 s rounds and a
+    board taking 6 s (`scripts/e2e/pace.py`), the phone got round 2 with 2 s left.
+  - **The game's clock waits for the board.** From an AI player's move, when the table's board paces the game (D-141:
+    a local board, pacing on), until the board has shown it (its `idle`), the board has been silent for the pacing
+    timeout, the board goes, or another change (a person's move, a timer, a seat change) sends the phones everything
+    at once: the game's clock stands still, as in a pause. Timers keep their time (also those the AI's move sets, so a
+    turn timer starts with the turn on the phone), and game time (`ctx.now()`, D-126) leaves it out, so clocks kept
+    with it (Chess) don't charge the player for the board's showing either. Not a pause for anything else: nothing is
+    logged, the board and phones show no pause, and it composes with a real pause (either one keeps the clock still).
+    A timer waiting for the board can still be skipped from the board (*Next hand*, D-136). Without a local board,
+    with pacing off (`BOARD_PACING=0`), in simulations and in replay, nothing is held: AI players and their timers are
+    as before.
+  - **Deterministic.** Replay never runs timers: it takes each firing and each input's game time (`gt`) from the log,
+    which records them as they happened. So the hold needs no record of its own and every log replays as before.
+  - **Countdowns.** A message held for the board gets the timers' deadlines and `now` when it goes out, not when it was
+    made; a timer waiting for the board is not listed (as in a pause). When the clock goes on, boards and the phones
+    that have everything get the new deadlines (`game timers {timers, now}`); the platform's board and deck call the
+    game's `update` again with empty `events`. `remainingMs(info, id)` is unchanged and now right.
+  - **A phone that is away: the timer runs** (Claude, checked against D-119, D-144, D-236 and the code). The platform
+    does not know whose turn a timer is for: pausing timers for an away phone would stop every timer in the game (in
+    Hold'em a folded player's locked phone would stop the table). A turn timer is the table's choice to keep the game
+    moving: when it runs out the game plays for the player (Pachisi moves for them, Hold'em checks or folds, Coin Flip
+    flips without them) and the seat waits for its phone as before (D-144), with the board's *Exchange* and the table
+    rule that hands an away seat to an AI (D-236). A timer that never ran out would hold the table until someone
+    exchanged the player. A game that can't go on without a player says so (`canContinueWithout`, D-119): that pauses
+    the game, and its timers with it. The statistics leave the time away out (D-395).
+  - **Games.** None needs a change. Checked: in games-service Pachisi (`turn`), Hold'em (`turn`, `next`), Coin Flip
+    (`round`), Roulette (`betting`, `next`), Card Sling (`ai`), FreeCell (`ctx.now()` only, one player, no AI); in
+    extra-games Backgammon (`turn`, `pass`, `autoroll`, `next`), Chess (`flag` and its clocks by `ctx.now()`), Copper
+    Pipes (`turn`: the pressure gauge reads `remainingMs(info, "turn")` and fades in 2 s after the timer starts, so it
+    now starts with the turn on the phone; `start`, picks), Last Card, Liar's Dice and Mexican Train (`turn`, `next`),
+    Skat (`next`). Every countdown there reads `remainingMs` and shows nothing while a timer is not listed, as in a
+    pause. In a phase where several players move at once, an AI player's move stops the clock while the board shows it
+    (the phones don't have it either); that is short, since AI moves show at once there (D-143).
+  *Implementation (Claude):* `apps/table-host/src/runtime.ts` (`holdForBoard`, `releaseForBoard`, `heldForBoard`: the
+  clock's `stops`, a pause and the board; `skipTimer` while held), `table.ts` (`submitFor` holds before an AI's step,
+  `holdClockUntil`, `releaseClock` on the board's `idle`, its timeout, the board going, or any other change; the event
+  `timers`), `server.ts` (held views are stamped when they go out, `timingNow`, `game timers`), `public/board/board.js`
+  and `public/deck/deck.js` (`game timers`); the SDK's comments, the developer guide (sections 5 and 9), the log
+  format. Checks: `tests/board-clock.test.ts` (a turn timer set by a held move keeps its 10 s through 15 s on the board,
+  game time leaves the hold out, nothing logged, replay the same; a hold and a pause together; skipping a held timer;
+  on the table: Coin Flip's round timer set by an AI's guess waits 1.5 s for the board and the phone's countdown matches
+  the table's within 150 ms; an away phone's round runs out and the game goes on; AI players without a board never
+  hold), `scripts/e2e/pace.py` (a second part: the board's `idle` for the flip held back 6 s; the phone gets round 2
+  with 8 s on its countdown and a guess when it says 3 s counts for round 2).
+
+## Play from the board: one person at the table, on the board (13 Dec 2026)
+
+- **D-397 · 2026-12-13 · Klaus** — **Play from the board can't be switched on while someone is at the table with a
+  phone; while it is on, no phone joins at the table.** Klaus: with the lobby setting "Deck on the board, no phone"
+  (*Play from the board*, Developer settings, `boardDeck`, D-175) the table has only one local player, the person playing
+  on the board; so with a local player already at the table it can't be switched on: trying it shows an error that
+  says why in plain words, and the setting stays off. The other way round, while it is on no further local player can
+  be added or join, by any way. It amends D-175 and D-288, where one person at the table with a phone could stay and
+  the deck beside the board took over their seat under their name.
+  - **Who counts.** A *local player* in the code is a person with `kind: "human"` and `location: "local"` (AI players
+    have `location: "local"` too, so the kind matters) still in the game (`localPeople()`: one who left a running game,
+    D-158, has no session and doesn't count). Away phones count: the person is still at the table. The board's own player
+    counts as local too, so the rule is "a person at the table other than the board's own": a player who joined from
+    the deck beside the board (`onBoard`, private to the table) is not in the way, also after the setting was off and
+    goes on again (they take their seat back on the board). A phone that takes that seat (back by name after leaving a
+    game) makes them a phone's player again. **Remote players** don't count, also on a phone (an invite opened there):
+    they are not at the table, so the deck beside the board stays private (D-175: "Remote players are OK, and so are
+    watchers"); nor do AI players and watchers.
+  - **Switching on is refused** (409, code `board-deck-local`, in `setDeveloper`, the table's own check: a remote
+    board, the API and the board all go through it; a refused change leaves everything as it was) with: "Ann is at the
+    table with a phone. Play from the board is for a single player at the table, the one on the board: remove Ann
+    first." With more: "Ann and Ben are at the table with phones. … remove them first." The board shows it as it shows
+    every refusal, in a toast; a toast now stays 50 ms per character, at least 3.5 s as before, so a reason that says
+    why can be read. D-288's "Game is full, first remove a player." stays for a table without a free seat and without
+    the board's own player. The setting's description in Advanced adds "Only while nobody is at the table with a phone."
+  - **Joining while it is on**, every way checked (all were closed already, by `join()` and `joinRequestClosed()`):
+    the join QR code and a typed code (`join`, 403 `board-deck`); Request to join (D-379: not offered, refused, a
+    request waiting when the setting goes on ends, and the board's Yes can't seat it); an exchange for someone at the
+    table (409, hidden on the board; an open one closes when the setting goes on, so its code stops working); a person
+    who left a game, or whose seat an AI player took (D-222), coming back with their name on a phone; the board's
+    add-seat controls (+ AI player, invites, the seat count) add no local player. What was missing was the phone's
+    side: its seat check said "free", so a phone asked for a name before being turned away. Now `/j/<code>/seat`
+    answers `{ free: false, boardDeck: true, message }` and the phone shows "Played from the board" with: "This table
+    is played from its board right now: its one player at the table plays on the board, without a phone, so phones
+    can't join here. Remote players join with an invite." (the same text for every refusal above), and looks again
+    by itself, so it can join once the setting is off. The board needs no message of its own: nothing gets that far.
+  - **Edge cases.** The board's player leaves: in the lobby the seat is free and the deck beside the board takes a
+    name again; during a game the seat waits (D-158) for an AI player, a remote player, or the board's deck with that
+    name, never a phone. The setting is in memory, on at start only with `BOARD_DECK=1`, when nobody is at the table
+    yet, and kept from game to game; since it can't go on while a phone is at the table, a kept "on" never drops a
+    seated player. *Board on another screen* (D-190, D-389): the screen's browser has the board's page and its deck
+    has its own saved session, so taking the board there (or back to the table's computer) the deck takes over the
+    board's player by name, as after a reload; still one person.
+  *Implementation (Claude):* `apps/table-host/src/table.ts` (`setDeveloper`, `onBoard`, `boardDeckPhonesText`,
+  `BOARD_DECK_NO_PHONES`), `server.ts` (the seat check), `public/deck/deck.js` (the page instead of the name form),
+  `public/board/board.js` (the toast's time, Advanced's text). Checks: `tests/board-deck.test.ts` (refused with one
+  phone, away or not, state unchanged; two; remote and AI players fine; the board's own player off and on again; every
+  way to join while on; an exchange's code closed; the board's player leaving in the lobby and in a game; on from the
+  start and over two games), `scripts/e2e/board_deck.py` (Ann on her phone: the toast with the reason, the board stays
+  and the switch off; on: a phone by the QR code's link and one typing the code see "Played from the board" without a
+  name form, and no Request to join).

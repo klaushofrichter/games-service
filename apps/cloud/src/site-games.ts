@@ -64,7 +64,7 @@ export const GUIDE: Record<string, string> = {
 };
 
 const W = "https://en.wikipedia.org/wiki/";
-/** The thirteen public games, in the order of the landing page's list. */
+/** The fourteen public games, in the order of the landing page's list. */
 export const GAME_PAGES: GamePage[] = [
   {
     id: "holdem", from: "built-in",
@@ -187,6 +187,20 @@ export const GAME_PAGES: GamePage[] = [
     video: { youtubeId: "D-wh7wDRM4Q", title: "Skat on the Game Table" },
   },
   {
+    // An original game (extra-games E-085): no other game is named or linked, and it has no Wikipedia page to follow.
+    id: "copper-pipes", from: "extra",
+    line: "Lay copper fittings on a hex board and lead your steam through the pipes, clear of the rim and the others.",
+    lede: "A game of its own for one to eight, in steampunk copper and brass. Every player's steam front starts at a valve on the rim of a hex board, and the board asks who starts: a random draw, or a tap on a player's plate. On your turn you turn a fitting on your phone, where your hand stays hidden, and lay it where your front waits; every front at that cell follows the pipes until it waits at the next empty cell, vents at the rim or bursts against another front. Play for the longest pipe or to be the last front running, alone or in teams of two; a tie shares the win, and the board shows the ranking at the end. Game settings choose a Boiler in the middle that doubles a pipe reaching it, two or three fittings in each hand, and a time per turn, shown by a pressure gauge beside the plate of the player on turn. AI players with four characters at three levels. The board's art and the sounds are AI generated, made with Higgsfield.",
+    links: [],
+    dev: [
+      { text: "AI players with a character (Cautious, Long-pipe, Boiler-runner, Saboteur) and a level (Easy, Normal, Hard), tuned with a simulation tool that plays whole games on the platform's runtime through each seat's view.", links: ["games/copper-pipes/ai/agent.ts", "scripts/pipes-sim.ts", "#7-ai-players"] },
+      { text: "A preview from the rules: the phone's view carries what each fitting in each position would do, from public facts and the player's own hand, so the phone shows the steam's route before *Place*.", links: ["games/copper-pipes/rules.ts", "#5-the-rules-rulests"] },
+      { text: "Who starts, chosen on the board without anybody's move: a tap on a plate or *Start* fires one of the rules' timers early (`skipTimers`), so the platform's time per move never counts the choosing.", links: ["games/copper-pipes/board.js", "games/copper-pipes/rules.ts", "#9-the-board-ui-boardjs"] },
+      { text: "A pressure gauge for the time per turn, driven by the platform's turn timer (`remainingMs`), and badges on the platform's seat plates (`seatPlates`): Steam, Vented, Burst, Boiler and a team's letter.", links: ["games/copper-pipes/board.js", "games/copper-pipes/assets/geometry.js", "#9-the-board-ui-boardjs"] },
+      { text: "Eighteen awards, from Master Plumber to Grand Network, each backed by statistics the rules keep from the first move; ties share the win.", links: ["games/copper-pipes/rules.ts", "#8-the-end-of-a-game"] },
+    ],
+  },
+  {
     id: "freecell", from: "built-in",
     // Klaus's own video (D-366), like Skat's.
     video: { youtubeId: "DbE1e7w6mkA", title: "FreeCell on the Game Table" },
@@ -256,6 +270,32 @@ export const GAME_PAGES: GamePage[] = [
     ],
   },
 ];
+
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+/**
+ * The counts of games the website's pages say (D-393), from GAME_PAGES, so that they never fall behind the directory:
+ * `{{gameCount}}` (a number), `{{gameCountWord}}`, `{{builtInWord}}` and `{{extraWord}}` (words), and the same with a
+ * capital first letter (`{{GameCountWord}}`, …). Filled into every page of the website but a game's own.
+ */
+export function gameCounts(): Record<string, string> {
+  const word = (n: number) => NUMBER_WORDS[n] ?? String(n);
+  const words: Record<string, string> = {
+    gameCountWord: word(GAME_PAGES.length),
+    builtInWord: word(GAME_PAGES.filter((g) => g.from === "built-in").length),
+    extraWord: word(GAME_PAGES.filter((g) => g.from === "extra").length),
+  };
+  const out: Record<string, string> = { gameCount: String(GAME_PAGES.length) };
+  for (const [k, v] of Object.entries(words)) {
+    out[k] = v;
+    out[k[0]!.toUpperCase() + k.slice(1)] = v[0]!.toUpperCase() + v.slice(1);
+  }
+  return out;
+}
+/** A page with its game counts filled in (only those places: the others are filled elsewhere). */
+export function fillGameCounts(html: string): string {
+  const counts = gameCounts();
+  return html.replace(/\{\{(\w+)\}\}/g, (all, name: string) => counts[name] ?? all);
+}
 
 export const SOURCE: Record<GamePage["from"], { label: string; repo: string }> = {
   "built-in": { label: "Built in", repo: "klaushofrichter/games-service" },

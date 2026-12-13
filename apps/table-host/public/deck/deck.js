@@ -77,6 +77,8 @@ let retry = 0;
 let joinError = "";
 /** No free seat at the table (D-129): the reason, shown instead of the name form until a seat is free. */
 let noSeat = null;
+/** The table is played from its board (D-175): no phone joins at the table, and the page says so in place of a name (D-397). */
+let boardOnly = false;
 let suggested = ""; // "Player N" from the table (D-244)
 /**
  * The name this phone's player gave themselves (D-307): kept in this phone's browser, and put into the name field
@@ -127,6 +129,7 @@ async function checkSeat() {
     }
     const was = noSeat;
     noSeat = b.free ? null : b.message;
+    boardOnly = !b.free && !!b.boardDeck;
     if (noSeat) watchSeat();
     if (was !== noSeat && !me) render();
   } catch {
@@ -209,6 +212,13 @@ function connect(hello) {
           // The deck beside the board (D-175) takes a seat with the table key, not a QR code: a session saved from an
           // earlier run that the table no longer knows just goes, and the name form shows without a warning (D-218).
           banner = BOARD && hello.sessionToken ? "" : msg;
+          // Played from the board (switched on after this page asked, D-397): the page that says so, looking again.
+          if (m.payload.code === "board-deck" && !BOARD && !REMOTE && joinToken) {
+            banner = "";
+            noSeat = msg;
+            boardOnly = true;
+            watchSeat();
+          }
         } else if (!me && (m.payload.code === "name-taken" || m.payload.code === "name-invalid")) {
           joinError = msg; // the form stays, with the reason under the name (D-148)
           const el = body.querySelector("#join-error");
@@ -218,6 +228,7 @@ function connect(hello) {
           if (REMOTE) banner = msg;
           else {
             noSeat = msg;
+            boardOnly = false;
             watchSeat();
           }
         } else if (!resolve) toast(msg);
@@ -234,6 +245,10 @@ function connect(hello) {
       phoneRests(!!state.boardResting);
     } else if (m.ch === "store" && m.type === "changed") {
       game?.store?.changed(m.payload); // the game's data on the table changed (D-302)
+    } else if (m.ch === "game" && m.type === "timers") {
+      // The game's clock went on after the board showed an AI player's move (D-396): the countdowns from now.
+      if (!gameMsg) return;
+      gameMsg = { ...gameMsg, timers: m.payload.timers ?? {}, now: m.payload.now, receivedAt: Date.now() };
     } else if (m.ch === "game" && m.type === "view") {
       gameMsg = { ...m.payload, receivedAt: Date.now() };
       // When it becomes this player's turn the game's tab comes to the front (D-123).
@@ -859,7 +874,7 @@ function renderJoin() {
   if (noSeat) {
     // No free seat (D-129): instead of the name form, why not and what would help; the page looks again by itself.
     if (body.querySelector("#no-seat")?.dataset.msg === noSeat) return;
-    body.innerHTML = `<div id="no-seat" class="card center"><div class="eyebrow">Game Table</div><h1>No free seat</h1>
+    body.innerHTML = `<div id="no-seat" class="card center"><div class="eyebrow">Game Table</div><h1>${boardOnly ? "Played from the board" : "No free seat"}</h1>
       <p class="muted">${esc(noSeat)}</p><p class="faint" style="font-size:.85em">This page checks again by itself.</p></div>`;
     body.querySelector("#no-seat").dataset.msg = noSeat;
     return;

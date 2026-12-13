@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { devLinkHref, GAME_PAGES, pictureSize, sizedPictures, youtubeUrl, youtubeThumb, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
+import { devLinkHref, GAME_PAGES, gameCounts, pictureSize, sizedPictures, youtubeUrl, youtubeThumb, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
 import { licenceOf, missingDevLinks, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -56,11 +56,11 @@ const EXTERNAL = new Set([
 ]);
 
 describe("the games' pages (D-344)", () => {
-  it("has the landing page's cards in step with GAME_PAGES: the thirteen public games, their names, players and sources", async () => {
+  it("has the landing page's cards in step with GAME_PAGES: the fourteen public games, their names, players and sources", async () => {
     const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
     const cards = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)", name: "([^"]+)", players: "([^"]+)", src: "([a-z0-9-]+)"/g)];
     expect(cards.map((m) => m[1])).toEqual(GAME_PAGES.map((g) => g.id));
-    expect(cards).toHaveLength(13);
+    expect(cards).toHaveLength(14);
     for (const [, id, name, players, src] of cards) {
       const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
       const page = GAME_PAGES.find((g) => g.id === id)!;
@@ -109,7 +109,7 @@ describe("the games' pages (D-344)", () => {
     const dir = await (await get("/games")).text();
     expect(dir).toContain("<title>Games · Game Table</title>");
     for (const { id } of GAME_PAGES) expect(dir, id).toContain(`href="/games/${id}"`);
-    expect(dir.match(/class="gcard /g)).toHaveLength(13);
+    expect(dir.match(/class="gcard /g)).toHaveLength(14);
     expect((await get("/games/no-such-game")).status).toBe(404);
     expect((await get("/games/")).status).toBe(404);
     const all = await shots();
@@ -275,5 +275,81 @@ describe("the games' pages (D-344)", () => {
     expect(pictureSize(Buffer.from('<svg width="100%" height="60" viewBox="0 0 300 120">'), "a.svg")).toEqual({ width: 150, height: 60 });
     expect(pictureSize(Buffer.from('<svg width="64">'), "a.svg")).toBeNull();
     expect(await sizedPictures('<p><img src="/site/rules/none/x.svg" alt=""></p>')).toBe('<p><img src="/site/rules/none/x.svg" alt=""></p>');
+  });
+});
+
+// Every count and every list of the public games on the website, the README and llms.txt follows GAME_PAGES (D-393):
+// a new game can't be left out of one of them again.
+describe("the counts and lists of games (D-393)", () => {
+  const names = async () => {
+    const out: Record<string, { name: string; from: string; ai: boolean; max: number }> = {};
+    for (const { id, from } of GAME_PAGES) {
+      const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
+      out[id] = { name: d.name, from, ai: d.ai.supported, max: d.players.max };
+    }
+    return out;
+  };
+  const from = (all: Awaited<ReturnType<typeof names>>, f: string) => Object.entries(all).filter(([, g]) => g.from === f);
+
+  it("says how many games there are, counted from GAME_PAGES", async () => {
+    const c = gameCounts();
+    expect(c.gameCount).toBe(String(GAME_PAGES.length));
+    expect(c.GameCountWord).toBe("Fourteen");
+    expect(c.builtInWord).toBe("five");
+    expect(c.extraWord).toBe("seven");
+    await start();
+    const home = await (await get("/")).text();
+    const dir = await (await get("/games")).text();
+    for (const html of [home, dir]) expect(html).not.toMatch(/\{\{(gameCount|gameCountWord|builtInWord|extraWord)\}\}/i);
+    expect(home).toContain(`<b data-count="${GAME_PAGES.length}" data-suffix=" games">0</b><span>playable out of the box</span>`);
+    expect(home).toContain(`>${c.GameCountWord} games, and room for yours.</h2>`);
+    expect(home).toContain(`${c.BuiltInWord} games come with the platform, one of them a solitaire for one player on the board; ${c.extraWord} more come from`);
+    expect(dir).toContain(`${c.GameCountWord} games for one to eight players around one screen: ${c.builtInWord} built into the platform, ${c.extraWord} from`);
+    expect(dir.match(/class="gcard /g)).toHaveLength(GAME_PAGES.length);
+    // "…, a synthesizer and a guitar pedal's remote control": the other sources have one game each.
+    expect(GAME_PAGES.filter((g) => g.from === "synth" || g.from === "ge150").map((g) => g.id)).toEqual(["fm1-synth", "ge150-pro"]);
+    expect(GAME_PAGES.every((g) => ["built-in", "extra", "synth", "ge150"].includes(g.from))).toBe(true);
+  });
+
+  it("names every game wherever the website, the README and llms.txt list them", async () => {
+    const all = await names();
+    const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
+    const games = await readFile(join(ROOT, "apps/cloud/public/site-pages/games.html"), "utf8");
+    const build = await readFile(join(ROOT, "apps/cloud/public/site-pages/build.html"), "utf8");
+    const readme = await readFile(join(ROOT, "README.md"), "utf8");
+    const llms = await readFile(join(ROOT, "llms.txt"), "utf8");
+    const ids = (html: string) => [...html.matchAll(/href="\/games\/([a-z0-9-]+)"/g)].map((m) => m[1]).sort();
+    // The marquee: both lines, every game for more than one.
+    const lines = home.match(/<div class="marquee"[^>]*><div class="track">\n(.*)\n(.*)\n<\/div><\/div>/)!;
+    const several = Object.entries(all).filter(([, g]) => g.max > 1).map(([id]) => id).sort();
+    expect(ids(lines[1]!)).toEqual(several);
+    expect(lines[2]).toBe(lines[1]);
+    // The repository cards: each repository's games.
+    for (const [repo, f] of [["games-service", "built-in"], ["extra-games", "extra"]] as const) {
+      const card = home.match(new RegExp(`klaushofrichter/${repo}<small>.*?<div class="gl">(.*?)</div>`))![1]!;
+      expect(ids(card), repo).toEqual(from(all, f).map(([id]) => id).sort());
+    }
+    const extraNames = from(all, "extra").map(([, g]) => g.name);
+    // The build page's example repository and the README.
+    const example = build.match(/<b>Example repository<\/b><span>([^<]+)<\/span>/)![1]!;
+    for (const n of extraNames) expect(example, n).toContain(n);
+    const sentence = readme.match(/is the public example, with ([^;]+);/)![1]!;
+    for (const n of extraNames) expect(sentence, n).toContain(n);
+    // The games page: who gets AI players, and the games for one.
+    const ai = games.match(/<h3>Empty seats get AI players<\/h3><p>(.*?)<\/p>/)![1]!;
+    const [withAi, forOne] = [ai.slice(0, ai.indexOf("fill empty seats")), ai.slice(ai.indexOf("fill empty seats"))];
+    for (const [id, g] of Object.entries(all)) expect(g.ai ? withAi : forOne, id).toContain(g.name);
+    // llms.txt: each built-in game by its folder, the example repository's games and how many, the other repositories.
+    const examples = llms.slice(llms.indexOf("## Example games"), llms.indexOf("## Running it"));
+    for (const [id, g] of from(all, "built-in")) expect(examples, id).toContain(`[${g.name}](https://github.com/klaushofrichter/games-service/tree/main/games/${id})`);
+    const extraLine = examples.split("\n").find((l) => l.startsWith("- [Example game repository](https://github.com/klaushofrichter/extra-games)"))!;
+    for (const n of extraNames) expect(extraLine, n).toContain(n);
+    const word = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][extraNames.length];
+    expect(llms).toContain(`(${word} games, tests against the platform, CI)`);
+    for (const f of ["synth", "ge150"] as const) {
+      const line = examples.split("\n").find((l) => l.includes(`(https://github.com/${SOURCE[f].repo})`))!;
+      expect(line, f).toBeDefined();
+      for (const [, g] of from(all, f)) expect(line, g.name).toContain(g.name);
+    }
   });
 });

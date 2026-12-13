@@ -90,7 +90,7 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 | **Invite** | A link from the game service that brings a remote player or watcher to the table; its code is 8 letters (D-379). | `invite` | — |
 | **Table key** | The secret that lets a browser control the table (the board, its settings, the board control API). | `TABLE_KEY` | password |
 | **Board control** | What a board may do for players: moves by touching the board (`boardIntents`) for the seats in `info.controlSeats`, and skipping a wait. A remote board controls only its own player's seat. | `boardControl`, `controlSeats`, `remoteControl` | — |
-| **Play from the board** | A developer setting: one player's deck shown beside the board, to test without a phone (D-175). | `boardDeck` | — |
+| **Play from the board** | A developer setting: one player's deck shown beside the board, to test without a phone (D-175). The board's player is then the only person at the table: no phone joins, and it can't go on while one is at the table (D-397). | `boardDeck` | — |
 | **Settings** | The table's choices for a game (rounds, timers, house rules), set in the lobby before it starts. | `settings` (manifest) | options (that's an AI player's), config |
 | **Table rules** | The table's own choices for games with AI players, in the board's settings outside a game: whether an away player is replaced by an AI player after 3 or 5 minutes (D-236), and whether AI players get different play styles (D-237). | `rules`, `POST /rules` | — |
 | **Preferences** | How the board looks and sounds for a game (a background, card speed, sound), changeable any time. | `prefs` | settings |
@@ -142,7 +142,7 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 | **Access code** | A code from the console that approves a table at once and decides its games (D-113). | `accessCode`, `TABLE_CODE` | licence key |
 | **Download token** | A token from the console that lets someone (or an AI agent) download game logs. | `download-tokens` | API key |
 | **Game key** | A key from the console (`gtk_…`) that lets a table installed from a package download the private repositories' games from the service, for people without GitHub access; it expires after 1 to 12 months, and the games it downloaded keep working (D-362). | `game-keys`, `GAME_KEY`, `--game-key`, `download-games` | token, licence key, download token (that one is for logs) |
-| **Website** | The public page at `/` of the game service, with the terms of service at `/terms`. | `site-pages/` (`shell.html` and a file per page), `terms.html` | landing page (fine in conversation) |
+| **Website** | The public page at `/` of the game service, with the terms of service at `/terms` and the news at `/news` (its feed `/news.xml`). | `site-pages/` (`shell.html` and a file per page), `terms.html` | landing page (fine in conversation) |
 
 ## Where the words still differ
 
