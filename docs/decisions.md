@@ -4756,3 +4756,36 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   replacement, simulations), `scripts/e2e/ai_style.py` (no group for Coin Flip; Duel's group with Random first; Random
   and 2000: the AI player at the table follows, a new one starts with them, Settings shows both beside their names; one
   changed by hand there keeps its strength when Duel is chosen again with 1200, the other follows).
+
+## Copper Pipes on the public website (13 Dec 2026)
+
+- **D-393 · 2026-12-13 · Klaus** — **Copper Pipes is on the website, with a page of its own.** Asked: add Copper Pipes
+  (extra-games `games/copper-pipes`, in production) everywhere the other public games appear, with its own page
+  `/games/copper-pipes`, the same way as Skat (D-343, D-344) and Last Card; the screenshots taken now from the current
+  game, and taken again once the work in progress in extra-games (more options, a new ranking) is released.
+  - **Where:** the fourteenth game of `GAME_PAGES` (after Skat, with the other extra-games games), so its page, the
+    game directory's card and the previous/next links come from the one template (D-344); the landing page's game card
+    (1–8 players, extra-games, the board and phone pictures), both marquee lines, an awards tab (Master Plumber,
+    Boiler Hero, Saboteur, Lucky Escape; the page and the game have all eighteen), the extra-games repository card,
+    the build page's example repository, the games page's AI players sentence and count (fourteen, seven from
+    extra-games), the README, and one question in the FAQ (how to place a fitting), as Last Card has one.
+  - **The words** come from the game's rules for players, manifest and extra-games E-085 to E-092: an original game
+    (E-085), so no other game is named or linked and the page has no *More about* links but its repository; one to
+    eight players (the manifest's; alone it is for points); hidden fittings on the phone, turned before they are
+    placed; the longest pipe, doubled in the Boiler, or the last front running; teams of two; four AI characters at
+    three levels. The art and the sounds are said to be AI generated, made with Higgsfield (E-089), as the site says
+    of its other AI art (D-390). Nothing that the extra-games work in progress may change is promised: no hand size,
+    no tie rule, no gauge.
+  - **Screenshots** of the real game, by the site's scripts: the landing pictures from `scripts/site-screenshots.py`
+    (six players, Klaus by phone keeping his front in play until about thirty fittings lie on the board, then his turn
+    with a fitting picked and its route on show; two fronts already sealed in the Boiler), and ten for the page's
+    carousel from `scripts/site_game_pages.py` (the settings window, an AI player's window, the lobby with eight, the
+    landing pictures, eight Hard AI players mid-game, teams of two with Klaus's phone showing the whole board and his
+    partner, the end of a *Last front running* game with the winner's pipe glowing, Awards and Results). Copper Pipes
+    alone is taken again with `python3 scripts/site-screenshots.py ../extra-games copper-pipes`, then `… pages
+    copper-pipes`, then `node scripts/site-games.ts --extra ../extra-games copper-pipes` for its rules and score card.
+  *Implementation (Claude):* `apps/cloud/src/site-games.ts`, `apps/cloud/public/site-games/copper-pipes.json` and
+  `shots.json`, `apps/cloud/public/site/copper-pipes*.webp`, `site/games/copper-pipes/`, `site/rules/copper-pipes/`,
+  `site-pages/{home,games,build,faq}.html`, `README.md`, `scripts/site-screenshots.py`, `scripts/site_game_pages.py`.
+  Checks: `tests/site-games.test.ts` (fourteen games), `scripts/e2e/website.py` (seven extra-games games, fourteen
+  pages, the Copper Pipes awards tab).

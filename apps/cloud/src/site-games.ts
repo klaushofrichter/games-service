@@ -64,7 +64,7 @@ export const GUIDE: Record<string, string> = {
 };
 
 const W = "https://en.wikipedia.org/wiki/";
-/** The thirteen public games, in the order of the landing page's list. */
+/** The fourteen public games, in the order of the landing page's list. */
 export const GAME_PAGES: GamePage[] = [
   {
     id: "holdem", from: "built-in",
@@ -185,6 +185,20 @@ export const GAME_PAGES: GamePage[] = [
     // Klaus's own video of Skat on the board; its title on YouTube is only the website's address (D-356).
     // Only the title, no length or other line: Klaus may edit the video without changing the page (D-358, D-361).
     video: { youtubeId: "D-wh7wDRM4Q", title: "Skat on the Game Table" },
+  },
+  {
+    // An original game (extra-games E-085): no other game is named or linked, and it has no Wikipedia page to follow.
+    id: "copper-pipes", from: "extra",
+    line: "Lay copper fittings on a hex board and lead your steam through the pipes, clear of the rim and the others.",
+    lede: "A game of its own for one to eight, in steampunk copper and brass. Every player's steam front starts at a valve on the rim of a hex board; on your turn you turn a fitting on your phone, where your hand stays hidden, and lay it where your front waits. Every front at that cell follows the pipes: it waits at the next empty cell, vents at the rim, bursts against another front, or reaches the Boiler in the middle. Play for the longest pipe, doubled in the Boiler, or to be the last front running, alone or in teams of two. AI players with four characters at three levels. The board's art and the sounds are AI generated, made with Higgsfield.",
+    links: [],
+    dev: [
+      { text: "AI players with a character (Cautious, Long-pipe, Boiler-runner, Saboteur) and a level (Easy, Normal, Hard), tuned with a simulation tool that plays whole games on the platform's runtime through each seat's view.", links: ["games/copper-pipes/ai/agent.ts", "scripts/pipes-sim.ts", "#7-ai-players"] },
+      { text: "A preview from the rules: the phone's view carries what each fitting in each position would do, from public facts and the player's own hand, so the phone shows the steam's route before *Place*.", links: ["games/copper-pipes/rules.ts", "#5-the-rules-rulests"] },
+      { text: "One geometry for the board, the phone and the rules, kept equal by a test.", links: ["games/copper-pipes/assets/geometry.js", "games/copper-pipes/pipes.ts"] },
+      { text: "Badges on the platform's seat plates (`seatPlates`): Steam while a front runs, then Vented, Burst or Boiler, and a team's letter.", links: ["games/copper-pipes/board.js", "#9-the-board-ui-boardjs"] },
+      { text: "Eighteen awards, from Master Plumber to Grand Network, each backed by statistics the rules keep from the first move.", links: ["games/copper-pipes/rules.ts", "#8-the-end-of-a-game"] },
+    ],
   },
   {
     id: "freecell", from: "built-in",
