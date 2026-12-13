@@ -512,6 +512,12 @@ export interface GameAvailability {
   players: number[];
   settings: Manifest["settings"];
   aiOptions: Manifest["ai"]["options"];
+  /**
+   * How the table's new AI players of this game start (D-392), per AI option: the value the table chose in the window
+   * that chooses the game, or `{ random: true }` (a draw for each new AI player); else the manifest's `random` or
+   * `default`. Kept per game with the table's game data.
+   */
+  newAiOptions: Record<string, unknown>;
   /** The game's text for its AI players' options window (D-224), if it has one. */
   aiNotice?: string;
   /** The game came from an extra-game repository (D-097), not with the table. */

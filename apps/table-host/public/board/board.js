@@ -761,7 +761,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
       return `<input type="text" name="${f.key}" value="${esc(v ?? "")}">`;
     };
     d.innerHTML = `<div class="dialog form"><h2>${esc(title)}</h2>${intro ? `<div class="muted form-intro">${esc(withSettings(intro, fields, values))}</div>` : ""}
-      <div class="fields">${fields.map((f) => `<label ${settingActive(f, now, fields) ? "" : "hidden"}><span>${esc(f.label ?? f.key)}</span>${input(f)}${f.hints && !inIntro.has(f.key) ? `<small class="field-hint" data-hint="${f.key}">${esc(hintFor(f, now[f.key] ?? f.default))}</small>` : ""}</label>`).join("") || `<div class="faint">${state?.game ? "Nothing to set for this game." : "Pick a game to choose how it plays."}</div>`}</div>
+      <div class="fields">${fields.map((f) => `${f.group ? `<div class="fields-group" data-group="${esc(f.group.id)}"><div class="eyebrow">${esc(f.group.title)}</div>${f.group.note ? `<div class="faint">${esc(f.group.note)}</div>` : ""}</div>` : ""}<label ${settingActive(f, now, fields) ? "" : "hidden"}><span>${esc(f.label ?? f.key)}</span>${input(f)}${f.hints && !inIntro.has(f.key) ? `<small class="field-hint" data-hint="${f.key}">${esc(hintFor(f, now[f.key] ?? f.default))}</small>` : ""}</label>`).join("") || `<div class="faint">${state?.game ? "Nothing to set for this game." : "Pick a game to choose how it plays."}</div>`}</div>
       ${note ? `<div class="faint form-note">${linkified(note)}</div>` : ""}
       <div class="actions">${removeLabel ? `<button class="danger" data-x="remove" style="margin-right:auto">${esc(removeLabel)}</button>` : ""}<button data-x="no">Cancel</button><button class="primary" data-x="yes">${esc(okLabel)}</button></div></div>`;
     // The description follows the settings while they change (D-238): "first to 8 points" as 8 is typed.
@@ -862,11 +862,50 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
   });
 }
 
+/** A choice's Random in the window that chooses a game (D-392); sent to the table as `{ random: true }`. */
+const RANDOM_START = "(random)";
+const NEW_AI = "newAi:";
+const isRandomStart = (v) => !!v && typeof v === "object" && v.random === true;
+
+/**
+ * The group "New AI players" of the window that chooses a game (D-392): one field per AI option of the game, preset to
+ * how the table starts new AI players of it (`newAiOptions`), a choice with Random as its first value. Their keys carry
+ * NEW_AI, so that they never meet the game's settings. None for a game without AI players or AI options.
+ */
+function newAiFields(g) {
+  if (!g?.ai || !g.aiOptions?.length) return { fields: [], values: {} };
+  const distinct = state?.rules?.distinctAiStyles !== false;
+  const values = {};
+  const fields = g.aiOptions.map((o, i) => {
+    const start = g.newAiOptions?.[o.key];
+    const key = NEW_AI + o.key;
+    const group = i ? undefined : { id: "new-ai", title: "New AI players", note: "How each AI player added from now on starts. AI players at the table follow, unless one was changed by hand; each one can still be changed in Settings." };
+    const f = { ...o, key, group, random: false, when: undefined };
+    if (o.type === "enum" && o.values?.length) {
+      f.values = [RANDOM_START, ...o.values];
+      f.labels = { ...(o.labels ?? {}), [RANDOM_START]: "Random" };
+      f.hints = { ...(o.hints ?? {}), [RANDOM_START]: `A pick for each new AI player${distinct ? ", one no other AI player has while any are left" : ""}.` };
+      f.default = isRandomStart(start) ? RANDOM_START : String(start ?? o.default);
+    } else f.default = start ?? o.default;
+    values[key] = f.default;
+    return f;
+  });
+  return { fields, values };
+}
+
 async function chooseGame(id) {
   const g = games.find((x) => x.id === id);
   if (!g) return;
-  const settings = await formDialog(g.name, g.description, g.settings ?? [], {}, "Choose this game", null, "", g);
-  if (settings) act("POST", "/game/select", { gameId: id, settings });
+  const ai = newAiFields(g);
+  const out = await formDialog(g.name, g.description, [...(g.settings ?? []), ...ai.fields], ai.values, "Choose this game", null, "", g);
+  if (!out) return;
+  const settings = {};
+  const newAiOptions = {};
+  for (const [k, v] of Object.entries(out)) {
+    if (!k.startsWith(NEW_AI)) settings[k] = v;
+    else newAiOptions[k.slice(NEW_AI.length)] = v === RANDOM_START ? { random: true } : v;
+  }
+  act("POST", "/game/select", { gameId: id, settings, ...(ai.fields.length ? { newAiOptions } : {}) });
 }
 
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"];
@@ -959,16 +998,17 @@ async function configureAi(playerId) {
 }
 
 /**
- * How a new AI player would play (D-352): the game's defaults, and for an option the game draws (`random`, D-226) a
- * value drawn here, one no other AI player at the table has while any is left when the table wants different styles
- * (D-237), as the table draws it for a new AI player.
+ * How a new AI player would play (D-352): the table's starting values for the game's new AI players (D-392, else the
+ * game's defaults), and for Random (or an option the game draws, `random`, D-226) a value drawn here, one no other AI
+ * player at the table has while any is left when the table wants different styles (D-237), as the table draws it.
  */
 function newAiOptions(g, exceptPlayerId) {
   const others = state.players.filter((q) => q.kind === "ai" && q.seat !== null && q.id !== exceptPlayerId);
   const out = {};
   for (const o of g?.aiOptions ?? []) {
-    if (!o.random || !o.values?.length) {
-      out[o.key] = o.default;
+    const start = g.newAiOptions?.[o.key] ?? (o.random ? { random: true } : o.default);
+    if (!isRandomStart(start) || !o.values?.length) {
+      out[o.key] = isRandomStart(start) ? o.default : start;
       continue;
     }
     const taken = new Set(state.rules?.distinctAiStyles === false ? [] : others.map((q) => String(q.aiOptions?.[o.key])));

@@ -327,6 +327,14 @@ What this means for a game:
   table rule *AI players get different play styles* (on by default, D-237) the pick leaves out values other AI players
   at the table have, while any are left. Simulations still use the default unless given. The board's settings window shows every AI player's option values beside its name (label and value on hover);
   a tap changes them, during a game from the AI's next move on.
+- **The table's starting values** (D-392): the window that chooses a game shows *New AI players* for a game with AI
+  options, one field per option and *Random* for a choice (`enum`), preset to your manifest's `random` or `default`.
+  What the table picks there is how its new AI players of your game start, kept per game on the table; an exchange to
+  an AI player and an away player's replacement start with it too, and AI players nobody changed by hand follow a
+  change. So `default` and `random` are where a table starts, not what every AI player has: `ai()` always gets the
+  AI player's own values in `options` (every option, the manifest's default for one it lacks), and the log's `start`
+  record has them. Give every option a `label` and, for a choice, `labels`/`hints` in plain words: the group shows
+  them as the AI player's own window does.
 - **Pace:** the platform pauses about 0.8 s before an AI acts (`AI_DELAY_MS`), lets it move only once the table's
   board has shown everything so far (section 9), and phones get an AI's move once the board has shown it. Do not add
   artificial delays in `ai()`; let the board stage moves.

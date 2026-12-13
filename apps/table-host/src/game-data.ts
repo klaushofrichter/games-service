@@ -44,6 +44,8 @@ interface GameDataFile {
   prefs: Record<string, unknown>;
   /** The game's settings as last used on this table (D-325): the next game begins with them. */
   settings?: Record<string, unknown>;
+  /** How the table's new AI players of this game start (D-392): per AI option a value or `{ random: true }`. */
+  newAiOptions?: Record<string, unknown>;
   /** In an export only: when, and from which table. */
   exportedAt?: string;
   tableName?: string;
@@ -115,6 +117,7 @@ export class GameData {
     const prefs = plain(raw.prefs) ? raw.prefs : {};
     // (the settings are checked against the game's manifest when they are used; here only their size)
     const settings = plain(raw.settings) && size(raw.settings) <= 4096 ? raw.settings : {};
+    const newAiOptions = plain(raw.newAiOptions) && size(raw.newAiOptions) <= 4096 ? raw.newAiOptions : {};
     for (const [k, v] of Object.entries(data)) {
       if (!KEY.test(k)) throw new GameDataError(400, `bad key "${k.slice(0, 40)}"`);
       if (v === null || size(v) > GAME_DATA_LIMITS.entry) throw new GameDataError(413, `the entry "${k}" is empty or larger than ${GAME_DATA_LIMITS.entry / 1024} KB`);
@@ -133,6 +136,7 @@ export class GameData {
       data: JSON.parse(JSON.stringify(data)),
       prefs: JSON.parse(JSON.stringify(prefs)),
       ...(Object.keys(settings).length ? { settings: JSON.parse(JSON.stringify(settings)) } : {}),
+      ...(Object.keys(newAiOptions).length ? { newAiOptions: JSON.parse(JSON.stringify(newAiOptions)) } : {}),
     };
   }
 
@@ -275,10 +279,23 @@ export class GameData {
     this.touch(f, game);
   }
 
+  /** How the table's new AI players of a game start (D-392), as the board chose it, or none. */
+  newAiOptions(gameId: string): Record<string, unknown> {
+    return JSON.parse(JSON.stringify(this.files.get(gameId)?.newAiOptions ?? {}));
+  }
+
+  /** Keep how new AI players of a game start (the table has checked it against the manifest). */
+  setNewAiOptions(game: GameRef, options: Record<string, unknown>) {
+    const f = this.fileFor(game);
+    if (JSON.stringify(f.newAiOptions ?? {}) === JSON.stringify(options)) return;
+    f.newAiOptions = JSON.parse(JSON.stringify(options));
+    this.touch(f, game);
+  }
+
   /** Games that keep something here, by name. */
   list(): GameDataEntry[] {
     return [...this.files.values()]
-      .filter((f) => Object.keys(f.data).length || Object.keys(f.prefs).length || Object.keys(f.settings ?? {}).length)
+      .filter((f) => Object.keys(f.data).length || Object.keys(f.prefs).length || Object.keys(f.settings ?? {}).length || Object.keys(f.newAiOptions ?? {}).length)
       .map((f) => ({ gameId: f.gameId, gameName: f.gameName, gameVersion: f.gameVersion, updatedAt: f.updatedAt, entries: Object.keys(f.data).length, prefs: Object.keys(f.prefs).length, bytes: dataBytes(this.sizesOf(f)) + size(f.prefs) }))
       .sort((a, b) => a.gameName.localeCompare(b.gameName));
   }
@@ -286,7 +303,7 @@ export class GameData {
   /** A game's data as a file to keep elsewhere, or null if it keeps nothing. */
   export(gameId: string, tableName: string): GameDataFile | null {
     const f = this.files.get(gameId);
-    if (!f || !(Object.keys(f.data).length || Object.keys(f.prefs).length || Object.keys(f.settings ?? {}).length)) return null;
+    if (!f || !(Object.keys(f.data).length || Object.keys(f.prefs).length || Object.keys(f.settings ?? {}).length || Object.keys(f.newAiOptions ?? {}).length)) return null;
     return { ...JSON.parse(JSON.stringify(f)), exportedAt: new Date().toISOString(), tableName };
   }
 

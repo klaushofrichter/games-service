@@ -36,6 +36,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-026, D-033 | D-379 | The local join code is 4 digits; a remote player's invite code is 8 letters (no I or O); pairing and access codes keep the alphabet |
 | D-363, D-375 | D-383 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
 | D-190 | D-389 | The screen's cookie is `SameSite=Lax`; on the screen, *Back to the table's computer* replaces the link; a start's screen options are not the screen's |
+| D-226, D-352 | D-392 | New AI players start with the table's starting values for the game (the window that chooses it), not only the manifest's; choosing the game again with other starting values changes the AI players that still have them |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -4708,3 +4709,50 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   prints each sound's offset from its card leaving; the ±60 ms tolerance is unchanged. On `main`'s board it fails
   every time (sounds 122 to 131 ms before their cards, "Solved" 29 to 45 ms before the last card landed); with the fix
   it passes (offsets −5 to +16 ms, "Solved" 85 ms after the last landed).
+
+- **D-392 · 2026-12-13 · Klaus** — **The window that chooses a game sets how its new AI players start: each AI option
+  a value or Random.** Klaus: "when selecting a game we see a window with settings for that game. I would like to set
+  the default expert level and character of AI players. The choice should include "random". I still can do
+  configuration change for AI player before starting the game. This may be a lobby change?" It amends D-226 (only the
+  manifest said how a new AI player starts) and D-352 (the exchange window was preset to the manifest's).
+  - **The window.** In the window a tap on a game's tile opens, a game with AI options (`ai.options`) has a group
+    *New AI players* under its settings: one field per AI option, the same field the AI player's own window has, a
+    choice with *Random* as its first value. It says: "How each AI player added from now on starts. AI players at the
+    table follow, unless one was changed by hand; each one can still be changed in Settings." Under *Random* it says what
+    that means ("A pick for each new AI player, one no other AI player has while any are left" with the table rule *AI
+    players get different play styles*, D-237). A game without AI options shows no group. Remote boards follow the rule
+    of that window (board control, D-057), since the starting values go with choosing the game.
+  - **What they mean.** The table's starting values for the game's AI players, per table and per game: an AI player
+    added while the game is chosen gets them; so do the AI players at the table when the game is chosen (as D-226 picked
+    random values then), an exchange to an AI player (the exchange window is preset to them, D-352) and an away player
+    replaced by an AI player (D-236). *Random* draws a value for each AI player as the manifest's `random: true` does,
+    leaving out the other AI players' values while any are left when the table rule asks for different styles
+    (D-237). Until the table chooses, the manifest's `random` and `default` are the starting values, so nothing changes
+    for a table that never opens the group.
+  - **AI players already at the table (Claude).** An option chosen by hand keeps its value: one changed in the AI
+    player's own window (Settings, or its seat in the lobby; the window sends every option, and only a value that
+    differs from the one the AI player had counts), or in the exchange window when it differs from a fixed starting
+    value (under Random any value there is the draw). Every other option has the starting value, and follows it when the
+    game is chosen with a different one: a new fixed value, or a new draw for Random. Choosing the game again with the
+    same starting values changes nothing (D-226 kept that); an AI player that had another game's starting values takes
+    this game's. *Why:* simple and predictable: a change of the starting values reaches every AI player nobody set by
+    hand, and never undoes a choice someone made for one AI player.
+  - **Kept.** With the game's data on the table (D-302: `<dataDir>/game-data/<game>.json`, `newAiOptions`), like the
+    settings it was last played with (D-325), so they outlast a restart and go with an export; unlike those, they are
+    kept when the window chooses the game, since the window is where they are set. Values that no longer fit a new
+    version of the game are let go.
+  - **Unchanged.** The AI player's own window (Settings › Players, the seat, during a game *How this AI player plays
+    from its next move on*), the log (`start`'s `aiOptions` hold each AI player's values), simulations and the developer
+    runtime (the manifest's defaults unless the request gives options).
+  *Implementation (Claude):* `POST /game/select {gameId, settings, newAiOptions}`, `newAiOptions` per AI option a value
+  the option takes or `{ "random": true }` (an enum's only), checked against the manifest (400, nothing changes); `GET
+  /games` gives each game's `newAiOptions` as the window shows them. `apps/table-host/src/table.ts` (`newAiStart`,
+  `checkNewAiOptions`, `fillAiOptions`, `restartAiOptions`, `startAiOptions`; a player's `aiByHand` and `aiStartOf`,
+  not sent to boards or phones; `pickRandomAiOptions` stays for the manifest alone), `apps/table-host/src/game-data.ts`
+  (`newAiOptions`, `setNewAiOptions`), `apps/table-host/public/board/board.js` (`newAiFields`, `chooseGame`, a group
+  in `formDialog`, the exchange window's preset `newAiOptions`), `packages/protocol` (`GameAvailability.newAiOptions`).
+  Checks: `tests/new-ai-options.test.ts` (the games list, refusals, kept across a restart, a new AI player, Random with
+  D-237, following a change and keeping a change by hand, another game's AI players, an exchange, an away player's
+  replacement, simulations), `scripts/e2e/ai_style.py` (no group for Coin Flip; Duel's group with Random first; Random
+  and 2000: the AI player at the table follows, a new one starts with them, Settings shows both beside their names; one
+  changed by hand there keeps its strength when Duel is chosen again with 1200, the other follows).
