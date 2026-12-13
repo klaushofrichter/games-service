@@ -45,17 +45,32 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-13-smaller-changes",
+    date: "2026-12-13",
+    title: "Fairer move times, and Play from the board for one",
+    body: [
+      "Three smaller changes from today, the first two for every game.",
+      "<b>Move times in the statistics</b> now count only the time a player had their move in front of them. The time starts when their phone got the move, after the board had shown the moves before, and the time their phone was away is left out, so a locked phone no longer makes a move of several minutes.",
+      "<b>Turn timers</b> start when the phones show the turn. After an AI player's move the game's clock waits until the board has shown it, and the countdown on a phone is the time really left. A phone that is away does not stop the timer.",
+      "<b>Play from the board</b>, a developer setting that shows a player's phone beside the board, is for one person at the table. It can't be switched on while someone is at the table with a phone, and while it is on, a phone that scans the QR code is told so before it asks for a name.",
+      "This News page and its RSS feed are new today too.",
+    ],
+    links: [
+      { href: `${GS}/blob/main/CHANGELOG.md`, text: "The changelog" },
+      { href: DECISIONS, text: "Decisions D-395 to D-397" },
+      { href: FEED_PATH, text: "The RSS feed" },
+    ],
+  },
+  {
     id: "2026-12-12-copper-pipes",
     date: "2026-12-12",
     title: "Copper Pipes, a new game for one to eight",
-    // Out with games-service PR #577, which brings its page and pictures (/games/copper-pipes, /site/copper-pipes.webp).
-    draft: true,
-    image: { src: "/site/copper-pipes.webp", alt: "The Copper Pipes board: a hex board of brass fittings on an iron plate, coloured steam fronts running through the pipes towards the Boiler in the middle", width: 1600, height: 900 },
+    image: { src: "/site/copper-pipes.webp", alt: "Copper Pipes on the board: six players' coloured steam fronts running through brass fittings on a hex board, three of them sealed in the Boiler in the middle", width: 1600, height: 900 },
     body: [
-      "Copper Pipes is a new game in extra-games, and it is on every table. It is a game of our own, made for Game Table, for one to eight players in a steampunk world of copper and brass.",
+      "Copper Pipes is a new game in extra-games, on every table since 12 December. It is a game of our own, made for Game Table, for one to eight players in a steampunk world of copper and brass.",
       "Every player's steam front starts at a valve on the rim of a hex board. On your turn you pick one of your fittings on your phone, where nobody else sees them, turn it, and lay it where your front waits. Every front at that cell then follows the pipes: it waits at the next empty cell, vents at the rim, bursts against another front, or reaches the Boiler in the middle. The phone shows the route your steam would take before you place the fitting.",
-      "You play for the longest pipe, doubled in the Boiler, or to be the last front running, alone or in teams of two. AI players come with four characters (Cautious, Long-pipe, Boiler-runner and Saboteur) at three levels, tuned with simulated games. At the end there are eighteen awards.",
-      "The board's art and the sounds are AI generated, made with Higgsfield. The game's page has the rules for players, the screenshots and the details.",
+      "You play for the longest pipe or to be the last front running, alone or in teams of two. The settings also choose two or three fittings in each hand, and whether the Boiler is in the middle, where it doubles a pipe that reaches it. Before the first move the board draws who starts, or a tap on a seat plate chooses. With a time per turn, a pressure gauge shows the time running out, and at the end a ranking stands beside the board.",
+      "AI players come with four characters (Cautious, Long-pipe, Boiler-runner and Saboteur) at three levels, tuned with simulated games. The board's art and the sounds are AI generated, made with Higgsfield. The game's page has the rules for players and ten screenshots.",
     ],
     links: [
       { href: "/games/copper-pipes", text: "Copper Pipes" },

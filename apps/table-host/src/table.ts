@@ -109,6 +109,9 @@ interface Player extends PlayerInfo {
   aiByHand?: string[];
   /** The game whose starting values for new AI players this AI player's other options came from (D-392). */
   aiStartOf?: string;
+  /** A person at the table who joined from the deck beside the board (D-175), not from a phone: the board's own
+   *  player, who doesn't stand in the way of Play from the board (D-397). A phone that takes the seat clears it. */
+  onBoard?: boolean;
 }
 
 /** A remote player who takes one of the table's remote places (D-168); one who left only watches (D-170). */
@@ -146,6 +149,23 @@ function validSettings(m: Manifest, given: Record<string, unknown>): Record<stri
   } catch (e) {
     throw new TableError(400, (e as Error).message);
   }
+}
+
+/**
+ * Why no phone joins at the table while it is played from its board (D-175, D-397): for the phone that tries, by the
+ * join code, its QR code or a request to join.
+ */
+const BOARD_DECK_NO_PHONES =
+  "This table is played from its board right now: its one player at the table plays on the board, without a phone, so phones can't join here. Remote players join with an invite.";
+
+/**
+ * Why Play from the board can't be switched on (D-397): these people are at the table with their phones, and it is for
+ * one person at the table, the one on the board.
+ */
+function boardDeckPhonesText(names: string[]): string {
+  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const them = names.length === 1 ? names[0] : "them";
+  return `${who} ${names.length === 1 ? "is" : "are"} at the table with ${names.length === 1 ? "a phone" : "phones"}. Play from the board is for a single player at the table, the one on the board: remove ${them} first.`;
 }
 
 /** A person joining, connected, with a new session and no seat yet. */
@@ -517,12 +537,13 @@ export class Table extends EventEmitter {
     for (const k of ["allowNoLocalPlayer", "boardDeck"] as const)
       if (o[k] !== undefined && typeof o[k] !== "boolean") throw new TableError(400, `${k} must be true or false`);
     if (o.boardDeck === true && !this.boardDeck) {
-      // One person at the table plays from the board: refused while more are there.
-      const local = this.localPeople();
-      if (local.length > 1) throw new TableError(409, `only one person at the table can play from the board; ${local.map((p) => p.name).join(", ")} are there`, "board-deck");
-      // No seat for the deck beside the board (D-288): the person already at the table could move there under their
-      // name, but nobody new can sit down, so the board would ask for a name it can't seat.
-      if (!local.length && this.noFreeSeat()) throw new TableError(409, "Game is full, first remove a player.", "board-deck-full");
+      // The one person at the table plays on the board (D-397): refused while anyone is at the table with a phone (away
+      // or not). Remote players, watchers and AI players don't count; nor does the board's own player from before.
+      const phones = this.localPeople().filter((p) => !p.onBoard);
+      if (phones.length) throw new TableError(409, boardDeckPhonesText(phones.map((p) => p.name)), "board-deck-local");
+      // No seat for the deck beside the board (D-288): the board's own player takes theirs back under their name, but
+      // nobody new can sit down, so the board would ask for a name it can't seat.
+      if (!this.localPeople().length && this.noFreeSeat()) throw new TableError(409, "Game is full, first remove a player.", "board-deck-full");
     }
     let changed = false;
     if (typeof o.allowNoLocalPlayer === "boolean" && o.allowNoLocalPlayer !== this.allowNoLocalPlayer) {
@@ -552,8 +573,9 @@ export class Table extends EventEmitter {
 
   /**
    * The deck played from the board joins (D-175): the one person at the table. With their name it takes over that
-   * person's place (the board's player after a reload, or someone who played by phone before; that phone's session
-   * ends); a different name is refused while someone else is at the table.
+   * person's place (the board's player after a reload, or on another screen, D-190); a different name is refused while
+   * someone else is at the table. Nobody joins at the table with a phone while it is on (D-397), so the place taken
+   * over is the board's own; a phone's session, should one be there, ends.
    */
   joinFromBoard(rawName: unknown) {
     if (!this.boardDeck) throw new TableError(409, "playing from the board is switched off (Developer settings)", "board-deck");
@@ -563,6 +585,7 @@ export class Table extends EventEmitter {
     if (same) {
       if (same.sessionToken) this.endedSessions.set(same.sessionToken, "you play from the board now; this phone left the table");
       same.sessionToken = newSessionToken();
+      same.onBoard = true;
       this.emit("removed", same.id, "board"); // the old phone, if open, says why
       this.resume(same.sessionToken);
       return { playerId: same.id, sessionToken: same.sessionToken };
@@ -799,8 +822,7 @@ export class Table extends EventEmitter {
     // The seat's old player goes, so their name is free (Ann back on a new phone keeps "Ann").
     const old = exchange ? this.seated().find((q) => q.seat === exchange.seat) : undefined;
     // Played from the board (D-175): no phone joins at the table.
-    if (location === "local" && this.boardDeck && !fromBoard)
-      throw new TableError(403, "this table is played from its board right now (a developer setting); phones can't join at the table", "board-deck");
+    if (location === "local" && this.boardDeck && !fromBoard) throw new TableError(403, BOARD_DECK_NO_PHONES, "board-deck");
     if (!fromBoard && !exchange && location === "local" && (!joinToken || joinToken.toUpperCase() !== this.currentJoin().token))
       throw new TableError(403, "join code is invalid or expired (the table restarted, or a new code was made); scan the code the board shows now");
     if (location === "remote") this.assertRemoteRoom(remoteSession, old);
@@ -809,6 +831,7 @@ export class Table extends EventEmitter {
     const back = !exchange && location === "local" ? this.leftPlayerNamed(rawName) : undefined;
     if (back) {
       back.leftGame = false;
+      back.onBoard = fromBoard; // back on a phone, or on the board's deck (D-397)
       back.sessionToken = newSessionToken();
       this.resume(back.sessionToken);
       return { playerId: back.id, sessionToken: back.sessionToken };
@@ -816,13 +839,14 @@ export class Table extends EventEmitter {
     // A player an AI took over from (D-159), coming back with their name, gets their seat back from it (D-222): during
     // a game as an exchange does, after it straight away. Their name is theirs again, "Ann (AI)" goes.
     const standIn = !exchange && location === "local" ? this.aiStandingInFor(rawName) : undefined;
-    if (standIn) return this.seatBack(standIn, rawName);
+    if (standIn) return this.seatBack(standIn, rawName, fromBoard);
     // A seat is taken when a player joins (D-129): with none free, nobody joins to stand around without one.
     const noSeat = exchange ? null : this.noFreeSeat();
     if (noSeat) throw new TableError(409, noSeat, "no-seat");
     // Names are unique at the table (D-148); a remote player can't retype on the invite page, so theirs gets a number.
     const name = location === "remote" ? this.freeName(rawName, old?.id) : this.cleanName(rawName, old?.id);
     const p = newHuman(name, location, !!exchange, remoteSession);
+    if (fromBoard) p.onBoard = true;
     this.players.set(p.id, p);
     if (exchange) this.takeSeat(p, exchange.seat);
     else {
@@ -901,7 +925,7 @@ export class Table extends EventEmitter {
    * and not while the table is played from its board (D-175).
    */
   joinRequestClosed(): string | null {
-    if (this.boardDeck) return "This table is played from its board right now; phones can't join it.";
+    if (this.boardDeck) return BOARD_DECK_NO_PHONES;
     if (this.playing) return "A game is running now; ask again after it.";
     return this.noFreeSeat();
   }
@@ -1028,9 +1052,10 @@ export class Table extends EventEmitter {
   }
 
   /** The person takes their seat back from the AI player that stood in for them (D-222). */
-  private seatBack(ai: Player, rawName: unknown) {
+  private seatBack(ai: Player, rawName: unknown, fromBoard = false) {
     const seat = ai.seat!;
     const p = newHuman(this.cleanName(rawName, ai.id), "local", true);
+    if (fromBoard) p.onBoard = true;
     this.players.set(p.id, p);
     if (this.liveRuntime?.hasSeat(seat)) this.takeSeat(p, seat);
     else {
@@ -1056,6 +1081,15 @@ export class Table extends EventEmitter {
   /** The player has a seat in the game that is running. */
   private inRunningGame(p: Player): boolean {
     return p.seat !== null && !!this.liveRuntime?.hasSeat(p.seat);
+  }
+
+  /**
+   * The player's phone got the game's updates held back while the table's board showed them (D-143): logged, so a
+   * move's time starts when the player had it in front of them (D-395).
+   */
+  deckCaughtUp(playerId: string) {
+    const p = this.players.get(playerId);
+    if (p && p.connected && this.inRunningGame(p)) this.runtime!.noteDelivered(p.seat!);
   }
 
   disconnected(playerId: string) {
@@ -2212,6 +2246,8 @@ export class Table extends EventEmitter {
     rt.onChange((kind, events) => {
       if (kind === "over") void this.onGameOver(events);
       else {
+        // Any change that is not an AI player's goes to the phones at once, with what was held (D-143): the clock goes on.
+        if (!this.changeByAi) this.releaseClock(false);
         this.emit("game", events);
         this.scheduleAi(); // timers and leaving players move games on too, not only intents
       }
@@ -2321,14 +2357,48 @@ export class Table extends EventEmitter {
   /** A checked intent goes to the game for `seat`: by a person, an AI player (D-143: decks follow the board) or the board. */
   private submitFor(rt: GameRuntime, seat: number, intent: Intent, by: "human" | "ai" | "board", ai?: AiMoveMeta) {
     this.changeByAi = by === "ai";
+    // An AI player's move reaches the phones once the board has shown it (D-143): the game's clock stands still until
+    // then (D-396), so a turn timer starts when the next player's phone shows their turn. Held before the step, so the
+    // timers it sets wait too and the messages carry no running countdown.
+    const sentBefore = this.boardSent;
+    const held = this.changeByAi && this.pacedByBoard ? rt.holdForBoard() : false;
     let r: ReturnType<GameRuntime["submit"]>;
     try {
       r = rt.submit(seat, { name: intent.name, payload: intent.payload }, by, ai);
     } finally {
       this.changeByAi = false;
+      if (rt.heldForBoard) {
+        if (this.boardSent !== sentBefore && !rt.over) this.holdClockUntil(rt, this.boardSent);
+        else if (held) rt.releaseForBoard(); // nothing went to the board (a refused move): nothing to wait for
+      }
     }
     if (r.ok) this.lastActorSeat = seat;
     return r;
+  }
+
+  // ---------- the game's clock waits for the board (D-396) ----------
+  private clockHold: { rt: GameRuntime; seq: number; timer: ReturnType<typeof setTimeout> } | null = null;
+
+  /** The clock stands still until the board has shown message `seq`, or stayed silent for the pacing timeout (D-141). */
+  private holdClockUntil(rt: GameRuntime, seq: number) {
+    if (this.clockHold) clearTimeout(this.clockHold.timer);
+    const timer = setTimeout(() => this.releaseClock(), this.config.boardPaceTimeoutMs);
+    timer.unref?.();
+    this.clockHold = { rt, seq, timer };
+  }
+
+  /**
+   * The phones have (or get now) what the board showed: the game's clock goes on. `tell`: boards and phones get the
+   * timers' new deadlines (`timers`), unless the change that ends the hold sends them anyway.
+   */
+  private releaseClock(tell = true) {
+    const h = this.clockHold;
+    if (!h) return;
+    clearTimeout(h.timer);
+    this.clockHold = null;
+    if (!h.rt.heldForBoard) return;
+    h.rt.releaseForBoard();
+    if (tell && h.rt === this.runtime && !h.rt.over) this.emit("timers");
   }
 
   /** True while the game changes because of an AI player's move: decks see it once the board has shown it (D-143). */
@@ -2417,6 +2487,7 @@ export class Table extends EventEmitter {
   boardIdle(n: number) {
     if (!Number.isInteger(n) || n <= this.boardShown || n > this.boardSent) return;
     this.boardShown = n;
+    if (this.clockHold && n >= this.clockHold.seq) this.releaseClock(); // before the phones get it (D-396)
     this.emit("boardShown", n);
   }
   /** The table's own board starts or ends its screensaver (D-328); the phones at the table hear of it. */
@@ -2431,6 +2502,7 @@ export class Table extends EventEmitter {
     if (!connected && this.boardResting) this.setBoardResting(false); // (a board that is gone rests no more)
     if (!connected) {
       this.boardShown = this.boardSent;
+      this.releaseClock();
       this.emit("boardShown", this.boardShown);
     }
   }

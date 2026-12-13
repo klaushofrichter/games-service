@@ -11,6 +11,19 @@ history.
 - The website has a News page, `/news`: what changed on Game Table, newest first, each entry with its date, author
   (written by Claude unless an entry says otherwise), a picture and links; with an RSS feed at `/news.xml`, linked from
   the page and every page's head. In the foot of every page (D-394).
+- The website shows Copper Pipes (extra-games): its own page `/games/copper-pipes` with the rules, the score card and
+  ten real screenshots, a card in the landing page's games, the marquee, its awards, the extra-games repository card,
+  the game directory and one question in the FAQ (D-393). The website's counts of games are taken from its list of
+  games, so they are right again ("Fourteen games"; it said ten), and `llms.txt` lists every public game (D-393).
+- *Play from the board* (Developer settings) is for one person at the table, the one on the board: it can't be
+  switched on while someone is at the table with a phone (the board says who, and to remove them first), and while it
+  is on a phone that scans the QR code or types the code is told so before it asks for a name (D-397).
+- Turn timers in every game start when the phone shows the turn: after an AI player's move the game's clock waits
+  until the board has shown it, and a phone's countdown is the time really left. A phone that is away doesn't stop
+  the timer (D-396).
+- Statistics: a move's time is the time the player had it in front of them: it starts when their phone got the move
+  (after the board had shown the moves before) and leaves out the time their phone was away, so a locked phone no
+  longer makes a move of minutes. For every game; the log notes when a phone caught up with the board (D-395).
 - Lobby: the window that chooses a game with AI options has *New AI players*: how each new AI player starts, a value
   or *Random* for each option (a level, a character), kept per game on the table. AI players at the table follow it
   unless one was changed by hand, an exchange to an AI player starts with it, and each AI player can still be changed

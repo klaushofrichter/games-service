@@ -14,7 +14,7 @@ import { iceProvider, type CloudflareTurn } from "./turn.ts";
 import type { IceServer } from "../../../packages/protocol/src/index.ts";
 import { createAdminAuth, esc, HTML_HEADERS, randomToken, same, sendPage, type GoogleAuthOptions } from "./auth.ts";
 import { GameRepoStore, type GameRepo } from "./game-repos.ts";
-import { directoryCards, gamePage, gameParts, siteDataFiles } from "./site-games.ts";
+import { directoryCards, fillGameCounts, gamePage, gameParts, siteDataFiles } from "./site-games.ts";
 import { fillWallpapers, wallpaperFile, WALLPAPER_README } from "./site-wallpapers.ts";
 import { FEED_PATH, fillNews, newsFeed } from "./site-news.ts";
 import { Store, type Kind } from "./store.ts";
@@ -123,13 +123,14 @@ async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
 }
 /**
  * The places a page's data fills (D-344): the directory's cards on "/games", and a game's parts on its own page
- * ({{name}}, {{rules}}, … from site-games.ts). The page is kept until its files or its data files change.
+ * ({{name}}, {{rules}}, … from site-games.ts), and on the other pages the counts of games (`fillGameCounts`, D-393).
+ * The page is kept until its files or its data files change.
  */
 async function fillSitePage(path: SiteRoute, html: string): Promise<string> {
-  if (path === "/games") return html.replace("{{directory}}", await directoryCards());
+  if (path === "/games") return fillGameCounts(html.replace("{{directory}}", await directoryCards()));
   if (path === "/desktop-images") return fillWallpapers(html); // (the pictures from docs/install/wallpapers/, D-390)
   if (path === "/news") return fillNews(html); // (the entries of site-news.ts, D-394)
-  if (!path.startsWith("/games/")) return html;
+  if (!path.startsWith("/games/")) return fillGameCounts(html); // (how many games, from GAME_PAGES, D-393)
   const parts = (await gameParts(path.slice("/games/".length)))!;
   return html.replace(/\{\{(\w+)\}\}/g, (all, name: string) => parts[name] ?? all);
 }

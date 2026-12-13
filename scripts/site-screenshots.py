@@ -5,6 +5,9 @@ are saved as WebP in apps/cloud/public/site/.
 Needs Pillow and a checkout of extra-games.
   python3 scripts/site-screenshots.py ../extra-games            # every game
   python3 scripts/site-screenshots.py ../extra-games chess      # only some
+  python3 scripts/site-screenshots.py ../extra-games copper-pipes && \
+    python3 scripts/site-screenshots.py ../extra-games pages copper-pipes && \
+    node scripts/site-games.ts --extra ../extra-games copper-pipes   # Copper Pipes alone: pictures, page, rules
   python3 scripts/site-screenshots.py ../extra-games statistics # the statistics window after a game of Hold'em
   python3 scripts/site-screenshots.py ../extra-games viewer     # the Game Viewer with a Hold'em simulation
   python3 scripts/site-screenshots.py ../extra-games pages [game ...] [--synth=../synth-game] [--ge150=../ge150pro-game]
@@ -65,6 +68,7 @@ PLAN = [
     ("mexican-train", {"rounds": 3, "turnSeconds": 0}, 6, ["Klaus"], 5, 240),
     ("last-card", {"turnSeconds": 0, "tapToPlay": True}, 6, ["Klaus"], 5, 60),
     ("skat", {"hands": "3", "turnSeconds": 0, "nextSeconds": 0}, 3, ["Klaus"], 2, 240),
+    ("copper-pipes", {"mode": "scoring", "boiler": True, "hand": 3, "teams": False, "turnSeconds": 30}, 6, ["Klaus"], 5, 300),
 ]
 
 # FreeCell's card designs, as the game's assets/cards.js names them
@@ -79,6 +83,23 @@ SPOT = """e => { const r = e.getBoundingClientRect();
     const x = r.left + r.width * fx, y = r.top + r.height * fy, t = document.elementFromPoint(x, y);
     if (t && e.contains(t)) return [x, y]; }
   return null; }"""
+
+
+def cp_turn(ph, place=True):
+    """Copper Pipes (extra-games): on Klaus's turn, pick a fitting and turn it until the phone's preview says his
+    front stays in play (else the last one tried); then Place unless `place` is False (the preview stays on show)."""
+    for i in range(ph.locator(".cpd-fit").count()):
+        ph.locator(".cpd-fit").nth(i).click()  # pick it (a second tap would turn it)
+        for _ in range(6):
+            time.sleep(0.25)  # the turn's animation, then the preview
+            say = ph.locator(".cpd-say").get_attribute("class") or ""
+            if not any(end in say for end in ("vented", "burst", "sealed")):  # (in play: no Boiler yet either)
+                if place:
+                    ph.locator(".cpd-place").click()
+                return
+            ph.locator(".cpd-right").click()
+    if place:
+        ph.locator(".cpd-place").click()
 
 try:
     with sync_playwright() as p:
@@ -191,6 +212,21 @@ try:
                                 ph.mouse.up()
                     time.sleep(0.5)
                 time.sleep(2.5)
+            elif game == "copper-pipes":
+                # The board starts the game (Who starts: Start draws), then Klaus plays from the phone, keeping his
+                # front in play, until about thirty fittings lie on the board. He stops on a turn of his with a fitting
+                # picked and its route on show, and lets the pressure gauge of the time per turn rise beside his plate.
+                ph, end = phones[0], time.time() + secs
+                board.locator(".cp-start:not([hidden])").click(timeout=20000)
+                while time.time() < end and a("GET", "/state")["phase"] == "active":
+                    if ph.locator(".cpd-status.go").count():
+                        laid = board.locator(".cp-tiles > *").count()
+                        cp_turn(ph, place=laid < 32)
+                        if laid >= 32:
+                            break
+                        time.sleep(1)
+                    time.sleep(0.4)
+                time.sleep(11)  # (of the 30 s per turn: the gauge shows after 2 s, its needle a third of the way round)
             else:
                 time.sleep(secs)
             if game == "holdem":

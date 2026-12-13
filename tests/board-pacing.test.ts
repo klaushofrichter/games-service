@@ -1,6 +1,8 @@
 // AI players at the board's pace (D-141): with the table's board connected, an AI moves only once the board has
 // shown everything sent so far, or the board stayed silent for the timeout. No board, or pacing off: no waiting.
 import { afterEach, describe, expect, it } from "vitest";
+import type { LogRecord } from "../apps/table-host/src/runtime.ts";
+import { withStatistics } from "../apps/table-host/src/stats.ts";
 import { Deck, testHost, until } from "./helpers.ts";
 
 let t: Awaited<ReturnType<typeof testHost>> | null = null;
@@ -91,10 +93,15 @@ describe("AI players at the board's pace", () => {
     b.send("game", "idle", { seq: seqs.at(-1) }); // the board has shown the start: the AI guesses
     await until(() => aiMoves() === 1);
     await until(() => seqs.length >= 2);
-    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 700));
     expect(views()).toBe(before); // the board has not shown the AI's guess yet: the phone doesn't have it either
     b.send("game", "idle", { seq: seqs.at(-1) });
     await until(() => views() === before + 1);
+    // The log says when Ann's phone caught up with the board (D-395): her move's time starts there.
+    const log = t!.host.table.runtime!.log;
+    const aiGuess = log.findLast((r) => r.t === "intent" && r.by === "ai")!;
+    const caughtUp = log.findLast((r): r is Extract<LogRecord, { t: "delivered" }> => r.t === "delivered")!;
+    expect(caughtUp.at - aiGuess.at).toBeGreaterThanOrEqual(700);
     // Marked as shown on the board already, so a game's phone need not stage it again (D-157).
     expect(ann.messages.filter((m) => m.ch === "game" && m.type === "view").at(-1)!.payload.afterBoard).toBe(true);
     // Ann's own guess reaches her at once, whatever the board is doing.
@@ -102,6 +109,11 @@ describe("AI players at the board's pace", () => {
     expect(r.type).toBe("ack");
     await until(() => views() === before + 2);
     expect(ann.messages.filter((m) => m.ch === "game" && m.type === "view").at(-1)!.payload.afterBoard).toBeUndefined();
+    const annGuess = log.findLast((r): r is Extract<LogRecord, { t: "intent" }> => r.t === "intent" && r.by === "human")!;
+    expect(caughtUp.seat).toBe(annGuess.seat);
+    // Her guess took the time since her phone had the AI's, not the 0.7 s the board took to show it.
+    const row = withStatistics({ text: "", highlights: {} }, log)!.play!.rows.find((r) => r[0] === "Ann")!;
+    expect(parseFloat(String(row[2])) * 1000).toBeLessThan(annGuess.at - aiGuess.at - 500);
     // The live status (D-157): the board's progress, the AI players, what each phone is held back.
     const d = await t!.ok("GET", "/debug");
     expect(d.pacing).toMatchObject({ on: true, localBoard: true });

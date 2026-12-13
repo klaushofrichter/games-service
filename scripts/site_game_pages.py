@@ -1,8 +1,9 @@
 """The screenshots of the games' pages on the website (D-344), started by scripts/site-screenshots.py:
   python3 scripts/site-screenshots.py ../extra-games pages                    # every game
   python3 scripts/site-screenshots.py ../extra-games pages skat chess         # only some
+  python3 scripts/site-screenshots.py ../extra-games pages copper-pipes       # Copper Pipes alone
   python3 scripts/site-screenshots.py ../extra-games pages --synth=../synth-game --ge150=../ge150pro-game
-A Table Host with the thirteen public games (built in, extra-games, synth-game, ge150pro-game) plays each game with
+A Table Host with the fourteen public games (built in, extra-games, synth-game, ge150pro-game) plays each game with
 AI players, and a phone where it has one, and saves 3 to 12 pictures per game for the carousel on its page: the
 settings window, the lobby, boards at several moments and player counts, phones, AI players' windows, the end. They go
 to apps/cloud/public/site/games/<id>/ as WebP (boards 1600 x 900, phones 500 px wide), and their order and captions to
@@ -472,9 +473,80 @@ def ge150_pro(g):
     g.new_board()
 
 
+def cp_turn(ph, place=True):
+    """Copper Pipes: on this phone's turn, pick a fitting and turn it until the preview keeps the front in play and out of the Boiler (else
+    the last one tried); then Place unless `place` is False (the route stays on show). As in site-screenshots.py."""
+    for i in range(ph.locator(".cpd-fit").count()):
+        ph.locator(".cpd-fit").nth(i).click()  # pick it (a second tap would turn it)
+        for _ in range(6):
+            time.sleep(0.25)  # the turn's animation, then the preview
+            say = ph.locator(".cpd-say").get_attribute("class") or ""
+            if not any(end in say for end in ("vented", "burst", "sealed")):  # (in play: no Boiler yet either)
+                if place:
+                    ph.locator(".cpd-place").click()
+                return
+            ph.locator(".cpd-right").click()
+    if place:
+        ph.locator(".cpd-place").click()
+
+
+def cp_laid(g):
+    return g.board.locator(".cp-tiles > *").count()
+
+
+def copper_pipes(g):
+    # Kept apart from the others so that it can be taken again alone (the game is still growing in extra-games):
+    #   python3 scripts/site-screenshots.py ../extra-games pages copper-pipes
+    base = {"mode": "scoring", "boiler": True, "hand": 3, "teams": False, "turnSeconds": 0}
+    ids = g.setup(8, ["Klaus"], 7, base, dialog="Copper Pipes' settings window: how to win, the Boiler in the middle, fittings in each hand, teams of two and a time per turn.",
+                  ai_options=[{"character": c, "level": "normal"} for c in ["cautious", "longpipe", "boiler", "saboteur"] * 2])
+    g.ai_window("ai", "An AI player's window: four characters, Cautious, Long-pipe, Boiler-runner and Saboteur, at three levels.", ids[3])
+    # Who starts: the board asks; a tap on Klaus's plate picks him, Start begins.
+    g.start(0)
+    g.board.locator(".cp-start:not([hidden])").wait_for(timeout=20000)
+    g.board.locator(".cp-root .kit-plate").first.click()
+    time.sleep(1.5)
+    g.shot("starter", "Who starts? A random draw, or a tap on a player's plate; Start on the board begins.")
+    g.reuse("copper-pipes.webp", "Six players mid-game: three fronts already sealed in the Boiler, and the pressure gauge rising beside the plate of the player on turn.")
+    g.reuse("copper-pipes-phone.webp", "Your fittings stay on your phone: pick one, turn it, and see where your steam would go before you place it.", "phone")
+    # Eight AI players, a little past the middle of a game without the Boiler.
+    g.setup(8, [], 8, {**base, "boiler": False},
+            ai_options=[{"character": c, "level": "hard"} for c in ["cautious", "longpipe", "boiler", "saboteur"] * 2])
+    g.start(0)
+    wait(lambda: cp_laid(g) >= 30 or phase() != "active", 300, "thirty fittings on the board")
+    time.sleep(2.5)
+    g.shot("eight", "Eight AI players at Hard with the Boiler turned off: the middle is a cell like any other.")
+    # Teams of two with four: Klaus and his partner opposite against two AI players.
+    g.setup(4, ["Klaus"], 3, {**base, "teams": True})
+    g.start(0)
+    g.board.locator(".cp-start:not([hidden])").click(timeout=20000)
+    ph, end = g.phones[0], time.time() + 300
+    while time.time() < end and phase() == "active":
+        if ph.locator(".cpd-status.go").count():
+            laid = cp_laid(g)
+            cp_turn(ph, place=laid < 20)
+            if laid >= 20:
+                break
+            time.sleep(1)
+        time.sleep(0.4)
+    time.sleep(2)
+    g.shot("teams", "Teams of two, partners opposite: the letter on each plate shows who plays with whom.")
+    box = ph.locator(".cpd-map").bounding_box()
+    ph.mouse.click(box["x"] + box["width"] * 0.8, box["y"] + box["height"] * 0.2)  # a tap on the map: the whole board
+    time.sleep(1.2)
+    g.shot("teams-phone", "Klaus's phone with the whole board (a tap on the map): his partner's pipe dashed, the fitting he picked on his cell.", ph, "phone")
+    # Longest pipe with four AI players, to the end: the ranking beside the board.
+    g.setup(4, [], 4, base, ai_options=[{"character": c, "level": "hard"} for c in ["cautious", "longpipe", "boiler", "saboteur"]])
+    g.start(0)
+    g.finish(600)
+    g.board.locator(".cp-rank:not([hidden])").wait_for(timeout=30000)
+    time.sleep(3)
+    g.shot("end", "The end: the winning pipe glows, the ranking stands beside the board, and the brass button opens Awards and Results.")
+    g.stats("results", "Awards and Results: points, pipe and how each front ended, and awards such as Master Plumber and Survivor.")
+
 RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "coin-flip": coin_flip,
            "backgammon": backgammon, "liars-dice": liars_dice, "chess": chess, "mexican-train": mexican_train,
-           "last-card": last_card, "skat": skat, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
+           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
 
 
 def save(g):

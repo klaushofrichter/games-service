@@ -5,12 +5,15 @@ still types), also with a stale session saved (no warning, D-218); the QR code g
 Coin Flip from the deck against an AI, handed to an AI player mid-game and taking the seat back as before (D-222); Hide and Show fold the deck; Fullscreen takes the whole page, deck included
 (D-184), and switching it on or off in fullscreen asks for a tap to return to fullscreen (D-299); switched off, the board is alone again and the
 player stays at the table.
+One person at the table, on the board (D-397): with Ann at the table on her phone, switching it on shows why not on the
+board and stays off; while on, a phone that scans the QR code, or types the code, is told so before a name, and is
+not offered Request to join.
 A Table Host of its own (port 8139), without the cloud service.
   python3 scripts/e2e/board_deck.py out/
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import errors, players, start_table, table_api, wait, watch
+from common import errors, join_deck, players, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -25,10 +28,34 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         page = b.new_page(viewport={"width": 1600, "height": 900}, has_touch=True)   # the table's screen is a touchscreen
-        watch(page, "board")
+        watch(page, "board", ignore=("409",))  # the refused switch below answers 409
         page.goto(BASE + "/board/")
         page.wait_for_selector("text=Pick a game")
         assert page.locator("aside.join img").count() == 1, "the QR code shows before"
+
+        # D-397: Ann is at the table with her phone, so the setting can't go on: the board says why, in a toast as for
+        # every refusal, and stays as it was (no page change, the switch off, the table's setting off).
+        ann = b.new_page(viewport={"width": 390, "height": 844})
+        watch(ann, "ann")
+        join_deck(ann, a("GET", "/join")["url"], "Ann")
+        page.click("#tools-button")
+        page.click(".overlay.advanced [data-adv=board-deck]")
+        refusal = "Ann is at the table with a phone. Play from the board is for a single player at the table, the one on the board: remove Ann first."
+        toast = page.locator(".toast", has_text="Ann is at the table with a phone")
+        toast.wait_for(timeout=5000)
+        assert toast.inner_text() == refusal, toast.inner_text()
+        page.screenshot(path=os.path.join(OUT, "board-deck-refused.png"))
+        page.wait_for_timeout(500)
+        assert page.url.endswith("/board/"), f"the board moved to {page.url}"
+        assert page.get_attribute(".overlay.advanced [data-adv=board-deck]", "aria-checked") == "false"
+        assert a("GET", "/state")["developer"]["boardDeck"] is False
+        assert "Ann" in players(a)
+        page.click(".overlay.advanced [data-close-overlay]")
+        # Removed on the board, she goes; the setting can go on then (below).
+        a("DELETE", f"/players/{players(a)['Ann']['id']}")
+        wait(lambda: "Ann" not in players(a), 5, "Ann removed")
+        ann.close()
+        toast.wait_for(state="detached", timeout=15000)
         # A session saved by an earlier run that the table no longer knows (it restarted): the deck shows its name form
         # without "session expired; scan the QR code" (D-218).
         page.evaluate("() => localStorage.setItem('gametable.board-deck.' + location.host, 'from-an-earlier-run')")
@@ -117,14 +144,27 @@ try:
         deck.locator(".rules-modal [data-close]").first.click()
         wait(lambda: pad.count() == 0, 5, "the board's name keyboard to close with the sheet")
 
-        # A phone with the join code is turned away.
+        # A phone with the join code is turned away, told before it types a name (D-397): by the QR code's link, and by
+        # the code typed on the phone, which offers no Request to join either.
         phone = b.new_page(viewport={"width": 390, "height": 844})
         watch(phone, "phone")
-        phone.goto(a("GET", "/join")["url"])
-        phone.fill("input[name=name]", "Phone")
-        phone.click("button[type=submit]")
-        phone.wait_for_selector("text=played from its board", timeout=10000)
-        assert "Phone" not in players(a)
+        join = a("GET", "/join")
+        phone.goto(join["url"])
+        phone.wait_for_selector("#no-seat h1:text-is('Played from the board')", timeout=10000)
+        assert "played from its board right now" in phone.inner_text("#no-seat"), phone.inner_text("#no-seat")
+        assert phone.locator("input[name=name]").count() == 0, "a name form while the table is played from its board"
+        phone.screenshot(path=os.path.join(OUT, "board-deck-phone-refused.png"))
+        typed = b.new_page(viewport={"width": 390, "height": 844})
+        watch(typed, "typed")
+        typed.goto(BASE + "/deck/")
+        typed.wait_for_selector("#code input[name=code]")
+        typed.wait_for_timeout(1500)  # the page has asked whether it may offer Request to join (D-379)
+        assert typed.locator("#ask-join").is_hidden(), "Request to join offered while the table is played from its board"
+        typed.fill("#code input[name=code]", join["token"])
+        typed.click("#code button[type=submit]")
+        typed.wait_for_selector("#no-seat h1:text-is('Played from the board')", timeout=10000)
+        typed.close()
+        assert set(players(a)) == {"Dev"}, players(a)
 
         # A game of Coin Flip, played from the deck beside the board.
         a("POST", "/ai", {})

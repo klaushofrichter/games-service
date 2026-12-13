@@ -87,6 +87,106 @@ describe("withStatistics", () => {
   });
 });
 
+describe("the time a player had their move in front of them (D-395)", () => {
+  const away = (at: number, s: number): LogRecord => ({ t: "disconnected", at, seat: s });
+  const back = (at: number, s: number): LogRecord => ({ t: "reconnected", at, seat: s });
+  const shown = (at: number, s: number): LogRecord => ({ t: "delivered", at, seat: s });
+  /** Ann's and Ben's rows of the moves-and-time table. */
+  const rows = (...r: LogRecord[]) => withStatistics({ text: "t", highlights: {} }, log(...r))!.play!.rows;
+
+  it("leaves out the time the mover's phone was away during their turn", () => {
+    // The AI moves at 1 s; Ann's phone locks at 2 s and is back at 17 s; she moves half a second later.
+    expect(rows(move(1000, 2), away(2000, 0), back(17000, 0), move(17500, 0))[0]).toEqual(["Ann", 1, "1.5 s", "1.5 s"]);
+  });
+
+  it("leaves out the time the phone was away before the turn started", () => {
+    // Away from 0.5 s, the AI moves at 1 s (Ann's turn), the phone is back at 16 s, she moves at once.
+    expect(rows(away(500, 0), move(1000, 2), back(16000, 0), move(16500, 0))[0]).toEqual(["Ann", 1, "0.5 s", "0.5 s"]);
+    // Away and back before the turn: nothing to leave out.
+    expect(rows(away(100, 0), back(400, 0), move(1000, 2), move(3000, 0))[0]).toEqual(["Ann", 1, "2.0 s", "2.0 s"]);
+  });
+
+  it("starts the move when the phone got it, after the board had shown the moves before (D-143)", () => {
+    // The AI moves at 1 s; the board shows it until 19 s, Ann's phone gets it then, and she moves 2 s later. Ben's phone
+    // caught up earlier, which does not count for Ann.
+    expect(rows(move(1000, 2), shown(5000, 1), shown(19000, 0), move(21000, 0))[0]).toEqual(["Ann", 1, "2.0 s", "2.0 s"]);
+    // A phone that caught up before the previous step: the move starts at the step.
+    expect(rows(shown(500, 0), move(1000, 2), move(4000, 0))[0]).toEqual(["Ann", 1, "3.0 s", "3.0 s"]);
+    // After her own move, Ann's next one starts at the next step, not at her phone's older catch-up.
+    expect(rows(move(1000, 2), shown(3000, 0), move(4000, 0), move(5000, 1), move(6000, 0))[0]).toEqual(["Ann", 2, "1.0 s", "1.0 s"]);
+  });
+
+  it("counts a pause and time away once where they overlap", () => {
+    // The AI moves at 1 s; Ann's phone is away 2–20 s, the game pauses for the cloud 10–30 s, she moves at 31 s:
+    // 1 s before she went away and 1 s after the pause.
+    const r = rows(move(1000, 2), away(2000, 0), { t: "pause", at: 10000, reason: "cloud" }, back(20000, 0), { t: "resume", at: 30000, reason: "cloud" }, move(31000, 0));
+    expect(r[0]).toEqual(["Ann", 1, "2.0 s", "2.0 s"]);
+    // A game that waits for the player (D-119) pauses while the phone is away: the same stretch, counted once.
+    const w = rows(move(1000, 2), { t: "disconnected", at: 2000, seat: 0, waiting: "x" }, { t: "pause", at: 2000, reason: "player" }, back(9000, 0), { t: "resume", at: 9000, reason: "player" }, move(9500, 0));
+    expect(w[0]).toEqual(["Ann", 1, "1.5 s", "1.5 s"]);
+  });
+
+  it("AI players keep their counts; another seat's time away or phone does not touch anyone else", () => {
+    const r = rows(move(1000, 0), away(1500, 1), move(4000, 2), shown(6000, 0), back(30000, 1), move(31000, 1), move(32000, 2));
+    expect(r).toEqual([
+      ["Ann", 1, "1.0 s", "1.0 s"],
+      ["Ben", 1, "1.0 s", "1.0 s"], // 27 s since the AI moved, 26 s of it away (the AI moved while he was away)
+      ["Bot", 2, "–", "–"],
+    ]);
+  });
+
+  it("reads old logs without these records as before, and a seat taken over stops being away", () => {
+    // No delivered, disconnected or reconnected records: the time since the previous step, without pauses.
+    expect(rows(move(1000, 2), move(12000, 0), move(13000, 1))).toEqual([["Ann", 1, "11 s", "11 s"], ["Ben", 1, "1.0 s", "1.0 s"], ["Bot", 1, "–", "–"]]);
+    // A phone that never came back: its seat goes to Cleo (D-159), whose moves count; no error, no endless time away.
+    const out = withStatistics(
+      { text: "t", highlights: {} },
+      log(move(1000, 2), away(2000, 0), { t: "seatChanged", at: 9000, gt: 9000, seat: seat(0, "Cleo") }, move(12000, 0), move(13000, 2), move(14000, 0), { t: "end", at: 15000, reason: "finished", summary: null, stateHash: null }),
+    )!;
+    expect(out.play!.rows[0]).toEqual(["Cleo *", 2, "–", "–"]);
+  });
+
+  it("Klaus's game: 1.8 s per move, not 70 s; the pace awards still go to who stands out", () => {
+    const k = klausGame();
+    const s = withStatistics({ text: "t", highlights: {} }, k)!;
+    expect(s.play!.rows.find((r) => r[0] === "Klaus")).toEqual(["Klaus", 5, "1.8 s", "3.0 s"]);
+    // With two people, Quick Draw and Deep Thinker still go to the one who stands out.
+    const two = withStatistics({ text: "t", highlights: {} }, [
+      ...log(),
+      ...[0, 1, 2].flatMap((i) => [move(10000 * i + 1000, 2), shown(10000 * i + 3000, 0), move(10000 * i + 4000, 0), move(10000 * i + 9000, 1)]),
+    ])!;
+    expect(two.play!.rows.slice(0, 2)).toEqual([["Ann", 3, "1.0 s", "1.0 s"], ["Ben", 3, "5.0 s", "5.0 s"]]);
+    expect(two.awards!.map((a) => [a.id, a.seats, a.value])).toEqual([["quick-draw", [0], "1.0 s per move"], ["deep-thinker", [1], "5 s"]]);
+  });
+});
+
+/**
+ * Klaus's Copper Pipes game, as its log reads (D-395): Klaus and seven AI players, five turns for him. Each round the
+ * AI players move a second apart, the board shows the last of them for half a second before his phone gets his turn,
+ * and he places 1.5 s later. Once his phone was locked while the AI players moved, and he came back after five and a
+ * half minutes and placed within 3 s. Before D-395 the statistics said 70 s per move, longest 342 s.
+ */
+function klausGame(): LogRecord[] {
+  const seats = [seat(0, "Klaus"), ...[1, 2, 3, 4, 5, 6, 7].map((s) => seat(s, `AI ${s}`, "ai"))];
+  const out: LogRecord[] = [{ t: "start", logFormat: LOG_FORMAT, at: 0, gameId: "copper-pipes", version: "1", seed: 1, settings: {}, seats, aiOptions: {}, simulation: false }];
+  const at = (t: number, s: number): LogRecord => ({ t: "intent", at: t, gt: t, seat: s, by: s === 0 ? "human" : "ai", intent: { name: "place", payload: null }, accepted: true });
+  let t = 0;
+  for (let round = 0; round < 5; round++) {
+    for (let s = 1; s <= 7; s++) {
+      if (round === 2 && s === 5) out.push({ t: "disconnected", at: t + 500, seat: 0 }); // the phone locks
+      out.push(at((t += 1000), s));
+    }
+    if (round === 2) {
+      out.push({ t: "reconnected", at: (t += 339000), seat: 0 });
+      out.push(at((t += 3000), 0));
+    } else {
+      out.push({ t: "delivered", at: (t += 500), seat: 0 });
+      out.push(at((t += 1500), 0));
+    }
+  }
+  return out;
+}
+
 describe("a game for one", () => {
   it("keeps the awards its player earned (D-308): there is nobody to stand out from", () => {
     const solo: LogRecord[] = [{ t: "start", logFormat: LOG_FORMAT, at: 0, gameId: "g", version: "1", seed: 1, settings: {}, seats: [seat(0, "Ann")], aiOptions: {}, simulation: false }];

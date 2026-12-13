@@ -65,7 +65,7 @@ describe("the news (D-394)", () => {
       expect(n, `${e.id}: ${n} sentences`).toBeGreaterThanOrEqual(5);
       expect(n, `${e.id}: ${n} sentences`).toBeLessThanOrEqual(20);
       expect(e.links.length, e.id).toBeGreaterThan(0);
-      for (const l of e.links) expect(l.href, e.id).toMatch(/^(\/[a-z0-9/#-]*|https:\/\/[^\s"]+)$/);
+      for (const l of e.links) expect(l.href, e.id).toMatch(/^(\/[a-z0-9/#.-]*|https:\/\/[^\s"]+)$/);
       for (const p of e.body) for (const [, href] of p.matchAll(/href="([^"]+)"/g)) expect(href, e.id).toMatch(/^(\/|https:\/\/)/);
       // Only links, italics and bold in the paragraphs.
       for (const p of e.body) for (const [t] of p.matchAll(/<\/?([a-z]+)/g)) expect(["<a", "</a", "<i", "</i", "<b", "</b"], `${e.id}: ${t}`).toContain(t);
@@ -87,8 +87,8 @@ describe("the news (D-394)", () => {
     const e = (id: string, date: string, draft = false): NewsEntry => ({ id: `${date}-${id}`, date, title: id, body: ["x"], links: [{ href: "/", text: "x" }], draft });
     const list = publishedNews([e("b", "2026-12-01"), e("a", "2026-12-03"), e("d", "2026-12-04", true), e("c", "2026-12-03")]);
     expect(list.map((x) => x.id)).toEqual(["2026-12-03-a", "2026-12-03-c", "2026-12-01-b"]);
-    // Today the Copper Pipes entry waits for games-service PR #577 (its page and pictures).
-    expect(NEWS.find((x) => x.id === "2026-12-12-copper-pipes")?.draft).toBe(true);
+    // The Copper Pipes entry waited for games-service PR #577 (its page and pictures) as a draft; it is out now.
+    expect(publishedNews().map((x) => x.id)).toContain("2026-12-12-copper-pipes");
     expect(rssDate("2026-12-12")).toBe("Sat, 12 Dec 2026 12:00:00 -0600");
     expect(rssDate("2026-11-01")).toBe("Sun, 01 Nov 2026 12:00:00 -0600");
   });

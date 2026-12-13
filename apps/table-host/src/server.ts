@@ -238,16 +238,27 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
         const v = table.viewFor(c.playerId);
         if (!v) continue;
         // afterBoard: the phone gets this once the board has shown it, so it need not stage the moves again (D-157).
-        const text = JSON.stringify(envelope("game", "view", { seat: v.seat, view: v.view, events, over: rt.over, ...(hold ? { afterBoard: true } : {}), ...timing }));
-        if (hold) holdForBoard(c, seq, text);
+        const payload = { seat: v.seat, view: v.view, events, over: rt.over, ...(hold ? { afterBoard: true } : {}) };
+        if (hold) holdForBoard(c, seq, payload);
         else {
           releaseHeld(c);
-          sendText(c.ws, text);
+          sendText(c.ws, JSON.stringify(envelope("game", "view", { ...payload, ...timing })));
         }
       }
     }
   };
   table.on("game", (events: GameEvent[]) => sendGame(clients, events));
+  /**
+   * The timers' deadlines as they are when a message goes out (D-396): a message held for the board gets them when it is
+   * sent, not when it was made, so a phone's countdown shows the time really left.
+   */
+  const timingNow = () => ({ timers: table.runtime && !table.runtime.over ? table.runtime.timerDeadlines() : {}, now: Date.now() });
+  // The game's clock went on after waiting for the board (D-396): boards and the phones that have everything get the
+  // timers' new deadlines; a phone with messages still held gets them with those.
+  table.on("timers", () => {
+    const text = JSON.stringify(envelope("game", "timers", timingNow()));
+    for (const c of clients) if (c.role === "board" || (c.role === "deck" && !held.has(c))) sendText(c.ws, text);
+  });
   // A game's data on the table changed (D-302): its board and its players' phones keep their copies in step.
   // The screen that made the change knows already: it is not told again (a game that answers a change with a change
   // would go round in circles).
@@ -257,12 +268,14 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   });
 
   // ---------- decks follow the board (D-143) ----------
-  const held = new Map<Client, { seq: number; at: number; text: string }[]>();
+  const held = new Map<Client, { seq: number; at: number; payload: Record<string, unknown> }[]>();
+  /** A held view as it goes out: with the timers as they are then (D-396). */
+  const heldText = (m: { payload: Record<string, unknown> }) => JSON.stringify(envelope("game", "view", { ...m.payload, ...timingNow() }));
   let heldTimer: ReturnType<typeof setInterval> | undefined;
   /** Keep a deck's game message until the local board has shown board message `seq` (or stops answering). */
-  function holdForBoard(c: Client, seq: number, text: string) {
+  function holdForBoard(c: Client, seq: number, payload: Record<string, unknown>) {
     const q = held.get(c) ?? [];
-    q.push({ seq, at: Date.now(), text });
+    q.push({ seq, at: Date.now(), payload });
     held.set(c, q);
     heldTimer ??= setInterval(releaseShown, 500); // the timeout for a board that does not answer
   }
@@ -271,7 +284,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     const q = held.get(c);
     if (!q) return;
     held.delete(c);
-    for (const m of q) sendText(c.ws, m.text);
+    for (const m of q) sendText(c.ws, heldText(m));
   }
   /** Send what the board has shown by now; all of it when the game no longer goes at the board's pace. */
   function releaseShown() {
@@ -279,7 +292,10 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     const paced = table.pacedByBoard && table.runtime && !table.runtime.over;
     const late = Date.now() - table.boardPaceTimeoutMs;
     for (const [c, q] of held) {
-      while (q.length && (!paced || q[0].seq <= shown || q[0].at < late)) sendText(c.ws, q.shift()!.text);
+      const before = q.length;
+      while (q.length && (!paced || q[0].seq <= shown || q[0].at < late)) sendText(c.ws, heldText(q.shift()!));
+      // The phone has what the board showed: its player's move starts now for the statistics (D-395).
+      if (q.length < before && c.role === "deck") table.deckCaughtUp(c.playerId);
       if (!q.length) held.delete(c);
     }
     if (!held.size && heldTimer) {
@@ -624,6 +640,9 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
         // Wrong codes count, and too many lock out (D-379): a 429 with the reason, which the phone shows.
         if (!tryCode(req, match[1])) return json(res, 403, bad);
         if (table.isExchangeToken(match[1])) return json(res, 200, { free: true, message: null, exchange: true }); // D-159
+        // Played from the board (D-175): no phone joins at the table, said before a name is typed (D-397); the page looks
+        // again by itself, so it can join once the setting is off.
+        if (table.boardDeck) return json(res, 200, { free: false, message: table.joinRequestClosed(), boardDeck: true });
         const noSeat = table.noFreeSeat();
         return json(res, 200, { free: !noSeat, message: noSeat, name: table.suggestedName() }); // the name to start with (D-244)
       }

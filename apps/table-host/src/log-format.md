@@ -40,7 +40,7 @@ happened in a game, why a rule misbehaved, or why an AI made a move.
 
 Every record has `t` (its type) and `at` (milliseconds: epoch time in a played game, virtual time from 0 in a
 simulation). Inputs (`intent`, `timer`, `seatJoined`, `seatChanged`) also have `gt`: the game time the rules saw, ms
-since the start with paused time left out (games use it for clocks; replay uses it). Seats are numbers from 0; the `start` record maps them to players, and `run.json` lists the players.
+since the start with paused time left out, and the time the board showed an AI player's move before the phones got it (D-396; games use it for clocks; replay uses it). Seats are numbers from 0; the `start` record maps them to players, and `run.json` lists the players.
 
 - `start`: `logFormat` (3: the format described here), `gameId`, `version`, `seed` (all randomness in the rules comes from it), `settings`, `seats` (`seat`,
   `playerId`, `name`, `kind`, `edge` of the board), `aiOptions` per seat, `simulation`.
@@ -60,6 +60,10 @@ since the start with paused time left out (games use it for clocks; replay uses 
   `boardView`, `isOver`, `canContinueWithout`; `seat` if it was one player's view). Only the first 20 are recorded; `counts.errors` has all.
 - `disconnected`: a player's phone went away (`seat`); `waiting` is the game's text when it could not go on without
   them (the game was paused until they were back). `reconnected`: the phone came back. Not inputs; replay skips them.
+- `delivered`: a player's phone (`seat`) got the game's updates it was held back for while the table's board showed
+  them (D-143, D-395): from then the player had the move in front of them. Written only when something was held. Not
+  an input; replay skips it, and the move list has no row for it. The statistics time moves with it and with
+  `disconnected`/`reconnected`.
 - `pause`: the game stood still, `reason` `cloud` (the connection to the service was lost), `ai` (an AI player, `seat`,
   ran over its time), `player` (waiting for a player who went away) or `exchange` (the board's exchange window was open,
   D-352). `resume`: it went on, `reason` `cloud`, `ai` (the AI answered), `playNow` (the AI's quick move was played),
