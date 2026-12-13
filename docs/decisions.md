@@ -4863,6 +4863,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     the table, so it runs while the board shows the moves before and the phone has not got its turn (up to 20 s), and
     while the phone is away. And the countdown a phone shows for a message held for the board (`remainingMs`, `info.now`
     is the host's clock when the message was made, not when it went out) shows that much more time than is left.
+    *Fixed by D-396.*
   *Implementation (Claude):* `apps/table-host/src/stats.ts` (`paceOf`: the spans paused and away, `covered`, the
   phones' catch-up), `apps/table-host/src/runtime.ts` (the `delivered` record, `noteDelivered`), `table.ts`
   (`deckCaughtUp`), `server.ts` (`releaseShown` notes a phone that got what was held for it), `moves.ts` (no row);
@@ -4873,3 +4874,58 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   shown an AI's move, and the human's move timed from it), `scripts/e2e/pace.py` (Coin Flip: Ann's phone goes away
   before her turn, the AI player guesses meanwhile, she comes back after 8 s and guesses at once: Awards and Results
   shows 3 moves, 0.0 s per move, longest 0.1 s; `main` showed 2.3 s and 6.9 s).
+
+- **D-396 · 2026-12-13 · Klaus** — **A game's timers start when the phones show what came before: after an AI
+  player's move the game's clock stands still until the phones have it, and a phone's countdown is the time really
+  left.** For every game, with no change to any game. Klaus: "yes: fix the turn timers too, for every game." It
+  follows D-395, which found the flaw, and amends D-126 (game time) and D-143.
+  - **The flaw.** A turn timer (`ctx.setTimer` in the step that gives the turn) started on the table at that step. After
+    an AI player's move the phones get it only once the table's board has shown it (D-143, up to the 20 s pacing
+    timeout of D-141), so the next player lost that time before their phone showed the turn. And the countdown was
+    wrong the other way: a message held for the board carried `now`, the host's clock when it was made, so the phone
+    counted from then. Measured on `main` (`tests/board-clock.test.ts` against the old code): Coin Flip with 5 s rounds
+    and the board taking 1.5 s over the flip, the phone said 5.0 s left while the table had 3.45 s; with 8 s rounds and a
+    board taking 6 s (`scripts/e2e/pace.py`), the phone got round 2 with 2 s left.
+  - **The game's clock waits for the board.** From an AI player's move, when the table's board paces the game (D-141:
+    a local board, pacing on), until the board has shown it (its `idle`), the board has been silent for the pacing
+    timeout, the board goes, or another change (a person's move, a timer, a seat change) sends the phones everything
+    at once: the game's clock stands still, as in a pause. Timers keep their time (also those the AI's move sets, so a
+    turn timer starts with the turn on the phone), and game time (`ctx.now()`, D-126) leaves it out, so clocks kept
+    with it (Chess) don't charge the player for the board's showing either. Not a pause for anything else: nothing is
+    logged, the board and phones show no pause, and it composes with a real pause (either one keeps the clock still).
+    A timer waiting for the board can still be skipped from the board (*Next hand*, D-136). Without a local board,
+    with pacing off (`BOARD_PACING=0`), in simulations and in replay, nothing is held: AI players and their timers are
+    as before.
+  - **Deterministic.** Replay never runs timers: it takes each firing and each input's game time (`gt`) from the log,
+    which records them as they happened. So the hold needs no record of its own and every log replays as before.
+  - **Countdowns.** A message held for the board gets the timers' deadlines and `now` when it goes out, not when it was
+    made; a timer waiting for the board is not listed (as in a pause). When the clock goes on, boards and the phones
+    that have everything get the new deadlines (`game timers {timers, now}`); the platform's board and deck call the
+    game's `update` again with empty `events`. `remainingMs(info, id)` is unchanged and now right.
+  - **A phone that is away: the timer runs** (Claude, checked against D-119, D-144, D-236 and the code). The platform
+    does not know whose turn a timer is for: pausing timers for an away phone would stop every timer in the game (in
+    Hold'em a folded player's locked phone would stop the table). A turn timer is the table's choice to keep the game
+    moving: when it runs out the game plays for the player (Pachisi moves for them, Hold'em checks or folds, Coin Flip
+    flips without them) and the seat waits for its phone as before (D-144), with the board's *Exchange* and the table
+    rule that hands an away seat to an AI (D-236). A timer that never ran out would hold the table until someone
+    exchanged the player. A game that can't go on without a player says so (`canContinueWithout`, D-119): that pauses
+    the game, and its timers with it. The statistics leave the time away out (D-395).
+  - **Games.** None needs a change. Checked: in games-service Pachisi (`turn`), Hold'em (`turn`, `next`), Coin Flip
+    (`round`), Roulette (`betting`, `next`), Card Sling (`ai`), FreeCell (`ctx.now()` only, one player, no AI); in
+    extra-games Backgammon (`turn`, `pass`, `autoroll`, `next`), Chess (`flag` and its clocks by `ctx.now()`), Copper
+    Pipes (`turn`: the pressure gauge reads `remainingMs(info, "turn")` and fades in 2 s after the timer starts, so it
+    now starts with the turn on the phone; `start`, picks), Last Card, Liar's Dice and Mexican Train (`turn`, `next`),
+    Skat (`next`). Every countdown there reads `remainingMs` and shows nothing while a timer is not listed, as in a
+    pause. In a phase where several players move at once, an AI player's move stops the clock while the board shows it
+    (the phones don't have it either); that is short, since AI moves show at once there (D-143).
+  *Implementation (Claude):* `apps/table-host/src/runtime.ts` (`holdForBoard`, `releaseForBoard`, `heldForBoard`: the
+  clock's `stops`, a pause and the board; `skipTimer` while held), `table.ts` (`submitFor` holds before an AI's step,
+  `holdClockUntil`, `releaseClock` on the board's `idle`, its timeout, the board going, or any other change; the event
+  `timers`), `server.ts` (held views are stamped when they go out, `timingNow`, `game timers`), `public/board/board.js`
+  and `public/deck/deck.js` (`game timers`); the SDK's comments, the developer guide (sections 5 and 9), the log
+  format. Checks: `tests/board-clock.test.ts` (a turn timer set by a held move keeps its 10 s through 15 s on the board,
+  game time leaves the hold out, nothing logged, replay the same; a hold and a pause together; skipping a held timer;
+  on the table: Coin Flip's round timer set by an AI's guess waits 1.5 s for the board and the phone's countdown matches
+  the table's within 150 ms; an away phone's round runs out and the game goes on; AI players without a board never
+  hold), `scripts/e2e/pace.py` (a second part: the board's `idle` for the flip held back 6 s; the phone gets round 2
+  with 8 s on its countdown and a guess when it says 3 s counts for round 2).

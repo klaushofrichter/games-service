@@ -30,11 +30,15 @@ export interface GameContext {
   random(): number;
   /** Integer in [min, max]. */
   randomInt(min: number, max: number): number;
-  /** Ask the host to call onTimer(id) after ms (virtual time in headless simulations). */
+  /**
+   * Ask the host to call onTimer(id) after ms (virtual time in headless simulations). Timers stop while the game is
+   * paused, and after an AI player's move until the phones have it (D-396): a turn timer starts with the turn shown.
+   */
   setTimer(id: string, ms: number): void;
   clearTimer(id: string): void;
   /**
-   * Game time in ms since the game started, with the time it stood paused left out (D-126): when this input happened,
+   * Game time in ms since the game started, with the time it stood paused left out (D-126), and the time the table's
+   * board showed an AI player's move before the phones got it (D-396): when this input happened,
    * for chess clocks and the like. Logged with every input, so a replay gets the same values. Rules stay otherwise
    * time-free; timers remain the way to make something happen later.
    */

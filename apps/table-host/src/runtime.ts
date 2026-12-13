@@ -145,8 +145,13 @@ export class GameRuntime {
   private stepGt: number | null = null;
   /** In replay: the game time of the input being fed, from its record. */
   private replayGt = 0;
-  /** While paused: remaining time of each timer, re-armed on resume. */
+  /** While the clock stands still (paused or held for the board): remaining time of each timer, re-armed after. */
   private paused: Map<string, number> | null = null;
+  /**
+   * Why the clock stands still: a pause (logged, D-120) and/or the table's board showing an AI player's move before
+   * the phones get it (D-396, not logged). Timers and game time run only while there is none.
+   */
+  private stops = new Set<"pause" | "board">();
   private listeners: Listener[] = [];
   private recordListeners: ((r: LogRecord) => void)[] = [];
   /** Inputs that changed the game (accepted intents, timers, seats), for snapshots and the log's counts. */
@@ -291,7 +296,39 @@ export class GameRuntime {
   pause(reason?: PauseReason, seat?: number) {
     if (this.over) return;
     if (reason && !this.opts.replay) this.record({ t: "pause", at: this.clock.now(), reason, ...(seat === undefined ? {} : { seat }) });
-    if (this.paused) return;
+    this.stop("pause");
+  }
+
+  resume(reason?: ResumeReason) {
+    if (!this.stops.has("pause")) return;
+    if (reason && !this.opts.replay && !this.over) this.record({ t: "resume", at: this.clock.now(), reason });
+    this.go("pause");
+  }
+
+  /**
+   * The table's board shows an AI player's move and the phones get it only after (D-143): the game's clock stands
+   * still meanwhile (D-396), timers keep their time and game time (`ctx.now()`) leaves it out, as in a pause. Not
+   * logged: replay takes timer firings and game times from the log. `holdForBoard` returns whether it started a hold.
+   */
+  holdForBoard(): boolean {
+    if (this.over || this.opts.replay || this.stops.has("board")) return false;
+    this.stop("board");
+    return true;
+  }
+
+  releaseForBoard() {
+    if (this.stops.has("board")) this.go("board");
+  }
+
+  /** The clock stands still for the board (D-396). */
+  get heldForBoard() {
+    return this.stops.has("board");
+  }
+
+  private stop(why: "pause" | "board") {
+    if (this.stops.has(why)) return;
+    this.stops.add(why);
+    if (this.stops.size > 1) return; // already standing still
     const now = this.clock.now();
     this.pausedSince = now;
     const left = new Map<string, number>();
@@ -300,9 +337,8 @@ export class GameRuntime {
     this.paused = left;
   }
 
-  resume(reason?: ResumeReason) {
-    if (!this.paused) return;
-    if (reason && !this.opts.replay && !this.over) this.record({ t: "resume", at: this.clock.now(), reason });
+  private go(why: "pause" | "board") {
+    if (!this.stops.delete(why) || this.stops.size > 0 || !this.paused || this.over) return;
     const left = this.paused;
     this.paused = null;
     if (this.pausedSince !== null) this.pausedMs += Math.max(0, this.clock.now() - this.pausedSince);
@@ -483,7 +519,8 @@ export class GameRuntime {
    * timer firing with `early: true`, so replay fires it at the same point. False if the timer is not pending.
    */
   skipTimer(id: string): boolean {
-    if (this.over || this.paused || !this.timers.has(id)) return false;
+    // Not while paused; while the clock is held for the board (D-396), a timer that waits may be skipped too.
+    if (this.over || this.stops.has("pause") || !(this.timers.has(id) || this.paused?.has(id))) return false;
     this.clearTimer(id);
     this.fireTimer(id, true);
     return true;
