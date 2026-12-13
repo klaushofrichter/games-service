@@ -8,11 +8,14 @@ developers, the Amazon link's tag and rel; no big gap between a picture and the 
 every picture's place kept before it loads, nothing already passed moves when the pictures come late, a small layout
 shift (CLS), and no section still hidden by the reveal once scrolled to (D-359); no headline with more than 90 px of empty
 space above it (D-360). The desktop images (D-390): the landing page's button, the carousel's buttons, keys, swipe and
-full screen, its pictures, its texts. Screenshots of the hero and each section.
+full screen, its pictures, its texts. The news (D-394): reached from the foot, its entries newest first with
+date, author, anchor and links, pictures with alt text, no sideways scrolling, and its RSS feed parsed as XML.
+Screenshots of the hero and each section.
 Starts its own cloud service (port 8189, or WEBSITE_PORT).
   python3 scripts/e2e/website.py out/
 """
-import os, sys, time
+import os, re, sys, time
+import xml.etree.ElementTree as ET
 from playwright.sync_api import sync_playwright
 from common import errors, start_cloud, wait, watch
 
@@ -232,6 +235,63 @@ try:
             page.wait_for_timeout(300)
             page.screenshot(path=os.path.join(OUT, f"website-desktop-images-{width}.png"))
             ctx.close()
+        # The news (D-394), at both widths: the foot of the landing page leads there; the disclosure, the feed's button and
+        # the head's feed link; every entry with its date, author, own anchor and a link to more; every picture loads and
+        # has alt text; nothing sticks out sideways. The feed parses as XML (a real parser), newest first, absolute links.
+        for width, height in [(1440, 900), (390, 844)]:
+            page = b.new_page(viewport={"width": width, "height": height})
+            watch(page, f"news {width}")
+            page.goto(BASE + "/")
+            page.locator("footer a[href='/news']").click()
+            page.wait_for_url(BASE + "/news")
+            page.wait_for_selector("#news h2")
+            page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
+            assert page.get_attribute("link[rel=alternate][type='application/rss+xml']", "href") == "/news.xml", "the feed in the head"
+            assert page.get_attribute(".nw-feed a.btn", "href") == "/news.xml", "the feed's button"
+            assert "All entries are written by Claude" in page.inner_text("#nw-ai"), "the disclosure"
+            entries = page.eval_on_selector_all(".nw-entry", """(es) => es.map((e) => ({ id: e.id, date: e.querySelector('time').getAttribute('datetime'),
+                author: e.querySelector('.nw-author').textContent, self: !!e.querySelector(`h3 a[href="#${e.id}"]`), more: e.querySelectorAll('.nw-more a').length,
+                alt: [...e.querySelectorAll('img')].map((i) => i.alt) }))""")
+            assert len(entries) >= 5, f"{len(entries)} entries"
+            dates = [e["date"] for e in entries]
+            assert dates == sorted(dates, reverse=True), f"not newest first: {dates}"
+            for e in entries:
+                assert e["author"].startswith("by ") and e["self"] and e["more"] >= 1, f"news entry {e}"
+                assert all(len(a) > 20 for a in e["alt"]), f"{e['id']}: a picture without alt text"
+            assert any(e["id"].endswith("copper-pipes") for e in entries), "the Copper Pipes entry is not on the page"
+            for y in range(0, page.evaluate("document.body.scrollHeight"), 500):
+                page.evaluate(f"window.scrollTo(0, {y})")
+                page.wait_for_timeout(120)
+            page.wait_for_timeout(800)
+            broken = page.evaluate("[...document.images].filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src)")
+            assert not broken, f"news: pictures that did not load: {broken}"
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            assert wide <= 0, f"the news page scrolls sideways by {wide}px at {width}px"
+            hidden = page.evaluate("[...document.querySelectorAll('.rv')].filter((e) => getComputedStyle(e).opacity === '0').length")
+            assert hidden == 0, f"news: {hidden} elements never revealed at {width}px"
+            small = page.evaluate("[...document.querySelectorAll('.nw-entry > p')].filter((p) => parseFloat(getComputedStyle(p).fontSize) < 14).length")
+            assert small == 0, f"news: {small} paragraphs in type smaller than 14px at {width}px"
+            check_links(page, f"/news at {width}px")
+            # A permalink lands on its entry.
+            page.goto(BASE + "/news#" + entries[2]["id"])
+            page.wait_for_timeout(600)
+            top = page.evaluate(f"document.getElementById({entries[2]['id']!r}).getBoundingClientRect().top")
+            assert 0 <= top < height / 2, f"the permalink does not land on its entry: {top}"
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(300)
+            page.screenshot(path=os.path.join(OUT, f"website-news-{width}.png"))
+            if width == 1440:
+                r = page.request.get(BASE + "/news.xml")
+                assert r.status == 200 and r.headers["content-type"].startswith("application/rss+xml"), r.status
+                channel = ET.fromstring(r.body()).find("channel")
+                assert "unless an entry says otherwise" in channel.findtext("description")
+                items = channel.findall("item")
+                assert [i.findtext("link") for i in items] == [f"{BASE}/news#{e['id']}" for e in entries], "the feed's items are not the page's"
+                for i in items:
+                    assert i.findtext("guid") == i.findtext("link") and i.findtext("pubDate") and i.findtext("title"), "an item without its fields"
+                    for url in re.findall(r'(?:href|src)="([^"]+)"', i.findtext("description")):
+                        assert url.startswith(("http://", "https://")), f"a relative link in the feed: {url}"
+            page.close()
         for width, height in [(1440, 900), (390, 844)]:
             page = b.new_page(viewport={"width": width, "height": height})
             watch(page, f"build {width}")

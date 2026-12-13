@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- The website has a News page, `/news`: what changed on Game Table, newest first, each entry with its date, author
+  (written by Claude unless an entry says otherwise), a picture and links; with an RSS feed at `/news.xml`, linked from
+  the page and every page's head. In the foot of every page (D-394).
 - The website shows Copper Pipes (extra-games): its own page `/games/copper-pipes` with the rules, the score card and
   ten real screenshots, a card in the landing page's games, the marquee, its awards, the extra-games repository card,
   the game directory and one question in the FAQ (D-393). The website's counts of games are taken from its list of

@@ -4818,6 +4818,56 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   each count as served, each list against `GAME_PAGES`), `scripts/e2e/website.py` (seven extra-games games, fourteen
   pages, the Copper Pipes awards tab).
 
+## News on the public website (13 Dec 2026)
+
+- **D-394 · 2026-12-13 · Klaus** — **The website has a News page, `/news`, with an RSS feed, `/news.xml`; its entries
+  are written by Claude unless one says otherwise.** (D-394, not D-393: games-service PR #577, Copper Pipes on the
+  website, takes D-393 and is not merged yet.) Klaus asked for a page that reads like a blog, newest entry first, on the
+  relevant changes to Game Table, especially new pages and new games, with an RSS feed; public games only: no private
+  game or repository is named. Each entry has a date (the day it reached production, America/Chicago as the releases'
+  versions), a title, 5 to 20 sentences, a picture where one fits and at least one link to a page of the website or a
+  place on GitHub. The page and the feed say that all entries are written by Claude unless an entry says otherwise;
+  every entry has an author ("Claude" when none is given), shown on the page and in the feed.
+  - **One place for an entry:** `NEWS` in `apps/cloud/src/site-news.ts`, a typed list, newest first, renders both the
+    page (`site-pages/news.html`, one more page of the shell, D-323) and the feed. An entry's `id`
+    (`<date>-<words>`) is its anchor on the page, its permalink `/news#<id>` and the feed item's link and guid, so it
+    never changes once out.
+  - **The feed:** RSS 2.0 at the stable address `/news.xml`, with `atom:link rel="self"`, the channel's description
+    carrying the disclosure, and per item the title, link, `guid isPermaLink="true"`, `pubDate` (noon in Chicago on the
+    entry's day), `dc:creator` (the author) and the entry as HTML in the description, its picture first; every link and
+    picture absolute, from the service's `PUBLIC_URL`. Every page's head links it (`<link rel="alternate"
+    type="application/rss+xml">`), so feed readers find it from any page; the news page has an *RSS feed* button.
+  - **Where:** in the foot of every page, first in the *Play* column. Not in the top bar, which is full (D-344, D-390).
+  - **Not out yet (Claude):** an entry with `draft: true` is on neither the page nor the feed. The Copper Pipes entry is
+    written and marked so: its page and picture come with #577; once #577 is merged, a follow-up sets `draft` to
+    false. *Why:* one flag, one line to change, and a test that drafts stay out; a date in the future would also hide
+    it, but only if #577 happened to merge on that day.
+  - **Pictures:** the website's own where they fit (the table's banner, Skat's and an AI player's window from the game
+    pages, a desktop image); three new ones in `apps/cloud/public/site/news/` (WebP, served under `/site/news/`): the
+    six FreeCell designs side by side, made from the website's pictures of the fans (D-311); the game directory, a
+    screenshot of `/games`; and Smart Box's board with the simulated pedal, from smartbox-game's README (no vendor
+    picture). Every picture has alt text.
+  - **The first entries** (Klaus's list and his later additions), from `git log`, the decisions, the CHANGELOG
+    and the production merges: FreeCell's card designs (21 Nov, D-310), the table page (28 Nov, D-329 to D-333), Skat
+    (29 Nov, extra-games E-056; its pages D-343, D-344, D-356), a page for every game (30 Nov, D-344, D-350, D-351;
+    videos D-366, D-370), request to join (2 Dec, D-379), release notes on GitHub (7 Dec, D-386, extra-games E-082),
+    Smart Box (11 Dec, D-388), the board's hand-back (11 Dec, D-389), new AI players' starting values and Last Card's
+    levels (12 Dec, D-392, extra-games E-093), the desktop images (12 Dec, D-390), smaller changes (D-328, D-362,
+    D-365, D-372, D-373, D-382, D-385, D-387, D-391), and Copper Pipes (12 Dec, a draft until #577).
+  - *2026-12-13, after #577 was merged:* the Copper Pipes entry is out (`draft: false`), brought up to the game in
+    production (2026.12.13.4: who starts, two or three fittings in a hand, the Boiler as a setting, the pressure gauge
+    with a time per turn, the ranking at the end), with the landing page's picture from #577. One more entry, dated
+    13 Dec, the day of the release that brings this page: the move times in the statistics (D-395), the turn timers
+    (D-396), *Play from the board* for one person at the table (D-397), and this page.
+  *Implementation (Claude):* `apps/cloud/src/site-news.ts`, `apps/cloud/public/site-pages/news.html`, `SITE_PAGES`,
+  the feed's route and `/site/news/` in `server.ts`, the head and the foot in `shell.html`,
+  `scripts/check-site-links.mjs`. Checks: `tests/site-news.test.ts` (the entries' fields, 5 to 20 sentences, links,
+  alt text, nothing private; drafts left out and the order; the feed well-formed, newest first, with every field and
+  only absolute links, the disclosure; the page with every entry's date, author, anchor, links and pictures, the feed
+  linked, the foot's link), `tests/website.test.ts` (the pages, sizes), `scripts/e2e/website.py` (at a desktop and a
+  phone width: from the foot to the page, the entries newest first, every picture loads with alt text, a permalink
+  lands on its entry, no sideways scrolling; the feed parsed by an XML parser).
+
 ## The time a move took, in the statistics (13 Dec 2026)
 
 - **D-395 · 2026-12-13 · Klaus** — **A move's time in the statistics is the time the player had their move in front
