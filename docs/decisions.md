@@ -5032,3 +5032,70 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   start and over two games), `scripts/e2e/board_deck.py` (Ann on her phone: the toast with the reason, the board stays
   and the switch off; on: a phone by the QR code's link and one typing the code see "Played from the board" without a
   name form, and no Request to join).
+
+## News: new features only, about weekly, with an archive (13 Dec 2026)
+
+- **D-398 · 2026-12-13 · Klaus** — **The News page is for new features, not fixes; about one post a week; it shows
+  the 15 latest entries, older ones move to an archive, `/news/archive`.** Klaus, on the live page of D-394. It
+  follows D-394 (which stays as it was).
+  - **What goes in:** new features for players and builders: new games, new pages of the website, new things on the
+    platform. Not bug fixes, and not restrictions that only guard behaviour. So the 13 December entry (the move times
+    in the statistics, D-395; the turn timers, D-396; *Play from the board* for one person, D-397) is gone, and so are
+    the sentences about fixes in the others: FreeCell's sound timing (D-391) and Linea's red and black corners (D-310's
+    follow-up), the board's two fixes on another screen (D-389), the GE150 Pro's "private" label (D-365). FreeCell's
+    cards going home one after the other (D-385, D-387) is a feature and stays.
+  - **Cadence, for the entries to come:** about one post a week, not one a day. One post may gather the week's new
+    features; a week without one has no post; no post for fixes. The entries out today keep their dates.
+  - **The archive:** `/news` and the RSS feed carry the **15 latest** entries (`NEWS_PAGE_SIZE`). Older ones are on
+    `/news/archive`, newest first, from the same page file in the same look, with its own title ("Older news"); empty,
+    it says so (today: 12 entries, nothing archived). Under the latest, while something is archived, *Older news*
+    lists each archived entry, under its old id, with a link to `/news/archive#<id>` and *All older news →*; with
+    nothing archived there is no link. An old permalink `/news#<id>` keeps working: it lands on that entry's line, and
+    the page's script follows its link to the archive at once (without the script the line is a link). The feed's
+    items link where each entry lives (`newsHref`); a moved entry has left the feed.
+  - **The desktop images' entry, made complete** (Klaus): all ten pictures, the tenth (Copper Pipes, #575) added on
+    13 December, in one strip of thumbnails (`/site/news/desktop-images.webp`, made from the folder's pictures); what
+    each shows, from the README; for the Linux desktop, not shown during a game; the nightly and on-demand change;
+    AI generated, slop included; the link to `/desktop-images`.
+  *Implementation (Claude):* `apps/cloud/src/site-news.ts` (`NEWS_PAGE_SIZE`, `ARCHIVE_PATH`, `newsPages`, `newsHref`,
+  `fillNews` for both pages), `site-pages/news.html` (the places for each page's words, *Older news*, the script),
+  `SITE_PAGES` in `server.ts`, `scripts/check-site-links.mjs`. Checks: `tests/site-news.test.ts` (with 18 entries of
+  test data and a draft: 15 on the page and in the feed, 3 on the archive, the link and each old id leading there; the
+  live archive empty and saying so), `tests/website.test.ts`, `scripts/e2e/website.py` (the archive at both widths).
+- **D-399 · 2026-12-13 · Klaus** — **A news entry about a game names the game in its title.** Klaus, on the News page
+  (the entry "Fairer move times…" of D-394 named no game; D-398 removed it). It adds to D-398's guidance for entries.
+  - **The rule:** an entry about a specific game has the game's name in its title. An entry is about a game when it
+    links to the game's page (`/games/<id>`) or its folder in a repository (`…/tree/main/games/<id>`). A round-up of
+    smaller features (`roundup: true`, like *Smaller changes since late November*) names the game in the bold heading
+    of its item instead (there: **FreeCell**).
+  - **Titles changed:** "New AI players start the way you choose" is now "New AI players start the way you choose,
+    and Last Card gets levels". *A page for every game* is about all games: its example link to Backgammon's page goes,
+    so it is tied to none. The others already named their game (Copper Pipes, Skat, FreeCell, Smart Box).
+  *Implementation (Claude):* `roundup` in `NewsEntry` (`apps/cloud/src/site-news.ts`). Check: `tests/site-news.test.ts`
+  (each game an entry links to, by its name from `public/site-games/<id>.json`, is in the title, or for a round-up in
+  an item's heading; at least four such ties today, so the rule is checked, not skipped).
+
+## Copper Pipes' website pictures, near final (13 Dec 2026)
+
+- **D-400 · 2026-12-13 · Klaus** — **Copper Pipes' pictures and page taken again from 2026.12.13.6.** Klaus: "redo the
+  Copper Pipes website screenshots; the game is close to final." The ten pictures of D-393 are taken again with its
+  command, and the page's data regenerated, from Copper Pipes 2026.12.13.6 (extra-games production): the larger brass
+  gauge on its pipe mount in the landing picture (30 s per turn, Klaus on turn), *Fittings in each hand* as a choice
+  of 3 or 2 in the settings window, the phone's shorter status with *Place* in view, and the whole board on the phone
+  by a double-tap on the map (it was a tap). The scripts give the hand as the choice `"3"`, and the double-tap; Start
+  still works as before, since the scripts wait for Klaus's turn after the draw's 2.6 s. The page's text says the time
+  per turn is at least 5 seconds, that a fitting may be picked and turned before one's turn, and that a double-tap
+  shows the whole board. Klaus also asked for two more: **a finished game for eight** (Klaus and seven AI players of
+  every character and three levels: the end text, the ranking of all eight beside the board, the winning pipe glowing
+  and the brass *Awards and Results* button; it replaces the end of a game for four, and *Awards and Results* is now
+  from this game) and **a game for one** (Klaus alone, for points; mid-game, his pipe winding over the board, chosen
+  over the end, whose single short pipe shows less). Eleven pictures. A game for one also waits for *Start* on the
+  board, so the script presses it. The board's "Tap to turn the sound on" (D-195), which a browser no one taps
+  showed during the longer games, is hidden in the pictures, as the DEV tag is. The captions are shorter (at most about 110
+  characters): the carousel's buttons and dots stand under its longest caption, and the longer ones left 158 px
+  between a picture and the dots on a phone, over D-359's 120 px (`website.py` caught it).
+  The News entry about Copper Pipes (D-394) shows the landing picture: its description follows the new one.
+  *Implementation (Claude):* `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `apps/cloud/src/site-games.ts`,
+  `apps/cloud/src/site-news.ts`,
+  `apps/cloud/public/site-games/{copper-pipes,shots}.json`, `apps/cloud/public/site/copper-pipes*.webp`,
+  `apps/cloud/public/site/games/copper-pipes/`. Checks: `tests/site-games.test.ts`, `scripts/e2e/website.py`.

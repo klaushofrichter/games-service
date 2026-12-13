@@ -3,7 +3,8 @@
 import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { FEED_PATH, NEWS, NEWS_AUTHOR, newsFeed, publishedNews, rssDate, type NewsEntry } from "../apps/cloud/src/site-news.ts";
+import { ARCHIVE_PATH, FEED_PATH, fillNews, NEWS, NEWS_AUTHOR, NEWS_PAGE_SIZE, newsFeed, newsHref, newsPages, publishedNews, rssDate, type NewsEntry } from "../apps/cloud/src/site-news.ts";
+import { readFile } from "node:fs/promises";
 
 let cloud: Awaited<ReturnType<typeof startCloud>> | null = null;
 let base = "";
@@ -111,8 +112,8 @@ describe("the news (D-394)", () => {
     // The disclosure, in the channel's description.
     expect(tag(channel, "description")[0]).toContain("All entries are written by Claude, an AI model, unless an entry says otherwise.");
     const items = tag(xml, "item");
-    const published = publishedNews();
-    expect(items).toHaveLength(published.length);
+    const published = newsPages().latest;
+    expect(items).toHaveLength(Math.min(publishedNews().length, NEWS_PAGE_SIZE));
     expect(items.length).toBeGreaterThanOrEqual(5);
     const dates = items.map((i) => Date.parse(tag(i, "pubDate")[0]!));
     for (let k = 1; k < dates.length; k++) expect(dates[k]!).toBeLessThanOrEqual(dates[k - 1]!);
@@ -146,8 +147,17 @@ describe("the news (D-394)", () => {
     expect(page).toContain('<link rel="alternate" type="application/rss+xml" title="Game Table news" href="/news.xml">');
     expect(page).toMatch(/<a class="btn" href="\/news\.xml" type="application\/rss\+xml">/);
     expect(page).toContain("All entries are written by Claude, an AI model, unless an entry says otherwise");
+    // Today fewer than NEWS_PAGE_SIZE entries: nothing archived, no link to the archive; the archive answers and says so.
+    if (!newsPages().archived.length) {
+      expect(page).not.toContain('id="nw-older"');
+      const archive = await (await get(ARCHIVE_PATH)).text();
+      expect(archive).toContain("<title>Older news · Game Table</title>");
+      expect(archive).toContain('id="nw-empty"');
+      expect(archive).not.toContain('<article class="nw-entry');
+      expect(archive).not.toMatch(/\{\{\w+\}\}/);
+    }
     const articles = [...page.matchAll(/<article class="nw-entry rv" id="([^"]+)"[\s\S]*?<\/article>/g)];
-    expect(articles.map((m) => m[1])).toEqual(publishedNews().map((e) => e.id));
+    expect(articles.map((m) => m[1])).toEqual(newsPages().latest.map((e) => e.id));
     for (const [html, id] of articles) {
       const e = NEWS.find((x) => x.id === id)!;
       expect(html).toContain(`<time datetime="${e.date}">`);
@@ -165,5 +175,60 @@ describe("the news (D-394)", () => {
     // The foot of every page leads here.
     const home = await (await get("/")).text();
     expect(home.slice(home.indexOf("<footer>"))).toContain('<a href="/news">News</a>');
+  });
+  it("keeps the 15 latest on the page and in the feed; the others on the archive, linked, their old permalinks led there (D-398)", async () => {
+    // Test data: 18 published entries a day apart and a draft; the newest first.
+    const many: NewsEntry[] = Array.from({ length: 18 }, (_, k) => {
+      const date = `2026-11-${String(28 - k).padStart(2, "0")}`;
+      return { id: `${date}-entry-${k}`, date, title: `Entry ${k}`, body: ["One. Two. Three. Four. Five."], links: [{ href: "/games", text: "Games" }] };
+    });
+    many.push({ id: "2026-11-29-draft", date: "2026-11-29", title: "Draft", draft: true, body: ["x"], links: [{ href: "/", text: "x" }] });
+    expect(NEWS_PAGE_SIZE).toBe(15);
+    const { latest, archived } = newsPages(many);
+    expect(latest.map((e) => e.id)).toEqual(many.slice(0, 15).map((e) => e.id));
+    expect(archived.map((e) => e.id)).toEqual(many.slice(15, 18).map((e) => e.id));
+    expect(newsHref(many[0]!, many)).toBe(`/news#${many[0]!.id}`);
+    expect(newsHref(many[16]!, many)).toBe(`${ARCHIVE_PATH}#${many[16]!.id}`);
+    await start();
+    const template = await readFile(new URL("../apps/cloud/public/site-pages/news.html", import.meta.url), "utf8");
+    const ids = (html: string) => [...html.matchAll(/<article class="nw-entry rv" id="([^"]+)"/g)].map((m) => m[1]);
+    // The page: the 15 latest, then Older news with the link to the archive and every archived entry under its old id.
+    const page = fillNews(template, many);
+    expect(ids(page)).toEqual(latest.map((e) => e.id));
+    expect(page).toContain(`<a class="btn" href="${ARCHIVE_PATH}">All older news →</a>`);
+    for (const e of archived) expect(page).toContain(`<li class="nw-moved" id="${e.id}"><time datetime="${e.date}">`);
+    for (const e of archived) expect(page).toContain(`<a href="${ARCHIVE_PATH}#${e.id}">${e.title}</a>`);
+    expect(page).toContain('moved.classList.contains("nw-moved")'); // (and the page's script follows that link at once)
+    expect(page).not.toContain("2026-11-29-draft");
+    // The archive: the rest, newest first, in the same look, with its own title; no link to itself.
+    const archive = fillNews(template, many, true);
+    expect(ids(archive)).toEqual(archived.map((e) => e.id));
+    expect(archive).toContain("<!--\ntitle: News · Game Table"); // (the file's head comment; the shell gives the page its title)
+    expect(archive).not.toContain('id="nw-older"');
+    expect(archive).toContain(">Older news<");
+    // The feed: the 15 latest, each linked where it lives.
+    const xml = newsFeed("https://games.example.org", many);
+    expect(tag(xml, "item")).toHaveLength(15);
+    expect(tag(xml, "item").map((i) => tag(i, "link")[0])).toEqual(latest.map((e) => `https://games.example.org/news#${e.id}`));
+    expect(wellFormed(xml)).toEqual([]);
+    // Without anything archived: no Older news on the page, and the archive says it is empty.
+    expect(fillNews(template, many.slice(0, 3))).not.toContain('id="nw-older"');
+    expect(fillNews(template, many.slice(0, 3), true)).toContain('id="nw-empty"');
+  });
+  it("names the game in the title of an entry about it; a round-up in its item's heading (D-399)", async () => {
+    const name = async (id: string) => (JSON.parse(await readFile(new URL(`../apps/cloud/public/site-games/${id}.json`, import.meta.url), "utf8")) as { name: string }).name;
+    let tied = 0;
+    for (const e of NEWS) {
+      // Tied to a game: a link to its page (/games/<id>) or to its folder in a repository (…/tree/main/games/<id>).
+      const hrefs = [...e.links.map((l) => l.href), ...e.body.flatMap((p) => [...p.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!))];
+      const games = new Set(hrefs.flatMap((h) => [...h.matchAll(/^(?:\/games\/|https:\/\/github\.com\/[^/]+\/[^/]+\/tree\/main\/games\/)([a-z0-9-]+)\/?$/g)].map((m) => m[1]!)));
+      for (const id of games) {
+        tied++;
+        const game = await name(id);
+        if (e.roundup) expect(e.body.some((p) => [...p.matchAll(/<b>([^<]+)<\/b>/g)].some((m) => m[1]!.includes(game))), `${e.id}: a heading naming ${game}`).toBe(true);
+        else expect(e.title, `${e.id}: the title names ${game}`).toContain(game);
+      }
+    }
+    expect(tied).toBeGreaterThanOrEqual(4); // (Copper Pipes, Last Card, Skat, FreeCell today: the rule is checked, not skipped)
   });
 });

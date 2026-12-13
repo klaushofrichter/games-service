@@ -49,9 +49,10 @@ const SITE_PAGES_DIR = fileURLToPath(new URL("../public/site-pages/", import.met
  * the script only it needs, and its `<main>`, so no page carries another's. "/build-the-table" (D-329) is linked from
  * the top bar, the landing page's table section and the foot since D-333. "/desktop-images" (D-390), the table PC's
  * desktop backgrounds, from the landing page's table section and the foot. "/news" (D-394), the news with its RSS feed
- * ("/news.xml"), from the foot; its entries are in site-news.ts.
+ * ("/news.xml"), from the foot; its entries are in site-news.ts. "/news/archive" (D-398), the older entries, from the same
+ * file with its own words.
  */
-export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games", "/desktop-images": "desktop-images", "/news": "news" } as const;
+export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games", "/desktop-images": "desktop-images", "/news": "news", "/news/archive": "news" } as const;
 export type SitePath = keyof typeof SITE_PAGES;
 
 /**
@@ -129,7 +130,7 @@ async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
 async function fillSitePage(path: SiteRoute, html: string): Promise<string> {
   if (path === "/games") return fillGameCounts(html.replace("{{directory}}", await directoryCards()));
   if (path === "/desktop-images") return fillWallpapers(html); // (the pictures from docs/install/wallpapers/, D-390)
-  if (path === "/news") return fillNews(html); // (the entries of site-news.ts, D-394)
+  if (path === "/news" || path === "/news/archive") return fillNews(html, undefined, path === "/news/archive"); // (the entries of site-news.ts, D-394, D-398)
   if (!path.startsWith("/games/")) return fillGameCounts(html); // (how many games, from GAME_PAGES, D-393)
   const parts = (await gameParts(path.slice("/games/".length)))!;
   return html.replace(/\{\{(\w+)\}\}/g, (all, name: string) => parts[name] ?? all);
