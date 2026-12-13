@@ -61,38 +61,78 @@ function checkAward(a: GameAward, seats: Set<number>): GameAward | null {
   };
 }
 
+/** A stretch of time [from, to); `to` is Infinity while it lasts. */
+type Span = { from: number; to: number };
+
+/** How much of [from, to) the spans cover, overlaps counted once. */
+function covered(spans: readonly Span[], from: number, to: number): number {
+  const parts = spans
+    .map((x) => ({ from: Math.max(x.from, from), to: Math.min(x.to, to) }))
+    .filter((x) => x.to > x.from)
+    .sort((a, b) => a.from - b.from);
+  let sum = 0;
+  let end = -Infinity;
+  for (const x of parts) {
+    if (x.to <= end) continue;
+    sum += x.to - Math.max(x.from, end);
+    end = x.to;
+  }
+  return sum;
+}
+
 /**
- * Moves and thinking time per player. A move's thinking time is the time since the game's previous step (a move, a
- * timer, a seat change, the start), without the time the game stood paused; times are shown for people, not AI players.
+ * Moves and thinking time per player (D-140, D-395): the time a player had their move in front of them. A move's time
+ * starts at the game's previous step (a move, a timer, a seat change, the start), or later, when the player's phone
+ * got that step only once the table's board had shown it (the log's `delivered`, D-143); it leaves out the time the
+ * game stood paused and the time the player's phone was away (`disconnected` to `reconnected`, D-119/D-144), both
+ * counted once where they overlap. Without those records (an AI player, a seat with no phone, a log from before them)
+ * a move's time is the time since the previous step without the pauses, as before. Times are shown for people only.
  */
 function paceOf(log: readonly LogRecord[], players: { seat: number; name: string; ai: boolean; changed?: true }[]) {
-  const moves = new Map<number, number[]>();
-  let last: number | null = null;
-  let pausedSince: number | null = null;
-  let paused = 0; // paused time since `last`
+  // The pauses, and each seat's time away; a seat that another player takes over, or that is taken, is no longer away.
+  const pauses: Span[] = [];
+  const away = new Map<number, Span[]>();
+  let pause: Span | null = null;
+  const awayNow = new Map<number, Span>();
+  const back = (seat: number, at: number) => {
+    const a = awayNow.get(seat);
+    if (a) a.to = Math.max(a.from, at);
+    awayNow.delete(seat);
+  };
   for (const r of log) {
-    if (r.t === "pause") {
-      if (pausedSince === null) pausedSince = r.at;
-      continue;
-    }
-    if (r.t === "resume") {
-      if (pausedSince !== null) paused += Math.max(0, r.at - Math.max(pausedSince, last ?? pausedSince));
-      pausedSince = null;
-      continue;
-    }
+    if (r.t === "pause" && !pause) pauses.push((pause = { from: r.at, to: Infinity }));
+    else if (r.t === "resume" && pause) {
+      pause.to = Math.max(pause.from, r.at);
+      pause = null;
+    } else if (r.t === "disconnected" && !awayNow.has(r.seat)) {
+      const a = { from: r.at, to: Infinity };
+      awayNow.set(r.seat, a);
+      away.set(r.seat, [...(away.get(r.seat) ?? []), a]);
+    } else if (r.t === "reconnected") back(r.seat, r.at);
+    else if (r.t === "seatJoined" || r.t === "seatChanged") back(r.seat.seat, r.at);
+  }
+
+  const moves = new Map<number, number[]>();
+  let last: number | null = null; // the previous step
+  const shown = new Map<number, number>(); // when each seat's phone last caught up with the board (D-143)
+  for (const r of log) {
     if (r.t === "start" || r.t === "timer" || r.t === "seatJoined" || r.t === "seatChanged") {
       last = r.at;
-      paused = 0;
+      continue;
+    }
+    if (r.t === "delivered") {
+      shown.set(r.seat, r.at);
       continue;
     }
     if (r.t !== "intent" || !r.accepted) continue;
     if (last !== null) {
+      // The previous step reached this player when their phone caught up with the board, if it did after the step.
+      const from = Math.min(r.at, Math.max(last, shown.get(r.seat) ?? last));
       const list = moves.get(r.seat) ?? [];
-      list.push(Math.max(0, r.at - last - paused));
+      list.push(Math.max(0, r.at - from - covered([...pauses, ...(away.get(r.seat) ?? [])], from, r.at)));
       moves.set(r.seat, list);
     }
     last = r.at;
-    paused = 0;
   }
   const rows: (string | number)[][] = [];
   const timed: { seat: number; avg: number; longest: number }[] = [];

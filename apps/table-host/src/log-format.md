@@ -60,6 +60,10 @@ since the start with paused time left out (games use it for clocks; replay uses 
   `boardView`, `isOver`, `canContinueWithout`; `seat` if it was one player's view). Only the first 20 are recorded; `counts.errors` has all.
 - `disconnected`: a player's phone went away (`seat`); `waiting` is the game's text when it could not go on without
   them (the game was paused until they were back). `reconnected`: the phone came back. Not inputs; replay skips them.
+- `delivered`: a player's phone (`seat`) got the game's updates it was held back for while the table's board showed
+  them (D-143, D-395): from then the player had the move in front of them. Written only when something was held. Not
+  an input; replay skips it, and the move list has no row for it. The statistics time moves with it and with
+  `disconnected`/`reconnected`.
 - `pause`: the game stood still, `reason` `cloud` (the connection to the service was lost), `ai` (an AI player, `seat`,
   ran over its time), `player` (waiting for a player who went away) or `exchange` (the board's exchange window was open,
   D-352). `resume`: it went on, `reason` `cloud`, `ai` (the AI answered), `playNow` (the AI's quick move was played),
