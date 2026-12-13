@@ -127,7 +127,7 @@ describe("the public website (D-176)", () => {
     await start();
     const pages: Record<string, string> = {};
     for (const path of Object.keys(SITE_PAGES)) pages[path] = await (await get(path)).text();
-    expect(Object.keys(pages)).toEqual(["/", "/build", "/faq", "/build-the-table", "/games", "/desktop-images", "/news"]);
+    expect(Object.keys(pages)).toEqual(["/", "/build", "/faq", "/build-the-table", "/games", "/desktop-images", "/news", "/news/archive"]);
     pages["/games/skat"] = await (await get("/games/skat")).text(); // a game's page (D-344): the same shell
     const cut = (page: string, from: string, to: string, nth = 0) => {
       let at = -1;
