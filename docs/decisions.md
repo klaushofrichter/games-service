@@ -5099,3 +5099,12 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `apps/cloud/src/site-news.ts`,
   `apps/cloud/public/site-games/{copper-pipes,shots}.json`, `apps/cloud/public/site/copper-pipes*.webp`,
   `apps/cloud/public/site/games/copper-pipes/`. Checks: `tests/site-games.test.ts`, `scripts/e2e/website.py`.
+- **D-401 · 2026-12-13 · Klaus** — **Copper Pipes' page shows its video.** Klaus's video of a game of Copper Pipes
+  (`youtu.be/-mwuT5ypyHY`, public, uploaded from his Chrome by the pedal session) goes in the box under the page's links,
+  as for Skat, Backgammon, FreeCell, FM-1 Synth and GE150 Pro (D-356, D-358, D-361, D-366): its title only, *Copper
+  Pipes on the Game Table*, no length or other line. The video itself has an intro and an ending plate with a QR code
+  to the website, and its gameplay is sped up from 1.2× to 2×, which its description says.
+- **D-402 · 2026-12-13 · Klaus** — **News in the top bar.** Klaus: add the News page to the top menu. *News* is the
+  last entry of the top bar, after *FAQ*, on every page, marked on `/news` and `/news/archive`; the foot keeps its link
+  too. D-394 had left it out because the bar was full; on narrow screens the bar already scrolls sideways (D-344),
+  and at desktop widths it still fits beside the GitHub link and the preview sash.

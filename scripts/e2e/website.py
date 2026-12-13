@@ -361,7 +361,7 @@ try:
             }""")
             assert clear["github"] > 4 or not page.locator(".top .gh").is_visible(), f"the sash covers the top bar at {width}px: {clear}"
             # The top bar (D-344): six links, Games to the directory; on a phone a row of its own that scrolls sideways.
-            assert page.locator("nav.main a").all_inner_texts() == ["How it plays", "Games", "Build a game", "Download", "The table", "FAQ"]
+            assert page.locator("nav.main a").all_inner_texts() == ["How it plays", "Games", "Build a game", "Download", "The table", "FAQ", "News"]
             assert page.locator("nav.main a >> text=Games").is_visible() and page.get_attribute("nav.main a >> text=Games", "href") == "#games"
             if width >= 1000:
                 page.evaluate("window.scrollTo(0, 0)")
