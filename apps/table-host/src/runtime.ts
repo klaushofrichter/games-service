@@ -32,6 +32,9 @@ export type LogRecord =
   // An AI player's options changed during the game (D-159); not an input.
   | { t: "aiOptions"; at: number; seat: number; aiOptions: Record<string, unknown> }
   | { t: "reconnected"; at: number; seat: number }
+  // Not an input either (D-395): the player's phone got the game's updates it was held back for while the table's board
+  // showed the moves before (D-143), at `at`. Only written when something was held; for the statistics.
+  | { t: "delivered"; at: number; seat: number }
   // Not inputs either (D-120): the game stood still. `reason` "cloud" (the service connection was lost), "ai" (an AI
   // player ran over its time, `seat`) or "player" (waiting for a player who went away, D-119); resume `reason` "cloud",
   // "ai" (it answered), "playNow" (its quick move) or "player" (everyone is back).
@@ -439,6 +442,18 @@ export class GameRuntime {
   noteConnection(seat: number, connected: boolean, waiting?: string) {
     if (this.over) return;
     this.record(connected ? { t: "reconnected", at: this.clock.now(), seat } : { t: "disconnected", at: this.clock.now(), seat, ...(waiting ? { waiting } : {}) });
+  }
+
+  /**
+   * A player's phone got the updates held back for the board (D-143), so the move in front of them is shown from now
+   * (D-395): for the log only, replay skips it. A second one at the same moment adds nothing.
+   */
+  noteDelivered(seat: number) {
+    if (this.over) return;
+    const at = this.clock.now();
+    const last = this.log.at(-1);
+    if (last?.t === "delivered" && last.seat === seat && last.at === at) return;
+    this.record({ t: "delivered", at, seat });
   }
 
   private setSeatAiOptions(seat: number, aiOptions: Record<string, unknown>) {

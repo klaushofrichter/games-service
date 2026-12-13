@@ -90,6 +90,8 @@ function genericText(r: LogRecord, names: Record<number, string>): string {
       return `${who(r.seat)}'s phone went away${r.waiting ? ` · the game waits: ${r.waiting}` : ""}`;
     case "reconnected":
       return `${who(r.seat)}'s phone is back`;
+    case "delivered":
+      return `${who(r.seat)}'s phone got the moves the board showed`;
     case "seatChanged":
       return `${r.seat.name} took over ${who(r.seat.seat)}'s seat (exchanged on the board)`;
     case "aiOptions":
@@ -121,7 +123,8 @@ function seatOf(r: LogRecord): number | null {
   return null;
 }
 
-const KIND: Record<LogRecord["t"], RowKind> = {
+/** `delivered` (D-395) is for the statistics only: no row. */
+const KIND: Record<Exclude<LogRecord["t"], "delivered">, RowKind> = {
   start: "start",
   intent: "move",
   timer: "timer",
@@ -181,6 +184,7 @@ export function buildMoves(log: LogRecord[], game?: Game): MoveList {
   let described = false;
   log.forEach((r, i) => {
     const line = i + 1;
+    if (r.t === "delivered") return; // when a phone caught up with the board (D-395): for the statistics, not a row
     if (r.t === "seatJoined") names[r.seat.seat] = r.seat.name;
     // A long silence nobody explained (D-120): the table slept, a phone was put away, or the game stood still.
     if (!start.simulation && i > 0 && r.at - prevAt >= GAP_MS && !paused) {

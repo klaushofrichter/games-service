@@ -279,7 +279,10 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     const paced = table.pacedByBoard && table.runtime && !table.runtime.over;
     const late = Date.now() - table.boardPaceTimeoutMs;
     for (const [c, q] of held) {
+      const before = q.length;
       while (q.length && (!paced || q[0].seq <= shown || q[0].at < late)) sendText(c.ws, q.shift()!.text);
+      // The phone has what the board showed: its player's move starts now for the statistics (D-395).
+      if (q.length < before && c.role === "deck") table.deckCaughtUp(c.playerId);
       if (!q.length) held.delete(c);
     }
     if (!held.size && heldTimer) {
