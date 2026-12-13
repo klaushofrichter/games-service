@@ -271,6 +271,32 @@ export const GAME_PAGES: GamePage[] = [
   },
 ];
 
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+/**
+ * The counts of games the website's pages say (D-393), from GAME_PAGES, so that they never fall behind the directory:
+ * `{{gameCount}}` (a number), `{{gameCountWord}}`, `{{builtInWord}}` and `{{extraWord}}` (words), and the same with a
+ * capital first letter (`{{GameCountWord}}`, …). Filled into every page of the website but a game's own.
+ */
+export function gameCounts(): Record<string, string> {
+  const word = (n: number) => NUMBER_WORDS[n] ?? String(n);
+  const words: Record<string, string> = {
+    gameCountWord: word(GAME_PAGES.length),
+    builtInWord: word(GAME_PAGES.filter((g) => g.from === "built-in").length),
+    extraWord: word(GAME_PAGES.filter((g) => g.from === "extra").length),
+  };
+  const out: Record<string, string> = { gameCount: String(GAME_PAGES.length) };
+  for (const [k, v] of Object.entries(words)) {
+    out[k] = v;
+    out[k[0]!.toUpperCase() + k.slice(1)] = v[0]!.toUpperCase() + v.slice(1);
+  }
+  return out;
+}
+/** A page with its game counts filled in (only those places: the others are filled elsewhere). */
+export function fillGameCounts(html: string): string {
+  const counts = gameCounts();
+  return html.replace(/\{\{(\w+)\}\}/g, (all, name: string) => counts[name] ?? all);
+}
+
 export const SOURCE: Record<GamePage["from"], { label: string; repo: string }> = {
   "built-in": { label: "Built in", repo: "klaushofrichter/games-service" },
   extra: { label: "extra-games", repo: "klaushofrichter/extra-games" },

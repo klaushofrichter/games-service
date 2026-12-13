@@ -10,7 +10,8 @@ history.
 
 - The website shows Copper Pipes (extra-games): its own page `/games/copper-pipes` with the rules, the score card and
   ten real screenshots, a card in the landing page's games, the marquee, its awards, the extra-games repository card,
-  the game directory and one question in the FAQ (D-393).
+  the game directory and one question in the FAQ (D-393). The website's counts of games are taken from its list of
+  games, so they are right again ("Fourteen games"; it said ten), and `llms.txt` lists every public game (D-393).
 - Lobby: the window that chooses a game with AI options has *New AI players*: how each new AI player starts, a value
   or *Random* for each option (a level, a character), kept per game on the table. AI players at the table follow it
   unless one was changed by hand, an exchange to an AI player starts with it, and each AI player can still be changed

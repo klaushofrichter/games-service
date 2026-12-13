@@ -4784,8 +4784,24 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     partner, the end of a *Last front running* game with the winner's pipe glowing, Awards and Results). Copper Pipes
     alone is taken again with `python3 scripts/site-screenshots.py ../extra-games copper-pipes`, then `… pages
     copper-pipes`, then `node scripts/site-games.ts --extra ../extra-games copper-pipes` for its rules and score card.
+  - **The counts and lists of games, made to stay right (Klaus: "yes").** The landing page said "Ten games, and more"
+    and "10 games playable out of the box", left from before Last Card, Skat and Copper Pipes (and the games page
+    "Thirteen"). What each counts: the headline, the number and the directory count every public game the website shows
+    (`GAME_PAGES`: fourteen; a local table downloads all their repositories without a sign-in, D-365, so all are playable
+    out of the box); "come with the platform" the built-in ones (five); "more come from extra-games" that repository's
+    (seven). The headline now reads "Fourteen games, and room for yours." ("and more" stood for the synthesizer and
+    the pedal, now among the fourteen). None is written in the pages any more: `{{gameCount}}`, `{{GameCountWord}}`,
+    `{{builtInWord}}`, `{{extraWord}}` and their capitalised forms are filled from `GAME_PAGES` when a page is made
+    (`gameCounts`, `fillGameCounts`). `llms.txt` named five games of extra-games ("five games", without Skat and Copper
+    Pipes), and of the built-in games left out FreeCell; it now lists FreeCell, all seven of extra-games ("seven
+    games"), and synth-game and ge150pro-game with their games. The lists that can't be computed (the marquee, the
+    repository cards, the build page's example repository, the README's sentence, the games page's AI sentence and
+    llms.txt's example games) are checked against `GAME_PAGES` and the games' manifests by a test, so a new game
+    missing from any of them fails it.
   *Implementation (Claude):* `apps/cloud/src/site-games.ts`, `apps/cloud/public/site-games/copper-pipes.json` and
   `shots.json`, `apps/cloud/public/site/copper-pipes*.webp`, `site/games/copper-pipes/`, `site/rules/copper-pipes/`,
-  `site-pages/{home,games,build,faq}.html`, `README.md`, `scripts/site-screenshots.py`, `scripts/site_game_pages.py`.
-  Checks: `tests/site-games.test.ts` (fourteen games), `scripts/e2e/website.py` (seven extra-games games, fourteen
+  `site-pages/{home,games,build,faq}.html`, `README.md`, `llms.txt`, `scripts/site-screenshots.py`,
+  `scripts/site_game_pages.py`; the counts in `gameCounts`/`fillGameCounts` (`site-games.ts`), filled by
+  `fillSitePage` (`server.ts`). Checks: `tests/site-games.test.ts` (fourteen games; *the counts and lists of games*:
+  each count as served, each list against `GAME_PAGES`), `scripts/e2e/website.py` (seven extra-games games, fourteen
   pages, the Copper Pipes awards tab).
