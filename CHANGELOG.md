@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Rules on the phone: a table's first column no longer shrinks to one letter per line on Safari (D-406).
 - Phones join from anywhere with the board's one QR code: on a table connected to the game service the QR code is a
   link on the service, and a phone that scans it, on the table's Wi-Fi or on mobile data elsewhere, joins as a player
   at the table (a phone only: no remote board, no remote place). Only the QR code's long code works from outside; the

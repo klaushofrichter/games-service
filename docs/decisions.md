@@ -5309,3 +5309,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   Flip with a phone on the table's network, goes away and comes back; the 4 digits and an old QR code from outside; a
   phone on the table's network handed over to the table's address; the warning when the service stops and its going
   when it is back; a table without the service with its notice in all four facings).
+- **D-406 · 2026-12-14 · Klaus** — **A rules table's first column keeps a minimum width.** Klaus's screenshot from
+  Safari on an iPhone: in Copper Pipes' rules on the phone, the table's first column ("Longest pipe (points)") had
+  shrunk to one or two letters per line. The rules text allows a break anywhere (`.md { overflow-wrap: anywhere }`,
+  for long words in narrow places), which lets a table cell's narrowest width be one letter, and Safari's table layout
+  then gave that column almost nothing. Now the cells of a rules table wrap between words only, and the first column
+  keeps at least 28% of the width (and at least 6.5em); a table that still doesn't fit scrolls sideways as before.
+  The website's game pages get the same first-column minimum. Every game's rules tables benefit. Test:
+  `tests/rules-table.test.ts`.

@@ -104,6 +104,10 @@ body.modal-open { overflow: hidden; }
 .md-table table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
 .md-table th { text-align: left; font-weight: 500; color: var(--ink-soft); font-size: 0.8em; text-transform: uppercase; letter-spacing: .06em; padding: 4px 6px; }
 .md-table td { padding: 6px; border-top: 1px solid var(--felt-line); vertical-align: top; }
+/* A table's cells wrap between words only: with .md's overflow-wrap: anywhere, Safari let a column shrink to one letter
+   (D-406). The first column (the term) keeps at least 28% of the width; the table scrolls sideways if it must. */
+.md-table th, .md-table td { overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.md-table th:first-child, .md-table td:first-child { width: 28%; min-width: 6.5em; }
 
 /* During a game (D-123): a slim tab bar instead of the header, no footer, tighter edges, so the game's deck gets the
    height. The own tab shows the player's colour, name and seat; the game's tab its name. */

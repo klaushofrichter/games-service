@@ -69,6 +69,7 @@ description: {{name}} on Game Table: the rules as the players' phones show them,
 .rules table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
 .rules th, .rules td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--line); vertical-align: top; }
 .rules thead th { border-top: 0; color: var(--ink); background: rgba(15,42,36,.7); }
+.rules th:first-child, .rules td:first-child { width: 28%; min-width: 6.5em; } /* D-406: never a one-letter column */
 .rules-note { margin: -30px 0 34px; color: var(--faint); font-size: 14.5px; }
 /* the side column: the links and, where the game has one, the video (D-356); it stays in view while the rules scroll */
 .side-col { position: sticky; top: 96px; display: grid; gap: 18px; min-width: 0; }
