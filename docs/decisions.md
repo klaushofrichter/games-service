@@ -39,6 +39,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-226, D-352 | D-392 | New AI players start with the table's starting values for the game (the window that chooses it), not only the manifest's; choosing the game again with other starting values changes the AI players that still have them |
 | D-049, D-066, D-379 | D-405 | On a table connected to the service the QR code is a link there (phones join from anywhere); the service connection counts as lost after two missed heartbeats, not one; the lobby's "The table is offline" reads "No connection to the game service" |
 | D-175, D-288 | D-397 | *Play from the board* can't be switched on while someone is at the table with a phone (it no longer takes over that phone's seat); a phone is told before it types a name |
+| D-405 | D-408 | A table that is offline for a moment answers its QR code's phones "try again", not "no longer current"; the QR code is the table's own address again when the service stops taking it; the deck frame gets the key in its fragment; joining has limits of its own (reconnects with a session uncounted); a full table drops a never-answered session first |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -5394,3 +5395,73 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   a removed table; the relay's state; the endpoint's sign-in; a real connection from a paired table to the count
   and its end), `scripts/e2e/join_anywhere.py` (the phone's connection on the console, an older table's row, the
   counts after the service's restart).
+- **D-408 · 2026-12-14 · Claude; items 8 and 9 Klaus** — **A review of D-389 to D-406: a move never overtakes a quiet intent, a phone
+  without a seat stops reconnecting, a table that is off for a moment is not called an old code.** Klaus asked for a
+  code review and a simplify pass over the platform changes of the last days (D-389, D-392, D-395 to D-397, D-403 to
+  D-406). The review found these faults; each is shown by a check that failed before the change and passes after:
+  1. **A move went before a quiet intent still waiting** (D-403). The phone sends a quiet intent at most every 100 ms
+     per name and holds a newer one meanwhile, but any other intent went at once: a fitting turned and placed within
+     100 ms was placed as it was turned before. A move now goes after the quiet intents still waiting.
+     `intentSender` in `public/shared/board-kit.js` (the deck's copy goes); `tests/quiet-sender.test.ts`.
+  2. **A phone without a seat connected again and again** (D-405). After its connection dropped, the page behind the QR
+     code skipped the key check, so the table dropped the connection after 45 s as unproven and the page made a new
+     one, forever (a new signalling socket, WebRTC connection and rate-limit hit each time); with an old key it never
+     said why. Every connection without a seat now shows the key first; an old one ends with "This code is no longer
+     current". `apps/cloud/public/join.html`; `scripts/e2e/join_anywhere.py` (a phone on the name form, *New code*,
+     its connection dropped).
+  3. **A table off for a moment was "no longer current"** (D-405). A reference whose table had not been heard for
+     90 s was answered `stale`, and the page wiped the key and gave up, though the code was the table's current one.
+     The service keeps a table's reference while it is approved, so it now answers `offline` ("The table is not
+     connected to the game service right now") and the page tries again; an unknown reference is still `stale`.
+     `tests/join-anywhere.test.ts`.
+  4. **Signalling sockets that never offered stayed open** (D-405), each holding one of a table's 24 phone sessions:
+     anyone who had seen the reference (no key needed) could fill them, and new phones were told "busy". A phone's
+     signalling socket for a QR code now closes after 60 s; bringing a connection takes seconds.
+     `tests/join-anywhere.test.ts`.
+  5. **The QR code kept pointing at the service when the service stopped taking it** (D-405: `JOIN_LINKS=0` set
+     there later, or a service rolled back). A heartbeat answer without `join` now makes it the table's own address
+     again, with the board's "Local network only". `apps/table-host/src/cloud.ts`; `tests/join-anywhere.test.ts`.
+  6. **An AI player's quiet intent restarted the other AI players** (D-403 says their pause and thinking go on): it
+     asked all of them again. Now only that AI is asked again, after the usual pause as before (`askAiAgain`).
+     `tests/quiet-intents.test.ts`.
+  7. **The key in the deck frame's address** (D-405): `/deck/?…&t=KEY` on the service's own address; a load the
+     service worker does not take (a forced reload) would send it to the service and its logs. It now goes in the
+     frame's fragment, which is never sent.
+  Also: `joinAnywhere`'s comment said it is never sent to phones; the phones on the table's network get it, as
+  `joinUrl` (they can scan the QR code anyway). The developer guide's `ctx.send` says that a move goes after the
+  quiet intents still waiting. Simpler, behaviour unchanged: `JOIN_PATHS` once (`server.ts`, used by `remote.ts`);
+  the moves' and the quiet intents' rate limits share one `take()`; join.html's "Scan the QR code" stop is one.
+  **Klaus's decisions** (asked after the review, approved by Klaus): two parts of D-405 the review questioned.
+  8. **Joining from anywhere has limits of its own** (D-405 had it share invites' 20 a minute per address, D-202, and
+     the phones of one Wi-Fi reach the service from one address: a party scanning at once, with reconnects after
+     unlocking, came near it). A phone's reconnect with its valid session counts against no address; requests without
+     a session (the `/t/` page, a connection with an unknown or a current reference) count per address, 40 a minute,
+     apart from invites; new sessions count per table, 60 a minute (a refusal says "Many phones are joining this
+     table right now", and the page tries again); each session's own reconnects, 30 a minute. Unknown references
+     stay limited per address, and wrong keys too: the table checks a key only on a connection that cost a new
+     session. Invites keep their limit as it was. `tests/join-anywhere.test.ts`: ten phones behind one address scan
+     within a minute and all come back twice; without a session the address is still refused, with the page, a
+     current and an unknown reference; a session's own reconnects are limited.
+  9. **A full table makes room with a session the table never answered** (D-405 dropped the one connected longest
+     ago that was not connecting: that was often a phone that was playing, since its signalling socket closes once
+     it is connected). When a table's 24 phone sessions are full, a session the table never answered goes first
+     (its socket, if open, is closed), the one connected longest ago; only without one, a session not connecting
+     now, active least recently. A session whose phone is at the table (the table answered it) is never dropped
+     while a never-answered one is there. The service notes the table's answer on the session (`answered`, kept
+     across its restart). `tests/join-anywhere.test.ts`: Ann seated, 23 sessions that never offered, a 25th phone:
+     one of those goes, Ann's session stays.
+  Looked at and left: the key is compared in constant time, the 4 digits and Request to join are refused through
+  the service, the key leaves the address bar, the hand-over goes only to an http(s) address that the connection in
+  use ends at, join.html writes text only (no markup from the service or the table); coalesced quiet intents replay
+  exactly (same state, game time, no randomness) and reach the disk in order, also at the game's end and shutdown;
+  quiet intents are left out of the statistics, snapshots, the viewer, the CLI and `run.json`'s moves; the clock's
+  hold for the board composes with pauses and *Next hand*; D-397's `onBoard` on every way back; D-389's hand-back
+  poll stops. As for invites, the service carries both ends' connection offers, so a service that was itself
+  compromised could stand in the middle; the AI options window shows *Random* only for enums, which every game's
+  random AI option is. The test game Lamps says its AI is asked again "at once" after a pick; it waits the usual
+  pause (left, to keep the game's version).
+  *Implementation (Claude):* `apps/table-host/public/shared/board-kit.js`, `public/deck/deck.js`,
+  `apps/cloud/public/join.html`, `apps/cloud/src/server.ts` (`tableForRef`, `joinSignalMs`, `joins`, `answered`), `apps/table-host/src/`
+  `cloud.ts`, `table.ts` (`askAi`, `askAiAgain`), `server.ts` (`take`, `JOIN_PATHS`), `remote.ts`,
+  `packages/protocol`, the developer guide. Checks: `tests/quiet-sender.test.ts`, `tests/quiet-intents.test.ts`,
+  `tests/join-anywhere.test.ts`, `scripts/e2e/join_anywhere.py`.

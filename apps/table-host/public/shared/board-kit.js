@@ -275,6 +275,52 @@ export function openTableSocket(remote) {
 }
 
 /**
+ * How a deck sends its game's intents (`ctx.send`). Quiet intents (D-403), the names in `quietNames` (the game's
+ * `quietIntents`), say what the player is doing, not a move: one at a time per name and at most every QUIET_GAP_MS; one
+ * sent meanwhile waits, and a newer one takes its place (the last selection wins), the replaced one resolving
+ * `{ ok: true, replaced: true }` unsent. Any other intent goes at once, after the quiet ones still waiting (D-408): the
+ * table sees what the player did in the order they did it, so a fitting turned and then placed is placed as turned.
+ * `sendIntent(name, payload)` sends one and resolves to the table's answer.
+ */
+export const QUIET_GAP_MS = 100;
+export function intentSender(sendIntent, quietNames = []) {
+  const quiet = new Set(quietNames);
+  const lanes = new Map(); // name -> { next: the waiting one, timer, inFlight, last: when one was sent }
+  function go(lane) {
+    const job = lane.next;
+    lane.next = null;
+    clearTimeout(lane.timer);
+    lane.timer = null;
+    lane.last = Date.now();
+    lane.inFlight++;
+    sendIntent(job.name, job.payload).then((r) => {
+      lane.inFlight--;
+      job.resolve(r);
+      pump(lane);
+    });
+  }
+  function pump(lane) {
+    if (!lane.next || lane.inFlight || lane.timer) return;
+    const wait = lane.last + QUIET_GAP_MS - Date.now();
+    if (wait > 0) lane.timer = setTimeout(() => ((lane.timer = null), pump(lane)), wait);
+    else go(lane);
+  }
+  return (name, payload) => {
+    if (!quiet.has(name)) {
+      for (const lane of lanes.values()) if (lane.next) go(lane);
+      return sendIntent(name, payload);
+    }
+    return new Promise((resolve) => {
+      const lane = lanes.get(name) ?? { next: null, timer: null, inFlight: 0, last: 0 };
+      lanes.set(name, lane);
+      lane.next?.resolve({ ok: true, replaced: true });
+      lane.next = { name, payload, resolve };
+      pump(lane);
+    });
+  };
+}
+
+/**
  * A game's data on the table (D-302), as its board and its players' phones get it in `ctx.store` when the manifest
  * says `storage: true`: favourites and the like, kept on the table's own computer between games. Plain JSON under
  * keys ("favourites", "configs"); 64 entries, 48 KB each, 256 KB in all. Shared by everyone at the table.

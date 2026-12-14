@@ -348,14 +348,92 @@ describe("joining through the game service", { timeout: 120_000 }, () => {
     expect(humans(t)).toEqual([]);
   });
 
-  it("limits how often one address may ask the service, as for invites", async () => {
+  it("tells a phone to wait, not that its code is old, while the table is off for a moment (D-408)", async () => {
     const t = await pairedHost();
     const l = await link(t);
+    // The table's beats stop reaching the service, and the service's clock goes past the 90 s it waits for one.
+    const real = globalThis.fetch;
+    let beats = false;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input: any, init?: any) =>
+      String(input).endsWith("/api/tables/heartbeat") && !beats ? Promise.reject(new TypeError("fetch failed")) : real(input, init),
+    );
+    await sleep(150);
+    skew += 120_000;
+    await expect(Phone.open(l.ref)).rejects.toMatchObject({ code: "offline" });
+    // Back: the same QR code brings the phone in.
+    beats = true;
+    await until(async () => (await Phone.open(l.ref).then(() => "in", (e) => e.code)) === "in");
+  });
+
+  it("closes a phone's signalling socket that never offers a connection, so such sockets can't hold a table's places (D-408)", async () => {
+    await cloud.close();
+    cloud = await startCloud({ port: 0, host: "127.0.0.1", adminToken: ADMIN, publicUrl: SERVICE, iceServers: [], now: () => Date.now() + skew, joinSignalMs: 300 });
+    base = `http://127.0.0.1:${cloud.port}`;
+    const t = await pairedHost();
+    const l = await link(t);
+    const ws = new WebSocket(`${base.replace("http", "ws")}/api/remote/ws?join=${l.ref}`);
+    cleanup.push(() => ws.terminate());
+    const hello = await new Promise<any>((r) => ws.once("message", (m) => r(JSON.parse(String(m)))));
+    expect(hello.type).toBe("hello");
+    const code = await new Promise<number>((r) => ws.once("close", (c) => r(c)));
+    expect(code).toBe(4008);
+  });
+
+  /** A signalling connection at the service as the page opens one: its first answer, or the HTTP status it was refused with. */
+  const signal = (query: string) =>
+    new Promise<{ status: number; type?: string; code?: string; session?: string }>((resolve) => {
+      const ws = new WebSocket(`${base.replace("http", "ws")}/api/remote/ws?${query}`);
+      ws.on("unexpected-response", (_req, res) => resolve({ status: res.statusCode ?? 0 }));
+      ws.on("error", () => {});
+      ws.once("message", (raw) => {
+        const m = JSON.parse(String(raw));
+        ws.close();
+        resolve({ status: 101, type: m.type, code: m.code, session: m.session });
+      });
+    });
+
+  it("a party on one Wi-Fi joins and comes back without a limit; asking without a session is limited (D-408)", async () => {
+    const t = await pairedHost();
+    const l = await link(t);
+    // Ten phones behind one address scan the QR code within a minute: the page, then a connection each.
+    const sessions: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      expect((await fetch(`${base}/t/${l.ref}`)).status).toBe(200);
+      const h = await signal(`join=${l.ref}`);
+      expect(h.type, `phone ${i}`).toBe("hello");
+      sessions.push(h.session!);
+    }
+    // All of them come back after unlocking, twice: with their session, nothing counts against the address.
+    for (const round of [1, 2])
+      for (const [i, session] of sessions.entries()) {
+        const h = await signal(`join=${l.ref}&session=${session}`);
+        expect([h.type, h.session], `phone ${i}, round ${round}`).toEqual(["hello", session]);
+      }
+    // Without a session, the address is still limited: the page and new connections, also with an unknown reference.
     const codes: number[] = [];
     for (let i = 0; i < 25; i++) codes.push((await fetch(`${base}/t/${l.ref}`)).status);
-    expect(codes.filter((c) => c === 200).length).toBeLessThanOrEqual(20);
     expect(codes.at(-1)).toBe(429);
-    await expect(Phone.open(l.ref)).rejects.toThrow(/429/);
+    expect((await signal(`join=${l.ref}`)).status).toBe(429);
+    expect((await signal("join=ABCDEFGHJK")).status).toBe(429);
+    // A session's own reconnects have a limit of their own.
+    const many: number[] = [];
+    for (let i = 0; i < 32; i++) many.push((await signal(`join=${l.ref}&session=${sessions[0]}`)).status);
+    expect(many.at(-1)).toBe(429);
+    // Invites keep their own limit, untouched by joining.
+    expect((await fetch(`${base}/i/ABCDEFGH`)).status).not.toBe(429);
+  });
+
+  it("a full table makes room with a session the table never answered, never with a phone that is in (D-408)", async () => {
+    const t = await pairedHost();
+    const l = await link(t);
+    const ann = await Phone.open(l.ref); // answered by the table, and seated
+    expect((await ann.socket({ joinToken: l.key, name: "Ann" })).answer.type).toBe("welcome");
+    // 23 more sessions that never offered a connection: the table's 24 are full.
+    for (let i = 0; i < 23; i++) expect((await signal(`join=${l.ref}`)).type).toBe("hello");
+    // A new phone: a never-answered one makes room, not Ann's, though hers connected longest ago.
+    expect((await signal(`join=${l.ref}`)).type).toBe("hello");
+    const back = await signal(`join=${l.ref}&session=${ann.session}`);
+    expect([back.type, back.session]).toEqual(["hello", ann.session]);
   });
 });
 
@@ -393,6 +471,23 @@ describe("the heartbeat to the service (D-405)", { timeout: 30_000 }, () => {
     expect(t.host.table.state().joinAnywhere?.url).toContain("/t/");
     await until(() => t.host.table.cloud.status === "online");
     expect(seen).toEqual(["offline", "online"]);
+  });
+
+  it("the QR code is the table's own address again when the service no longer takes the reference (D-408)", async () => {
+    const t = await pairedHost();
+    await link(t);
+    // The service's answers say nothing about joining any more (JOIN_LINKS=0 there, or a service from before D-405).
+    const real = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input: any, init?: any) => {
+      const r = await real(input, init);
+      if (!String(input).endsWith("/api/tables/heartbeat") || !r.ok) return r;
+      const b = await r.json();
+      delete b.join;
+      return new Response(JSON.stringify(b), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    await until(() => t.host.table.state().joinAnywhere === null);
+    expect(t.host.table.qrLink()).toBe(t.host.table.state().joinUrl);
+    expect(t.host.table.cloud.status).toBe("online");
   });
 
   it("pauses a running game only at the second missed beat (D-015)", async () => {

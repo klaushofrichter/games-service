@@ -392,8 +392,10 @@ export interface LobbyState {
    * Joining through the game service (D-405), on a table that has been connected to it since it started: `url` is what
    * the board's QR code holds then (a link on the service that brings a phone to the table from the Wi-Fi or from
    * outside), instead of `joinUrl`, which stays the address to type on the table's own network. Null on a table
-   * without the service, one the service has not taken yet, or with the joining switched off (JOIN_ANYWHERE=0): the
-   * QR code holds `joinUrl`, and the board says "Local network only". Never sent to remote boards or to phones.
+   * without the service, one the service has not taken yet (or no longer takes), or with the joining switched off
+   * (JOIN_ANYWHERE=0): the QR code holds `joinUrl`, and the board says "Local network only". Part of the lobby state
+   * the table's own board and the phones on its network share, as `joinUrl` is (they can scan the QR code anyway);
+   * never sent to remote boards, remote players or phones that came through the service.
    */
   joinAnywhere?: { url: string } | null;
   cloud: CloudStatus;

@@ -562,8 +562,9 @@ export function mount(root, ctx) {
   toolbars shows about 400 × 680). Large touch targets.
 - **`ctx.send(name, payload)`** submits an intent and resolves with `{ ok, reason }`; a rejection is shown to the
   player as a toast by the platform. For the manifest's `quietIntents` it sends the newest of each name only (*Talking
-  to the game without a move* below). `ctx.toast(text)` floats a message over the top of the screen for 3 s;
-  `ctx.vibrate(ms = 40)` buzzes (the phone also vibrates by itself when `myTurn` comes).
+  to the game without a move* below), and any other intent goes after the quiet ones still waiting (D-408).
+  `ctx.toast(text)` floats a message over the top of the screen for 3 s; `ctx.vibrate(ms = 40)` buzzes (the phone
+  also vibrates by itself when `myTurn` comes).
 - **`update(view, events, info)`** is called with every change, and again when `info` or the lobby changes, then
   with `events` empty (as on the board): each message's events come once.
 - **`myTurn: true`** in the seat's view brings the game's tab forward when it becomes true.
