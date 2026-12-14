@@ -18,6 +18,18 @@ const CHUNK = 16 * 1024; // base64 characters per frame, well under SCTP message
 /** The largest WebSocket message a remote session may send, as for the table's own sockets. */
 const MAX_MESSAGE = 64 * 1024;
 const MAX_SESSIONS = 16;
+/**
+ * Phones that join through the game service (D-405) are counted apart, so they never take a remote player's
+ * connection: a phone per seat (eight at most) and a few that are just arriving.
+ */
+const MAX_JOIN_SESSIONS = 12;
+/**
+ * Such a phone shows the table what it holds soon after its channel opens: the QR code's key (its seat check or its
+ * hello) or its player's session. One that does not is dropped; a wrong key drops it at once (server.ts).
+ */
+const PROVE_MS = 45_000;
+/** What a phone that joined through the service may ask for: its deck, a game's files, and the seat check of its key. */
+const JOIN_PATHS = /^\/((deck|shared|games)(\/|$)|j\/[A-Za-z0-9]{4,32}\/seat$)/;
 /** Requests one remote browser has handled at once (D-279); more wait their turn, up to MAX_QUEUED (a board's art). */
 const MAX_REQUESTS = 8;
 const MAX_QUEUED = 400;
@@ -102,12 +114,19 @@ class Session {
   readonly pc: RTCPeerConnection;
   /** sha256 of the invite this session came through (D-164), when the service says. */
   readonly invite: string | undefined;
+  /** A phone that joins through the game service (D-405): a deck only, no board, a player at the table. */
+  readonly join: boolean;
+  /** Such a phone has shown the key or a player's session. */
+  proven = false;
+  proveTimer: NodeJS.Timeout | undefined;
+  readonly since = Date.now();
   private readonly gw: RemoteGateway;
-  constructor(id: string, pc: RTCPeerConnection, gw: RemoteGateway, invite?: string) {
+  constructor(id: string, pc: RTCPeerConnection, gw: RemoteGateway, invite?: string, join = false) {
     this.id = id;
     this.pc = pc;
     this.gw = gw;
     this.invite = invite;
+    this.join = join;
   }
 
   send(frame: object) {
@@ -133,12 +152,13 @@ class Session {
       return;
     }
     if (f?.k === "pong") return;
-    const ctx: RemoteContext = { session: this.id, invite: this.invite };
+    const ctx: RemoteContext = { session: this.id, invite: this.invite, ...(this.join ? { join: true } : {}) };
     if (f.k === "req" && typeof f.path === "string" && Number.isInteger(f.id)) {
       const method = String(f.method ?? "GET").toUpperCase();
       // Only the paths a remote board or deck needs; everything else stays on the table.
       // Plus /qr.svg, which the host answers for a remote board only with an open remote exchange's invite (D-166).
-      if (!/^\/((board|deck|shared|games|api\/v1)(\/|$)|qr\.svg(\?|$))/.test(f.path)) return this.reply(f.id, 404, "application/json", Buffer.from('{"error":"not found"}'));
+      const pathOnly = f.path.split("?")[0];
+      if (this.join ? !JOIN_PATHS.test(pathOnly) : !/^\/((board|deck|shared|games|api\/v1)(\/|$)|qr\.svg(\?|$))/.test(f.path)) return this.reply(f.id, 404, "application/json", Buffer.from('{"error":"not found"}'));
       // Bounded like the sockets' intents (D-202): a page that floods requests must not stall the table (D-279).
       if (this.requests >= MAX_REQUESTS) {
         if (this.waiting.length >= MAX_QUEUED) return this.reply(f.id, 429, "application/json", Buffer.from('{"error":"too many requests at once"}'));
@@ -179,6 +199,7 @@ class Session {
 
   close() {
     clearTimeout(this.openTimer);
+    clearTimeout(this.proveTimer);
     clearInterval(this.pingTimer);
     for (const s of this.sockets.values()) s.closed(1001);
     this.sockets.clear();
@@ -205,14 +226,38 @@ export class RemoteGateway {
     return this.sessions.size;
   }
 
+  /** How long a phone that joins through the service (D-405) has to show its key or session; shorter in tests. */
+  proveMs = PROVE_MS;
+
+  /** A phone that joined through the game service showed the QR code's key or a player's session (D-405): it stays. */
+  proven(session: string) {
+    const s = this.sessions.get(session);
+    if (!s?.join) return;
+    s.proven = true;
+    clearTimeout(s.proveTimer);
+  }
+
+  /** The connections of one kind: remote players' and watchers' browsers, or phones that join through the service. */
+  private ofKind(join: boolean) {
+    return [...this.sessions.values()].filter((s) => s.join === join);
+  }
+
   /** Answer a remote browser's offer (relayed by the cloud). Non-trickle ICE: the answer carries all candidates. */
-  async answer(session: string, offerSdp: string, iceServers: IceServer[] = [], invite?: string): Promise<string> {
+  async answer(session: string, offerSdp: string, iceServers: IceServer[] = [], invite?: string, kind: "invite" | "join" = "invite"): Promise<string> {
+    const join = kind === "join";
     const old = this.sessions.get(session);
     if (old) this.drop(session, old); // a reconnect replaces its own earlier connection
-    if (this.sessions.size >= MAX_SESSIONS) throw new Error("too many remote connections");
+    if (join) {
+      // Full of phones: the oldest that has shown nothing yet makes room; phones that are in stay (D-405).
+      if (this.ofKind(true).length >= MAX_JOIN_SESSIONS) {
+        const idle = this.ofKind(true).filter((x) => !x.proven).sort((a, b) => a.since - b.since)[0];
+        if (!idle) throw new Error("too many phones are joining through the game service right now; try again in a moment");
+        this.drop(idle.id, idle);
+      }
+    } else if (this.ofKind(false).length >= MAX_SESSIONS) throw new Error("too many remote connections");
     if (!/^m=application .*webrtc-datachannel/m.test(offerSdp)) throw new Error("the offer has no data channel");
     const pc = new RTCPeerConnection({ iceServers: iceServers as any });
-    const s = new Session(session, pc, this, invite);
+    const s = new Session(session, pc, this, invite, join);
     this.sessions.set(session, s);
     try {
       pc.onDataChannel.subscribe((ch) => {
@@ -220,6 +265,10 @@ export class RemoteGateway {
         s.channel = ch;
         clearTimeout(s.openTimer);
         s.startLiveness();
+        if (s.join && !s.proven) {
+          s.proveTimer = setTimeout(() => !s.proven && this.drop(session, s), this.proveMs);
+          s.proveTimer.unref?.();
+        }
         ch.onMessage.subscribe((m) => void s.onFrame(typeof m === "string" ? m : m.toString("utf8")).catch(() => {}));
         ch.stateChanged.subscribe((st) => st === "closed" && this.drop(session, s));
       });

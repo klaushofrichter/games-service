@@ -8,6 +8,16 @@ history.
 
 ## [Unreleased]
 
+- Phones join from anywhere with the board's one QR code: on a table connected to the game service the QR code is a
+  link on the service, and a phone that scans it, on the table's Wi-Fi or on mobile data elsewhere, joins as a player
+  at the table (a phone only: no remote board, no remote place). Only the QR code's long code works from outside; the
+  table's own address with its 4 digits and *Request to join* stay under the QR code for the local network. A table
+  without the service says "Local network only: phones join on this Wi-Fi." beside its QR code and is otherwise as it
+  was. When the connection to the service is lost (two missed heartbeats, so within a minute and without flapping),
+  the board says so beside the QR code until it is back; to play without the internet, start the table as a local one
+  (the packages without `--service`/`--code`, `scripts/local-table.sh --offline`, Docker without `CLOUD_URL`).
+  `--no-join-anywhere` (`JOIN_ANYWHERE=0`) keeps a connected table's QR code local (D-405).
+- CI: the browser checks' apt retry ends a stuck `apt-get` before trying again (D-404).
 - Games can talk to the game without a move: intents a game lists in its manifest's `quietIntents` tell it what a
   player is doing (a piece picked and turned, a lamp lit on the board) and are logged and replayed, but don't count as
   moves in the statistics, don't hold up AI players or the board's pacing, and show faintly in the Game Viewer.

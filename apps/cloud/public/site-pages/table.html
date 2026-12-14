@@ -216,7 +216,7 @@ description: How to build a Game Table: a wooden table with a touchscreen set fl
           <tr><td>On-screen keyboard</td><td><code>onboard</code>, started at login; it comes up by itself when a text field is touched. A desktop icon opens it by hand.</td></tr>
           <tr><td>Private games</td><td>A GitHub token that can only read the private game repositories, kept in a file only the start script reads. (With automatic login the desktop's keyring stays locked, so GitHub's own sign-in would stop the start.)</td></tr>
           <tr><td>Sound</td><td>Through the USB soundbar inside the table. The volume knob in the table's side works as soon as it is plugged in, like a keyboard's volume keys; nothing to set up.</td></tr>
-          <tr><td>Network</td><td>A network cable; Wi-Fi works too. The phones need the same network as the table.</td></tr>
+          <tr><td>Network</td><td>A network cable; Wi-Fi works too. The phones need the same network as the table, unless the table is connected to a game service: then its QR code works from anywhere.</td></tr>
           <tr><td>Looking after it</td><td>Security updates install themselves (unattended-upgrades), and SSH lets us look after the table from another computer.</td></tr>
         </tbody>
       </table>

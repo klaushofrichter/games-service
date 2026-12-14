@@ -2,7 +2,9 @@
 // channel to the table; this worker routes the board's and deck's requests (/board, /deck, /shared,
 // /games, /api/v1) to that page, which sends them over the channel. Nothing else is touched.
 // /qr.svg too: the QR code of an open exchange on a remote board (D-166), as the table's gateway allows (remote.ts).
-const ROUTED = /^\/(board|deck|shared|games|api\/v1)(\/|$)|^\/qr\.svg$/;
+// The page behind a board's QR code (/t/REF, D-405) holds such a channel too, for a phone's deck alone; its seat check
+// (/j/<key>/seat) goes the same way.
+const ROUTED = /^\/(board|deck|shared|games|api\/v1)(\/|$)|^\/qr\.svg$|^\/j\/[A-Za-z0-9]{4,32}\/seat$/;
 /** The website's pages under a routed path: the game directory and a game's page (D-346). */
 const WEBSITE = /^\/games(\/[\w-]+)?\/?$/;
 const pages = new Map(); // page id -> client id of its invite page
@@ -32,7 +34,7 @@ async function inviteClient(page) {
   if (c) return c;
   // The worker may have been restarted and lost its maps. Guess only when there is exactly one invite
   // page; with several (invites to different tables) a wrong guess would send requests to the wrong table.
-  const all = (await self.clients.matchAll({ type: "window" })).filter((x) => new URL(x.url).pathname.startsWith("/i/"));
+  const all = (await self.clients.matchAll({ type: "window" })).filter((x) => /^\/[it]\//.test(new URL(x.url).pathname));
   return all.length === 1 ? all[0] : null;
 }
 

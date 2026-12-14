@@ -54,6 +54,14 @@ export const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const INVITE_CODE_LENGTH = 8;
 /** The table's local join code (D-379): 4 digits, 0000 to 9999, typed on a phone's number pad. */
 export const JOIN_CODE_DIGITS = 4;
+/**
+ * Joining through the game service (D-405): the board's QR code is a link on the service, `/t/<reference>#<key>`. The
+ * reference (10 characters of CODE_ALPHABET, 50 bits) finds the table at the service, which keeps only its hash; the
+ * key (16 characters, 80 bits) stays in the link's fragment, which a browser never sends to a server, and is checked by
+ * the table alone. Both are new at every start of the table and with *New code*, like the join code (D-066).
+ */
+export const JOIN_REF_LENGTH = 10;
+export const JOIN_KEY_LENGTH = 16;
 /** An access code's length (D-113): ABCD-EFGH. */
 export const ACCESS_CODE_LENGTH = 8;
 
@@ -380,6 +388,14 @@ export interface LobbyState {
   gamesKey: string;
   summary: GameSummary | null;
   joinUrl: string;
+  /**
+   * Joining through the game service (D-405), on a table that has been connected to it since it started: `url` is what
+   * the board's QR code holds then (a link on the service that brings a phone to the table from the Wi-Fi or from
+   * outside), instead of `joinUrl`, which stays the address to type on the table's own network. Null on a table
+   * without the service, one the service has not taken yet, or with the joining switched off (JOIN_ANYWHERE=0): the
+   * QR code holds `joinUrl`, and the board says "Local network only". Never sent to remote boards or to phones.
+   */
+  joinAnywhere?: { url: string } | null;
   cloud: CloudStatus;
   /**
    * Why the running game is paused and what the board may offer. "ai": an AI player is past its time for a move

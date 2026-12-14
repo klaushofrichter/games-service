@@ -34,9 +34,10 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-356 | D-368 | The side column of a game's page stays in view only where it fits the window |
 | D-374, D-375 | D-377 | The wide bar hides only when there is still less to scroll a frame later; `touch_scroll.py` takes the bar's box at once, without D-375's 2 s wait |
 | D-026, D-033 | D-379 | The local join code is 4 digits; a remote player's invite code is 8 letters (no I or O); pairing and access codes keep the alphabet |
-| D-363, D-375 | D-383 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
+| D-363, D-375 | D-383, D-404 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
 | D-190 | D-389 | The screen's cookie is `SameSite=Lax`; on the screen, *Back to the table's computer* replaces the link; a start's screen options are not the screen's |
 | D-226, D-352 | D-392 | New AI players start with the table's starting values for the game (the window that chooses it), not only the manifest's; choosing the game again with other starting values changes the AI players that still have them |
+| D-049, D-066, D-379 | D-405 | On a table connected to the service the QR code is a link there (phones join from anywhere); the service connection counts as lost after two missed heartbeats, not one; the lobby's "The table is offline" reads "No connection to the game service" |
 | D-175, D-288 | D-397 | *Play from the board* can't be switched on while someone is at the table with a phone (it no longer takes over that phone's seat); a phone is told before it types a name |
 
 ## Product (concept phase, 12 Oct 2026)
@@ -5179,3 +5180,132 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   held phone in order with the clock still held (both fail on the old handling), the bucket of their own, a finished
   game's statistics), `scripts/e2e/quiet.py` (a phone's tap lights its lamp on the board without a move; the picked
   colour placed at the timeout).
+- **D-404 · 2026-12-14 · Klaus** — **The apt retry of the browser's system packages ends the last try's `apt-get`
+  first (D-383).** extra-games found it (E-114): a try ended by its time-out left the `apt-get` it had started as root
+  running; on a slow mirror it went on downloading for minutes and held dpkg's lock through both retries, so all three
+  tries failed before any check ran. Before each retry `production-checks.yml` now ends a leftover `apt-get` (TERM, then
+  KILL after 10 s) before dpkg finishes its work. Klaus: apply it here too. Test: `tests/e2e-shards.test.ts`.
+- **D-405 · 2026-12-14 · Klaus** — **Phones join from anywhere with the board's one QR code.** Klaus: when a table
+  is connected to the game service, a player joins with their phone as a normal player at the table without being on
+  the local network; one QR code on the board, not two; a table that runs without the service says so beside the QR
+  code ("If a game engine runs locally, without game service, there should be a notice in the board next to the QR
+  code that this is a local network play only"); the command-line options stay as they are, so local tables work as
+  before. Until now the QR code held the table's own address (`/j/<code>`), which a phone on mobile data can't open,
+  and only an invite brought someone in through the service, as a remote player with a remote board (D-020).
+  *Klaus's decisions:*
+  - **One QR code, through the service, on a connected table.** It works on the Wi-Fi and from outside. Such a player
+    is a player at the table (`location: "local"`): a phone only, no remote board, no remote place. Phones on the
+    table's network and phones that came through the service sit at the same table in the same game.
+  - **The table's own address stays on the board**, with the 4 digits, beside the QR code on a connected table too:
+    phones on the local network open it, type the code or tap *Request to join*, as before (D-379).
+  - **Request to join stays a local-network feature.** Through the service only the QR code's long code seats a
+    player: the service's page offers no request, and the table refuses one that arrives that way.
+  - **The 4 digits work on the local network only**; from outside, the code is long and unguessable.
+  - **No fallback for the QR code when the internet is down.** On a connected table the QR code simply points at the
+    service. When the internet is down, people restart the table as a local one. What that means for each way of
+    starting a table: the packages (`game-table`, `game-table.cmd`, `game-table.command`) without `--service` and
+    `--code`, which is their default; `scripts/local-table.sh --offline`; Docker and `npm run host` with `CLOUD_URL`
+    unset (in the local Docker runbook: `deploy/local/setup.sh` without `--cloud`); `scripts/windows/game-table.ps1`
+    never uses the service.
+  - **The board warns when the connection to the service is lost**, in plain words, beside the QR code in the lobby
+    and in a non-intrusive place during a game, fitted to what the board showed already; it goes by itself when the
+    connection is back. Noticing the loss within **60 seconds** is fine: nothing is to be made faster for it, and no
+    flapping matters more than speed.
+  - **A table without the service is unchanged and says "Local network only".**
+  *Claude's design, for Klaus to overrule:*
+  - **The link:** `https://games.skylar.technology/t/<reference>#<key>` (`/t/`, next to an invite's `/i/`). The
+    **reference** is 10 characters of the code alphabet (50 bits): the service finds the table by it, and keeps only
+    its hash, as for every secret (D-114). The **key** is 16 characters (80 bits) and sits in the link's fragment,
+    which a browser never sends to a server: the service's logs and proxies never see it, and the page hands it to
+    the table alone, over the encrypted channel. The page takes it out of the address bar and the history at once
+    and keeps it in the phone's browser, so a reload comes back. Both are made by the table, live in its memory, and
+    are **new at every start of the table and with *New code***, like the join code (D-066), with which they change
+    together: the old QR code ends at the service at once (the table tells its next reference right away), players
+    already in stay in. No timed rotation: a code that changed under a party's QR code would be worse than one that
+    lasts the evening, and the join code has none either.
+  - **How the phone gets to the table.** The page opens the same brokered WebRTC connection a remote player's invite
+    uses (D-020, D-055), with the relay as fallback (D-209), and the phone's deck is served over it by the invite
+    page's service worker (`remote-sw.js`, which now also knows `/t/` pages and the seat check). ICE picks the path:
+    on the table's own network the two connect directly (the packets never leave the Wi-Fi, no relay), from outside
+    directly where the networks allow, else through the relay. **Then, if the connection itself proves that the phone
+    is on the table's network** (the candidate pair in use ends at the very address the table gives phones for
+    itself, a `host` candidate, with no relay on the phone's side), the page goes to the table's own address
+    (`http://192.168.1.60:8080/j/<key>`, where the key counts as the code does), and the phone is from then on what a
+    phone that scanned the old QR code was: plain HTTP and a WebSocket, nothing of the service in between. If that
+    address does not open after all within 4 s, the page stops trying and stays on the connection it has, and does
+    not try again for ten minutes. Only before the phone has a seat: one that is seated through the service stays
+    there (its seat is kept under the service's address). *Why not the other ways:* an https page may not fetch
+    `http://192.168.x.x` (mixed content; Chrome's local-network rules add a permission prompt), Chrome and Safari
+    upgrade an image from such an address to https, so an image probe always fails there, and a blind redirect to the
+    table's address ends on the browser's error page for everyone who is not on the Wi-Fi (or on another device that
+    happens to have that address). The WebRTC connection is allowed everywhere, needs no permission, and says what
+    the others can only guess. Tried in Chromium, with phones' mDNS-hidden addresses as they are by default
+    (`join_anywhere.py`); iOS Safari and Android Chrome were reasoned from their rules, not run: where a browser
+    gives no candidate addresses in its statistics, the phone simply stays on the brokered connection, which on the
+    Wi-Fi is direct as well.
+  - **What the service can and can't do.** It brokers: it knows which table a reference belongs to, hands the
+    phone's offer to that table with the mark `join`, and carries the answer back. It can't seat anyone: the table
+    seats a player only for the key (or an open local exchange's key), compared in constant time, in the phone's seat
+    check and again in its hello, and refuses the 4 digits there with "typing the board's 4 digits works only on the
+    table's own network". A `join` connection gets the deck's files, a game's files and its seat check from the table,
+    and nothing else: no board, no API, no QR code, no request to join (`JOIN_PATHS`, in the gateway and again in the
+    handler). A connection that shows neither the key nor a player's session within 45 s is dropped, a wrong key ends
+    it at once, and such connections are counted apart from remote players' (12 at most, the oldest unproven one
+    making room), so they never take an invite's place. Invites are untouched.
+  - **Limits and expiry, as for invites.** The page (`/t/…`) and the signalling socket share the invites' limit of 20
+    a minute per address (D-202). The page is the same for every reference, so asking the address tells nothing;
+    whether a reference is current is said on the socket (`stale`: "This code is no longer current"; in the half
+    minute after a start of the service: try again). A reference counts while its table is approved and was heard
+    within 90 s; it lives in memory and comes back with the table's next heartbeat. A phone's session at the service
+    lasts 12 hours from its last connection, is kept across a restart like an invite's, and brings the phone back
+    after *New code*; a table holds 24 at most, the least recently used going first. The player's seat itself is the
+    table's session token, as for every phone.
+  - **Only a service on https takes the tables' QR codes** (`JOIN_LINKS=1` or `0` says otherwise): the page needs a
+    service worker, which phones allow on https only, so the local Docker runbook's service on plain http leaves the
+    QR code as it is. A service from before this decision says nothing, and the table keeps its own address.
+  - **On when connected; off with `JOIN_ANYWHERE=0`** (the packages: `--no-join-anywhere`), for an owner who wants
+    phones on their network only: the QR code is then the table's own address, with the local notice, and the table
+    refuses every `join` connection. No setting on the board yet. *For Klaus to confirm.*
+  - **How such a player counts.** As a phone at the table in every rule: `join()` seats them as it seats a phone
+    with the code (names D-148, a seat that waits for a name D-172/D-222, exchanges D-159, where an exchange for
+    someone at the table has a key of its own in its QR code); a game needs them or takes them as its player at the
+    table (D-004, D-118); Play from the board refuses them and is refused while one is there (D-397); their phone
+    going away is an away phone (D-119, D-144, D-236), and it comes back with its session through the service;
+    statistics, turn timers and quiet intents go over the same socket handling (D-395, D-396, D-403). They use no
+    remote place, are not in the table's presence counts, and get no board. Their deck is the phone's deck
+    (`?anywhere=1`): it rests with the board (D-328), keeps the name (D-307), and says "Reconnecting…" itself while
+    the path is gone; a refused key shows "This code is no longer current" with nothing to type.
+  - **The relay.** `turn.ts` has no quota and no per-table limit: one set of Cloudflare credentials, renewed daily,
+    for every connection; Cloudflare bills traffic, and a deck's is small (a page once, then a few hundred bytes a
+    move). No extra cap: such players are bounded by the seats (eight), their connections by the 12 above.
+  - **The lobby.** Connected: *Scan to join*, the QR code, "Scan to join from anywhere. On this Wi-Fi also the
+    address below, with its code.", the table's address and the 4 digits. Without the service (also while a table
+    waits for approval, or with `JOIN_ANYWHERE=0`): *Scan to join locally* and, in brass, **"Local network only:
+    phones join on this Wi-Fi."** One line more than before in the panel; it fits all four facings (checked in
+    `join_anywhere.py`). *Settings › Show join code* shows the same.
+  - **The lost connection.** The table already asked the service every 15 s with 10 s to answer, and one failed
+    answer made it "offline" at once: a game paused (D-015, D-049) and the lobby said "The table is offline". Now
+    **two beats in a row must be missed** (`MISSED_BEATS`); the first good one brings it back. So the board knows
+    after 15 to 50 s, inside Klaus's minute, and a hiccup or a restart of the service no longer pauses a game. The
+    words, fitted to what was there: the lobby's line reads "No connection to the game service · new games start when
+    it returns", and beside the QR code: **"No connection to the game service: phones can't join from outside.
+    Restart as a local table to play on this Wi-Fi only."** During a game the pause window that was always shown
+    (the game is paused then) adds one faint line: "Until then, phones can't join or come back from outside. To play
+    on this Wi-Fi only, end the game and restart as a local table." The QR code stays the service's meanwhile; the
+    address under it still takes phones on the Wi-Fi. A phone that is in through the service keeps its connection
+    to the table (it needs the service only to connect again).
+  *Implementation (Claude):* `packages/protocol/src/index.ts` (`joinAnywhere`, `JOIN_REF_LENGTH`, `JOIN_KEY_LENGTH`),
+  `apps/table-host/src/table.ts` (`joinRef`, `setJoinService`, `qrLink`, `isJoinKey`, `serviceCodeOk`, the exchange's
+  key), `server.ts` (`RemoteContext.join`, `serviceCode`, `JOIN_PATHS`), `remote.ts` (`MAX_JOIN_SESSIONS`,
+  `PROVE_MS`, `proven`), `cloud.ts` (the reference in the heartbeat, `MISSED_BEATS`), `host.ts`, `main.ts`
+  (`JOIN_ANYWHERE`, `CLOUD_HEARTBEAT_MS`); `apps/cloud/src/server.ts` (`joinRefs`, `/t/…`, `?join=` on
+  `/api/remote/ws`, `JOIN_LINKS`), `apps/cloud/public/join.html`, `remote-sw.js`; `public/deck/deck.js`
+  (`ANYWHERE`), `public/board/board.js` (`joinNote`), `board.css`; `scripts/package/launch.ts`
+  (`--no-join-anywhere`). Checks: `tests/join-anywhere.test.ts` (the link and its rotation; a phone seated with the
+  key as a player at the table, without a remote place, board or API; the 4 digits, a wrong key and a request to
+  join refused; an unproven connection dropped; a game with one phone of each kind, away and back, back after *New
+  code*; Play from the board; `JOIN_ANYWHERE=0`; a service on http; the limit per address; one missed beat and two),
+  `scripts/e2e/join_anywhere.py` (a phone that can't reach the table's address joins through the service, plays Coin
+  Flip with a phone on the table's network, goes away and comes back; the 4 digits and an old QR code from outside; a
+  phone on the table's network handed over to the table's address; the warning when the service stops and its going
+  when it is back; a table without the service with its notice in all four facings).

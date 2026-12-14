@@ -9,6 +9,10 @@ A **TURN server** relays the connection in those cases. WebRTC uses it only when
 ordinary home internet keep their direct connection. This runbook sets one up for a game service, with Cloudflare's
 TURN service (D-209), and says how to check it.
 
+Phones that join with a board's QR code from outside the table's network (D-405) connect the same way, and are the
+ones that need the relay most: a phone on mobile data is exactly the case above. A service that tables' QR codes
+point at should have one.
+
 ## Do you need it?
 
 | Situation | Needs a relay? |

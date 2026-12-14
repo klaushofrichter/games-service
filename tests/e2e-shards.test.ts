@@ -68,6 +68,12 @@ describe("the e2e shards (D-375)", () => {
     expect(gate).toMatch(/\[ "\$RESULT" = "success" \]/);
   });
 
+  it("ends an ended try's apt-get before retrying the browser's system packages, so it cannot hold dpkg's lock (D-404)", () => {
+    const wf = readFileSync(join(root, ".github", "workflows", "production-checks.yml"), "utf8");
+    expect(wf).toMatch(/sleep \$\(\(\(i - 1\) \* 15\)\)\n\s+\$SUDO pkill -TERM -x apt-get \|\| true\n[^\n]*pgrep -x apt-get[^\n]*\n\s+\$SUDO pkill -KILL -x apt-get \|\| true\n\s+\$SUDO timeout -k 5 90 sh -c/);
+    expect(wf).not.toMatch(/for i in [^\n]*\n[^\n]*run-all\.sh/); // only the setup is retried, never a check
+  });
+
   it("release PRs gate every shard, and record the base image the Dockerfiles build from (D-376)", () => {
     const wf = readFileSync(join(root, ".github", "workflows", "production-checks.yml"), "utf8");
     const names = /^  GATE_CHECKS: (.*)$/m.exec(wf)?.[1].split(",").map((s) => s.trim()) ?? [];

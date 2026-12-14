@@ -46,6 +46,8 @@ const host = await startHost({
   logSnapshotEvery: num(env.LOG_SNAPSHOT_EVERY),
   allowNoLocalPlayer: env.ALLOW_NO_LOCAL_PLAYER === "1",
   boardDeck: env.BOARD_DECK === "1",
+  joinAnywhere: env.JOIN_ANYWHERE === "0" ? false : undefined, // JOIN_ANYWHERE=0: phones join on the table's own network only (D-405)
+  cloudHeartbeatMs: num(env.CLOUD_HEARTBEAT_MS), // shorter beats for the browser tests (D-405)
   localTable: env.LOCAL_TABLE === "1",
   joinRequestTtlMs: num(env.JOIN_REQUEST_TTL_MS), // a shorter wait for the board's answer, for the browser tests (D-379)
   accessCode,
