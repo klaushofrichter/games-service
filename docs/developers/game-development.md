@@ -27,7 +27,7 @@ request.
 7. [AI players](#7-ai-players)
 8. [The end of a game: summary, table, awards](#8-the-end-of-a-game)
 9. [The board UI (`board.js`)](#9-the-board-ui-boardjs)
-10. [The phone UI (`deck.js`)](#10-the-phone-ui-deckjs)
+10. [The phone UI (`deck.js`)](#10-the-phone-ui-deckjs), with [talking to the game without a move](#talking-to-the-game-without-a-move)
 11. [Rules for players (`how-to-play.md`)](#11-rules-for-players-how-to-playmd)
 12. [Logs, replay and the Game Viewer](#12-logs-replay-and-the-game-viewer)
 13. [Versions](#13-versions)
@@ -162,6 +162,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `simulation` | `{ supported, headless }`: AI-only games for testing, without a board. |
 | `boardIntents` | Intent names players may also send by touching the board (section 9). |
 | `skipTimers` | Timer ids the board may fire early, e.g. a pause after a hand (section 9). |
+| `quietIntents` | Intent names that are not moves (D-403): the phone tells the game what its player is doing (a piece picked and turned, a lamp lit) without making a move. Handled, logged and replayed like any intent, but not counted or timed as moves and not waited for (section 10, *Talking to the game without a move*). |
 | `lobbyButton` | Corner of the board's *Lobby* button during the game: `top-left`, `top-right`, `bottom-left`, `bottom-right` (default). |
 | `facing` | `north-south` (default): a running game faces north or south, the turn button flips it. `any`: for games played from all four edges; the lobby's corner arrows stay during the game and face it toward any edge, there is no turn button, and the *Lobby* button sits beside its corner (D-227). |
 | `viewer` | `{ columns: [{ key, label }] }`: up to four extra columns in the Game Viewer, filled by `describe` (section 12). |
@@ -224,6 +225,8 @@ are in `ctx.seats`; the seat numbers are the table's (they may have gaps, e.g. s
 `boardIntents`) or by an AI player. Check everything: whose turn, the payload's shape and range, the phase. The reject
 reason is shown to the player, so write it for people ("Wait for your turn", not "E_TURN"). Phones may send an intent
 for a view they saw a moment ago: include a version in the payload if order matters, and reject stale ones politely.
+Intents the manifest lists in `quietIntents` come here too: what a player is doing, not a move (section 10, *Talking
+to the game without a move*).
 
 **Events** are `{ name, data? }` describing what just happened, for the UIs to animate (a card played, a die rolled, a
 token moved). They go to the board and to every phone with the new views, and into the log. They are not state:
@@ -322,6 +325,9 @@ What this means for a game:
   **Play now**, which plays `aiFallback()`: a quick synchronous move (without one, the AI is asked again). A
   synchronous `ai()` in the host thread is not timed and holds the table while it runs: keep it quick. `"ai": { "worker": true }` runs `ai()` in a worker thread per AI player,
   with the view and options as plain data, so a long synchronous search never blocks the table.
+- **Quiet intents** (section 10, *Talking to the game without a move*): an AI player may return one, e.g. to show its
+  selection on the board; it is not its move, and it is asked again after the usual pause. Answer with the move then, or the AI
+  player sends quiet intents forever.
 - **Errors:** if `ai()` throws or its worker fails, the platform plays `aiFallback()` at once (nothing without one); a
   rejected AI intent is asked for once more after a pause.
 - **Options** come from `ai.options` in the manifest, per AI player, e.g. `{ "key": "style", "type": "enum", "values":
@@ -554,7 +560,8 @@ export function mount(root, ctx) {
   the game's module gets the rest of the screen. Design for 360 px wide and for short screens (an iPhone with its
   toolbars shows about 400 × 680). Large touch targets.
 - **`ctx.send(name, payload)`** submits an intent and resolves with `{ ok, reason }`; a rejection is shown to the
-  player as a toast by the platform. `ctx.toast(text)` floats a message over the top of the screen for 3 s;
+  player as a toast by the platform. For the manifest's `quietIntents` it sends the newest of each name only (*Talking
+  to the game without a move* below). `ctx.toast(text)` floats a message over the top of the screen for 3 s;
   `ctx.vibrate(ms = 40)` buzzes (the phone also vibrates by itself when `myTurn` comes).
 - **`update(view, events, info)`** is called with every change, and again when `info` or the lobby changes, then
   with `events` empty (as on the board): each message's events come once.
@@ -595,6 +602,83 @@ the move means. The test game `games/card-sling` is the smallest example; Last C
   edge. `render(item, { back })` returns the thing's markup at `size` (default 120 × 180, a card); `spread` (160 px)
   is how far the phone's sideways position moves it along the edge; `sling.edgeAt(seat)` gives `{ x, y, rot }`; `speed()` slows everything down (1 = normal, offer it as a
   board setting); `sling.flight(markup, from, to)` flies anything between two poses; `sling.destroy()` in `destroy()`.
+
+### Talking to the game without a move
+
+Sometimes the phone should tell the game what the player is doing without making a move. In Copper Pipes the player
+picks a fitting on the phone and turns it before laying it; when the turn time runs out, the table should lay *their*
+fitting, turned the way they left it, not one an AI player would have chosen. Or a tap on the phone lights something
+at the player's seat on the board, or plays a sound there. For this a game lists **quiet intents** in its manifest:
+intent names that are not moves (D-403).
+
+```json
+"quietIntents": ["select"]
+```
+
+- **Sending.** As any intent: `ctx.send("select", { fitting: 3, turns: 1 })` on the phone, `ctx.act(seat, name, payload)`
+  on the board (the name in `boardIntents` too), or an intent `ai()` returns. There is no flag: the platform knows them
+  by their name. The phone's `ctx.send` sends one at a time per name, at most every 100 ms; one sent meanwhile waits,
+  and a newer one takes its place, so the last selection wins (the replaced call resolves `{ ok: true, replaced:
+  true }` without being sent). So send the whole selection every time (`{ fitting: 3, turns: 2 }`), not a change
+  ("turn once more"), and show it on the phone at once, without waiting for the answer.
+- **The rules** get them in `onIntent` like any intent. They may accept and change the state, with events, or refuse
+  (the phone shows the reason, and nothing changes). Any seat may send one at any time while the game runs, not only
+  the one whose turn it is, if the rules accept it; like moves, none go while the game is paused or held. Keep what
+  matters in the state (each seat's selection), in the views (the player's own; the board view if the board shows it),
+  and use it where it counts: in `onTimer` when the turn runs out, or in the move that follows.
+- **Logged and replayed exactly**, like any intent: the record has `quiet: true`, refused ones too. Consecutive ones of
+  the same name from the same seat share one record: the table keeps the latest record back for up to a second and
+  lets the next one take its place when that one alone, from the state before the first, gives the same state, with no
+  randomness drawn and no timer set in either. So a player turning a fitting 200 times leaves about one record a
+  second, and replay is exact by construction. A selection that sets a value (the last one wins) shares records; a
+  toggle or a counter, or one that draws randomness or sets a timer, gets a record each time. A game does nothing for
+  this, but prefer setting a value over toggling one, and keep randomness and timers out of quiet intents.
+- **They are not moves:**
+
+| | What a quiet intent does there |
+| --- | --- |
+| Statistics (D-140, D-395) | Not counted as a move. A move's time runs from the step before, as if the quiet intents had not been. |
+| AI players | Someone else's quiet intent doesn't restart the AI players' pause or thinking, so a player turning a fitting never holds them up. An AI player that sends one is asked again, for its move. |
+| The board's pacing (D-141, D-143, D-396) | The board gets it at once, with no number to answer: AI players don't wait for the board to show it. A phone still waiting for the board to show an AI player's move gets it right after that move, in order; it doesn't let the game's clock go on early. |
+| Turn timers | Untouched, unless the rules set or clear them. |
+| Game Viewer and the move list | A faint row marked *not a move*, without a number, left out by *Moves only*; `describe` gets `step.quiet`. `run.json` counts them apart (`counts.quiet`). |
+| Too many | A bucket of their own per connection, the size of the moves' (40 at once, then 20 a second), so they never use up a player's moves. |
+
+A sketch, Copper Pipes' selection used when the time runs out:
+
+```ts
+// rules.ts
+onIntent(state, seat, intent, ctx) {
+  if (intent.name === "select") {                       // quiet: any seat, any time
+    const { fitting, turns } = intent.payload as { fitting: number; turns: number };
+    if (!state.hands[seat].includes(fitting)) return { reject: "That fitting is not in your hand" };
+    return { state: { ...state, selected: { ...state.selected, [seat]: { fitting, turns: turns % 4 } } } };
+  }
+  if (intent.name === "lay") { /* the move: as before */ }
+  return { reject: "Unknown move" };
+},
+onTimer(state, id, ctx) {
+  if (id !== "turn") return { state };
+  const own = state.selected[state.turn];               // the player's own selection, if they made one
+  return lay(state, own ?? quickChoice(state, ctx), ctx);
+},
+```
+
+```js
+// deck.js: a tap selects, another turns; the phone shows it at once, the game hears the whole selection
+el.addEventListener("click", () => {
+  sel = sel?.fitting === id ? { fitting: id, turns: (sel.turns + 1) % 4 } : { fitting: id, turns: 0 };
+  draw();
+  ctx.send("select", sel);
+});
+```
+
+A lamp on the board that a phone lights, with a sound: list `"light"` in `quietIntents`, toggle `lit[seat]` in
+`onIntent` with an event `{ name: "lamp", data: { seat, on } }`, draw `lit` from the board view, and play the sound for
+the event with `playSound(info, "lamp", …)`. The built-in test game `games/lamps` (`SHOW_TEST_GAMES=1`) does both: a
+colour picked and a lamp lit from the phone, the lamp also tapped on the board, the picked colour placed when the turn
+time runs out. An older table, before D-403, ignores `quietIntents` and treats them as moves: the game still plays,
+only the statistics and the pacing count them.
 
 ### `info` on the phone
 
@@ -661,6 +745,8 @@ table's settings (by their manifest labels) on top.
 - The host logs the seed and every input (intents, accepted or refused, timer firings, seats joining or changing
   hands) with its game time. `replay()` rebuilds the game from that, and the host checks every finished game this way.
   A game that does not replay exactly has a bug: usually randomness or time outside `ctx`, or a mutated input state.
+  Quiet intents (D-403) are inputs too, marked `quiet`; consecutive ones that set the same thing share a record
+  (section 10, *Talking to the game without a move*).
 - Every log records its format (`logFormat` in its start record, `LOG_FORMAT` in `packages/protocol`; D-355). Logs from
   before the log change of 30 November 2026 have none: the table keeps and lists them as files, but never replays,
   verifies or shows them in the Game Viewer, and games saved before then can't be resumed, with the same note for
@@ -672,7 +758,7 @@ table's settings (by their manifest labels) on top.
   `moves 40-45`, `move 43` with the state before and after); `--games DIR` adds game folders from other repositories.
 - **`describe(step)`** (optional) says what a step meant, for the Game Viewer on the board, the move list and readers
   of logs. `step` has `kind` (`intent`, `timer`, `seatJoined`, `seatChanged`), `seat`, `intent` and `by`
-  (`human`, `ai`, `board`), `timer`, `accepted`, `reason`, `events`, `names` (seat → name) and the state `before` and
+  (`human`, `ai`, `board`), `quiet` (one of the manifest's `quietIntents`, D-403), `timer`, `accepted`, `reason`, `events`, `names` (seat → name) and the state `before` and
   `after`. Return `{ text, columns?, details?, steps? }` or `null` for the generic line: `text` without the player's
   name ("plays a Seven: 4 steps for marble 3"); `columns` for the manifest's `viewer.columns`; `steps` for things that
   happened within the step for other seats (`{ seat?, text, auto? }`). Pure, and only used after the game.

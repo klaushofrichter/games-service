@@ -69,6 +69,7 @@ CHECKS=(
   "4   72  request_join.py"
   "2   12  lobby_swipe.py"
   "2   28  pace.py"
+  "3   20  quiet.py"
 )
 SHARDS=4
 

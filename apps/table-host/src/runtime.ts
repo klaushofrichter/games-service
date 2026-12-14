@@ -17,8 +17,9 @@ import { isCurrentLogFormat, LOG_FORMAT, OLD_LOG_NOTE, type GameSummary, type Ma
 export type LogRecord =
   // `logFormat` (D-355): the log's format, LOG_FORMAT; logs without it are from before the log change and never replayed.
   | { t: "start"; logFormat: number; at: number; gameId: string; version: string; seed: number; settings: Record<string, unknown>; seats: SeatInfo[]; aiOptions: Record<number, Record<string, unknown>>; simulation: boolean }
-  // Inputs carry `gt`, the game time the rules saw as ctx.now() (D-126); replay hands it back.
-  | { t: "intent"; at: number; gt: number; seat: number; by: "human" | "ai" | "board"; intent: Intent; accepted: boolean; reason?: string; events?: GameEvent[]; ai?: AiMoveMeta; error?: LoggedError }
+  // Inputs carry `gt`, the game time the rules saw as ctx.now() (D-126); replay hands it back. `quiet`: an intent the
+  // manifest lists in `quietIntents`, not a move (D-403): replayed like any intent, left out of the moves and their times.
+  | { t: "intent"; at: number; gt: number; seat: number; by: "human" | "ai" | "board"; intent: Intent; accepted: boolean; reason?: string; events?: GameEvent[]; ai?: AiMoveMeta; error?: LoggedError; quiet?: true }
   | { t: "timer"; at: number; gt: number; id: string; early?: boolean; events?: GameEvent[]; error?: LoggedError }
   | { t: "seatJoined"; at: number; gt: number; seat: SeatInfo; events?: GameEvent[]; error?: LoggedError }
   // Another player took over a seat (D-159): an input (the game's onSeatChanged may change its state); `aiOptions` when
@@ -64,6 +65,13 @@ function loggedError(e: unknown): LoggedError {
 
 /** At most this many `error` records per game; a view that throws on every update would otherwise fill the log. */
 const MAX_ERROR_RECORDS = 20;
+
+/**
+ * How long the record of a quiet intent (D-403) may wait before it is written to disk: while it waits, the next quiet
+ * intent of the same name from the same seat may take its place in the log (`quietRecord`). At most this much of a
+ * player's selecting is lost when the table stops in the middle; the state never depends on it (replay is exact).
+ */
+export const QUIET_SETTLE_MS = 1000;
 
 /**
  * How an AI move came about (D-112), for analysis and training data; replay never looks at it. `ms`: thinking time;
@@ -159,6 +167,13 @@ export class GameRuntime {
   /** Exceptions thrown by the game's code in this game, recorded or not. */
   errors = 0;
   private errorRecords = 0;
+  /**
+   * The last record, if it is an accepted quiet intent (D-403) not yet passed to the record listeners (the log on disk):
+   * the next one of the same name from the same seat may replace it. `before` is a copy of the state before it.
+   */
+  private unsettled: { index: number; before: unknown; timer: unknown } | null = null;
+  /** Quiet intents whose record a later one replaced (D-403), for tests and the debug status. */
+  coalesced = 0;
 
   readonly manifest: Manifest;
   readonly def: GameDefinition<any>;
@@ -234,9 +249,69 @@ export class GameRuntime {
     this.recordListeners.push(l);
   }
 
-  private record(r: LogRecord) {
+  /**
+   * Add a record to the log and pass it to the listeners. A quiet intent's record that may still be replaced (D-403)
+   * goes to the listeners first, so the log on disk keeps the order. `hold`: keep this one back (`quietRecord`).
+   */
+  private record(r: LogRecord, hold?: { before: unknown }) {
+    this.settle();
     this.log.push(r);
+    if (hold) {
+      // In a simulation nothing reads the log until the end: it waits for the next record.
+      const timer = this.opts.simulation ? undefined : this.clock.setTimeout(() => this.settle(), QUIET_SETTLE_MS);
+      this.unsettled = { index: this.log.length - 1, before: hold.before, timer };
+      return;
+    }
     for (const l of this.recordListeners) l(r);
+  }
+
+  /** Pass a quiet intent's record that was kept back (D-403) to the listeners: from now on it stays as it is. */
+  settle() {
+    const u = this.unsettled;
+    if (!u) return;
+    this.unsettled = null;
+    if (u.timer !== undefined) this.clock.clearTimeout(u.timer);
+    const r = this.log[u.index];
+    for (const l of this.recordListeners) l(r);
+  }
+
+  /** Whether an intent of this name is quiet (D-403): the manifest lists it in `quietIntents`. */
+  isQuiet(name: string): boolean {
+    return (this.manifest.quietIntents ?? []).includes(name);
+  }
+
+  /**
+   * The record of an accepted quiet intent (D-403) that drew no randomness and touched no timers. It replaces the one
+   * before it when that is of the same name, from the same seat, also kept back, and the replay of this one alone from
+   * the state before that one gives the state the game has now; so a player turning a fitting 200 times leaves one record
+   * per second at most, and the replay stays exact: the rules see the same state, the same game time and no randomness.
+   * Otherwise it is added and kept back for QUIET_SETTLE_MS, for the next one.
+   */
+  private quietRecord(r: Extract<LogRecord, { t: "intent" }>, before: unknown) {
+    const u = this.unsettled;
+    const prev = u && u.index === this.log.length - 1 ? this.log[u.index] : null;
+    if (u && prev?.t === "intent" && prev.seat === r.seat && prev.intent.name === r.intent.name && this.replaces(u.before, r)) {
+      this.log[u.index] = r;
+      this.coalesced++;
+      return;
+    }
+    this.record(r, { before });
+  }
+
+  /** Whether `r` alone, from the state `before`, gives the state the game has now, with no randomness and no timers. */
+  private replaces(before: unknown, r: Extract<LogRecord, { t: "intent" }>): boolean {
+    const probe = { touched: false };
+    const touch = () => {
+      probe.touched = true;
+      return 0;
+    };
+    try {
+      const ctx: GameContext = { random: touch, randomInt: touch, setTimer: touch, clearTimer: touch, now: () => r.gt, seats: this.seats };
+      const out = this.def.onIntent(structuredClone(before), r.seat, r.intent, ctx);
+      return !isReject(out) && !probe.touched && stateHash(out.state) === stateHash(this.state);
+    } catch {
+      return false;
+    }
   }
 
   /** An exception outside the input steps, e.g. in a view (D-116). Recorded for the first few, counted always. */
@@ -393,9 +468,13 @@ export class GameRuntime {
   submit(seat: number, intent: Intent, by: "human" | "ai" | "board", ai?: AiMoveMeta): { ok: true } | { ok: false; reason: string } {
     if (this.over) return { ok: false, reason: "game is over" };
     const gt = this.beginStep();
-    const meta = ai ? { ai } : {};
+    // A quiet intent (D-403) is replayed like any other, but is no move: its record says so, and it may take the place of
+    // the one before it (quietRecord), so its step is watched for randomness and timers, which would rule that out.
+    const quiet = this.isQuiet(intent.name);
+    const meta = { ...(ai ? { ai } : {}), ...(quiet ? { quiet: true as const } : {}) };
+    const watch = quiet && !this.opts.replay ? { touched: false, before: structuredClone(this.state) } : null;
     const r = this.guarded(
-      () => this.def.onIntent(this.state, seat, intent, this.ctx()),
+      () => this.def.onIntent(this.state, seat, intent, watch ? this.watchedCtx(watch) : this.ctx()),
       (error) => ({ t: "intent", at: this.clock.now(), gt, seat, by, intent, accepted: false, ...meta, error }),
     );
     if (isReject(r)) {
@@ -403,10 +482,25 @@ export class GameRuntime {
       return { ok: false, reason: r.reject };
     }
     const events = this.apply(r);
-    this.record({ t: "intent", at: this.clock.now(), gt, seat, by, intent, accepted: true, events, ...meta });
-    this.inputDone();
+    const rec = { t: "intent" as const, at: this.clock.now(), gt, seat, by, intent, accepted: true, events, ...meta };
+    if (watch && !watch.touched) this.quietRecord(rec, watch.before);
+    else this.record(rec);
+    // Snapshots count the moves and other inputs: a quiet intent's record may still be replaced.
+    if (!quiet) this.inputDone();
     this.afterStep(events);
     return { ok: true };
+  }
+
+  /** The context for a quiet intent's step (D-403): the game's own, noting whether it draws randomness or sets timers. */
+  private watchedCtx(watch: { touched: boolean }): GameContext {
+    const ctx = this.ctx();
+    return {
+      ...ctx,
+      random: () => ((watch.touched = true), ctx.random()),
+      randomInt: (min, max) => ((watch.touched = true), ctx.randomInt(min, max)),
+      setTimer: (id, ms) => ((watch.touched = true), ctx.setTimer(id, ms)),
+      clearTimer: (id) => ((watch.touched = true), ctx.clearTimer(id)),
+    };
   }
 
   fireTimer(id: string, early = false) {

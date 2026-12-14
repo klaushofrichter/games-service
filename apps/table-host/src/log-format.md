@@ -31,7 +31,7 @@ happened in a game, why a rule misbehaved, or why an AI made a move.
   its rules), `terminated` (ended from the lobby, saved and exited, or stopped by the simulation), `interrupted` (the
   table stopped during the game; the log was closed at its next start). `result`: the end-of-game text.
 - `counts`: `intents` (moves sent, accepted or not), `rejected` (moves the rules refused), `timers` (timer firings),
-  `errors` (exceptions thrown by the game's code).
+  `errors` (exceptions thrown by the game's code), and `quiet` (quiet intents, accepted or not; only when there were any).
 - `verify`: the log was replayed after the game: `checked` games, `ok` games that replayed to the same final state,
   `failed` (game numbers that did not), or `skipped` with the reason. A failure means the rules are not deterministic
   (randomness or the clock used outside `ctx.random()`), or the log is incomplete.
@@ -48,7 +48,12 @@ since the start with paused time left out, and the time the board showed an AI p
   `payload`), `accepted`. A refused move has `reason`. An accepted one has `events` (what the game announced, e.g. a
   die roll, for animations and sounds). AI moves may carry `ai`: `ms` thinking time, `fallback` (the game's quick move
   was played because the AI ran out of time or failed), `worker`, `error`. A move the rules threw on has `error`
-  (`message`, `stack`) and `accepted: false`; the game went on without it.
+  (`message`, `stack`) and `accepted: false`; the game went on without it. `quiet: true` marks a quiet intent (D-403):
+  one of the game's `quietIntents`, the player telling the game what they are doing (a piece picked and turned, a lamp
+  lit) without a move. It is an input like any intent, but not a move: the statistics leave it out, and the move list
+  shows it without a number. Several in a row of the same name from the same seat may have left only the last one's
+  record: the table let it take the place of the one before when, replayed alone from the state before that one, it
+  gives the same state, with no randomness and no timers in either; so replay is exact.
 - `timer`: a timer the game set fired (`id`), with `events`, or `error`.
 - `seatJoined`: a player took a seat during the game (`seat` as in `start`). Nobody leaves a running game: who plays a
   seat is exchanged instead (`seatChanged`).
@@ -68,7 +73,7 @@ since the start with paused time left out, and the time the board showed an AI p
   ran over its time), `player` (waiting for a player who went away) or `exchange` (the board's exchange window was open,
   D-352). `resume`: it went on, `reason` `cloud`, `ai` (the AI answered), `playNow` (the AI's quick move was played),
   `player` (everyone is back) or `exchange` (the exchange window was closed). Not inputs; replay skips them.
-- `snapshot`: the complete state after `inputs` accepted inputs (only if the table was set to take snapshots).
+- `snapshot`: the complete state after `inputs` accepted inputs, quiet intents not counted (only if the table was set to take snapshots).
 - `end`: `reason` as above, `summary` (`text` and `highlights`, the game's own result; null when interrupted) and
   `stateHash` (a fingerprint of the final state; null if it could not be rebuilt).
 
@@ -87,11 +92,11 @@ the log change of 30 November 2026. Its records may differ from this description
 
 The same game as rows a person or an LLM can follow, one JSON object per line, as the table's Game Viewer shows it.
 **Player moves are numbered from 1** (`n`), refused ones too, in the order they were sent: "move 43" means the row with
-`n: 43`. Every other record (a timer, a player joining or taking over a seat, a pause) is a row with `n: null` between the moves.
+`n: 43`. Every other record (a quiet intent, a timer, a player joining or taking over a seat, a pause) is a row with `n: null` between the moves.
 Each row has:
 
 - `line`: the record's line in `game-NNN.jsonl` (the `start` record is line 1), to find the raw record.
-- `kind`: `move`, `timer`, `seatJoined`, `seatChanged`, `disconnected`, `reconnected`, `aiOptions`, `pause`, `resume`, `error`,
+- `kind`: `move`, `quiet` (a quiet intent: not a move), `timer`, `seatJoined`, `seatChanged`, `disconnected`, `reconnected`, `aiOptions`, `pause`, `resume`, `error`,
   `snapshot`, `start`, `end`, or `gap`: no record for at least two minutes without a pause to explain it (its `line` is
   the record after the silence).
 - `at` (as in the record) and `t` (milliseconds since the start); `seat` and `player` (name); for moves `by`, `intent`,

@@ -5,10 +5,10 @@ import type { GameDefinition, GameEvent, Intent, StepDescription, StepInfo } fro
 import { OLD_LOG_NOTE, type Manifest } from "../../../packages/protocol/src/index.ts";
 import { assertCurrentLog, feedInput, GameRuntime, isCurrentLog, isInput, VirtualClock, type AiMoveMeta, type InputRecord, type LogRecord } from "./runtime.ts";
 
-type RowKind = "start" | "move" | "timer" | "seatJoined" | "disconnected" | "reconnected" | "seatChanged" | "aiOptions" | "pause" | "resume" | "error" | "snapshot" | "gap" | "end";
+type RowKind = "start" | "move" | "quiet" | "timer" | "seatJoined" | "disconnected" | "reconnected" | "seatChanged" | "aiOptions" | "pause" | "resume" | "error" | "snapshot" | "gap" | "end";
 
 export interface MoveRow {
-  /** Player moves (intents, refused ones too) are numbered from 1; every other row has null. */
+  /** Player moves (intents, refused ones too) are numbered from 1; every other row has null, quiet intents too (D-403). */
   n: number | null;
   /** The record's line in game-NNN.jsonl, from 1 (the start record). A gap row has the line of the record after it. */
   line: number;
@@ -194,7 +194,9 @@ export function buildMoves(log: LogRecord[], game?: Game): MoveList {
     if (r.t === "pause") paused = true;
     if (r.t === "resume") paused = false;
     const seat = seatOf(r);
-    const row: MoveRow = { n: r.t === "intent" ? ++n : null, line, kind: KIND[r.t], at: r.at, t: r.at - start.at, text: genericText(r, names), flags: [] };
+    // A quiet intent (D-403) is a row of its own kind, not a numbered move.
+    const quiet = r.t === "intent" && !!r.quiet;
+    const row: MoveRow = { n: r.t === "intent" && !quiet ? ++n : null, line, kind: quiet ? "quiet" : KIND[r.t], at: r.at, t: r.at - start.at, text: genericText(r, names), flags: [] };
     if (seat !== null) {
       row.seat = seat;
       row.player = names[seat] ?? null;
@@ -222,7 +224,7 @@ export function buildMoves(log: LogRecord[], game?: Game): MoveList {
         const info: StepInfo<unknown> = {
           kind: r.t,
           seat: r.t === "timer" ? null : r.t === "intent" ? r.seat : r.seat.seat,
-          ...(r.t === "intent" ? { intent: r.intent, by: r.by } : {}),
+          ...(r.t === "intent" ? { intent: r.intent, by: r.by, ...(r.quiet ? { quiet: true } : {}) } : {}),
           ...(r.t === "timer" ? { timer: r.id } : {}),
           accepted: r.t === "intent" ? r.accepted : !r.error,
           ...(r.t === "intent" && r.reason ? { reason: r.reason } : {}),

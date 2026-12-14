@@ -1,0 +1,59 @@
+{
+  "id": "lamps",
+  "name": "Lamps",
+  "version": "2026.12.14.1",
+  "sdk": "^0.1",
+  "description": "A test game for quiet intents (D-403): pick a colour and light your lamp from your phone without a move; on your turn, place your colour. No winner.",
+  "players": {
+    "min": 1,
+    "max": 8
+  },
+  "turnModel": "sequential",
+  "seatLayouts": [
+    2,
+    4,
+    6,
+    8
+  ],
+  "edges": [
+    "north",
+    "south",
+    "east",
+    "west"
+  ],
+  "settings": [
+    {
+      "key": "rounds",
+      "type": "int",
+      "min": 1,
+      "max": 10,
+      "default": 2,
+      "label": "Rounds"
+    },
+    {
+      "key": "turnSeconds",
+      "type": "int",
+      "min": 0,
+      "max": 60,
+      "step": 5,
+      "default": 0,
+      "label": "Seconds per turn (0 = no limit)"
+    }
+  ],
+  "ai": {
+    "supported": true,
+    "options": []
+  },
+  "simulation": {
+    "supported": true,
+    "headless": true
+  },
+  "boardIntents": [
+    "light"
+  ],
+  "quietIntents": [
+    "pick",
+    "light"
+  ],
+  "test": true
+}
