@@ -253,6 +253,21 @@ try:
         assert sum(c["bytesDirect"] for c in use["recent"]) == use["months"][0]["bytesDirect"], "each connection's bytes are in the month's total once"
         ctx.close()
 
+        # ---------- a phone without a seat whose connection drops after "New code" stops, and says why (D-408) ----------
+        # Its page shows its key again when it connects again: an old one ends there, instead of a connection the table
+        # drops unproven and the page makes again, and again.
+        idle = b.new_context(viewport=PHONE)
+        ip = idle.new_page()
+        watch(ip, "an idle phone")
+        ip.goto(fresh)
+        ip.frame_locator("#deck").locator("input[name=name]").wait_for(timeout=30000)
+        a("POST", "/join/new", {})
+        fresh = wait(lambda: (lambda u: u if u.split("#")[1] != fresh.split("#")[1] else None)(link()), 10, "a newer link")
+        ip.evaluate("(() => { const now = Date.now; Date.now = () => now() + 60000; })()")  # the page's liveness check: a dead channel
+        ip.wait_for_selector("#wait-title >> text=This code is no longer current", timeout=30000)
+        assert ip.locator("#deck").is_hidden()
+        idle.close()
+
         # ---------- a phone on the table's own network is handed over to the table's address ----------
         if hall:
             h = table_api(HALL)

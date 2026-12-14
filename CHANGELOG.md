@@ -8,6 +8,12 @@ history.
 
 ## [Unreleased]
 
+- Fixes from a review of the last days' changes (D-408): a move made right after turning a piece goes after the turn
+  (quiet intents); a phone that joined with the QR code and has no seat yet no longer reconnects again and again, and
+  says when its code is old; a table that is off for a moment tells phones to try again instead of "no longer current";
+  the QR code is the table's own address again when the service stops taking it; an AI player's quiet intent no longer
+  restarts the other AI players. Joining with the QR code has limits of its own: a party on one Wi-Fi scans and
+  comes back without being refused, and a full table makes room with a phone that never reached it, not one that plays.
 - The console shows how much the relay is used, to keep an eye on its cost: a *Relay use* section with whether the
   relay (Cloudflare TURN) is set up and working right now, and for this month and the twelve before it the remote
   connections (remote players, watchers, phones that joined with a board's QR code), how many used the relay, the

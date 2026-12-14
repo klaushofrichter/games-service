@@ -44,7 +44,7 @@ export interface RemoteContext {
   join?: boolean;
 }
 /** What such a phone may ask the table for (D-405); remote.ts lets nothing else through, and the handler checks again. */
-const JOIN_PATHS = /^\/((deck|shared|games)(\/|$)|j\/[A-Za-z0-9]{4,32}\/seat$)/;
+export const JOIN_PATHS = /^\/((deck|shared|games)(\/|$)|j\/[A-Za-z0-9]{4,32}\/seat$)/;
 const NOT_OVER_SERVICE = "typing the board's 4 digits works only on the table's own network; scan the QR code the board shows now";
 const remoteOf = (req: IncomingMessage): RemoteContext | undefined => (req as IncomingMessage & { gtRemote?: RemoteContext }).gtRemote;
 
@@ -60,11 +60,9 @@ type Client = ({ ws: WebSocket; role: "board" } | { ws: WebSocket; role: "deck";
   /** A remote board counted against the remote places (D-133). */
   counted?: boolean;
   lastGesture?: number;
-  /** Intents this connection may still send now (a token bucket, D-202). */
-  tokens?: number;
-  tokensAt?: number;
-  quietTokens?: number;
-  quietTokensAt?: number;
+  /** Intents this connection may still send now (token buckets, D-202): moves, and quiet intents apart (D-403). */
+  moves?: TokenBucket;
+  quiet?: TokenBucket;
 };
 
 /** A WebSocket close reason holds at most 123 bytes (ws throws beyond): the refusal's text, cut to fit (D-379). */
@@ -91,6 +89,16 @@ export const INTENT_RATE = 20;
  */
 const QUIET_BURST = 40;
 export const QUIET_RATE = 20;
+type TokenBucket = { tokens: number; at: number };
+/** Take a token from `b` if there is one; tokens come back at `rate` a second up to `burst`. */
+function take(b: TokenBucket, burst: number, rate: number): boolean {
+  const now = Date.now();
+  b.tokens = Math.min(burst, b.tokens + ((now - b.at) / 1000) * rate);
+  b.at = now;
+  if (b.tokens < 1) return false;
+  b.tokens -= 1;
+  return true;
+}
 
 /**
  * A sling gesture as the boards may see it (D-189, D-202): only the fields the sling uses, each of its kind, so a phone
@@ -811,22 +819,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     const helloTimer = setTimeout(() => client.role === "pending" && ws.close(4008, "no hello"), HELLO_MS);
     // An intent costs a token; tokens come back at INTENT_RATE a second up to INTENT_BURST. Quiet intents (D-403) take
     // theirs from a bucket of their own.
-    const intentAllowed = () => {
-      const now = Date.now();
-      client.tokens = Math.min(INTENT_BURST, (client.tokens ?? INTENT_BURST) + ((now - (client.tokensAt ?? now)) / 1000) * INTENT_RATE);
-      client.tokensAt = now;
-      if (client.tokens < 1) return false;
-      client.tokens -= 1;
-      return true;
-    };
-    const quietAllowed = () => {
-      const now = Date.now();
-      client.quietTokens = Math.min(QUIET_BURST, (client.quietTokens ?? QUIET_BURST) + ((now - (client.quietTokensAt ?? now)) / 1000) * QUIET_RATE);
-      client.quietTokensAt = now;
-      if (client.quietTokens < 1) return false;
-      client.quietTokens -= 1;
-      return true;
-    };
+    const intentAllowed = () => take((client.moves ??= { tokens: INTENT_BURST, at: Date.now() }), INTENT_BURST, INTENT_RATE);
+    const quietAllowed = () => take((client.quiet ??= { tokens: QUIET_BURST, at: Date.now() }), QUIET_BURST, QUIET_RATE);
     /** A game intent may go now: a quiet one (D-403) from its own bucket, any other from the moves'. */
     const allowed = (name: unknown) => (table.isQuietIntent(name) ? quietAllowed() : intentAllowed());
     ws.on("pong", () => (client.alive = true));

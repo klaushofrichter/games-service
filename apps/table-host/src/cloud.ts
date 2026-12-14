@@ -322,8 +322,8 @@ export class CloudLink {
       if (code && "accessCode" in present) this.noteCode(b.code, code);
       this.missed = 0;
       // The service took the reference (D-405): the board's QR code goes through it from now on. A service from
-      // before that says nothing, and the QR code stays the table's own address.
-      if (ref !== null && ref === this.table.joinRef && typeof b.join?.url === "string" && /^https?:\/\//.test(b.join.url)) this.table.setJoinService(b.join.url);
+      // before that says nothing, and the QR code stays (or is again, D-408) the table's own address.
+      if (ref !== null && ref === this.table.joinRef) this.table.setJoinService(typeof b.join?.url === "string" && /^https?:\/\//.test(b.join.url) ? b.join.url : "");
       this.publish({ status: "online" });
       this.openSocket();
       void this.flushUploads();

@@ -2335,10 +2335,11 @@ export class Table extends EventEmitter {
       else if (this.quietBy) {
         // A quiet intent (D-403) is no move: the board and the phones get it (a phone still waiting for the board to show
         // an AI player's move gets it after that), while the game's clock, the phones held for the board and the AI
-        // players carry on as they were. An AI player that sent one is asked again, for its move.
-        const byAi = this.quietBy === "ai";
+        // players carry on as they were. An AI player that sent one is asked again, for its move; the other AI players'
+        // pauses and thinking go on undisturbed (D-408).
+        const aiSeat = this.quietBy === "ai" ? this.quietSeat : null;
         this.emit("game", events);
-        if (byAi) this.scheduleAi();
+        if (aiSeat !== null) this.askAiAgain(aiSeat);
       } else {
         // Any change that is not an AI player's goes to the phones at once, with what was held (D-143): the clock goes on.
         if (!this.changeByAi) this.releaseClock(false);
@@ -2453,6 +2454,7 @@ export class Table extends EventEmitter {
     if (rt.isQuiet(intent.name)) {
       // Not a move (D-403): nothing is held for the board, and it is not the last move of its seat.
       this.quietBy = by;
+      this.quietSeat = seat;
       try {
         return rt.submit(seat, { name: intent.name, payload: intent.payload }, by, ai);
       } finally {
@@ -2508,6 +2510,8 @@ export class Table extends EventEmitter {
   changeByAi = false;
   /** Who sent the quiet intent (D-403) the game is changing for, while it does; null for any other change. */
   quietBy: "human" | "ai" | "board" | null = null;
+  /** The seat of that quiet intent. */
+  private quietSeat: number | null = null;
 
   /** Whether the running game lists this intent name in `quietIntents` (D-403): not a move. */
   isQuietIntent(name: unknown): boolean {
@@ -2566,14 +2570,30 @@ export class Table extends EventEmitter {
     for (const p of this.players.values()) {
       if (p.kind !== "ai" || p.seat === null) continue;
       if (keepWaiting && this.aiMoves.has(p.id)) continue;
-      const mv: AiMoveState = { seat: p.seat, startedAt: 0, deadline: 0, shown: false, askedAt: Date.now() };
-      // No pause when this AI just moved and the game asks it again (a card, then the marble to move): it is one move,
-      // and the board shows each step anyway (D-143). Only with the board pacing the game; without it the pause is all
-      // that lets people follow.
-      const delay = retryMs ?? (p.seat === this.lastActorSeat && this.pacedByBoard ? 0 : this.config.aiDelayMs);
-      mv.timer = setTimeout(() => this.thinkAi(p, mv, retryMs !== undefined), delay);
-      this.aiMoves.set(p.id, mv);
+      this.askAi(p, retryMs);
     }
+  }
+
+  /**
+   * Ask AI player `p` for its move after its pause. No pause when this AI just moved and the game asks it again (a card,
+   * then the marble to move): it is one move, and the board shows each step anyway (D-143). Only with the board pacing
+   * the game; without it the pause is all that lets people follow.
+   */
+  private askAi(p: Player, retryMs?: number) {
+    const mv: AiMoveState = { seat: p.seat!, startedAt: 0, deadline: 0, shown: false, askedAt: Date.now() };
+    const delay = retryMs ?? (p.seat === this.lastActorSeat && this.pacedByBoard ? 0 : this.config.aiDelayMs);
+    mv.timer = setTimeout(() => this.thinkAi(p, mv, retryMs !== undefined), delay);
+    this.aiMoves.set(p.id, mv);
+  }
+
+  /** The AI player at `seat` sent a quiet intent (D-403): it alone is asked again, for its move (D-408). */
+  private askAiAgain(seat: number) {
+    if (this.phase !== "active" || !this.runtime) return;
+    const p = this.seated().find((x) => x.kind === "ai" && x.seat === seat);
+    if (!p) return;
+    const old = this.aiMoves.get(p.id);
+    if (old) this.cancelAiMove(p.id, old);
+    this.askAi(p);
   }
 
   // ---------- AI players at the board's pace (D-141) ----------

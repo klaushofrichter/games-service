@@ -13,7 +13,7 @@ import { Readable } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { RTCPeerConnection, type RTCDataChannel } from "werift";
 import type { IceServer } from "../../../packages/protocol/src/index.ts";
-import type { RemoteContext } from "./server.ts";
+import { JOIN_PATHS, type RemoteContext } from "./server.ts";
 
 const CHUNK = 16 * 1024; // base64 characters per frame, well under SCTP message limits
 /** The largest WebSocket message a remote session may send, as for the table's own sockets. */
@@ -29,8 +29,6 @@ const MAX_JOIN_SESSIONS = 12;
  * hello) or its player's session. One that does not is dropped; a wrong key drops it at once (server.ts).
  */
 const PROVE_MS = 45_000;
-/** What a phone that joined through the service may ask for: its deck, a game's files, and the seat check of its key. */
-const JOIN_PATHS = /^\/((deck|shared|games)(\/|$)|j\/[A-Za-z0-9]{4,32}\/seat$)/;
 /** Requests one remote browser has handled at once (D-279); more wait their turn, up to MAX_QUEUED (a board's art). */
 const MAX_REQUESTS = 8;
 const MAX_QUEUED = 400;
