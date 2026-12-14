@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- CI: the browser checks' apt retry ends a stuck `apt-get` before trying again (D-404).
 - Games can talk to the game without a move: intents a game lists in its manifest's `quietIntents` tell it what a
   player is doing (a piece picked and turned, a lamp lit on the board) and are logged and replayed, but don't count as
   moves in the statistics, don't hold up AI players or the board's pacing, and show faintly in the Game Viewer.
