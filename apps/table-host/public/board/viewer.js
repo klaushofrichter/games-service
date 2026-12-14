@@ -82,6 +82,8 @@ export function openViewer({ api, overlayRoot, face, toast, openStats }) {
       r.flags.includes("rejected") ? `<span class="flag rej">refused</span>` : "",
       r.flags.includes("error") ? `<span class="flag err">error</span>` : "",
       r.flags.includes("fallback") ? `<span class="flag fb">quick move</span>` : "",
+      // A quiet intent (D-403): the player told the game something without a move; a faint row, no number.
+      r.kind === "quiet" ? `<span class="flag quiet">not a move</span>` : "",
     ].join("");
     if (r.kind === "gap") return `<tr class="${cls}"><td></td><td>${esc(fmtTime(r, sim))}</td><td colspan="${cols.length + 2}">${esc(r.text)}</td></tr>`;
     return `<tr class="${cls}${v.target !== null && r.n === v.target ? " target" : ""}" data-line="${r.line}" tabindex="0"><td class="num n">${r.n ?? ""}</td><td class="time">${esc(fmtTime(r, sim))}</td>
@@ -135,7 +137,8 @@ export function openViewer({ api, overlayRoot, face, toast, openStats }) {
       ["Player", r.player ?? "—"],
       r.by ? ["Sent from", r.by === "ai" ? "AI" : r.by === "board" ? "the board" : "phone"] : null,
       r.intent ? ["Intent", `${r.intent.name} ${r.intent.payload === undefined ? "" : JSON.stringify(r.intent.payload)}`] : null,
-      r.kind === "move" ? ["Accepted", r.accepted ? "yes" : `no — ${r.reason ?? r.error ?? ""}`] : null,
+      r.kind === "quiet" ? ["Quiet intent", "not a move (it does not count as one, nor in the times)"] : null,
+      r.kind === "move" || r.kind === "quiet" ? ["Accepted", r.accepted ? "yes" : `no — ${r.reason ?? r.error ?? ""}`] : null,
       r.ai ? ["AI", `${r.ai.ms} ms${r.ai.worker ? ", worker" : ""}${r.ai.fallback ? ", quick move (Play now or failure)" : ""}${r.ai.error ? `, ${r.ai.error}` : ""}`] : null,
       r.events ? ["Events", String(r.events)] : null,
       ...Object.entries(s.row.columns ?? {}).filter(([, x]) => x !== null && x !== "").map(([k, x]) => [(v.page?.columns ?? []).find((c) => c.key === k)?.label ?? k, String(x)]),

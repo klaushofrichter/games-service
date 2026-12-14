@@ -498,6 +498,7 @@ button.copy:hover, button.copy.done { color: var(--brass); border-color: var(--b
 .vtable tbody tr[data-line], .vtable tbody tr[data-log] { cursor: pointer; }
 .vtable tbody tr[data-line]:hover, .vtable tbody tr[data-log]:hover, .vtable tbody tr:focus-visible { background: rgba(214, 169, 74, 0.08); outline: none; }
 .vtable tr.timer td.what, .vtable tr.pause td.what, .vtable tr.resume td.what, .vtable tr.start td.what, .vtable tr.end td.what, .vtable tr.seatJoined td.what, .vtable tr.disconnected td.what, .vtable tr.reconnected td.what { color: var(--ink-soft); font-style: italic; }
+.vtable tr.quiet td { color: var(--ink-faint); font-size: .92em; } /* a quiet intent (D-403): no move, shown faintly */
 .vtable tr.gap td { color: var(--brass); font-style: italic; background: rgba(214, 169, 74, 0.06); }
 .vtable tr.rejected td.what, .vtable tr.error td.what { color: #f0a597; }
 .vtable .sub { font-size: .92em; color: var(--ink-soft); margin-top: 4px; }

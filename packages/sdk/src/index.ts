@@ -80,6 +80,8 @@ export interface StepInfo<S = unknown> {
   seat: number | null;
   intent?: Intent;
   by?: "human" | "ai" | "board";
+  /** The intent is one of the manifest's `quietIntents` (D-403): not a move. */
+  quiet?: boolean;
   timer?: string;
   accepted: boolean;
   /** Why the rules refused the move. */

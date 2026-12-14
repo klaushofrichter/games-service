@@ -79,7 +79,8 @@ function clock(meta: RunMeta, start: number, at: number): string {
 function rowLines(meta: RunMeta, start: number, r: MoveRow, columns: { key: string; label: string }[]): string[] {
   const cols = columns.map((c) => r.columns?.[c.key]).filter((v) => v !== undefined && v !== null && v !== "");
   const ai = r.ai ? ` [AI ${r.ai.ms} ms${r.ai.fallback ? ", fallback" : ""}]` : r.by === "board" ? " [from the board]" : "";
-  const flags = r.flags.filter((f) => f !== "described").map((f) => `{${f}}`).join(" ");
+  // A quiet intent (D-403) is no move: unnumbered, marked {quiet}.
+  const flags = [...(r.kind === "quiet" ? ["quiet"] : []), ...r.flags.filter((f) => f !== "described")].map((f) => `{${f}}`).join(" ");
   const head = `${(r.n === null ? "" : `#${r.n}`).padStart(5)}  L${String(r.line).padEnd(4)} ${clock(meta, start, r.at)}  ${(r.player ?? (r.kind === "move" ? "?" : "·")).padEnd(12)} ${r.text}${cols.length ? `  (${columns.filter((c) => r.columns?.[c.key] !== undefined && r.columns?.[c.key] !== null && r.columns?.[c.key] !== "").map((c) => `${c.label} ${r.columns![c.key]}`).join(", ")})` : ""}${ai}${flags ? ` ${flags}` : ""}`;
   return [head, ...(r.steps ?? []).map((s) => `${" ".repeat(18)}↳ ${s.player ? `${s.player}: ` : ""}${s.text}${s.auto ? " (automatic)" : ""}`)];
 }

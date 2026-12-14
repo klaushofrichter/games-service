@@ -105,6 +105,7 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 | **Test game** | A game hidden unless the table shows test games, like Card Sling. | `"test": true` | — |
 | **Rules** | The game's logic: pure functions on a JSON state, run by the Table Host. | `rules.ts`, `defineGame` | engine, server code |
 | **Intent** | A move a player (or the board, or an AI player) asks for; the rules accept or reject it. | `intent`, `onIntent` | action, command, message |
+| **Quiet intent** | An intent that is not a move (D-403): the phone tells the game what its player is doing (a piece picked and turned, a lamp lit). The rules accept or reject it and it is logged and replayed, but the statistics, AI players and the board's pacing don't take it for a move. | `quietIntents`, `quiet` | signal, draft, non-move |
 | **Event** | What just happened, sent with a view for the UIs to animate (a card played, a die rolled). | `events` | — |
 | **View** | What one seat may see, drawn by its deck. | `view` | state (the state is everything) |
 | **Board view** | What everyone may see, drawn by the board. | `boardView` | public state |

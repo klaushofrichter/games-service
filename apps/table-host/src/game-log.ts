@@ -57,7 +57,8 @@ export function baseMeta(o: {
 
 export function countRecords(log: LogRecord[], into: LogCounts = { intents: 0, rejected: 0, timers: 0, errors: 0 }): LogCounts {
   for (const r of log) {
-    if (r.t === "intent") {
+    if (r.t === "intent" && r.quiet) into.quiet = (into.quiet ?? 0) + 1; // not a move (D-403)
+    else if (r.t === "intent") {
       into.intents++;
       if (!r.accepted && !r.error) into.rejected++;
     }

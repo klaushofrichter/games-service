@@ -1,0 +1,13 @@
+.lp-root { position: absolute; inset: 0; }
+.lp-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 1100px; text-align: center; }
+.lp-center .eyebrow { font-size: 20px; }
+.lp-turn { font-family: var(--display); font-size: 44px; margin: 6px 0 26px; }
+.lp-lamps { display: flex; flex-wrap: wrap; justify-content: center; gap: 34px; }
+.lp-lamp { display: flex; flex-direction: column; align-items: center; gap: 10px; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.lp-bulb { width: 110px; height: 110px; border-radius: 50%; background: #2a2f36; box-shadow: inset 0 0 0 8px var(--pick), 0 0 0 4px var(--seat); transition: background .2s, box-shadow .2s; }
+.lp-lamp.lit .lp-bulb { background: radial-gradient(circle at 40% 35%, #fffbe0, #ffd54a 55%, #c98a12); box-shadow: inset 0 0 0 8px var(--pick), 0 0 0 4px var(--seat), 0 0 60px 18px rgba(255, 213, 74, .55); }
+.lp-name { font-size: 22px; }
+.lp-clock { font-family: var(--mono); font-size: 36px; min-height: 48px; margin-top: 22px; color: var(--brass); }
+.lp-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; min-height: 40px; font-size: 20px; }
+.lp-chip { width: 36px; height: 36px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0, 0, 0, .4); }
+.lp-chip.auto { outline: 3px dashed rgba(255, 255, 255, .6); outline-offset: 2px; }

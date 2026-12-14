@@ -96,6 +96,7 @@ board moves there; the table's own window says "The board moved to another scree
 | `games/freecell` | FreeCell solitaire for one player, played on the board by drag and drop or tap; only deals that can be solved, hints, undo |
 | `games/quartet` | Test game (hidden unless `SHOW_TEST_GAMES=1`): exactly 4 humans, no AI, sequential turns, ends if a player leaves |
 | `games/card-sling` | Test game for the sling (hidden unless `SHOW_TEST_GAMES=1`): cards pushed off the phone fly onto a pile, 1–8 players, AI (D-189) |
+| `games/lamps` | Test game for quiet intents (hidden unless `SHOW_TEST_GAMES=1`): a colour picked and a lamp lit from the phone without a move, the picked colour placed when the turn time runs out, 1–8 players, AI (D-403) |
 | `apps/cloud/src/game-repos.ts`, `apps/table-host/src/extra-games.ts`, `packages/protocol/src/bundle.ts` | Extra-game repositories: fetching and packing on the service, installing on tables, the bundle format |
 | `scripts/e2e/` | Browser end-to-end checks (Playwright): `run-all.sh` runs them all, `play.py` per game, `layout.py`, `admin.py` for the portal and sign-in, `codes.py` for access codes and a service restart, `remote.py` for remote play, `watch.py` for watchers, `extra.py` for extra-game repositories, `logs.py` for game logs, `viewer.py` for the Game Viewer, and one check per lobby feature (seats, names, away phones, rejoining, exchanges, watchers, playing from the board, …; see `run-all.sh`); shared helpers in `common.py` |
 | `scripts/game-log.ts` | Reads a game log zip from the command line: an overview, a range of moves, one move in full with the state before and after (D-120) |
@@ -132,7 +133,7 @@ board moves there; the table's own window says "The board moved to another scree
 | `BOARD_DECK` | 0 | `1` starts with the developer setting *Play from the board* on (D-175): one player at the table plays from a deck beside the board, without a phone, and no phone joins (D-397); *Advanced* turns it on or off until the next restart, on only while nobody is at the table with a phone |
 | `BOARD_PACING` | 1 | `0`: AI players don't wait for the board's animations (D-141) |
 | `LOG_SNAPSHOT_EVERY` | 0 | A snapshot of the whole game state in the log every N moves (D-116); 0: only the final state |
-| `SHOW_TEST_GAMES` | 0 | `1` lists the test games (`quartet`, `card-sling`) in the game menu; the tests and `run-all.sh` turn it on |
+| `SHOW_TEST_GAMES` | 0 | `1` lists the test games (`quartet`, `card-sling`, `lamps`) in the game menu; the tests and `run-all.sh` turn it on |
 | `TABLE_QUIT` | 0 | `1` lets the table be quit from its own board (Advanced › *Quit the table*, asked first): the way out where the browser shows nothing but the board (a kiosk). The packages' starter sets it; a hosted or Docker table does not (D-315) |
 | `TABLE_SCREENSAVER` | – | Minutes without input until the table's screen goes dark; `0`: never. For this start, not saved; without it the board's settings decide. Also `--screensaver 10` on the command line, which wins (`npm run table -- --screensaver 10`), as in the packages (D-319) |
 | `TABLE_POINTER` | – | `off` hides the mouse pointer on the board (and the deck beside it) in fullscreen, `on` shows it. For this start, not saved. Also `--pointer off` (D-319) |

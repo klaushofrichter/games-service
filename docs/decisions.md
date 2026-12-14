@@ -5108,3 +5108,74 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   last entry of the top bar, after *FAQ*, on every page, marked on `/news` and `/news/archive`; the foot keeps its link
   too. D-394 had left it out because the bar was full; on narrow screens the bar already scrolls sideways (D-344),
   and at desktop widths it still fits beside the GitHub link and the preview sash.
+
+## Quiet intents: talking to the game without a move (14 Dec 2026)
+
+- **D-403 · 2026-12-14 · Klaus** — **A game may declare intents that are not moves, `quietIntents` in its manifest:
+  the phone (or the board, or an AI player) tells the game what its player is doing without making a move.** The rules
+  handle them like any intent and they are logged and replayed exactly, but the statistics, the AI players, the
+  board's pacing, the turn timers and the Game Viewer don't take them for moves. A general way for the deck and the
+  game to talk. *Why:* Copper Pipes (extra-games) wants the phone to tell the game which fitting the player has picked
+  and how it is turned, so that when the turn time runs out the table lays the player's own selection instead of an AI's
+  choice. Until now every accepted intent was a move: the statistics counted it and restarted the next move's time
+  from it (D-140, D-395), every one restarted the AI players' pause (a player turning a fitting kept them from moving),
+  it let the phones and the game's clock past a held AI move (D-143, D-396), and the Game Viewer numbered it. Klaus
+  also sees other uses: a tap on the phone that lights something on the board, or plays a sound there. Klaus approved it.
+  - **Declared in the manifest, not flagged per send.** `"quietIntents": ["select"]`, names as in `boardIntents` (at
+    most 10). The platform knows a quiet intent by its name alone, wherever it comes from (phone, board, AI player,
+    replay, the log read without the rules), so the game opts in once, explicitly, and no client can make a move quiet
+    or a quiet one a move: a per-send flag (`send(name, data, { move: false })`) would have needed checking against
+    the manifest anyway, and replay and the statistics would have had to trust the flag in the log. The log's intent
+    records say `quiet: true` as well, so the statistics, the move list and readers of a log need no manifest.
+  - **The rules** get them in `onIntent` like any intent, from any seat at any time the game runs (the rules decide:
+    the platform has no turn check); accepted, they change the state and announce events; refused, they change nothing
+    and the phone shows the reason. Like moves, none go while the game is paused or held for an exchange.
+  - **What they are not:** not moves in the statistics (not counted; a move's time runs from the step before, D-395);
+    the AI players' pause and thinking go on undisturbed (`scheduleAi` is not called for someone else's quiet
+    intent); an AI player that sends one is asked again for its move. The board gets the change at once with no
+    message number (`seq` 0), so the AI players never wait for the board to show it (D-141); a phone still held for an
+    AI player's move (D-143) gets it right after that move, in order (its view already holds that move), and it does
+    not let the game's clock go on early (D-396) nor make it the seat's last move (the next AI move's pause). Timers
+    are untouched unless the rules set them. The move list and Game Viewer show them as rows of their own kind,
+    `quiet`, faint, marked *not a move*, unnumbered, left out by *Moves only*; `describe` gets `step.quiet`; `run.json`
+    counts them apart (`counts.quiet`, only when there are any), and `counts.intents` stays the number of moves.
+    Snapshots count inputs without them.
+  - **Coalescing, exact by construction.** The record of an accepted quiet intent that drew no randomness and set or
+    cleared no timer (the runtime watches its context) is kept back from the log on disk for up to a second
+    (`QUIET_SETTLE_MS`; any other record, the game's end or the table shutting down writes it at once, in order). When
+    the next quiet intent of the same name from the same seat comes meanwhile and qualifies too, the runtime runs it
+    once more from a copy of the state before the kept one, with a context that draws no randomness and sets no timer
+    and the same game time; if that gives the state the game has now (the same `stateHash`), its record takes the kept
+    one's place. Replay then feeds only the later one, from the same state, at the same game time, with the random
+    stream untouched: the same state, by the check itself. A player turning a fitting 200 times leaves about one record
+    a second; a toggle (on, off) or a counter fails the check and keeps every record, so the platform never needs to
+    know what a game's intent means. Refused ones are logged as before (a rule may draw randomness before refusing).
+    At most the last second of selecting is lost when the table stops in the middle; the state never depends on it.
+  - **Flooding.** Quiet intents take their tokens from a bucket of their own per connection, the size of the moves'
+    (40 at once, then 20 a second, D-202), so turning fast never uses up a player's moves. The phone's `ctx.send` sends
+    one at a time per quiet name, at most every 100 ms, the newest waiting one replacing an older one (which resolves
+    `{ ok: true, replaced: true }` unsent): the last selection wins, and a phone stays far below the limit.
+  - **Compatibility.** Games that declare none are untouched: no flag, no count, the same messages; old logs replay as
+    before (no record has `quiet`). No SDK version or capability flag: the platform has added manifest fields with
+    defaults before without one (`boardIntents`, `skipTimers`, `storage`), and an older table's manifest schema drops the
+    unknown field, so there the game plays with its quiet intents as moves; the guide says so. The lobby state's game
+    carries `quietIntents` for the phone.
+  - **Example and docs.** A test game, `games/lamps` (hidden unless `SHOW_TEST_GAMES=1`): every player has a lamp on
+    the board; from the phone they pick a colour (`pick`) and light their lamp (`light`, also by tapping it on the
+    board) at any time, both quiet; on their turn they place their colour (the move), and when the turn time runs out
+    the table places the colour they picked (or a random one). The developer guide's section 10 has *Talking to the
+    game without a move* with the Copper Pipes sketch and the lamp; the glossary has *Quiet intent*.
+  *Implementation (Claude):* `packages/protocol/src/index.ts` (`quietIntents`, the lobby state's game),
+  `packages/sdk/src/index.ts` (`StepInfo.quiet`), `apps/table-host/src/runtime.ts` (`isQuiet`, the `quiet` record,
+  `watchedCtx`, `quietRecord`, `replaces`, `settle`, `QUIET_SETTLE_MS`), `table.ts` (`submitFor`, `quietBy`,
+  `isQuietIntent`, the change handler, `shutdown` settles), `server.ts` (`seq` 0, the held phones' queue, the bucket),
+  `stats.ts`, `moves.ts`, `game-log.ts`, `logs.ts`, `scripts/game-log.ts`, `public/deck/deck.js` (`quietSender`),
+  `public/board/viewer.js` and `board.css`; `games/lamps`; the developer guide, `log-format.md`, the glossary, the
+  README. Checks: `tests/quiet-intents.test.ts` (a whole game with them replays; a refusal changes nothing; 200 picks
+  share one record and replay; a toggle, randomness and timers are never coalesced; the record reaches the disk with
+  the next one or after a second, in order; the turn timer is untouched and places the player's own pick; snapshots;
+  an AI player's quiet intent then its move; the statistics and move list; a game without them unchanged; on the
+  table: an AI player's move not put off by a player picking every 40 ms (it was, before), the board pacing and the
+  held phone in order with the clock still held (both fail on the old handling), the bucket of their own, a finished
+  game's statistics), `scripts/e2e/quiet.py` (a phone's tap lights its lamp on the board without a move; the picked
+  colour placed at the timeout).

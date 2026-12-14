@@ -334,6 +334,7 @@ export class Table extends EventEmitter {
             needs: this.needsFor(this.selected.game.manifest),
             prefs: this.prefs.get(this.selected.game.manifest.id) ?? {},
             storage: this.selected.game.manifest.storage,
+            quietIntents: this.selected.game.manifest.quietIntents ?? [],
             howToPlay: howToPlayUrl(this.selected.game),
             settingsShown: this.selected.game.manifest.settings.map((s) => ({ label: s.label ?? s.key, value: this.selected!.settings[s.key] })),
           }
@@ -2245,7 +2246,14 @@ export class Table extends EventEmitter {
     this.phase = "active";
     rt.onChange((kind, events) => {
       if (kind === "over") void this.onGameOver(events);
-      else {
+      else if (this.quietBy) {
+        // A quiet intent (D-403) is no move: the board and the phones get it (a phone still waiting for the board to show
+        // an AI player's move gets it after that), while the game's clock, the phones held for the board and the AI
+        // players carry on as they were. An AI player that sent one is asked again, for its move.
+        const byAi = this.quietBy === "ai";
+        this.emit("game", events);
+        if (byAi) this.scheduleAi();
+      } else {
         // Any change that is not an AI player's goes to the phones at once, with what was held (D-143): the clock goes on.
         if (!this.changeByAi) this.releaseClock(false);
         this.emit("game", events);
@@ -2356,6 +2364,15 @@ export class Table extends EventEmitter {
 
   /** A checked intent goes to the game for `seat`: by a person, an AI player (D-143: decks follow the board) or the board. */
   private submitFor(rt: GameRuntime, seat: number, intent: Intent, by: "human" | "ai" | "board", ai?: AiMoveMeta) {
+    if (rt.isQuiet(intent.name)) {
+      // Not a move (D-403): nothing is held for the board, and it is not the last move of its seat.
+      this.quietBy = by;
+      try {
+        return rt.submit(seat, { name: intent.name, payload: intent.payload }, by, ai);
+      } finally {
+        this.quietBy = null;
+      }
+    }
     this.changeByAi = by === "ai";
     // An AI player's move reaches the phones once the board has shown it (D-143): the game's clock stands still until
     // then (D-396), so a turn timer starts when the next player's phone shows their turn. Held before the step, so the
@@ -2403,6 +2420,13 @@ export class Table extends EventEmitter {
 
   /** True while the game changes because of an AI player's move: decks see it once the board has shown it (D-143). */
   changeByAi = false;
+  /** Who sent the quiet intent (D-403) the game is changing for, while it does; null for any other change. */
+  quietBy: "human" | "ai" | "board" | null = null;
+
+  /** Whether the running game lists this intent name in `quietIntents` (D-403): not a move. */
+  isQuietIntent(name: unknown): boolean {
+    return typeof name === "string" && !!this.runtime?.isQuiet(name);
+  }
   /** The seat that made the last accepted move: an AI answering its own follow-up question doesn't pause first (D-143). */
   private lastActorSeat: number | null = null;
 
@@ -2833,6 +2857,7 @@ export class Table extends EventEmitter {
 
   shutdown() {
     this.closed = true;
+    this.runtime?.settle(); // a quiet intent's record still kept back (D-403) goes to disk first
     this.runningLog?.log.close();
     clearInterval(this.joinTimer);
     this.stopAllAi(true);
