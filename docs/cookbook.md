@@ -109,6 +109,11 @@ https://games-console.skylar.technology):
   repositories it has; *Disconnect* and *Reconnect* it. A table not in touch for 180 days is removed (its logs
   stay), a pairing request nobody approves after 7; the row says *will be removed on …* from 30 days before (D-353).
   A disconnected table removed this way has its access code revoked too.
+- **Relay use:** whether the relay for remote connections is set up and working, and how much it is used: this
+  month's and the last twelve months' remote connections, how many went through the relay, the relayed time and the
+  estimated relayed data beside Cloudflare's free allowance (`RELAY_FREE_GB`); per table and the latest connections,
+  folded. An estimate from the tables' own counts; Cloudflare's dashboard has the billed numbers (D-407, the
+  [relays runbook](runbooks/remote-play-relays.md)).
 - **Access codes:** codes that approve a table at once (no pairing code), with a validity and the games it brings;
   give one to someone who sets up a table (`TABLE_CODE`, or the board's Advanced window).
 - **Game repositories:** the extra-game repositories the service offers (public, or private with

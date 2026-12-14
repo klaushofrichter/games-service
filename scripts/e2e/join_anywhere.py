@@ -6,7 +6,9 @@ A cloud service (port 8201) and three Table Hosts of its own:
     whose phone is on mobile data: the board's QR code is a link on the service; a phone opens it, gets its deck over
     the brokered connection, takes a seat as a player at the table (no remote place, no remote board), plays a round of
     Coin Flip, closes its page and comes back to its seat. The 4 digits are refused that way, an old QR code says so,
-    and when the service goes the board warns beside the QR code, and stops when it is back.
+    and when the service goes the board warns beside the QR code, and stops when it is back. The service's console
+    counts the phone's connection under *Relay use* (D-407): a phone with the QR code, direct (there is no relay here),
+    with its data; an older table that reports nothing is marked so; the counts are kept when the service restarts.
   - "Hall" (8203), connected, announces this computer's own network address: the same link hands the phone over to
     the table's own address, as on the table's Wi-Fi.
   - "Shed" (8204), without the service: the notice "Local network only", the old QR code, in all four facings.
@@ -40,6 +42,22 @@ def own_address():
 
 def shot(page, name):
     page.screenshot(path=os.path.join(OUT, f"anywhere-{name}.png"))
+
+
+def relay_use():
+    """What the console's Relay use section reads (D-407)."""
+    return call(CLOUD, "GET", "/admin/api/relay-use", headers={"authorization": f"Bearer {ADMIN}"})
+
+
+def open_console(b):
+    """The service's console, signed in with the admin token (development mode), at its Relay use section."""
+    page = b.new_page(viewport={"width": 1280, "height": 1000})
+    watch(page, "console", ignore=("status of 401",))  # /admin/api/me before signing in (development mode)
+    page.goto(CLOUD + "/admin")
+    page.fill("#token", ADMIN)
+    page.click("#signin-form button")
+    page.wait_for_selector("#relay-section #relay-months tr")
+    return page
 
 
 cloud_data = tempfile.mkdtemp(prefix="e2e-cloud-")
@@ -108,6 +126,43 @@ try:
         assert phone.locator("iframe").count() == 1, "a deck only: no board in the phone's page"
         shot(phone, "phone-joined")
         board.wait_for_selector(".seat >> text=Ann")
+
+        # ---------- the console counts her connection under Relay use (D-407) ----------
+        # A table from before the count: paired, with heartbeats that report nothing.
+        attic = "t_e2e_older_table_0001"
+        pairing = call(CLOUD, "POST", "/api/tables/hello", {"tableId": attic, "name": "Attic"})["pairingCode"]
+        call(CLOUD, "POST", f"/admin/api/tables/pair/{pairing}", {}, {"authorization": f"Bearer {ADMIN}"})
+        attic_token = call(CLOUD, "POST", "/api/tables/hello", {"tableId": attic, "name": "Attic"})["tableToken"]
+        call(CLOUD, "POST", "/api/tables/heartbeat", {"metrics": {}}, {"authorization": f"Bearer {attic_token}"})
+        use = wait(lambda: (lambda u: u if u["months"][0]["bytesDirect"] > 10_000 else None)(relay_use()), 20, "the table's report of the phone's connection")
+        now = use["months"][0]
+        assert now["connections"] == 1 and now["relayed"] == 0 and now["bytesRelayed"] == 0 and now["relayMs"] == 0 and now["brokered"] >= 1, now
+        assert use["relay"]["kind"] == "none" and use["freeGb"] == 1000, use
+        admin = open_console(b)
+        assert admin.inner_text("#relay-section h2") == "Relay use"
+        assert "No relay is set up (STUN only)." in admin.inner_text("#relay-state")
+        assert admin.get_attribute("#relay-state .dot", "data-relay") == "none"
+        tiles = [t.replace("\n", " ") for t in admin.locator("#relay-tiles .tile").all_inner_texts()]
+        assert tiles[0].startswith("1 connection in ") and tiles[1] == "0 · 0 % used the relay" and tiles[2] == "0 s relayed time" and tiles[3] == "0 relayed data, estimated", tiles
+        assert admin.inner_text("#relay-estimate") == "0 of 1000 GB"
+        assert "Cloudflare's free allowance (check Cloudflare's pricing)" in admin.inner_text("#relay-allowance")
+        row = admin.locator("#relay-months tr").first.locator("td").all_inner_texts()
+        assert row[1] == "1" and row[2] == "0 · 0 %" and row[4] == "0 s" and row[5] == "0" and re.fullmatch(r"\d+(\.\d)? (kB|MB)", row[6]), row
+        # Per table and the latest connections are folded away until asked for.
+        assert not admin.is_visible("#relay-tables") and not admin.is_visible("#relay-recent")
+        admin.click("#relay-by-table summary")
+        den_row = admin.locator("#relay-tables tr", has_text="Den").locator("td").all_inner_texts()
+        assert den_row[1] == "1 · 1 open" and den_row[2] == "0 · 0 %", den_row
+        assert admin.locator("#relay-tables tr", has_text="Attic").locator("[data-relay-silent]").inner_text() == "no data from this table's version"
+        admin.click("#relay-recent-box summary")
+        latest = admin.locator("#relay-recent tr").first.locator("td").all_inner_texts()
+        assert latest[1] == "Den" and latest[2] == "phone (QR code)" and latest[3] == "direct" and latest[7] == "open", latest
+        # The section keeps what was opened through the console's own refresh (every 10 s).
+        admin.evaluate("refresh()")
+        admin.wait_for_timeout(500)
+        assert admin.is_visible("#relay-tables") and admin.is_visible("#relay-recent")
+        admin.locator("#relay-section").screenshot(path=os.path.join(OUT, "anywhere-console-relay-use.png"))
+        admin.close()
 
         # She is the player at the table the game needs: Coin Flip with an AI player can start with her alone.
         a("POST", "/ai", {})
@@ -189,7 +244,29 @@ try:
             board.wait_for_selector("aside.join .join-note.warn", state="detached", timeout=30000)
             board.wait_for_selector("aside.join .join-note >> text=Scan to join from anywhere")
             assert board.locator(".cloud").count() == 0
+        # The counts were kept across the service's restart (D-407), and nothing was counted twice: Ann's three
+        # connections (she came, came back, and loaded her page again), each of them direct. The last is still open
+        # and goes on being counted where the service had left it.
+        use = wait(lambda: (lambda u: u if [t for t in u["tables"] if t["name"] == "Den"][0]["open"] == 1 and u["months"][0]["connections"] == 3 else None)(relay_use()), 20, "the counts after the restart")
+        assert use["months"][0]["relayed"] == 0 and use["months"][0]["bytesRelayed"] == 0, use["months"][0]
+        assert [c["kind"] for c in use["recent"]] == ["phone"] * 3 and [c["endedAt"] is None for c in use["recent"]] == [True, False, False], use["recent"]
+        assert sum(c["bytesDirect"] for c in use["recent"]) == use["months"][0]["bytesDirect"], "each connection's bytes are in the month's total once"
         ctx.close()
+
+        # ---------- a phone without a seat whose connection drops after "New code" stops, and says why (D-408) ----------
+        # Its page shows its key again when it connects again: an old one ends there, instead of a connection the table
+        # drops unproven and the page makes again, and again.
+        idle = b.new_context(viewport=PHONE)
+        ip = idle.new_page()
+        watch(ip, "an idle phone")
+        ip.goto(fresh)
+        ip.frame_locator("#deck").locator("input[name=name]").wait_for(timeout=30000)
+        a("POST", "/join/new", {})
+        fresh = wait(lambda: (lambda u: u if u.split("#")[1] != fresh.split("#")[1] else None)(link()), 10, "a newer link")
+        ip.evaluate("(() => { const now = Date.now; Date.now = () => now() + 60000; })()")  # the page's liveness check: a dead channel
+        ip.wait_for_selector("#wait-title >> text=This code is no longer current", timeout=30000)
+        assert ip.locator("#deck").is_hidden()
+        idle.close()
 
         # ---------- a phone on the table's own network is handed over to the table's address ----------
         if hall:

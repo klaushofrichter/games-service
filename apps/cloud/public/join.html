@@ -220,6 +220,8 @@
     $("deck").src = "about:blank";
     wait(title, text);
   }
+  /** A link without the QR code's key (the 4 digits are not one). */
+  const noKey = () => stop("Scan the QR code on the board", "This link needs the code from the board's QR code. Scan it with your phone's camera.");
   function stale() {
     saved = {};
     store.set(saved);
@@ -276,15 +278,20 @@
     }
   }
 
-  /** The channel is open. First time: check the key, hand over to the table's own address if this phone is there, else open the deck. */
+  /**
+   * The channel is open. Without a seat the key goes to the table first (the seat check): an old one ends here, and a
+   * phone back after a drop that has no seat yet shows it again, or the table would drop the connection unproven and
+   * this page would connect again and again (D-408). The first time, hand over to the table's own address if this
+   * phone is there, else open the deck.
+   */
   async function opened(live) {
-    if (deckLoaded) return; // back after a drop: the deck reconnects by itself
     if (!hasSeat()) {
-      if (!saved.key) return stop("Scan the QR code on the board", "This link needs the code from the board's QR code. Scan it with your phone's camera.");
+      if (!saved.key) return noKey();
       const r = await ask(`/j/${encodeURIComponent(saved.key)}/seat`);
       if (!live()) return;
       if (r.status === 403) return stale();
       if (r.status !== 200) return retry();
+      if (deckLoaded) return; // back after a drop: the deck reconnects by itself
       const local = r.json && typeof r.json.local === "string" ? r.json.local.replace(/\/+$/, "") : "";
       let tried = 0;
       try { tried = Number(sessionStorage.getItem(TRIED)) || 0; } catch {}
@@ -301,10 +308,12 @@
       }
       if (!live()) return;
     }
+    if (deckLoaded) return; // back after a drop: the deck reconnects by itself
     deckLoaded = true;
     const q = new URLSearchParams({ anywhere: "1", gtp: PAGE, scope: saved.table || "" });
-    if (saved.key) q.set("t", saved.key);
-    $("deck").src = `/deck/?${q}`;
+    // The key in the frame's fragment, never its query (D-408): a fragment is not sent, so even a load the service
+    // worker does not take (a forced reload) never brings the key to the service.
+    $("deck").src = `/deck/?${q}${saved.key ? `#${new URLSearchParams({ t: saved.key })}` : ""}`;
     $("deck").hidden = false;
     $("wait").hidden = true;
   }
@@ -323,7 +332,7 @@
     setTimeout(() => !stopped && lastFrame < back && again(), 8000);
   });
 
-  if (!saved.key && !saved.session) stop("Scan the QR code on the board", "This link needs the code from the board's QR code. Scan it with your phone's camera.");
+  if (!saved.key && !saved.session) noKey();
   else registerWorker().then(connect, (err) => stop("This browser can't open the table", err.message));
 })();
 </script>

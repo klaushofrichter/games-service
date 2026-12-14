@@ -1,11 +1,12 @@
 // Deck UI: join with a name, lobby with Ready, and the game's own private deck view.
 // A game package may ship deck.js exporting mount(root, ctx) -> { update(view, events, info), destroy() }.
-import { OWN_TOUCH, SCROLL_SLACK, esc, claimServiceWorkerPage, gameStore, inkOn, noTapAfterDrag, openTableSocket, playerColor, seatName, seatTitle } from "/shared/board-kit.js";
+import { OWN_TOUCH, SCROLL_SLACK, esc, claimServiceWorkerPage, gameStore, inkOn, noTapAfterDrag, openTableSocket, intentSender, playerColor, seatName, seatTitle } from "/shared/board-kit.js";
 import { renderRules } from "/shared/markdown.js";
 
 const app = document.getElementById("app");
 const params = new URLSearchParams(location.search);
-const joinToken = params.get("t");
+// Through the game service (D-405) the QR code's key comes in the fragment, which is never sent (D-408).
+const joinToken = params.get("t") ?? new URLSearchParams(location.hash.slice(1)).get("t");
 // Remote players (phase 1c) load this page inside the cloud's invite page, which carries the socket
 // over a WebRTC channel to the table; their name comes from that page, and no join code is needed.
 const REMOTE = params.get("remote") === "1";
@@ -166,36 +167,6 @@ function send(ch, type, payload) {
     pending.set(s, resolve);
     setTimeout(() => pending.delete(s) && resolve({ ok: false, reason: "no answer from the table" }), 5000);
   });
-}
-
-/**
- * Quiet intents (D-403), the game's `quietIntents`: what the player is doing, not a move. One is sent at a time per name
- * and at most every QUIET_GAP_MS; one sent meanwhile waits, and a newer one takes its place (the last selection wins):
- * the replaced one resolves `{ ok: true, replaced: true }` without being sent.
- */
-const QUIET_GAP_MS = 100;
-function quietSender(sendIntent) {
-  const lanes = new Map();
-  async function pump(lane) {
-    if (lane.busy || !lane.next) return;
-    lane.busy = true;
-    const wait = lane.last + QUIET_GAP_MS - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    const job = lane.next;
-    lane.next = null;
-    lane.last = Date.now();
-    job.resolve(await job.go());
-    lane.busy = false;
-    pump(lane);
-  }
-  return (name, payload) =>
-    new Promise((resolve) => {
-      const lane = lanes.get(name) ?? { busy: false, next: null, last: 0 };
-      lanes.set(name, lane);
-      lane.next?.resolve({ ok: true, replaced: true });
-      lane.next = { go: () => sendIntent(name, payload), resolve };
-      pump(lane);
-    });
 }
 
 // A short message (a refused move, D-191) floats over the top of the screen for three seconds instead of pushing the
@@ -1101,14 +1072,13 @@ async function showGame() {
         if (!r.ok) toast(r.reason);
         return r;
       });
-    // Quiet intents (D-403) one at a time per name, the newest winning.
-    const quiet = new Set(state.game.quietIntents ?? []);
-    const sendQuiet = quietSender(sendIntent);
+    // Quiet intents (D-403) one at a time per name, the newest winning; a move goes after the ones still waiting.
+    const gameSend = intentSender(sendIntent, state.game.quietIntents);
     mine.inst = mod.mount(body, {
       gameId: state.game.id,
       store: mine.store?.store,
       seat: gameMsg.seat,
-      send: (name, payload) => (quiet.has(name) ? sendQuiet(name, payload) : sendIntent(name, payload)),
+      send: gameSend,
       // A live gesture for the boards (the sling, D-189): fire and forget, no answer, not logged.
       gesture: (data) => {
         if (ws?.readyState === 1) ws.send(JSON.stringify({ v: 1, ch: "game", type: "gesture", payload: data }));

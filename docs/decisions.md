@@ -39,6 +39,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-226, D-352 | D-392 | New AI players start with the table's starting values for the game (the window that chooses it), not only the manifest's; choosing the game again with other starting values changes the AI players that still have them |
 | D-049, D-066, D-379 | D-405 | On a table connected to the service the QR code is a link there (phones join from anywhere); the service connection counts as lost after two missed heartbeats, not one; the lobby's "The table is offline" reads "No connection to the game service" |
 | D-175, D-288 | D-397 | *Play from the board* can't be switched on while someone is at the table with a phone (it no longer takes over that phone's seat); a phone is told before it types a name |
+| D-405 | D-408 | A table that is offline for a moment answers its QR code's phones "try again", not "no longer current"; the QR code is the table's own address again when the service stops taking it; the deck frame gets the key in its fragment; joining has limits of its own (reconnects with a session uncounted); a full table drops a never-answered session first |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -5317,3 +5318,150 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   keeps at least 28% of the width (and at least 6.5em); a table that still doesn't fit scrolls sideways as before.
   The website's game pages get the same first-column minimum. Every game's rules tables benefit. Test:
   `tests/rules-table.test.ts`.
+- **D-407 · 2026-12-14 · Klaus** — **The console counts how much the relay is used.** Klaus: he wants to see how
+  much the TURN relay (Cloudflare's, D-209) is used, to keep an eye on what it costs. The design is Claude's:
+  - **What can be known.** The service sees no relayed traffic: it goes through Cloudflare, and a direct connection
+    goes from the browser to the table. But each end of a WebRTC connection knows the pair of addresses it uses, and
+    whether one of them is a relay's, and counts the bytes on it. So the **table** counts: it is enrolled and its
+    heartbeat is authenticated, it has every remote connection in `remote.ts`, and it is still there when a browser
+    page has gone. A browser's own report would be untrusted and often missing.
+  - **What a table counts,** for every connection whose data channel opened (remote players and watchers from
+    invites, and phones that came with the board's QR code, D-405): when it began and ended, whether it was on a
+    relayed path, for how long, and the bytes the table sent and received, apart for direct and relayed paths. It
+    reads them from its own peer connection's statistics (werift's `getStats()`: the transport's selected candidate
+    pair, the candidates' `candidateType`, each pair's `bytesSent` and `bytesReceived`) when the channel opens, before
+    each heartbeat and once more when the connection has closed. A pair is relayed when its local **or** its remote
+    candidate is a relay's. The code makes no ICE restarts (a browser that lost its connection makes a new one, which
+    is a new connection here), but ICE may move to another pair by itself: each reading counts the time since the
+    last one for the path that reading showed, and every pair's bytes for its own kind of path.
+  - **The estimate.** *Relayed data* is, for relayed paths, the sum of what the table sent and what it received.
+    It is **our estimate, not Cloudflare's meter**: it leaves out the packet headers and TURN's own framing, the last
+    seconds of a connection whose table stopped, and tables that do not report; and Cloudflare may bill only one
+    direction of it. The billed numbers are in Cloudflare's dashboard (*Realtime › TURN*).
+  - **The limit of the detection.** The far end's candidate type is what its offer said. A browser gathers its
+    candidates for at most 4 s before it sends the offer; a relay candidate that comes later would show at the table
+    as a peer-reflexive address and count as direct. The table's own relay candidate is always known, and where a
+    relay is needed (a carrier's NAT) both ends usually have one.
+  - **How it reaches the service: with the heartbeat, numbers only** (D-214's rule: a table puts no text on the
+    console). `relay: { conns: [...] }`, one record per connection: a random number as its `id`, `kind` (0 a remote
+    player, 1 a watcher, 2 a phone with the QR code), `ms`, `relayMs`, `direct`, `relayed`, `relay` (1 when it used
+    the relay at any time) and, when it ended, `ended` (how long ago, so the table's clock does not matter). Every
+    open connection is in every report, with its counts so far; an ended one is sent until the service's answer
+    names it (`relay: { done: [ids] }`).
+  - **Restarts and lost messages count nothing twice.** The counts are cumulative per connection and the service
+    adds only what is new since the last report it counted, so a report that is lost or sent twice changes nothing,
+    and no counter goes back. A **table that restarts** has lost its connections; the browsers that come back are new
+    connections with new ids, and the old ones, missing from its next report, end at their last report (what they
+    carried after it, 15 s at most, is not counted). A **service that restarts** goes on from what it had counted of
+    each open connection: that is stored with the totals in one transaction (`Store.transaction`), so the two always
+    match, also after a crash. A connection that began or ended is written at once; the time and bytes of open ones
+    every minute, before each snapshot and at shutdown (a heartbeat alone still writes nothing, D-348).
+  - **What is checked.** A record is refused unless every field is a whole number in its range (40 days and 10 TB
+    at most, no more relayed time than time, no relayed bytes without the relay, no more than 1 Gbit/s); a
+    connection's time can't grow faster than the service's clock; a report has 160 records at most (a table has 28
+    connections at most and keeps 100 that ended), and a table brings 60 new connections a minute at most, the rest
+    with later reports.
+  - **What is kept:** per table and for the whole service, **monthly totals** (UTC months, the current one and
+    twelve before it): connections, how many used the relay, connected time, relayed time, bytes direct and bytes
+    relayed; besides, the connection offers the service itself passed on to each table, which it knows also for a
+    table that reports nothing. A connection is counted in the month the service first hears of it, its time and
+    bytes in the months they are reported in. And **the last 50 connections that ended** (table, kind, begin, end,
+    path, time, bytes) for troubleshooting. No address, no name of a player, nothing a table wrote. A table's record
+    goes with the table (Delete, and the 180 days of D-353), and its connections leave the list; the service's
+    totals keep what it counted.
+  - **Older tables** send no report: nothing breaks, nothing is counted for them, and the console says "no data
+    from this table's version" on their row, with the offers the service passed on to them. An older service
+    ignores the report, and the table keeps at most 100 ended connections for it.
+  - **The console** has a section *Relay use* after *Tables*: whether the relay is set up and works right now (what
+    the log says at start, D-211: "Cloudflare TURN is working", its credentials' expiry, the reason of a failure
+    such as `HTTP 401`, "STUN only", or a TURN server from `ICE_SERVERS`, which the service can't check); this
+    month's connections, how many used the relay (count and percent), relayed time and estimated relayed data;
+    "Estimated X of 1000 GB this month"; the kept months as a table; and, folded, *By table* and *Latest
+    connections*. `GET /admin/api/relay-use`, for admins like the console's other routes. Looking at it also renews
+    Cloudflare's credentials when they are due, so the state is today's, not the last remote player's.
+  - **The allowance is a setting, not a fact in the code:** `RELAY_FREE_GB` (default 1000), shown as "set as
+    Cloudflare's free allowance (check Cloudflare's pricing)". No price is in the code.
+  - **A relayed path in the checks.** The classification is tested with statistics made up for the purpose
+    (direct, the table's relay, the far end's relay, a path that changed); the real connection in the unit tests and
+    in the browser check is direct, since no TURN server runs there. A relayed connection counted from end to end
+    is seen first on the live service, with a phone on mobile data (the runbook's check).
+
+  *Implementation (Claude):* `apps/table-host/src/remote.ts` (`pathOf`, `Use`, `relayReport`, `relayAck`),
+  `cloud.ts` (the heartbeat's `relay`), `host.ts` (`isWatcher`); `apps/cloud/src/relay-use.ts` (`RelayUse`,
+  `parseConn`, `relayFreeGbFromEnv`), `turn.ts` (`RelayState`), `store.ts` (`transaction`, the `relay` records),
+  `server.ts` (the heartbeat, `/admin/api/relay-use`, `brokered`), `main.ts` (`RELAY_FREE_GB`),
+  `apps/cloud/public/admin.html`. Checks: `tests/relay-use.test.ts` (the path from statistics; months and their
+  roll-over; a restart of the table and of the service; bad reports; the limit on new connections; older tables;
+  a removed table; the relay's state; the endpoint's sign-in; a real connection from a paired table to the count
+  and its end), `scripts/e2e/join_anywhere.py` (the phone's connection on the console, an older table's row, the
+  counts after the service's restart).
+- **D-408 · 2026-12-14 · Claude; items 8 and 9 Klaus** — **A review of D-389 to D-406: a move never overtakes a quiet intent, a phone
+  without a seat stops reconnecting, a table that is off for a moment is not called an old code.** Klaus asked for a
+  code review and a simplify pass over the platform changes of the last days (D-389, D-392, D-395 to D-397, D-403 to
+  D-406). The review found these faults; each is shown by a check that failed before the change and passes after:
+  1. **A move went before a quiet intent still waiting** (D-403). The phone sends a quiet intent at most every 100 ms
+     per name and holds a newer one meanwhile, but any other intent went at once: a fitting turned and placed within
+     100 ms was placed as it was turned before. A move now goes after the quiet intents still waiting.
+     `intentSender` in `public/shared/board-kit.js` (the deck's copy goes); `tests/quiet-sender.test.ts`.
+  2. **A phone without a seat connected again and again** (D-405). After its connection dropped, the page behind the QR
+     code skipped the key check, so the table dropped the connection after 45 s as unproven and the page made a new
+     one, forever (a new signalling socket, WebRTC connection and rate-limit hit each time); with an old key it never
+     said why. Every connection without a seat now shows the key first; an old one ends with "This code is no longer
+     current". `apps/cloud/public/join.html`; `scripts/e2e/join_anywhere.py` (a phone on the name form, *New code*,
+     its connection dropped).
+  3. **A table off for a moment was "no longer current"** (D-405). A reference whose table had not been heard for
+     90 s was answered `stale`, and the page wiped the key and gave up, though the code was the table's current one.
+     The service keeps a table's reference while it is approved, so it now answers `offline` ("The table is not
+     connected to the game service right now") and the page tries again; an unknown reference is still `stale`.
+     `tests/join-anywhere.test.ts`.
+  4. **Signalling sockets that never offered stayed open** (D-405), each holding one of a table's 24 phone sessions:
+     anyone who had seen the reference (no key needed) could fill them, and new phones were told "busy". A phone's
+     signalling socket for a QR code now closes after 60 s; bringing a connection takes seconds.
+     `tests/join-anywhere.test.ts`.
+  5. **The QR code kept pointing at the service when the service stopped taking it** (D-405: `JOIN_LINKS=0` set
+     there later, or a service rolled back). A heartbeat answer without `join` now makes it the table's own address
+     again, with the board's "Local network only". `apps/table-host/src/cloud.ts`; `tests/join-anywhere.test.ts`.
+  6. **An AI player's quiet intent restarted the other AI players** (D-403 says their pause and thinking go on): it
+     asked all of them again. Now only that AI is asked again, after the usual pause as before (`askAiAgain`).
+     `tests/quiet-intents.test.ts`.
+  7. **The key in the deck frame's address** (D-405): `/deck/?…&t=KEY` on the service's own address; a load the
+     service worker does not take (a forced reload) would send it to the service and its logs. It now goes in the
+     frame's fragment, which is never sent.
+  Also: `joinAnywhere`'s comment said it is never sent to phones; the phones on the table's network get it, as
+  `joinUrl` (they can scan the QR code anyway). The developer guide's `ctx.send` says that a move goes after the
+  quiet intents still waiting. Simpler, behaviour unchanged: `JOIN_PATHS` once (`server.ts`, used by `remote.ts`);
+  the moves' and the quiet intents' rate limits share one `take()`; join.html's "Scan the QR code" stop is one.
+  **Klaus's decisions** (asked after the review, approved by Klaus): two parts of D-405 the review questioned.
+  8. **Joining from anywhere has limits of its own** (D-405 had it share invites' 20 a minute per address, D-202, and
+     the phones of one Wi-Fi reach the service from one address: a party scanning at once, with reconnects after
+     unlocking, came near it). A phone's reconnect with its valid session counts against no address; requests without
+     a session (the `/t/` page, a connection with an unknown or a current reference) count per address, 40 a minute,
+     apart from invites; new sessions count per table, 60 a minute (a refusal says "Many phones are joining this
+     table right now", and the page tries again); each session's own reconnects, 30 a minute. Unknown references
+     stay limited per address, and wrong keys too: the table checks a key only on a connection that cost a new
+     session. Invites keep their limit as it was. `tests/join-anywhere.test.ts`: ten phones behind one address scan
+     within a minute and all come back twice; without a session the address is still refused, with the page, a
+     current and an unknown reference; a session's own reconnects are limited.
+  9. **A full table makes room with a session the table never answered** (D-405 dropped the one connected longest
+     ago that was not connecting: that was often a phone that was playing, since its signalling socket closes once
+     it is connected). When a table's 24 phone sessions are full, a session the table never answered goes first
+     (its socket, if open, is closed), the one connected longest ago; only without one, a session not connecting
+     now, active least recently. A session whose phone is at the table (the table answered it) is never dropped
+     while a never-answered one is there. The service notes the table's answer on the session (`answered`, kept
+     across its restart). `tests/join-anywhere.test.ts`: Ann seated, 23 sessions that never offered, a 25th phone:
+     one of those goes, Ann's session stays.
+  Looked at and left: the key is compared in constant time, the 4 digits and Request to join are refused through
+  the service, the key leaves the address bar, the hand-over goes only to an http(s) address that the connection in
+  use ends at, join.html writes text only (no markup from the service or the table); coalesced quiet intents replay
+  exactly (same state, game time, no randomness) and reach the disk in order, also at the game's end and shutdown;
+  quiet intents are left out of the statistics, snapshots, the viewer, the CLI and `run.json`'s moves; the clock's
+  hold for the board composes with pauses and *Next hand*; D-397's `onBoard` on every way back; D-389's hand-back
+  poll stops. As for invites, the service carries both ends' connection offers, so a service that was itself
+  compromised could stand in the middle; the AI options window shows *Random* only for enums, which every game's
+  random AI option is. The test game Lamps says its AI is asked again "at once" after a pick; it waits the usual
+  pause (left, to keep the game's version).
+  *Implementation (Claude):* `apps/table-host/public/shared/board-kit.js`, `public/deck/deck.js`,
+  `apps/cloud/public/join.html`, `apps/cloud/src/server.ts` (`tableForRef`, `joinSignalMs`, `joins`, `answered`), `apps/table-host/src/`
+  `cloud.ts`, `table.ts` (`askAi`, `askAiAgain`), `server.ts` (`take`, `JOIN_PATHS`), `remote.ts`,
+  `packages/protocol`, the developer guide. Checks: `tests/quiet-sender.test.ts`, `tests/quiet-intents.test.ts`,
+  `tests/join-anywhere.test.ts`, `scripts/e2e/join_anywhere.py`.

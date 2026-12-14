@@ -23,7 +23,7 @@ import { join } from "node:path";
 const KEEP_ASIDE = 3;
 
 /** Collections of JSON records; each record is a small object keyed by a string. */
-export type Kind = "table" | "log" | "invite" | "download" | "session" | "repo" | "code" | "gamekey" | "setting" | "removed";
+export type Kind = "table" | "log" | "invite" | "download" | "session" | "repo" | "code" | "gamekey" | "setting" | "removed" | "relay";
 
 export interface StoreOptions {
   /** DATA_DIR; unset = in memory only. */
@@ -102,6 +102,18 @@ export class Store {
 
   delete(kind: Kind, key: string) {
     this.stmts.del.run(kind, key);
+  }
+
+  /** Several writes as one: all of them are in the database, or none (the relay counts and what they count from, D-407). */
+  transaction(fn: () => void) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      fn();
+      this.db.exec("COMMIT");
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    }
   }
 
   all<T>(kind: Kind): { key: string; value: T }[] {

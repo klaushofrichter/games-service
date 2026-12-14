@@ -236,6 +236,36 @@ describe("quiet intents on the table", () => {
     expect(intents(rt()).filter((r) => r.by === "human" && r.intent.name === "pick").length).toBeLessThan(6);
   });
 
+  it("an AI player's quiet intent asks that AI again and leaves the other AI players' moves alone (D-408)", async () => {
+    t = await testHost({ aiDelayMs: 150 });
+    const ann = await t.joinDeck("Ann");
+    await t.ok("POST", "/ai", {});
+    await t.ok("POST", "/ai", {});
+    await t.ok("POST", "/game/select", { gameId: "lamps", settings: { rounds: 1 } });
+    await ann.request("lobby", "ready", { ready: true });
+    const table = t.host.table as unknown as { on: (e: string, l: (ev: { name: string; data: { seat: number } }[]) => void) => void; quietBy: string | null; cancelAiMove: (id: string, mv: { seat: number }) => void };
+    // Both AI players are asked after the same pause; the first one's pick must not restart the other's move.
+    let picker = -1;
+    const disturbed: number[] = [];
+    table.on("game", (events) => {
+      const pick = events.find((e) => e.name === "picked");
+      if (pick && table.quietBy === "ai") picker = pick.data.seat;
+    });
+    const cancel = table.cancelAiMove.bind(table);
+    table.cancelAiMove = (id, mv) => {
+      if (table.quietBy === "ai" && mv.seat !== picker) disturbed.push(mv.seat);
+      cancel(id, mv);
+    };
+    await t.ok("POST", "/game/start");
+    await ann.intent("place", { color: 1 });
+    await until(() => rt().over, 5000);
+    expect(disturbed).toEqual([]);
+    // Each AI player picked (quiet), was asked again, and placed.
+    for (const seat of new Set(intents(rt()).filter((r) => r.by === "ai").map((r) => r.seat)))
+      expect(intents(rt()).filter((r) => r.by === "ai" && r.seat === seat).map((r) => r.intent.name)).toEqual(["pick", "place"]);
+    expect(new Set(intents(rt()).filter((r) => r.by === "ai").map((r) => r.seat)).size).toBe(2);
+  });
+
   it("board pacing: the board gets it at once without a number to wait for; a phone held for an AI's move gets it after that, and the clock stays held", async () => {
     const ann = await lamps({ boardPacing: true, boardPaceTimeoutMs: 60_000, aiDelayMs: 5 }, { rounds: 2, turnSeconds: 30 });
     const b = await Deck.connect(t!.base, { role: "board", key: "test-key" } as never);

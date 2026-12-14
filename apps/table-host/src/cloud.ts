@@ -297,7 +297,11 @@ export class CloudLink {
       // learns the key. Null: phones join on the table's own network only.
       const ref = this.table.joinRef;
       const join = ref === null ? null : { ref: createHash("sha256").update(ref).digest("hex") };
-      const r = await this.req("POST", "/api/tables/heartbeat", { metrics: this.table.metrics, phase: this.table.phase, presence: this.table.presence(), join, ...present });
+      // Its remote connections, direct or relayed, with their time and bytes, for the service's count of relay use
+      // (D-407): numbers only. A service from before that ignores them.
+      const conns = await this.gateway?.relayReport().catch(() => undefined);
+      const relay = conns ? { relay: { conns } } : {};
+      const r = await this.req("POST", "/api/tables/heartbeat", { metrics: this.table.metrics, phase: this.table.phase, presence: this.table.presence(), join, ...relay, ...present });
       if (r.status === 401) {
         // Revoked by an admin: forget the token and go back to pairing. Extra games go too: they were given to this
         // table while it was approved, and come back with the admin's ticks when it is approved again (D-097).
@@ -312,13 +316,14 @@ export class CloudLink {
       }
       // Any other answer than the service's own is a missed beat (a proxy's error page while the service restarts).
       if (!r.ok) throw new Error(`heartbeat ${r.status}`);
-      const b = (await r.json()) as { config?: TableConfigMsg; code?: unknown; join?: { url?: unknown } | null };
+      const b = (await r.json()) as { config?: TableConfigMsg; code?: unknown; join?: { url?: unknown } | null; relay?: { done?: unknown } | null };
+      this.gateway?.relayAck(b.relay?.done); // the ended connections the service has counted are not sent again
       if (b.config) this.applyConfig(b.config);
       if (code && "accessCode" in present) this.noteCode(b.code, code);
       this.missed = 0;
       // The service took the reference (D-405): the board's QR code goes through it from now on. A service from
-      // before that says nothing, and the QR code stays the table's own address.
-      if (ref !== null && ref === this.table.joinRef && typeof b.join?.url === "string" && /^https?:\/\//.test(b.join.url)) this.table.setJoinService(b.join.url);
+      // before that says nothing, and the QR code stays (or is again, D-408) the table's own address.
+      if (ref !== null && ref === this.table.joinRef) this.table.setJoinService(typeof b.join?.url === "string" && /^https?:\/\//.test(b.join.url) ? b.join.url : "");
       this.publish({ status: "online" });
       this.openSocket();
       void this.flushUploads();

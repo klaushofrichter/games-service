@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { startCloud } from "./server.ts";
 import { parseRepoConfig } from "./game-repos.ts";
 import { retentionFromEnv, serviceNumbersFromEnv, type TableRetention } from "./retention.ts";
+import { RELAY_FREE_GB, relayFreeGbFromEnv } from "./relay-use.ts";
 import type { GoogleAuthOptions } from "./auth.ts";
 
 const env = process.env;
@@ -103,11 +104,14 @@ for (const k of ["LOG_STORAGE_MB", "DATA_LIMIT_MB"] as const) if (env[k] && !(Nu
 
 // When tables age out of the service (D-353): 180 days without contact, pairing requests after 7, warned 30 days before.
 let tableRetention: TableRetention | undefined;
+// The allowance the console sets the estimated relayed data beside (D-407): Cloudflare's free allowance, in GB.
+let relayFreeGb = RELAY_FREE_GB;
 // Log retention and the repositories' download time (D-357): checked here, as the console checks them.
 let numbers: ReturnType<typeof serviceNumbersFromEnv> = { logRetentionDays: 90 };
 try {
   tableRetention = retentionFromEnv(env);
   numbers = serviceNumbersFromEnv(env);
+  relayFreeGb = relayFreeGbFromEnv(env);
 } catch (e) {
   fail((e as Error).message);
 }
@@ -142,6 +146,7 @@ const cloud = await startCloud({
   // Tables' QR codes may point here (D-405): by default on an https address only; JOIN_LINKS=1 or 0 says otherwise.
   joinLinks: env.JOIN_LINKS === "1" ? true : env.JOIN_LINKS === "0" ? false : undefined,
   tableRetention,
+  relayFreeGb,
 });
 console.log(`[cloud] ${env.APP_VERSION || "dev"} listening on ${cloud.port}; console at ${consoleUrl ?? `${publicUrl}/admin`}; relays: ${cfTurn ? "Cloudflare TURN" : env.ICE_SERVERS ? "ICE_SERVERS" : "STUN only"}; admin sign-in: ${google ? `Google (${google.allowedEmails.length} allowed)` : "ADMIN_TOKEN only (development)"}`);
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, async () => (await cloud.close(), process.exit(0)));

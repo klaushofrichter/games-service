@@ -19,6 +19,7 @@ import { fillWallpapers, wallpaperFile, WALLPAPER_README } from "./site-wallpape
 import { FEED_PATH, fillNews, newsFeed } from "./site-news.ts";
 import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
+import { RELAY_FREE_GB, RelayUse } from "./relay-use.ts";
 import { DEFAULT_RETENTION, fate, HOUSEKEEPING_MS, policyLine, REMOVED_MEMORY_DAYS, removalAt, type TableRetention } from "./retention.ts";
 import { DEFAULT_KEY_MONTHS, hashKey, keyExpiry, keyNameFrom, keyPrefix, keyStale, keyState, keyUsable, newGameKey, newKeyId, normalizeKey, parseKeyScope, parseMonths, RECENT_DOWNLOADS, type GameKey, type KeyScope } from "./game-keys.ts";
 import { check, codeState, expiryFor, formatCode, hashCode, isExpired, newCode, newCodeId, newInviteCode, normalizeCode, parseScope, stale, VALIDITIES, type AccessCode, type CodeScope, type CodeStatus, type Validity } from "./access-codes.ts";
@@ -211,6 +212,8 @@ export interface CloudOptions {
    * Docker runbook's) leaves the tables' QR codes as they are. JOIN_LINKS=1 or 0 says otherwise (the browser checks).
    */
   joinLinks?: boolean;
+  /** How long a phone's signalling socket for a board's QR code may stay open (D-408); shorter in tests. */
+  joinSignalMs?: number;
   /**
    * The console's own address (CONSOLE_URL, D-204), e.g. https://games-console.skylar.technology. When set, the console,
    * sign-in and the session cookie live only on that host, so code a table serves on the public host (remote play)
@@ -259,6 +262,13 @@ export interface CloudOptions {
   housekeepingMs?: number;
   /** The service's clock (default Date.now); tests pass a fake one to age tables. */
   now?: () => number;
+  /**
+   * The allowance the console sets the month's estimated relayed data beside, in GB (RELAY_FREE_GB, default 1000):
+   * Cloudflare's free allowance as the owner reads it from Cloudflare's pricing, not a fact this code knows (D-407).
+   */
+  relayFreeGb?: number;
+  /** How often the relay counts of open connections are written (default every minute; 0 = only with a change, a snapshot and at shutdown). */
+  relayFlushMs?: number;
 }
 
 interface TableRecord {
@@ -350,15 +360,31 @@ export function startCloud(o: CloudOptions) {
     const { repos, pairingCode, lastHello, ...rest } = t;
     store.put("table", t.tableId, { ...rest, repos: repoSpecs(repos) } satisfies StoredTable);
   };
+  /**
+   * How much the relay is used (D-407): what the tables report with their heartbeats, by month. Its records are
+   * written in one transaction, so the totals and what was counted of each open connection always match.
+   */
+  const relayUse = new RelayUse(
+    {
+      load: () => store.all("relay"),
+      save: (puts, deletes) =>
+        store.transaction(() => {
+          for (const { key, value } of puts) store.put("relay", key, value);
+          for (const key of deletes) store.delete("relay", key);
+        }),
+    },
+    clock,
+  );
   store.beforeSnapshot = () => {
     for (const t of seenOnly) if (tables.get(t.tableId) === t) saveTable(t);
     seenOnly.clear();
+    relayUse.flush();
   };
   const saveCode = (c: AccessCode) => store.put("code", c.id, c);
   const saveGameKey = (k: GameKey) => store.put("gamekey", k.id, k);
   const saveSettings = () => store.put("setting", "service", settings);
-  const saveRemote = (key: string, s: { tableId: string; expiresAt: number; invite?: string; join?: boolean }) =>
-    store.put("session", key, { tableId: s.tableId, expiresAt: s.expiresAt, invite: s.invite, ...(s.join ? { join: true } : {}) });
+  const saveRemote = (key: string, s: { tableId: string; expiresAt: number; invite?: string; join?: boolean; answered?: boolean }) =>
+    store.put("session", key, { tableId: s.tableId, expiresAt: s.expiresAt, invite: s.invite, ...(s.join ? { join: true } : {}), ...(s.answered ? { answered: true } : {}) });
 
   // ----- load what the store has (D-114) -----
   const now0 = clock();
@@ -401,6 +427,8 @@ export function startCloud(o: CloudOptions) {
     tables.set(t.tableId, t);
     if (t.tokenHash) tokenIndex.set(t.tokenHash, t.tableId);
   }
+  // (Relay counts of a table the store no longer has, after a restore from an older snapshot, would stay for good.)
+  for (const { key } of store.all("relay")) if (key.startsWith("t:") && !tables.has(key.slice(2))) relayUse.removeTable(key.slice(2));
   /**
    * Tables the housekeeping pass removed (D-353), by id, so that the board of one that says hello again can say why it
    * pairs again. Only the id, when and after how many days; forgotten after a year.
@@ -656,9 +684,10 @@ export function startCloud(o: CloudOptions) {
   const tableSockets = new Map<string, WebSocket>();
   // by sha256(session id); `invite`: sha256 of the invite it came through, so the table can tell which invite was used (D-164)
   // `join`: the session of a phone that came with a board's QR code (D-405), not through an invite.
-  type RemoteSession = { tableId: string; expiresAt: number; invite?: string; join?: boolean; ws: WebSocket | null };
+  // `answered`: the table has answered one of its offers (D-408), so it is, or was, a phone at the table.
+  type RemoteSession = { tableId: string; expiresAt: number; invite?: string; join?: boolean; answered?: boolean; ws: WebSocket | null };
   const remoteSessions = new Map<string, RemoteSession>();
-  const dropSession = persisted("session", remoteSessions, (v: { tableId: string; expiresAt: number; invite?: string; join?: boolean }) => ({ ...v, ws: null }));
+  const dropSession = persisted("session", remoteSessions, (v: { tableId: string; expiresAt: number; invite?: string; join?: boolean; answered?: boolean }) => ({ ...v, ws: null }));
 
   // ----- joining a table through the service with its board's QR code (D-405) -----
   // A connected table tells with every heartbeat the hash of the reference in its QR code's link (/t/<ref>#<key>).
@@ -684,12 +713,31 @@ export function startCloud(o: CloudOptions) {
     joinRefs.set(ref, tableId);
     joinRefOf.set(tableId, ref);
   };
-  /** The connected table a QR code's reference belongs to. */
-  const tableForRef = (ref: string): TableRecord | undefined => {
+  /**
+   * The approved table a QR code's reference belongs to, and whether it is connected (heard within JOIN_REF_STALE_MS):
+   * a table switched off for a moment keeps its reference here, so its phones are told to wait, not that the code is
+   * old (D-408).
+   */
+  const tableForRef = (ref: string): { t: TableRecord; connected: boolean } | undefined => {
     if (!/^[A-Za-z0-9]{6,32}$/.test(ref)) return undefined;
     const t = tables.get(joinRefs.get(tokenKey(ref.toUpperCase())) ?? "");
-    return t && t.status === "approved" && clock() - (t.lastSeen ?? 0) < JOIN_REF_STALE_MS ? t : undefined;
+    return t && t.status === "approved" ? { t, connected: clock() - (t.lastSeen ?? 0) < JOIN_REF_STALE_MS } : undefined;
   };
+  /**
+   * A phone's signalling socket for a board's QR code lives only to bring its connection (an offer, the table's
+   * answer: seconds); one held open longer is closed, so sockets that never offer can't fill a table's sessions (D-408).
+   */
+  const JOIN_SIGNAL_MS = o.joinSignalMs ?? 60_000;
+  /**
+   * Joining's own limits (D-408, Klaus), apart from invites' (D-202): the phones of one Wi-Fi reach the service from
+   * one address, and a party scans at once. Per address, the requests without a session (the /t/ page, a connection
+   * with an unknown or new reference); per table, the new sessions; per session, its reconnects. A phone's reconnect
+   * with its session counts against neither of the first two.
+   */
+  const JOIN_PER_ADDRESS = 40;
+  const JOIN_PER_TABLE = 60;
+  const JOIN_PER_SESSION = 30;
+  const joins = perMinute();
   /** A name for a table that a phone's browser may keep its seat under: stable, and not the table's identity. */
   const joinScope = (tableId: string) => tokenKey(`join-scope:${tableId}`).slice(0, 16);
   /** The client's address; behind the ingress, the last X-Forwarded-For entry (the one the ingress added). */
@@ -836,6 +884,7 @@ export function startCloud(o: CloudOptions) {
     if (t.tokenHash) tokenIndex.delete(t.tokenHash);
     tableSockets.get(t.tableId)?.close(4001, "removed");
     presence.delete(t.tableId);
+    relayUse.removeTable(t.tableId); // its relay counts go with it; the service's totals keep them (D-407)
     seenOnly.delete(t);
     tables.delete(t.tableId);
     store.delete("table", t.tableId);
@@ -892,6 +941,8 @@ export function startCloud(o: CloudOptions) {
   };
   const pruneTimer = setInterval(prune, 600_000);
   pruneTimer.unref();
+  const relayTimer = o.relayFlushMs === 0 ? null : setInterval(() => relayUse.flush(), o.relayFlushMs ?? 60_000);
+  relayTimer?.unref();
   housekeeping();
   const housekeepingTimer = o.housekeepingMs === 0 ? null : setInterval(housekeeping, o.housekeepingMs ?? HOUSEKEEPING_MS);
   housekeepingTimer?.unref();
@@ -1104,13 +1155,16 @@ export function startCloud(o: CloudOptions) {
         }
         if (t.codeId !== was.codeId || JSON.stringify(t.metrics) !== was.metrics) saveTable(t);
         else seenOnly.add(t);
+        // Its remote connections, direct or relayed, with their time and bytes (D-407): numbers only, each checked.
+        // A table from before that sends none, and the console says so; the answer names the ended ones it counted.
+        const relayDone = b.relay && typeof b.relay === "object" ? relayUse.report(t.tableId, b.relay).done : (relayUse.silent(t.tableId), null);
         // The reference of the table's QR code, hashed (D-405); a table that sends none (an older one, or one that
         // lets phones join on its own network only) has none here. The answer tells the table that its QR code may
         // point here, and at which address.
         const ref = joinLinks && typeof b.join?.ref === "string" && /^[0-9a-f]{64}$/.test(b.join.ref) ? (b.join.ref as string) : null;
         setJoinRef(t.tableId, ref);
         const joins = joinLinks && ref !== null && joinRefs.get(ref) === t.tableId;
-        return json(res, 200, { config: tableConfig(t), ...(codeStatus ? { code: { status: codeStatus } } : {}), ...(joins ? { join: { url: o.publicUrl } } : {}) });
+        return json(res, 200, { config: tableConfig(t), ...(codeStatus ? { code: { status: codeStatus } } : {}), ...(joins ? { join: { url: o.publicUrl } } : {}), ...(relayDone ? { relay: { done: relayDone } } : {}) });
       }
       if (m === "GET" && (match = p.match(/^\/api\/tables\/bundles\/([0-9a-f]{64})$/))) {
         // Only the bundles of this table's repositories: a table can't fetch games it was not given.
@@ -1243,7 +1297,7 @@ export function startCloud(o: CloudOptions) {
         // The page behind a board's QR code (D-405). The same page for every reference, also an old one: a phone
         // already at the table reloads it and comes back with its session, and whether a reference is current is
         // said when the page connects (/api/remote/ws), not here, so asking this address tells nothing.
-        if (limited(clientIp(req))) return json(res, 429, { error: "too many attempts; wait a minute" });
+        if (joins.hit(`address:${clientIp(req)}`) > JOIN_PER_ADDRESS) return json(res, 429, { error: "too many attempts; wait a minute" });
         res.writeHead(200, { ...HTML_HEADERS, "cache-control": "no-cache" });
         return res.end(await readFile(JOIN_PAGE));
       }
@@ -1363,6 +1417,14 @@ export function startCloud(o: CloudOptions) {
           const sum = (k: string) => all.reduce((a, t) => a + (t.metrics[k] ?? 0), 0);
           const now = all.filter(online).map((t) => presence.get(t.tableId));
           return json(res, 200, { tables: all.length, remoteNow: now.reduce((a, p) => a + (p?.remoteConnected ?? 0), 0), watchersNow: now.reduce((a, p) => a + (p?.watchers ?? 0), 0), gamesPlayed: sum("gamesPlayed"), gamesTerminated: sum("gamesTerminated"), totalGameMs: sum("totalGameMs"), simulations: sum("simulations"), storage: storage() });
+        }
+        if (m === "GET" && p === "/admin/api/relay-use") {
+          // How much the relay is used, and whether it works right now (D-407). Asking also renews Cloudflare's
+          // credentials when they are due (at most once a minute after a failure), so the state is today's and not
+          // the last remote player's; the answer does not wait for it.
+          void iceFor().catch(() => {});
+          const names = new Map([...tables.values()].filter((t) => t.status !== "pending").map((t) => [t.tableId, t.name]));
+          return json(res, 200, { relay: iceFor.state(), freeGb: o.relayFreeGb ?? RELAY_FREE_GB, ...relayUse.view(names) });
         }
         if (m === "GET" && p === "/admin/api/settings") return json(res, 200, { ...settings, tableRetention: { ...retention, policy: policyLine(retention) } });
         if (m === "PUT" && p === "/admin/api/settings") {
@@ -1601,7 +1663,8 @@ export function startCloud(o: CloudOptions) {
       return wss.handleUpgrade(req, socket, head, (ws) => onTableSocket(ws, t));
     }
     if (url.pathname === "/api/remote/ws") {
-      if (limited(clientIp(req))) return reject(429);
+      // Invites count per address (D-202); a phone with a board's QR code by joining's own limits below (D-408).
+      if (!url.searchParams.has("join") && limited(clientIp(req))) return reject(429);
       const sessionId = url.searchParams.get("session");
       let session = sessionId ? remoteSessions.get(tokenKey(sessionId)) : undefined;
       let id = sessionId ?? "";
@@ -1617,18 +1680,28 @@ export function startCloud(o: CloudOptions) {
             ws.close(4004, code);
           });
         if (session && (!session.join || session.expiresAt < now)) session = undefined;
+        if (session && joins.hit(`session:${tokenKey(id)}`) > JOIN_PER_SESSION) return reject(429);
+        if (!session && joins.hit(`address:${clientIp(req)}`) > JOIN_PER_ADDRESS) return reject(429);
         if (!session) {
-          const t = tableForRef(url.searchParams.get("join") ?? "");
+          const found = tableForRef(url.searchParams.get("join") ?? "");
           // Just after a start of the service no table has told its reference yet (they do with their next
-          // heartbeat): the page tries again instead of calling a good code old.
-          if (!t && now - startedAt < 30_000) return refuse("starting", "The game service is starting.");
-          if (!t) return refuse("stale", "This code is no longer current. Scan the QR code the board shows now.");
+          // heartbeat): the page tries again instead of calling a good code old. So it does for a table that is
+          // switched off or offline for a moment (D-408).
+          if (!found && now - startedAt < 30_000) return refuse("starting", "The game service is starting.");
+          if (!found) return refuse("stale", "This code is no longer current. Scan the QR code the board shows now.");
+          if (!found.connected) return refuse("offline", "The table is not connected to the game service right now.");
+          const t = found.t;
+          if (joins.hit(`table:${t.tableId}`) > JOIN_PER_TABLE) return refuse("busy", "Many phones are joining this table right now. Try again in a moment.");
           const mine = [...remoteSessions].filter(([, r]) => r.join && r.tableId === t.tableId);
           if (mine.length >= MAX_JOIN_SESSIONS) {
-            // The one that connected longest ago and is not connecting now makes room; its phone, if it is still
-            // there, comes back with the QR code's reference and its seat at the table (the table keeps that).
-            const idle = mine.filter(([, r]) => !r.ws).sort((a, b) => a[1].expiresAt - b[1].expiresAt)[0];
+            // Room is made (D-408, Klaus) by a session the table never answered (it never reached the table: its socket
+            // is closed with it), the one connected longest ago first; only without one by a session that is not
+            // connecting now and was active least recently. Its phone, if still there, comes back with the QR code's
+            // reference and its seat at the table (the table keeps that).
+            const oldest = (list: typeof mine) => list.sort((a, b) => a[1].expiresAt - b[1].expiresAt)[0];
+            const idle = oldest(mine.filter(([, r]) => !r.answered)) ?? oldest(mine.filter(([, r]) => !r.ws));
             if (!idle) return refuse("busy", "Too many phones are joining this table right now. Try again in a moment.");
+            idle[1].ws?.close(4002, "made room");
             dropSession(idle[0]);
           }
           id = randomToken();
@@ -1670,6 +1743,7 @@ export function startCloud(o: CloudOptions) {
       const s = remoteSessions.get(tokenKey(String(msg.session)));
       if (!s || s.tableId !== t.tableId) return;
       if (msg.type === "answer" && typeof msg.sdp === "string") {
+        if (s.join && !s.answered) (s.answered = true), saveRemote(tokenKey(String(msg.session)), s);
         sendJson(s.ws, { type: "answer", sdp: msg.sdp });
       } else if (msg.type === "error") sendJson(s.ws, { type: "error", message: String(msg.message ?? "the table refused the connection") });
     });
@@ -1679,6 +1753,7 @@ export function startCloud(o: CloudOptions) {
   function onRemoteSocket(ws: WebSocket, id: string, s: RemoteSession) {
     s.ws?.close(4000, "replaced");
     s.ws = ws;
+    const signalTimer = s.join ? setTimeout(() => ws.close(4008, "signalling took too long"), JOIN_SIGNAL_MS) : undefined;
     const t = tables.get(s.tableId);
     // Both ends get the same servers: the browser's offer follows this hello.
     let iceServers: IceServer[] = [];
@@ -1696,10 +1771,14 @@ export function startCloud(o: CloudOptions) {
       if (msg.type !== "offer" || typeof msg.sdp !== "string" || msg.sdp.length > 100_000) return;
       const tws = tableSockets.get(s.tableId);
       if (!tws || t?.status !== "approved") return sendJson(ws, { type: "error", message: "The table is not connected right now. Try again in a moment." });
+      relayUse.brokered(s.tableId); // an offer passed on: the service's own count beside the tables' reports (D-407)
       // `join` (D-405): a phone with the board's QR code. The table gives it a deck only, and checks the QR code's key.
       sendJson(tws, { type: "offer", session: id, sdp: msg.sdp, iceServers, ...(s.join ? { join: true } : { invite: s.invite }) });
     });
-    ws.on("close", () => s.ws === ws && (s.ws = null));
+    ws.on("close", () => {
+      clearTimeout(signalTimer);
+      if (s.ws === ws) s.ws = null;
+    });
   }
 
   return new Promise<{ port: number; close: () => Promise<void>; housekeeping: typeof housekeeping }>((resolve) => {
@@ -1713,7 +1792,8 @@ export function startCloud(o: CloudOptions) {
             clearInterval(pruneTimer);
             if (housekeepingTimer) clearInterval(housekeepingTimer);
             if (repoTimer) clearInterval(repoTimer);
-            store.close(); // writes the snapshot
+            if (relayTimer) clearInterval(relayTimer);
+            store.close(); // writes the snapshot (and before it the relay counts, beforeSnapshot)
             for (const c of wss.clients) c.terminate();
             wss.close();
             server.closeAllConnections();

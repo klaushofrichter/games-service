@@ -21,6 +21,8 @@ point at should have one.
 | Remote players on home internet (cable, fibre, DSL) | Usually not |
 | A remote player on a phone's hotspot or cellular data | Usually yes |
 | A remote player in a hotel, office or school network | Sometimes |
+| A phone that scanned a board's QR code on mobile data, away from the table's WiFi (D-405) | Usually yes |
+| A phone that scanned a board's QR code on the table's own WiFi | No: it is handed over to the table's own address |
 
 Without a relay nothing breaks: remote play works wherever a direct connection does, as before. A game service
 without the Cloudflare key, or whose relay fails, gives out a STUN server only (which finds addresses but relays
@@ -72,8 +74,40 @@ nothing): `ICE_SERVERS` if set, otherwise Google's public STUN.
   ```
 - The real test: invite a remote player and open the invite on a phone on **cellular data** (WiFi off), or on a
   laptop on a phone's hotspot. The board and the deck should come up within a few seconds.
+- The same for a phone that joins with the board's QR code (D-405): scan the QR code of a connected table's board
+  with a phone on **mobile data** (WiFi off). The deck should come up within a few seconds, and the console counts
+  the connection as relayed (below).
+- The console's *Relay use* section says the same as the log, as it is now: *Cloudflare TURN is working* with the
+  credentials' expiry, the failure's reason, or *No relay is set up (STUN only)*.
 - On the host, `curl -s https://rtc.live.cloudflare.com/` must reach Cloudflare (any HTTP answer): the service needs
   outgoing HTTPS to it. In this project's cluster the games namespace allows HTTPS out.
+
+## Watch its use
+
+Cloudflare bills relayed data beyond a free allowance, so it is worth a look now and then. The console's **Relay
+use** section (after *Tables*, D-407) shows:
+
+- whether the relay is set up and working right now;
+- for this month and up to twelve before it: remote connections (remote players, watchers, phones that joined with
+  a board's QR code), how many of them used the relay, the relayed time and the **estimated relayed data**;
+- "Estimated X of 1000 GB this month", beside the allowance;
+- folded: the same per table, and the latest 50 connections (table, kind, direct or relayed, time, data).
+
+Read it with this in mind:
+
+- **It is an estimate, not Cloudflare's meter.** The service never sees the traffic. Each table counts the bytes it
+  sent and received on relayed connections and reports them with its heartbeat; the sum of both directions is the
+  estimate. Packet headers are not in it, and Cloudflare may count differently. **The billed numbers are in the
+  Cloudflare dashboard under *Realtime › TURN*** (the key's usage); compare the two when the estimate grows.
+- **The allowance is a setting.** `RELAY_FREE_GB` (default 1000) is the number the estimate is set beside. Check
+  Cloudflare's pricing for the current free allowance and price, and set the variable in the service's environment
+  if it differs.
+- **Tables from before this count report nothing.** Their row says *no data from this table's version*, and what
+  they relay is missing from the estimate until they are updated. The connection attempts the service passed on to
+  them are still counted.
+- A deck's traffic is small (its page once, then a few hundred bytes a move); a remote player's board with a game's
+  pictures is more, once per visit. If the month's estimate is far from that, *Latest connections* shows which table
+  and which kind of connection carried it.
 
 ## Change or remove it
 

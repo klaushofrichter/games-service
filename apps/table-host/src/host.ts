@@ -103,6 +103,7 @@ export async function startHost(o: HostOptions = {}) {
   });
   const gateway = new RemoteGateway(server.handler, server.attachSocket);
   table.on("remote-evict", (session: string) => gateway.end(session)); // a removed watcher (D-168)
+  gateway.isWatcher = (session) => table.watcherIdOf(session) !== null; // for the service's count of relay use (D-407)
   // A phone that came through the game service showed a code (D-405): the right one lets it stay, a wrong one ends it.
   table.on("join-session", (session: string, ok: boolean) => (ok ? gateway.proven(session) : gateway.end(session)));
   if (!config.publicUrl) config.publicUrl = `http://${lanAddress()}:${server.port}`;

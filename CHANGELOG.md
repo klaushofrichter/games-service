@@ -8,6 +8,20 @@ history.
 
 ## [Unreleased]
 
+- Fixes from a review of the last days' changes (D-408): a move made right after turning a piece goes after the turn
+  (quiet intents); a phone that joined with the QR code and has no seat yet no longer reconnects again and again, and
+  says when its code is old; a table that is off for a moment tells phones to try again instead of "no longer current";
+  the QR code is the table's own address again when the service stops taking it; an AI player's quiet intent no longer
+  restarts the other AI players. Joining with the QR code has limits of its own: a party on one Wi-Fi scans and
+  comes back without being refused, and a full table makes room with a phone that never reached it, not one that plays.
+- The console shows how much the relay is used, to keep an eye on its cost: a *Relay use* section with whether the
+  relay (Cloudflare TURN) is set up and working right now, and for this month and the twelve before it the remote
+  connections (remote players, watchers, phones that joined with a board's QR code), how many used the relay, the
+  relayed time and the estimated relayed data, "X of 1000 GB this month" beside Cloudflare's free allowance
+  (`RELAY_FREE_GB`; check Cloudflare's pricing), with a breakdown per table and the latest connections. Tables count
+  their own connections and report them with their heartbeats; a table from before this release shows "no data from
+  this table's version" until it is updated. The data is an estimate, not Cloudflare's meter. The relays runbook has
+  *Watch its use* and the join-from-anywhere case (D-407).
 - Rules on the phone: a table's first column no longer shrinks to one letter per line on Safari (D-406).
 - Phones join from anywhere with the board's one QR code: on a table connected to the game service the QR code is a
   link on the service, and a phone that scans it, on the table's Wi-Fi or on mobile data elsewhere, joins as a player
