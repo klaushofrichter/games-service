@@ -1951,7 +1951,8 @@ function cloudNotice() {
   if (c.status === "pending" && c.removed)
     return `<div class="cloud">This table was removed from the service after ${esc(c.removed.days)} days without contact. Pair it again with ${pairing}</div>`;
   if (c.status === "pending") return `<div class="cloud">Waiting for an admin to approve this table · ${pairing}</div>`;
-  if (c.status === "offline") return `<div class="cloud">The table is offline · new games start when the connection returns</div>`;
+  // Lost for two heartbeats (D-405); the join panel says what it means for phones, beside the QR code.
+  if (c.status === "offline") return `<div class="cloud">No connection to the game service · new games start when it returns</div>`;
   if (c.status === "revoked")
     return c.code?.status === "revoked"
       ? `<div class="cloud">This table's access code was revoked, so it is disconnected. An admin can reconnect it in the console.</div>`
@@ -2030,6 +2031,20 @@ function remoteJoinText() {
   return `${what} · ${used}`;
 }
 
+/**
+ * How phones reach this table, said beside the QR code (D-405). On a table connected to the game service the QR code
+ * is a link there and works on the Wi-Fi and from outside; the address under it (with the 4 digits) is the table's own
+ * and works on its network only. While the connection to the service is lost the board warns, and the warning goes by
+ * itself when it returns. A table without the service says that it is local: its QR code is its own address.
+ */
+const qrKey = () => encodeURIComponent(state.joinAnywhere?.url ?? state.joinUrl);
+function joinNote() {
+  if (!state.joinAnywhere) return `<div class="join-note local">Local network only: phones join on this Wi-Fi.</div>`;
+  if (state.cloud?.status !== "online")
+    return `<div class="join-note warn" role="status">No connection to the game service: phones can't join from outside. Restart as a local table to play on this Wi-Fi only.</div>`;
+  return `<div class="join-note">Scan to join from anywhere. On this Wi-Fi also the address below, with its code.</div>`;
+}
+
 function joinPanel() {
   if (REMOTE) return "";
   // Played from the board (D-175): no phone joins at the table, so no code to scan. The lobby has its own invite (D-240).
@@ -2039,17 +2054,19 @@ function joinPanel() {
   // No free seat (D-129): the code still works for nobody, so the panel says so; a phone that scans it is told too.
   if (state.noSeat) return `<aside class="join full">
     <div class="eyebrow">No free seat</div>
-    <img src="/qr.svg?u=${encodeURIComponent(state.joinUrl)}" alt="QR code to join this table, while no seat is free" class="dimmed">
+    <img src="/qr.svg?u=${qrKey()}" alt="QR code to join this table, while no seat is free" class="dimmed">
     <div class="full-note">${esc(state.noSeat)}</div>
+    ${state.joinAnywhere && state.cloud?.status !== "online" ? joinNote() : ""}
     <div class="offline-note">Connecting to the table… The code shows again once it answers.</div>
     <button data-new-code style="font-size:.7em">New code</button>
   </aside>`;
   return `<aside class="join">${joinAsk()}
-    <div class="eyebrow">Scan to join locally</div>
+    <div class="eyebrow">${state.joinAnywhere ? "Scan to join" : "Scan to join locally"}</div>
     <div class="offline-note">Connecting to the table… The code shows again once it answers.</div>
-    <img src="/qr.svg?u=${encodeURIComponent(state.joinUrl)}" alt="QR code to join this table locally">
+    <img src="/qr.svg?u=${qrKey()}" alt="${state.joinAnywhere ? "QR code to join this table, on this Wi-Fi or from anywhere" : "QR code to join this table locally"}">
+    ${joinNote()}
     <div>${linkLine(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(code)}</div></div>
-    <div class="faint" style="font-size:.7em;text-align:center">Everyone at the table scans this same code</div>
+    <div class="faint" style="font-size:.7em;text-align:center">Everyone scans this same code</div>
     <button data-new-code style="font-size:.7em">New code</button>
   </aside>`;
 }
@@ -2410,6 +2427,7 @@ function renderPause() {
     ${online ? "" : `<div class="spinner"></div>`}
     <h2>${online ? "Connection is back" : "Game paused"}</h2>
     <p>${online ? "Continue where you left off." : "The table lost its connection to the Game Table service. The game continues by itself when the connection returns."}</p>
+    ${online || REMOTE || !state.joinAnywhere ? "" : `<p class="faint pause-note">Until then, phones can't join or come back from outside. To play on this Wi-Fi only, end the game and restart as a local table.</p>`}
     <div class="row">
       ${REMOTE ? "" : online ? `<button class="primary" data-pause="resume">Continue</button>` : `<button disabled>Waiting…</button>`}
       ${p.canSave && !REMOTE ? `<button data-pause="save">Save and exit</button>` : ""}
@@ -2917,7 +2935,8 @@ function openJoinCode() {
     const code = state.joinUrl.split("/").pop();
     setPanel(o, `<div class="panel"><h2>Join the table</h2>
       <div class="join-big">
-        <img src="/qr.svg?u=${encodeURIComponent(state.joinUrl)}" alt="QR code to join this table" class="${state.noSeat ? "dimmed" : ""}">
+        <img src="/qr.svg?u=${qrKey()}" alt="QR code to join this table" class="${state.noSeat ? "dimmed" : ""}">
+        ${joinNote()}
         <div>${linkLine(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(code)}</div></div>
         ${state.noSeat ? `<div class="full-note">${esc(state.noSeat)}</div>` : `<div class="faint" style="font-size:.75em;text-align:center">Scan with the phone's camera to join, or to rejoin after the phone lost its seat.</div>`}
         <div class="offline-note">Connecting to the table… The code shows again once it answers.</div>

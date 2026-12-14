@@ -10,10 +10,19 @@ const joinToken = params.get("t");
 // over a WebRTC channel to the table; their name comes from that page, and no join code is needed.
 const REMOTE = params.get("remote") === "1";
 const remoteName = params.get("name") ?? "";
-if (REMOTE) claimServiceWorkerPage();
+/**
+ * A phone that joined through the game service with the board's QR code (D-405): a player at the table like any other
+ * phone, with the same deck. Only the way differs: this page sits in the service's page (/t/…), which carries the
+ * socket and the files over a WebRTC channel to the table, as for a remote player. The QR code's key is its code; the
+ * board's 4 digits and Request to join are for the table's own network.
+ */
+const ANYWHERE = params.get("anywhere") === "1" && !REMOTE;
+/** The page's requests and its socket go through the service's page. */
+const BRIDGED = REMOTE || ANYWHERE;
+if (BRIDGED) claimServiceWorkerPage();
 // Played from the board (D-175, a developer setting): this page sits beside the board on the table PC and joins with
 // the table key the board's page holds, instead of a join code; its session is kept apart from a phone's.
-const BOARD = params.get("board") === "1" && !REMOTE;
+const BOARD = params.get("board") === "1" && !REMOTE && params.get("anywhere") !== "1";
 /**
  * The deck beside the board scrolls for a finger (D-306). A phone scrolls by touch on its own; on the table's
  * touchscreen a finger may reach the browser as a mouse, which scrolls nothing. So a drag with anything but a touch
@@ -50,7 +59,8 @@ if (BOARD) {
   noTapAfterDrag(window, () => dragged && !(dragged = false));
 }
 const boardKey = () => { try { return window.parent !== window ? window.parent.TABLE_KEY : undefined; } catch { return undefined; } };
-const SESSION_KEY = REMOTE ? `gametable.remote.${params.get("inv") ?? ""}` : BOARD ? `gametable.board-deck.${location.host}` : `gametable.session.${location.host}`;
+// Through the service every table shares one address, so the seat is kept under the table's name there (D-405).
+const SESSION_KEY = REMOTE ? `gametable.remote.${params.get("inv") ?? ""}` : ANYWHERE ? `gametable.session.join.${params.get("scope") ?? ""}` : BOARD ? `gametable.board-deck.${location.host}` : `gametable.session.${location.host}`;
 
 let ws = null;
 let me = null; // playerId
@@ -208,7 +218,7 @@ function toast(msg) {
 }
 
 function connect(hello) {
-  const own = (ws = openTableSocket(REMOTE));
+  const own = (ws = openTableSocket(BRIDGED));
   ws.onopen = () => send("system", "hello", hello);
   ws.onmessage = (ev) => {
     if (ws !== own) return; // an older socket's last words: this window has moved on to a newer one
@@ -226,7 +236,9 @@ function connect(hello) {
         if (m.payload.sessionToken) storage.set(m.payload.sessionToken);
         retry = 0;
         banner = "";
-        if (joinToken) history.replaceState(null, "", "/deck/"); // keep the join code out of the address bar and history
+        // Keep the join code out of the address bar and history. (Through the service this page is a frame: its
+        // address is not shown, and it says which page carries it.)
+        if (joinToken && !ANYWHERE) history.replaceState(null, "", "/deck/");
       } else if (m.type === "replaced") {
         replaced = true;
       } else if (m.type === "removed") {
@@ -242,6 +254,8 @@ function connect(hello) {
           // The deck beside the board (D-175) takes a seat with the table key, not a QR code: a session saved from an
           // earlier run that the table no longer knows just goes, and the name form shows without a warning (D-218).
           banner = BOARD && hello.sessionToken ? "" : msg;
+          // Through the service (D-405) a refused code is an old QR code: the page says so, with nothing to type.
+          if (ANYWHERE && !hello.sessionToken && m.payload.code !== "board-deck") (oldCode = true), (banner = "");
           // Played from the board (switched on after this page asked, D-397): the page that says so, looking again.
           if (m.payload.code === "board-deck" && !BOARD && !REMOTE && joinToken) {
             banner = "";
@@ -655,6 +669,15 @@ function render() {
  * address may not open the camera itself.
  */
 function renderCode() {
+  if (ANYWHERE) {
+    // Through the game service (D-405) there is nothing to type: the 4 digits and Request to join work on the table's
+    // own network only. The board's QR code brings the phone back.
+    if (body.querySelector("#code-old")) return;
+    body.innerHTML = `<div id="code-old" class="card center"><div class="eyebrow">Game Table</div><h1>This code is no longer current</h1>
+      <p class="muted">The table restarted or made a new code since this one was shown. Scan the QR code the board shows now.</p>
+      <p class="faint" style="font-size:.85em">During a game, the board shows it under Settings › Show join code.</p></div>`;
+    return;
+  }
   watchAsk();
   if (body.querySelector("#code")) return;
   // The code has 4 digits (D-379): the phone's number pad. Locked out after wrong codes, the reason shows instead.
@@ -700,7 +723,7 @@ function renderCode() {
 let askOpen = false;
 let askTimer = null;
 function watchAsk() {
-  if (askTimer || REMOTE || BOARD) return;
+  if (askTimer || BRIDGED || BOARD) return;
   void refreshAsk();
   askTimer = setInterval(() => (me || !body.querySelector("#code") ? (clearInterval(askTimer), (askTimer = null)) : refreshAsk()), 4000);
 }

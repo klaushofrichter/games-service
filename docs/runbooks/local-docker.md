@@ -135,7 +135,9 @@ from its log to the same result. Every built-in game id works the same way.
 
 1. On the machine, open **`http://localhost:8080/board/`** in a browser, full screen (F11, or ⌃⌘F on macOS). The real
    setup is a 1920 × 1080 or larger touchscreen lying flat; a normal monitor works for trying it.
-2. Scan the QR code on the board with a phone (or type the address under it) and enter a name. The phone shows the
+2. Scan the QR code on the board with a phone (or type the address under it) and enter a name. The board says
+   "Local network only: phones join on this Wi-Fi." beside the QR code: this table runs without a cloud service, so the
+   QR code is its own address (D-405). The phone shows the
    lobby, and the board shows the player at a seat.
 3. On the board, choose a game, add AI players with *+ AI player* if you like, and start. Each phone shows its
    player's private part of the game (cards, bets, controls).
@@ -265,6 +267,11 @@ docker compose -f deploy/local/docker-compose.yml up -d --build
    `GAME_REPO_TOKEN` there: a GitHub token that can read it (fine-grained, *Contents: read*). This is only the console
    route; Part B2 needs neither.
 3. *Invite* on the board creates a link for a remote player.
+4. The board's QR code stays the table's own address, with "Local network only" beside it: only a cloud service on
+   an `https://` address takes the tables' QR codes, so that phones can join from outside the network (D-405;
+   `JOIN_LINKS=1` on the service forces it for a test on `localhost`, `JOIN_ANYWHERE=0` on a table switches it off
+   there). If the board says "No connection to the game service", the cloud service is not running: start it, or go
+   back to Part A (a table without `CLOUD_URL` is a local table).
 
 **Limit of plain http:** browsers allow remote play (it uses a service worker) only on `https://` or on `localhost`.
 So an invite link (`http://localhost:8081/…`) works in a browser on this machine, which is enough to try it, but not

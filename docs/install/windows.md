@@ -141,7 +141,9 @@ Start **Game Table** from the Start menu or the desktop. A window opens and show
 3. It downloads the games and opens the board in the browser.
 4. When Windows asks whether *Node.js JavaScript Runtime* may communicate on networks, allow **Private networks**.
 
-The players scan the QR code on the board with their phones. Their phones must be on the same network as this
+The players scan the QR code on the board with their phones. The board says "Local network only: phones join on this
+Wi-Fi." beside it: a table started this way runs without the Game Table service (with it, phones join
+[from anywhere](#remote-players-the-game-table-service)). So their phones must be on the same network as this
 computer: its WiFi, or a WiFi on the same router if the computer is wired. Not mobile data, and not a guest WiFi. If phones can't join, see [Troubleshoot](#troubleshoot): usually a firewall.
 
 Stop the table by closing the window, or with Ctrl+C.
@@ -234,7 +236,8 @@ Add them to the starter in a terminal: `"%LOCALAPPDATA%\Programs\Game Table\game
 | `--pointer off` | Hide the mouse pointer on the board, and on the deck beside it, in fullscreen: for a touchscreen. `--pointer on` shows it. Without the option: what the board's settings say (shown to begin with) |
 | `--sound 50` | The volume of the table's screen in percent: `--sound 0` is silent, `--sound 100` full. Without the option: what the board's settings say (full to begin with) |
 | `--kiosk` | The board in a browser that shows nothing else, full screen: the starter opens Chrome, Chromium or Edge in kiosk mode itself (with a profile of its own; `GAME_TABLE_BROWSER` names another browser) and closes it when the table ends; closing the browser ends the table (one that closes within seconds of its start opens the board in the usual browser instead, and the table keeps running). Leave it with **Advanced › This computer › Quit the table…** on the board. Without such a browser the board opens as usual |
-| `--service`, `--code ABCD-EFGH` | Join the Game Table service, see below |
+| `--service`, `--code ABCD-EFGH` | Join the Game Table service, see below. Without them (the default) the table is local: phones join on this network only |
+| `--no-join-anywhere` | With the service: the QR code stays this computer's address, and phones join on this network only |
 | `--game-key gtk_…`, `--game-key-file FILE` | A [game key](private-games.md) for the private games, instead of a GitHub sign-in: the start downloads new versions first. Without the option: `GAME_KEY`, then the saved key |
 | `--save-game-key` | Keep the game key for later starts (in the starter's folder, readable by you only) |
 | `--forget-game-key` | Delete the saved game key; the games it downloaded stay |
@@ -264,6 +267,14 @@ watchers join from elsewhere, and it can deliver games to the table. The table n
   the console.
 
 The table keeps its approval, so later starts need only `--service`. Without `--service` it plays on its own again.
+
+**Phones from anywhere.** While the table is connected to the service, the QR code on the board is a link on the
+service: a phone scans it on this network or from outside (mobile data, another house) and joins as a player at the
+table, with its phone only. The table's own address and its 4 digits stay under the QR code for phones on this
+network (typing the code, or *Request to join*, works there only). `--no-join-anywhere` keeps the QR code local on a
+connected table. If the connection to the service is lost, the board says so beside the QR code ("No connection to
+the game service: phones can't join from outside…") and a running game pauses until it is back. **If the internet is
+down, start the table without `--service` and `--code`:** it is then a local table, and phones join on this network.
 Every game's log is kept on the table, also without the service, and sent to the service once the table is
 connected: the first start with `--service` also sends the logs of games played before. Delete the folder
 `logs` in the table's `data` folder first if you don't want that.

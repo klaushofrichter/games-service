@@ -37,7 +37,15 @@ export interface RemoteContext {
   session: string;
   /** sha256 of the invite the session came through (D-164). */
   invite?: string;
+  /**
+   * A phone that joins through the game service with the board's QR code (D-405), not a remote player: it gets its
+   * deck and nothing else, and what it may do there is decided by the QR code's key, which only the table checks.
+   */
+  join?: boolean;
 }
+/** What such a phone may ask the table for (D-405); remote.ts lets nothing else through, and the handler checks again. */
+const JOIN_PATHS = /^\/((deck|shared|games)(\/|$)|j\/[A-Za-z0-9]{4,32}\/seat$)/;
+const NOT_OVER_SERVICE = "typing the board's 4 digits works only on the table's own network; scan the QR code the board shows now";
 const remoteOf = (req: IncomingMessage): RemoteContext | undefined => (req as IncomingMessage & { gtRemote?: RemoteContext }).gtRemote;
 
 type Client = ({ ws: WebSocket; role: "board" } | { ws: WebSocket; role: "deck"; playerId: string } | { ws: WebSocket; role: "pending" }) & {
@@ -141,7 +149,16 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   /** Wrong join codes (D-379): 4 digits are few, so a phone, and all of them together, may try only so many. */
   const codes = new CodeGuard(opts.codeGuess);
   /** Is `code` the table's join code or the open exchange's (D-159)? */
-  const codeOk = (code: string) => code.toUpperCase() === table.currentJoin().token || table.isExchangeToken(code);
+  const codeOk = (code: string) => code.toUpperCase() === table.currentJoin().token || table.isExchangeToken(code) || table.isJoinKey(code);
+  /**
+   * A phone that came through the game service shows a code (D-405): only the QR code's key (or an open exchange's)
+   * counts, never the 4 digits. The right one lets its connection stay; a wrong one ends it.
+   */
+  const serviceCode = (via: RemoteContext, code: string) => {
+    const right = table.serviceCodeOk(code);
+    table.emit("join-session", via.session, right);
+    return right;
+  };
   /** A local phone tries `code`: refused (429) while its address or the table is locked out; a wrong one counts. */
   const tryCode = (req: IncomingMessage, code: string) => {
     const who = address(req);
@@ -200,7 +217,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   const forClient = (remote: boolean | undefined, state: ReturnType<Table["state"]>, session?: string) => {
     if (!remote) return state;
     const hideLink = state.exchange && (state.exchange.kind === "local" || session === undefined || !table.remoteControlAllowed(session));
-    const s = { ...state, joinUrl: "", joinRequest: null, exchange: hideLink ? { ...state.exchange!, url: "" } : state.exchange };
+    const s = { ...state, joinUrl: "", joinAnywhere: null, joinRequest: null, exchange: hideLink ? { ...state.exchange!, url: "" } : state.exchange };
     if (session === undefined) return s;
     const mayJoin = table.mayJoin(session);
     // Board control as the server decides it for this browser (D-277): the table's switch and, during a game, the game's
@@ -643,6 +660,9 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     try {
       // {status, version}: the version is stamped at build time (APP_VERSION) and reads "dev" outside a release build.
       if (path === "/health") return json(res, 200, { status: "ok", ...platformMeta() });
+      // A phone that joins through the game service (D-405) gets its deck, a game's files and its seat check: no
+      // board, no API, nothing else of the table.
+      if (remoteOf(req)?.join && !JOIN_PATHS.test(path)) return json(res, 404, { error: "not found" });
       if (path.startsWith("/api/v1/")) return await api(req, res, path.slice("/api/v1".length), url.searchParams);
       if (path === "/") {
         res.writeHead(302, { location: boardAllowed(req) ? "/board/" : "/deck/" });
@@ -650,17 +670,22 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       }
       let match: RegExpMatchArray | null;
       // A phone that scanned the QR code asks first whether there is a seat for it (D-129); only with the current code.
-      if ((match = path.match(/^\/j\/([A-Za-z0-9]{4,12})\/seat$/))) {
+      if ((match = path.match(/^\/j\/([A-Za-z0-9]{4,32})\/seat$/))) {
         const bad = { error: "join code is invalid or expired (the table restarted, or a new code was made); scan the code the board shows now" };
-        if (remoteOf(req)) return json(res, 403, bad);
+        const via = remoteOf(req);
+        if (via && !via.join) return json(res, 403, bad);
+        // Through the game service (D-405): the QR code's key only; the 4 digits are for the table's own network.
+        if (via && !serviceCode(via, match[1])) return json(res, 403, isCodeGuess(match[1]) ? { error: NOT_OVER_SERVICE } : bad);
         // Wrong codes count, and too many lock out (D-379): a 429 with the reason, which the phone shows.
-        if (!tryCode(req, match[1])) return json(res, 403, bad);
-        if (table.isExchangeToken(match[1])) return json(res, 200, { free: true, message: null, exchange: true }); // D-159
+        if (!via && !tryCode(req, match[1])) return json(res, 403, bad);
+        if (table.isExchangeToken(match[1])) return json(res, 200, { free: true, message: null, exchange: true, ...(remoteOf(req) ? { local: table.config.publicUrl } : {}) }); // D-159
         // Played from the board (D-175): no phone joins at the table, said before a name is typed (D-397); the page looks
         // again by itself, so it can join once the setting is off.
         if (table.boardDeck) return json(res, 200, { free: false, message: table.joinRequestClosed(), boardDeck: true });
         const noSeat = table.noFreeSeat();
-        return json(res, 200, { free: !noSeat, message: noSeat, name: table.suggestedName() }); // the name to start with (D-244)
+        // The name to start with (D-244). Through the service also the table's own address (D-405): a phone that
+        // turns out to be on the table's network goes there directly.
+        return json(res, 200, { free: !noSeat, message: noSeat, name: table.suggestedName(), ...(via ? { local: table.config.publicUrl } : {}) });
       }
       // Request to join (D-379): a phone without the code asks the board. Like the code screen, only at the table:
       // never over remote play, only from the table's own network.
@@ -677,7 +702,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       }
       // A name to start with for the deck beside the board (D-245), as the seat check gives a phone; nothing more.
       if (path === "/suggested-name" && !remoteOf(req)) return json(res, 200, { name: table.suggestedName() });
-      if ((match = path.match(/^\/j\/([A-Za-z0-9]{4,12})$/))) {
+      if ((match = path.match(/^\/j\/([A-Za-z0-9]{4,32})$/))) {
         res.writeHead(302, { location: `/deck/?t=${match[1].toUpperCase()}` });
         return res.end();
       }
@@ -702,8 +727,9 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
           return await qrSvg(res, ex.url);
         }
         if (!boardAllowed(req)) return json(res, 403, { error: "board only" });
-        if (url.searchParams.get("exchange") !== null) return ex?.kind === "local" ? await qrSvg(res, ex.url) : json(res, 404, { error: "no exchange is open" });
-        return await qrSvg(res, table.currentJoin().url);
+        // Through the game service on a table connected to it (D-405), else the table's own address.
+        if (url.searchParams.get("exchange") !== null) return ex?.kind === "local" ? await qrSvg(res, table.exchangeQrLink() ?? ex.url) : json(res, 404, { error: "no exchange is open" });
+        return await qrSvg(res, table.qrLink());
       }
       // Play from the board (D-175): the board and one player's deck side by side, only on the table PC itself.
       if (path === "/board/play.html") {
@@ -829,6 +855,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
         if (msg.ch === "system" && msg.type === "hello") {
           const p = msg.payload ?? {};
           if (p.role === "board") {
+            if (remoteCtx?.join) throw new TableError(403, "a phone that joined with the board's QR code has no board"); // D-405
             if (!remote && !keyOk(p.key)) throw new TableError(401, "board needs the table key");
             const acceptBoard = () => {
               c.role = "board";
@@ -886,6 +913,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
             // Room first: a refused hello must not mark the player as back (they would be "connected" with no phone).
             assertDeckRoom(table.playerIdFor(String(p.sessionToken)));
             const info = table.resume(String(p.sessionToken));
+            if (remoteCtx?.join) table.emit("join-session", remoteCtx.session, true); // its player's session: it stays (D-405)
             c.role = "deck";
             c.playerId = info.id;
             // One deck per player (D-133): the player's newest window replaces the older one, which is told so. This
@@ -900,7 +928,14 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
             // A phone's code: a lock-out after wrong codes refuses it unseen, and a wrong one counts (D-379). The table
             // still says why a code is refused.
             if (!remoteCtx && !fromBoard) tryCode(req, String(p.joinToken ?? ""));
-            const { playerId, sessionToken } = remoteCtx
+            // Through the game service with the board's QR code (D-405): its key, checked here and nowhere else, seats a
+            // player at the table as the code does on the table's own network. Never the 4 digits.
+            const viaService = !!remoteCtx?.join;
+            if (viaService && !serviceCode(remoteCtx!, String(p.joinToken ?? "")))
+              throw new TableError(403, isCodeGuess(String(p.joinToken ?? "")) ? NOT_OVER_SERVICE : "join code is invalid or expired (the table restarted, or a new code was made); scan the code the board shows now");
+            const { playerId, sessionToken } = viaService
+              ? table.join(String(p.joinToken), p.name)
+              : remoteCtx
               ? table.joinRemote(p.name, remoteCtx.session, remoteCtx.invite)
               : fromBoard
                 ? table.joinFromBoard(p.name)

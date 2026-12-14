@@ -79,6 +79,7 @@ export async function startHost(o: HostOptions = {}) {
     allowNoLocalPlayer: o.allowNoLocalPlayer ?? false,
     boardDeck: o.boardDeck ?? false,
     joinRequestTtlMs: o.joinRequestTtlMs, // 2 minutes unless JOIN_REQUEST_TTL_MS (D-379)
+    joinAnywhere: o.joinAnywhere ?? true, // phones join through the game service while connected, unless JOIN_ANYWHERE=0 (D-405)
   };
   // What games keep on this table between games (D-302): on its own computer, with or without the cloud service.
   const gameData = new GameData(join(dataDir, "game-data"));
@@ -102,6 +103,8 @@ export async function startHost(o: HostOptions = {}) {
   });
   const gateway = new RemoteGateway(server.handler, server.attachSocket);
   table.on("remote-evict", (session: string) => gateway.end(session)); // a removed watcher (D-168)
+  // A phone that came through the game service showed a code (D-405): the right one lets it stay, a wrong one ends it.
+  table.on("join-session", (session: string, ok: boolean) => (ok ? gateway.proven(session) : gateway.end(session)));
   if (!config.publicUrl) config.publicUrl = `http://${lanAddress()}:${server.port}`;
   await logs.prune();
   // Tables run for weeks: prune once a day too, not only at start.

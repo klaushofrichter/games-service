@@ -33,7 +33,7 @@ npm test                 # the automated tests: lobby, cloud, sign-in and each g
 TABLE_KEY=dev npm run host
 ```
 
-Open `http://localhost:8080/board/` on the table PC (full screen, 1920 × 1080 or 4K). Phones on the same WiFi scan the QR code, or type the URL shown under it; a phone that opens the table's address without the code types its 4 digits, or taps *Request to join* in the lobby and the board answers Yes or No (D-379). When no seat is free, the QR panel and the phone say so, and *+ AI player* and *Invite* are greyed out (D-129): choose more seats on the board, or remove a player. During a game the lobby's QR panel is not shown: *Settings › Show join code* shows the QR code and the address, so a phone that lost its seat can rejoin (D-130).
+Open `http://localhost:8080/board/` on the table PC (full screen, 1920 × 1080 or 4K). Phones on the same WiFi scan the QR code, or type the URL shown under it. On a table connected to the game service the QR code is a link on the service and works from outside the WiFi too: the phone joins as a player at the table, not as a remote player (D-405); a table without the service says "Local network only" beside its QR code. Either way, a phone that opens the table's address without the code types its 4 digits, or taps *Request to join* in the lobby and the board answers Yes or No (D-379). When no seat is free, the QR panel and the phone say so, and *+ AI player* and *Invite* are greyed out (D-129): choose more seats on the board, or remove a player. During a game the lobby's QR panel is not shown: *Settings › Show join code* shows the QR code and the address, so a phone that lost its seat can rejoin (D-130).
 
 A game with AI options (a play style, a level, a character) shows *New AI players* in the window that chooses it: how each AI player added from then on starts, a value or *Random* per option, kept per game on the table. AI players at the table follow it unless one was changed by hand; each one can still be changed beside its name in *Settings* (D-392).
 
@@ -121,7 +121,8 @@ board moves there; the table's own window says "The board moved to another scree
 | `TABLE_NAME` | Game Table | Shown on the board and decks |
 | `TABLE_KEY` | random per run | Key for the board control API (`X-Table-Key`) |
 | `PUBLIC_URL` | `http://<lan-ip>:<port>` | Base of the join URL in the QR code |
-| `CLOUD_URL` | unset | Cloud service; unset = development mode without cloud |
+| `CLOUD_URL` | unset | Cloud service; unset = development mode without cloud: a local table, phones join on its network only |
+| `JOIN_ANYWHERE` | 1 | With the cloud service: the board's QR code is a link on the service, and phones join on the WiFi or from outside (D-405). `0`: the QR code stays the table's own address, phones join on its network only |
 | `TABLE_CODE` (or `--code`) | unset | An access code from the console (D-113): the table is approved without a pairing code. Wins over a code typed on the board |
 | `REQUIRE_CLOUD` | 0 | `1` blocks new games while the cloud is unreachable (production) |
 | `GRACE_MS` | 300000 | How long a disconnected phone keeps its seat in the lobby (`DECK_GRACE_MS` in `apps/table-host/src/host.ts`; a running game holds seats without a limit) |

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f2a24">
+<title>Game Table</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root { --felt: #0f2a24; --felt-deep: #0a1d19; --line: #1f4a40; --ink: #f3eee2; --soft: #b9b3a3; --faint: #7d8a83; --brass: #d6a94a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--felt-deep); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  html { color-scheme: dark; }
+  [hidden] { display: none !important; }
+  .center { min-height: 100%; display: grid; place-items: center; padding: 24px 16px; }
+  .card { width: 100%; max-width: 420px; background: var(--felt); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+  .eyebrow { text-transform: uppercase; letter-spacing: .16em; font-size: .75em; color: var(--brass); }
+  h1 { margin: 8px 0 12px; font-size: 1.6em; }
+  p { color: var(--soft); line-height: 1.45; margin: 0; }
+  /* The phone's deck: the whole window, as on the table's own network. */
+  #deck { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--felt-deep); }
+</style>
+</head>
+<body>
+<div id="wait" class="center"><div class="card"><div class="eyebrow">Game Table</div><h1 id="wait-title">Connecting…</h1><p id="wait-text">Reaching the table.</p></div></div>
+<iframe id="deck" title="Your phone at the table" allow="autoplay; fullscreen" hidden></iframe>
+<script>
+// The page behind a board's QR code on a table connected to the game service (D-405): /t/<reference>#<key>.
+// It brings this phone to its table the best way there is. The service finds the table by the reference and brokers
+// a WebRTC connection to it, as for a remote player's invite (remote.html; the channel code here is that page's, kept
+// in step by hand): direct where the two can reach each other (on the table's Wi-Fi the packets never leave it),
+// through a relay otherwise. Over it the phone gets its deck, as a player at the table: no board, no remote place.
+// When the connection shows that the phone is on the table's own network, the page hands over to the table's own
+// address there, as the QR code did before. The key stays in this browser: a link's fragment is not sent to the
+// service, and it goes to the table only, over the encrypted channel.
+(() => {
+  "use strict";
+  const REF = location.pathname.split("/").pop().toUpperCase();
+  const PAGE = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+  const STORE = `gametable.join.${REF}`;
+  const TRIED = `gametable.join.tried.${REF}`;
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(STORE) || "null"); } catch { return null; } },
+    set(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch {} },
+  };
+  const wait = (title, text) => { $("wait-title").textContent = title; $("wait-text").textContent = text; $("wait").hidden = false; };
+
+  // { key, session, table }: the QR code's key, this browser's session at the service, and the table's name for the
+  // seat this phone keeps there. The key leaves the address bar and the history at once.
+  let saved = store.get() || {};
+  const fromLink = (location.hash || "").replace(/^#/, "").toUpperCase();
+  if (/^[A-Z0-9]{8,32}$/.test(fromLink)) {
+    saved = { ...saved, key: fromLink };
+    store.set(saved);
+  }
+  if (location.hash) try { history.replaceState(null, "", location.pathname); } catch {}
+
+  let pc = null, dc = null, signal = null, attempts = 0, deckLoaded = false, stopped = false;
+
+  // ---------- requests and virtual sockets over the data channel (as remote.html) ----------
+  let reqId = 0, sockId = 0;
+  const requests = new Map(); // id -> { port, parts[] }
+  const sockets = new Map(); // sid -> fake socket
+  const sendFrame = (f) => dc && dc.readyState === "open" && (dc.send(JSON.stringify(f)), true);
+
+  function b64ToBuffer(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out.buffer;
+  }
+  function unavailable(port, error) {
+    const body = new TextEncoder().encode(JSON.stringify({ error })).buffer;
+    port.postMessage({ status: 503, type: "application/json", body }, [body]);
+  }
+
+  let lastFrame = Date.now();
+  function onFrame(raw) {
+    lastFrame = Date.now();
+    let f;
+    try { f = JSON.parse(raw); } catch { return; }
+    if (f.k === "ping") return void sendFrame({ k: "pong" });
+    if (f.k === "res") {
+      const r = requests.get(f.id);
+      if (!r) return;
+      r.parts[f.part] = f.b64;
+      if (r.parts.filter((x) => x !== undefined).length < f.parts) return;
+      requests.delete(f.id);
+      const body = b64ToBuffer(r.parts.join(""));
+      r.port.postMessage({ status: f.status, type: f.type, body }, [body]);
+    } else if (f.k === "ws") {
+      const s = sockets.get(f.sid);
+      if (!s) return;
+      if (f.op === "open") { s.readyState = 1; s.onopen && s.onopen({}); }
+      else if (f.op === "msg") s.onmessage && s.onmessage({ data: String(f.data) });
+      else if (f.op === "close") s._closed(f.code || 1000);
+    }
+  }
+
+  /** A request of this page's own to the table (the seat check): { status, json }. */
+  function ask(path) {
+    return new Promise((resolve) => {
+      const id = ++reqId;
+      const done = (m) => {
+        let json = null;
+        try { json = JSON.parse(new TextDecoder().decode(m.body)); } catch {}
+        resolve({ status: m.status, json });
+      };
+      requests.set(id, { port: { postMessage: done }, parts: [] });
+      if (!sendFrame({ k: "req", id, method: "GET", path })) (requests.delete(id), resolve({ status: 503, json: null }));
+    });
+  }
+
+  navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", (e) => {
+    const m = e.data;
+    if (!m || m.type !== "gt-req" || !e.ports[0]) return;
+    const id = ++reqId;
+    requests.set(id, { port: e.ports[0], parts: [] });
+    if (!sendFrame({ k: "req", id, method: m.method, path: m.path, body: m.body })) {
+      requests.delete(id);
+      unavailable(e.ports[0], "not connected to the table");
+    }
+  });
+
+  /** A WebSocket look-alike for the deck frame (it calls window.parent.gameTableSocket()). */
+  window.gameTableSocket = () => {
+    const sid = ++sockId;
+    const s = {
+      readyState: 0, onopen: null, onmessage: null, onclose: null, onerror: null,
+      send(data) { if (s.readyState === 1) sendFrame({ k: "ws", sid, op: "msg", data: String(data) }); },
+      close(code) { if (s.readyState > 1) return; sendFrame({ k: "ws", sid, op: "close", code: code || 1000 }); s._closed(code || 1000); },
+      _closed(code) { if (s.readyState === 3) return; s.readyState = 3; sockets.delete(sid); s.onclose && s.onclose({ code, reason: "" }); },
+    };
+    sockets.set(sid, s);
+    setTimeout(() => { if (!sendFrame({ k: "ws", sid, op: "open" })) s._closed(1006); }, 0);
+    return s;
+  };
+
+  // ---------- connecting ----------
+  async function registerWorker() {
+    if (!("serviceWorker" in navigator) || !window.RTCPeerConnection) throw new Error("This browser can't open the table from here. Try a current Safari or Chrome, or join on the table's Wi-Fi with the address under the QR code.");
+    const reg = await navigator.serviceWorker.register("/remote-sw.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+    const register = () => (navigator.serviceWorker.controller || reg.active)?.postMessage({ type: "gt-register", page: PAGE });
+    register();
+    setInterval(register, 10000); // also keeps the worker's page map warm after a restart
+  }
+
+  function gathered(peer) {
+    return new Promise((resolve) => {
+      if (peer.iceGatheringState === "complete") return resolve();
+      const t = setTimeout(resolve, 4000);
+      peer.addEventListener("icegatheringstatechange", () => peer.iceGatheringState === "complete" && (clearTimeout(t), resolve()));
+    });
+  }
+
+  let gen = 0; // connection generation: handlers of an older attempt ignore their events
+  let retryTimer = null;
+
+  function connect() {
+    teardown();
+    const g = ++gen;
+    const live = () => g === gen;
+    if (!deckLoaded) wait("Connecting…", "Reaching the table.");
+    const q = new URLSearchParams({ join: REF });
+    if (saved.session) q.set("session", saved.session);
+    const ws = (signal = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/remote/ws?${q}`));
+    let answered = false;
+    ws.onmessage = async (ev) => {
+      if (!live()) return;
+      let m;
+      try { m = JSON.parse(ev.data); } catch { return; }
+      try {
+        if (m.type === "hello") {
+          saved = { ...saved, session: m.session, table: m.table || saved.table || "" };
+          store.set(saved);
+          document.title = m.tableName || "Game Table";
+          if (!deckLoaded) wait("Connecting…", `Opening a connection to ${m.tableName}.`);
+          const peer = (pc = new RTCPeerConnection({ iceServers: m.iceServers || [] }));
+          const ch = (dc = peer.createDataChannel("gt"));
+          ch.onmessage = (e) => live() && onFrame(typeof e.data === "string" ? e.data : "");
+          ch.onopen = () => { if (!live()) return; attempts = 0; lastFrame = Date.now(); ws.onclose = null; ws.close(); void opened(live); };
+          ch.onclose = () => live() && retry();
+          peer.onconnectionstatechange = () => live() && peer.connectionState === "failed" && retry();
+          await peer.setLocalDescription(await peer.createOffer());
+          await gathered(peer);
+          if (live()) ws.send(JSON.stringify({ type: "offer", sdp: peer.localDescription.sdp }));
+        } else if (m.type === "answer" && pc) {
+          answered = true;
+          await pc.setRemoteDescription({ type: "answer", sdp: m.sdp });
+        } else if (m.type === "error") {
+          // An old code (the table restarted or made a new one): nothing to wait for. Anything else may pass.
+          if (m.code === "stale") return stale();
+          answered = true;
+          retry(m.message);
+        }
+      } catch (err) {
+        if (live()) retry();
+      }
+    };
+    ws.onclose = () => {
+      if (!live() || (dc && dc.readyState === "open")) return;
+      if (!answered) retry();
+    };
+  }
+
+  /** The end of the road for this link: said once, no more tries. */
+  function stop(title, text) {
+    stopped = true;
+    teardown();
+    gen++;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    deckLoaded = false;
+    $("deck").hidden = true;
+    $("deck").src = "about:blank";
+    wait(title, text);
+  }
+  function stale() {
+    saved = {};
+    store.set(saved);
+    stop("This code is no longer current", "The table restarted or made a new code since this one was shown. Scan the QR code the board shows now.");
+  }
+
+  function retry(why) {
+    if (stopped) return;
+    teardown();
+    gen++;
+    if (retryTimer) return;
+    const delay = Math.min(10000, 1000 * 2 ** attempts++);
+    // With the deck open, the deck itself says "Reconnecting…", as a phone on the table's network does.
+    if (!deckLoaded) wait("Connecting…", `${why || "The table can't be reached right now."} Trying again in ${Math.round(delay / 1000)} s.`);
+    retryTimer = setTimeout(() => { retryTimer = null; connect(); }, delay);
+  }
+
+  /** Close everything of the current attempt, quietly, and fail what was waiting on it. */
+  function teardown() {
+    for (const s of [...sockets.values()]) s._closed(1006);
+    for (const [id, r] of requests) {
+      unavailable(r.port, "connection to the table lost");
+      requests.delete(id);
+    }
+    if (dc) { dc.onclose = dc.onmessage = dc.onopen = null; try { dc.close(); } catch {} }
+    if (pc) { pc.onconnectionstatechange = null; try { pc.close(); } catch {} }
+    if (signal) { signal.onclose = signal.onmessage = null; try { signal.close(); } catch {} }
+    dc = pc = signal = null;
+  }
+
+  /** The seat this phone holds at the table, as its deck keeps it (deck.js, the same key). */
+  const seatKey = () => `gametable.session.join.${saved.table || ""}`;
+  const hasSeat = () => { try { return !!localStorage.getItem(seatKey()); } catch { return false; } };
+
+  /**
+   * Whether this connection runs inside the table's own network, straight to the address the table gives for itself
+   * there: then that address answers this phone, and the page may go to it. Only what the connection proves counts
+   * (the pair in use ends at that very address, with no relay in between); anything unclear is "no".
+   */
+  async function onTableNetwork(local) {
+    try {
+      const u = new URL(local);
+      if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+      const stats = await pc.getStats();
+      let pair = null;
+      for (const s of stats.values()) if (s.type === "transport" && s.selectedCandidatePairId) pair = stats.get(s.selectedCandidatePairId);
+      if (!pair) for (const s of stats.values()) if (s.type === "candidate-pair" && (s.selected || (s.nominated && s.state === "succeeded"))) pair = s;
+      const far = pair && stats.get(pair.remoteCandidateId);
+      const near = pair && stats.get(pair.localCandidateId);
+      if (!far || !near) return false;
+      return far.candidateType === "host" && near.candidateType !== "relay" && (far.address || far.ip) === u.hostname;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The channel is open. First time: check the key, hand over to the table's own address if this phone is there, else open the deck. */
+  async function opened(live) {
+    if (deckLoaded) return; // back after a drop: the deck reconnects by itself
+    if (!hasSeat()) {
+      if (!saved.key) return stop("Scan the QR code on the board", "This link needs the code from the board's QR code. Scan it with your phone's camera.");
+      const r = await ask(`/j/${encodeURIComponent(saved.key)}/seat`);
+      if (!live()) return;
+      if (r.status === 403) return stale();
+      if (r.status !== 200) return retry();
+      const local = r.json && typeof r.json.local === "string" ? r.json.local.replace(/\/+$/, "") : "";
+      let tried = 0;
+      try { tried = Number(sessionStorage.getItem(TRIED)) || 0; } catch {}
+      // Once per ten minutes: if the table's address does not open after all, "back" lands here and stays.
+      if (local && Date.now() - tried > 600000 && (await onTableNetwork(local))) {
+        if (!live()) return;
+        try { sessionStorage.setItem(TRIED, String(Date.now())); } catch {}
+        wait("Connecting…", "You are on the table's network: opening the table directly.");
+        location.replace(`${local}/j/${encodeURIComponent(saved.key)}`);
+        // If the table's address opens, this page is gone by now. If it does not after all (a firewall that lets the
+        // game's connection through but not the table's pages), stop trying and stay on the connection there is.
+        await new Promise((r) => setTimeout(r, 4000));
+        try { window.stop(); } catch {}
+      }
+      if (!live()) return;
+    }
+    deckLoaded = true;
+    const q = new URLSearchParams({ anywhere: "1", gtp: PAGE, scope: saved.table || "" });
+    if (saved.key) q.set("t", saved.key);
+    $("deck").src = `/deck/?${q}`;
+    $("deck").hidden = false;
+    $("wait").hidden = true;
+  }
+
+  // The table pings every few seconds; silence means the connection is gone even if nobody said so.
+  setInterval(() => {
+    if (!stopped && dc && dc.readyState === "open" && Date.now() - lastFrame > 25000) retry();
+  }, 5000);
+  // Back from a locked phone or another app: a connection that died meanwhile is replaced now, not at the next check.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || stopped) return;
+    const again = () => { clearTimeout(retryTimer); retryTimer = null; attempts = 0; connect(); };
+    if (!dc || dc.readyState !== "open") return again();
+    // The table pings every 5 s: none within 8 s of coming back means the channel is dead.
+    const back = Date.now();
+    setTimeout(() => !stopped && lastFrame < back && again(), 8000);
+  });
+
+  if (!saved.key && !saved.session) stop("Scan the QR code on the board", "This link needs the code from the board's QR code. Scan it with your phone's camera.");
+  else registerWorker().then(connect, (err) => stop("This browser can't open the table", err.message));
+})();
+</script>
+</body>
+</html>

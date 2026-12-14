@@ -1,0 +1,268 @@
+"""Browser check of joining through the game service with the board's one QR code (D-405).
+  python3 scripts/e2e/join_anywhere.py out/
+
+A cloud service (port 8201) and three Table Hosts of its own:
+  - "Den" (8202), connected to the service, announces an address no phone here can reach (10.255.255.1), like a table
+    whose phone is on mobile data: the board's QR code is a link on the service; a phone opens it, gets its deck over
+    the brokered connection, takes a seat as a player at the table (no remote place, no remote board), plays a round of
+    Coin Flip, closes its page and comes back to its seat. The 4 digits are refused that way, an old QR code says so,
+    and when the service goes the board warns beside the QR code, and stops when it is back.
+  - "Hall" (8203), connected, announces this computer's own network address: the same link hands the phone over to
+    the table's own address, as on the table's Wi-Fi.
+  - "Shed" (8204), without the service: the notice "Local network only", the old QR code, in all four facings.
+"""
+import os, re, socket, sys, tempfile, time
+from playwright.sync_api import sync_playwright
+from common import call, errors, pair_table, start_cloud, start_table, table_api, table_down, wait, watch
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
+os.makedirs(OUT, exist_ok=True)
+ADMIN = "admin-token-for-e2e-0001"
+CLOUD = "http://127.0.0.1:8201"
+DEN, HALL, SHED = "http://127.0.0.1:8202", "http://127.0.0.1:8203", "http://127.0.0.1:8204"
+PHONE = {"width": 390, "height": 844}
+LOCAL_NOTE = "Local network only: phones join on this Wi-Fi."
+WARNING = "No connection to the game service: phones can't join from outside. Restart as a local table to play on this Wi-Fi only."
+
+
+def own_address():
+    """This computer's address on its network (not 127.0.0.1), or None: what a table gives phones on its Wi-Fi."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        return None if ip.startswith("127.") else ip
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
+def shot(page, name):
+    page.screenshot(path=os.path.join(OUT, f"anywhere-{name}.png"))
+
+
+cloud_data = tempfile.mkdtemp(prefix="e2e-cloud-")
+cloud_env = dict(ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]", DATA_DIR=cloud_data, JOIN_LINKS="1")
+cloud = start_cloud(8201, **cloud_env)
+den = start_table(8202, PUBLIC_URL="http://10.255.255.1:8202", TABLE_KEY="k", TABLE_NAME="Den", CLOUD_URL=CLOUD, CLOUD_HEARTBEAT_MS="1000", AI_DELAY_MS="200")
+lan = own_address()
+hall = start_table(8203, PUBLIC_URL=f"http://{lan}:8203", TABLE_KEY="k", TABLE_NAME="Hall", CLOUD_URL=CLOUD, CLOUD_HEARTBEAT_MS="1000") if lan else None
+shed = start_table(8204, PUBLIC_URL=SHED, TABLE_KEY="k", TABLE_NAME="Shed")
+a = table_api(DEN)
+
+
+def state(api=a):
+    return api("GET", "/state")
+
+
+def link(api=a):
+    """The link in the board's QR code, once the service has taken the table's reference."""
+    return wait(lambda: (state(api).get("joinAnywhere") or {}).get("url"), 20, "the QR code's link through the service")
+
+
+try:
+    pair_table(CLOUD, ADMIN, a)
+    if hall:
+        pair_table(CLOUD, ADMIN, table_api(HALL))
+    with sync_playwright() as p:
+        # No WebRTC flags: phones hide their own addresses behind mDNS names, and the table must be reached all the same.
+        # (The table's own address is opened directly, also where the browser is given a proxy for everything else.)
+        direct = ",".join(x for x in (os.environ.get("NO_PROXY") or os.environ.get("no_proxy"), lan) if x)
+        b = p.chromium.launch(env={**os.environ, "NO_PROXY": direct, "no_proxy": direct})
+
+        # ---------- the board of a connected table: one QR code, through the service ----------
+        board = b.new_page(viewport={"width": 1920, "height": 1080})
+        watch(board, "Den's board")
+        board.goto(DEN + "/board/")
+        board.wait_for_selector("text=Pick a game")
+        url = link()
+        assert re.fullmatch(re.escape(CLOUD) + r"/t/[A-Z2-9]{10}#[A-Z2-9]{16}", url), url
+        board.wait_for_selector("aside.join .join-note >> text=Scan to join from anywhere")
+        assert board.inner_text("aside.join .eyebrow").strip().lower() == "scan to join"
+        # The address to type stays the table's own, with the 4 digits.
+        assert board.inner_text("aside.join .url").replace("\n", "") == state()["joinUrl"] and re.fullmatch(r"\d{4}", board.inner_text("aside.join .code").strip())
+        assert board.locator("aside.join .join-note.local").count() == 0
+        # The QR code holds the service's link: the picture is the one the table draws for it.
+        assert board.get_attribute("aside.join img", "src").endswith(__import__("urllib.parse").parse.quote(url, safe=""))
+        shot(board, "lobby-connected")
+
+        # ---------- a phone that can't reach the table's own address joins through the service ----------
+        ctx = b.new_context(viewport=PHONE, is_mobile=True, has_touch=True)
+        phone = ctx.new_page()
+        watch(phone, "Ann's phone")
+        phone.goto(url)
+        deck = phone.frame_locator("#deck")
+        deck.locator("input[name=name]").wait_for(timeout=30000)
+        assert phone.url == url.split("#")[0], f"the key must leave the address bar: {phone.url}"
+        deck.locator("input[name=name]").fill("Ann")
+        shot(phone, "phone-name")
+        deck.locator("button[type=submit]").click()
+        deck.locator(".who h1 >> text=Ann").wait_for(timeout=20000)
+        ann = wait(lambda: [x for x in state()["players"] if x["name"] == "Ann"])[0]
+        assert ann["location"] == "local" and ann["seat"] is not None and ann["connected"], ann
+        st = state()
+        assert st["remote"]["players"] == 0 and st["watchers"] == [], "a phone from outside uses no remote place"
+        conn = a("GET", "/connections")
+        assert conn["remoteBoards"] == 0 and conn["decks"] == 1, conn
+        assert phone.locator("iframe").count() == 1, "a deck only: no board in the phone's page"
+        shot(phone, "phone-joined")
+        board.wait_for_selector(".seat >> text=Ann")
+
+        # She is the player at the table the game needs: Coin Flip with an AI player can start with her alone.
+        a("POST", "/ai", {})
+        a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 2, "roundSeconds": 30}})
+        assert not state()["game"]["needs"], state()["game"]["needs"]
+
+        # ---------- a phone on the table's network joins the same table, as ever: both kinds in one game ----------
+        # The table's own address still takes the 4 digits, and Request to join is open there (D-379).
+        assert call(DEN, "GET", "/join-requests/check")["open"] is True
+        dan = b.new_page(viewport=PHONE)
+        watch(dan, "Dan's phone")
+        dan.goto(f"{DEN}/j/{state()['joinUrl'].split('/')[-1]}")
+        dan.fill("input[name=name]", "Dan")
+        dan.click("button[type=submit]")
+        dan.wait_for_selector(".who h1 >> text=Dan")
+        assert {x["name"]: x["location"] for x in state()["players"] if x["kind"] == "human"} == {"Ann": "local", "Dan": "local"}
+        deck.locator("#ready").click()
+        dan.click("#ready")
+        wait(lambda: all(x["ready"] for x in state()["players"] if x["seat"] is not None), 10, "everyone ready")
+        a("POST", "/game/start", {})
+        deck.locator("[data-guess=heads]:not([disabled])").wait_for(timeout=20000)
+        deck.locator("[data-guess=heads]").click()
+        dan.click("[data-guess=tails]")
+        board.wait_for_selector(".cf-picks >> text=Ann · heads", timeout=40000)
+        board.wait_for_selector(".cf-picks >> text=Dan · tails")
+        shot(phone, "phone-playing")
+        shot(board, "board-mixed-game")
+
+        # ---------- the phone goes away (its page is gone) and comes back to its seat ----------
+        phone.close()
+        wait(lambda: not [x for x in state()["players"] if x["name"] == "Ann"][0]["connected"], 40, "Ann's phone to be away")
+        phone = ctx.new_page()
+        watch(phone, "Ann's phone, back")
+        phone.goto(url.split("#")[0])  # as the browser reloads it: without the key
+        deck = phone.frame_locator("#deck")
+        wait(lambda: [x for x in state()["players"] if x["name"] == "Ann"][0]["connected"], 30, "Ann's phone to be back")
+        back = [x for x in state()["players"] if x["name"] == "Ann"][0]
+        assert back["id"] == ann["id"] and back["seat"] == ann["seat"] and back["location"] == "local", back
+        deck.locator("#tab-table, [data-guess]").first.wait_for(timeout=20000)
+        a("POST", "/game/end", {})
+        wait(lambda: state()["phase"] not in ("active", "paused"), 10, "the game to end")
+        a("POST", "/game/close", {})
+        dan.close()
+
+        # ---------- the 4 digits don't work from outside; a QR code from before "New code" says so ----------
+        code = state()["joinUrl"].split("/")[-1]
+        ref = url.split("/t/")[1].split("#")[0]
+        other = b.new_context(viewport=PHONE)
+        typed = other.new_page()
+        typed.goto(f"{CLOUD}/t/{ref}#{code}")  # no key in the link: 4 digits are not one
+        typed.wait_for_selector("text=Scan the QR code on the board")
+        assert not [x for x in state()["players"] if x["kind"] == "human" and x["name"] not in ("Ann", "Dan")], "nobody joined with the 4 digits"
+        a("POST", "/join/new", {})
+        fresh = wait(lambda: (lambda u: u if u != url else None)(link()), 10, "a new link")
+        assert fresh.split("#")[0] != url.split("#")[0] and fresh.split("#")[1] != url.split("#")[1], "New code changes the reference and the key"
+        old = other.new_page()
+        time.sleep(1.5)  # the service learns the new reference with the table's next heartbeat (1 s here)
+        old.goto(url)
+        old.wait_for_selector("text=This code is no longer current", timeout=20000)
+        shot(old, "phone-old-code")
+        # Players already in stay in: Ann's page, loaded again with the old address, is still hers.
+        phone.reload()
+        wait(lambda: [x for x in state()["players"] if x["name"] == "Ann"][0]["connected"], 30, "Ann back after the new code")
+        phone.frame_locator("#deck").locator(".who h1 >> text=Ann").wait_for(timeout=20000)
+        other.close()
+
+        # ---------- the service goes: the board warns beside the QR code; it comes back: the warning goes ----------
+        with table_down():
+            cloud.terminate()
+            cloud.wait()
+            board.wait_for_selector("aside.join .join-note.warn", timeout=20000)
+            assert board.inner_text("aside.join .join-note.warn").strip() == WARNING
+            assert board.locator(".cloud >> text=No connection to the game service").count() == 1
+            assert board.get_attribute("aside.join img", "src").endswith(__import__("urllib.parse").parse.quote(fresh, safe="")), "the QR code stays the service's"
+            shot(board, "lobby-connection-lost")
+            # The phone that is in keeps its connection to the table: it needs the service only to connect again.
+            assert [x for x in state()["players"] if x["name"] == "Ann"][0]["connected"]
+            cloud = start_cloud(8201, **cloud_env)
+            board.wait_for_selector("aside.join .join-note.warn", state="detached", timeout=30000)
+            board.wait_for_selector("aside.join .join-note >> text=Scan to join from anywhere")
+            assert board.locator(".cloud").count() == 0
+        ctx.close()
+
+        # ---------- a phone on the table's own network is handed over to the table's address ----------
+        if hall:
+            h = table_api(HALL)
+            hurl = link(h)
+            near = b.new_context(viewport=PHONE)
+            ph = near.new_page()
+            watch(ph, "Ben's phone")
+            ph.goto(hurl)
+
+            def at_table():
+                try:
+                    return ph.evaluate("location.href").startswith(f"http://{lan}:8203/deck/")
+                except Exception:
+                    return False  # in the middle of the hand-over
+            wait(at_table, 30, "the hand-over to the table's own address")
+            ph.fill("input[name=name]", "Ben")
+            ph.click("button[type=submit]")
+            ph.wait_for_selector(".who h1 >> text=Ben")
+            ben = [x for x in state(h)["players"] if x["name"] == "Ben"][0]
+            assert ben["location"] == "local" and ben["seat"] is not None, ben
+            assert h("GET", "/connections")["decks"] == 1
+            assert ph.locator("iframe").count() == 0, "on the table's network the deck is the table's own page"
+            shot(ph, "phone-on-wifi")
+            near.close()
+        else:
+            print("notice: this computer has no network address of its own; the hand-over to the table's address was not checked")
+
+        # ---------- a table without the service: the old QR code, and the notice, in all four facings ----------
+        s = table_api(SHED)
+        sboard = b.new_page(viewport={"width": 1920, "height": 1080})
+        watch(sboard, "Shed's board")
+        sboard.goto(SHED + "/board/")
+        sboard.wait_for_selector("text=Pick a game")
+        st = state(s)
+        assert not st.get("joinAnywhere") and st["cloud"]["status"] == "disabled", st["cloud"]
+        assert st["joinUrl"].startswith(SHED + "/j/") and re.fullmatch(r"\d{4}", st["joinUrl"].split("/")[-1])
+        assert sboard.get_attribute("aside.join img", "src").endswith(__import__("urllib.parse").parse.quote(st["joinUrl"], safe="")), "the QR code is the table's own address"
+        assert sboard.inner_text("aside.join .eyebrow").strip().lower() == "scan to join locally"
+        FITS = """() => { const j = document.querySelector('aside.join'), n = j.querySelector('.join-note'), c = document.getElementById('center').getBoundingClientRect();
+          const r = j.getBoundingClientRect(), q = n.getBoundingClientRect();
+          const inside = (x, y) => x.left >= y.left - 1 && x.right <= y.right + 1 && x.top >= y.top - 1 && x.bottom <= y.bottom + 1;
+          const hit = [...document.querySelectorAll('#seats .seat, #corners .corner')].filter((e) => { const s = e.getBoundingClientRect();
+            return s.width && s.left < r.right && r.left < s.right && s.top < r.bottom && r.top < s.bottom; }).length;
+          return { panel: inside(r, c), note: inside(q, r) && q.width > 0 && q.height > 0, hit, surface: inside(r, document.getElementById('surface').getBoundingClientRect()) }; }"""
+        for edge in ["south", "west", "north", "east"]:
+            s("POST", "/face", {"edge": edge})
+            wait(lambda: state(s)["frontEdge"] == edge, 5, f"facing {edge}")
+            sboard.wait_for_timeout(500)
+            assert sboard.inner_text("aside.join .join-note.local").strip() == LOCAL_NOTE
+            f = sboard.evaluate(FITS)
+            assert f["panel"] and f["note"] and f["surface"] and not f["hit"], f"the join panel with its notice does not fit facing {edge}: {f}"
+            shot(sboard, f"lobby-local-{edge}")
+        s("POST", "/face", {"edge": "south"})
+        # The connected board's panel fits the same way.
+        for edge in ["west", "north", "east", "south"]:
+            a("POST", "/face", {"edge": edge})
+            wait(lambda: state()["frontEdge"] == edge, 5, f"facing {edge}")
+            board.wait_for_timeout(500)
+            f = board.evaluate(FITS)
+            assert f["panel"] and f["note"] and f["surface"] and not f["hit"], f"the connected join panel does not fit facing {edge}: {f}"
+        # A phone on its network joins as ever.
+        lp = b.new_page(viewport=PHONE)
+        watch(lp, "Cy's phone")
+        lp.goto(st["joinUrl"])
+        lp.fill("input[name=name]", "Cy")
+        lp.click("button[type=submit]")
+        lp.wait_for_selector(".who h1 >> text=Cy")
+        assert [x for x in state(s)["players"] if x["name"] == "Cy"][0]["location"] == "local"
+        b.close()
+    assert not errors, errors
+    print("join_anywhere: ok")
+finally:
+    for proc in (cloud, den, hall, shed):
+        if proc:
+            proc.terminate()

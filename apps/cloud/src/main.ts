@@ -139,6 +139,8 @@ const cloud = await startCloud({
   dataLimitBytes: env.DATA_LIMIT_MB ? Number(env.DATA_LIMIT_MB) * 1024 * 1024 : undefined,
   // The PREVIEW / DRAFT sash on the public website (D-177): off since D-333; PREVIEW_BANNER=1 brings it back.
   previewBanner: env.PREVIEW_BANNER === "1",
+  // Tables' QR codes may point here (D-405): by default on an https address only; JOIN_LINKS=1 or 0 says otherwise.
+  joinLinks: env.JOIN_LINKS === "1" ? true : env.JOIN_LINKS === "0" ? false : undefined,
   tableRetention,
 });
 console.log(`[cloud] ${env.APP_VERSION || "dev"} listening on ${cloud.port}; console at ${consoleUrl ?? `${publicUrl}/admin`}; relays: ${cfTurn ? "Cloudflare TURN" : env.ICE_SERVERS ? "ICE_SERVERS" : "STUN only"}; admin sign-in: ${google ? `Google (${google.allowedEmails.length} allowed)` : "ADMIN_TOKEN only (development)"}`);
