@@ -158,8 +158,9 @@ jobs:
       # after 30 s.
       # apt tries each file again; the install is tried up to three times, 15 and 30 s apart (about 18 minutes at
       # most). A try ended by its time-out can leave dpkg interrupted and the apt-get it started as root still holding
-      # dpkg's lock: before each retry dpkg finishes its work (`dpkg --configure -a`, `apt-get -f install`), and apt
-      # waits up to 2 minutes for the lock, well within a try. As root (a self-hosted runner) no sudo. Only this setup
+      # dpkg's lock: before each retry that apt-get is ended (TERM, then KILL after 10 s; on a slow mirror it can go on
+      # downloading for minutes and hold the lock through both retries, D-404, as extra-games E-114), dpkg finishes its
+      # work (`dpkg --configure -a`, `apt-get -f install`), and apt waits up to 2 minutes for the lock, well within a try. As root (a self-hosted runner) no sudo. Only this setup
       # is retried, never a check.
       - name: Chromium's system dependencies
         if: steps.gate.outputs.tested != 'true'
@@ -170,6 +171,9 @@ jobs:
           for i in 1 2 3; do
             if [ "$i" -gt 1 ]; then
               sleep $(((i - 1) * 15))
+              $SUDO pkill -TERM -x apt-get || true
+              for _ in $(seq 10); do pgrep -x apt-get > /dev/null || break; sleep 1; done
+              $SUDO pkill -KILL -x apt-get || true
               $SUDO timeout -k 5 90 sh -c 'export DEBIAN_FRONTEND=noninteractive; dpkg --configure -a; apt-get -f install -y' || true
             fi
             timeout -k 10 270 python -m playwright install-deps chromium && exit 0

@@ -34,7 +34,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-356 | D-368 | The side column of a game's page stays in view only where it fits the window |
 | D-374, D-375 | D-377 | The wide bar hides only when there is still less to scroll a frame later; `touch_scroll.py` takes the bar's box at once, without D-375's 2 s wait |
 | D-026, D-033 | D-379 | The local join code is 4 digits; a remote player's invite code is 8 letters (no I or O); pairing and access codes keep the alphabet |
-| D-363, D-375 | D-383 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
+| D-363, D-375 | D-383, D-404 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
 | D-190 | D-389 | The screen's cookie is `SameSite=Lax`; on the screen, *Back to the table's computer* replaces the link; a start's screen options are not the screen's |
 | D-226, D-352 | D-392 | New AI players start with the table's starting values for the game (the window that chooses it), not only the manifest's; choosing the game again with other starting values changes the AI players that still have them |
 | D-175, D-288 | D-397 | *Play from the board* can't be switched on while someone is at the table with a phone (it no longer takes over that phone's seat); a phone is told before it types a name |
@@ -5179,3 +5179,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   held phone in order with the clock still held (both fail on the old handling), the bucket of their own, a finished
   game's statistics), `scripts/e2e/quiet.py` (a phone's tap lights its lamp on the board without a move; the picked
   colour placed at the timeout).
+- **D-404 · 2026-12-14 · Klaus** — **The apt retry of the browser's system packages ends the last try's `apt-get`
+  first (D-383).** extra-games found it (E-114): a try ended by its time-out left the `apt-get` it had started as root
+  running; on a slow mirror it went on downloading for minutes and held dpkg's lock through both retries, so all three
+  tries failed before any check ran. Before each retry `production-checks.yml` now ends a leftover `apt-get` (TERM, then
+  KILL after 10 s) before dpkg finishes its work. Klaus: apply it here too. Test: `tests/e2e-shards.test.ts`.
