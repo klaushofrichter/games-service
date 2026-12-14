@@ -223,6 +223,14 @@ export const manifestSchema = z.object({
    * table's board may, and remote boards with board control. The firing is logged like any timer, so replay is exact.
    */
   skipTimers: z.array(z.string().regex(/^[A-Za-z][\w-]{0,39}$/)).max(10).default([]),
+  /**
+   * Quiet intents (D-403): intent names that are not moves. A phone (or the board, with `boardIntents`, or an AI player)
+   * tells the game what its player is doing, a fitting picked and turned, a lamp lit, without making a move. The rules
+   * get them in `onIntent` like any intent and may accept (and change the state) or refuse; accepted ones are logged
+   * and replayed exactly. But they are not moves: the statistics don't count or time them, AI players and the board's
+   * pacing don't wait for them, and the Game Viewer shows them faintly, unnumbered.
+   */
+  quietIntents: z.array(z.string().regex(/^[A-Za-z][\w-]{0,39}$/)).max(10).default([]),
   lobbyButton: z.enum(["top-left", "top-right", "bottom-left", "bottom-right"]).default("bottom-right"),
   /**
    * Which way a running game may face on the table's board (D-227): `north-south` (the turn button flips between the
@@ -352,6 +360,11 @@ export interface LobbyState {
     prefs: Record<string, unknown>;
     /** Whether the game keeps data on the table (its manifest's `storage`, D-302): its board and decks get `ctx.store`. */
     storage: boolean;
+    /**
+     * The manifest's `quietIntents` (D-403): intent names that are not moves. The phone's `ctx.send` sends them at most
+     * one at a time per name, the newest winning.
+     */
+    quietIntents: string[];
     /** Where the game's rules for players are (`/games/<id>/how-to-play.md`), or null if it ships none (D-099). */
     howToPlay: string | null;
     /** The chosen settings as the rules page lists them: label and value, in the manifest's order. */

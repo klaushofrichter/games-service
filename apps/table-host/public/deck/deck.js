@@ -158,6 +158,36 @@ function send(ch, type, payload) {
   });
 }
 
+/**
+ * Quiet intents (D-403), the game's `quietIntents`: what the player is doing, not a move. One is sent at a time per name
+ * and at most every QUIET_GAP_MS; one sent meanwhile waits, and a newer one takes its place (the last selection wins):
+ * the replaced one resolves `{ ok: true, replaced: true }` without being sent.
+ */
+const QUIET_GAP_MS = 100;
+function quietSender(sendIntent) {
+  const lanes = new Map();
+  async function pump(lane) {
+    if (lane.busy || !lane.next) return;
+    lane.busy = true;
+    const wait = lane.last + QUIET_GAP_MS - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    const job = lane.next;
+    lane.next = null;
+    lane.last = Date.now();
+    job.resolve(await job.go());
+    lane.busy = false;
+    pump(lane);
+  }
+  return (name, payload) =>
+    new Promise((resolve) => {
+      const lane = lanes.get(name) ?? { busy: false, next: null, last: 0 };
+      lanes.set(name, lane);
+      lane.next?.resolve({ ok: true, replaced: true });
+      lane.next = { go: () => sendIntent(name, payload), resolve };
+      pump(lane);
+    });
+}
+
 // A short message (a refused move, D-191) floats over the top of the screen for three seconds instead of pushing the
 // page down: the game's status stays where it is.
 const toastEl = document.createElement("div");
@@ -1042,16 +1072,20 @@ async function showGame() {
     if (game !== mine) return;
     // What the game keeps on the table between games (D-302), if its manifest says `storage`.
     mine.store = state.game.storage ? gameStore((type, payload) => send("store", type, payload), state.game.id) : null;
+    // A rejected intent shows its reason here, so games need not toast it themselves.
+    const sendIntent = (name, payload) =>
+      send("game", "intent", { name, payload }).then((r) => {
+        if (!r.ok) toast(r.reason);
+        return r;
+      });
+    // Quiet intents (D-403) one at a time per name, the newest winning.
+    const quiet = new Set(state.game.quietIntents ?? []);
+    const sendQuiet = quietSender(sendIntent);
     mine.inst = mod.mount(body, {
       gameId: state.game.id,
       store: mine.store?.store,
       seat: gameMsg.seat,
-      // A rejected intent shows its reason here, so games need not toast it themselves.
-      send: (name, payload) =>
-        send("game", "intent", { name, payload }).then((r) => {
-          if (!r.ok) toast(r.reason);
-          return r;
-        }),
+      send: (name, payload) => (quiet.has(name) ? sendQuiet(name, payload) : sendIntent(name, payload)),
       // A live gesture for the boards (the sling, D-189): fire and forget, no answer, not logged.
       gesture: (data) => {
         if (ws?.readyState === 1) ws.send(JSON.stringify({ v: 1, ch: "game", type: "gesture", payload: data }));

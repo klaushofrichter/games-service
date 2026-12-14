@@ -8,6 +8,11 @@ history.
 
 ## [Unreleased]
 
+- Games can talk to the game without a move: intents a game lists in its manifest's `quietIntents` tell it what a
+  player is doing (a piece picked and turned, a lamp lit on the board) and are logged and replayed, but don't count as
+  moves in the statistics, don't hold up AI players or the board's pacing, and show faintly in the Game Viewer.
+  Consecutive ones share a log record when that replays the same; the phone sends the newest only. For Copper Pipes'
+  selection at the end of a turn; test game `lamps` (D-403).
 - Copper Pipes' page, for developers: its own look on the whole board and its brass *Awards and Results* button, kept to Copper Pipes (in place of the awards point; the landing page's awards tab shows them).
 - News is in the website's top bar, after FAQ (D-402).
 - Copper Pipes' page has its video, *Copper Pipes on the Game Table*, in a box under the links, like Skat's (D-401).

@@ -55,6 +55,8 @@ type Client = ({ ws: WebSocket; role: "board" } | { ws: WebSocket; role: "deck";
   /** Intents this connection may still send now (a token bucket, D-202). */
   tokens?: number;
   tokensAt?: number;
+  quietTokens?: number;
+  quietTokensAt?: number;
 };
 
 /** A WebSocket close reason holds at most 123 bytes (ws throws beyond): the refusal's text, cut to fit (D-379). */
@@ -75,6 +77,12 @@ const HELLO_MS = 10_000;
 /** Intents per connection: a burst of INTENT_BURST, then INTENT_RATE a second (D-202). People and boards stay far below. */
 const INTENT_BURST = 40;
 export const INTENT_RATE = 20;
+/**
+ * Quiet intents (D-403) have a bucket of their own per connection, of the same size: a player turning a fitting fast
+ * never runs out of moves. The phone's `ctx.send` sends them one at a time per name, at most every 100 ms.
+ */
+const QUIET_BURST = 40;
+export const QUIET_RATE = 20;
 
 /**
  * A sling gesture as the boards may see it (D-189, D-202): only the fields the sling uses, each of its kind, so a phone
@@ -227,7 +235,10 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     const timing = { timers: rt.timerDeadlines(), now: Date.now() };
     // A number the local board answers with "idle" once it has shown the message: AI players wait for it (D-141).
     const list = [...targets];
-    const seq = list.some((c) => c.role === "board" && !c.remote) ? table.nextBoardMessage() : 0;
+    // A quiet intent's change (D-403) has no number: the AI players don't wait for the board to show it, and the board
+    // still answers for the move before it once it has shown that. The game's end goes as always.
+    const quiet = table.quietBy !== null && !rt.over;
+    const seq = !quiet && list.some((c) => c.role === "board" && !c.remote) ? table.nextBoardMessage() : 0;
     const board = list.some((c) => c.role === "board") ? JSON.stringify(envelope("game", "board", { view: rt.boardView(), events, over: rt.over, seq, ...timing })) : "";
     // An AI player's move reaches the decks once the local board has shown it (D-143), so a phone says "Waiting for
     // Rosa" while the board shows Rosa's move, not the move before. Everything else goes at once, after what is held.
@@ -240,7 +251,12 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
         // afterBoard: the phone gets this once the board has shown it, so it need not stage the moves again (D-157).
         const payload = { seat: v.seat, view: v.view, events, over: rt.over, ...(hold ? { afterBoard: true } : {}) };
         if (hold) holdForBoard(c, seq, payload);
-        else {
+        else if (quiet && held.has(c)) {
+          // A phone still waiting for the board to show an AI player's move gets the quiet change right after it, in
+          // order: the view has that move in it already.
+          const q = held.get(c)!;
+          q.push({ seq: q.at(-1)!.seq, at: q.at(-1)!.at, payload });
+        } else {
           releaseHeld(c);
           sendText(c.ws, JSON.stringify(envelope("game", "view", { ...payload, ...timing })));
         }
@@ -767,7 +783,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     if ([...clients].filter((o) => o.role === "pending").length >= MAX_PENDING) return void ws.close(1013, "too many connections");
     clients.add(client);
     const helloTimer = setTimeout(() => client.role === "pending" && ws.close(4008, "no hello"), HELLO_MS);
-    // An intent costs a token; tokens come back at INTENT_RATE a second up to INTENT_BURST.
+    // An intent costs a token; tokens come back at INTENT_RATE a second up to INTENT_BURST. Quiet intents (D-403) take
+    // theirs from a bucket of their own.
     const intentAllowed = () => {
       const now = Date.now();
       client.tokens = Math.min(INTENT_BURST, (client.tokens ?? INTENT_BURST) + ((now - (client.tokensAt ?? now)) / 1000) * INTENT_RATE);
@@ -776,6 +793,16 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       client.tokens -= 1;
       return true;
     };
+    const quietAllowed = () => {
+      const now = Date.now();
+      client.quietTokens = Math.min(QUIET_BURST, (client.quietTokens ?? QUIET_BURST) + ((now - (client.quietTokensAt ?? now)) / 1000) * QUIET_RATE);
+      client.quietTokensAt = now;
+      if (client.quietTokens < 1) return false;
+      client.quietTokens -= 1;
+      return true;
+    };
+    /** A game intent may go now: a quiet one (D-403) from its own bucket, any other from the moves'. */
+    const allowed = (name: unknown) => (table.isQuietIntent(name) ? quietAllowed() : intentAllowed());
     ws.on("pong", () => (client.alive = true));
 
     const reply = (type: string, payload: unknown, seq?: number) => send(ws, envelope("system", type, payload, seq === undefined ? {} : { seq }));
@@ -919,7 +946,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
           return;
         }
         if (c.role === "board" && msg.ch === "game" && msg.type === "intent") {
-          if (!intentAllowed()) return reply("reject", { reason: "Too many moves at once" }, msg.seq);
+          if (!allowed(msg.payload?.name)) return reply("reject", { reason: "Too many moves at once" }, msg.seq);
           // A move made by touching the board (D-102): payload { playerId, name, payload }.
           const b = msg.payload ?? {};
           const r = table.boardIntent(b.playerId, { name: b.name, payload: b.payload }, remoteCtx ? remoteCtx.session : null);
@@ -957,7 +984,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
           }
         }
         if (c.role === "deck" && msg.ch === "game" && msg.type === "intent") {
-          if (!intentAllowed()) return reply("reject", { reason: "Too many moves at once" }, msg.seq);
+          if (!allowed(msg.payload?.name)) return reply("reject", { reason: "Too many moves at once" }, msg.seq);
           const r = table.intent(c.playerId, msg.payload);
           return r.ok ? reply("ack", {}, msg.seq) : reply("reject", { reason: r.reason }, msg.seq);
         }

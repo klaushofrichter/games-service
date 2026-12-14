@@ -82,7 +82,7 @@ function covered(spans: readonly Span[], from: number, to: number): number {
 
 /**
  * Moves and thinking time per player (D-140, D-395): the time a player had their move in front of them. A move's time
- * starts at the game's previous step (a move, a timer, a seat change, the start), or later, when the player's phone
+ * starts at the game's previous step (a move, a timer, a seat change, the start; never a quiet intent, D-403), or later, when the player's phone
  * got that step only once the table's board had shown it (the log's `delivered`, D-143); it leaves out the time the
  * game stood paused and the time the player's phone was away (`disconnected` to `reconnected`, D-119/D-144), both
  * counted once where they overlap. Without those records (an AI player, a seat with no phone, a log from before them)
@@ -124,7 +124,8 @@ function paceOf(log: readonly LogRecord[], players: { seat: number; name: string
       shown.set(r.seat, r.at);
       continue;
     }
-    if (r.t !== "intent" || !r.accepted) continue;
+    // A quiet intent (D-403) is no move: not counted, not timed, and the next move's time runs on from the step before.
+    if (r.t !== "intent" || !r.accepted || r.quiet) continue;
     if (last !== null) {
       // The previous step reached this player when their phone caught up with the board, if it did after the step.
       const from = Math.min(r.at, Math.max(last, shown.get(r.seat) ?? last));

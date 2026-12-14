@@ -53,8 +53,11 @@ export interface PlayerMeta {
 }
 
 export interface LogCounts {
+  /** Moves sent, accepted or not; quiet intents (D-403) are counted in `quiet` instead. */
   intents: number;
   rejected: number;
+  /** Quiet intents in the log (D-403), accepted or not; absent when there are none. */
+  quiet?: number;
   timers: number;
   errors: number;
 }
