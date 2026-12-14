@@ -2,9 +2,12 @@
 // The lobby owns the table; the running game owns everything inside it.
 import type { ScreenOptions } from "./screen-options.ts";
 import { EventEmitter } from "node:events";
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import {
+  CODE_ALPHABET,
   JOIN_CODE_DIGITS,
+  JOIN_KEY_LENGTH,
+  JOIN_REF_LENGTH,
   OLD_LOG_NOTE,
   PLAYER_COLORS,
   allowedPlayerCounts,
@@ -90,6 +93,11 @@ export interface TableConfig {
   joinRequestTtlMs?: number;
   /** Play from the board (D-175): the developer setting at start (BOARD_DECK=1). */
   boardDeck: boolean;
+  /**
+   * Phones may join through the game service (D-405) while the table is connected to it: on unless JOIN_ANYWHERE=0.
+   * Without the service it changes nothing.
+   */
+  joinAnywhere?: boolean;
 }
 
 interface Player extends PlayerInfo {
@@ -121,6 +129,19 @@ const isRemotePlace = (p: Player) => p.location === "remote" && !p.leftGame;
  * A local join or exchange code (D-379): 4 digits, 0000 to 9999, each equally likely, from the cryptographic source.
  * Guessing is held back by the server's lock-out after wrong codes (code-guard.ts).
  */
+/** A reference or key of the join link through the game service (D-405): `n` characters of CODE_ALPHABET, each equally likely. */
+function longToken(n: number): string {
+  let out = "";
+  for (let i = 0; i < n; i++) out += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  return out;
+}
+/** Two codes compared without telling by the time it takes where they differ. */
+function sameCode(a: string, b: string): boolean {
+  const x = Buffer.from(a.toUpperCase());
+  const y = Buffer.from(b);
+  return x.length === y.length && y.length > 0 && timingSafeEqual(x, y);
+}
+
 function shortToken(): string {
   return String(randomInt(10 ** JOIN_CODE_DIGITS)).padStart(JOIN_CODE_DIGITS, "0");
 }
@@ -343,6 +364,7 @@ export class Table extends EventEmitter {
       gamesKey: this.gamesKey(),
       summary: this.summary,
       joinUrl: this.currentJoin().url,
+      joinAnywhere: this.joinsThroughService ? { url: this.qrLink() } : null,
       cloud: this.cloud,
       pause: this.pause,
       needed: this.neededPlayers(),
@@ -511,6 +533,69 @@ export class Table extends EventEmitter {
   rotateJoinToken() {
     this.joinToken = this.freshToken();
     this.joinTokenExpires = this.config.joinTokenTtlMs > 0 ? Date.now() + this.config.joinTokenTtlMs : Infinity;
+    // The link through the game service changes with the code (D-405): the old QR code stops working there too.
+    this.anywhere = { ref: longToken(JOIN_REF_LENGTH), key: longToken(JOIN_KEY_LENGTH) };
+    this.emit("join-ref");
+  }
+
+  // ---------- joining through the game service (D-405) ----------
+
+  /**
+   * The board's QR code on a table connected to the game service is a link there, `<service>/t/<ref>#<key>`: the
+   * service finds the table by `ref` (it keeps only the hash) and brings the phone's browser to it, on the Wi-Fi or
+   * from outside; `key` never reaches the service (a link's fragment is not sent), and the table alone checks it.
+   * Both live in memory and are new with the join code: at every start, and with "New code".
+   */
+  private anywhere = { ref: "", key: "" };
+  /** The service's address for these links, once it has taken this table's reference (cloud.ts); "" until then. */
+  private anywhereBase = "";
+
+  /** The reference the service may know this table by, or null while joining through it is switched off. */
+  get joinRef(): string | null {
+    return this.config.joinAnywhere === false ? null : this.anywhere.ref;
+  }
+
+  /** The service took (or no longer takes) this table's reference: `base` is its public address, "" for none. */
+  setJoinService(base: string) {
+    const b = this.config.joinAnywhere === false ? "" : base.replace(/\/+$/, "");
+    if (b === this.anywhereBase) return;
+    this.anywhereBase = b;
+    this.changed();
+  }
+
+  /** Whether the board's QR code goes through the game service. It stays so while the connection is lost (the board warns). */
+  get joinsThroughService(): boolean {
+    return !!this.anywhereBase && this.config.joinAnywhere !== false;
+  }
+
+  private serviceLink(key: string) {
+    return this.joinsThroughService ? `${this.anywhereBase}/t/${this.anywhere.ref}#${key}` : "";
+  }
+
+  /** What the board's QR code holds: the link through the service, or the table's own address with the 4 digits. */
+  qrLink() {
+    return this.serviceLink(this.anywhere.key) || this.currentJoin().url;
+  }
+
+  /** What the QR code of an open exchange for someone at the table holds (D-159), or null. */
+  exchangeQrLink() {
+    const x = this.exchangeOpen;
+    if (!x || x.kind !== "local") return null;
+    return (x.key && this.serviceLink(x.key)) || x.url;
+  }
+
+  /** Whether `code` is the key of the board's QR code (D-405). */
+  isJoinKey(code: string) {
+    return sameCode(code, this.anywhere.key);
+  }
+
+  /**
+   * Whether a phone that came through the game service may use `code` (D-405): only the QR code's key, or an open
+   * exchange's; never the 4 digits, which ten thousand tries would find from anywhere.
+   */
+  serviceCodeOk(code: string) {
+    if (this.config.joinAnywhere === false) return false;
+    return this.isJoinKey(code) || (!!this.exchangeOpen?.key && this.exchangeOpen.kind === "local" && sameCode(code, this.exchangeOpen.key));
   }
 
   /** "New code" on the board: the old QR code stops working at once; players already in stay in. */
@@ -824,7 +909,7 @@ export class Table extends EventEmitter {
     const old = exchange ? this.seated().find((q) => q.seat === exchange.seat) : undefined;
     // Played from the board (D-175): no phone joins at the table.
     if (location === "local" && this.boardDeck && !fromBoard) throw new TableError(403, BOARD_DECK_NO_PHONES, "board-deck");
-    if (!fromBoard && !exchange && location === "local" && (!joinToken || joinToken.toUpperCase() !== this.currentJoin().token))
+    if (!fromBoard && !exchange && location === "local" && (!joinToken || (joinToken.toUpperCase() !== this.currentJoin().token && !this.isJoinKey(joinToken))))
       throw new TableError(403, "join code is invalid or expired (the table restarted, or a new code was made); scan the code the board shows now");
     if (location === "remote") this.assertRemoteRoom(remoteSession, old);
     // A player who left the running game (D-158) and scans the join code again with their name gets back the seat that
@@ -1821,7 +1906,7 @@ export class Table extends EventEmitter {
    * invite (remote). One at a time; a new one replaces it. Gone when someone takes the seat, it is cancelled, or the
    * game ends.
    */
-  private exchangeOpen: { seat: number; kind: "local" | "remote"; token: string; url: string; since: number; session?: string } | null = null;
+  private exchangeOpen: { seat: number; kind: "local" | "remote"; token: string; url: string; since: number; session?: string; /** The key of its link through the service (D-405). */ key?: string } | null = null;
 
   /**
    * Exchange the player in `seat` of the running game (D-159): `ai` at once (a new AI player; an AI seat changes its
@@ -1879,7 +1964,7 @@ export class Table extends EventEmitter {
     }
     const token = kind === "local" ? this.freshToken() : "";
     const link = kind === "local" ? `${this.config.publicUrl}/j/${token}` : url!;
-    this.exchangeOpen = { seat, kind, token, url: link, since: Date.now() };
+    this.exchangeOpen = { seat, kind, token, url: link, since: Date.now(), ...(kind === "local" ? { key: longToken(JOIN_KEY_LENGTH) } : {}) };
     this.changed();
     return { url: link };
   }
@@ -2008,7 +2093,8 @@ export class Table extends EventEmitter {
 
   /** Whether `token` is the open local exchange's code (a phone that scanned its QR code). */
   isExchangeToken(token: string) {
-    return !!this.exchangeOpen && this.exchangeOpen.kind === "local" && token.toUpperCase() === this.exchangeOpen.token;
+    const x = this.exchangeOpen;
+    return !!x && x.kind === "local" && (token.toUpperCase() === x.token || (!!x.key && sameCode(token, x.key)));
   }
 
   /** A code that is neither the join code nor the open exchange's (both are 4 digits now, D-379). */

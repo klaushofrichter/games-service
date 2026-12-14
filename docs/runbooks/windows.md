@@ -106,7 +106,8 @@ tests against the current `production` branches.
   with the starter `game-table.cmd`.
 - **Phones don't load the page**: check that the network is Private and that Node.js is allowed for Private networks
   (Windows Security › Firewall › *Allow an app through firewall*). The phone must be on the same WiFi, not on mobile
-  data.
+  data: this table runs without the Game Table service, and its board says "Local network only" beside the QR code
+  (D-405).
 - **A private repository is left out**: the GitHub account you signed in with can't read it, or it has no
   `production` branch. To sign in as someone else: `tools\gh\bin\gh.exe auth logout`, then start again.
 - **Port 8080 is in use**: another table is still running. Close its window, or start with `-Port 8081`.

@@ -68,6 +68,8 @@ interface Options {
   branch: string;
   signIn: boolean;
   service: boolean;
+  /** With the service: phones may join through it with the board's QR code (D-405); --no-join-anywhere switches it off. */
+  joinAnywhere: boolean;
   code?: string;
   home?: string;
   smokeTest: boolean;
@@ -90,7 +92,7 @@ interface Options {
 const COMMANDS = ["download-games", "installed-games"] as const;
 
 export function parseArgs(argv: string[]): Options {
-  const o: Options = { noUpdate: false, port: 8080, open: true, branch: "production", signIn: false, service: false, smokeTest: false, expectGames: [], screen: {}, saveGameKey: false, forgetGameKey: false, json: false };
+  const o: Options = { noUpdate: false, port: 8080, open: true, branch: "production", signIn: false, service: false, joinAnywhere: true, smokeTest: false, expectGames: [], screen: {}, saveGameKey: false, forgetGameKey: false, json: false };
   for (let i = 0; i < argv.length; i++) {
     if (i === 0 && (COMMANDS as readonly string[]).includes(argv[0].toLowerCase())) {
       o.command = argv[0].toLowerCase() as Options["command"];
@@ -111,6 +113,7 @@ export function parseArgs(argv: string[]): Options {
       case "branch": o.branch = value(); break;
       case "signin": o.signIn = true; break;
       case "service": o.service = true; break;
+      case "nojoinanywhere": o.joinAnywhere = false; break;
       case "code": o.code = value(); o.service = true; break;
       case "home": o.home = value(); break;
       case "version": case "v": o.showVersion = true; break;
@@ -157,6 +160,11 @@ export function readmeText() {
     "  --sign-in         download the public repositories with your GitHub sign-in too",
     "  --service         join the Game Table service (remote players); approve the table in the console",
     "  --code ABCD-EFGH  join the service with an access code from the console",
+    "                    With the service, the board's QR code is a link there: phones join on this network or from",
+    "                    outside. Without --service and --code (the default) the table is local: the QR code is this",
+    "                    computer's address, and phones join on this network only. If the internet is down, start",
+    "                    the table that way",
+    "  --no-join-anywhere  with the service: phones still join on this network only (JOIN_ANYWHERE=0)",
     "  --home DIR        another folder for downloads and data",
     ...SCREEN_OPTIONS_HELP,
     "                    and this starter opens that browser itself (Chrome, Chromium or Edge in kiosk mode, with a",
@@ -1012,6 +1020,8 @@ async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: 
   delete env.TABLE_CODE;
   if (o.service) env.CLOUD_URL = SERVICE_URL;
   if (o.code) env.TABLE_CODE = o.code;
+  // Phones join through the service while the table is connected to it (D-405), unless switched off for this start.
+  if (!o.joinAnywhere) env.JOIN_ANYWHERE = "0";
   // PUBLIC_URL set by the user wins (a VPN can make the default route's address the wrong one for phones).
   if (process.env.PUBLIC_URL) env.PUBLIC_URL = process.env.PUBLIC_URL;
   else if (ip) env.PUBLIC_URL = `http://${ip}:${o.port}`;

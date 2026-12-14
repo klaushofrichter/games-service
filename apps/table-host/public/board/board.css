@@ -144,6 +144,13 @@ html, body { overflow: hidden; }
 .join-big .code { font-family: var(--mono); font-size: 1.6em; letter-spacing: 0.18em; color: var(--brass); }
 .join-big .full-note { max-width: 360px; text-align: center; font-size: .85em; color: #f1a197; }
 .join .full-note { max-width: 250px; text-align: center; font-size: .78em; line-height: 1.4; color: var(--ink); }
+/* How phones reach the table, beside the QR code (D-405): its reach, "Local network only", or the lost connection. */
+.join-note { max-width: 250px; text-align: center; font-size: .7em; line-height: 1.35; color: var(--ink-soft); }
+.join-note.local { color: var(--brass); }
+.join-note.warn { color: #f1a197; border: 1px solid rgba(241,161,151,.45); border-radius: 8px; padding: 6px 8px; background: rgba(217,97,76,.1); }
+.join-big .join-note { max-width: 360px; font-size: .78em; }
+#center.sideways .join .join-note { text-align: left; }
+.pause-note { font-size: .8em; }
 .join .url { font-family: var(--mono); font-size: 0.78em; color: var(--ink); overflow-wrap: anywhere; text-align: center; }
 .join .code { font-family: var(--mono); font-size: 1.5em; letter-spacing: 0.18em; color: var(--brass); }
 /* Not connected to the table (D-241): no join code that may be stale, but a note in its place. */

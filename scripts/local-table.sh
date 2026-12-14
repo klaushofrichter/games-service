@@ -16,7 +16,8 @@
 #   scripts/local-table.sh --code ABCD-EFGH    approved at once with an access code from the console (D-113)
 # Updating (D-188) switches to the branch and fast-forwards it to GitHub's; it stops instead when this checkout has
 # changes of its own or the local branch has commits GitHub doesn't. No containers are built: Node runs the code.
-# Overrides (environment): TABLE_NAME, PORT, CLOUD_URL (empty = no cloud), PUBLIC_URL, SHOW_TEST_GAMES, DATA_DIR,
+# Overrides (environment): TABLE_NAME, PORT, CLOUD_URL (empty = no cloud), JOIN_ANYWHERE (0 = phones join on this
+# network only, also with the service, D-405), PUBLIC_URL, SHOW_TEST_GAMES, DATA_DIR,
 # TABLE_CODE (an access code; the same as --code).
 #
 # The table's identity (tableId, and its token once approved) and its board API key live in DATA_DIR (default

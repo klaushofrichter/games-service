@@ -2,7 +2,7 @@
 // metrics, retention setting sync, and log upload. Outbound HTTPS only.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import WebSocket from "ws";
 import { TableError, type Table } from "./table.ts";
 import type { LogStore } from "./logs.ts";
@@ -22,6 +22,17 @@ interface TableConfigMsg {
   /** The validity of the code that approved this table (D-112); absent from older services, null without a code. */
   accessCode?: { hint: string; expiresInMs: number | null } | null;
 }
+
+/**
+ * Heartbeats (D-405). The table asks the service every HEARTBEAT_MS, and an answer must come within 10 s, as before.
+ * One missed beat changes nothing (a hiccup, or the service restarting for a moment, must not pause a game or put a
+ * warning on the board); when the next beat is missed too, the connection is lost. The first good beat brings it
+ * back. So a lost connection shows after 15 to 50 s (at most: 15 s to the next beat, 10 s for it to time out, 15 s,
+ * 10 s more), inside the minute Klaus set, and nothing was made faster for it: no flapping matters more than speed.
+ */
+const HEARTBEAT_MS = 15_000;
+/** Beats missed in a row before the connection counts as lost. */
+export const MISSED_BEATS = 2;
 
 interface CloudLinkOptions {
   cloudUrl: string;
@@ -70,6 +81,8 @@ export class CloudLink {
     this.table.tableId = this.identity.tableId;
     // Logs go to the service from a queue on disk (D-116): now, and after every heartbeat until the service has them.
     this.table.on("logSaved", () => void this.flushUploads());
+    // "New code" on the board (D-405): the service learns the new reference now, so the old QR code ends there at once.
+    this.table.on("join-ref", () => this.identity.tableToken && this.table.cloud.status === "online" && void this.kick());
     await this.tick();
   }
 
@@ -182,7 +195,11 @@ export class CloudLink {
       if (msg.type !== "offer" || !this.gateway) return;
       try {
         if (this.table.remoteBanned(String(msg.session))) throw new Error("you were removed from this table"); // D-168
-        const sdp = await this.gateway.answer(String(msg.session), String(msg.sdp), msg.iceServers ?? [], typeof msg.invite === "string" ? msg.invite : undefined);
+        // A phone that joins through the service (D-405): only while this table lets phones in that way. What it may
+        // do is the table's to decide (the QR code's key, server.ts); the service only brings the connection.
+        const join = msg.join === true;
+        if (join && this.table.joinRef === null) throw new Error("This table lets phones join on its own network only.");
+        const sdp = await this.gateway.answer(String(msg.session), String(msg.sdp), msg.iceServers ?? [], !join && typeof msg.invite === "string" ? msg.invite : undefined, join ? "join" : "invite");
         ws.send(JSON.stringify({ type: "answer", session: msg.session, sdp }));
       } catch (err) {
         ws.send(JSON.stringify({ type: "error", session: msg.session, message: (err as Error).message }));
@@ -227,6 +244,9 @@ export class CloudLink {
       signal: AbortSignal.timeout(10_000),
     });
   }
+
+  /** Beats missed in a row (D-405); the connection is lost at MISSED_BEATS. */
+  private missed = 0;
 
   async tick() {
     // One conversation with the service at a time: a tick asked for while one runs follows it.
@@ -273,7 +293,11 @@ export class CloudLink {
       }
       // An approved table presents a code only until the service has accepted it (say, one typed on the board later).
       const present = code && this.codeStatus !== "accepted" ? { accessCode: code } : {};
-      const r = await this.req("POST", "/api/tables/heartbeat", { metrics: this.table.metrics, phase: this.table.phase, presence: this.table.presence(), ...present });
+      // The reference of the board's QR code (D-405), as its hash: the service finds this table by it and never
+      // learns the key. Null: phones join on the table's own network only.
+      const ref = this.table.joinRef;
+      const join = ref === null ? null : { ref: createHash("sha256").update(ref).digest("hex") };
+      const r = await this.req("POST", "/api/tables/heartbeat", { metrics: this.table.metrics, phase: this.table.phase, presence: this.table.presence(), join, ...present });
       if (r.status === 401) {
         // Revoked by an admin: forget the token and go back to pairing. Extra games go too: they were given to this
         // table while it was approved, and come back with the admin's ticks when it is approved again (D-097).
@@ -281,19 +305,30 @@ export class CloudLink {
         void this.extras?.sync([]);
         await this.save();
         this.codeStatus = null; // ask again: the hello says what became of the code
+        this.missed = 0;
+        this.table.setJoinService(""); // the QR code is the table's own address again (D-405)
         this.publish({ status: "revoked" });
         return this.schedule(this.o.pollMs ?? 5000);
       }
-      const b = (await r.json()) as { config?: TableConfigMsg; code?: unknown };
+      // Any other answer than the service's own is a missed beat (a proxy's error page while the service restarts).
+      if (!r.ok) throw new Error(`heartbeat ${r.status}`);
+      const b = (await r.json()) as { config?: TableConfigMsg; code?: unknown; join?: { url?: unknown } | null };
       if (b.config) this.applyConfig(b.config);
       if (code && "accessCode" in present) this.noteCode(b.code, code);
+      this.missed = 0;
+      // The service took the reference (D-405): the board's QR code goes through it from now on. A service from
+      // before that says nothing, and the QR code stays the table's own address.
+      if (ref !== null && ref === this.table.joinRef && typeof b.join?.url === "string" && /^https?:\/\//.test(b.join.url)) this.table.setJoinService(b.join.url);
       this.publish({ status: "online" });
       this.openSocket();
       void this.flushUploads();
     } catch {
-      this.publish({ status: "offline" });
+      // One missed beat is a hiccup (D-405): the table stays as it is until the next beat is missed too. A table
+      // that was not online has nothing to keep and says so at once.
+      this.missed++;
+      if (this.table.cloud.status !== "online" || this.missed >= MISSED_BEATS) this.publish({ status: "offline" });
     }
-    this.schedule(this.o.heartbeatMs ?? 15_000);
+    this.schedule(this.o.heartbeatMs ?? HEARTBEAT_MS);
   }
 
   private applyConfig(c: TableConfigMsg) {
