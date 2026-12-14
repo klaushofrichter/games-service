@@ -31,12 +31,43 @@ function clean(list: unknown): IceServer[] {
   return out;
 }
 
+/**
+ * The relay as the console shows it (D-407), so nobody has to read the log for it:
+ * - `kind`: "cloudflare" (a Cloudflare TURN key), "ice-servers" (a TURN server in ICE_SERVERS, which the service only
+ *   hands out and can't check), "none" (STUN only: nothing relays).
+ * - `state`, for Cloudflare: "ready" (credentials at hand, the last request worked), "keeping" (the last request
+ *   failed, the current credentials still hold), "failing" (it failed and there are none: STUN only), "unknown" (not
+ *   asked yet, or the credentials ran out with nobody connecting). Otherwise "fixed".
+ * - `error`: the last failure's reason as logged ("HTTP 401"); never the key.
+ */
+export interface RelayState {
+  kind: "cloudflare" | "ice-servers" | "none";
+  state: "ready" | "keeping" | "failing" | "unknown" | "fixed";
+  /** When Cloudflare last answered with credentials, when a request last failed, and until when the credentials hold. */
+  okAt: number | null;
+  failedAt: number | null;
+  error: string | null;
+  until: number | null;
+}
+
+export interface IceProvider {
+  (): Promise<IceServer[]>;
+  state(): RelayState;
+}
+
+const hasTurn = (list: IceServer[]) => list.some((s) => !!s.credential && [s.urls].flat().some((u) => /^turns?:/i.test(u)));
+
 /** The ICE servers for a new connection: Cloudflare's, kept and renewed, or the fallback. */
-export function iceProvider(fallback: IceServer[], cf: CloudflareTurn | null, log: (msg: string) => void = (m) => console.warn(`[cloud] ${m}`)) {
-  if (!cf) return async () => fallback;
+export function iceProvider(fallback: IceServer[], cf: CloudflareTurn | null, log: (msg: string) => void = (m) => console.warn(`[cloud] ${m}`)): IceProvider {
+  if (!cf) {
+    const fixed: RelayState = { kind: hasTurn(fallback) ? "ice-servers" : "none", state: "fixed", okAt: null, failedAt: null, error: null, until: null };
+    return Object.assign(async () => fallback, { state: () => fixed });
+  }
   let cached: { servers: IceServer[]; until: number } | null = null;
   let pending: Promise<void> | null = null;
   let failedAt = 0;
+  let okAt = 0;
+  let error: string | null = null;
   const url = `${cf.apiUrl ?? "https://rtc.live.cloudflare.com"}/v1/turn/keys/${encodeURIComponent(cf.keyId)}/credentials/generate-ice-servers`;
   const renew = async () => {
     try {
@@ -50,15 +81,31 @@ export function iceProvider(fallback: IceServer[], cf: CloudflareTurn | null, lo
       const servers = clean(((await r.json()) as { iceServers?: unknown }).iceServers);
       if (!servers.some((s) => s.credential)) throw new Error("no TURN server in the answer");
       cached = { servers, until: Date.now() + TTL_S * 1000 };
+      okAt = Date.now();
+      error = null;
     } catch (e) {
       failedAt = Date.now();
+      error = (e as Error).message.slice(0, 200);
       log(`Cloudflare TURN credentials: ${(e as Error).message}; ${cached && cached.until > Date.now() ? "keeping the current ones" : "using STUN only"}`);
     }
   };
-  return async (): Promise<IceServer[]> => {
+  const ice = async (): Promise<IceServer[]> => {
     const now = Date.now();
     if (cached && cached.until - now > RENEW_MS) return cached.servers;
     if (now - failedAt >= RETRY_MS) await (pending ??= renew().finally(() => (pending = null)));
     return cached && cached.until > Date.now() ? cached.servers : fallback;
   };
+  const state = (): RelayState => {
+    const valid = !!cached && cached.until > Date.now();
+    const failed = failedAt > okAt;
+    return {
+      kind: "cloudflare",
+      state: failed ? (valid ? "keeping" : "failing") : valid ? "ready" : "unknown",
+      okAt: okAt || null,
+      failedAt: failedAt || null,
+      error: failed ? error : null,
+      until: valid ? cached!.until : null,
+    };
+  };
+  return Object.assign(ice, { state });
 }

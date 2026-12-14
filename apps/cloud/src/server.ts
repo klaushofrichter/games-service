@@ -19,6 +19,7 @@ import { fillWallpapers, wallpaperFile, WALLPAPER_README } from "./site-wallpape
 import { FEED_PATH, fillNews, newsFeed } from "./site-news.ts";
 import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
+import { RELAY_FREE_GB, RelayUse } from "./relay-use.ts";
 import { DEFAULT_RETENTION, fate, HOUSEKEEPING_MS, policyLine, REMOVED_MEMORY_DAYS, removalAt, type TableRetention } from "./retention.ts";
 import { DEFAULT_KEY_MONTHS, hashKey, keyExpiry, keyNameFrom, keyPrefix, keyStale, keyState, keyUsable, newGameKey, newKeyId, normalizeKey, parseKeyScope, parseMonths, RECENT_DOWNLOADS, type GameKey, type KeyScope } from "./game-keys.ts";
 import { check, codeState, expiryFor, formatCode, hashCode, isExpired, newCode, newCodeId, newInviteCode, normalizeCode, parseScope, stale, VALIDITIES, type AccessCode, type CodeScope, type CodeStatus, type Validity } from "./access-codes.ts";
@@ -259,6 +260,13 @@ export interface CloudOptions {
   housekeepingMs?: number;
   /** The service's clock (default Date.now); tests pass a fake one to age tables. */
   now?: () => number;
+  /**
+   * The allowance the console sets the month's estimated relayed data beside, in GB (RELAY_FREE_GB, default 1000):
+   * Cloudflare's free allowance as the owner reads it from Cloudflare's pricing, not a fact this code knows (D-407).
+   */
+  relayFreeGb?: number;
+  /** How often the relay counts of open connections are written (default every minute; 0 = only with a change, a snapshot and at shutdown). */
+  relayFlushMs?: number;
 }
 
 interface TableRecord {
@@ -350,9 +358,25 @@ export function startCloud(o: CloudOptions) {
     const { repos, pairingCode, lastHello, ...rest } = t;
     store.put("table", t.tableId, { ...rest, repos: repoSpecs(repos) } satisfies StoredTable);
   };
+  /**
+   * How much the relay is used (D-407): what the tables report with their heartbeats, by month. Its records are
+   * written in one transaction, so the totals and what was counted of each open connection always match.
+   */
+  const relayUse = new RelayUse(
+    {
+      load: () => store.all("relay"),
+      save: (puts, deletes) =>
+        store.transaction(() => {
+          for (const { key, value } of puts) store.put("relay", key, value);
+          for (const key of deletes) store.delete("relay", key);
+        }),
+    },
+    clock,
+  );
   store.beforeSnapshot = () => {
     for (const t of seenOnly) if (tables.get(t.tableId) === t) saveTable(t);
     seenOnly.clear();
+    relayUse.flush();
   };
   const saveCode = (c: AccessCode) => store.put("code", c.id, c);
   const saveGameKey = (k: GameKey) => store.put("gamekey", k.id, k);
@@ -401,6 +425,8 @@ export function startCloud(o: CloudOptions) {
     tables.set(t.tableId, t);
     if (t.tokenHash) tokenIndex.set(t.tokenHash, t.tableId);
   }
+  // (Relay counts of a table the store no longer has, after a restore from an older snapshot, would stay for good.)
+  for (const { key } of store.all("relay")) if (key.startsWith("t:") && !tables.has(key.slice(2))) relayUse.removeTable(key.slice(2));
   /**
    * Tables the housekeeping pass removed (D-353), by id, so that the board of one that says hello again can say why it
    * pairs again. Only the id, when and after how many days; forgotten after a year.
@@ -836,6 +862,7 @@ export function startCloud(o: CloudOptions) {
     if (t.tokenHash) tokenIndex.delete(t.tokenHash);
     tableSockets.get(t.tableId)?.close(4001, "removed");
     presence.delete(t.tableId);
+    relayUse.removeTable(t.tableId); // its relay counts go with it; the service's totals keep them (D-407)
     seenOnly.delete(t);
     tables.delete(t.tableId);
     store.delete("table", t.tableId);
@@ -892,6 +919,8 @@ export function startCloud(o: CloudOptions) {
   };
   const pruneTimer = setInterval(prune, 600_000);
   pruneTimer.unref();
+  const relayTimer = o.relayFlushMs === 0 ? null : setInterval(() => relayUse.flush(), o.relayFlushMs ?? 60_000);
+  relayTimer?.unref();
   housekeeping();
   const housekeepingTimer = o.housekeepingMs === 0 ? null : setInterval(housekeeping, o.housekeepingMs ?? HOUSEKEEPING_MS);
   housekeepingTimer?.unref();
@@ -1104,13 +1133,16 @@ export function startCloud(o: CloudOptions) {
         }
         if (t.codeId !== was.codeId || JSON.stringify(t.metrics) !== was.metrics) saveTable(t);
         else seenOnly.add(t);
+        // Its remote connections, direct or relayed, with their time and bytes (D-407): numbers only, each checked.
+        // A table from before that sends none, and the console says so; the answer names the ended ones it counted.
+        const relayDone = b.relay && typeof b.relay === "object" ? relayUse.report(t.tableId, b.relay).done : (relayUse.silent(t.tableId), null);
         // The reference of the table's QR code, hashed (D-405); a table that sends none (an older one, or one that
         // lets phones join on its own network only) has none here. The answer tells the table that its QR code may
         // point here, and at which address.
         const ref = joinLinks && typeof b.join?.ref === "string" && /^[0-9a-f]{64}$/.test(b.join.ref) ? (b.join.ref as string) : null;
         setJoinRef(t.tableId, ref);
         const joins = joinLinks && ref !== null && joinRefs.get(ref) === t.tableId;
-        return json(res, 200, { config: tableConfig(t), ...(codeStatus ? { code: { status: codeStatus } } : {}), ...(joins ? { join: { url: o.publicUrl } } : {}) });
+        return json(res, 200, { config: tableConfig(t), ...(codeStatus ? { code: { status: codeStatus } } : {}), ...(joins ? { join: { url: o.publicUrl } } : {}), ...(relayDone ? { relay: { done: relayDone } } : {}) });
       }
       if (m === "GET" && (match = p.match(/^\/api\/tables\/bundles\/([0-9a-f]{64})$/))) {
         // Only the bundles of this table's repositories: a table can't fetch games it was not given.
@@ -1363,6 +1395,14 @@ export function startCloud(o: CloudOptions) {
           const sum = (k: string) => all.reduce((a, t) => a + (t.metrics[k] ?? 0), 0);
           const now = all.filter(online).map((t) => presence.get(t.tableId));
           return json(res, 200, { tables: all.length, remoteNow: now.reduce((a, p) => a + (p?.remoteConnected ?? 0), 0), watchersNow: now.reduce((a, p) => a + (p?.watchers ?? 0), 0), gamesPlayed: sum("gamesPlayed"), gamesTerminated: sum("gamesTerminated"), totalGameMs: sum("totalGameMs"), simulations: sum("simulations"), storage: storage() });
+        }
+        if (m === "GET" && p === "/admin/api/relay-use") {
+          // How much the relay is used, and whether it works right now (D-407). Asking also renews Cloudflare's
+          // credentials when they are due (at most once a minute after a failure), so the state is today's and not
+          // the last remote player's; the answer does not wait for it.
+          void iceFor().catch(() => {});
+          const names = new Map([...tables.values()].filter((t) => t.status !== "pending").map((t) => [t.tableId, t.name]));
+          return json(res, 200, { relay: iceFor.state(), freeGb: o.relayFreeGb ?? RELAY_FREE_GB, ...relayUse.view(names) });
         }
         if (m === "GET" && p === "/admin/api/settings") return json(res, 200, { ...settings, tableRetention: { ...retention, policy: policyLine(retention) } });
         if (m === "PUT" && p === "/admin/api/settings") {
@@ -1696,6 +1736,7 @@ export function startCloud(o: CloudOptions) {
       if (msg.type !== "offer" || typeof msg.sdp !== "string" || msg.sdp.length > 100_000) return;
       const tws = tableSockets.get(s.tableId);
       if (!tws || t?.status !== "approved") return sendJson(ws, { type: "error", message: "The table is not connected right now. Try again in a moment." });
+      relayUse.brokered(s.tableId); // an offer passed on: the service's own count beside the tables' reports (D-407)
       // `join` (D-405): a phone with the board's QR code. The table gives it a deck only, and checks the QR code's key.
       sendJson(tws, { type: "offer", session: id, sdp: msg.sdp, iceServers, ...(s.join ? { join: true } : { invite: s.invite }) });
     });
@@ -1713,7 +1754,8 @@ export function startCloud(o: CloudOptions) {
             clearInterval(pruneTimer);
             if (housekeepingTimer) clearInterval(housekeepingTimer);
             if (repoTimer) clearInterval(repoTimer);
-            store.close(); // writes the snapshot
+            if (relayTimer) clearInterval(relayTimer);
+            store.close(); // writes the snapshot (and before it the relay counts, beforeSnapshot)
             for (const c of wss.clients) c.terminate();
             wss.close();
             server.closeAllConnections();

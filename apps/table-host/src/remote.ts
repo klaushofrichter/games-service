@@ -8,6 +8,7 @@
 //   table → page  {k:"ping"}  and  page → table {k:"pong"}         liveness: a browser that vanishes
 //                                                                  without closing is dropped
 import { EventEmitter } from "node:events";
+import { randomInt } from "node:crypto";
 import { Readable } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { RTCPeerConnection, type RTCDataChannel } from "werift";
@@ -34,6 +35,100 @@ const JOIN_PATHS = /^\/((deck|shared|games)(\/|$)|j\/[A-Za-z0-9]{4,32}\/seat$)/;
 const MAX_REQUESTS = 8;
 const MAX_QUEUED = 400;
 const OPEN_TIMEOUT_MS = 30_000;
+
+/**
+ * Ended connections kept until the service has counted them (D-407); the oldest go first, uncounted. Every report
+ * carries them all: the service takes a connection that is missing from a report for one the table lost.
+ */
+const MAX_ENDED = 100;
+
+/**
+ * One connection for the service's count of relay use (D-407), all numbers: a random `id`, the `kind` (0 a remote
+ * player, 1 a watcher, 2 a phone with the board's QR code), how long it has been open and how long of that on a
+ * relayed path (ms), the bytes this table sent and received on direct paths and on relayed ones, whether it used the
+ * relay at any time (`relay`: 1 or 0), and for one that ended how long ago (`ended`, ms). Cumulative: the service
+ * counts what is new.
+ */
+export interface RelayConn {
+  id: number;
+  kind: 0 | 1 | 2;
+  ms: number;
+  relayMs: number;
+  direct: number;
+  relayed: number;
+  relay: 0 | 1;
+  ended?: number;
+}
+
+/**
+ * What a connection's statistics say about its path (`RTCPeerConnection.getStats()`, werift's or a browser's): the
+ * pair in use is relayed when its local or its remote candidate is a relay's (`candidateType: "relay"`), and the
+ * bytes of every pair, by whether it is relayed. `selected` is null while no pair is in use.
+ *
+ * The limit: the far end's candidate type is what its offer said. A browser whose relay candidate was not in the
+ * offer (it gathers for 4 s at most) shows as a peer-reflexive address and counts as direct.
+ */
+export function pathOf(stats: Iterable<any>): { selected: "relay" | "direct" | null; direct: number; relayed: number } {
+  const all = [...stats];
+  const byId = new Map<string, any>(all.map((s) => [String(s?.id), s]));
+  const viaRelay = (pair: any) => byId.get(pair.localCandidateId)?.candidateType === "relay" || byId.get(pair.remoteCandidateId)?.candidateType === "relay";
+  const bytes = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+  const pairs = all.filter((s) => s?.type === "candidate-pair");
+  let direct = 0;
+  let relayed = 0;
+  for (const p of pairs) viaRelay(p) ? (relayed += bytes(p.bytesSent) + bytes(p.bytesReceived)) : (direct += bytes(p.bytesSent) + bytes(p.bytesReceived));
+  // The pair in use: the transport's selected one; else (older statistics) the nominated pair that succeeded.
+  const chosen = all.find((s) => s?.type === "transport" && s.selectedCandidatePairId && byId.get(s.selectedCandidatePairId)?.type === "candidate-pair");
+  const pair = chosen ? byId.get(chosen.selectedCandidatePairId) : pairs.find((p) => p.selected || (p.nominated && p.state === "succeeded"));
+  return { selected: pair ? (viaRelay(pair) ? "relay" : "direct") : null, direct, relayed };
+}
+
+/** A connection's count for the service (D-407), from the moment its channel opens. */
+class Use {
+  readonly id = randomInt(1, 2 ** 48);
+  readonly openedAt = Date.now();
+  endedAt: number | null = null;
+  /** Its reading after the end is in: only then is it reported as ended, with its last counts. */
+  settled = false;
+  /** 0 a remote player, 1 a watcher, 2 a phone with the board's QR code: as the gateway last saw it. */
+  kind: 0 | 1 | 2 = 0;
+  private relayMs = 0;
+  private direct = 0;
+  private relayed = 0;
+  private everRelayed = false;
+  private onRelay = false;
+  private sampledAt = this.openedAt;
+  private readonly stats: () => Promise<Iterable<any>>;
+  constructor(stats: () => Promise<Iterable<any>>) {
+    this.stats = stats;
+  }
+
+  /**
+   * Read the path now. The time since the last reading counts for the path it showed then, so a path that changes
+   * (ICE moves to another pair) is counted on both sides of the change; the bytes are the pairs' own.
+   */
+  async sample() {
+    let p: ReturnType<typeof pathOf>;
+    try {
+      p = pathOf((await this.stats()) as Iterable<any>);
+    } catch {
+      return; // no statistics (the connection is gone): what was read last stands
+    }
+    const now = this.endedAt ?? Date.now();
+    if (this.onRelay) this.relayMs += Math.max(0, now - this.sampledAt);
+    this.sampledAt = Math.max(this.sampledAt, now);
+    if (p.selected) this.onRelay = p.selected === "relay";
+    this.direct = Math.max(this.direct, p.direct);
+    this.relayed = Math.max(this.relayed, p.relayed);
+    this.everRelayed ||= this.onRelay || this.relayed > 0;
+  }
+
+  record(): RelayConn {
+    const now = Date.now();
+    const ms = Math.max(0, (this.endedAt ?? now) - this.openedAt);
+    return { id: this.id, kind: this.kind, ms, relayMs: Math.min(ms, this.relayMs), direct: this.direct, relayed: this.relayed, relay: this.everRelayed ? 1 : 0, ...(this.endedAt !== null && this.settled ? { ended: Math.max(0, now - this.endedAt) } : {}) };
+  }
+}
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<unknown>;
 type Attach = (ws: any, req: IncomingMessage) => void;
@@ -120,6 +215,8 @@ class Session {
   proven = false;
   proveTimer: NodeJS.Timeout | undefined;
   readonly since = Date.now();
+  /** Its count for the service (D-407), once the channel is open. */
+  use: Use | null = null;
   private readonly gw: RemoteGateway;
   constructor(id: string, pc: RTCPeerConnection, gw: RemoteGateway, invite?: string, join = false) {
     this.id = id;
@@ -264,6 +361,9 @@ export class RemoteGateway {
         if (s.channel) return; // one channel per connection
         s.channel = ch;
         clearTimeout(s.openTimer);
+        // Established: it counts for the service from here (D-407). The statistics are the peer connection's own.
+        s.use = new Use(async () => (await pc.getStats()).values());
+        void s.use.sample(); // its path at the start, so the time until the first report counts for the right one
         s.startLiveness();
         if (s.join && !s.proven) {
           s.proveTimer = setTimeout(() => !s.proven && this.drop(session, s), this.proveMs);
@@ -293,7 +393,45 @@ export class RemoteGateway {
   drop(id: string, s: Session) {
     if (this.sessions.get(id) !== s) return;
     this.sessions.delete(id);
+    const use = s.use;
+    if (use) use.kind = this.kindOf(s); // before its boards close: a watcher is one with a board open
     s.close();
+    if (!use) return;
+    // Its last reading (the statistics outlive the closed connection); a report before that still has it as open.
+    use.endedAt = Date.now();
+    void use.sample().then(() => (use.settled = true));
+    this.endedConns.push(use);
+    if (this.endedConns.length > MAX_ENDED) this.endedConns.splice(0, this.endedConns.length - MAX_ENDED);
+  }
+
+  // ----- relay use, for the service's console (D-407) -----
+
+  /** Whether a remote browser's session is a watcher's now (host.ts asks the table); a remote player's otherwise. */
+  isWatcher: (session: string) => boolean = () => false;
+  /** Connections that ended and that the service has not counted yet, oldest first. */
+  private endedConns: Use[] = [];
+
+  private kindOf(s: Session): 0 | 1 | 2 {
+    return s.join ? 2 : this.isWatcher(s.id) ? 1 : 0;
+  }
+
+  /**
+   * The report for the next heartbeat: every open connection as it is now, and the ended ones the service has not
+   * acknowledged. The service counts what is new, so sending one again changes nothing there.
+   */
+  async relayReport(): Promise<RelayConn[]> {
+    await Promise.all([...this.sessions.values()].map((s) => s.use?.sample()));
+    // From here without a pause, so that every connection is in the report once: open, or ended.
+    const open = [...this.sessions.values()].filter((s) => s.use);
+    for (const s of open) s.use!.kind = this.kindOf(s);
+    return [...open.map((s) => s.use!), ...this.endedConns].map((u) => u.record());
+  }
+
+  /** The service counted these ended connections (or refused them for good): they are not sent again. */
+  relayAck(ids: unknown) {
+    if (!Array.isArray(ids) || !ids.length) return;
+    const done = new Set(ids);
+    this.endedConns = this.endedConns.filter((u) => !done.has(u.id));
   }
 
   /** End one browser's connection (a removed watcher, D-168). */

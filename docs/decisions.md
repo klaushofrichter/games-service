@@ -5317,3 +5317,80 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   keeps at least 28% of the width (and at least 6.5em); a table that still doesn't fit scrolls sideways as before.
   The website's game pages get the same first-column minimum. Every game's rules tables benefit. Test:
   `tests/rules-table.test.ts`.
+- **D-407 · 2026-12-14 · Klaus** — **The console counts how much the relay is used.** Klaus: he wants to see how
+  much the TURN relay (Cloudflare's, D-209) is used, to keep an eye on what it costs. The design is Claude's:
+  - **What can be known.** The service sees no relayed traffic: it goes through Cloudflare, and a direct connection
+    goes from the browser to the table. But each end of a WebRTC connection knows the pair of addresses it uses, and
+    whether one of them is a relay's, and counts the bytes on it. So the **table** counts: it is enrolled and its
+    heartbeat is authenticated, it has every remote connection in `remote.ts`, and it is still there when a browser
+    page has gone. A browser's own report would be untrusted and often missing.
+  - **What a table counts,** for every connection whose data channel opened (remote players and watchers from
+    invites, and phones that came with the board's QR code, D-405): when it began and ended, whether it was on a
+    relayed path, for how long, and the bytes the table sent and received, apart for direct and relayed paths. It
+    reads them from its own peer connection's statistics (werift's `getStats()`: the transport's selected candidate
+    pair, the candidates' `candidateType`, each pair's `bytesSent` and `bytesReceived`) when the channel opens, before
+    each heartbeat and once more when the connection has closed. A pair is relayed when its local **or** its remote
+    candidate is a relay's. The code makes no ICE restarts (a browser that lost its connection makes a new one, which
+    is a new connection here), but ICE may move to another pair by itself: each reading counts the time since the
+    last one for the path that reading showed, and every pair's bytes for its own kind of path.
+  - **The estimate.** *Relayed data* is, for relayed paths, the sum of what the table sent and what it received.
+    It is **our estimate, not Cloudflare's meter**: it leaves out the packet headers and TURN's own framing, the last
+    seconds of a connection whose table stopped, and tables that do not report; and Cloudflare may bill only one
+    direction of it. The billed numbers are in Cloudflare's dashboard (*Realtime › TURN*).
+  - **The limit of the detection.** The far end's candidate type is what its offer said. A browser gathers its
+    candidates for at most 4 s before it sends the offer; a relay candidate that comes later would show at the table
+    as a peer-reflexive address and count as direct. The table's own relay candidate is always known, and where a
+    relay is needed (a carrier's NAT) both ends usually have one.
+  - **How it reaches the service: with the heartbeat, numbers only** (D-214's rule: a table puts no text on the
+    console). `relay: { conns: [...] }`, one record per connection: a random number as its `id`, `kind` (0 a remote
+    player, 1 a watcher, 2 a phone with the QR code), `ms`, `relayMs`, `direct`, `relayed`, `relay` (1 when it used
+    the relay at any time) and, when it ended, `ended` (how long ago, so the table's clock does not matter). Every
+    open connection is in every report, with its counts so far; an ended one is sent until the service's answer
+    names it (`relay: { done: [ids] }`).
+  - **Restarts and lost messages count nothing twice.** The counts are cumulative per connection and the service
+    adds only what is new since the last report it counted, so a report that is lost or sent twice changes nothing,
+    and no counter goes back. A **table that restarts** has lost its connections; the browsers that come back are new
+    connections with new ids, and the old ones, missing from its next report, end at their last report (what they
+    carried after it, 15 s at most, is not counted). A **service that restarts** goes on from what it had counted of
+    each open connection: that is stored with the totals in one transaction (`Store.transaction`), so the two always
+    match, also after a crash. A connection that began or ended is written at once; the time and bytes of open ones
+    every minute, before each snapshot and at shutdown (a heartbeat alone still writes nothing, D-348).
+  - **What is checked.** A record is refused unless every field is a whole number in its range (40 days and 10 TB
+    at most, no more relayed time than time, no relayed bytes without the relay, no more than 1 Gbit/s); a
+    connection's time can't grow faster than the service's clock; a report has 160 records at most (a table has 28
+    connections at most and keeps 100 that ended), and a table brings 60 new connections a minute at most, the rest
+    with later reports.
+  - **What is kept:** per table and for the whole service, **monthly totals** (UTC months, the current one and
+    twelve before it): connections, how many used the relay, connected time, relayed time, bytes direct and bytes
+    relayed; besides, the connection offers the service itself passed on to each table, which it knows also for a
+    table that reports nothing. A connection is counted in the month the service first hears of it, its time and
+    bytes in the months they are reported in. And **the last 50 connections that ended** (table, kind, begin, end,
+    path, time, bytes) for troubleshooting. No address, no name of a player, nothing a table wrote. A table's record
+    goes with the table (Delete, and the 180 days of D-353), and its connections leave the list; the service's
+    totals keep what it counted.
+  - **Older tables** send no report: nothing breaks, nothing is counted for them, and the console says "no data
+    from this table's version" on their row, with the offers the service passed on to them. An older service
+    ignores the report, and the table keeps at most 100 ended connections for it.
+  - **The console** has a section *Relay use* after *Tables*: whether the relay is set up and works right now (what
+    the log says at start, D-211: "Cloudflare TURN is working", its credentials' expiry, the reason of a failure
+    such as `HTTP 401`, "STUN only", or a TURN server from `ICE_SERVERS`, which the service can't check); this
+    month's connections, how many used the relay (count and percent), relayed time and estimated relayed data;
+    "Estimated X of 1000 GB this month"; the kept months as a table; and, folded, *By table* and *Latest
+    connections*. `GET /admin/api/relay-use`, for admins like the console's other routes. Looking at it also renews
+    Cloudflare's credentials when they are due, so the state is today's, not the last remote player's.
+  - **The allowance is a setting, not a fact in the code:** `RELAY_FREE_GB` (default 1000), shown as "set as
+    Cloudflare's free allowance (check Cloudflare's pricing)". No price is in the code.
+  - **A relayed path in the checks.** The classification is tested with statistics made up for the purpose
+    (direct, the table's relay, the far end's relay, a path that changed); the real connection in the unit tests and
+    in the browser check is direct, since no TURN server runs there. A relayed connection counted from end to end
+    is seen first on the live service, with a phone on mobile data (the runbook's check).
+
+  *Implementation (Claude):* `apps/table-host/src/remote.ts` (`pathOf`, `Use`, `relayReport`, `relayAck`),
+  `cloud.ts` (the heartbeat's `relay`), `host.ts` (`isWatcher`); `apps/cloud/src/relay-use.ts` (`RelayUse`,
+  `parseConn`, `relayFreeGbFromEnv`), `turn.ts` (`RelayState`), `store.ts` (`transaction`, the `relay` records),
+  `server.ts` (the heartbeat, `/admin/api/relay-use`, `brokered`), `main.ts` (`RELAY_FREE_GB`),
+  `apps/cloud/public/admin.html`. Checks: `tests/relay-use.test.ts` (the path from statistics; months and their
+  roll-over; a restart of the table and of the service; bad reports; the limit on new connections; older tables;
+  a removed table; the relay's state; the endpoint's sign-in; a real connection from a paired table to the count
+  and its end), `scripts/e2e/join_anywhere.py` (the phone's connection on the console, an older table's row, the
+  counts after the service's restart).
