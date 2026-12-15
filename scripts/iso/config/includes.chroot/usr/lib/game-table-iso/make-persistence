@@ -5,8 +5,9 @@
 # Safety (Klaus): it only ever writes to the disk the running system was started from, and only when
 #   - the live medium (/run/live/medium) is a block device of that disk (not a copy in memory, not a file),
 #   - that disk is removable and on USB (what live-boot's persistence-media=removable-usb reads, nothing else),
-#   - the disk starts with this image (an ISO 9660 volume "GAMETABLE") and has the image's own partition table: MBR,
-#     no GPT, at most the image's partitions, all inside the image, a free entry left,
+#   - the disk starts with this image (an ISO 9660 volume "GAMETABLE") and has the image's own partition table: an MBR
+#     that isn't protective (the image's hybrid GPT stays as it is, unused by Linux), at most the image's partitions,
+#     all inside the image, a free entry left,
 #   - there is at least MIN_MB of free space after the image.
 # Otherwise it says why in the journal and the table starts without memory. It never touches another block device.
 # Idempotent: a stick that has a partition labelled "persistence" is left as it is. After creating one, the computer
@@ -67,7 +68,10 @@ iso_end=$((blocks * 4)) # in 512-byte sectors
 
 # The image's own partition table: MBR (the 0x55AA signature), no GPT, every partition inside the image's area.
 [ "$(rd 510 2 | od -An -tx1 | tr -d ' ')" = 55aa ] || refuse "$dev has no MBR"
-[ "$(rd 512 8)" != "EFI PART" ] || refuse "$dev has a GPT partition table, which this image doesn't make"
+# xorriso's isohybrid image also has a GPT (for some firmware), beside an MBR that isn't protective: Linux and UEFI then
+# use the MBR, and the GPT stays as it is. A disk whose MBR protects a GPT (an entry of type 0xEE) isn't this image's.
+gpt=""
+[ "$(rd 512 8)" = "EFI PART" ] && gpt=yes
 end=$iso_end
 free_slot=""
 for i in 0 1 2 3; do
@@ -81,6 +85,7 @@ for i in 0 1 2 3; do
   start="$(rd $((off + 8)) 4 | od -An -tu4 | tr -d ' ')"
   size="$(rd $((off + 12)) 4 | od -An -tu4 | tr -d ' ')"
   type="${entry:8:2}"
+  [ "$type" != ee ] || refuse "$dev has a GPT partition table (a protective MBR), not this image's"
   [ "$type" != 83 ] || refuse "$dev already has a Linux partition (entry $((i + 1))); it isn't changed"
   # (an image's partitions lie in it; some images append their EFI partition right after the ISO volume)
   [ $((start + size)) -le $((iso_end + 65536)) ] || refuse "$dev has a partition beyond the image (entry $((i + 1)))"
@@ -98,7 +103,7 @@ count=$((last - first))
 # The new entry: not active, type 0x83 (Linux), LBA only (CHS "beyond 8 GB").
 le32() { printf '\\x%02x\\x%02x\\x%02x\\x%02x' $(($1 & 255)) $((($1 >> 8) & 255)) $((($1 >> 16) & 255)) $((($1 >> 24) & 255)); }
 nr=$((free_slot + 1))
-log "adding partition $nr to $dev: from sector $first, $((count / 2048)) MB"
+log "adding partition $nr to $dev's MBR${gpt:+ (its hybrid GPT stays as it is)}: from sector $first, $((count / 2048)) MB"
 off=$((446 + 16 * free_slot))
 [ "$(rd "$off" 16 | od -An -tx1 | tr -d ' \n')" = 00000000000000000000000000000000 ] || refuse "the free entry changed"
 printf '%b' "\\x00\\xfe\\xff\\xff\\x83\\xfe\\xff\\xff$(le32 "$first")$(le32 "$count")" | dd of="$dev" bs=1 seek="$off" count=16 conv=notrunc status=none || refuse "writing the partition entry failed"

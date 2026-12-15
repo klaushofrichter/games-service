@@ -5626,7 +5626,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     boot stick only, keeping `/home` (the table's data, games, browser profile, keyboard) and
     `/etc/NetworkManager/system-connections` (Wi-Fi); then one restart. Its script refuses (and the table runs without
     memory) unless the disk behind `/run/live/medium` is removable, on USB, starts with this image (ISO 9660 volume
-    `GAMETABLE`) with the image's own MBR (no GPT, partitions inside the image, a free entry) and has 256 MB free after
+    `GAMETABLE`) with the image's own MBR (not protecting a GPT, partitions inside the image, a free entry) and has 256 MB free after
     it; it never touches another device, and a stick that has the partition is left as it is.
   - *Join from anywhere:* off (a local table, no service configuration, no secrets on the stick).
   - *Safety, Klaus's first requirement:* the stick never mounts, writes, changes or depends on the computer's disks or

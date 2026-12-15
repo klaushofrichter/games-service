@@ -57,7 +57,7 @@ describe("the USB stick's sources (D-414)", () => {
 
   it("make the memory partition only on the boot stick, after checks, and keep only /home and the Wi-Fi networks", () => {
     const s = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/make-persistence");
-    for (const check of ["/run/live/medium", "/sys/block/$disk/removable", "lsblk -dno TRAN", "CD001", "EFI PART", '"$VOLID"', "free_slot", "MIN_MB"]) expect(s).toContain(check);
+    for (const check of ["/run/live/medium", "/sys/block/$disk/removable", "lsblk -dno TRAN", "CD001", "EFI PART", '"$type" != ee', '"$VOLID"', "free_slot", "MIN_MB"]) expect(s).toContain(check);
     // It writes to one device only, the one found from the live medium: every write goes to "$dev" or its new partition.
     const writes = s.split("\n").filter((l) => /\bof=|mkfs|partx --add/.test(l));
     expect(writes.length).toBe(3);

@@ -154,7 +154,8 @@ own disks or settings. It is enforced in several layers:
 7. **The memory partition** is made by a script that refuses unless everything checks out: it takes the disk the
    live system was started from (the device behind `/run/live/medium`), requires it to be removable and on USB,
    requires it to start with this image (its ISO 9660 volume `GAMETABLE`) and to have the image's own partition table
-   (MBR, no GPT, only partitions inside the image, a free entry), and at least 256 MB free after the image. Then it
+   (an MBR that doesn't protect a GPT, only partitions inside the image, a free entry; the image's hybrid GPT, which
+   Linux doesn't use, stays as it is), and at least 256 MB free after the image. Then it
    writes one 16-byte partition entry and formats the new partition; it never touches another disk. Otherwise it
    says why in the journal (`journalctl -u game-table-persistence`) and the table runs without memory. A stick with a
    `persistence` partition is left as it is.
