@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Desktop images: the Copper Pipes title picture is no longer one of them (Klaus: it is the game's video title, not a desktop background), so `/desktop-images` shows ten again; the News entry on the desktop images says ten, and its strip of thumbnails is made again from the ten current pictures (with the Skat court's fixed jack).
 - Game pages: Skat's "More about" links two videos on its rules; Copper Pipes' video is Klaus's new cut, and its rules say from 7 seconds per turn (D-412).
 - The website's pictures are taken again from the current platform and games: the lobby of a connected table with
   its one QR code, the local address and the code, every game's landing pictures and page carousel (Copper Pipes'
