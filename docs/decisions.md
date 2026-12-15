@@ -5608,7 +5608,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     offline, the games brought up to date when online; for trying Game Table, a party at a friend's, a spare laptop),
     the file, its size (about 835 MB), the PCs it is for and the stick it needs; *Download the USB stick* at the stable
     address `…/releases/download/local-table/game-table-usb-stick.iso` and *The full guide*
-    (`docs/install/usb-stick.md` on GitHub). The three steps: write it (Rufus or balenaEtcher on Windows, `dd` in
+    (`/docs/install/usb-stick.md`, the website's copy, as the packages' cards link theirs). The three steps: write it (Rufus or balenaEtcher on Windows, `dd` in
     Terminal on a Mac, since recent balenaEtcher fails there with *h.requestMetadata is not a function*, `dd` on
     Linux), start from it with the PC's one-time boot menu, connect (a cable, or Wi-Fi once under *Advanced › This
     computer*). The safety promise in one line; what isn't on the stick yet (join from anywhere, private games).
@@ -5618,6 +5618,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - **Short mentions** where the website points to installing: the gamers' card on the landing page ("or start any PC
     from a USB stick"), the FAQ's *Can I install it locally to try it out?*, and the table page's software part (to
     try a computer first). Each links `/#usb-stick`.
+  - **The guide on the website:** the cloud service serves `docs/install/usb-stick.md` at `/docs/install/usb-stick.md`
+    beside the four install guides (`INSTALL_GUIDES`), so the Linux guide's relative link to it works on the website
+    too. The file comes with #621; the route reads it per request, so nothing is needed at build time, and the
+    service's check of it passes once #621 is on main. The News entry links the guide on GitHub, as the other entries
+    link the install guides.
   - **News:** an entry dated 2026-12-17, *Game Table from a USB stick: no installation*, with `draft: true` until
     Klaus publishes it; its picture is the board from the stick's boot test (`/site/news/usb-stick-board.webp`,
     1280 × 800).
@@ -5626,5 +5631,5 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - **Order:** the pull request merges only after #621 is merged and the image is published at the stable address;
     until then the download link would answer 404.
   *Implementation (Claude):* `apps/cloud/public/site-pages/{home,faq,table}.html`, `apps/cloud/src/site-news.ts`,
-  `apps/cloud/public/site/news/usb-stick-board.webp`. Checks: `tests/website.test.ts` (the sizes),
-  `tests/site-news.test.ts`.
+  `apps/cloud/public/site/news/usb-stick-board.webp`, `INSTALL_GUIDES` in `apps/cloud/src/server.ts`. Checks:
+  `tests/website.test.ts` (the sizes), `tests/site-news.test.ts`, `tests/cloud.test.ts` (the guide served and linked).
