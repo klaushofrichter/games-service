@@ -5576,3 +5576,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   *Implementation (Claude):* `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `apps/cloud/public/site/`,
   `apps/cloud/public/site-games/`, `apps/cloud/public/site-pages/{home,build}.html`. Checks: `tests/site-games.test.ts`,
   `tests/website.test.ts`, `scripts/e2e/website.py`.
+- **D-412 · 2026-12-15 · Klaus** — **Skat's page links two rules videos; Copper Pipes' video is the new cut.**
+  - *Skat:* Klaus: two YouTube videos explain the rules well (`watch?v=M4OmJ8wgQ8Y`, `watch?v=3SIyFzfDPHc`); they
+    go into the page's "More about Skat" links as plain links, not as embedded videos (the video box stays for the
+    game's own video, D-356). Their titles couldn't be read from here (YouTube is outside this session's network), so
+    the labels are plain ("Skat rules explained (video 1/2)", noted as YouTube); Klaus may rename them.
+  - *Copper Pipes:* Klaus's new video (1:56, the updated board, two bells) replaced the old one on YouTube, which was
+    deleted; the page's video box points at `youtu.be/SheDK7SQtLQ` (D-401). The page's rules are taken again from
+    Copper Pipes 2026.12.15.1 (time per turn from 7 seconds, E-117).

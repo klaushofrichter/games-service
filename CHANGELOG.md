@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Game pages: Skat's "More about" links two videos on its rules; Copper Pipes' video is Klaus's new cut, and its rules say from 7 seconds per turn (D-412).
 - The website's pictures are taken again from the current platform and games: the lobby of a connected table with
   its one QR code, the local address and the code, every game's landing pictures and page carousel (Copper Pipes'
   stay from D-410), the console, GE150 Pro's phone with favorites, and the settings windows with their new AI
