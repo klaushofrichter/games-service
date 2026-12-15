@@ -5584,3 +5584,15 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *Copper Pipes:* Klaus's new video (1:56, the updated board, two bells) replaced the old one on YouTube, which was
     deleted; the page's video box points at `youtu.be/SheDK7SQtLQ` (D-401). The page's rules are taken again from
     Copper Pipes 2026.12.15.1 (time per turn from 7 seconds, E-117).
+
+- **D-413 · 2026-12-15 · Klaus** — **A game's page can show a picture about the game; Copper Pipes' shows its AI
+  study.** Klaus, on Copper Pipes' AI study (extra-games E-118, E-119): offer the infographic on the game's page itself,
+  not as a link to the GitHub page, so it is duplicated but more accessible.
+  - `GamePage.picture` (`apps/cloud/src/site-games.ts`): a box in the side column under the video, styled like it: a
+    heading, a small copy of the picture (at most 420 px high on the page, the rest cut off), a title and a note. The
+    whole box is one link to the whole picture on this website, in a new tab. Both files are in
+    `public/site/games/<id>/`; the small copy's width and height are given, so nothing moves when it loads (D-359).
+  - Copper Pipes: `ai-study-small.webp` (720 × 1001, 82 KB) and `ai-study.webp` (2400 × 3336, 374 KB), from the
+    study's 2x picture; "AI players compared", "Which AI character wins?".
+  - The box's styles are on every game's page: Skat's page, the size test's example, is 16 553 bytes compressed, over
+    its 16 500 bound; the bound is now 17 000.
