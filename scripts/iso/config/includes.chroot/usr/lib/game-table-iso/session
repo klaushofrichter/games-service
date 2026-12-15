@@ -53,7 +53,9 @@ export TABLE_NAME="${TABLE_NAME:-Game Table}"
   { systemd-analyze; systemd-analyze blame | head -15; systemd-analyze critical-chain graphical.target; } 2>&1 | sed 's/^/  analyze: /'
 ) &
 
-for attempt in 1 2 3; do
+attempt=0
+while [ "$attempt" -lt 3 ]; do
+  attempt=$((attempt + 1))
   # With the internet the games are brought up to date from GitHub; without it the table starts at once with the
   # games in the image (or those downloaded at an earlier start, kept on the stick's memory partition).
   # A remembered Wi-Fi or a plugged-in cable is given up to 20 s to connect, so the first board already has the
@@ -69,6 +71,13 @@ for attempt in 1 2 3; do
   /opt/game-table/game-table --kiosk --no-open --repos none $update 2>&1 | stamp | tee -a "$LOGDIR/starter.log"
   rc=${PIPESTATUS[0]}
   mark "the table ended ($rc)"
+  # The computer page asked for a restart (new private games, D-417): start the table again.
+  if [ -e "$LOGDIR/restart-table" ]; then
+    rm -f "$LOGDIR/restart-table"
+    attempt=0
+    mark "restarting the table (asked on the computer page)"
+    continue
+  fi
   # Quit the table (the board's Advanced), or the browser closed: the computer powers off.
   [ "$rc" = 0 ] && break
   kill -0 "$browser" 2>/dev/null || break

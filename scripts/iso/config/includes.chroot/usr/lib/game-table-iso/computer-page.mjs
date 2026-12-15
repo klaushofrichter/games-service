@@ -9,8 +9,25 @@
 import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { downloads, lanAddress, phoneServer, phoneTokens, runStarter, parseStarterJson, GAME_KEY_RE, cleanKey } from "./game-key-page.mjs";
+
+/** The table's starter (the Linux package), for the private games (D-417). */
+const STARTER_DEFAULT = "/opt/game-table/game-table";
+/** The phone's page for a game key (D-417): on this port of the computer's network address, only while it is shown. */
+const PHONE_PORT_DEFAULT = 8091;
+/** The session restarts the table when this file is there and the table ends (D-417), instead of powering off. */
+const restartFile = join(homedir(), ".local", "share", "game-table-iso", "restart-table");
+
+/** QR codes from the table's own runtime (its qrcode package), or this checkout's when run from it (tests). */
+function qrcode() {
+  const require = createRequire(import.meta.url);
+  const here = dirname(fileURLToPath(import.meta.url));
+  return require(require.resolve("qrcode", { paths: ["/opt/game-table/runtime", join(here, "../../../../../../..")] }));
+}
 
 /** Keyboard layouts offered (X keyboard names); the first is the image's default. */
 export const LAYOUTS = [
@@ -91,7 +108,7 @@ function run(cmd, args, timeout = 30000) {
 
 const keyboardFile = join(homedir(), ".config", "game-table-iso", "keyboard");
 
-async function status() {
+async function status(ctx) {
   const dev = await run("nmcli", ["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]);
   const devices = dev.out.split("\n").filter(Boolean).map(splitTerse).map(([device, type, state, connection]) => ({ device, type, state, connection }));
   const wifiDevice = devices.find((d) => d.type === "wifi");
@@ -103,7 +120,41 @@ async function status() {
   const memoryLog = (await readFile("/run/game-table-persistence.log", "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
   const mounts = await readFile("/proc/mounts", "utf8").catch(() => "");
   const memory = { on: /\/run\/live\/persistence\//.test(mounts), last: memoryLog.at(-1) ?? "" };
-  return { memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout };
+  const installed = parseStarterJson((await runStarter(ctx.starter, ["installed-games", "--json"], { timeoutMs: 30_000 })).out);
+  const phone = ctx.tokens.active();
+  const phoneUrl = phone && ctx.phoneLink ? ctx.phoneLink : null;
+  const phoneQr = phoneUrl ? await qrcode().toString(phoneUrl, { type: "svg", margin: 1, color: { dark: "#000000", light: "#ffffff" } }).catch(() => "") : "";
+  return { memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: { installed, job: ctx.dl.state(), phone, phoneUrl, phoneQr } };
+}
+
+/** The private games' part of the page (D-417): the key, the download, the phone's code, what is installed. */
+function gamesSection(s) {
+  const g = s.games;
+  const inst = g.installed;
+  const keyLine = inst?.savedKey
+    ? `A game key is saved: <b>${esc(inst.key?.prefix ?? "gtk_")}…</b>${inst.key?.expiresAt ? `, it may download until ${esc(String(inst.key.expiresAt).slice(0, 10))}` : ""}.`
+    : "No game key is saved.";
+  const where = s.memory.on ? "The key and the games are kept on the stick." : "<b>Without memory</b> the key and the games last until power off.";
+  const pk = (inst?.packages ?? []).map((p) => `<li><b>${esc(p.repository.split("/").pop())}</b>: ${esc((p.games ?? []).map((x) => `${x.name ?? x.id} ${x.version ?? ""}`.trim()).join(", ") || "no games")}</li>`).join("");
+  const job = g.job;
+  let jobHtml = "";
+  if (job?.running) jobHtml = `<div class="msg" data-running>Downloading the private games for ${esc(job.key)} … <span class="faint">(this takes a moment)</span></div>`;
+  else if (job) {
+    const games = job.packages.filter((p) => p.downloadedNow).map((p) => `<li>${esc(p.games.join(", ") || p.repository)}</li>`).join("");
+    jobHtml = `<div class="msg">${esc(job.message)}${games ? `<ul>${games}</ul>` : ""}
+      ${job.exitCode === 0 ? `<form method="post" action="/games/restart" class="row" style="margin-top:10px"><button>Restart the table with the games</button><span class="faint">A game that is on ends.</span></form>` : ""}</div>`;
+  }
+  const phone = g.phone
+    ? `<div class="net on" id="phone"><div style="flex:0 0 220px;background:#fff;padding:8px;border-radius:10px">${g.phoneQr}</div>
+        <div class="name">Scan this with a phone on the same Wi-Fi, and paste the key there.<div class="faint">${esc(g.phoneUrl)}<br>It works once, for ${Math.max(1, Math.round((g.phone.expires - Date.now()) / 60000))} more minutes, and only while this page shows it.</div>
+        <form method="post" action="/phone-key/cancel" style="margin-top:10px"><button class="quiet">Close</button></form></div></div>`
+    : "";
+  return `<h2>Private games</h2>
+<p class="faint">A game key (it starts with gtk_) downloads the private games it covers from games.skylar.technology, without a GitHub account. ${where}</p>
+<p>${keyLine}</p>${pk ? `<ul>${pk}</ul>` : ""}
+${jobHtml}${phone}
+${job?.running ? "" : `<form method="post" action="/games/download" class="net"><input class="pw" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="gtk_…" required><button>Download</button></form>
+<div class="row">${g.phone ? "" : `<form method="post" action="/phone-key"><button class="quiet">Type it on a phone…</button></form>`}${inst?.savedKey ? `<form method="post" action="/games/forget"><button class="quiet">Forget the key</button></form>` : ""}</div>`}`;
 }
 
 function page(s, board, message) {
@@ -149,6 +200,7 @@ ${message ? `<div class="msg">${esc(message)}</div>` : ""}
 <h2>Wi-Fi</h2><p class="faint">Choose a network and type its password once: it is kept on the stick and used at every start. Phones must be on the same network to join.</p>
 ${nets}
 ${saved}
+${gamesSection(s)}
 <h2>Memory</h2><p>${s.memory.on ? "On: the table's data and the Wi-Fi networks are kept on the stick." : "Off: nothing is kept after power off."}</p>${s.memory.last ? `<div class="faint">${esc(s.memory.last)}</div>` : ""}
 <h2>Keyboard</h2><form method="post" action="/keyboard" class="row"><select name="layout">${LAYOUTS.map(([id, name]) => `<option value="${id}"${id === s.layout ? " selected" : ""}>${esc(name)}</option>`).join("")}</select><button>Use</button></form>
 <h2>Power</h2><p class="faint">Power off, then take the stick out: the computer is as it was. Its own disks were never used.</p>
@@ -157,6 +209,27 @@ ${saved}
 </main>
 <div id="osk" aria-hidden="true"></div>
 <script>
+// While a download runs or the phone's code is shown, look for a change and show it; leaving the page ends the code.
+(() => {
+  let leaving = false;
+  const watch = document.querySelector("[data-running]") || document.getElementById("phone");
+  if (watch) {
+    let last = null;
+    const look = async () => {
+      try {
+        const v = await (await fetch("/status", { cache: "no-store" })).text();
+        if (last !== null && v !== last) return ((leaving = true), location.reload());
+        last = v;
+      } catch {}
+      setTimeout(look, 1500);
+    };
+    look();
+  }
+  document.addEventListener("submit", () => (leaving = true));
+  addEventListener("pagehide", () => {
+    if (!leaving && document.getElementById("phone")) navigator.sendBeacon("/phone-key/cancel");
+  });
+})();
 // An on-screen keyboard for the password, for a touch screen without a keyboard.
 (() => {
   const rows = { a: ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"], s: ["!@#$%^&*()", "-_=+[]{};:", "'\\"\\\\|,.<>/", "?~\`"] };
@@ -226,14 +299,30 @@ async function body(req) {
   return Object.fromEntries(new URLSearchParams(s));
 }
 
-export function start(port, board) {
+export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env } = {}) {
+  const tokens = phoneTokens();
+  const dl = downloads(starter, { env });
+  let expireTimer = null;
+  const ctx = { starter, tokens, dl, phoneLink: null };
+  const closePhone = () => {
+    tokens.cancel();
+    phone.close();
+    ctx.phoneLink = null;
+    clearTimeout(expireTimer);
+  };
+  const phone = phoneServer({ tokens, dl, onUsed: () => setTimeout(closePhone, 3000) });
   const server = createServer(async (req, res) => {
     const send = (code, type, text, headers = {}) => (res.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-frame-options": "DENY", ...headers }), res.end(text));
     if (!allowed({ method: req.method, host: req.headers.host, origin: req.headers.origin }, port)) return send(403, "text/plain", "not from this page");
     const url = new URL(req.url ?? "/", "http://x");
     try {
       if (req.method === "GET" && url.pathname === "/starting") return send(200, "text/html; charset=utf-8", startingPage(board));
-      if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(), board, url.searchParams.get("m") ?? ""));
+      if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? ""));
+      // What the page watches while a download runs or the phone's code is shown (never the key).
+      if (req.method === "GET" && url.pathname === "/status") {
+        const j = dl.state();
+        return send(200, "application/json", JSON.stringify({ job: j ? { running: j.running, finished: j.finished ?? null } : null, phone: !!tokens.active() }));
+      }
       if (req.method !== "POST") return send(404, "text/plain", "not found");
       const f = await body(req);
       let m = "";
@@ -255,6 +344,36 @@ export function start(port, board) {
         await mkdir(dirname(keyboardFile), { recursive: true });
         await writeFile(keyboardFile, id + "\n");
         m = r.ok ? `The keyboard is ${LAYOUTS.find(([l]) => l === id)[1]} now, also at the next starts.` : `Saved for the next start (${r.err}).`;
+      } else if (url.pathname === "/games/download") {
+        const key = cleanKey(f.key);
+        if (!GAME_KEY_RE.test(key)) m = "That is not a game key: a game key starts with gtk_ and is about 47 characters long.";
+        else if (!dl.start(key)) m = "A download is running already.";
+      } else if (url.pathname === "/games/forget") {
+        const r = await runStarter(starter, ["--forget-game-key"], { env, timeoutMs: 30_000 });
+        m = r.code === 0 ? "The game key is forgotten. The games it downloaded stay installed." : "The key could not be forgotten.";
+      } else if (url.pathname === "/games/restart") {
+        // The session sees the file and starts the table again (with the new games) instead of powering off.
+        await mkdir(dirname(restartFile), { recursive: true });
+        await writeFile(restartFile, new Date().toISOString() + "\n");
+        await run("pkill", ["-TERM", "-f", "launch.ts --kiosk"]);
+        m = "The table restarts with the games: the board comes back by itself in a moment.";
+      } else if (url.pathname === "/phone-key") {
+        const ip = await lanAddress();
+        if (!ip) m = "This computer is not on a network: connect it to the Wi-Fi first, then the phone can reach it.";
+        else {
+          const t = tokens.create();
+          try {
+            await phone.open(phonePort);
+            ctx.phoneLink = `http://${ip}:${phonePort}/k/${t.token}`;
+            clearTimeout(expireTimer);
+            expireTimer = setTimeout(closePhone, t.expires - Date.now());
+          } catch {
+            closePhone();
+            m = "The phone's page could not be opened.";
+          }
+        }
+      } else if (url.pathname === "/phone-key/cancel") {
+        closePhone();
       } else if (url.pathname === "/power") {
         const what = f.do === "restart" ? "reboot" : "poweroff";
         send(200, "text/html; charset=utf-8", `<!doctype html><meta charset="utf-8"><body style="background:#14211b;color:#f3ead8;font:28px system-ui;display:grid;place-items:center;height:100vh;margin:0">${what === "reboot" ? "Restarting…" : "Powering off… Take the stick out when the computer is off."}</body>`);
@@ -269,6 +388,7 @@ export function start(port, board) {
     }
   });
   server.listen(port, "127.0.0.1");
+  server.on("close", closePhone);
   return server;
 }
 
@@ -277,6 +397,6 @@ if (import.meta.main) {
     const i = process.argv.indexOf(`--${n}`);
     return i > 0 ? process.argv[i + 1] : d;
   };
-  start(Number(arg("port", "8090")), arg("board", "http://localhost:8080/board/"));
+  start(Number(arg("port", "8090")), arg("board", "http://localhost:8080/board/"), { starter: arg("starter", STARTER_DEFAULT), phonePort: Number(arg("phone-port", String(PHONE_PORT_DEFAULT))) });
   console.log(`computer page on http://127.0.0.1:${arg("port", "8090")}/`);
 }
