@@ -68,7 +68,7 @@ PLAN = [
     ("mexican-train", {"rounds": 3, "turnSeconds": 0}, 6, ["Klaus"], 5, 240),
     ("last-card", {"turnSeconds": 0, "tapToPlay": True}, 6, ["Klaus"], 5, 60),
     ("skat", {"hands": "3", "turnSeconds": 0, "nextSeconds": 0}, 3, ["Klaus"], 2, 240),
-    ("copper-pipes", {"mode": "scoring", "boiler": True, "hand": "3", "teams": False, "turnSeconds": 30}, 6, ["Klaus"], 5, 300),
+    ("copper-pipes", {"mode": "scoring", "boiler": True, "hand": "3", "teams": False, "turnSeconds": "30"}, 6, ["Klaus"], 5, 300),
 ]
 
 # FreeCell's card designs, as the game's assets/cards.js names them

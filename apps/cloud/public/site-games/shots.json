@@ -545,14 +545,14 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Six players mid-game, and the brass pressure gauge rising beside the plate of the player on turn."
+   "caption": "Six players mid-game: the player scales beside the hex, the pressure gauge beside the player on turn."
   },
   {
    "src": "/site/games/copper-pipes/settings.webp",
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "The settings window: how to win, the Boiler, fittings in each hand, teams and time per turn."
+   "caption": "The settings window: how to win, the Boiler, fittings in each hand, teams, and a time per turn up to 120 s."
   },
   {
    "src": "/site/games/copper-pipes/ai.webp",
@@ -573,14 +573,14 @@
    "width": 500,
    "height": 1082,
    "kind": "phone",
-   "caption": "Your fittings stay on your phone: turn one and see where your steam would go."
+   "caption": "Your fittings stay on your phone; the one you turn stands out on the map, with your steam's route."
   },
   {
    "src": "/site/games/copper-pipes/eight.webp",
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Eight AI players with the Boiler turned off: the middle is a cell like any other."
+   "caption": "Eight AI players, Boiler off: lamps lit while a front runs, a gold frame on the leader's dial."
   },
   {
    "src": "/site/games/copper-pipes/teams.webp",
@@ -601,7 +601,7 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "The end of a game for eight: the ranking beside the board, the winning pipe glowing, the brass Awards button."
+   "caption": "The end of a game for eight: utilization in the status, the ranking, the winning pipe glowing."
   },
   {
    "src": "/site/games/copper-pipes/results.webp",
@@ -615,7 +615,7 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "One player, for points: Klaus alone, his pipe winding across the board."
+   "caption": "One player, for points: Klaus begins at once; the pile thermometer stands beside his scale."
   }
  ],
  "fm1-synth": [

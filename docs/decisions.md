@@ -5507,3 +5507,27 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `common.qr_text`, holds the table's join link; the text; ✕, a tap on the QR code, a tap beside it, Enter, Space and
   Escape; *New code* while open; all four facings; the minute, on the board's clock; the board on another screen, a
   browser that reaches the table from 127.0.0.2 through `common.device_relay`, now shared with `board_screen.py`).
+
+## Copper Pipes' website pictures from 2026.12.14.6 (15 Dec 2026)
+
+- **D-410 · 2026-12-15 · Klaus** — **Copper Pipes' pictures and page taken again from 2026.12.14.6.** Klaus asked for
+  the pictures of D-400 to be taken again from the current game (extra-games production 2026.12.14.6), the video box
+  (D-401) left as it is. The same eleven pictures, by the same command, now show what the game gained since
+  2026.12.13.6 (extra-games E-107 to E-116): the player scales beside the hex with their lamps lit in the players'
+  colours and the leader's dial framed in gold (the landing picture and the eight AI players), *Time per turn* as a
+  choice from No limit to 120 seconds in the settings window, the fitting about to be placed standing out on the
+  phone's map, utilization in the end status beside the ranking of eight, and the game for one begun at once, the pile
+  thermometer beside its single scale. The captions say so and stay within about 110 characters (D-400, D-359).
+  - *The scripts:* the time per turn is given as a choice, a string (`"30"`, `"0"`); a game for one no longer presses
+    *Start* on the board, since a player alone begins at once (E-111); a game of two or more still chooses who
+    starts on the board, and the phone still shows the whole board by a double-tap on the map. No selector for the
+    phone map's old buttons was left to remove.
+  - *The page:* the text adds clockwise play, a player alone beginning at once, the scales and the pile thermometer
+    beside the board, utilization at the end, the highlighted fitting on the phone, the time per turn from 5 to 120
+    seconds, and the table placing the player's own pick when the time runs out; a point for developers shows that
+    pick as a quiet intent (D-403). The landing card mentions the scales. The page's data (rules, settings) comes from
+    2026.12.14.6.
+  *Implementation (Claude):* `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `apps/cloud/src/site-games.ts`,
+  `apps/cloud/public/site-pages/home.html`, `apps/cloud/public/site-games/{copper-pipes,shots}.json`,
+  `apps/cloud/public/site/copper-pipes*.webp`, `apps/cloud/public/site/games/copper-pipes/`. Checks:
+  `tests/site-games.test.ts`, `scripts/e2e/website.py`.
