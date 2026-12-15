@@ -1,7 +1,7 @@
 """Helpers shared by the browser end-to-end checks (play.py, layout.py, admin.py, remote.py, …) and the website's
 screenshot scripts. The scripts run as `python3 scripts/e2e/<name>.py`, so this module is importable as `common`.
 """
-import contextlib, json, os, subprocess, tempfile, time, urllib.request
+import contextlib, json, os, socket, subprocess, tempfile, threading, time, urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # the dev Table Host that run-all.sh starts for play.py and layout.py
@@ -150,6 +150,40 @@ def start_table(port, **env):
     return proc
 
 
+def device_relay(port, table_port, source="127.0.0.2"):
+    """`source`:port → the table on `table_port`, connecting from `source` (HTTP and WebSockets alike): a browser that
+    opens http://127.0.0.2:port is another device on the table's network as far as the table can tell, not its own
+    computer (the board on another screen, D-190)."""
+    srv = socket.socket()
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind((source, port))
+    srv.listen(32)
+
+    def pipe(a, b):
+        try:
+            while data := a.recv(65536):
+                b.sendall(data)
+        except OSError:
+            pass
+        finally:
+            for x in (a, b):
+                try:
+                    x.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+    def serve():
+        while True:
+            c, _ = srv.accept()
+            u = socket.socket()
+            u.bind((source, 0))
+            u.connect(("127.0.0.1", table_port))
+            threading.Thread(target=pipe, args=(c, u), daemon=True).start()
+            threading.Thread(target=pipe, args=(u, c), daemon=True).start()
+
+    threading.Thread(target=serve, daemon=True).start()
+
+
 def join_deck(page, url, name, on_form=None):
     """Open a join URL on a phone page, join by name and wait for the lobby (name line). on_form(page) runs on the join form."""
     page.goto(url)
@@ -212,3 +246,111 @@ def pick_game(page, game_id):
             return tile.click()
         page.locator(".pager button[data-page='1']").click()
     raise AssertionError(f"no tile for {game_id} on any page")
+
+
+# ---------- reading a QR code the table drew (D-409) ----------
+# The table draws QR codes as SVG with the `qrcode` package: one path of horizontal runs, a row each. qr_text() reads
+# the modules back and decodes them (versions 1 to 6, numeric, alphanumeric and byte segments, as the package writes
+# links), without trusting the drawing's own library: a check reads what a phone's camera would.
+_QR_BLOCKS = {  # version: {level: (EC codewords per block, [(blocks, data codewords each), ...])}
+    1: {"L": (7, [(1, 19)]), "M": (10, [(1, 16)]), "Q": (13, [(1, 13)]), "H": (17, [(1, 9)])},
+    2: {"L": (10, [(1, 34)]), "M": (16, [(1, 28)]), "Q": (22, [(1, 22)]), "H": (28, [(1, 16)])},
+    3: {"L": (15, [(1, 55)]), "M": (26, [(1, 44)]), "Q": (18, [(2, 17)]), "H": (22, [(2, 13)])},
+    4: {"L": (20, [(1, 80)]), "M": (18, [(2, 32)]), "Q": (26, [(2, 24)]), "H": (16, [(4, 9)])},
+    5: {"L": (26, [(1, 108)]), "M": (24, [(2, 43)]), "Q": (18, [(2, 15), (2, 16)]), "H": (22, [(2, 11), (2, 12)])},
+    6: {"L": (18, [(2, 68)]), "M": (16, [(4, 27)]), "Q": (24, [(4, 19)]), "H": (28, [(4, 15)])},
+}
+_QR_MASKS = [
+    lambda x, y: (x + y) % 2 == 0, lambda x, y: y % 2 == 0, lambda x, y: x % 3 == 0, lambda x, y: (x + y) % 3 == 0,
+    lambda x, y: (x // 3 + y // 2) % 2 == 0, lambda x, y: x * y % 2 + x * y % 3 == 0,
+    lambda x, y: (x * y % 2 + x * y % 3) % 2 == 0, lambda x, y: ((x + y) % 2 + x * y % 3) % 2 == 0,
+]
+_ALNUM = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+
+
+def qr_modules(svg):
+    """The dark modules of a QR code in the table's SVG, as rows of booleans (the quiet zone left out)."""
+    import re
+    side = int(re.search(r'viewBox="0 0 (\d+) \d+"', svg).group(1))
+    path = re.search(r'<path stroke="[^"]+" d="([^"]+)"', svg).group(1)
+    cells, x, y = set(), 0.0, 0.0
+    for cmd, a, b in re.findall(r"([Mmh])(-?[\d.]+)(?: (-?[\d.]+))?", path):
+        if cmd == "M":
+            x, y = float(a), float(b)
+        elif cmd == "m":
+            x += float(a)
+        else:
+            cells.update((int(x) + i, int(y)) for i in range(int(a)))
+            x += float(a)
+    margin = min(c[0] for c in cells)  # the finder pattern's top left corner is dark
+    size = side - 2 * margin
+    return [[(c + margin, r + margin) in cells for c in range(size)] for r in range(size)]
+
+
+def qr_text(svg):
+    """The text a QR code in the table's SVG holds."""
+    m = qr_modules(svg)
+    size = len(m)
+    version = (size - 17) // 4
+    assert 1 <= version <= 6 and size == 17 + 4 * version, f"QR code of {size} modules: versions 1 to 6 only"
+    # Format: error correction level and mask, beside the top left finder pattern.
+    spots = [(8, i) for i in range(6)] + [(8, 7), (8, 8), (7, 8)] + [(14 - i, 8) for i in range(9, 15)]
+    bits = sum(m[y][x] << i for i, (x, y) in enumerate(spots)) ^ 0x5412
+    level, mask = "MLHQ"[bits >> 13], (bits >> 10) & 7
+    # The modules that carry data: all but the finders (with separators and format), timing and the alignment pattern.
+    def function(x, y):
+        if (x < 9 and y < 9) or (x >= size - 8 and y < 9) or (x < 9 and y >= size - 8) or x == 6 or y == 6:
+            return True
+        p = 4 * version + 10
+        return version >= 2 and abs(x - p) <= 2 and abs(y - p) <= 2
+    raw, right = [], size - 1
+    while right >= 1:
+        if right == 6:
+            right = 5
+        for vert in range(size):
+            for j in (0, 1):
+                x = right - j
+                y = size - 1 - vert if ((right + 1) & 2) == 0 else vert
+                if not function(x, y):
+                    raw.append(int(m[y][x] != _QR_MASKS[mask](x, y)))
+        right -= 2
+    words = [int("".join(map(str, raw[i:i + 8])), 2) for i in range(0, len(raw) // 8 * 8, 8)]
+    # The data codewords, interleaved block by block.
+    _, groups = _QR_BLOCKS[version][level]
+    blocks = [[] for _ in range(sum(n for n, _ in groups))]
+    sizes = [d for n, d in groups for _ in range(n)]
+    i = 0
+    for k in range(max(sizes)):
+        for b, d in enumerate(sizes):
+            if k < d:
+                blocks[b].append(words[i])
+                i += 1
+    stream = "".join(f"{w:08b}" for b in blocks for w in b)
+    pos, out = 0, b""
+
+    def take(n):
+        nonlocal pos
+        v = int(stream[pos:pos + n] or "0", 2)
+        pos += n
+        return v
+    while pos + 4 <= len(stream):
+        mode = take(4)
+        if mode == 0:
+            break
+        if mode == 1:  # numeric
+            n = take(10)
+            for left in range(n, 0, -3):
+                k = min(left, 3)
+                out += str(take({3: 10, 2: 7, 1: 4}[k])).zfill(k).encode()
+        elif mode == 2:  # alphanumeric
+            n = take(9)
+            for _ in range(n // 2):
+                v = take(11)
+                out += (_ALNUM[v // 45] + _ALNUM[v % 45]).encode()
+            if n % 2:
+                out += _ALNUM[take(6)].encode()
+        elif mode == 4:  # bytes
+            out += bytes(take(8) for _ in range(take(8)))
+        else:
+            raise AssertionError(f"QR segment mode {mode} is not read here")
+    return out.decode()

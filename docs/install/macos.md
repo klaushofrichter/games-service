@@ -287,8 +287,8 @@ The table keeps its approval, so later starts need only `--service`. Without `--
 **Phones from anywhere.** While the table is connected to the service, the QR code on the board is a link on the
 service: a phone scans it on this network or from outside (mobile data, another house) and joins as a player at the
 table, with its phone only. The table's own address and its 4 digits stay under the QR code for phones on this
-network (typing the code, or *Request to join*, works there only). `--no-join-anywhere` keeps the QR code local on a
-connected table. If the connection to the service is lost, the board says so beside the QR code ("No connection to
+network (typing the code, or *Request to join*, works there only); tapping that address shows it as a QR code for a
+minute, over the service's one. `--no-join-anywhere` keeps the QR code local on a connected table. If the connection to the service is lost, the board says so beside the QR code ("No connection to
 the game service: phones can't join from outside…") and a running game pauses until it is back. **If the internet is
 down, start the table without `--service` and `--code`:** it is then a local table, and phones join on this network.
 Every game's log is kept on the table, also without the service, and sent to the service once the table is
