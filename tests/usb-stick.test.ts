@@ -1,5 +1,5 @@
 // Game Table on a USB stick (D-414): what the image may carry and how it starts, checked from its sources (the image
-// itself is built and started in QEMU by .github/workflows/table-iso.yml), the starter's narrowed public repositories,
+// itself is built and started in QEMU with the installers by .github/workflows/local-table-packages.yml), the starter's narrowed public repositories,
 // the table's link to a page of its computer, and that page's parsing and request checks.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ const files = (dir: string): string[] =>
 const ON_STICK = ["klaushofrichter/extra-games", "klaushofrichter/synth-game", "klaushofrichter/ge150pro-game"];
 
 describe("the USB stick's sources (D-414)", () => {
-  const sources = [...files("scripts/iso"), ".github/workflows/table-iso.yml", "docs/install/usb-stick.md"];
+  const sources = [...files("scripts/iso"), ".github/workflows/local-table-packages.yml", "docs/install/usb-stick.md"];
 
   it("name only games-service and the three public game repositories on the stick", () => {
     for (const f of sources) {
@@ -29,7 +29,7 @@ describe("the USB stick's sources (D-414)", () => {
 
   it("the workflow, the prefill and the session give the starter the same three", () => {
     const list = (text: string) => (text.match(/GAME_TABLE_PUBLIC_REPOS[:=] ?"?([^"\n]+)"?/)?.[1] ?? "").trim().split(/\s+/);
-    expect(list(read(".github/workflows/table-iso.yml"))).toEqual(ON_STICK);
+    expect(list(read(".github/workflows/local-table-packages.yml"))).toEqual(ON_STICK);
     expect(list(read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/session"))).toEqual(ON_STICK);
     expect(read("scripts/iso/prefill.sh")).toContain(`PUBLIC_REPOS="${ON_STICK.join(" ")}"`);
   });
@@ -65,6 +65,27 @@ describe("the USB stick's sources (D-414)", () => {
     expect(writes.length).toBe(3);
     for (const w of writes) expect(w).toMatch(/of="\$dev"|"\$part"|"\$dev"/);
     expect(s).toContain("printf '/home union\\n/etc/NetworkManager/system-connections union\\n'");
+  });
+});
+
+describe("the stick in the installers' workflow (D-416)", () => {
+  const wf = read(".github/workflows/local-table-packages.yml");
+  const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  notes:"));
+  it("is built and tested with os all or usb-stick, and published only when both succeeded on the packages' commit", () => {
+    expect(wf).toMatch(/options: \[all, windows, macos, linux, usb-stick\]/);
+    expect(wf).toMatch(/\n  stick:\n    if: \$\{\{ !inputs\.notes_only && \(\(inputs\.os \|\| 'all'\) == 'all' \|\| inputs\.os == 'usb-stick'\) \}\}/);
+    expect(wf).toMatch(/\n  stick-test:\n    needs: stick/);
+    expect(wf).toContain("sudo python3 scripts/iso/boot-test.py iso/game-table-usb-stick.iso boot-test");
+    expect(publish).toMatch(/needs: \[build, test-windows, test-macos, test-linux, stick, stick-test\]/);
+    expect(publish).toContain("needs.stick.result == 'success' && needs.stick-test.result == 'success'");
+    expect(publish).toContain('if [ "$STICK_SHA" != "$sha" ]');
+    expect(publish).toContain("sha256sum game-table-windows.exe game-table-macos.pkg game-table-linux.tar.gz game-table-usb-stick.iso > game-table-SHA256SUMS.txt");
+    // only the image is in the published artifact; the package list and notes aren't game-table-* files
+    expect(wf).toMatch(/name: package-usb-stick\n\s+path: out\/pub\/game-table-usb-stick\.iso/);
+  });
+  it("the guide links the stable download", () => {
+    expect(read("docs/install/usb-stick.md")).toContain("https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-usb-stick.iso");
+    for (const os of ["linux", "macos", "windows"]) expect(read(`docs/install/${os}.md`)).toContain("[Game Table on a USB stick](usb-stick.md)");
   });
 });
 

@@ -19,6 +19,7 @@ Version $ver, the same that \`game-table --version\` shows. Built from games-ser
 - Windows 11: game-table-windows.exe ([install guide]($site/windows.md))
 - macOS: game-table-macos.pkg ([install guide]($site/macos.md))
 - Linux: game-table-linux.tar.gz ([install guide]($site/linux.md))
+$(grep -q ' game-table-usb-stick.iso$' "$dir/game-table-SHA256SUMS.txt" && echo "- Without installing: game-table-usb-stick.iso, a USB stick that starts an Intel or AMD PC or laptop straight into the board and leaves its disks untouched ([guide](https://github.com/klaushofrichter/games-service/blob/main/docs/install/usb-stick.md))")
 
 The packages hold the platform and its built-in games. The extra games, like Chess and Backgammon, are in a separate repository, [klaushofrichter/extra-games](https://github.com/klaushofrichter/extra-games), and FM-1 Synth, a pocket synthesizer for one player to play on the board, is in [klaushofrichter/synth-game](https://github.com/klaushofrichter/synth-game): each start downloads both and adds their games to the table automatically, with no sign-in. Private game repositories you name are added the same way; only those need your GitHub sign-in.
 

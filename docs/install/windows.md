@@ -11,6 +11,9 @@ You get the built-in games, the games of
 [smartbox-game](https://github.com/klaushofrichter/smartbox-game), and the private game repositories your GitHub
 account can read.
 
+**Or start without installing:** [Game Table on a USB stick](usb-stick.md) starts an Intel or AMD PC or laptop
+straight into the board, and leaves the computer's own disks untouched.
+
 This guide describes the newest package on the release page. An older installation can behave differently: compare
 the version that `--version` shows (like `v2026.11.02.10 (22570a1)`) with the *Version* in the release notes, and install
 the newest first.

@@ -5668,3 +5668,22 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   *Implementation (Claude):* `apps/table-host/src/{lan,host,table}.ts`, the board's join panel and join window,
   `scripts/package/launch.ts`, `scripts/local-table.sh`, `scripts/iso/config/…/session`, `docs/install/`. Checks:
   `tests/lan.test.ts`.
+
+- **D-416 · 2026-12-15 · Klaus** — **The USB stick is built, tested and published with the installers.** Klaus: rebuild
+  and publish the stick's image together with the installers, and put the guide on GitHub as soon as it is merged.
+  - `.github/workflows/local-table-packages.yml` builds the image from the same ref (job `stick`: the Linux package,
+    the games, live-build) and starts it in QEMU (job `stick-test`, `scripts/iso/boot-test.py`), with os `all` and with
+    the new os `usb-stick` (the image alone, never published). With `publish`, `game-table-usb-stick.iso` goes on the
+    release `local-table` beside the packages, and its checksum into the same `game-table-SHA256SUMS.txt`; the other
+    assets keep their names. Publishing needs every package and the stick built and tested, from the same commit; a
+    failed or skipped stick leaves the release as it is. The release notes name the stick (from the checksums file, so
+    a notes-only run of an older release doesn't). `table-iso.yml` (D-414) is gone: the installers' workflow replaces it.
+  - The stable download: https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-usb-stick.iso.
+    `docs/install/usb-stick.md` names it and the checksums file; Windows, macOS and Linux guides and the README link
+    the stick ("or start without installing"). The website is not changed here (it serves its own list of guides).
+  - The stick's start (Klaus measured 140 s to the board on a slow stick, 65 s of it between X and Chromium): the kiosk
+    browser now opens at once on a "Game Table is starting…" page of the stick's own server and goes to the board when
+    the table answers, so Chromium loads while the starter updates the games and starts the table; the starter runs
+    with `--kiosk --no-open`. The session log has the stages (uptime marks, `systemd-analyze`), printed by the test.
+  *Implementation (Claude):* `.github/workflows/local-table-packages.yml`, `scripts/package/release-notes.sh`,
+  `scripts/iso/`, `docs/install/`, `README.md`. Checks: `tests/usb-stick.test.ts`, `tests/ci-scripts.test.ts`.

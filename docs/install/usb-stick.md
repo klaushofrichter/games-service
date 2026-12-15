@@ -24,21 +24,21 @@ computer is as it was (D-414).
 - A USB stick of **4 GB or more** (8 GB or more is comfortable). Everything on it is replaced. A USB stick that the
   computer counts as *removable* is best: only on such a stick does the table keep its memory (see
   [What is kept](#what-is-kept-and-where)). Almost all USB sticks are; some USB SSDs and card readers aren't.
-- The image `game-table-usb-stick.iso` (about 1 GB) and its checksum `game-table-usb-stick.iso.sha256`. For now it is
-  built on request by games-service's workflow *table-iso* (Actions › table-iso › Run workflow, then the artifact
-  *game-table-usb-stick*); later it will be a download beside the installers.
+- The image, about 850 MB, on the release page beside the installers:
+  [game-table-usb-stick.iso](https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-usb-stick.iso), and the checksums of all downloads,
+  [game-table-SHA256SUMS.txt](https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-SHA256SUMS.txt).
 - A network for the phones: the computer's Ethernet cable to the router, or a Wi-Fi network you choose on the board.
 
 ## Write the stick
 
 Check the download first, then write the image to the whole stick (not to a partition, not as a file on it).
 
-**Windows:** check with PowerShell, `Get-FileHash .\game-table-usb-stick.iso` (the hash must be the one in the
-`.sha256` file). Write with [Rufus](https://rufus.ie): choose the stick and the image; when Rufus asks how to write an
+**Windows:** check with PowerShell, `Get-FileHash .\game-table-usb-stick.iso` (the hash must be the one for
+`game-table-usb-stick.iso` in `game-table-SHA256SUMS.txt`). Write with [Rufus](https://rufus.ie): choose the stick and the image; when Rufus asks how to write an
 *ISOHybrid* image, choose **DD Image mode**. Or with [balenaEtcher](https://etcher.balena.io): *Flash from file*, the
 stick, *Flash!*.
 
-**macOS:** check with `shasum -a 256 game-table-usb-stick.iso`, then write in Terminal. `diskutil list external`
+**macOS:** check with `shasum -a 256 game-table-usb-stick.iso` (compare with `game-table-SHA256SUMS.txt`), then write in Terminal. `diskutil list external`
 lists the USB disks: pick the stick **by its size** (and name), `/dev/diskN`. The disk you name is erased completely,
 so never take one whose size you don't recognise.
 
@@ -55,7 +55,7 @@ readable by this computer*: that is expected (a Linux stick), click **Eject**. A
 or an older balenaEtcher. Recent balenaEtcher versions on macOS can fail with *Error opening source … requestMetadata
 is not a function*: a fault of Etcher, not of the image.
 
-**Linux:** `sha256sum -c game-table-usb-stick.iso.sha256`. `lsblk` shows the stick as `/dev/sdX` (check the size and
+**Linux:** `grep ' game-table-usb-stick.iso$' game-table-SHA256SUMS.txt | sha256sum -c -` (it must say OK). `lsblk` shows the stick as `/dev/sdX` (check the size and
 the model: the wrong disk is erased), then
 
 ```sh
@@ -176,7 +176,7 @@ own disks or settings. It is enforced in several layers:
    says why in the journal (`journalctl -u game-table-persistence`) and the table runs without memory. A stick with a
    `persistence` partition is left as it is.
 
-**Tested:** the workflow *table-iso* starts the image in QEMU three times with a virtual internal disk (GPT with a
+**Tested:** the installers' workflow (*local-table-packages*) builds the image with the packages and starts the image in QEMU three times with a virtual internal disk (GPT with a
 Linux file system flagged as needing journal recovery, so that even a read-only mount would write to it, a swap
 partition and an EFI system partition): UEFI with Secure Boot and Microsoft's keys from a USB stick without the
 internet (the memory partition is made, the table answers), the same stick with the internet (the games are updated,
@@ -220,7 +220,8 @@ stick out. The next start is the computer's own system.
 
 ## For developers
 
-The image is built by `.github/workflows/table-iso.yml` from `scripts/iso/`: `prefill.sh` (the starter's home with
+The image is built with the installers by `.github/workflows/local-table-packages.yml` (jobs *stick* and *stick-test*;
+os *usb-stick* builds and tests it alone) from `scripts/iso/`: `prefill.sh` (the starter's home with
 the games, made by the package's own starter), `build-iso.sh` (live-build in a Debian container), `config/` (package
 lists, the chroot hook, the session, the memory partition's script, the computer page) and `boot-test.py` (QEMU).
 `tests/usb-stick.test.ts` checks the sources: only these public repositories, the boot options, no forbidden

@@ -4,7 +4,7 @@
 # PACKAGE_DIR: the Linux package's folder (scripts/package/build.ts --os linux: dist/linux/game-table);
 # PREFILLED_HOME: the starter's home with the games already downloaded (scripts/iso/prefill.sh).
 # Writes OUT_DIR/game-table-usb-stick.iso, its package list and the build's notes (boot menus, live-boot's options).
-# The workflow .github/workflows/table-iso.yml runs it in `docker run --privileged debian:trixie`.
+# The installers' workflow .github/workflows/local-table-packages.yml (job "stick") runs it in `docker run --privileged debian:trixie`.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 pkg="$(cd "$1" && pwd)"
