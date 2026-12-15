@@ -40,6 +40,9 @@ const EXTERNAL = new Set([
   "https://en.wikipedia.org/wiki/Coin_flipping",
   "https://www.thebluerings.com/skat-cheat-sheet-standard-deck/",
   "https://skatgame.net/intro/Reference2.pdf",
+  // Two videos on Skat's rules, as links (D-412, Klaus, 2026-12-15).
+  "https://www.youtube.com/watch?v=M4OmJ8wgQ8Y",
+  "https://www.youtube.com/watch?v=3SIyFzfDPHc",
   "https://www.mooeraudio.com/products/207.html",
   "https://www.mooeraudio.com/",
   "https://www.amazon.com/dp/B0FKH1X1YP?tag=game-table-20",
@@ -53,7 +56,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/DbE1e7w6mkA",
   "https://youtu.be/1TUPg8MP-4A",
   "https://youtu.be/iyQmCAJi84E", // GE150 Pro (D-370)
-  "https://youtu.be/-mwuT5ypyHY", // Copper Pipes (D-401)
+  "https://youtu.be/SheDK7SQtLQ", // Copper Pipes (D-401; replaced by Klaus's new cut, D-412)
 ]);
 
 describe("the games' pages (D-344)", () => {
