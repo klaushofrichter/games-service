@@ -193,9 +193,9 @@ def stick_files(label):
         sh(f"mount -o ro,noload {loop}p3 {m}")
         try:
             got = {}
-            for rel in ["persistence.conf", "game-table-persistence.log", "home/table/.local/share/game-table/data/table-key",
-                        "home/table/.local/share/game-table-iso/starter.log", "home/table/.local/share/game-table-iso/session.log",
-                        "home/table/.local/share/game-table-iso/computer-page.log"]:
+            for rel in ["persistence.conf", "game-table-persistence.log", "home/rw/table/.local/share/game-table/data/table-key",
+                        "home/rw/table/.local/share/game-table-iso/starter.log", "home/rw/table/.local/share/game-table-iso/session.log",
+                        "home/rw/table/.local/share/game-table-iso/computer-page.log"]:
                 p = os.path.join(m, rel)
                 if os.path.exists(p):
                     got[rel] = open(p, errors="replace").read()
@@ -224,7 +224,7 @@ a = stick_files("A")
 expect(a is not None, "A: the stick has its memory partition (label persistence)")
 if a:
     expect(a.get("persistence.conf", "").split() == ["/home", "union", "/etc/NetworkManager/system-connections", "union"], "A: persistence.conf keeps /home and the Wi-Fi networks")
-    expect("home/table/.local/share/game-table/data/table-key" in a, "A: the table's data is on the memory partition")
+    expect("home/rw/table/.local/share/game-table/data/table-key" in a, "A: the table's data is on the memory partition")
     print(a.get("game-table-persistence.log", ""), flush=True)
 
 # --- B: the same stick, with the internet ---------------------------------------------------------------------------
@@ -238,8 +238,8 @@ expect(vm.power_off(), "B: powers off cleanly")
 vm.serial_log()
 b = stick_files("B")
 if b and a:
-    expect(b.get("home/table/.local/share/game-table/data/table-key") == a.get("home/table/.local/share/game-table/data/table-key"), "B: the table's key from start A is kept (memory between starts)")
-    log = b.get("home/table/.local/share/game-table-iso/starter.log", "")
+    expect(b.get("home/rw/table/.local/share/game-table/data/table-key") == a.get("home/rw/table/.local/share/game-table/data/table-key"), "B: the table's key from start A is kept (memory between starts)")
+    log = b.get("home/rw/table/.local/share/game-table-iso/starter.log", "")
     for repo in ["extra-games", "synth-game", "ge150pro-game"]:
         expect(f"klaushofrichter/{repo} (production):" in log, f"B: {repo} updated from GitHub at the start")
     expect("could not be downloaded" not in log, "B: no repository failed to update")
