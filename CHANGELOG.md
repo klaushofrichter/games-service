@@ -8,6 +8,10 @@ history.
 
 ## [Unreleased]
 
+- On a connected table's lobby, tapping the table's address under the QR code shows that address as a QR code, over
+  the service's one: "Local address: for phones on the same Wi-Fi as this table", the same QR code a table without
+  the service shows. ✕, a tap on it, a tap beside it or Escape close it, and it closes by itself after a minute; it
+  follows *New code* and turns with the lobby (D-409).
 - Fixes from a review of the last days' changes (D-408): a move made right after turning a piece goes after the turn
   (quiet intents); a phone that joined with the QR code and has no seat yet no longer reconnects again and again, and
   says when its code is old; a table that is off for a moment tells phones to try again instead of "no longer current";

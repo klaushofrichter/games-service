@@ -6,8 +6,11 @@ import { openViewer } from "/board/viewer.js";
 import { hasStatistics, openStatistics, seatsByName, table as statsTable } from "/board/stats.js";
 import { isPictureChoice, labelFor, pictureCards, pictureFace, sideways, turnButtons } from "/board/picture-choice.js";
 import { PAGE_SIZE, dragOffset, jumpStep, neighbours, pageCount, pageStride, releaseSpeed, settle, snapMs, wrapPage } from "/board/games-pager.js";
+import { localQrOffered, localQrSrc, localQrWindow } from "/board/local-qr.js";
 
 const KEY = window.TABLE_KEY;
+/** The local address's QR code over the lobby's QR code (D-409), open or not; drawn by joinPanel(). */
+const localQr = localQrWindow({ onClose: () => render() });
 // A remote player's copy of the board (phase 1c): it runs inside the cloud's invite page, which carries
 // requests and the live socket over a WebRTC channel. No table key, no join code, no simulations.
 const REMOTE = !!window.REMOTE_BOARD;
@@ -349,7 +352,8 @@ document.addEventListener(
   (e) => {
     if (e.key !== "Escape") return;
     const top = overlayRoot.lastElementChild;
-    if (!top) return;
+    // With no window over the board, the local address's QR code over the lobby's QR code (D-409).
+    if (!top) return void (localQr.isOpen() && (e.preventDefault(), closeLocalQr()));
     e.preventDefault();
     e.stopImmediatePropagation();
     top.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -1935,11 +1939,14 @@ function render() {
   seatsEl.hidden = showingGame;
   center.hidden = showingGame;
   gameLayer.hidden = !showingGame;
+  localQr.sync(!showingGame && localQrOffered(state, { remote: REMOTE })); // closed while what it is for has gone
   if (showingGame) return void showGame();
   closeGame();
-  if (state.phase === "finished") return renderFinished();
-  if (state.phase === "ready") return renderReady();
-  renderLobby();
+  const focus = localQrFocus();
+  if (state.phase === "finished") renderFinished();
+  else if (state.phase === "ready") renderReady();
+  else renderLobby();
+  restoreLocalQrFocus(focus);
 }
 
 function cloudNotice() {
@@ -2060,15 +2067,67 @@ function joinPanel() {
     <div class="offline-note">Connecting to the table… The code shows again once it answers.</div>
     <button data-new-code style="font-size:.7em">New code</button>
   </aside>`;
-  return `<aside class="join">${joinAsk()}
+  const offered = localQrOffered(state, { remote: REMOTE });
+  return `<aside class="join">${offered && localQr.isOpen() ? localQrPanel() : ""}${joinAsk()}
     <div class="eyebrow">${state.joinAnywhere ? "Scan to join" : "Scan to join locally"}</div>
     <div class="offline-note">Connecting to the table… The code shows again once it answers.</div>
     <img src="/qr.svg?u=${qrKey()}" alt="${state.joinAnywhere ? "QR code to join this table, on this Wi-Fi or from anywhere" : "QR code to join this table locally"}">
     ${joinNote()}
-    <div>${linkLine(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(code)}</div></div>
+    <div>${offered ? localLinkLine(state.joinUrl) : linkLine(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(code)}</div></div>
     <div class="faint" style="font-size:.7em;text-align:center">Everyone scans this same code</div>
     <button data-new-code style="font-size:.7em">New code</button>
   </aside>`;
+}
+
+/**
+ * The local address's QR code (D-409). On a connected table the QR code is a link on the game service (D-405); the
+ * address under it is the table's own, and tapping it opens a small window over the QR code with that address as a
+ * QR code: the one a table without the service shows, `http://<address>:<port>/j/<4 digits>`, for phones on the
+ * table's Wi-Fi. It lies in the join panel, so it turns with the lobby, as Request to join does. ✕, a tap on its QR
+ * code, a tap beside it or Escape close it; it closes by itself after a minute (LOCAL_QR_MS), and when the table
+ * loses the service (the address is no longer offered). A new code draws its QR code again.
+ */
+const QR_ICON = `<svg class="qr-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></g><g fill="currentColor"><rect x="5.5" y="5.5" width="2" height="2"/><rect x="16.5" y="5.5" width="2" height="2"/><rect x="5.5" y="16.5" width="2" height="2"/><rect x="14" y="14" width="3" height="3"/><rect x="18" y="18" width="3" height="3"/><rect x="18" y="14" width="3" height="2"/><rect x="14" y="18" width="2" height="3"/></g></svg>`;
+/** The table's address as a button that opens its QR code, with the copy button beside it. */
+const localLinkLine = (url) =>
+  `<div class="url-line"><button type="button" class="url local-qr-open" data-local-qr aria-haspopup="dialog" aria-expanded="${localQr.isOpen()}" aria-label="Show the QR code of the table's local address, ${esc(url)}" title="Show this address as a QR code">${QR_ICON}<span>${breakable(url)}</span></button><button type="button" class="copy" data-copy="${esc(url)}" title="Copy link" aria-label="Copy link">${COPY_ICON}</button></div>`;
+function localQrPanel() {
+  return `<div class="local-qr" role="dialog" aria-label="QR code of the table's local address">
+      <button type="button" class="local-qr-x" data-local-qr-close aria-label="Close the local QR code" title="Close">✕</button>
+      <div class="eyebrow">Scan to join locally</div>
+      <img src="${localQrSrc(state.joinUrl)}" data-local-qr-close alt="QR code of the table's local address: ${esc(state.joinUrl)}">
+      <div class="local-qr-text">
+        <div class="local-qr-note">Local address: for phones on the same Wi-Fi as this table</div>
+        <div class="url">${breakable(state.joinUrl)}</div>
+      </div>
+    </div>`;
+}
+function closeLocalQr() {
+  if (localQr.close()) render();
+}
+// The address opens it; ✕, its QR code or a tap anywhere else closes it (a tap on the board does what it does as well).
+document.addEventListener("click", (e) => {
+  if (!e.target.closest) return;
+  if (e.target.closest("[data-local-qr]")) {
+    if (localQr.isOpen()) return closeLocalQr();
+    localQr.open();
+    render();
+    // Keyboard users land on ✕; Escape or Enter there closes it and brings them back to the address.
+    if (e.detail === 0) center.querySelector(".local-qr-x")?.focus({ preventScroll: true });
+    return;
+  }
+  if (localQr.isOpen() && (e.target.closest("[data-local-qr-close]") || !e.target.closest(".local-qr"))) closeLocalQr();
+});
+/** Which of the window's controls has the keyboard's focus, so a redraw (every state message) keeps it there. */
+function localQrFocus() {
+  const a = document.activeElement;
+  if (!a || !center.contains(a)) return null;
+  return a.matches(".local-qr-x") ? ".local-qr-x" : a.matches("[data-local-qr]") ? "[data-local-qr]" : null;
+}
+function restoreLocalQrFocus(sel) {
+  if (!sel) return;
+  // ✕ gone (closed, by hand or by itself): back to the address that opened it.
+  (center.querySelector(sel) ?? center.querySelector("[data-local-qr]"))?.focus({ preventScroll: true });
 }
 
 /**

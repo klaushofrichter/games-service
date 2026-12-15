@@ -5465,3 +5465,45 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `cloud.ts`, `table.ts` (`askAi`, `askAiAgain`), `server.ts` (`take`, `JOIN_PATHS`), `remote.ts`,
   `packages/protocol`, the developer guide. Checks: `tests/quiet-sender.test.ts`, `tests/quiet-intents.test.ts`,
   `tests/join-anywhere.test.ts`, `scripts/e2e/join_anywhere.py`.
+- **D-409 · 2026-12-15 · Klaus** — **The local address's QR code on a connected table's lobby.** Klaus: on a
+  connected table's lobby, where the QR code (the service's link, D-405) shows with the table's local address under it,
+  tapping the local address opens a small window on top of the QR code with a QR code of the local address, the
+  table's own `http://<address>:<port>/j/<4 digits>`, the same QR code a local-only table shows; a short text says it
+  is the table's local address, for phones on the same network as the game PC; an X closes it, and so does a tap on
+  its QR code, and the service's QR code shows again. It works in all four lobby facings, turning with the QR panel;
+  the address looks tappable; it is a button (aria-label, focusable, Enter and Space). Only the table's own board
+  shows it. *Klaus's asks, as built:*
+  - **The window** lies inside the join panel over the QR code, as Request to join does (D-379), so it turns with the
+    lobby and fits its space: upright the QR code (250 px, as the panel's) above the text; facing east or west the
+    QR code on the left and the words beside it, as in the panel. Its words: *Scan to join locally* (the eyebrow a
+    local-only table has), the QR code, **"Local address: for phones on the same Wi-Fi as this table"**, and the
+    address. ✕ in its corner.
+  - **What it encodes:** exactly what a table without the service puts in its QR code, `currentJoin().url`, with the
+    current 4 digits. The table draws it (`/qr.svg?local`, for the table's own board only, like `/qr.svg`: a remote
+    board is refused, a phone that came through the service gets 404); the picture's address carries the link it is
+    for, so a new code draws it again.
+  - **The address** under the service's QR code is a button with a small QR icon and a dotted underline, a brass
+    colour on hover and focus; the copy button beside it stays.
+  *Claude's choices, for Klaus to overrule:*
+  - **It closes by itself after 60 s** (`LOCAL_QR_MS` in `public/board/local-qr.js`), so the board doesn't stay on
+    the local QR code once the person walked away: Klaus didn't ask for it. Setting `LOCAL_QR_MS` to 0 drops it.
+  - **A tap beside it and Escape close it** too, as for the board's other windows. A tap elsewhere does what it does
+    as well (a seat, a game): the window is no barrier. Opened from the keyboard, ✕ takes the focus; closed, the focus
+    goes back to the address.
+  - **Changes while open:** *New code* updates its QR code and address in place. It is offered only while the table
+    is connected (the service's QR code shows, `joinAnywhere` and the service online): when the connection is lost
+    the window closes and the address is plain text again (the board's warning shows, the service's QR code stays,
+    D-405); a table without the service already shows the local QR code; no free seat (no address shows), Play from
+    the board and a game starting close it too. A remote board has no lobby QR code: nothing changes there. The join
+    code window from the settings during a game (D-130) is left as it is: Klaus asked for the lobby.
+  - The panel itself keeps its size, so `layout.py`'s clearances (D-080) are unchanged; the window is checked to stay
+    inside it, clear of seat plates and corner buttons, in all four facings.
+  *Implementation (Claude):* `apps/table-host/public/board/local-qr.js` (`localQrOffered`, `localQrSrc`,
+  `localQrWindow`, `LOCAL_QR_MS`), `board.js` (`localLinkLine`, `localQrPanel`, the click, Escape and focus handling),
+  `board.css`; `apps/table-host/src/server.ts` (`/qr.svg?local`). Checks: `tests/local-qr.test.ts` (when it is
+  offered; the timeout, by hand and by itself; the picture equals the `qrcode` package's for the table's join link,
+  a local-only table's QR code, and follows *New code*; refused over remote play), `scripts/e2e/join_anywhere.py`
+  (tap the address: the window's QR code, read back from the picture the board shows by a small decoder,
+  `common.qr_text`, holds the table's join link; the text; ✕, a tap on the QR code, a tap beside it, Enter, Space and
+  Escape; *New code* while open; all four facings; the minute, on the board's clock; the board on another screen, a
+  browser that reaches the table from 127.0.0.2 through `common.device_relay`, now shared with `board_screen.py`).
