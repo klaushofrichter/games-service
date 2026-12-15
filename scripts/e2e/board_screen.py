@@ -1,6 +1,6 @@
 """Browser check of the board on another screen (D-190): an iPad opens the board's link and takes the board over; the
 table's own window says where it went and takes it back. The iPad is a browser reaching the table through a small relay
-that connects from 127.0.0.2, so the table sees another device on its network, not its own computer.
+(common.device_relay) that connects from 127.0.0.2, so the table sees another device on its network, not its own computer.
 
   - another device gets no board without the link, nor with a wrong key;
   - the board's settings show the link and its QR code;
@@ -17,9 +17,9 @@ that connects from 127.0.0.2, so the table sees another device on its network, n
 
   python3 scripts/e2e/board_screen.py out/
 """
-import os, socket, sys, threading, time, urllib.request, urllib.error
+import os, sys, time, urllib.request, urllib.error
 from playwright.sync_api import sync_playwright
-from common import errors, start_table, table_down, watch
+from common import device_relay, errors, start_table, table_down, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -27,39 +27,7 @@ PORT = 8136
 RELAY = 8137
 KEY = "screen-e2e-key"
 HOME = f"http://127.0.0.1:{PORT}"
-SCREEN = f"http://127.0.0.2:{RELAY}"  # another device on the table's network, as far as the table can tell
-
-
-def relay():
-    """127.0.0.2:RELAY → the table, connecting from 127.0.0.2 (HTTP and WebSockets alike)."""
-    srv = socket.socket()
-    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv.bind(("127.0.0.2", RELAY))
-    srv.listen(32)
-
-    def pipe(a, b):
-        try:
-            while data := a.recv(65536):
-                b.sendall(data)
-        except OSError:
-            pass
-        finally:
-            for x in (a, b):
-                try:
-                    x.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-
-    def serve():
-        while True:
-            c, _ = srv.accept()
-            u = socket.socket()
-            u.bind(("127.0.0.2", 0))
-            u.connect(("127.0.0.1", PORT))
-            threading.Thread(target=pipe, args=(c, u), daemon=True).start()
-            threading.Thread(target=pipe, args=(u, c), daemon=True).start()
-
-    threading.Thread(target=serve, daemon=True).start()
+SCREEN = f"http://127.0.0.2:{RELAY}"  # another device on the table's network, as far as the table can tell (device_relay)
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 
 
@@ -76,7 +44,7 @@ def status(url):
 # TABLE_QUIT: the table may be quit from its board (D-315), here from the screen; TABLE_SOUND: a start's option for the
 # table's own screen (D-319), which the screen does not take (D-389).
 proc = start_table(PORT, TABLE_KEY=KEY, PUBLIC_URL=SCREEN, TABLE_QUIT="1", TABLE_SOUND="40")
-relay()
+device_relay(RELAY, PORT)
 try:
     assert status(f"{SCREEN}/board/") == 403, "another device got the board without the link"
     assert status(f"{SCREEN}/board/screen?key=wrong") == 403, "a wrong key opened the board"

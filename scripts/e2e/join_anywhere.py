@@ -12,10 +12,16 @@ A cloud service (port 8201) and three Table Hosts of its own:
   - "Hall" (8203), connected, announces this computer's own network address: the same link hands the phone over to
     the table's own address, as on the table's Wi-Fi.
   - "Shed" (8204), without the service: the notice "Local network only", the old QR code, in all four facings.
+
+Den's board also shows the local address's QR code (D-409): its address under the QR code opens a window over the QR
+code with a QR code of the table's own address (read back from the picture the board shows, as a camera would), the
+one Shed shows; ✕, a tap on that QR code, a tap beside it and Escape close it; the keyboard opens it; it follows *New
+code*; it fits in all four facings, closes by itself after a minute, and works on the board on another screen (a browser
+that reaches Den from 127.0.0.2, through common.device_relay).
 """
 import os, re, socket, sys, tempfile, time
 from playwright.sync_api import sync_playwright
-from common import call, errors, pair_table, start_cloud, start_table, table_api, table_down, wait, watch
+from common import call, device_relay, errors, pair_table, qr_text, start_cloud, start_table, table_api, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -24,6 +30,7 @@ CLOUD = "http://127.0.0.1:8201"
 DEN, HALL, SHED = "http://127.0.0.1:8202", "http://127.0.0.1:8203", "http://127.0.0.1:8204"
 PHONE = {"width": 390, "height": 844}
 LOCAL_NOTE = "Local network only: phones join on this Wi-Fi."
+LOCAL_QR_NOTE = "Local address: for phones on the same Wi-Fi as this table"
 WARNING = "No connection to the game service: phones can't join from outside. Restart as a local table to play on this Wi-Fi only."
 
 
@@ -42,6 +49,29 @@ def own_address():
 
 def shot(page, name):
     page.screenshot(path=os.path.join(OUT, f"anywhere-{name}.png"))
+
+
+def svg_at(page, src):
+    """A picture the board shows, as the board's page loads it from the table."""
+    return page.evaluate("(src) => fetch(src).then((r) => r.text())", src)
+
+
+def local_qr(page):
+    """The text the window's QR code holds, read from the picture the board shows (D-409)."""
+    return qr_text(svg_at(page, page.get_attribute("aside.join .local-qr img", "src")))
+
+
+OPENER = "aside.join button[data-local-qr]"
+# The window, its QR code and its text inside the join panel, the panel on the board's lobby, clear of seat plates and
+# corner buttons; ✕ clear of the QR code and the text.
+LOCAL_QR_FITS = """() => { const j = document.querySelector('aside.join'), w = j.querySelector('.local-qr'), c = document.getElementById('center').getBoundingClientRect();
+  const box = (e) => e.getBoundingClientRect(), inside = (x, y) => x.left >= y.left - 1 && x.right <= y.right + 1 && x.top >= y.top - 1 && x.bottom <= y.bottom + 1;
+  const apart = (x, y) => x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top;
+  const r = box(j), q = box(w.querySelector('img')), t = box(w.querySelector('.local-qr-text')), x = box(w.querySelector('.local-qr-x')), e = box(w.querySelector('.eyebrow'));
+  const hit = [...document.querySelectorAll('#seats .seat, #corners .corner')].filter((el) => { const s = box(el);
+    return s.width && s.left < r.right && r.left < s.right && s.top < r.bottom && r.top < s.bottom; }).length;
+  return { window: inside(box(w), r), parts: [q, t, x, e].every((b) => inside(b, box(w)) && b.width > 0), panel: inside(r, c), hit,
+    clear: apart(x, q) && apart(x, t) && apart(x, e) && apart(q, t), qr: Math.min(q.width, q.height) }; }"""
 
 
 def relay_use():
@@ -104,6 +134,70 @@ try:
         # The QR code holds the service's link: the picture is the one the table draws for it.
         assert board.get_attribute("aside.join img", "src").endswith(__import__("urllib.parse").parse.quote(url, safe=""))
         shot(board, "lobby-connected")
+        # The same reading as below for the local QR code, on the service's QR code: its link.
+        assert qr_text(svg_at(board, board.get_attribute("aside.join > img", "src"))) == url
+
+        # ---------- the local address's QR code (D-409) ----------
+        lan_url = state()["joinUrl"]
+        assert board.get_attribute(OPENER, "aria-label") == f"Show the QR code of the table's local address, {lan_url}"
+        assert board.locator("aside.join .local-qr").count() == 0
+        board.click(OPENER)
+        board.wait_for_selector("aside.join .local-qr img")
+        # Exactly what a table without the service puts in its QR code: its own address with the 4 digits.
+        assert local_qr(board) == lan_url and re.fullmatch(r"http://10\.255\.255\.1:8202/j/\d{4}", lan_url), lan_url
+        assert board.inner_text("aside.join .local-qr-note").strip() == LOCAL_QR_NOTE
+        assert board.inner_text("aside.join .local-qr .url").replace("\n", "") == lan_url
+        assert board.get_attribute("aside.join .local-qr", "role") == "dialog"
+        board.wait_for_timeout(300)  # the picture drawn
+        shot(board, "local-qr-south")
+        # ✕ closes it, and the service's QR code shows again.
+        board.click("aside.join .local-qr-x")
+        board.wait_for_selector("aside.join .local-qr", state="detached")
+        assert board.is_visible("aside.join > img") and board.get_attribute("aside.join > img", "src").endswith(__import__("urllib.parse").parse.quote(url, safe=""))
+        # A tap on its QR code closes it; it opens again.
+        board.click(OPENER)
+        board.click("aside.join .local-qr img")
+        board.wait_for_selector("aside.join .local-qr", state="detached")
+        # A tap beside it closes it.
+        board.click(OPENER)
+        board.wait_for_selector("aside.join .local-qr")
+        board.click("h1 >> text=Pick a game")
+        board.wait_for_selector("aside.join .local-qr", state="detached")
+        # The keyboard: Enter on the address opens it with ✕ focused, Escape closes it and goes back to the address;
+        # Space opens it, Enter on ✕ closes it.
+        board.focus(OPENER)
+        board.keyboard.press("Enter")
+        board.wait_for_selector("aside.join .local-qr")
+        assert board.evaluate("document.activeElement.matches('.local-qr-x')"), "✕ has the focus"
+        board.keyboard.press("Escape")
+        board.wait_for_selector("aside.join .local-qr", state="detached")
+        assert board.evaluate("document.activeElement.matches('[data-local-qr]')"), "the address has the focus again"
+        board.keyboard.press(" ")
+        board.wait_for_selector("aside.join .local-qr")
+        board.keyboard.press("Enter")
+        board.wait_for_selector("aside.join .local-qr", state="detached")
+        # New code while it is open: its QR code follows.
+        board.click(OPENER)
+        board.wait_for_selector("aside.join .local-qr img")
+        a("POST", "/join/new", {})
+        new_lan = wait(lambda: (lambda u: u if u != lan_url else None)(state()["joinUrl"]), 10, "a new code")
+        board.wait_for_function("(u) => document.querySelector('aside.join .local-qr img')?.getAttribute('src').endsWith(encodeURIComponent(u))", arg=new_lan)
+        assert local_qr(board) == new_lan
+        assert board.inner_text("aside.join .local-qr .url").replace("\n", "") == new_lan
+        url = wait(lambda: (lambda u: u if u != url else None)(link()), 10, "the new code's link")  # changed together (D-405)
+        time.sleep(1.5)  # the service learns the new reference with the table's next heartbeat (1 s here)
+        # It turns with the lobby and fits in all four facings.
+        for edge in ["west", "north", "east", "south"]:
+            a("POST", "/face", {"edge": edge})
+            wait(lambda: state()["frontEdge"] == edge, 5, f"facing {edge}")
+            board.wait_for_timeout(600)
+            assert board.locator("aside.join .local-qr").count() == 1, f"the window stays open facing {edge}"
+            f = board.evaluate(LOCAL_QR_FITS)
+            assert f["window"] and f["parts"] and f["panel"] and f["clear"] and not f["hit"] and f["qr"] >= 150, f"the local QR code does not fit facing {edge}: {f}"
+            if edge in ("west", "south"):
+                shot(board, f"local-qr-{edge}")
+        board.click("aside.join .local-qr-x")
+        board.wait_for_selector("aside.join .local-qr", state="detached")
 
         # ---------- a phone that can't reach the table's own address joins through the service ----------
         ctx = b.new_context(viewport=PHONE, is_mobile=True, has_touch=True)
@@ -328,6 +422,26 @@ try:
             board.wait_for_timeout(500)
             f = board.evaluate(FITS)
             assert f["panel"] and f["note"] and f["surface"] and not f["hit"], f"the connected join panel does not fit facing {edge}: {f}"
+        # The local QR code closes by itself after a minute (D-409), on the board's own clock from here on.
+        board.clock.install()
+        board.click(OPENER)
+        board.wait_for_selector("aside.join .local-qr")
+        board.clock.run_for(59_000)
+        assert board.locator("aside.join .local-qr").count() == 1, "still open before the minute is up"
+        board.clock.run_for(1_500)
+        board.wait_for_selector("aside.join .local-qr", state="detached")
+        # The board on another screen (D-190) is the table's own board: the same window, with the same QR code.
+        device_relay(8205, 8202)
+        screen = b.new_page(viewport={"width": 1920, "height": 1080})
+        watch(screen, "Den's board on another screen")
+        screen.goto("http://127.0.0.2:8205/board/screen?key=k")
+        screen.wait_for_selector("text=Pick a game")
+        screen.click(OPENER)
+        screen.wait_for_selector("aside.join .local-qr img")
+        assert local_qr(screen) == state()["joinUrl"]
+        screen.click("aside.join .local-qr img")
+        screen.wait_for_selector("aside.join .local-qr", state="detached")
+        screen.close()
         # A phone on its network joins as ever.
         lp = b.new_page(viewport=PHONE)
         watch(lp, "Cy's phone")

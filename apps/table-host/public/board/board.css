@@ -153,6 +153,31 @@ html, body { overflow: hidden; }
 .pause-note { font-size: .8em; }
 .join .url { font-family: var(--mono); font-size: 0.78em; color: var(--ink); overflow-wrap: anywhere; text-align: center; }
 .join .code { font-family: var(--mono); font-size: 1.5em; letter-spacing: 0.18em; color: var(--brass); }
+/* The local address's QR code (D-409): on a connected table the address under the QR code is a button that opens it,
+   in a window over the QR code, inside the join panel, so it turns with the lobby (as Request to join does). */
+.join button.local-qr-open { display: inline-flex; align-items: center; gap: 6px; min-width: 0; background: none; border: 0; border-radius: 8px;
+  padding: 6px 2px; margin: -6px 0; text-align: inherit; text-decoration: underline dotted; text-decoration-color: var(--brass-deep);
+  text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.join button.local-qr-open .qr-icon { flex: none; width: 16px; height: 16px; color: var(--brass); }
+.join button.local-qr-open:hover, .join button.local-qr-open:focus-visible { color: var(--brass); text-decoration-color: currentColor; }
+.join button.local-qr-open:focus-visible, .local-qr-x:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.local-qr { position: absolute; inset: -1px; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 22px; text-align: center; border-radius: var(--radius); border: 2px solid var(--brass); background: var(--felt-deep);
+  box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+.local-qr .eyebrow { color: var(--brass); }
+.local-qr img { cursor: pointer; }
+.local-qr-x { position: absolute; top: 10px; right: 10px; width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 1em; }
+.local-qr-text { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.local-qr-note { max-width: 270px; font-size: .78em; line-height: 1.35; color: var(--ink); }
+.local-qr .url { color: var(--ink-soft); }
+/* Sideways: the QR code on the left, the words beside it, as in the panel under it. */
+#center.sideways .join > div.local-qr { grid-column: auto; grid-row: auto; display: grid; grid-template-columns: auto 1fr; column-gap: 22px; row-gap: 8px;
+  align-items: center; align-content: center; justify-items: start; text-align: left; padding-right: 70px; }
+#center.sideways .local-qr .eyebrow { grid-column: 2; grid-row: 1; align-self: end; }
+#center.sideways .local-qr img { grid-column: 1; grid-row: 1 / span 2; }
+#center.sideways .local-qr-text { grid-column: 2; grid-row: 2; align-self: start; align-items: flex-start; }
+#center.sideways .local-qr .url { text-align: left !important; }
+body.offline .local-qr { display: none; }
 /* Not connected to the table (D-241): no join code that may be stale, but a note in its place. */
 .offline-note { display: none; text-align: center; font-size: 0.8em; color: var(--brass); }
 body.offline .offline-note { display: block; }
