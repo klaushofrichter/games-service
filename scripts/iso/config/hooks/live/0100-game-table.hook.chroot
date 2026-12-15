@@ -37,5 +37,13 @@ do
   systemctl mask "$u"
 done
 
+# live-boot looks for the live system on the device named by live-media= (this image's label) and, when that isn't
+# there (yet), goes on to mount every disk read-only to look: the computer's too, and a read-only mount of a Linux
+# file system that wasn't shut down cleanly still writes its journal. Here a named medium is the only one: live-boot
+# waits for it (it tries again every second for a minute) and never scans the computer's disks.
+helpers=/usr/lib/live/boot/9990-misc-helpers.sh
+perl -0pi -e 's/(\t\t\t\tif check_dev "null" "\$\{LIVE_MEDIA\}" "skip_uuid_check"\n\t\t\t\tthen\n\t\t\t\t\treturn 0\n\t\t\t\tfi\n)/$1\t\t\t\t# Game Table (D-414): the named medium only, never a scan of the other disks\n\t\t\t\treturn 1\n/' "$helpers"
+grep -q 'Game Table (D-414): the named medium only' "$helpers" || { echo "live-boot's find_livefs has changed: patch it again" >&2; exit 1; }
+
 # No hibernation resume from the computer's swap (initramfs-tools: RESUME=none in conf.d).
 update-initramfs -u -k all

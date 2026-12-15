@@ -13,8 +13,8 @@ mkdir -p "$3"
 out="$(cd "$3" && pwd)"
 
 # The kernel's command line (D-414), each word a layer of "never touch the computer's own disks":
-#   live-media=…GAMETABLE      the live system is found by this image's own volume name, so live-boot doesn't mount
-#                              the computer's disks to look for it (it would, read-only, without it)
+#   live-media=…GAMETABLE      the live system is found by this image's own volume name only: live-boot (patched by
+#                              the chroot hook) never mounts the computer's disks to look for it
 #   persistence-media=removable-usb, persistence-storage=filesystem
 #                              the memory partition only on a removable USB disk, only a partition (never a file on
 #                              some disk's file system)
@@ -23,7 +23,7 @@ out="$(cd "$3" && pwd)"
 #                              computer's mounted or used by systemd's automatic discovery
 #   overlay.redirect_dir=on    the table's starter can replace folders that came with the image (its game updates)
 #   consoleblank=0             the screen never blanks
-BOOTAPPEND="boot=live live-media=/dev/disk/by-label/GAMETABLE live-media-timeout=30 persistence persistence-label=persistence persistence-media=removable-usb persistence-storage=filesystem noswap noresume systemd.swap=0 systemd.gpt_auto=0 overlay.redirect_dir=on consoleblank=0 quiet"
+BOOTAPPEND="boot=live live-media=/dev/disk/by-label/GAMETABLE persistence persistence-label=persistence persistence-media=removable-usb persistence-storage=filesystem noswap noresume systemd.swap=0 systemd.gpt_auto=0 overlay.redirect_dir=on consoleblank=0 quiet"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -83,6 +83,7 @@ cp live-image-amd64.packages "$out/game-table-usb-stick.packages"
   zcat chroot/usr/share/man/man7/live-boot.7.gz 2>/dev/null | sed 's/\\-/-/g; s/\\f[BIRP]//g' | grep -E -A4 '^\.IP .*(live-media|persistence|noswap|noresume)' || echo "(no man page)"
   echo "== live-boot: how it finds the medium and the memory partition"
   sed -n '/^find_livefs ()/,/^}/p' chroot/usr/lib/live/boot/9990-misc-helpers.sh || true
+  grep -n -B3 -A6 'find_livefs' chroot/usr/lib/live/boot/9990-main.sh || true
   grep -n -B2 -A8 'PERSISTENCE_MEDIA' chroot/usr/lib/live/boot/9990-misc-helpers.sh | head -60 || true
   grep -rn -i 'noswap\|NOSWAP' chroot/usr/lib/live/boot/ | head -5 || echo "(noswap: not a live-boot option)"
   echo "== grub config.cfg"; cat binary/boot/grub/config.cfg 2>/dev/null || true

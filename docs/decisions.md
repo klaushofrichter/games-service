@@ -5630,8 +5630,9 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     it; it never touches another device, and a stick that has the partition is left as it is.
   - *Join from anywhere:* off (a local table, no service configuration, no secrets on the stick).
   - *Safety, Klaus's first requirement:* the stick never mounts, writes, changes or depends on the computer's disks or
-    settings, in layers: the live medium by its label (`live-media=/dev/disk/by-label/GAMETABLE`, so live-boot doesn't
-    mount the computer's disks to look for it), `persistence-media=removable-usb persistence-storage=filesystem`,
+    settings, in layers: the live medium by its label only (`live-media=/dev/disk/by-label/GAMETABLE`, and live-boot's
+    `find_livefs` patched in the image so that a named medium is never followed by a scan that mounts the computer's
+    disks), `persistence-media=removable-usb persistence-storage=filesystem`,
     `noswap noresume systemd.swap=0 systemd.gpt_auto=0`, `RESUME=none`; swap, hibernation, the hibernation location,
     boot random seed, boot counting and TPM units masked; efivarfs read-only; no GRUB, os-prober, efibootmgr,
     udisks2, automounter, RAID or LVM tools in the running system; polkit refuses udisks2 and hibernation; no time

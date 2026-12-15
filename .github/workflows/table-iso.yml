@@ -78,6 +78,8 @@ jobs:
           for o in persistence-media=removable-usb persistence-storage=filesystem noresume systemd.gpt_auto=0 live-media=/dev/disk/by-label/GAMETABLE; do
             grep -q -- "$o" out/iso/build-notes.txt || { echo "::error::$o is not on the boot menu"; exit 1; }
           done
+          # live-boot looks for the named medium only, never scans the computer's disks (the chroot hook's patch).
+          grep -q 'Game Table (D-414): the named medium only' out/iso/build-notes.txt || { echo "::error::live-boot is not patched"; exit 1; }
           (cd out/iso && sha256sum game-table-usb-stick.iso > game-table-usb-stick.iso.sha256 && cat game-table-usb-stick.iso.sha256)
       - uses: actions/upload-artifact@v7
         with:

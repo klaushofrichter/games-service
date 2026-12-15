@@ -129,9 +129,10 @@ stick can read them.
 Klaus's first requirement: starting from this stick must never write to, mount, change or depend on the computer's
 own disks or settings. It is enforced in several layers:
 
-1. **Finding the live system** by its own name: the kernel's command line says `live-media=/dev/disk/by-label/GAMETABLE`,
-   so live-boot doesn't search the computer's disks for it (it would mount them read-only to look, and a read-only
-   mount of a Linux file system that wasn't shut down cleanly still writes its journal).
+1. **Finding the live system** by its own name only: the kernel's command line says
+   `live-media=/dev/disk/by-label/GAMETABLE`, and the stick's live-boot is changed so that it waits for that device and
+   never goes on to search the computer's disks (it would mount them read-only to look, and a read-only mount of a
+   Linux file system that wasn't shut down cleanly still writes its journal).
 2. **Memory only on the stick:** `persistence-media=removable-usb` and `persistence-storage=filesystem` (live-boot's
    strictest): it looks for the memory partition only on removable USB disks, and only as a partition, never as a
    file inside some disk's file system.

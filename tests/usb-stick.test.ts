@@ -40,6 +40,8 @@ describe("the USB stick's sources (D-414)", () => {
       expect(line).toContain(o);
     }
     expect(line).not.toContain("toram");
+    // live-boot never goes on to mount the computer's disks when the named medium isn't there yet (D-414)
+    expect(read("scripts/iso/config/hooks/live/0100-game-table.hook.chroot")).toMatch(/the named medium only, never a scan[\s\S]*return 1[\s\S]*grep -q 'Game Table \(D-414\): the named medium only'/);
     expect(read("scripts/iso/build-iso.sh")).toMatch(/--iso-volume GAMETABLE/);
   });
 
