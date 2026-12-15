@@ -263,7 +263,9 @@ export function start(port, board) {
       } else return send(404, "text/plain", "not found");
       return send(303, "text/plain", "", { location: `/?m=${encodeURIComponent(m)}` });
     } catch (e) {
-      return send(500, "text/plain", String(e?.message ?? e));
+      // (in this page's log only: the answer says nothing about the program)
+      console.error(`computer page: ${req.method} ${url.pathname}: ${e?.message ?? e}`);
+      return send(500, "text/plain", "Something went wrong on this page. Go back and try again.");
     }
   });
   server.listen(port, "127.0.0.1");
