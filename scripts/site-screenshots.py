@@ -8,6 +8,7 @@ Needs Pillow and a checkout of extra-games.
   python3 scripts/site-screenshots.py ../extra-games copper-pipes && \
     python3 scripts/site-screenshots.py ../extra-games pages copper-pipes && \
     node scripts/site-games.ts --extra ../extra-games copper-pipes   # Copper Pipes alone: pictures, page, rules
+  python3 scripts/site-screenshots.py ../extra-games lobby      # the landing page's lobby, board and phone
   python3 scripts/site-screenshots.py ../extra-games statistics # the statistics window after a game of Hold'em
   python3 scripts/site-screenshots.py ../extra-games viewer     # the Game Viewer with a Hold'em simulation
   python3 scripts/site-screenshots.py ../extra-games pages [game ...] [--synth=../synth-game] [--ge150=../ge150pro-game]
@@ -17,7 +18,7 @@ import json, os, shutil, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "e2e"))
 from PIL import Image
 from playwright.sync_api import sync_playwright
-from common import call, join_phone, public_games, reset as reset_table, start_cloud, start_table, wait
+from common import call, join_phone, pair_table, public_games, reset as reset_table, start_cloud, start_table, table_api, wait
 
 if len(sys.argv) > 2 and sys.argv[2] == "pages":
     # The games' own pages (D-344): their carousels, in scripts/site_game_pages.py.
@@ -41,6 +42,12 @@ PORT = 8177
 BASE = f"http://127.0.0.1:{PORT}"
 proc = start_table(PORT, TABLE_KEY="k", PUBLIC_URL="http://192.168.1.20:8080", AI_DELAY_MS="350",
                    GAMES_DIR=GAMES, TABLE_NAME="Game Table")
+
+
+# The board as on a table without the developer setting (D-118), which the AI-only games need here: no DEV tag on the
+# tools button and none of its brass; and no "Tap to turn the sound on" (D-195), which no one taps here.
+HIDE_DEV = """#tools-button.dev::after, #sound-hint { display: none !important; }
+  #tools-button.dev:not(:hover) { opacity: .6; color: var(--ink-soft, #cfd8d3); border-color: var(--felt-line); }"""
 
 
 def a(method, path, body=None):
@@ -68,7 +75,7 @@ PLAN = [
     ("mexican-train", {"rounds": 3, "turnSeconds": 0}, 6, ["Klaus"], 5, 240),
     ("last-card", {"turnSeconds": 0, "tapToPlay": True}, 6, ["Klaus"], 5, 60),
     ("skat", {"hands": "3", "turnSeconds": 0, "nextSeconds": 0}, 3, ["Klaus"], 2, 240),
-    ("copper-pipes", {"mode": "scoring", "boiler": True, "hand": "3", "teams": False, "turnSeconds": 30}, 6, ["Klaus"], 5, 300),
+    ("copper-pipes", {"mode": "scoring", "boiler": True, "hand": "3", "teams": False, "turnSeconds": "30"}, 6, ["Klaus"], 5, 300),
 ]
 
 # FreeCell's card designs, as the game's assets/cards.js names them
@@ -107,19 +114,40 @@ try:
         board = b.new_page(viewport={"width": 1920, "height": 1080})
         board.goto(BASE + "/board/")
         board.wait_for_selector("text=Pick a game")
-        board.add_style_tag(content="#tools-button.dev::after, #sound-hint { display: none !important; }")
-        # A lobby with free seats and the QR code (the AI-only games below need the developer setting, D-118; its
-        # DEV tag is hidden above).
-        if not ONLY:
-            a("POST", "/layout", {"seats": 8})
-            ph = phone("Klaus")
-            for _ in range(3):
-                a("POST", "/ai", {})
-            a("POST", "/game/select", {"gameId": "holdem", "settings": {}})
-            time.sleep(1.5)
-            board.screenshot(path=os.path.join(OUT, "lobby-open.png"))
-            ph.screenshot(path=os.path.join(OUT, "lobby-phone.png"))
-            ph.close()
+        board.add_style_tag(content=HIDE_DEV)  # (the AI-only games below need the developer setting)
+        # A lobby with free seats and the QR code, on a table connected to a game service (D-405, D-409): one QR code
+        # that works from anywhere, with the table's local address and its 4 digits under it, as the website's tables
+        # have. A table of its own for this, approved by a service of its own; its QR code holds the service's link
+        # (games.skylar.technology over http: a local service without Google sign-in), the address under it is the
+        # table's own on its Wi-Fi.
+        if not ONLY or "lobby" in ONLY:
+            CLOUD_PORT, LOBBY_PORT, ADMIN = 8175, 8176, "site-lobby-token-0123456789"
+            cloud = start_cloud(CLOUD_PORT, PUBLIC_URL="http://games.skylar.technology", ADMIN_TOKEN=ADMIN, ICE_SERVERS="[]",
+                                JOIN_LINKS="1", DATA_DIR=tempfile.mkdtemp(prefix="site-lobby-cloud-"))
+            lobby = start_table(LOBBY_PORT, TABLE_KEY="k", PUBLIC_URL="http://192.168.1.20:8080", AI_DELAY_MS="350", GAMES_DIR=GAMES,
+                                TABLE_NAME="Game Table", CLOUD_URL=f"http://127.0.0.1:{CLOUD_PORT}", CLOUD_HEARTBEAT_MS="1000")
+            try:
+                la = table_api(f"http://127.0.0.1:{LOBBY_PORT}")
+                pair_table(f"http://127.0.0.1:{CLOUD_PORT}", ADMIN, la)
+                wait(lambda: (la("GET", "/state").get("joinAnywhere") or {}).get("url"), 20, "the QR code's link through the service")
+                lb = b.new_page(viewport={"width": 1920, "height": 1080})
+                lb.goto(f"http://127.0.0.1:{LOBBY_PORT}/board/")
+                lb.wait_for_selector("text=Pick a game")
+                lb.add_style_tag(content=HIDE_DEV)
+                lb.wait_for_selector("aside.join .join-note >> text=Scan to join from anywhere")
+                la("POST", "/layout", {"seats": 8})
+                ph = join_phone(b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2), "Klaus", f"http://127.0.0.1:{LOBBY_PORT}", "k")
+                for _ in range(3):
+                    la("POST", "/ai", {})
+                la("POST", "/game/select", {"gameId": "holdem", "settings": {}})
+                time.sleep(2)
+                lb.screenshot(path=os.path.join(OUT, "lobby-open.png"))
+                ph.screenshot(path=os.path.join(OUT, "lobby-phone.png"))
+                ph.close()
+                lb.close()
+            finally:
+                lobby.terminate()
+                cloud.terminate()
         a("POST", "/developer", {"allowNoLocalPlayer": True})
         for game, settings, seats, humans, ais, secs in PLAN:
             if ONLY and game not in ONLY:
@@ -181,7 +209,7 @@ try:
                             plays += 1
                     elif ph.locator(".lcd-keep:not([hidden])").count():
                         ph.locator(".lcd-keep").click()
-                    elif ph.locator(".lcd-draw:not([disabled])").count() and "your turn" in ph.inner_text(".lcd-status").lower():
+                    elif ph.locator(".lcd-status.go").count() and ph.locator(".lcd-draw:not([hidden])").count():
                         ph.locator(".lcd-draw").click()
                     time.sleep(0.5)
                 time.sleep(2)
@@ -212,6 +240,18 @@ try:
                                 ph.mouse.up()
                     time.sleep(0.5)
                 time.sleep(2.5)
+            elif game == "liars-dice":
+                # A bid in the middle on Klaus's turn: when he has to open, he bids from the phone and waits until the
+                # bidding comes round to him again (the time per turn runs, so the picture is taken at once then).
+                ph, end = phones[0], time.time() + 90
+                time.sleep(secs)
+                while time.time() < end:
+                    if ph.locator(".ld-liar:visible:not([disabled])").count():
+                        time.sleep(1.5)
+                        break
+                    if ph.locator(".ld-bid:visible:not([disabled])").count():
+                        ph.locator(".ld-bid").click()
+                    time.sleep(0.5)
             elif game == "copper-pipes":
                 # The board starts the game (Who starts: Start draws), then Klaus plays from the phone, keeping his
                 # front in play, until about thirty fittings lie on the board. He stops on a turn of his with a fitting
@@ -251,7 +291,7 @@ try:
                 while time.time() < end and not ph.locator(".lcd-card.ok").count():  # until a turn with a card that fits
                     if ph.locator(".lcd-keep:not([hidden])").count():
                         ph.locator(".lcd-keep").click()
-                    elif ph.locator(".lcd-draw:not([disabled])").count() and "your turn" in ph.inner_text(".lcd-status").lower():
+                    elif ph.locator(".lcd-status.go").count() and ph.locator(".lcd-draw:not([hidden])").count():
                         ph.locator(".lcd-draw").click()
                     time.sleep(0.5)
                 time.sleep(1.5)
@@ -413,7 +453,7 @@ try:
                 wait(lambda: tb(port, "GET", "/state")["cloud"]["status"] == "online", 20, "the table to be online")
                 wait(lambda: any(g["id"] == "mexican-train" for g in tb(port, "GET", "/games")), 60, "extra-games on the table")
             # A game of AI players on each table, then simulations.
-            for port, game, settings in ((8179, "coin-flip", {"rounds": 3, "roundSeconds": 0}), (8180, "liars-dice", {})):
+            for port, game, settings in ((8179, "coin-flip", {"rounds": 3, "roundSeconds": 0}), (8180, "liars-dice", {"startDice": 3, "revealSeconds": 3})):
                 tb(port, "POST", "/developer", {"allowNoLocalPlayer": True})
                 for _ in range(4):
                     tb(port, "POST", "/ai", {})
@@ -434,7 +474,10 @@ try:
             page.wait_for_timeout(1500)
             # The overview and the tables, then the game logs (the access codes and repositories in between are left
             # out, to keep the picture short).
-            page.screenshot(path=os.path.join(OUT, "admin-top.png"), clip={"x": 0, "y": 0, "width": 1440, "height": 640})
+            # (down to the end of the Tables section, whose text grew: a fixed height cut its rows off)
+            bottom = page.evaluate("Math.ceil(document.querySelector('#tables').closest('section').getBoundingClientRect().bottom) + 18")
+            page.set_viewport_size({"width": 1440, "height": max(900, bottom)})
+            page.screenshot(path=os.path.join(OUT, "admin-top.png"), clip={"x": 0, "y": 0, "width": 1440, "height": bottom})
             page.locator("section:has(#logs)").screenshot(path=os.path.join(OUT, "admin-logs.png"))
             ab.close()
             for pr in (living, den, cloud):
@@ -474,8 +517,8 @@ if os.path.exists(os.path.join(OUT, "last-card-sling.json")):
         l = int(min(max(cx - w / 2, 0), 1920 - w)); t = int(min(max(cy - h / 2, 0), 1080 - h))
         im = Image.open(os.path.join(OUT, "last-card-sling-board.png")).convert("RGB").crop((l, t, l + w, t + h))
         im.save(os.path.join(SITE, "last-card-sling.webp"), "WEBP", quality=82, method=6)
-if not ONLY:
-    save("lobby-open.png", "lobby.webp", (1600, 900))
+save("lobby-open.png", "lobby.webp", (1600, 900))
+save("lobby-phone.png", "lobby-phone.webp", (500, 1100))
 # The window and a little of the table around it (the board is 1920 x 1080).
 if os.path.exists(os.path.join(OUT, "statistics-board.png")):
     im = Image.open(os.path.join(OUT, "statistics-board.png")).convert("RGB").crop((350, 30, 1570, 1050))
@@ -485,7 +528,6 @@ if os.path.exists(os.path.join(OUT, "viewer-board.png")):
     im = Image.open(os.path.join(OUT, "viewer-board.png")).convert("RGB").crop((181, 45, 1739, 820))
     im.thumbnail((1400, 800))
     im.save(os.path.join(SITE, "game-viewer.webp"), "WEBP", quality=82, method=6)
-    save("lobby-phone.png", "lobby-phone.webp", (500, 1100))
 # The console: its overview and tables, and its game logs below.
 if os.path.exists(os.path.join(OUT, "admin-logs.png")):
     top = Image.open(os.path.join(OUT, "admin-top.png")).convert("RGB")

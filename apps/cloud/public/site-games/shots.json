@@ -12,7 +12,7 @@
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "Hold'em's settings window, as the board opens it when the game is chosen: points, bets, hands and time limits."
+   "caption": "Hold'em's settings window, as the board opens it: points, bets, hands, time limits, how new AI players play."
   },
   {
    "src": "/site/games/holdem/lobby.webp",
@@ -70,7 +70,7 @@
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "Roulette's settings window: spins, starting points, bet limits and how long betting stays open."
+   "caption": "Roulette's settings window: spins, points, bet limits, betting time, and how new AI players play."
   },
   {
    "src": "/site/games/roulette/lobby.webp",
@@ -114,7 +114,7 @@
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "Pachisi's settings window: tokens per player and a time limit per move."
+   "caption": "Pachisi's settings window: tokens per player, a time limit per move, and the level of new AI players."
   },
   {
    "src": "/site/games/pachisi/lobby.webp",
@@ -239,7 +239,7 @@
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "Backgammon's settings window: match length, the doubling cube, a time limit, undo and automatic rolls."
+   "caption": "Backgammon's settings window: match length, the cube, time limit, undo, automatic rolls, AI strength."
   },
   {
    "src": "/site/games/backgammon/ai.webp",
@@ -283,7 +283,7 @@
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "Liar's Dice's settings window: dice per player, wild ones, time limits."
+   "caption": "Liar's Dice's settings window: dice per player, wild ones, time limits, how new AI players play."
   },
   {
    "src": "/site/games/liars-dice/lobby.webp",
@@ -334,7 +334,7 @@
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "Chess's settings window: clocks from bullet to 30 minutes, who plays White, the AI's evaluation."
+   "caption": "Chess's settings window: clocks, who plays White, the AI's evaluation, and new AI players' engine and Elo."
   },
   {
    "src": "/site/games/chess/ai.webp",
@@ -378,7 +378,7 @@
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "Mexican Train's settings window: rounds, the opening run, the double blank and time limits."
+   "caption": "Mexican Train's settings window: rounds, the opening run, the double blank, time limits, AI play style."
   },
   {
    "src": "/site/games/mexican-train/lobby.webp",
@@ -426,10 +426,10 @@
   },
   {
    "src": "/site/games/last-card/settings.webp",
-   "width": 1280,
-   "height": 720,
+   "width": 1304,
+   "height": 734,
    "kind": "window",
-   "caption": "Last Card's settings window: points to win, time limits and tap to play."
+   "caption": "Last Card's settings window: points to win, time limits, the deals' seed, tap to play, new AI players' level."
   },
   {
    "src": "/site/games/last-card/lobby.webp",
@@ -484,10 +484,10 @@
   },
   {
    "src": "/site/games/skat/settings.webp",
-   "width": 1280,
-   "height": 720,
+   "width": 1443,
+   "height": 812,
    "kind": "window",
-   "caption": "Skat's settings window: hands on the list, time limits and the seed for the deals."
+   "caption": "Skat's settings window: hands on the list, time limits, the deals' seed, hints, new AI players' style."
   },
   {
    "src": "/site/games/skat/ai.webp",
@@ -529,7 +529,7 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Three AI players at the end of a one-hand game: the last trick on the board."
+   "caption": "Three AI players after a one-hand game: the declarer's result, the skat and the list."
   },
   {
    "src": "/site/games/skat/results.webp",
@@ -545,14 +545,14 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Six players mid-game, and the brass pressure gauge rising beside the plate of the player on turn."
+   "caption": "Six players mid-game: the player scales beside the hex, the pressure gauge beside the player on turn."
   },
   {
    "src": "/site/games/copper-pipes/settings.webp",
    "width": 1280,
    "height": 720,
    "kind": "window",
-   "caption": "The settings window: how to win, the Boiler, fittings in each hand, teams and time per turn."
+   "caption": "The settings window: how to win, the Boiler, fittings in each hand, teams, and a time per turn up to 120 s."
   },
   {
    "src": "/site/games/copper-pipes/ai.webp",
@@ -573,14 +573,14 @@
    "width": 500,
    "height": 1082,
    "kind": "phone",
-   "caption": "Your fittings stay on your phone: turn one and see where your steam would go."
+   "caption": "Your fittings stay on your phone; the one you turn stands out on the map, with your steam's route."
   },
   {
    "src": "/site/games/copper-pipes/eight.webp",
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Eight AI players with the Boiler turned off: the middle is a cell like any other."
+   "caption": "Eight AI players, Boiler off: lamps lit while a front runs, a gold frame on the leader's dial."
   },
   {
    "src": "/site/games/copper-pipes/teams.webp",
@@ -601,7 +601,7 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "The end of a game for eight: the ranking beside the board, the winning pipe glowing, the brass Awards button."
+   "caption": "The end of a game for eight: utilization in the status, the ranking, the winning pipe glowing."
   },
   {
    "src": "/site/games/copper-pipes/results.webp",
@@ -615,7 +615,7 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "One player, for points: Klaus alone, his pipe winding across the board."
+   "caption": "One player, for points: Klaus begins at once; the pile thermometer stands beside his scale."
   }
  ],
  "fm1-synth": [
@@ -694,9 +694,9 @@
   {
    "src": "/site/ge150-pro-phone-play.webp",
    "width": 500,
-   "height": 888,
+   "height": 1082,
    "kind": "phone",
-   "caption": "The phone on the music stand: the current preset, previous and next, quick slots."
+   "caption": "The phone on the music stand: the current preset, previous and next, and your favorite presets."
   },
   {
    "src": "/site/games/ge150-pro/rhythm.webp",
@@ -706,11 +706,11 @@
    "caption": "The Rhythm tab: the pedal's drum machine and the table's click."
   },
   {
-   "src": "/site/ge150-pro-phone.webp",
+   "src": "/site/games/ge150-pro/config.webp",
    "width": 500,
-   "height": 888,
+   "height": 1082,
    "kind": "phone",
-   "caption": "The phone's preset list."
+   "caption": "The Config tab: saved configurations on quick slots, each loaded on the pedal with one tap."
   }
  ]
 }
