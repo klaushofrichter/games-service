@@ -170,7 +170,8 @@ the memory is kept), and legacy BIOS from a CD. The internal disk's sha256 is th
 ## Leave
 
 Power off: **Advanced › Wi-Fi, keyboard and power › Power off**, or **Advanced › Quit the table…** (the computer
-powers off after the table quits), or press the computer's power button briefly. Wait until it is off, then take the
+powers off after the table quits; so does closing the board's browser with Alt+F4), or press the computer's power
+button briefly. Wait until it is off, then take the
 stick out. The next start is the computer's own system.
 
 ## Limits
