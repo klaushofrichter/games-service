@@ -17,6 +17,7 @@ Key rules for every game: rules are pure and deterministic (randomness only from
 ## Developer guide
 
 - [Writing a game for Game Table](https://games.skylar.technology/docs/game-development.md): the full contract, with a checklist (the same file in the repository: https://raw.githubusercontent.com/klaushofrichter/games-service/main/docs/developers/game-development.md)
+- [Talking to the game without a move](https://github.com/klaushofrichter/games-service/blob/main/docs/developers/game-development.md#talking-to-the-game-without-a-move): quiet intents (`"quietIntents": [...]` in the manifest), for what the phone tells the game without making a move, such as the player's selection (Copper Pipes lays the picked fitting when the time runs out) or a tap that lights something on the board; handled, logged and replayed like any intent, never counted as moves (D-403)
 - [Everything in one file](https://games.skylar.technology/llms-full.txt): this index followed by the whole guide and the Docker runbook
 
 ## API reference (source)

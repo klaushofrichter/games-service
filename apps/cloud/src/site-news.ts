@@ -57,6 +57,43 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-16-join-from-anywhere",
+    date: "2026-12-16",
+    title: "Join a table from anywhere with the board's QR code",
+    draft: true,
+    image: { src: "/site/news/join-anywhere.webp", alt: "The board's lobby on a table connected to the game service: one QR code under Scan to join, the words Scan to join from anywhere, and below it the table's own address with its 4-digit code", width: 1184, height: 666 },
+    body: [
+      "Phones can now join a table's game without being on the table's Wi-Fi. The board's one QR code works from mobile data or from another house, and the player sits at the table like everyone else, with their phone only. On the table's Wi-Fi the same QR code works too, and the board still shows the table's own address and its 4-digit code under it.",
+      "This needs a game service, such as games.skylar.technology, that the table is connected to. A phone on mobile data often can't reach the table directly, so its connection then goes through a relay: Cloudflare's TURN service, which the table and the phone get through the game service. The console counts how much the relay is used, so its cost stays in view. Klaus tried it from mobile data: the phone connected in about 10 seconds, and the game played well.",
+      "Local games still work without the game service. A table started without <i>--service</i> is a local table: phones join on its Wi-Fi, and the board says <i>Local network only: phones join on this Wi-Fi.</i> beside the QR code. The same goes when the internet is down: start the table as a local one and play on.",
+    ],
+    links: [
+      { href: `${GS}/blob/main/docs/install/linux.md#remote-players-the-game-table-service`, text: "Remote players: the Game Table service (Linux guide)" },
+      { href: `${GS}/blob/main/docs/runbooks/remote-play-relays.md`, text: "Relays for remote play" },
+      { href: "/faq#faq-phones", text: "Joining with a phone" },
+      { href: DECISIONS, text: "Decisions D-405 and D-407" },
+    ],
+  },
+  {
+    id: "2026-12-15-quiet-intents",
+    date: "2026-12-15",
+    title: "Quiet intents: phones talk to the game without a move, first in Copper Pipes",
+    image: { src: "/site/copper-pipes-phone.webp", alt: "Copper Pipes on a player's phone: the picked fitting highlighted on the tray, the dashed route its steam would take on the map, and the Place button below", width: 500, height: 1082 },
+    body: [
+      "Game developers have a new way for the phone to talk to the game: <b>quiet intents</b>. A quiet intent tells the game what the player is doing without making a move.",
+      "That helps wherever the game should know something that is not a move. It can be the player's selection, which the game keeps and uses later. It can be a tap on the phone that lights something on the board or plays a sound there. Or it can be anything else the game wants to know about without it counting as a move in the statistics, the turn order or the pacing of the game.",
+      "Copper Pipes is the first game to use it, to exchange information between the phone and the game. Whenever you pick a fitting on your phone or turn it, the phone tells the game. When your time per turn runs out, the table places the fitting you picked, turned the way you left it, instead of one an AI player would have chosen.",
+      "A game opts in with one line in its manifest, <i>\"quietIntents\": [\"select\"]</i>, which names the intents that are not moves. The rules get them like any other intent, and they are logged and replayed exactly, but they are never counted as moves. The developer guide on GitHub explains it in the section <a href=\"https://github.com/klaushofrichter/games-service/blob/main/docs/developers/game-development.md#talking-to-the-game-without-a-move\">Talking to the game without a move</a>, with a sketch from Copper Pipes.",
+      "A language model that writes a game finds it there too: the website's <a href=\"https://games.skylar.technology/llms.txt\">llms.txt</a> points to that section, and <a href=\"https://games.skylar.technology/llms-full.txt\">llms-full.txt</a> carries the whole developer guide in one file.",
+    ],
+    links: [
+      { href: `${GS}/blob/main/docs/developers/game-development.md#talking-to-the-game-without-a-move`, text: "Talking to the game without a move (developer guide)" },
+      { href: `${EXTRA}/tree/main/games/copper-pipes`, text: "Copper Pipes' folder in extra-games" },
+      { href: "/games/copper-pipes", text: "Copper Pipes" },
+      { href: DECISIONS, text: "Decision D-403" },
+    ],
+  },
+  {
     id: "2026-12-12-copper-pipes",
     date: "2026-12-12",
     title: "Copper Pipes, a new game for one to eight",
