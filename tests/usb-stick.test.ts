@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { computerPageOf } from "../apps/table-host/src/table.ts";
 import { publicRepos } from "../scripts/package/launch.ts";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
-import { allowed, parseSavedWifi, parseWifiList, splitTerse } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
+import { allowed, parseSavedWifi, parseWifiList, splitTerse, startingPage } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
 import { testHost } from "./helpers.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -105,6 +105,16 @@ describe("the stick's computer page", () => {
     expect(list[1]).toMatchObject({ signal: 70, secure: true, inUse: false });
     expect(list[2]).toMatchObject({ secure: false });
     expect(parseSavedWifi("Wired connection 1:802-3-ethernet\nHome:802-11-wireless\n")).toEqual(["Home"]);
+  });
+
+  it("shows a starting page that goes to the board once the table answers", () => {
+    const html = startingPage("http://localhost:8080/board/");
+    expect(html).toContain("Game Table is starting");
+    expect(html).toContain('"http://localhost:8080/health"');
+    expect(html).toContain('location.href = "http://localhost:8080/board/"');
+    const session = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/session");
+    expect(session).toContain("http://127.0.0.1:8090/starting");
+    expect(session).toMatch(/game-table --kiosk --no-open --repos none/);
   });
 
   it("answers only its own page: the Host is the page, and a form comes from it", () => {

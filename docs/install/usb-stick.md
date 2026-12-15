@@ -90,7 +90,8 @@ below).
 - **The first start** takes a minute longer: the stick makes its memory partition and starts again by itself. Then
   the board appears. Later starts take 30 to 90 seconds, depending on the stick and the computer: most of it is
   reading the system from the stick, so a fast USB 3 stick (in a USB 3 port, often blue) starts much faster than a
-  slow or USB 2 one.
+  slow or USB 2 one. While the table starts (and brings its games up to date when the internet is there), the screen
+  says *Game Table is starting…*; the board replaces it by itself.
 
 ## Playing
 
@@ -214,7 +215,7 @@ stick out. The next start is the computer's own system.
 | --- | --- | --- |
 | QEMU/KVM, OVMF (UEFI, Secure Boot on, Microsoft keys), USB stick | UEFI | the workflow's test: board, memory partition, internal disk unchanged |
 | QEMU/KVM, SeaBIOS, CD | legacy BIOS | the workflow's test: board, no memory partition, internal disk unchanged |
-| Samsung Galaxy laptop (Klaus) | UEFI | boots (slowly, from a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network |
+| Samsung Galaxy laptop (Klaus) | UEFI | boots (slowly, from a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.) |
 | HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
 
 ## For developers

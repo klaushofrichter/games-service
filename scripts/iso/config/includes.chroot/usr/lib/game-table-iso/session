@@ -1,13 +1,20 @@
 #!/bin/bash
 # Game Table's USB stick (D-414): the board's session, started by LightDM as the user "table" without a login.
-# The table's own starter (games-service scripts/package/, the Linux package in /opt/game-table) starts the table and
-# its board in Chromium's kiosk mode; this page of the computer (Wi-Fi, keyboard, power) is linked from the board's
-# Advanced › This computer. Nothing here is downloaded: the games are in the image, and updated from GitHub only when
-# the internet is there. "Quit the table" on the board powers the computer off.
+# The board's kiosk browser opens at once on a "Game Table is starting…" page of this computer and goes to the board
+# as soon as the table answers, while the table's own starter (games-service scripts/package/, the Linux package in
+# /opt/game-table) brings the games up to date and starts the table: the two load from the stick at the same time.
+# The page of this computer (Wi-Fi, keyboard, power) is linked from the board's Advanced › This computer. Nothing is
+# needed from the internet: the games are in the image, and updated from GitHub only when the internet is there.
+# "Quit the table" on the board, or closing the browser (Alt+F4), powers the computer off.
 LOGDIR="$HOME/.local/share/game-table-iso"
 mkdir -p "$LOGDIR"
 exec >>"$LOGDIR/session.log" 2>&1
+# Each line with the time since the computer started (the uptime), so the stages of a start can be measured.
+up() { cut -d' ' -f1 /proc/uptime; }
+stamp() { while IFS= read -r line; do printf '[%7ss] %s\n' "$(up)" "$line"; done; }
+mark() { printf '[%7ss] --- %s\n' "$(up)" "$*"; }
 echo "=== $(date -u +%FT%TZ) session starts"
+mark "session starts (X is up)"
 
 # The screen never blanks (a laptop on battery too); the keyboard as chosen on the computer page.
 xset s off s noblank -dpms 2>/dev/null
@@ -21,12 +28,30 @@ NODE=/opt/game-table/node/linux-x64/node
 "$NODE" /usr/lib/game-table-iso/computer-page.mjs --port 8090 --board http://localhost:8080/board/ >>"$LOGDIR/computer-page.log" 2>&1 &
 page=$!
 
+# The kiosk browser, as the starter would open it (scripts/package/launch.ts kioskArgs, its profile), but at once, on
+# the "starting" page, which goes to the board when the table answers.
+PROFILE="$HOME/.local/share/game-table/kiosk-browser"
+pkill -f -- "--user-data-dir=$PROFILE" 2>/dev/null
+for i in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/8090) 2>/dev/null && break; sleep 0.25; done
+/usr/bin/chromium --kiosk "--user-data-dir=$PROFILE" --no-first-run --noerrdialogs --password-store=basic \
+  --autoplay-policy=no-user-gesture-required --disable-pinch --overscroll-history-navigation=0 \
+  http://127.0.0.1:8090/starting >/dev/null 2>&1 &
+browser=$!
+mark "kiosk browser started (the starting page)"
+
 export TABLE_COMPUTER_PAGE=http://127.0.0.1:8090/
 export TABLE_COMPUTER_PAGE_LABEL="Wi-Fi, keyboard and power"
-export GAME_TABLE_BROWSER=/usr/bin/chromium
 # Only the public game repositories the stick carries; never a sign-in, never private repositories.
 export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 export TABLE_NAME="${TABLE_NAME:-Game Table}"
+
+# When the table answers, and how the system's start was spent (systemd-analyze), for measuring.
+(
+  until (exec 3<>/dev/tcp/127.0.0.1/8080) 2>/dev/null; do sleep 0.5; done
+  mark "the table answers on port 8080"
+  sleep 20
+  { systemd-analyze; systemd-analyze blame | head -15; systemd-analyze critical-chain graphical.target; } 2>&1 | sed 's/^/  analyze: /'
+) &
 
 for attempt in 1 2 3; do
   # With the internet the games are brought up to date from GitHub; without it the table starts at once with the
@@ -39,13 +64,23 @@ for attempt in 1 2 3; do
   for c in /sys/class/net/e*/carrier; do [ "$(cat "$c" 2>/dev/null)" = 1 ] && wait=20; done
   update=--no-update
   if nm-online -q -t "$wait" && getent hosts codeload.github.com >/dev/null; then update=; fi
-  echo "--- $(date -u +%FT%TZ) starting the table ${update:-(with updates from GitHub)}"
-  /opt/game-table/game-table --kiosk --repos none $update 2>&1 | tee -a "$LOGDIR/starter.log"
+  mark "starting the table ${update:-(with updates from GitHub)} (network wait up to ${wait} s)"
+  # --kiosk: the board is the screen's only content (TABLE_KIOSK); --no-open: this session has opened the browser.
+  /opt/game-table/game-table --kiosk --no-open --repos none $update 2>&1 | stamp | tee -a "$LOGDIR/starter.log"
   rc=${PIPESTATUS[0]}
-  echo "--- $(date -u +%FT%TZ) the table ended ($rc)"
-  # Quit the table (the board's Advanced) or the kiosk browser closed: the computer powers off.
+  mark "the table ended ($rc)"
+  # Quit the table (the board's Advanced), or the browser closed: the computer powers off.
   [ "$rc" = 0 ] && break
+  kill -0 "$browser" 2>/dev/null || break
   sleep 3
-done
-kill "$page" 2>/dev/null
+done &
+starter=$!
+
+# The browser and the table belong together: closing the browser (Alt+F4) ends the table, and the table's end (Quit
+# the table) ends the session.
+while kill -0 "$starter" 2>/dev/null && kill -0 "$browser" 2>/dev/null; do sleep 1; done
+mark "browser or table gone: powering off"
+pkill -TERM -f "scripts/package/launch.ts" 2>/dev/null
+kill "$browser" "$page" 2>/dev/null
+sleep 1
 systemctl poweroff

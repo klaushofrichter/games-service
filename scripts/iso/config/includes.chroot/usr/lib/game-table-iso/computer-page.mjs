@@ -189,6 +189,34 @@ ${saved}
 </script></body></html>`;
 }
 
+/**
+ * The kiosk browser's first page while the table starts (the session opens it at once): it asks the table every half
+ * second and goes to the board as soon as the table answers. Nothing to load but itself.
+ */
+export function startingPage(board) {
+  const health = new URL("/health", board).toString();
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Game Table is starting</title>
+<style>html,body{margin:0;height:100%;background:#0f1a15;color:#f3ead8;font:26px/1.4 system-ui,sans-serif}
+body{display:grid;place-items:center;text-align:center}h1{font-size:46px;margin:0 0 10px;font-weight:600}
+.faint{color:#c9bfa9;font-size:.8em}.dots::after{content:"";animation:d 1.5s steps(4) infinite}
+@keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}</style></head>
+<body><div><h1>Game Table is starting<span class="dots"></span></h1>
+<div class="faint">The board appears by itself in a moment. <span id="s"></span></div></div>
+<script>
+const t0 = Date.now();
+const go = () => (location.href = ${JSON.stringify(board)});
+async function look() {
+  try {
+    await fetch(${JSON.stringify(health)}, { mode: "no-cors", cache: "no-store" }); // any answer: the table is up
+    return go();
+  } catch {}
+  document.getElementById("s").textContent = Math.round((Date.now() - t0) / 1000) + " s";
+  setTimeout(look, 500);
+}
+look();
+</script></body></html>`;
+}
+
 async function body(req) {
   let s = "";
   for await (const c of req) {
@@ -204,6 +232,7 @@ export function start(port, board) {
     if (!allowed({ method: req.method, host: req.headers.host, origin: req.headers.origin }, port)) return send(403, "text/plain", "not from this page");
     const url = new URL(req.url ?? "/", "http://x");
     try {
+      if (req.method === "GET" && url.pathname === "/starting") return send(200, "text/html; charset=utf-8", startingPage(board));
       if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(), board, url.searchParams.get("m") ?? ""));
       if (req.method !== "POST") return send(404, "text/plain", "not found");
       const f = await body(req);

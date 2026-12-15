@@ -201,8 +201,20 @@ def stick_files(label):
                 if os.path.exists(p):
                     got[rel] = open(p, errors="replace").read()
                     shutil.copyfile(p, os.path.join(OUT, f"{label}-{os.path.basename(rel)}"))
-            got["_tree"] = sh(f"cd {m} && find . -maxdepth 6 | head -80").stdout
+            got["_tree"] = sh(f"cd {m} && find . -maxdepth 4 | head -40").stdout
             print(got["_tree"], flush=True)
+            # The stages of the last start, from the session's and the starter's own logs (uptime in seconds).
+            last = lambda text: text[text.rfind("=== "):] if "=== " in text else text
+            sess = last(got.get("home/rw/table/.local/share/game-table-iso/session.log", ""))
+            print(f"{label}: stages of the last start (seconds since power on of that start):", flush=True)
+            for line in sess.splitlines():
+                if "---" in line or "analyze:" in line or "===" in line:
+                    print("  " + line, flush=True)
+            start = got.get("home/rw/table/.local/share/game-table-iso/starter.log", "")
+            start = start[start.rfind("Setting up") if "Setting up" in start else 0:]
+            for line in start.splitlines()[-60:]:
+                if any(k in line for k in ("(production):", "Games from", "could not", "[table-host] games", "on this computer", "board:")):
+                    print("  starter " + line, flush=True)
             return got
         finally:
             sh(f"umount {m}")
