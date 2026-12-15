@@ -174,6 +174,9 @@ export const GAME_PAGES: GamePage[] = [
       { href: `${W}Skat_(card_game)`, label: "Skat on Wikipedia", note: "The game's rules, history and terms." },
       { href: "https://www.thebluerings.com/skat-cheat-sheet-standard-deck/", label: "Skat cheat sheet (standard deck)", note: "Card points, the order of the tricks, game values and the bidding ladder on one page, by The Blue Rings." },
       { href: "https://skatgame.net/intro/Reference2.pdf", label: "Skat reference card (PDF)", note: "A compact reference to the rules and the scoring, from skatgame.net." },
+      // Two videos that explain the rules well, as plain links, not embedded (D-412, Klaus).
+      { href: "https://www.youtube.com/watch?v=M4OmJ8wgQ8Y", label: "Skat rules explained (video 1)", note: "How Skat is played, on YouTube." },
+      { href: "https://www.youtube.com/watch?v=3SIyFzfDPHc", label: "Skat rules explained (video 2)", note: "More on the rules, on YouTube." },
     ],
     dev: [
       { text: "Large cards: 232 × 348 on the board, and on the phone up to four rows, as large as the screen allows.", links: ["games/skat/board.js", "games/skat/deck.js"] },
@@ -200,7 +203,7 @@ export const GAME_PAGES: GamePage[] = [
       { text: "A look of its own on the whole board: its own art behind the platform's seat plates, which it restyles, and the platform's *Awards and Results* button in brass, with styles that apply only while Copper Pipes is on the board (`body:has(.cp-root)`), so no other game changes.", links: ["games/copper-pipes/board.css", "games/copper-pipes/assets/", "#9-the-board-ui-boardjs"] },
     ],
     // Klaus's video (D-401), like Skat's.
-    video: { youtubeId: "-mwuT5ypyHY", title: "Copper Pipes on the Game Table" },
+    video: { youtubeId: "SheDK7SQtLQ", title: "Copper Pipes on the Game Table" },
   },
   {
     id: "freecell", from: "built-in",
