@@ -50,7 +50,7 @@ describe("the USB stick's sources (D-414)", () => {
     for (const p of packages) expect(p).not.toMatch(/^(grub|os-prober|efibootmgr|udisks2|gvfs|systemd-timesyncd|ntp|chrony|fake-hwclock|mdadm|lvm2|live-config)/);
     expect(packages).toEqual(expect.arrayContaining(["live-boot", "chromium", "network-manager", "firmware-iwlwifi", "firmware-sof-signed"]));
     const hook = read("scripts/iso/config/hooks/live/0100-game-table.hook.chroot");
-    for (const u of ["systemd-timesyncd.service", "hibernate.target", "systemd-hibernate-resume.service", "systemd-boot-random-seed.service", "swap.target"]) expect(hook).toContain(u);
+    for (const u of ["systemd-timesyncd.service", "hibernate.target", "systemd-hibernate-resume.service", "systemd-boot-random-seed.service", "swap.target", "ldconfig.service"]) expect(hook).toContain(u);
     expect(read("scripts/iso/config/includes.chroot/etc/fstab")).toMatch(/^efivarfs \/sys\/firmware\/efi\/efivars efivarfs ro,/m);
     expect(read("scripts/iso/config/includes.chroot/etc/adjtime")).toMatch(/^UTC$/m);
     expect(read("scripts/iso/config/includes.chroot/etc/systemd/logind.conf.d/50-game-table.conf")).toMatch(/^HandleLidSwitch=ignore$/m);
