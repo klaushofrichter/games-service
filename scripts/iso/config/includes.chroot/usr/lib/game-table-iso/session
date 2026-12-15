@@ -31,8 +31,14 @@ export TABLE_NAME="${TABLE_NAME:-Game Table}"
 for attempt in 1 2 3; do
   # With the internet the games are brought up to date from GitHub; without it the table starts at once with the
   # games in the image (or those downloaded at an earlier start, kept on the stick's memory partition).
+  # A remembered Wi-Fi or a plugged-in cable is given up to 20 s to connect, so the first board already has the
+  # network (and the updates); with neither, nothing is waited for. The board never waits longer: the table follows
+  # the computer's address by itself when the network comes later (D-415).
+  wait=1
+  nmcli -t -f TYPE connection show 2>/dev/null | grep -q 802-11-wireless && wait=20
+  for c in /sys/class/net/e*/carrier; do [ "$(cat "$c" 2>/dev/null)" = 1 ] && wait=20; done
   update=--no-update
-  if nm-online -q -t 15 && getent hosts codeload.github.com >/dev/null; then update=; fi
+  if nm-online -q -t "$wait" && getent hosts codeload.github.com >/dev/null; then update=; fi
   echo "--- $(date -u +%FT%TZ) starting the table ${update:-(with updates from GitHub)}"
   /opt/game-table/game-table --kiosk --repos none $update 2>&1 | tee -a "$LOGDIR/starter.log"
   rc=${PIPESTATUS[0]}

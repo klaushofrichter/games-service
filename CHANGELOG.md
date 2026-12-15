@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- The board's QR code and local address follow the computer's network: a Wi-Fi joined after the start, another network or none, within a few seconds and without a restart (`PUBLIC_URL`, when set, stays as it is). Without a network the board says *This computer is not on a network* instead of showing a QR code of 127.0.0.1, with a button to the computer's own page where there is one (D-415).
 - Game Table on a USB stick: a bootable image for Intel and AMD PCs and laptops (UEFI with Secure Boot on, and legacy BIOS) that starts straight into the board in kiosk mode, with the built-in games and those of extra-games, synth-game and ge150pro-game on it (nothing downloaded at the start; updated from GitHub when the internet is there). Wi-Fi, the keyboard's layout and power off on a page linked from the board's Advanced › This computer; the stick keeps the table's data and Wi-Fi networks on a partition of its own, and never mounts or writes the computer's disks, firmware variables or clock. Built and tested in QEMU on request by the workflow `table-iso`, not published yet ([guide](docs/install/usb-stick.md), D-414).
 - Game pages: Copper Pipes' rules come from 2026.12.15.2 and say what the AI levels and characters do (extra-games E-119).
 - Game pages: a page can show a picture about the game in a box under the video, opened whole with a click; Copper Pipes' shows its AI study, which AI character wins and what a level is worth (D-413).

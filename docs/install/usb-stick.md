@@ -38,14 +38,22 @@ Check the download first, then write the image to the whole stick (not to a part
 *ISOHybrid* image, choose **DD Image mode**. Or with [balenaEtcher](https://etcher.balena.io): *Flash from file*, the
 stick, *Flash!*.
 
-**macOS:** `shasum -a 256 game-table-usb-stick.iso`. Write with balenaEtcher, or in Terminal: `diskutil list` shows
-the stick as `/dev/diskN` (check its size: the wrong disk is erased), then
+**macOS:** check with `shasum -a 256 game-table-usb-stick.iso`, then write in Terminal. `diskutil list external`
+lists the USB disks: pick the stick **by its size** (and name), `/dev/diskN`. The disk you name is erased completely,
+so never take one whose size you don't recognise.
 
 ```sh
+diskutil list external
 diskutil unmountDisk /dev/diskN
-sudo dd if=game-table-usb-stick.iso of=/dev/rdiskN bs=4m
+sudo dd if=game-table-usb-stick.iso of=/dev/rdiskN bs=4m status=progress
 diskutil eject /dev/diskN
 ```
+
+`rdiskN` (with the r) writes much faster than `diskN`. When it is done, macOS may say *The disk you inserted was not
+readable by this computer*: that is expected (a Linux stick), click **Eject**. Alternatives:
+[Raspberry Pi Imager](https://www.raspberrypi.com/software/) (*Choose OS › Use custom*, the `.iso`, then the stick),
+or an older balenaEtcher. Recent balenaEtcher versions on macOS can fail with *Error opening source … requestMetadata
+is not a function*: a fault of Etcher, not of the image.
 
 **Linux:** `sha256sum -c game-table-usb-stick.iso.sha256`. `lsblk` shows the stick as `/dev/sdX` (check the size and
 the model: the wrong disk is erased), then
@@ -80,7 +88,9 @@ below).
   changing Secure Boot makes Windows ask for the BitLocker recovery key at its next start. Starting once from the
   boot menu changes nothing that BitLocker checks.
 - **The first start** takes a minute longer: the stick makes its memory partition and starts again by itself. Then
-  the board appears. Later starts take 30 to 90 seconds, depending on the stick and the computer.
+  the board appears. Later starts take 30 to 90 seconds, depending on the stick and the computer: most of it is
+  reading the system from the stick, so a fast USB 3 stick (in a USB 3 port, often blue) starts much faster than a
+  slow or USB 2 one.
 
 ## Playing
 
@@ -96,6 +106,10 @@ also on a laptop's battery. Closing a laptop's lid does nothing: the board keeps
   password (with the keyboard, or with the keyboard on the screen) and *Connect*. The network is kept on the stick and
   used at every start from then on. *Back to the board* returns to the board. The same page forgets saved networks.
 - **Keyboard:** the page also sets the keyboard's layout (English US at first), for typing passwords. It is kept too.
+- **The QR code follows the network.** Without a network the board says *This computer is not on a network* (with a
+  button to this page) instead of a QR code; once Wi-Fi or a cable connects, the QR code and the address under it
+  appear by themselves, within a few seconds. A remembered Wi-Fi or a plugged-in cable is given up to 20 seconds at
+  the start, so the first board usually has it already.
 - If the phones can't join: check that they are on the same network, not on mobile data or a guest Wi-Fi.
 
 Why a page of its own, not part of the board's settings: choosing a Wi-Fi network is the computer's business, not the
@@ -200,6 +214,7 @@ stick out. The next start is the computer's own system.
 | --- | --- | --- |
 | QEMU/KVM, OVMF (UEFI, Secure Boot on, Microsoft keys), USB stick | UEFI | the workflow's test: board, memory partition, internal disk unchanged |
 | QEMU/KVM, SeaBIOS, CD | legacy BIOS | the workflow's test: board, no memory partition, internal disk unchanged |
+| Samsung Galaxy laptop (Klaus) | UEFI | boots (slowly, from a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network |
 | HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
 
 ## For developers

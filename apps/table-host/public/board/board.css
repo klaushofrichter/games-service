@@ -145,6 +145,8 @@ html, body { overflow: hidden; }
 .join-big .full-note { max-width: 360px; text-align: center; font-size: .85em; color: #f1a197; }
 .join .full-note { max-width: 250px; text-align: center; font-size: .78em; line-height: 1.4; color: var(--ink); }
 /* How phones reach the table, beside the QR code (D-405): its reach, "Local network only", or the lost connection. */
+.join.no-network, .join-big.no-network { max-width: 300px; text-align: center; }
+.join.no-network p, .join-big.no-network p { margin: 0; font-size: .8em; line-height: 1.4; }
 .join-note { max-width: 250px; text-align: center; font-size: .7em; line-height: 1.35; color: var(--ink-soft); }
 .join-note.local { color: var(--brass); }
 .join-note.warn { color: #f1a197; border: 1px solid rgba(241,161,151,.45); border-radius: 8px; padding: 6px 8px; background: rgba(217,97,76,.1); }

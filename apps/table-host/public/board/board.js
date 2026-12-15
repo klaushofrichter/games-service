@@ -2052,8 +2052,24 @@ function joinNote() {
   return `<div class="join-note">Scan to join from anywhere. On this Wi-Fi also the address below, with its code.</div>`;
 }
 
+/**
+ * The computer has no address on a network (D-415): no QR code (it would hold this computer's own 127.0.0.1, which no
+ * phone reaches), but what to do; the QR code appears by itself once the computer is on a network. Not on a table
+ * whose QR code goes through the game service while it is connected (that one works without the local network).
+ */
+const offNetwork = () => !!state.noNetwork && !(state.joinAnywhere && state.cloud?.status === "online");
+function noNetworkNote() {
+  const page = computerPageHere()
+    ? `<p>Connect it under Advanced › This computer: <b>${esc(state.computerPage.label)}</b>.</p><button data-computer-page>${esc(state.computerPage.label)}…</button>`
+    : `<p>Connect it to a Wi-Fi or a network cable.</p>`;
+  return `<div class="eyebrow">Not on a network</div>
+    <p><b>This computer is not on a network</b>, so phones can't join yet.</p>${page}
+    <div class="faint" style="font-size:.7em;text-align:center">The QR code appears by itself once it is connected.</div>`;
+}
+
 function joinPanel() {
   if (REMOTE) return "";
+  if (offNetwork() && !state.developer?.boardDeck) return `<aside class="join no-network" role="status">${joinAsk()}${noNetworkNote()}</aside>`;
   // Played from the board (D-175): no phone joins at the table, so no code to scan. The lobby has its own invite (D-240).
   if (state.developer?.boardDeck) return `<aside class="join board-deck"><div class="eyebrow">Single local player</div>
     <p class="faint">The deck beside the board is the one player at the table. Enable multiple local players and the local QR code in the Developer settings.</p></aside>`;
@@ -2908,6 +2924,7 @@ center.addEventListener("click", async (e) => {
     const id = b.closest("[data-request]")?.dataset.request;
     if (id) api("POST", `/join-requests/${id}`, { allow: d.joinAsk === "yes" }, { quiet: [404] }).catch(() => {});
   }
+  else if ("computerPage" in d && computerPageHere()) location.href = state.computerPage.url;
   else if ("newCode" in d && (await confirmDialog("New join code?", "The current QR code stops working. Players already at the table stay in.", "New code"))) act("POST", "/join/new");
 });
 
@@ -2992,6 +3009,8 @@ function openJoinCode() {
   const draw = () => {
     if (!state) return;
     const code = state.joinUrl.split("/").pop();
+    if (offNetwork()) return setPanel(o, `<div class="panel"><h2>Join the table</h2><div class="join-big no-network">${noNetworkNote()}</div>
+      <div class="actions settings-actions"><button class="primary" data-close-overlay>Done</button></div></div>`);
     setPanel(o, `<div class="panel"><h2>Join the table</h2>
       <div class="join-big">
         <img src="/qr.svg?u=${qrKey()}" alt="QR code to join this table" class="${state.noSeat ? "dimmed" : ""}">
@@ -3008,6 +3027,7 @@ function openJoinCode() {
   o.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (e.target === o || b?.dataset.closeOverlay !== undefined) return close();
+    if (b?.dataset.computerPage !== undefined && computerPageHere()) return void (location.href = state.computerPage.url);
     if (b?.dataset.newCodeHere !== undefined && (await confirmDialog("New join code?", "The current QR code stops working. Players already at the table stay in.", "New code"))) act("POST", "/join/new");
   });
   overlayRoot.appendChild(o);

@@ -271,6 +271,8 @@ export class Table extends EventEmitter {
   checkouts: LobbyState["checkouts"] = [];
   /** A table of scripts/local-table.sh (D-251): the board tells it is local, once. */
   localTable = false;
+  /** The computer has no address on a network (D-415): the board says so instead of a QR code phones can't use. */
+  noNetwork = false;
   readonly metrics = { gamesPlayed: 0, gamesTerminated: 0, totalGameMs: 0, simulations: 0 };
 
   /** When this table started: tells one start from the next (D-319). */
@@ -407,6 +409,7 @@ export class Table extends EventEmitter {
       developer: { allowNoLocalPlayer: this.allowNoLocalPlayer, boardDeck: this.boardDeck, protectedPlayer: this.protectedPlayer()?.id ?? null },
       ...(this.config.canQuit ? { canQuit: true } : {}),
       ...(this.config.computerPage ? { computerPage: this.config.computerPage } : {}),
+      ...(this.noNetwork ? { noNetwork: true } : {}),
       // For the table's own screen, this start (D-319); `start` tells the board one start from the next.
       ...(this.config.screen ? { screen: { start: this.startedAt, ...this.config.screen } } : {}),
       noSeat: this.noFreeSeat(),
@@ -2650,6 +2653,16 @@ export class Table extends EventEmitter {
     this.emit("boardShown", n);
   }
   /** The table's own board starts or ends its screensaver (D-328); the phones at the table hear of it. */
+  /**
+   * The address phones reach the table at, as it is now (D-415): `onNetwork` false when the computer has none (the
+   * address is then this computer's own, for the links that need one, and the board shows no QR code).
+   */
+  setNetworkAddress(url: string, onNetwork: boolean) {
+    if (this.config.publicUrl === url && this.noNetwork === !onNetwork) return;
+    this.config.publicUrl = url;
+    this.noNetwork = !onNetwork;
+    this.changed();
+  }
   setBoardResting(on: boolean) {
     if (this.boardResting === on) return;
     this.boardResting = on;

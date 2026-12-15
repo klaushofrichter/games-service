@@ -81,6 +81,7 @@ class Vm:
                "-monitor", f"unix:{self.mon},server=on,wait=off", "-serial", f"file:{os.path.join(OUT, name + '-serial.log')}", *args]
         print("+", " ".join(cmd), flush=True)
         self.proc = subprocess.Popen(cmd)
+        self.t0 = time.time()
         time.sleep(2)
 
     def monitor(self, command):
@@ -114,7 +115,7 @@ class Vm:
                 with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health", timeout=5) as r:
                     body = r.read().decode()
                     if r.status == 200 and '"ok"' in body:
-                        print(f"{self.name}: the table answers: {body}", flush=True)
+                        print(f"{self.name}: the table answers after {time.time() - self.t0:.0f} s from power on: {body}", flush=True)
                         return True
             except Exception:
                 pass

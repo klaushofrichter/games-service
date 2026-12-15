@@ -1007,7 +1007,7 @@ async function buildGamesFolder(home: string, runtime: string, reposDir: string,
 }
 
 /** The table host's environment for this start. */
-async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: string): Promise<NodeJS.ProcessEnv> {
+async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: string): Promise<{ env: NodeJS.ProcessEnv; phones: string }> {
   const keyFile = join(dataDir, "table-key");
   if (!existsSync(keyFile)) await writeFile(keyFile, randomBytes(16).toString("hex") + "\n", { mode: 0o600 });
   const ip = await routeAddress();
@@ -1032,11 +1032,11 @@ async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: 
   if (o.code) env.TABLE_CODE = o.code;
   // Phones join through the service while the table is connected to it (D-405), unless switched off for this start.
   if (!o.joinAnywhere) env.JOIN_ANYWHERE = "0";
-  // PUBLIC_URL set by the user wins (a VPN can make the default route's address the wrong one for phones).
+  // PUBLIC_URL set by the user wins (a VPN can make the default route's address the wrong one for phones). Without it
+  // the table host follows the computer's address itself (D-415): a Wi-Fi joined later, another network, none.
   if (process.env.PUBLIC_URL) env.PUBLIC_URL = process.env.PUBLIC_URL;
-  else if (ip) env.PUBLIC_URL = `http://${ip}:${o.port}`;
   else delete env.PUBLIC_URL;
-  return env;
+  return { env, phones: env.PUBLIC_URL || (ip ? `http://${ip}:${o.port}` : "") };
 }
 
 /** --smoke-test: what is wrong with the table that started (nothing: an empty list). */
@@ -1114,12 +1114,13 @@ async function main() {
   const fromKey = await gameKeyStep(o, home, reposDir);
   const { have, missing } = await fetchRepos(o, home, tools, reposDir, fromKey);
   const { gamesDir, gamesList } = await buildGamesFolder(home, runtime, reposDir, have);
-  const env = await buildEnv(o, version, dataDir, gamesDir);
+  const { env, phones } = await buildEnv(o, version, dataDir, gamesDir);
 
   say("");
   say(`Game Table ${version} on this computer`);
   say(`  board:   http://localhost:${o.port}/board/`);
-  if (env.PUBLIC_URL) say(`  phones:  scan the QR code on the board: it holds ${env.PUBLIC_URL} and a join code that is new at every start; on the same network as this computer (its WiFi, or a WiFi on the same router), not mobile data or a guest WiFi`);
+  if (phones) say(`  phones:  scan the QR code on the board: it holds ${phones} and a join code that is new at every start; on the same network as this computer (its WiFi, or a WiFi on the same router), not mobile data or a guest WiFi${env.PUBLIC_URL ? "" : ". The QR code follows this computer's address when its network changes"}`);
+  else say("  phones:  this computer is not on a network yet: connect it to a Wi-Fi or a cable, and the board's QR code appears by itself");
   if (o.service) {
     say(`  service: ${SERVICE_URL}: remote players can join once the table is approved`);
     if (!o.code) say(`           If the board shows a pairing code, approve it in the console at ${CONSOLE_URL}.`);

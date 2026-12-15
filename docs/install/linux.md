@@ -368,7 +368,8 @@ still keeps every phone out.
 
   The table doesn't need a restart. Docker's published ports often bypass `ufw`, so a Docker table may have worked
   where this one doesn't.
-- The QR code holds the computer's address on the network (WiFi or Ethernet) and the port, like `http://192.168.1.20:8080/j/4821`. Open that
+- The QR code holds the computer's address on the network (WiFi or Ethernet) and the port, and follows it within a
+  few seconds when the computer joins or changes networks (D-415), like `http://192.168.1.20:8080/j/4821`. Open that
   address in the phone's browser to check.
 - Open the address exactly as the QR code has it. `/board/` answers 403 from another device, because the board is for
   this computer ([another screen](#the-board-on-another-screen) needs its own link).

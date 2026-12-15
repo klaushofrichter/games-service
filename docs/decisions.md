@@ -5645,3 +5645,26 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `.github/workflows/table-iso.yml`, `scripts/package/launch.ts` (`publicRepos`), `scripts/package/build.ts`,
   `apps/table-host/src/{main,host,table,server}.ts` (`computerPageOf`), the board's Advanced, `docs/install/usb-stick.md`.
   Checks: `tests/usb-stick.test.ts`, `tests/launcher.test.ts`.
+
+- **D-415 · 2026-12-15 · Klaus** — **The table follows the computer's network address.** Klaus's first test of the
+  USB stick (D-414) on a Samsung Galaxy laptop: the table started before there was a network, so the board's QR code
+  and local address held 127.0.0.1; after Wi-Fi was connected on the computer page (192.168.1.40) they stayed so.
+  Fixed at the root, for every table, since laptops with the installers change networks too:
+  - Without `PUBLIC_URL` the table host asks for the computer's address every 5 seconds (`apps/table-host/src/lan.ts`:
+    the interface of the default route, found without sending a packet, else the first IPv4 address that isn't
+    loopback or link-local) and, when an address appears, changes or goes, updates the join link: the board's QR
+    code, the address under it, the local QR window (D-409), a phone's way home over the service (D-405) and the link
+    for another screen, without a restart. The join code stays. `PUBLIC_URL` as given is never followed (Docker,
+    hosted tables, a VPN). The packages' starter and `scripts/local-table.sh` no longer fix the address at the start.
+  - Without an address (`noNetwork` in the state) the board shows no QR code of 127.0.0.1: the join panel and the join
+    window say *This computer is not on a network*, with a button to the computer's page where the start gives one
+    (`TABLE_COMPUTER_PAGE`, the stick's Wi-Fi page), else "connect it to a Wi-Fi or a network cable"; the QR code
+    appears by itself once it is connected. A table connected to the service keeps the service's QR code.
+  - On the stick, a start with a remembered Wi-Fi or a plugged-in cable waits up to 20 seconds for the network (for
+    the updates and the first QR code), and with neither waits for nothing; the board never waits longer.
+  - The guide: macOS writes the stick in Terminal first (`diskutil list external`, `dd` to `/dev/rdiskN`, Eject when
+    macOS says the disk isn't readable), with Raspberry Pi Imager or an older balenaEtcher as alternatives (recent
+    Etcher fails on macOS with *requestMetadata is not a function*); the Samsung laptop in *Tested on*.
+  *Implementation (Claude):* `apps/table-host/src/{lan,host,table}.ts`, the board's join panel and join window,
+  `scripts/package/launch.ts`, `scripts/local-table.sh`, `scripts/iso/config/…/session`, `docs/install/`. Checks:
+  `tests/lan.test.ts`.

@@ -8,6 +8,10 @@
 name: table-iso
 
 on:
+  # (while the branch is being built: TEMPORARY, removed before the pull request is merged)
+  push:
+    branches: [feat/table-iso]
+    paths: [scripts/iso/**, apps/table-host/**, scripts/package/**, .github/workflows/table-iso.yml]
   workflow_dispatch:
     inputs:
       ref:
@@ -97,7 +101,7 @@ jobs:
 
   boot-test:
     needs: build
-    if: ${{ inputs.boot_test }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.boot_test }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
