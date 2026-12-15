@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Game pages: Copper Pipes' rules come from 2026.12.15.2 and say what the AI levels and characters do (extra-games E-119).
 - Game pages: a page can show a picture about the game in a box under the video, opened whole with a click; Copper Pipes' shows its AI study, which AI character wins and what a level is worth (D-413).
 - Desktop images: the Copper Pipes title picture is no longer one of them (Klaus: it is the game's video title, not a desktop background), so `/desktop-images` shows ten again; the News entry on the desktop images says ten, and its strip of thumbnails is made again from the ten current pictures (with the Skat court's fixed jack).
 - Game pages: Skat's "More about" links two videos on its rules; Copper Pipes' video is Klaus's new cut, and its rules say from 7 seconds per turn (D-412).
