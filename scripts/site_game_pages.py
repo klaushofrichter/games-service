@@ -14,7 +14,7 @@ FM-1 Synth plays firmwares downloaded from their authors' sites: a firmware the 
 from its author's GitHub repository instead, the same file, when one is named below (FIRMWARE_MIRRORS). GE150 Pro runs
 against ge150pro-game's simulated pedal (scripts/e2e/fake_pedal.js), as its own browser check does.
 """
-import json, os, shutil, subprocess, sys, tempfile, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -49,6 +49,12 @@ def a(method, path, body=None):
     return call(BASE, method, "/api/v1" + path, body, {"x-table-key": "k"})
 
 
+# The board as on a table without the developer setting (D-118), which the AI-only games need here: no DEV tag on the
+# tools button and none of its brass; and no "Tap to turn the sound on" (D-195), which no one taps here.
+HIDE_DEV = """#tools-button.dev::after, #sound-hint { display: none !important; }
+  #tools-button.dev:not(:hover) { opacity: .6; color: var(--ink-soft, #cfd8d3); border-color: var(--felt-line); }"""
+
+
 class Game:
     """One game's pictures: taken into OUT/<id>/, listed with their captions."""
 
@@ -71,8 +77,9 @@ class Game:
         self.board = ctx.new_page()
         self.board.goto(BASE + "/board/")
         self.board.wait_for_selector("button.tile")
-        # (no DEV tag on the tools, and no "Tap to turn the sound on": a browser here has no one to tap, D-195)
-        self.board.add_style_tag(content="#tools-button.dev::after, #sound-hint { display: none !important; }")
+        # (no DEV tag on the tools and no brass on their button, as on a table without the developer setting; and no
+        # "Tap to turn the sound on": a browser here has no one to tap, D-195)
+        self.board.add_style_tag(content=HIDE_DEV)
         return self.board
 
     def phone(self, name):
@@ -92,6 +99,17 @@ class Game:
         self.list.append({"name": name, "caption": caption, "kind": kind})
         print("  shot", self.id, name)
 
+    def landing(self, file, page=None, kind="board"):
+        """One of the pictures the landing page and the build page show (apps/cloud/public/site/<file>), taken here
+        where site-screenshots.py has no recipe for the game; the carousel can then reuse it."""
+        page = page or self.board
+        path = os.path.join(self.dir, f"landing-{file}.png")
+        page.screenshot(path=path)
+        im = Image.open(path).convert("RGB")
+        im.thumbnail((500, 1100) if kind == "phone" else (1600, 900))
+        im.save(os.path.join(SITE, file), "WEBP", quality=80, method=6)
+        print("  landing", self.id, file)
+
     def reuse(self, file, caption, kind="board"):
         """A picture the other modes of site-screenshots.py make (apps/cloud/public/site/<file>)."""
         assert os.path.exists(os.path.join(SITE, file)), file
@@ -101,6 +119,9 @@ class Game:
         """The settings window as the board shows it when the game's tile is tapped: the window and the lobby around it."""
         box = self.board.locator(".dialog").bounding_box()
         w, h = 1280, 720
+        if box["height"] + 60 > h:  # a tall window (the new AI players' part, D-392): more of the lobby, still 16:9
+            h = min(1080, int(box["height"]) + 60)
+            w = h * 16 // 9
         cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         x, y = min(max(cx - w / 2, 0), 1920 - w), min(max(cy - h / 2, 0), 1080 - h)
         self.shot(name, caption, clip={"x": x, "y": y, "width": w, "height": h}, kind="window")
@@ -173,7 +194,7 @@ def phase():
 # ---------- the games ----------
 
 def holdem(g):
-    ids = g.setup(8, ["Klaus"], 7, {"turnSeconds": 0}, dialog="Hold'em's settings window, as the board opens it when the game is chosen: points, bets, hands and time limits.",
+    ids = g.setup(8, ["Klaus"], 7, {"turnSeconds": 0}, dialog="Hold'em's settings window, as the board opens it: points, bets, hands, time limits, how new AI players play.",
                   ai_options=[{"style": s} for s in ["tight", "loose"] * 4])
     g.shot("lobby", "Up next: eight players, Klaus by phone and seven AI players, everyone ready.")
     g.start(10)
@@ -193,21 +214,23 @@ def holdem(g):
 
 
 def roulette(g):
-    g.setup(4, ["Klaus"], 3, {"bettingSeconds": 25}, dialog="Roulette's settings window: spins, starting points, bet limits and how long betting stays open.")
+    g.setup(4, ["Klaus"], 3, {"bettingSeconds": 25}, dialog="Roulette's settings window: spins, points, bet limits, betting time, and how new AI players play.")
     g.shot("lobby", "Up next: Klaus and three AI players, each with a play style of its own.")
     g.reuse("roulette.webp", "The wheel and the betting layout: everyone's chips in their colour.")
     g.reuse("roulette-phone.webp", "Betting from the phone: pick a chip, tap a spot.", "phone")
     g.setup(6, [], 6, {"rounds": 2, "bettingSeconds": 5, "resultSeconds": 3},
             ai_options=[{"style": s} for s in ["conservative", "aggressive", "erratic"] * 2])
     g.start(0)
-    time.sleep(9)
+    # The bets are down and the wheel spins: the moment the board says so.
+    wait(lambda: "no more bets" in g.board.inner_text("body").lower(), 60, "the wheel to spin")
+    time.sleep(1.2)
     g.shot("spin", "Six AI players: the bets are down and the wheel spins.")
     g.finish(120)
     g.stats("results", "Awards and Results after two spins with six AI players.")
 
 
 def pachisi(g):
-    g.setup(4, [], 4, {"turnSeconds": 0}, dialog="Pachisi's settings window: tokens per player and a time limit per move.",
+    g.setup(4, [], 4, {"turnSeconds": 0}, dialog="Pachisi's settings window: tokens per player, a time limit per move, and the level of new AI players.",
             ai_options=[{"level": s} for s in ["average", "beginner", "average", "beginner"]])
     g.shot("lobby", "Four AI players at the table, two of them beginners.")
     g.reuse("pachisi.webp", "Four players racing round the board.")
@@ -275,19 +298,22 @@ def coin_flip(g):
 
 
 def chess(g):
-    ids = g.setup(2, [], 2, {"timeControl": "5+3", "aiEval": "on"}, dialog="Chess's settings window: clocks from bullet to 30 minutes, who plays White, the AI's evaluation.",
+    ids = g.setup(2, [], 2, {"timeControl": "5+3", "aiEval": "on"}, dialog="Chess's settings window: clocks, who plays White, the AI's evaluation, and new AI players' engine and Elo.",
                   ai_options=[{"engine": "own engine", "elo": 1600}, {"engine": "own engine", "elo": 1100}])
     g.ai_window("ai", "An AI player's window: the engine and its strength, Elo 400 to 2200.", ids[0])
     g.reuse("chess.webp", "A game under way, the last move marked.")
     g.reuse("chess-phone.webp", "The phone shows whose move it is, the clocks and the captured pieces.", "phone")
-    g.start(7)
+    g.start(0)
+    # Early in the game, some eight moves played (the engines move quickly, and a game can be over in fifteen).
+    wait(lambda: re.search(r"(^|\s)([89]|1\d)\.\s", g.board.inner_text("body")) or phase() != "active", 120, "eight moves")
+    time.sleep(0.5)
     g.shot("clocks", "Two AI players at 5 + 3 with clocks, the evaluation of each move on show.")
     g.finish(600)
     g.shot("end", "The game is over: the board names the winner and how the game ended.")
 
 
 def liars_dice(g):
-    g.setup(6, ["Klaus"], 5, {"revealSeconds": 0, "turnSeconds": 0}, dialog="Liar's Dice's settings window: dice per player, wild ones, time limits.",
+    g.setup(6, ["Klaus"], 5, {"revealSeconds": 0, "turnSeconds": 0}, dialog="Liar's Dice's settings window: dice per player, wild ones, time limits, how new AI players play.",
             ai_options=[{"style": s} for s in ["cautious", "bold"] * 3])
     g.shot("lobby", "Up next: six players, Klaus and five AI players.")
     g.reuse("liars-dice.webp", "Bidding: the last bid in the middle, the dice hidden under the cups.")
@@ -297,9 +323,11 @@ def liars_dice(g):
     while time.time() < end:
         if g.board.locator("button:has-text('Next round')").count():
             break
-        call_ = ph.locator("button:has-text('Liar'), button:has-text('Call')")
-        if call_.count() and call_.first.is_enabled():
+        call_ = ph.locator(".ld-liar:visible:not([disabled])")
+        if call_.count():
             call_.first.click()
+        elif ph.locator(".ld-bid:visible:not([disabled])").count():  # Klaus opens: a bid, then the next one is called
+            ph.locator(".ld-bid").click()
         time.sleep(1)
     time.sleep(2)
     g.shot("call", "A bid called a lie: every die shows, and the matching ones are counted.")
@@ -311,7 +339,7 @@ def liars_dice(g):
 
 
 def backgammon(g):
-    ids = g.setup(2, [], 2, {"matchLength": 1}, dialog="Backgammon's settings window: match length, the doubling cube, a time limit, undo and automatic rolls.",
+    ids = g.setup(2, [], 2, {"matchLength": 1}, dialog="Backgammon's settings window: match length, the cube, time limit, undo, automatic rolls, AI strength.",
                   ai_options=[{"level": "wildbg club"}, {"level": "strong"}])
     g.ai_window("ai", "An AI player's window: six strengths, three from the wildbg neural-network engine.", ids[0])
     g.reuse("backgammon.webp", "A game under way: checkers on the points, the dice and the doubling cube.")
@@ -323,7 +351,7 @@ def backgammon(g):
 
 
 def mexican_train(g):
-    g.setup(8, ["Klaus"], 7, {"turnSeconds": 0}, dialog="Mexican Train's settings window: rounds, the opening run, the double blank and time limits.")
+    g.setup(8, ["Klaus"], 7, {"turnSeconds": 0}, dialog="Mexican Train's settings window: rounds, the opening run, the double blank, time limits, AI play style.")
     g.shot("lobby", "Up next: eight players, the most Mexican Train seats.")
     g.reuse("mexican-train.webp", "Six players, the trains grown from the hub; the Mexican train for everyone.")
     g.reuse("mexican-train-lava.webp", "The same moment with another look: the lava lamp background and numbered tiles.")
@@ -340,7 +368,7 @@ def mexican_train(g):
 
 
 def last_card(g):
-    g.setup(8, [], 8, {"target": 50, "turnSeconds": 0, "roundSeconds": 60}, dialog="Last Card's settings window: points to win, time limits and tap to play.")
+    g.setup(8, [], 8, {"target": 50, "turnSeconds": 0, "roundSeconds": 60}, dialog="Last Card's settings window: points to win, time limits, the deals' seed, tap to play, new AI players' level.")
     g.shot("lobby", "Up next: eight AI players.")
     g.reuse("last-card.webp", "Six players round the pile; the arrow shows which way play goes.")
     g.reuse("last-card-phone.webp", "Your hand on the phone; the cards that fit lift.", "phone")
@@ -361,7 +389,7 @@ SKAT_SPOT = """e => { const r = e.getBoundingClientRect();
 
 
 def skat(g):
-    ids = g.setup(4, ["Klaus"], 3, {"hands": "3", "turnSeconds": 0, "nextSeconds": 0}, dialog="Skat's settings window: hands on the list, time limits and the seed for the deals.",
+    ids = g.setup(4, ["Klaus"], 3, {"hands": "3", "turnSeconds": 0, "nextSeconds": 0}, dialog="Skat's settings window: hands on the list, time limits, the deals' seed, hints, new AI players' style.",
                   ai_options=[{"style": "expert"}, {"style": "strong"}, {"style": "basic"}])
     g.ai_window("ai", "An AI player's window: three play styles, Basic, Strong and Expert.", ids[0])
     g.shot("lobby", "Up next with four: Klaus and three AI players; each hand the dealer sits out.")
@@ -397,8 +425,12 @@ def skat(g):
     g.prefs({"design": "berlin", "colours": "classic", "back": "classic"})
     g.setup(4, [], 3, {"hands": "1", "turnSeconds": 0, "nextSeconds": 0}, ai_options=[{"style": "basic"}] * 3)
     g.start(0)
-    g.finish(600)
-    g.shot("list", "Three AI players at the end of a one-hand game: the last trick on the board.")
+    # The hand's result waits for the board's button (no time set between hands); then the game ends.
+    g.board.locator(".sk-go").first.wait_for(timeout=600000)
+    time.sleep(1.5)
+    g.shot("list", "Three AI players after a one-hand game: the declarer's result, the skat and the list.")
+    g.board.locator(".sk-go").first.click()
+    g.finish(60)
     g.stats("results", "Awards and Results after a hand among three AI players.")
 
 
@@ -424,6 +456,7 @@ def fm1_synth(g):
     wait(lambda: "running" in g.board.locator(".fs-status").inner_text(), 120, "the SMK-37 firmware to run")
     time.sleep(3)
     g.shot("smk37", "The SMK-37 running erik37, its default firmware, played by touch on the board.")
+    g.landing("fm1-synth-smk37.webp")  # (the FM-1's own pictures need its firmware from thefirmwarehub.com)
     ph = g.phones[0]
     if ph.locator("#tab-game").count():
         ph.locator("#tab-game").click()
@@ -443,10 +476,12 @@ def ge150_pro(g):
     fake = open(os.path.join(GE150, "scripts", "e2e", "fake_pedal.js")).read()
     g.new_board(init_script="window.__fakePedalOptions = {};\n" + fake)
     g.setup(1, ["Klaus"], 0, {})
+    ph = g.phones[0]
     g.start(0)
     g.board.wait_for_selector(".gp-root")
     wait(lambda: g.board.locator(".gp-dot[data-state=on]").count(), 20, "the board to connect to the simulated pedal")
     time.sleep(2)
+    g.landing("ge150-pro.webp")
     g.reuse("ge150-pro.webp", "The board: the pedal's signal chain across the top, the open module's faders and the presets.")
     g.board.locator(".gp-now").click()
     g.board.wait_for_selector(".gp-sheet .gp-cfg-mod")
@@ -460,17 +495,33 @@ def ge150_pro(g):
     g.shot("save", "Save configuration: a sound on a quick slot of the phone, or on a footswitch preset.")
     g.board.locator(".gp-sheet .gp-yes").click()
     time.sleep(1)
-    g.board.locator(".gp-tab[data-tab=presets]").click()
-    time.sleep(0.6)
-    ph = g.phones[0]
+    # A few more, as a guitarist would keep them: on the phone a preset goes to the favorites and ▶ steps to the next;
+    # on the board the next one is saved as a configuration on the next free quick slot.
     if ph.locator("#tab-game").count():
         ph.locator("#tab-game").click()
-    time.sleep(1)
-    g.reuse("ge150-pro-phone-play.webp", "The phone on the music stand: the current preset, previous and next, quick slots.", "phone")
+    for _ in range(5):
+        ph.locator(".gd-fav-add").click()
+        ph.locator(".gd-next").click()
+        time.sleep(1.5)
+        g.board.locator(".gp-capture").click()
+        g.board.wait_for_selector(".gp-sheet .gp-yes")
+        g.board.locator(".gp-sheet .gp-yes").click()
+        time.sleep(1)
+    ph.locator(".gd-fav-add").click()
+    g.board.locator(".gp-tab[data-tab=presets]").click()
+    time.sleep(1.5)
+    g.landing("ge150-pro-phone-play.webp", ph, "phone")
+    g.reuse("ge150-pro-phone-play.webp", "The phone on the music stand: the current preset, previous and next, and your favorite presets.", "phone")
     ph.locator(".gd-tab[data-tab=rhythm]").click()
     time.sleep(1)
     g.shot("rhythm", "The Rhythm tab: the pedal's drum machine and the table's click.", ph, "phone")
-    g.reuse("ge150-pro-phone.webp", "The phone's preset list.", "phone")
+    ph.locator(".gd-start").click()
+    time.sleep(1.5)
+    g.landing("ge150-pro-phone.webp", ph, "phone")  # (the landing page's card: the click running)
+    ph.locator(".gd-start").click()
+    ph.locator(".gd-tab[data-tab=config]").click()
+    time.sleep(1)
+    g.shot("config", "The Config tab: saved configurations on quick slots, each loaded on the pedal with one tap.", ph, "phone")
     g.new_board()
 
 

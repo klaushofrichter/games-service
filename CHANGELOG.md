@@ -8,6 +8,10 @@ history.
 
 ## [Unreleased]
 
+- The website's pictures are taken again from the current platform and games: the lobby of a connected table with
+  its one QR code, the local address and the code, every game's landing pictures and page carousel (Copper Pipes'
+  stay from D-410), the console, GE150 Pro's phone with favorites, and the settings windows with their new AI
+  players' part (D-411).
 - Copper Pipes' pictures and page on the website follow the game's 2026.12.14.6: the player scales and pile
   thermometer beside the board, Time per turn as a choice, the highlighted fitting on the phone, utilization at the
   end, a player alone beginning at once, and the timeout placing the player's own pick (D-410).
