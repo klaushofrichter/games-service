@@ -117,6 +117,26 @@ Why a page of its own, not part of the board's settings: choosing a Wi-Fi networ
 table's, and only this stick can do it. The table only links to the page (`TABLE_COMPUTER_PAGE`, a generic link any
 table's starter can set), and the page uses NetworkManager, Debian's own network manager.
 
+## Private games with a game key
+
+A game key (`gtk_…`, from Klaus, see [private games](private-games.md)) downloads the private games it covers from
+games.skylar.technology, without a GitHub account. On the board: **Advanced › This computer › Wi-Fi, keyboard and
+power**, part *Private games*:
+
+1. Type the key into the field (with the keyboard, or the keyboard on the screen) and press **Download**. Or press
+   **Type it on a phone…**: the page shows a QR code; scan it with a phone on the same Wi-Fi, paste the key there and
+   send it. That page works once, for five minutes, only while the computer page shows its QR code, and only from
+   the table's own network.
+2. The page shows the answer: the games that came, or why not (a wrong, expired or revoked key; no internet).
+3. **Restart the table with the games** puts them on the board (a game that is on ends). The board's notice says
+   they came as installed packages with a game key.
+
+The key is saved where the table's starter keeps it (`game-key` in its folder, readable by the table's user only), on
+the stick's memory partition, so every start with the internet brings newer versions by itself. **Without memory**
+the key and the games last until power off. **Forget the key** deletes it; the games stay. The page never shows the
+key again in full, only its first characters (`gtk_AbC12…`), and nothing logs it. Like the Wi-Fi passwords, the saved
+key is on the stick unencrypted: whoever has the stick can read it.
+
 ## What is kept, and where
 
 At the first start, the stick makes a second partition, labelled `persistence`, in its free space after the image
@@ -128,6 +148,7 @@ At the first start, the stick makes a second partition, labelled `persistence`, 
 | The board's browser (Chromium's profile) | `/home/table/.local/share/game-table/kiosk-browser` |
 | The keyboard's layout, the stick's own logs | `/home/table/.config/game-table-iso`, `/home/table/.local/share/game-table-iso` |
 | Wi-Fi networks and their passwords | `/etc/NetworkManager/system-connections` |
+| A game key, and the private games it downloaded | `/home/table/.local/share/game-table` (`game-key`, `repos/`) |
 
 That is all (`persistence.conf`: `/home union` and `/etc/NetworkManager/system-connections union`). Everything else
 is the image as it was built, fresh at every start. The Wi-Fi passwords are on the stick unencrypted: whoever has the
@@ -203,8 +224,8 @@ stick out. The next start is the computer's own system.
 - **Touch screens** work as a mouse does, through libinput. Typing a Wi-Fi password without a keyboard: the computer
   page has its own keyboard on the screen.
 - **Sound** comes through PipeWire; FM-1 Synth and the games' sounds play on the computer's speakers.
-- **Private games** aren't on the stick, and it doesn't sign in to GitHub. A game key ([private games](private-games.md))
-  isn't supported on the stick yet.
+- **Private games** come with a game key only ([below](#private-games-with-a-game-key)); the stick never signs in to
+  GitHub.
 - **Join from anywhere** (the Game Table service) is off: there is no way on the stick yet to connect the table to the
   service.
 - **The computer's clock** may be off by the time zone (above); nothing on the board depends on it.

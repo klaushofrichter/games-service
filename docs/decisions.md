@@ -5687,3 +5687,30 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     with `--kiosk --no-open`. The session log has the stages (uptime marks, `systemd-analyze`), printed by the test.
   *Implementation (Claude):* `.github/workflows/local-table-packages.yml`, `scripts/package/release-notes.sh`,
   `scripts/iso/`, `docs/install/`, `README.md`. Checks: `tests/usb-stick.test.ts`, `tests/ci-scripts.test.ts`.
+
+- **D-417 · 2026-12-15 · Klaus** — **Private games with a game key on the USB stick.** Klaus: the stick takes a game
+  key (D-362) on its computer page, so private games come to a stick table without GitHub.
+  - The computer page (Advanced › This computer, D-414) has a *Private games* part: the saved key's first characters
+    and expiry, the installed packages, a field for the key, **Download** with its progress and answer (the games that
+    came, or the starter's one-line reason), **Restart the table with the games** after a download, and **Forget the
+    key**. Without memory it says that the key and the games last until power off.
+  - The work is the table's starter's own: `download-games --save-game-key --json` with the key in `GAME_KEY` (never
+    on a command line), `installed-games --json`, `--forget-game-key`. The key is saved where the starter keeps it, on
+    the memory partition. The restart: the page leaves a file for the session and ends the starter; the session starts
+    the table again instead of powering off. The board's notice for packages installed with a game key is the
+    platform's (D-362).
+  - Typing a 47-character key on a touch screen is hard: **Type it on a phone…** shows a QR code of a one-time page
+    on the computer's network address (port 8091, open only while a code is shown): a random 144-bit token in its
+    address, valid five minutes and only while the computer page shows it (leaving the page or *Close* ends it), for
+    one key in the `gtk_` format (anything else is refused without using the token), 12 requests a minute per
+    address, private, link-local and loopback addresses only. It never shows the key back in full (only `gtk_AbC12…`),
+    and nothing logs it. It is the stick's own small server, not the table host's: the table host has no reason to
+    know keys, and it serves phones from anywhere through the service.
+  - Checks: `tests/game-key-page.test.ts` (the key's format, the token's expiry and single use, the rate limit, the
+    network check, the key only in `GAME_KEY`, never in a page or log); the installers' workflow runs the page with
+    the real starter against the real service and a made-up key (`scripts/iso/game-key-check.mjs`: refused, the
+    page shows the service's answer, the key nowhere); the QEMU test checks that the page runs on the stick with its
+    QR codes. No real key is used anywhere in the checks.
+  *Implementation (Claude):* `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{game-key-page,computer-page}.mjs`,
+  its `session`, `scripts/iso/game-key-check.mjs`, `scripts/iso/boot-test.py`, `.github/workflows/local-table-packages.yml`,
+  `docs/install/{usb-stick,private-games}.md`.

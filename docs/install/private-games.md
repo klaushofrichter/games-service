@@ -53,6 +53,14 @@ wins):
 A start that knows a game key doesn't ask for private repositories and doesn't sign in to GitHub. If you also have
 GitHub access, `--repos` still downloads repositories through GitHub as before.
 
+## On the USB stick
+
+[Game Table on a USB stick](usb-stick.md#private-games-with-a-game-key) takes the key on the board: **Advanced › This
+computer › Wi-Fi, keyboard and power**, part *Private games*. Type it there, or open the page's QR code on a phone on
+the same Wi-Fi and paste it there (one key, five minutes, the table's network only); then **Restart the table with
+the games**. The stick saves the key on its memory partition, like `--save-game-key`, so later starts with the
+internet bring newer versions; without memory it lasts until power off.
+
 ## What the table says
 
 At each start the starter lists every repository installed from a package: its branch and commit, each game with its

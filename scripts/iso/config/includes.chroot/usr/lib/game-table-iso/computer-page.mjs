@@ -399,4 +399,10 @@ if (import.meta.main) {
   };
   start(Number(arg("port", "8090")), arg("board", "http://localhost:8080/board/"), { starter: arg("starter", STARTER_DEFAULT), phonePort: Number(arg("phone-port", String(PHONE_PORT_DEFAULT))) });
   console.log(`computer page on http://127.0.0.1:${arg("port", "8090")}/`);
+  try {
+    qrcode();
+    console.log("QR codes for the phone's game key page: ok");
+  } catch (e) {
+    console.error(`no QR codes for the phone's game key page: ${e.message}`);
+  }
 }

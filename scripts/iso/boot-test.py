@@ -256,6 +256,8 @@ if b and a:
     for repo in ["extra-games", "synth-game", "ge150pro-game"]:
         expect(f"klaushofrichter/{repo} (production):" in log, f"B: {repo} updated from GitHub at the start")
     expect("could not be downloaded" not in log, "B: no repository failed to update")
+    page = b.get("home/rw/table/.local/share/game-table-iso/computer-page.log", "")
+    expect("QR codes for the phone's game key page: ok" in page, "B: the computer page runs, with QR codes for the phone's game key page (D-417)")
 
 # --- C: legacy BIOS, the image as a CD ------------------------------------------------------------------------------
 vm = Vm("C-bios-cd-offline", ["-machine", "pc,accel=kvm", "-cdrom", ISO, "-boot", "d", *DISK, *OFFLINE])
