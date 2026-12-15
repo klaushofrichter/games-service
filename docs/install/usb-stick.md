@@ -21,7 +21,8 @@ computer is as it was (D-414).
 
 ## What you need
 
-- A USB stick of **4 GB or more** (8 GB or more is comfortable). Everything on it is replaced. A USB stick that the
+- A USB stick of **2 GB or more**: the image is about 835 MB, and the memory needs at least 256 MB after it; a bigger
+  stick leaves more room for the table's data and game updates. Everything on it is replaced. A USB stick that the
   computer counts as *removable* is best: only on such a stick does the table keep its memory (see
   [What is kept](#what-is-kept-and-where)). Almost all USB sticks are; some USB SSDs and card readers aren't.
 - The image, about 850 MB, on the release page beside the installers:
@@ -215,7 +216,7 @@ stick out. The next start is the computer's own system.
 | --- | --- | --- |
 | QEMU/KVM, OVMF (UEFI, Secure Boot on, Microsoft keys), USB stick | UEFI | the workflow's test: board, memory partition, internal disk unchanged |
 | QEMU/KVM, SeaBIOS, CD | legacy BIOS | the workflow's test: board, no memory partition, internal disk unchanged |
-| Samsung Galaxy laptop (Klaus) | UEFI | boots (slowly, from a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.) |
+| Samsung Galaxy laptop (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.) |
 | HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
 
 ## For developers
