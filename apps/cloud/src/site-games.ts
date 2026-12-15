@@ -30,6 +30,20 @@ export interface GameVideo {
   /** A few words under the title, only where the video needs them (D-370); none for the others (D-361). */
   note?: string;
 }
+/**
+ * A picture about the game (D-413), shown as a box under the video: a small copy on the page, and a click opens the
+ * whole picture on this website, in a new tab. Both files are in public/site/games/<id>/.
+ */
+export interface GamePicture {
+  /** The small copy shown in the box, under /site/games/<id>/, with its width and height. */
+  src: string; width: number; height: number;
+  /** The whole picture, under /site/games/<id>/, opened by a click. */
+  full: string;
+  /** The box's heading, the text under the picture and its alternative text. */
+  head: string; title: string; alt: string;
+  /** A few words under the title. */
+  note?: string;
+}
 export interface GamePage {
   id: string;
   /** Where the game comes from, as the landing page's cards name it. */
@@ -46,6 +60,8 @@ export interface GamePage {
   dev?: DevPoint[];
   /** A video about the game (D-356), in a box under the links; none: no box. */
   video?: GameVideo;
+  /** A picture about the game (D-413), in a box under the video; none: no box. */
+  picture?: GamePicture;
 }
 
 /** The developer guide (docs/developers/game-development.md) on GitHub, and the sections the points link to by anchor. */
@@ -204,6 +220,15 @@ export const GAME_PAGES: GamePage[] = [
     ],
     // Klaus's video (D-401), like Skat's.
     video: { youtubeId: "SheDK7SQtLQ", title: "Copper Pipes on the Game Table" },
+    // The AI study's infographic (extra-games E-118, E-119), on the page itself, not as a link to GitHub (D-413, Klaus).
+    picture: {
+      src: "/site/games/copper-pipes/ai-study-small.webp", width: 720, height: 1001,
+      full: "/site/games/copper-pipes/ai-study.webp",
+      head: "AI players compared",
+      title: "Which AI character wins?",
+      alt: "Copper Pipes: which AI character wins? Win rates of the four AI characters at each level, with 4 and 8 players, in each way to play, and what a level is worth; from 1,033,200 simulated games.",
+      note: "A million simulated games: a higher level plays clearly better, and each character suits another game. A click or tap opens the whole picture.",
+    },
   },
   {
     id: "freecell", from: "built-in",
@@ -445,6 +470,17 @@ function videoBox(page: GamePage): string {
       </a>`;
 }
 
+/** The picture box (D-413): the small copy, its title and note; the whole box opens the whole picture in a new tab. */
+function pictureBox(page: GamePage): string {
+  const p = page.picture;
+  if (!p) return "";
+  return `<a class="video-card picture-card rv" style="--d:.2s" id="picture" href="${esc(p.full)}" target="_blank" rel="noopener" aria-label="${esc(`${p.title}: open the whole picture`)}">
+        <span class="vc-head">${esc(p.head)}</span>
+        <span class="pc-tile"><img src="${esc(p.src)}" alt="${esc(p.alt)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async"></span>
+        <span class="vc-title">${esc(p.title)}</span>${p.note ? `\n        <span class="vc-note">${esc(p.note)}</span>` : ""}
+      </a>`;
+}
+
 /** A picture's own width and height from its file: an SVG's width and height (or viewBox), a PNG's, GIF's or WebP's header. */
 export function pictureSize(file: Buffer, name: string): { width: number; height: number } | null {
   if (/\.svg$/i.test(name)) {
@@ -524,6 +560,7 @@ export async function gameParts(id: string): Promise<Record<string, string> | nu
     links: linkList(d, page),
     developers: devSection(page, d.repo),
     video: videoBox(page),
+    picture: pictureBox(page),
     sponsored: page.links.some((l) => l.sponsored)
       ? `<p class="disclosure">The Amazon link above is a sponsored (affiliate) link: as an Amazon Associate we earn from qualifying purchases. It costs you nothing extra, and it does not change what we write.</p>`
       : "",

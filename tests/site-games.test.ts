@@ -254,6 +254,30 @@ describe("the games' pages (D-344)", () => {
       expect(!!page.video.note, page.id).toBe(page.id === "ge150-pro");
     }
   });
+  it("shows a picture box under the video on the pages with a picture: the small copy, a click opens the whole picture here (D-413)", async () => {
+    await start();
+    expect(GAME_PAGES.filter((g) => g.picture).map((g) => g.id)).toEqual(["copper-pipes"]);
+    for (const page of GAME_PAGES) {
+      const html = await (await get(`/games/${page.id}`)).text();
+      const at = html.indexOf('id="picture"');
+      const p = page.picture;
+      if (!p) { expect(at, page.id).toBe(-1); continue; }
+      // Under the video, in the side column; on this website, not a link to GitHub.
+      expect(at).toBeGreaterThan(html.indexOf('id="video"'));
+      const a = html.slice(html.lastIndexOf("<a ", at), html.indexOf("</a>", at));
+      for (const src of [p.src, p.full]) {
+        expect(src).toMatch(new RegExp(`^/site/games/${page.id}/[a-z0-9-]+\\.webp$`));
+        const file = await readFile(join(ROOT, "apps/cloud/public", src));
+        if (src === p.src) expect(pictureSize(file, src)).toEqual({ width: p.width, height: p.height });
+        expect((await get(src)).status, src).toBe(200);
+      }
+      expect(a).toContain(`href="${p.full}"`);
+      expect(a).toContain(`src="${p.src}"`);
+      expect(a).toContain(`width="${p.width}" height="${p.height}"`);
+      expect(a).toContain('target="_blank"');
+      expect(a).toContain(p.title);
+    }
+  });
   it("gives every picture on a game's page its width and height, so nothing moves when it loads (D-359)", async () => {
     await start();
     for (const { id } of GAME_PAGES) {
