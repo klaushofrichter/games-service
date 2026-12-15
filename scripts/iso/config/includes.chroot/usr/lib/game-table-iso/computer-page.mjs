@@ -99,7 +99,11 @@ async function status() {
   const list = wifiDevice ? parseWifiList((await run("nmcli", ["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "auto"])).out) : [];
   const saved = parseSavedWifi((await run("nmcli", ["-t", "-f", "NAME,TYPE", "connection", "show"])).out);
   const layout = (await readFile(keyboardFile, "utf8").catch(() => "")).trim() || LAYOUTS[0][0];
-  return { devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout };
+  // The memory partition (make-persistence's last word at this start), and whether live-boot uses one now.
+  const memoryLog = (await readFile("/run/game-table-persistence.log", "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+  const mounts = await readFile("/proc/mounts", "utf8").catch(() => "");
+  const memory = { on: /\/run\/live\/persistence\//.test(mounts), last: memoryLog.at(-1) ?? "" };
+  return { memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout };
 }
 
 function page(s, board, message) {
@@ -145,6 +149,7 @@ ${message ? `<div class="msg">${esc(message)}</div>` : ""}
 <h2>Wi-Fi</h2><p class="faint">Choose a network and type its password once: it is kept on the stick and used at every start. Phones must be on the same network to join.</p>
 ${nets}
 ${saved}
+<h2>Memory</h2><p>${s.memory.on ? "On: the table's data and the Wi-Fi networks are kept on the stick." : "Off: nothing is kept after power off."}</p>${s.memory.last ? `<div class="faint">${esc(s.memory.last)}</div>` : ""}
 <h2>Keyboard</h2><form method="post" action="/keyboard" class="row"><select name="layout">${LAYOUTS.map(([id, name]) => `<option value="${id}"${id === s.layout ? " selected" : ""}>${esc(name)}</option>`).join("")}</select><button>Use</button></form>
 <h2>Power</h2><p class="faint">Power off, then take the stick out: the computer is as it was. Its own disks were never used.</p>
 <div class="row"><form method="post" action="/power"><input type="hidden" name="do" value="off"><button>Power off</button></form>

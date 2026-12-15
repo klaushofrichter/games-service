@@ -14,6 +14,9 @@ xset s off s noblank -dpms 2>/dev/null
 layout="$(cat "$HOME/.config/game-table-iso/keyboard" 2>/dev/null)"
 [ -n "$layout" ] && setxkbmap "$layout"
 
+# A window manager for kiosks: every window fills the screen (Chromium's kiosk window alone doesn't, without one).
+matchbox-window-manager -use_titlebar no -use_cursor yes &
+
 NODE=/opt/game-table/node/linux-x64/node
 "$NODE" /usr/lib/game-table-iso/computer-page.mjs --port 8090 --board http://localhost:8080/board/ >>"$LOGDIR/computer-page.log" 2>&1 &
 page=$!

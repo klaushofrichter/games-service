@@ -12,11 +12,20 @@
 # Idempotent: a stick that has a partition labelled "persistence" is left as it is. After creating one, the computer
 # restarts once, so that live-boot uses it from then on.
 set -u
+: > /run/game-table-persistence.log
 LABEL=persistence
 VOLID=GAMETABLE
 MIN_MB=256
 LOG=""
-log() { echo "game-table-persistence: $*"; LOG+="$(date -u +%FT%TZ) $*"$'\n'; }
+STATUS=/run/game-table-persistence.log # shown on the board's computer page
+# Also on the first serial port when one is there (a virtual machine's log; real laptops usually have none).
+serial() { grep -q '^0: uart:[0-9A-Z]' /proc/tty/driver/serial 2>/dev/null && timeout 2 sh -c 'cat > /dev/ttyS0' 2>/dev/null; }
+log() {
+  echo "game-table-persistence: $*"
+  echo "game-table-persistence: $*" | serial
+  LOG+="$(date -u +%FT%TZ) $*"$'\n'
+  printf '%s\n' "$*" >> "$STATUS"
+}
 refuse() { log "no memory partition: $*. The table runs without memory (nothing is kept after power off)."; exit 0; }
 
 cmdline=" $(cat /proc/cmdline) "

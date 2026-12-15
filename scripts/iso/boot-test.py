@@ -131,6 +131,15 @@ class Vm:
         except Exception as e:
             return 0, str(e)
 
+    def serial_log(self):
+        try:
+            text = open(os.path.join(OUT, self.name + "-serial.log"), errors="replace").read()
+        except OSError:
+            return ""
+        lines = [l for l in text.splitlines() if "game-table" in l]
+        print(f"{self.name}: serial lines from the stick:\n  " + "\n  ".join(lines), flush=True)
+        return text
+
     def power_off(self):
         self.monitor("system_powerdown")
         try:
@@ -210,6 +219,7 @@ if up:
     time.sleep(40)  # the kiosk browser draws the board
 vm.screenshot("A-board")
 expect(vm.power_off(), "A: powers off cleanly (power button)")
+vm.serial_log()
 a = stick_files("A")
 expect(a is not None, "A: the stick has its memory partition (label persistence)")
 if a:
@@ -225,6 +235,7 @@ if up:
     time.sleep(40)
 vm.screenshot("B-board")
 expect(vm.power_off(), "B: powers off cleanly")
+vm.serial_log()
 b = stick_files("B")
 if b and a:
     expect(b.get("home/table/.local/share/game-table/data/table-key") == a.get("home/table/.local/share/game-table/data/table-key"), "B: the table's key from start A is kept (memory between starts)")
@@ -241,6 +252,7 @@ if up:
     time.sleep(40)
 vm.screenshot("C-board")
 vm.power_off()
+expect("no memory partition" in vm.serial_log(), "C: from a CD, the memory script refuses (it writes only to a USB stick)")
 
 after = sha(internal)
 print("internal disk sha256 after: ", after, flush=True)
