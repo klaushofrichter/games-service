@@ -5531,3 +5531,48 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `apps/cloud/public/site-pages/home.html`, `apps/cloud/public/site-games/{copper-pipes,shots}.json`,
   `apps/cloud/public/site/copper-pipes*.webp`, `apps/cloud/public/site/games/copper-pipes/`. Checks:
   `tests/site-games.test.ts`, `scripts/e2e/website.py`.
+
+## Every website picture taken again (15 Dec 2026)
+
+- **D-411 · 2026-12-15 · Klaus** — **The website's pictures taken again from the current platform and games.** Klaus:
+  "Update all screenshots." The platform changed visibly since the last full retake (D-344's pages, the landing
+  pictures from 2 November): the lobby's join panel (D-405, D-409), the new AI players' part of the window that chooses
+  a game (D-392), and more; the games too. Copper Pipes, taken again for D-410 a day before, is left as it is: nothing
+  of the platform in its eleven pictures changed since.
+  - **The lobby shows a connected table** (Claude's choice, for Klaus to overrule): one QR code, *Scan to join from
+    anywhere*, and under it the table's local address (tappable, with the QR icon) and its 4 digits, as a table
+    connected to games.skylar.technology shows them. That is what the landing page says beside it ("Scan the QR code
+    and you have a seat") and what the FAQ says of a connected table; a local table's "Local network only" would
+    picture the exception. `scripts/site-screenshots.py lobby` starts a service and a table of its own for it, paired
+    as the console does (the service at `http://games.skylar.technology`, since an https address needs Google
+    sign-in); the picture's alt text names the QR code to join from anywhere, the local address and the code.
+  - **Retaken** (`apps/cloud/public/site/`): the lobby; the board and phone of Hold'em, Roulette, Pachisi, Coin Flip,
+    Chess, Backgammon, Liar's Dice, Mexican Train (and its lava look), Last Card (and the sling, board and phone),
+    Skat and FreeCell; Awards and Results after Hold'em; the admin console; GE150 Pro's board, its Preset tab with six
+    favorite presets (the build page's picture; the phone has no quick slots on that tab any more, they are on
+    *Config*) and its Rhythm tab with the click running; FM-1 Synth's SMK-37. Every game page's carousel but Copper
+    Pipes' (`site/games/<id>/`, `site-games/shots.json`), and the pages' data (`site-games/<id>.json`, the versions of
+    the extra-games games). The board and phone of a game are one moment, so both are new where the board is.
+  - **Kept:** Copper Pipes' pictures (D-410); the Game Viewer and the lobby's phone (the retakes were the same
+    picture); FreeCell's six card fans (the same bytes); FM-1 Synth's FM-1 board and phone (its default firmware,
+    Felucca, comes from thefirmwarehub.com, which the network here can't reach; nothing of the platform in them
+    changed). The YouTube boxes, the desktop images and the News pictures are not screenshots of this kind and are left.
+  - **The scripts:** the board looks as on a table without the developer setting (D-118): besides the DEV tag, the
+    tools button's brass is hidden too (`HIDE_DEV`; the AI-only games still need the setting); `lobby` as a mode of
+    its own; Last Card's phone draws when its status says it is Klaus's turn (`.lcd-status.go`, the text changed), so
+    the sling picture is taken again; Liar's Dice's Klaus bids when he opens, so the board shows a bid and the page's
+    call happens (it showed "Klaus opens" before); the console's top picture goes down to the end of its Tables section
+    (its longer text had pushed the tables out of the fixed 640 px), and its Liar's Dice game is short enough to end
+    in time; Roulette's spin is taken when the board says *No more bets*; Chess's clocks after some eight moves (the
+    engines now finish a game in under a minute); Hold'em's eight players after the flop; Skat's one-hand game presses
+    *Final result* (no time set between hands) and shows the hand's result, then Awards and Results; a settings
+    window taller than its 1280 × 720 frame gets a larger 16:9 frame; GE150 Pro's pictures for the landing and build
+    pages are taken by `site_game_pages.py` (`Game.landing`), with favorites and six configurations made on the phone
+    and the board, and its carousel shows the Config tab instead of a second Rhythm picture; FM-1 Synth's SMK-37
+    landing picture likewise.
+  - **Words:** the settings windows' captions name the new AI players' part (within D-400's 110 characters for
+    D-359's gap); Skat's one-hand caption and GE150 Pro's phone captions follow their pictures; the build page's alt
+    texts for GE150 Pro's phone and the sling's phone, and the landing page's lobby alt text.
+  *Implementation (Claude):* `scripts/site-screenshots.py`, `scripts/site_game_pages.py`, `apps/cloud/public/site/`,
+  `apps/cloud/public/site-games/`, `apps/cloud/public/site-pages/{home,build}.html`. Checks: `tests/site-games.test.ts`,
+  `tests/website.test.ts`, `scripts/e2e/website.py`.
