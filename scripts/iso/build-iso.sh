@@ -80,9 +80,12 @@ cp live-image-amd64.packages "$out/game-table-usb-stick.packages"
   done
   echo "== EFI files"; find binary/EFI binary/boot/grub -maxdepth 3 -name '*.efi' -o -maxdepth 3 -name '*.EFI' 2>/dev/null | sort
   echo "== live-boot's options (man live-boot)"
-  zcat chroot/usr/share/man/man7/live-boot.7.gz 2>/dev/null | grep -E -A3 '^\.IP .*(live-media|persistence-media|persistence-storage|noswap|noresume|nopersistence)' || true
-  echo "== live-boot: how it finds the medium"
-  grep -n -A12 -E '^(find_livefs|removable_usb_dev|removable_dev) ?\(' chroot/usr/lib/live/boot/*.sh 2>/dev/null | head -120 || true
+  zcat chroot/usr/share/man/man7/live-boot.7.gz 2>/dev/null | sed 's/\\-/-/g; s/\\f[BIRP]//g' | grep -E -A4 '^\.IP .*(live-media|persistence|noswap|noresume)' || echo "(no man page)"
+  echo "== live-boot: how it finds the medium and the memory partition"
+  sed -n '/^find_livefs ()/,/^}/p' chroot/usr/lib/live/boot/9990-misc-helpers.sh || true
+  grep -n -B2 -A8 'PERSISTENCE_MEDIA' chroot/usr/lib/live/boot/9990-misc-helpers.sh | head -60 || true
+  grep -rn -i 'noswap\|NOSWAP' chroot/usr/lib/live/boot/ | head -5 || echo "(noswap: not a live-boot option)"
+  echo "== grub config.cfg"; cat binary/boot/grub/config.cfg 2>/dev/null || true
 } > "$out/build-notes.txt"
 cd /
 rm -rf "$work"

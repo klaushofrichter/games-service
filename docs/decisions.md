@@ -5596,3 +5596,51 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     study's 2x picture; "AI players compared", "Which AI character wins?".
   - The box's styles are on every game's page: Skat's page, the size test's example, is 16 553 bytes compressed, over
     its 16 500 bound; the bound is now 17 000.
+
+- **D-414 · 2026-12-15 · Klaus** — **Game Table on a USB stick.** Klaus: a USB stick that a user writes, plugs into an
+  Intel or AMD PC, starts from, and the board runs full screen with nothing to set up; the PC unchanged afterwards. His
+  choices:
+  - *Base:* a Debian stable (trixie) live image built with live-build by a workflow of games-service
+    (`.github/workflows/table-iso.yml`, on request like `local-table-packages`), later published beside the
+    installers; for now a workflow artifact only. Fixed versions: built again from time to time, like the installers.
+  - *Start:* straight into the board in Chromium's kiosk mode (LightDM logs the user `table` in by itself; its session
+    is the Linux package's starter with `--kiosk`), no login, no desktop, no screen blanking. UEFI with Secure Boot on
+    (Debian's signed shim, GRUB and kernel) and legacy BIOS; isohybrid, so dd, Etcher and Rufus write it. Started
+    once from the computer's boot menu (HP: Esc, F9), never by changing the boot order; Secure Boot stays on, since
+    switching it off makes BitLocker ask for its recovery key. The first real test computer is Klaus's HP laptop
+    with Windows 11 and BitLocker: firmware for Intel/Realtek/MediaTek Wi-Fi and Bluetooth, Intel graphics and SOF
+    sound is on the stick; the lid does nothing (no suspend, never hibernation).
+  - *Offline:* Node.js and the table (`scripts/package/build.ts`, Linux), the platform's games and the public game
+    repositories extra-games, synth-game and ge150pro-game (`production`), filled in by the package's own starter
+    (`scripts/iso/prefill.sh`: `--smoke-test` into the home the stick's starter uses), so nothing is downloaded at the
+    start and the games are updated from GitHub when the internet is there. No private repository, no sign-in. The
+    starter's new `GAME_TABLE_PUBLIC_REPOS` names the public repositories a start downloads (it can only leave some
+    out); the stick names these three.
+  - *Network:* Ethernet with DHCP by itself (NetworkManager). Wi-Fi: a page of the computer (`computer-page.mjs` on
+    127.0.0.1:8090: networks, password with an on-screen keyboard, forget, the keyboard's layout, power off, restart)
+    that the board links to: the table host's new generic `TABLE_COMPUTER_PAGE` (and `_LABEL`), a page on this computer
+    only (http on localhost or 127.0.0.1), offered on the table's own board in Advanced › *This computer*, never on a
+    remote board or another screen. Chosen over a Wi-Fi picker in the board itself: the computer's network is not the
+    table's business and only the stick has one to choose; the board only links. The PC's own hotspot is a later option.
+  - *Memory between starts:* at the first start a partition labelled `persistence` (live-boot) in the free space of the
+    boot stick only, keeping `/home` (the table's data, games, browser profile, keyboard) and
+    `/etc/NetworkManager/system-connections` (Wi-Fi); then one restart. Its script refuses (and the table runs without
+    memory) unless the disk behind `/run/live/medium` is removable, on USB, starts with this image (ISO 9660 volume
+    `GAMETABLE`) with the image's own MBR (no GPT, partitions inside the image, a free entry) and has 256 MB free after
+    it; it never touches another device, and a stick that has the partition is left as it is.
+  - *Join from anywhere:* off (a local table, no service configuration, no secrets on the stick).
+  - *Safety, Klaus's first requirement:* the stick never mounts, writes, changes or depends on the computer's disks or
+    settings, in layers: the live medium by its label (`live-media=/dev/disk/by-label/GAMETABLE`, so live-boot doesn't
+    mount the computer's disks to look for it), `persistence-media=removable-usb persistence-storage=filesystem`,
+    `noswap noresume systemd.swap=0 systemd.gpt_auto=0`, `RESUME=none`; swap, hibernation, the hibernation location,
+    boot random seed, boot counting and TPM units masked; efivarfs read-only; no GRUB, os-prober, efibootmgr,
+    udisks2, automounter, RAID or LVM tools in the running system; polkit refuses udisks2 and hibernation; no time
+    synchronisation and no hwclock (the RTC is never written; Windows keeps it in local time, so the stick's clock may
+    be off by the time zone). The workflow starts the image in QEMU with a virtual internal disk whose Linux file
+    system is flagged as needing journal recovery (a read-only mount would write it): UEFI with Secure Boot from a
+    USB stick offline (memory partition made, table answers, screenshot), again online (games updated, memory kept),
+    legacy BIOS from a CD; the disk's sha256 must be unchanged.
+  *Implementation (Claude):* `scripts/iso/` (`build-iso.sh`, `prefill.sh`, `boot-test.py`, `config/`),
+  `.github/workflows/table-iso.yml`, `scripts/package/launch.ts` (`publicRepos`), `scripts/package/build.ts`,
+  `apps/table-host/src/{main,host,table,server}.ts` (`computerPageOf`), the board's Advanced, `docs/install/usb-stick.md`.
+  Checks: `tests/usb-stick.test.ts`, `tests/launcher.test.ts`.
