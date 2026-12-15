@@ -1,0 +1,131 @@
+# Game Table on a USB stick (D-414): a bootable Debian live image for x86-64 PCs (UEFI with Secure Boot, and legacy
+# BIOS) that starts straight into the board in Chromium's kiosk mode, with Node.js, the table (the Linux package,
+# scripts/package/) and the games of games-service and the public game repositories extra-games, synth-game and
+# ge150pro-game installed, so nothing is downloaded at the start. Built with live-build in a Debian container
+# (scripts/iso/), then started in QEMU: the table must answer, the stick must make its memory partition, and a virtual
+# internal disk must be byte for byte unchanged (docs/install/usb-stick.md).
+# Only on request: Actions > table-iso > Run workflow. The image is a workflow artifact; nothing is published.
+name: table-iso
+
+on:
+  # (while the branch is being built: TEMPORARY, removed before the pull request is merged)
+  push:
+    branches: [feat/table-iso]
+    paths: [scripts/iso/**, .github/workflows/table-iso.yml]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: games-service branch, tag or commit to build the stick from
+        default: production
+      boot_test:
+        description: start the image in QEMU (UEFI with Secure Boot, legacy BIOS) and check it
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: table-iso-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The public game repositories on the stick (their production branch). Never a private one (D-414).
+  GAME_TABLE_PUBLIC_REPOS: klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-tags: true # the release tag (vYYYY.MM.DD.N) names the package's version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: The Linux package and the games
+        timeout-minutes: 15
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          node scripts/package/build.ts --os linux --out dist
+          scripts/iso/prefill.sh dist/linux/game-table out/prefill
+        env:
+          PACKAGE_REF: ${{ inputs.ref || github.ref_name }}
+      - name: Room for the build
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: The image (live-build in Debian trixie)
+        timeout-minutes: 75
+        run: |
+          docker run --rm --privileged -v "$PWD:/src" -w /src debian:trixie \
+            scripts/iso/build-iso.sh dist/linux/game-table out/prefill out/iso
+          sudo chown -R "$(id -u):$(id -g)" out
+          cat out/iso/build-notes.txt
+      - name: Check the image
+        run: |
+          iso=out/iso/game-table-usb-stick.iso
+          size=$(stat -c %s "$iso")
+          echo "size: $size bytes ($((size / 1024 / 1024)) MB)"
+          # A GitHub release file can be at most 2 GiB.
+          [ "$size" -lt 2147483648 ] || { echo "::error::the image is over 2 GB"; exit 1; }
+          # Nothing that installs boot loaders, writes firmware variables, mounts or manages disks, or sets the clock.
+          bad=$(awk '{print $1}' out/iso/game-table-usb-stick.packages | sed 's/:.*//' | grep -E '^(grub-|os-prober$|efibootmgr$|udisks2$|gvfs|systemd-timesyncd$|ntp$|ntpsec$|chrony$|fake-hwclock$|mdadm$|lvm2$|live-config)' || true)
+          [ -z "$bad" ] || { echo "::error::packages that must not be on the stick: $bad"; exit 1; }
+          # The safety options on the boot menus (BIOS and UEFI).
+          for o in persistence-media=removable-usb persistence-storage=filesystem noresume systemd.gpt_auto=0 live-media=/dev/disk/by-label/GAMETABLE; do
+            grep -q -- "$o" out/iso/build-notes.txt || { echo "::error::$o is not on the boot menu"; exit 1; }
+          done
+          (cd out/iso && sha256sum game-table-usb-stick.iso > game-table-usb-stick.iso.sha256 && cat game-table-usb-stick.iso.sha256)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: game-table-usb-stick
+          path: |
+            out/iso/game-table-usb-stick.iso
+            out/iso/game-table-usb-stick.iso.sha256
+            out/iso/game-table-usb-stick.packages
+            out/iso/build-notes.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: build-log
+          path: out/iso/build.log
+          retention-days: 7
+
+  boot-test:
+    needs: build
+    if: ${{ inputs.boot_test != false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: game-table-usb-stick
+          path: iso
+      - name: QEMU with KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf dosfstools >/dev/null
+          ls -l /dev/kvm /usr/share/OVMF/
+      - name: Start the stick (UEFI with Secure Boot, again with the internet, legacy BIOS)
+        run: sudo python3 scripts/iso/boot-test.py iso/game-table-usb-stick.iso boot-test
+      - name: Screenshots and logs
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" boot-test || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: boot-test
+          path: boot-test
+          retention-days: 7

@@ -3063,6 +3063,14 @@ function versionsGroup(platform) {
 }
 
 /**
+ * A page of the table's computer (D-414, TABLE_COMPUTER_PAGE), such as the USB stick's Wi-Fi page: only on the board
+ * the computer itself shows (its address is on that computer), never on a remote board or another screen.
+ */
+function computerPageHere() {
+  return !!state?.computerPage?.url && !REMOTE && !onScreen;
+}
+
+/**
  * Tools that are not part of playing: AI-only simulations, the game logs and the developer setting, behind the
  * hammer-and-wrench button beside the gear. A remote board with board control gets the game logs only.
  */
@@ -3087,8 +3095,9 @@ function openAdvanced() {
         <div class="row" style="margin-top:10px"><span>Play from the board: one player's deck beside the board, no phone</span><button data-adv="board-deck" class="${state.developer?.boardDeck ? "on" : ""}" role="switch" aria-checked="${!!state.developer?.boardDeck}">${state.developer?.boardDeck ? "On" : "Off"}</button></div>
         <div class="faint" style="font-size:.7em;margin-top:6px">For developing games without a phone: the board shows one player's deck, like a remote player's page, and nobody else joins at the table (the QR code goes); remote and AI players as usual. Only while nobody is at the table with a phone. Off again when the table restarts; that player stays.</div>
         <div class="row" style="margin-top:10px"><span>What holds the game up right now: AI players, the board, the phones</span><button data-adv="live">Live status…</button></div></div>`}
-      ${state.canQuit && !REMOTE ? `<div class="group"><div class="eyebrow">${onScreen ? "The table's computer" : "This computer"}</div>
-        <div class="row"><span>Quit the table <span class="faint">· stops Game Table on ${onScreen ? "the table's computer (this screen only shows its board)" : "this computer"}; a game that is on ends</span></span><button data-adv="quit">Quit the table…</button></div></div>` : ""}
+      ${(state.canQuit || computerPageHere()) && !REMOTE ? `<div class="group"><div class="eyebrow">${onScreen ? "The table's computer" : "This computer"}</div>
+        ${computerPageHere() ? `<div class="row"><span>${esc(state.computerPage.label)} <span class="faint">· a page of this computer, in this window; it leads back to the board</span></span><button data-adv="computer">Open…</button></div>` : ""}
+        ${state.canQuit ? `<div class="row"><span>Quit the table <span class="faint">· stops Game Table on ${onScreen ? "the table's computer (this screen only shows its board)" : "this computer"}; a game that is on ends</span></span><button data-adv="quit">Quit the table…</button></div>` : ""}</div>` : ""}
       ${serviceSettings()}
       ${versionsGroup(platform)}
       <div class="actions settings-actions"><button class="primary" data-close-overlay>Done</button></div></div>`);
@@ -3118,6 +3127,7 @@ function openAdvanced() {
     if (a === "logs") return (close(), openGameLogs());
     if (a === "live") return (close(), openLiveStatus());
     if (a === "quit") return (close(), quitTable());
+    if (a === "computer" && computerPageHere()) return void (location.href = state.computerPage.url);
     if (a === "data") return (close(), openGameData());
     if (b?.dataset.accessCode !== undefined) return openCodePad();
     if (a === "no-local") act("POST", "/developer", { allowNoLocalPlayer: !state.developer?.allowNoLocalPlayer });

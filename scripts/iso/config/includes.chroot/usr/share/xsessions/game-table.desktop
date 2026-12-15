@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Game Table
+Comment=The board of Game Table, full screen
+Exec=/usr/lib/game-table-iso/session
+Type=Application

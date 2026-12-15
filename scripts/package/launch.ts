@@ -33,13 +33,23 @@ import { downloadExit, EXIT, forgetGameKey, installedPackages, KEY_FILE, KEY_STA
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, and synth-game (FM-1 Synth, a solo game). */
 /** Public game repositories, downloaded without a sign-in and shown as public; ge150pro-game since D-365, smartbox-game since D-388. */
-const PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`, `${OWNER}/smartbox-game`];
+const ALL_PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`, `${OWNER}/smartbox-game`];
+/**
+ * The public repositories a start downloads: all of them, or only those GAME_TABLE_PUBLIC_REPOS names (owner/name,
+ * separated by spaces or commas), as a table image with a fixed set of games does (the USB stick, D-414). It can only
+ * leave public repositories out, never add one; the others stay public (shown and linked as public).
+ */
+export function publicRepos(named = process.env.GAME_TABLE_PUBLIC_REPOS): string[] {
+  const want = (named ?? "").split(/[\s,]+/).filter(Boolean).map((r) => r.toLowerCase());
+  return want.length ? ALL_PUBLIC_REPOS.filter((r) => want.includes(r.toLowerCase())) : [...ALL_PUBLIC_REPOS];
+}
+const PUBLIC_REPOS = publicRepos();
 const SERVICE_URL = "https://games.skylar.technology";
 const CONSOLE_URL = "https://games-console.skylar.technology";
 const UA = { "User-Agent": "game-table-launcher" };
 /** Repositories anyone can see: games.json links them; private ones are named only. */
 const PUBLIC_LINKS: Record<string, string> = Object.fromEntries(
-  [["games-service", `${OWNER}/games-service`], ...PUBLIC_REPOS.map((r) => [r, r])].map(([label, repo]) => [label, `https://github.com/${repo}`]),
+  [["games-service", `${OWNER}/games-service`], ...ALL_PUBLIC_REPOS.map((r) => [r, r])].map(([label, repo]) => [label, `https://github.com/${repo}`]),
 );
 
 /** Where a downloaded repository's games came from: <reposDir>/<owner>/<name>.json. */
@@ -376,7 +386,7 @@ export async function allGameRepos(token: string): Promise<string[]> {
     for (const r of list) {
       // (the owner as this starter spells it, whatever case GitHub gives: the public list and the folders on disk use it)
       const full = `${OWNER}/${r.name}`;
-      if (r.owner.login.toLowerCase() === OWNER && GAME_REPO.test(r.name) && !r.archived && !PUBLIC_REPOS.includes(full)) found.push(full);
+      if (r.owner.login.toLowerCase() === OWNER && GAME_REPO.test(r.name) && !r.archived && !ALL_PUBLIC_REPOS.includes(full)) found.push(full);
     }
     if (list.length < 100) break;
   }
@@ -386,7 +396,7 @@ export async function allGameRepos(token: string): Promise<string[]> {
 /** The game repositories of OWNER downloaded before (for `--repos all` without the network, or with --no-update). */
 export async function downloadedGameRepos(reposDir: string): Promise<string[]> {
   const names = await readdir(join(reposDir, OWNER), { withFileTypes: true }).catch(() => []);
-  return names.filter((e) => e.isDirectory() && GAME_REPO.test(e.name) && existsSync(join(reposDir, OWNER, e.name, "games"))).map((e) => `${OWNER}/${e.name}`).filter((r) => !PUBLIC_REPOS.includes(r)).sort();
+  return names.filter((e) => e.isDirectory() && GAME_REPO.test(e.name) && existsSync(join(reposDir, OWNER, e.name, "games"))).map((e) => `${OWNER}/${e.name}`).filter((r) => !ALL_PUBLIC_REPOS.includes(r)).sort();
 }
 
 async function choosePrivate(o: Options, savedFile: string): Promise<string[]> {
@@ -410,7 +420,7 @@ async function choosePrivate(o: Options, savedFile: string): Promise<string[]> {
   for (const p of answer.split(/[\s,;]+/)) {
     if (!p || p === "-" || p === "none") continue;
     const r = repoName(p);
-    if (!PUBLIC_REPOS.includes(r) && !list.includes(r)) list.push(r);
+    if (!ALL_PUBLIC_REPOS.includes(r) && !list.includes(r)) list.push(r);
   }
   // Only the answer to the question is saved. --repos is for this start, and a check changes nothing: --repos none on
   // an existing install keeps its list (Linux and Windows reviews, 2026-11-02).
@@ -985,7 +995,7 @@ async function buildGamesFolder(home: string, runtime: string, reposDir: string,
     const d = downloads.get(label);
     sourcesJson[id] = {
       repo: label,
-      private: !PUBLIC_REPOS.includes(label),
+      private: !ALL_PUBLIC_REPOS.includes(label),
       ...(d?.branch ? { branch: d.branch } : {}),
       ...(d?.commit ? { commit: d.commit.slice(0, 7) } : {}),
       ...(d?.via === "game-key" ? { via: "package" as const, downloaded: d.downloaded } : {}),

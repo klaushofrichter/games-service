@@ -1,0 +1,41 @@
+#!/bin/sh
+# Game Table's USB stick (D-414): the user, the services, and everything that could touch the computer's own disks,
+# firmware variables or clock switched off. Runs in the image's chroot at build time.
+set -e
+
+# The user the board runs as: no password (nobody logs in; LightDM starts its session), no sudo.
+groupadd -r autologin 2>/dev/null || true
+id table >/dev/null 2>&1 || useradd -m -s /bin/bash -c "Game Table" table
+passwd -l table
+usermod -aG autologin,audio,video,netdev,plugdev,input table 2>/dev/null || usermod -aG autologin,audio,video,input table
+chown -R table:table /home/table
+chmod 755 /usr/lib/game-table-iso/session /usr/lib/game-table-iso/make-persistence
+# The table's package (scripts/package/build.ts, Linux): read-only for the user, as installed.
+chown -R root:root /opt/game-table
+
+systemctl enable game-table-persistence.service
+systemctl enable NetworkManager.service
+systemctl set-default graphical.target
+
+# Never: swap, hibernation and its resume, firmware variables (boot entries, random seeds, TPM), clock writes, disk
+# maintenance timers, automatic updates. (Masking a unit this system doesn't have is harmless, and keeps it off
+# should a package bring it.)
+for u in \
+  swap.target \
+  hibernate.target hybrid-sleep.target suspend-then-hibernate.target \
+  systemd-hibernate.service systemd-hybrid-sleep.service systemd-suspend-then-hibernate.service \
+  systemd-hibernate-resume.service systemd-hibernate-clear.service \
+  systemd-boot-random-seed.service systemd-bless-boot.service systemd-boot-check-no-failures.service systemd-boot-update.service \
+  systemd-tpm2-setup.service systemd-tpm2-setup-early.service systemd-pcrphase.service systemd-pcrphase-sysinit.service \
+  systemd-pcrphase-initrd.service systemd-pcrmachine.service systemd-pcrfs-root.service systemd-pcrextend.socket \
+  systemd-timesyncd.service hwclock.service hwclock-save.service \
+  systemd-repart.service systemd-growfs-root.service \
+  fstrim.service fstrim.timer e2scrub_all.service e2scrub_all.timer e2scrub_reap.service \
+  apt-daily.timer apt-daily-upgrade.timer man-db.timer \
+  udisks2.service
+do
+  systemctl mask "$u"
+done
+
+# No hibernation resume from the computer's swap (initramfs-tools: RESUME=none in conf.d).
+update-initramfs -u -k all

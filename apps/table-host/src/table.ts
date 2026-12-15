@@ -66,6 +66,29 @@ export class TableError extends Error {
   }
 }
 
+/** A page of the table's computer that its own board links to (D-414): an address on this computer, and the button's words. */
+export interface ComputerPage {
+  url: string;
+  label: string;
+}
+
+/**
+ * TABLE_COMPUTER_PAGE and TABLE_COMPUTER_PAGE_LABEL as a page of the computer (D-414), or undefined. Only a page on
+ * this computer (http on localhost or 127.0.0.1): the board opens it in its own window, where nothing else is reachable.
+ */
+export function computerPageOf(url: string | undefined, label: string | undefined): ComputerPage | undefined {
+  if (!url) return undefined;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new Error(`TABLE_COMPUTER_PAGE is not an address: ${url}`);
+  }
+  if (u.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(u.hostname) || u.username || u.password) throw new Error(`TABLE_COMPUTER_PAGE must be a page on this computer (http://localhost:PORT/ or http://127.0.0.1:PORT/), not ${url}`);
+  const words = (label ?? "").trim().slice(0, 60);
+  return { url: u.toString(), label: words || "Settings of this computer" };
+}
+
 export interface TableConfig {
   tableName: string;
   publicUrl: string; // e.g. http://192.168.1.20:8080
@@ -83,6 +106,11 @@ export interface TableConfig {
   showTestGames: boolean; // stub games used by the automated tests
   /** The table may be quit from its own board (TABLE_QUIT=1, D-315). */
   canQuit: boolean;
+  /**
+   * A page of the table's computer (TABLE_COMPUTER_PAGE, D-414): its own settings, such as Wi-Fi on the USB stick,
+   * served on this computer. The table's own board offers it in Advanced › This computer; remote boards never see it.
+   */
+  computerPage?: ComputerPage;
   /** What this start asks of the table's own screen (--screensaver, --pointer, --sound, D-319). */
   screen?: ScreenOptions;
   /** A snapshot of the whole state in the log every N inputs (D-116); 0: none. */
@@ -378,6 +406,7 @@ export class Table extends EventEmitter {
       exchange: this.exchangeInfo(),
       developer: { allowNoLocalPlayer: this.allowNoLocalPlayer, boardDeck: this.boardDeck, protectedPlayer: this.protectedPlayer()?.id ?? null },
       ...(this.config.canQuit ? { canQuit: true } : {}),
+      ...(this.config.computerPage ? { computerPage: this.config.computerPage } : {}),
       // For the table's own screen, this start (D-319); `start` tells the board one start from the next.
       ...(this.config.screen ? { screen: { start: this.startedAt, ...this.config.screen } } : {}),
       noSeat: this.noFreeSeat(),

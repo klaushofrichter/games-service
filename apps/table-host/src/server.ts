@@ -225,7 +225,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   const forClient = (remote: boolean | undefined, state: ReturnType<Table["state"]>, session?: string) => {
     if (!remote) return state;
     const hideLink = state.exchange && (state.exchange.kind === "local" || session === undefined || !table.remoteControlAllowed(session));
-    const s = { ...state, joinUrl: "", joinAnywhere: null, joinRequest: null, exchange: hideLink ? { ...state.exchange!, url: "" } : state.exchange };
+    const s = { ...state, computerPage: undefined, joinUrl: "", joinAnywhere: null, joinRequest: null, exchange: hideLink ? { ...state.exchange!, url: "" } : state.exchange };
     if (session === undefined) return s;
     const mayJoin = table.mayJoin(session);
     // Board control as the server decides it for this browser (D-277): the table's switch and, during a game, the game's

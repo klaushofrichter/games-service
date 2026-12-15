@@ -15,6 +15,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
 import { readTarGz } from "../../packages/protocol/src/bundle.ts";
+// The public repositories the starter downloads (GAME_TABLE_PUBLIC_REPOS narrows them, as the USB stick does, D-414).
+import { publicRepos } from "./launch.ts";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);
@@ -138,7 +140,7 @@ async function manifest(runtimeDir: string, besideStarter: string) {
         gamesService: { repository: REPO_URL, ref: process.env.PACKAGE_REF || null, commit: fullCommit, commitDate },
         node: nodeVersions,
         games,
-        downloadedAtStart: ["https://github.com/klaushofrichter/extra-games", "https://github.com/klaushofrichter/synth-game", "https://github.com/klaushofrichter/ge150pro-game", "https://github.com/klaushofrichter/smartbox-game", "the private game repositories you name"],
+        downloadedAtStart: [...publicRepos().map((r) => `https://github.com/${r}`), "the private game repositories you name"],
       },
       null,
       2,

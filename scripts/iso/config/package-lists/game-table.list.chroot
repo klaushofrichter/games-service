@@ -1,0 +1,49 @@
+# Game Table's USB stick (D-414): what the board needs and nothing to manage the computer's own disks.
+# Never add: grub-* (only the image's own boot loader, from live-build), os-prober, efibootmgr, udisks2, gvfs,
+# systemd-timesyncd, ntp, chrony, fake-hwclock, mdadm, lvm2 (tests/usb-stick.test.ts and the workflow check).
+
+# The board: X, a display manager that logs in by itself, Chromium in kiosk mode
+lightdm
+xserver-xorg
+x11-xserver-utils
+x11-xkb-utils
+chromium
+fonts-dejavu-core
+fonts-liberation
+fonts-noto-color-emoji
+
+# Node.js of the table's package needs libatomic
+libatomic1
+ca-certificates
+
+# Network: Ethernet with DHCP by itself, Wi-Fi chosen on the board's computer page
+network-manager
+wpasupplicant
+wireless-regdb
+iw
+polkitd
+dbus
+
+# Sound (the board's browser): PipeWire, and the configuration Intel laptops' sound needs
+pipewire-audio
+alsa-ucm-conf
+
+# The memory between starts (first boot): partitions on the boot stick only
+e2fsprogs
+fdisk
+util-linux
+
+# Firmware for laptops and PCs: Intel/AMD graphics, Intel/Realtek/MediaTek/Atheros/Broadcom Wi-Fi and Bluetooth,
+# Intel SOF sound, CPU microcode
+firmware-linux-free
+firmware-misc-nonfree
+firmware-intel-graphics
+firmware-amd-graphics
+firmware-iwlwifi
+firmware-realtek
+firmware-mediatek
+firmware-atheros
+firmware-brcm80211
+firmware-sof-signed
+intel-microcode
+amd64-microcode

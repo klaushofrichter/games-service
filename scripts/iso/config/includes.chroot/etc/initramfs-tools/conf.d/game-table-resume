@@ -1,0 +1,2 @@
+# Game Table's USB stick (D-414): never resume from a hibernation image on the computer's disks.
+RESUME=none
