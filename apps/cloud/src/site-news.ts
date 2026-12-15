@@ -57,6 +57,25 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-17-usb-stick",
+    date: "2026-12-17",
+    title: "Game Table from a USB stick: no installation",
+    draft: true,
+    image: { src: "/site/news/usb-stick-board.webp", alt: "The board started from the USB stick in a virtual PC: its window A local table says that only people here can join, by the QR code on this network, and lists the games that came from GitHub: extra-games with Backgammon, Chess, Copper Pipes and more, FM-1 Synth and GE150 Pro", width: 1280, height: 800 },
+    body: [
+      "Game Table now comes on a USB stick. Write it to a stick, start an ordinary PC or laptop from it, and the board fills the screen, ready to play, with nothing to install and nothing to set up. It is for trying Game Table on any PC, for a party at a friend's, or for a spare laptop that becomes a table for the evening.",
+      "You choose the stick once in the PC's boot menu at power-on (on an HP laptop: Esc, then F9), and Secure Boot can stay on. Klaus tried it on a Samsung Galaxy laptop: with a slow stick, the board showed <i>Pick a game</i> 140 seconds after power-on, and the phones joined by the QR code on the board, as at any table.",
+      "Everything is on the stick: Node.js, the browser, the table, the platform's games, the games of extra-games, FM-1 Synth and GE150 Pro. So it plays without the internet, and with the internet it brings these games up to date from GitHub at every start. A network cable works at once; a Wi-Fi network is chosen once on the board under <i>Advanced › This computer</i>, a small page of the stick that also sets the keyboard's layout and powers the PC off. The stick remembers the Wi-Fi, its settings and the table's data in a storage area it adds to itself at the first start.",
+      "The PC stays as it was. The stick never uses the PC's own disks or settings: no swap, no hibernation, no mounting of its disks, no change to the boot order or the firmware's variables, and the hardware clock is never written. Every build of the stick is checked by starting it in a virtual PC whose internal disk must be the same, byte for byte, afterwards. When you are done, <i>Quit the table</i> powers the PC off; take the stick out, and the PC starts as before.",
+      "Not on the stick yet: join from anywhere and private games, so it is a table for the players in the room. The download, its checksum and the three steps are in <a href=\"/#usb-stick\">Easy start: a USB stick</a> on the website, and the guide on GitHub has every detail.",
+    ],
+    links: [
+      { href: "/#usb-stick", text: "Easy start: a USB stick" },
+      { href: `${GS}/blob/main/docs/install/usb-stick.md`, text: "Game Table on a USB stick (guide)" },
+      { href: DECISIONS, text: "Decisions D-414, D-415 and D-417" },
+    ],
+  },
+  {
     id: "2026-12-16-join-from-anywhere",
     date: "2026-12-16",
     title: "Join a table from anywhere with the board's QR code",

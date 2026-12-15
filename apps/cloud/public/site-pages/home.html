@@ -278,6 +278,21 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
 .pkg-foot .agent-alt { margin-top: 0; }
 .pkg-foot .agent-alt p { padding-right: 70px; }
 .pkg-foot .agent-alt q { overflow-wrap: anywhere; }
+/* The USB stick (D-417): a box of its own under the packages, its three steps beside it. */
+.stick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 36px; margin-top: 44px; padding: 32px 30px; border-radius: 22px; border: 1px solid var(--brass-deep); background: rgba(15,42,36,.55); }
+.stick h3 { font-size: 28px; margin: 8px 0 14px; }
+.stick > div > p { color: var(--soft); font-size: 15.5px; }
+.stick .facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+.stick .facts span { font-size: 13.5px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--soft); }
+.stick .btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+.stick ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: st; }
+.stick li { counter-increment: st; position: relative; padding: 16px 18px 16px 58px; border-radius: 16px; border: 1px solid var(--line); background: rgba(5,13,10,.35); color: var(--soft); font-size: 15px; }
+.stick li::before { content: counter(st); position: absolute; left: 18px; top: 15px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 15px/1 var(--text); color: #1a1408; background: var(--brass); }
+.stick li b { display: block; color: var(--ink); font-size: 16.5px; margin-bottom: 4px; }
+.stick .safe { grid-column: 1 / -1; color: var(--soft); font-size: 15px; border-top: 1px solid var(--line); padding-top: 18px; }
+.stick .safe b { color: var(--ink); }
+.stick code { color: var(--brass-hi); }
+@media (max-width: 640px) { .stick { padding: 24px 18px; gap: 26px; } .stick li { padding: 14px 14px 14px 52px; } .stick li::before { left: 14px; } }
 .term { border-radius: 18px; background: #050d0a; border: 1px solid var(--line-2); overflow: hidden; box-shadow: 0 40px 80px rgba(0,0,0,.45); }
 .term .bar { position: relative; display: flex; gap: 6px; padding: 12px 14px; background: #0b1c17; border-bottom: 1px solid var(--line); align-items: center; }
 .term .bar i { width: 11px; height: 11px; border-radius: 50%; background: #2a3b35; }
@@ -337,7 +352,7 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
   .hero-text { opacity: 1; transform: none; }
   .scene { height: 520px; transform: scale(.8); }
   .paths .grid, .games, .features, .opengrid, .numbers { grid-template-columns: 1fr 1fr; }
-  .pkggrid, .pkg-foot { grid-template-columns: minmax(0, 1fr); }
+  .pkggrid, .pkg-foot, .stick { grid-template-columns: minmax(0, 1fr); }
   .game.wide { grid-column: span 2; }
   .aw-grid { grid-template-columns: minmax(0, 1fr); gap: 44px; }
   .repo { grid-template-columns: 1fr; }
@@ -432,7 +447,7 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
       <span class="badge">Install</span>
       <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span>
       <h3>Gamers</h3>
-      <p>Download Game Table for Windows, macOS or Linux and play the free games with friends around any screen. No cloud, no accounts.</p>
+      <p>Download Game Table for Windows, macOS or Linux, or start any PC from a USB stick, and play the free games with friends around any screen. No cloud, no accounts.</p>
       <span class="go">Play at home →</span>
     </a>
     <a class="path rv spot" style="--d:.16s" href="#table">
@@ -675,6 +690,22 @@ awards: [
       </div>
     </div>
     <p class="rv muted" style="--d:.1s;margin-top:22px"><b style="color:var(--ink)">Players at your table only, out of the box.</b> The packages don't connect to a game service with a public DNS name, like <code>https://games.skylar.technology</code>, so nobody can join from elsewhere. That takes configuration: start the same installation with an access code from a game service (<code style="white-space:nowrap">--code</code>), or run your own game service on a public DNS name (see <a href="#service">Every table, one console</a>). The packages aren't signed yet, so Windows and macOS ask once whether to open them; the guides show where to click.</p>
+    <div class="stick rv" id="usb-stick">
+      <div>
+        <p class="eyebrow">Easy start: a USB stick</p>
+        <h3>No installation: start any PC from a USB stick.</h3>
+        <p>Write Game Table to a USB stick, start an ordinary PC or laptop from it, and the board fills the screen, with nothing to set up. Node.js, the browser, the table and the public games are on the stick, so it plays without the internet, and it brings the games up to date from GitHub when the internet is there. For trying Game Table, for a party at a friend's, or for a spare laptop.</p>
+        <div class="facts"><span>game-table-usb-stick.iso</span><span>about 835 MB</span><span>Intel or AMD PCs, 64-bit</span><span>A stick of 4 GB or more</span></div>
+        <div class="btns"><a class="btn primary" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-usb-stick.iso">Download the USB stick</a><a class="btn" href="https://github.com/klaushofrichter/games-service/blob/main/docs/install/usb-stick.md" target="_blank" rel="noopener noreferrer">The full guide</a></div>
+        <p class="muted" style="margin-top:14px;font-size:14px">Its SHA-256 checksum is on the <a href="https://github.com/klaushofrichter/games-service/releases/tag/local-table" target="_blank" rel="noopener noreferrer">release page</a>, like the installers'. Not on the stick yet: join from anywhere and private games; it is a table for the players in the room.</p>
+      </div>
+      <ol>
+        <li><b>Write it to the stick</b>On Windows with Rufus (DD Image mode) or balenaEtcher; on a Mac with <code>dd</code> in Terminal (recent balenaEtcher fails there with <i>h.requestMetadata is not a function</i>); on Linux with <code>dd</code>. Everything on the stick is replaced.</li>
+        <li><b>Start the PC from it</b>Choose the stick in the PC's one-time boot menu at power-on (HP: Esc, then F9; Dell and Lenovo: F12). Secure Boot can stay on. The first start takes a minute longer while the stick makes room for its memory.</li>
+        <li><b>Connect, and play</b>Plug in a network cable, or set up Wi-Fi once on the board under Advanced › This computer; the stick remembers it. Phones on the same network join by the QR code on the board.</li>
+      </ol>
+      <p class="safe"><b>The PC stays as it was.</b> The stick never touches the PC's own disks or settings: <i>Quit the table</i> powers it off, take the stick out, and the PC starts as before.</p>
+    </div>
   </div>
 </section>
 
