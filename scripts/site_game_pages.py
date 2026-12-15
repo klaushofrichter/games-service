@@ -498,8 +498,8 @@ def cp_laid(g):
 def copper_pipes(g):
     # Kept apart from the others so that it can be taken again alone (the game is still growing in extra-games):
     #   python3 scripts/site-screenshots.py ../extra-games pages copper-pipes
-    base = {"mode": "scoring", "boiler": True, "hand": "3", "teams": False, "turnSeconds": 0}
-    ids = g.setup(8, ["Klaus"], 7, base, dialog="The settings window: how to win, the Boiler, fittings in each hand, teams and time per turn.",
+    base = {"mode": "scoring", "boiler": True, "hand": "3", "teams": False, "turnSeconds": "0"}
+    ids = g.setup(8, ["Klaus"], 7, base, dialog="The settings window: how to win, the Boiler, fittings in each hand, teams, and a time per turn up to 120 s.",
                   ai_options=[{"character": c, "level": "normal"} for c in ["cautious", "longpipe", "boiler", "saboteur"] * 2])
     g.ai_window("ai", "An AI player's window: four characters at three levels.", ids[3])
     # Who starts: the board asks; a tap on Klaus's plate picks him, Start begins.
@@ -508,15 +508,15 @@ def copper_pipes(g):
     g.board.locator(".cp-root .kit-plate").first.click()
     time.sleep(1.5)
     g.shot("starter", "Who starts? A random draw, or a tap on a player's plate; Start on the board begins.")
-    g.reuse("copper-pipes.webp", "Six players mid-game, and the brass pressure gauge rising beside the plate of the player on turn.")
-    g.reuse("copper-pipes-phone.webp", "Your fittings stay on your phone: turn one and see where your steam would go.", "phone")
+    g.reuse("copper-pipes.webp", "Six players mid-game: the player scales beside the hex, the pressure gauge beside the player on turn.")
+    g.reuse("copper-pipes-phone.webp", "Your fittings stay on your phone; the one you turn stands out on the map, with your steam's route.", "phone")
     # Eight AI players, a little past the middle of a game without the Boiler.
     g.setup(8, [], 8, {**base, "boiler": False},
             ai_options=[{"character": c, "level": "hard"} for c in ["cautious", "longpipe", "boiler", "saboteur"] * 2])
     g.start(0)
     wait(lambda: cp_laid(g) >= 30 or phase() != "active", 300, "thirty fittings on the board")
     time.sleep(2.5)
-    g.shot("eight", "Eight AI players with the Boiler turned off: the middle is a cell like any other.")
+    g.shot("eight", "Eight AI players, Boiler off: lamps lit while a front runs, a gold frame on the leader's dial.")
     # Teams of two with four: Klaus and his partner opposite against two AI players.
     g.setup(4, ["Klaus"], 3, {**base, "teams": True})
     g.start(0)
@@ -550,12 +550,12 @@ def copper_pipes(g):
     g.finish(60)
     g.board.locator(".cp-rank:not([hidden])").wait_for(timeout=30000)
     time.sleep(3)
-    g.shot("end", "The end of a game for eight: the ranking beside the board, the winning pipe glowing, the brass Awards button.")
+    g.shot("end", "The end of a game for eight: utilization in the status, the ranking, the winning pipe glowing.")
     g.stats("results", "Awards and Results after the game for eight: awards such as Master Plumber and Survivor.")
-    # Klaus alone, for points: mid-game, his pipe winding over the board.
+    # Klaus alone, for points: mid-game, his pipe winding over the board. A player alone begins at once, with no
+    # Who starts? and no Start to press (extra-games E-111).
     g.setup(1, ["Klaus"], 0, base)
     g.start(0)
-    g.board.locator(".cp-start:not([hidden])").click(timeout=20000)
     ph, end = g.phones[0], time.time() + 300
     while time.time() < end and phase() == "active":
         if ph.locator(".cpd-status.go").count():
@@ -566,7 +566,7 @@ def copper_pipes(g):
             time.sleep(1)
         time.sleep(0.4)
     time.sleep(2.5)
-    g.shot("solo", "One player, for points: Klaus alone, his pipe winding across the board.")
+    g.shot("solo", "One player, for points: Klaus begins at once; the pile thermometer stands beside his scale.")
 
 RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "coin-flip": coin_flip,
            "backgammon": backgammon, "liars-dice": liars_dice, "chess": chess, "mexican-train": mexican_train,

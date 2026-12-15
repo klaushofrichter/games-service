@@ -8,6 +8,9 @@ history.
 
 ## [Unreleased]
 
+- Copper Pipes' pictures and page on the website follow the game's 2026.12.14.6: the player scales and pile
+  thermometer beside the board, Time per turn as a choice, the highlighted fitting on the phone, utilization at the
+  end, a player alone beginning at once, and the timeout placing the player's own pick (D-410).
 - On a connected table's lobby, tapping the table's address under the QR code shows that address as a QR code, over
   the service's one: "Local address: for phones on the same Wi-Fi as this table", the same QR code a table without
   the service shows. ✕, a tap on it, a tap beside it or Escape close it, and it closes by itself after a minute; it
