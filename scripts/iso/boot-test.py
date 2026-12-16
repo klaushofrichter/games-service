@@ -341,7 +341,6 @@ if b and a:
     mutes = re.findall(r"mute: sound Volume: [\d.]+( \[MUTED\])?", keys)
     expect(len(mutes) >= 2 and mutes[-2] == " [MUTED]" and mutes[-1] == "", "B: the mute key mutes, and again unmutes")
     expect(re.search(r"about: Computer: QEMU", sess) is not None, "B: About this computer names the machine (DMI)")
-    expect(re.search(r"about: Sound power saving: snd_hda_intel power_save 0, controllers on", sess) is not None, "B: the sound device is never powered down when idle (no hiss or pop)")
     for line in sess.splitlines():
         if "about:" in line or "--- sound" in line:
             print("  " + line, flush=True)

@@ -101,8 +101,7 @@ computer (its Wi-Fi, or the Wi-Fi of the router its cable goes to). The screen n
 also on a laptop's battery. Closing a laptop's lid does nothing: the board keeps running (keep it open to see it).
 
 **Sound and brightness.** The sound starts at 90 % (the sound card's speaker and master controls up and unmuted),
-since laptops often start low or muted. The sound device stays on while the board runs (no power saving), since
-powering it down and up hisses or pops on many laptops. The laptop's volume and brightness keys work (often Fn with F-keys), also
+since laptops often start low or muted. The laptop's volume and brightness keys work (often Fn with F-keys), also
 without a desktop; and on the board, **Advanced › This computer › Wi-Fi, private games (game key), keyboard and
 power** has *Sound* (a volume slider, mute, a test sound) and *Screen brightness* (where the screen has a backlight).
 A game's own volume comes on top of the computer's.

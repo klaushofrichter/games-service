@@ -1,5 +1,0 @@
-# Game Table's USB stick (D-418): the sound controller and its codecs stay powered (no runtime power management), for
-# the legacy HDA driver and SOF alike: powering them down and up when idle can hiss or pop on laptop amplifiers.
-ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{class}=="0x0403*", TEST=="power/control", ATTR{power/control}="on"
-ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{class}=="0x0401*", TEST=="power/control", ATTR{power/control}="on"
-ACTION=="add|bind", SUBSYSTEM=="hdaudio", TEST=="power/control", ATTR{power/control}="on"

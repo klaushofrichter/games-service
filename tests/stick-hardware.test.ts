@@ -55,16 +55,6 @@ describe("the stick's sound, keys and hardware (D-418)", () => {
     expect(w.length).toBe(44 + 800 * 2);
   });
 
-  it("keeps the sound device powered while idle: no WirePlumber suspend, no codec or controller power saving", () => {
-    const wp = iso("config/includes.chroot/etc/wireplumber/wireplumber.conf.d/50-game-table-no-suspend.conf");
-    expect(wp).toMatch(/node\.name = "~alsa_output\.\*"/);
-    expect(wp).toMatch(/session\.suspend-timeout-seconds = 0/);
-    expect(iso("config/includes.chroot/etc/modprobe.d/game-table-audio.conf")).toMatch(/^options snd_hda_intel power_save=0 power_save_controller=N$/m);
-    const udev = iso("config/includes.chroot/etc/udev/rules.d/91-game-table-audio-power.rules");
-    for (const c of ['ATTR{class}=="0x0403*"', 'ATTR{class}=="0x0401*"', 'SUBSYSTEM=="hdaudio"']) expect(udev).toContain(c);
-    expect(udev).toMatch(/ATTR\{power\/control\}="on"/);
-  });
-
   it("About this computer reads only (DMI, /proc, /sys, PipeWire) and names what the hardware needs", () => {
     const a = lib("about");
     for (const label of ["Computer:", "Kernel:", "Started with:", "Graphics:", "Sound cards:", "Sound output:", "Speaker controls:", "Backlight:", "Wi-Fi:", "Keyboards:", "Last keys:"]) expect(a).toContain(`echo "${label}`);

@@ -5773,13 +5773,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     *About this computer* (`about`: DMI model and firmware, kernel, UEFI/Secure Boot or BIOS, graphics driver, sound
     cards and codecs, the sound output and its volume, the speaker controls, the backlight, the Wi-Fi chip and driver,
     the keyboards, the last keys), for a photo when hardware doesn't work. Read only. The session's log has it too.
-  - *No hiss when idle:* after a game had ended the laptop hissed now and then: most likely the sound device powered
-    down and up by power saving (WirePlumber suspends an idle output after 5 s; the codec's own power saving), which on
-    many laptop amplifiers hisses or pops each time. So the output never suspends (WirePlumber:
-    `session.suspend-timeout-seconds = 0` for ALSA nodes), and the codec and controller stay powered
-    (`snd_hda_intel power_save=0 power_save_controller=N`; a udev rule sets the PCI sound controllers' and HDA codecs'
-    `power/control` to `on`, which covers SOF too). An idle codec draws well under a watt. Not certain it was that:
-    Klaus checks on the next stick; About this computer shows the settings in effect.
+  - *A hiss after a game had ended* was Copper Pipes' own 2-second sound (Klaus; looked at in extra-games), not the
+    sound hardware: the sound device's power saving stays as Debian has it. About this computer shows it.
   - *Generic, not per model (Klaus):* the laptop is a Samsung NP950XCJ (Galaxy Book2 Pro, 15"); it is a data point,
     not a target: no per-model quirks, only choices that help many computers.
   - *Kernel:* the image keeps Debian 13's kernel (6.12). Some Samsung Galaxy Book models' speaker amplifiers (e.g.
@@ -5788,6 +5783,6 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     laptop shows its sound hardware and codec, not switched blindly.
   - Checks: `tests/stick-hardware.test.ts`; the QEMU test adds an Intel HD Audio card and presses the media keys
     through QEMU's keyboard: the output starts at 90 % or more, unmuted, each volume-down press turns it down by
-    5 %, mute mutes and unmutes, and About this computer names the machine and shows the power saving off.
+    5 %, mute mutes and unmutes, and About this computer names the machine.
   *Implementation (Claude):* `scripts/iso/config/` (packages, `triggerhappy` triggers and drop-in, `keys`, `about`,
   the session, the computer page), `scripts/iso/boot-test.py`, `docs/install/usb-stick.md`.
