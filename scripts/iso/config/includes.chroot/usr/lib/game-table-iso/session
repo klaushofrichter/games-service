@@ -21,6 +21,24 @@ xset s off s noblank -dpms 2>/dev/null
 layout="$(cat "$HOME/.config/game-table-iso/keyboard" 2>/dev/null)"
 [ -n "$layout" ] && setxkbmap "$layout"
 
+# Sound at a level that is heard (D-418): laptops often start with the speaker or master control low or muted. The
+# sound card's own controls up and unmuted (headphones a little lower), then the board's output (PipeWire) to at least
+# 90 %, unmuted. Turned down later (the keys, the computer page, a game's own volume) it stays so until the next start.
+(
+  for i in $(seq 1 40); do wpctl status >/dev/null 2>&1 && break; sleep 0.5; done
+  for c in /proc/asound/card[0-9]*; do
+    n=${c##*card}
+    for ctl in Master Speaker PCM "Bass Speaker" "Front"; do amixer -q -c "$n" sset "$ctl" 100% unmute 2>/dev/null; done
+    amixer -q -c "$n" sset Headphone 80% unmute 2>/dev/null
+  done
+  sink=@DEFAULT_AUDIO_SINK@
+  wpctl set-mute "$sink" 0 2>/dev/null
+  v=$(wpctl get-volume "$sink" 2>/dev/null | awk '{print $2}')
+  [ -n "$v" ] && awk -v v="$v" 'BEGIN { exit !(v < 0.9) }' && wpctl set-volume "$sink" 0.9
+  mark "sound: $(wpctl get-volume "$sink" 2>&1)"
+  /usr/lib/game-table-iso/about 2>/dev/null | sed 's/^/  about: /'
+) &
+
 # A window manager for kiosks: every window fills the screen (Chromium's kiosk window alone doesn't, without one).
 matchbox-window-manager -use_titlebar no -use_cursor yes &
 
