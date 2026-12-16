@@ -1,5 +1,6 @@
 // Table Host entry point. Configuration comes from environment variables (see README).
 import { startHost } from "./host.ts";
+import { computerPageOf, privateGamesOf } from "./table.ts";
 import { argValue, SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, screenOptionsGiven, type ScreenOptions } from "./screen-options.ts";
 
 const env = process.env;
@@ -23,10 +24,21 @@ try {
   process.exit(1);
 }
 
+// A page of this computer that the board links to (TABLE_COMPUTER_PAGE, D-414): the USB stick's Wi-Fi and power page.
+let computerPage: ReturnType<typeof computerPageOf>;
+try {
+  computerPage = computerPageOf(env.TABLE_COMPUTER_PAGE, env.TABLE_COMPUTER_PAGE_LABEL);
+} catch (e) {
+  console.error(`[table-host] ${(e as Error).message}; the board doesn't offer it`);
+}
+
 // Quit from the board (TABLE_QUIT=1, D-315): the packages' starter sets it; a hosted or Docker table does not.
 let quit = () => {};
 const host = await startHost({
   onQuit: env.TABLE_QUIT === "1" ? () => quit() : undefined,
+  computerPage,
+  // Private games with a game key, as the starter found them (D-417): a safe summary, never the key.
+  privateGames: privateGamesOf(env.TABLE_PRIVATE_GAMES),
   screen,
   port: num(env.PORT),
   tableName: env.TABLE_NAME,

@@ -1,0 +1,286 @@
+# Game Table on a USB stick
+
+A USB stick that turns an ordinary PC or laptop into a table for one evening: plug it in, start the computer from it,
+and the board fills the screen. Players join with their phones by the QR code on the board, as on any table. Nothing
+is installed on the computer, and **the computer's own disks are never used**: power off, take the stick out, and the
+computer is as it was (D-414).
+
+> **Use at your own risk.** The stick is provided as is, without warranty (see the
+> [Terms](https://games.skylar.technology/terms)). It is built and tested not to change the PC, but every PC is
+> different: back up anything important first, and if the PC uses BitLocker, have its recovery key at hand. Writing
+> the stick erases everything on it.
+
+- **For:** Intel or AMD PCs and laptops (x86-64, 64-bit) of the last ten years or so, with UEFI (Secure Boot on or
+  off) or a legacy BIOS. Not for Apple computers with Apple chips, not for ARM computers (a Raspberry Pi: see
+  [Linux](linux.md)).
+- **Inside:** Debian Linux (stable, "trixie"), Chromium, Node.js 26 and the table (the [Linux package](linux.md)),
+  with its built-in games and the games of [extra-games](https://github.com/klaushofrichter/extra-games),
+  FM-1 Synth from [synth-game](https://github.com/klaushofrichter/synth-game) and GE150 Pro from
+  [ge150pro-game](https://github.com/klaushofrichter/ge150pro-game), as they were on their `production` branch when
+  the stick's image was built. Nothing needs to be downloaded: the table starts without the internet. With the
+  internet, it brings these games up to date from GitHub at every start.
+- **Local only:** the table runs without the Game Table service, as a local table does: players here, on the same
+  network, no remote players and no join from anywhere. No account, no secrets are on the stick.
+- **Fixed versions:** the image is built from time to time, like the installers. A newer image means writing the
+  stick again (which starts its memory afresh).
+
+## What you need
+
+- A USB stick of **2 GB or more**: the image is about 835 MB, and the memory needs at least 256 MB after it; a bigger
+  stick leaves more room for the table's data and game updates. Everything on it is replaced. A USB stick that the
+  computer counts as *removable* is best: only on such a stick does the table keep its memory (see
+  [What is kept](#what-is-kept-and-where)). Almost all USB sticks are; some USB SSDs and card readers aren't.
+- The image, about 850 MB, on the release page beside the installers:
+  [game-table-usb-stick.iso](https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-usb-stick.iso), and the checksums of all downloads,
+  [game-table-SHA256SUMS.txt](https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-SHA256SUMS.txt).
+- A network for the phones: the computer's Ethernet cable to the router, or a Wi-Fi network you choose on the board.
+
+## Write the stick
+
+Check the download first, then write the image to the whole stick (not to a partition, not as a file on it).
+
+**Windows:** check with PowerShell, `Get-FileHash .\game-table-usb-stick.iso` (the hash must be the one for
+`game-table-usb-stick.iso` in `game-table-SHA256SUMS.txt`). Write with [Rufus](https://rufus.ie): choose the stick and the image; when Rufus asks how to write an
+*ISOHybrid* image, choose **DD Image mode**. Or with [balenaEtcher](https://etcher.balena.io): *Flash from file*, the
+stick, *Flash!*.
+
+**macOS:** check with `shasum -a 256 game-table-usb-stick.iso` (compare with `game-table-SHA256SUMS.txt`), then write in Terminal. `diskutil list external`
+lists the USB disks: pick the stick **by its size** (and name), `/dev/diskN`. The disk you name is erased completely,
+so never take one whose size you don't recognise.
+
+```sh
+diskutil list external
+diskutil unmountDisk /dev/diskN
+sudo dd if=game-table-usb-stick.iso of=/dev/rdiskN bs=4m status=progress
+diskutil eject /dev/diskN
+```
+
+`rdiskN` (with the r) writes much faster than `diskN`. When it is done, macOS may say *The disk you inserted was not
+readable by this computer*: that is expected (a Linux stick), click **Eject**. Alternatives:
+[Raspberry Pi Imager](https://www.raspberrypi.com/software/) (*Choose OS › Use custom*, the `.iso`, then the stick),
+or an older balenaEtcher. Recent balenaEtcher versions on macOS can fail with *Error opening source … requestMetadata
+is not a function*: a fault of Etcher, not of the image.
+
+**Linux:** `grep ' game-table-usb-stick.iso$' game-table-SHA256SUMS.txt | sha256sum -c -` (it must say OK). `lsblk` shows the stick as `/dev/sdX` (check the size and
+the model: the wrong disk is erased), then
+
+```sh
+sudo dd if=game-table-usb-stick.iso of=/dev/sdX bs=4M conv=fsync status=progress
+```
+
+or use GNOME Disks (*Restore Disk Image*) or balenaEtcher.
+
+## Start the computer from the stick
+
+Plug the stick in, then start the computer **once** from it with the computer's boot menu. Don't change the saved
+boot order in the firmware settings: the next normal start is the computer's own system again.
+
+| Computer | Boot menu at power-on |
+| --- | --- |
+| HP | Esc, then F9 |
+| Dell | F12 |
+| Lenovo | F12 (some: the Novo button) |
+| ASUS | F8 or Esc |
+| Acer | F12 (it may need to be switched on in the BIOS: *F12 Boot Menu*) |
+| MSI, Gigabyte, ASRock | F11, F12 or F8 |
+| Windows 11, any computer | Settings › System › Recovery › Advanced startup › *Restart now*, then *Use a device* |
+
+Choose the USB stick (on UEFI computers it is often named *UEFI: <the stick's brand>*). The boot menu of the stick
+shows for 3 seconds and starts *Game Table* by itself (the other entry, *Game Table without memory*, is
+below).
+
+- **Secure Boot can stay on.** The stick starts with Debian's boot loader and kernel, which are signed for Secure Boot
+  (Microsoft's UEFI CA). Don't switch Secure Boot off for it: on a Windows computer with BitLocker (most new laptops),
+  changing Secure Boot makes Windows ask for the BitLocker recovery key at its next start. Starting once from the
+  boot menu changes nothing that BitLocker checks.
+- **The first start** takes a minute longer: the stick makes its memory partition and starts again by itself. Then
+  the board appears. Later starts take 30 to 90 seconds, depending on the stick and the computer: most of it is
+  reading the system from the stick, so a fast USB 3 stick (in a USB 3 port, often blue) starts much faster than a
+  slow or USB 2 one. While the table starts (and brings its games up to date when the internet is there), the screen
+  says *Game Table is starting…*; the board replaces it by itself.
+
+## Playing
+
+The board is the table's board, full screen. Phones scan its QR code; they must be on the same network as the
+computer (its Wi-Fi, or the Wi-Fi of the router its cable goes to). The screen never blanks while the board runs,
+also on a laptop's battery. Closing a laptop's lid does nothing: the board keeps running (keep it open to see it).
+
+**Sound and brightness.** The sound starts at 90 % (the sound card's speaker and master controls up and unmuted),
+since laptops often start low or muted. The laptop's volume and brightness keys work (often Fn with F-keys), also
+without a desktop; and on the board, **Advanced › This computer › Wi-Fi, private games (game key), keyboard and
+power** has *Sound* (a volume slider, mute, a test sound) and *Screen brightness* (where the screen has a backlight).
+A game's own volume comes on top of the computer's.
+
+**About this computer**, at the end of that page, lists the computer's model, the Linux kernel, the graphics, sound
+and Wi-Fi hardware with their drivers, the backlight, the keyboards and the last keys pressed: if something doesn't
+work on a computer (no sound, keys that do nothing), a photo of that list tells what to fix.
+
+## Network and Wi-Fi
+
+- **Ethernet** works by itself: plug the cable in (before or after the start).
+- **Wi-Fi:** on the board, open **Advanced** (the hammer-and-wrench button beside the gear), then under *This
+  computer* **Wi-Fi, private games (game key), keyboard and power › Open…**. The page lists the Wi-Fi networks nearby: choose one, type its
+  password (with the keyboard, or with the keyboard on the screen) and *Connect*. The network is kept on the stick and
+  used at every start from then on. *Back to the board* returns to the board. The same page forgets saved networks.
+- **Keyboard:** the page also sets the keyboard's layout (English US at first), for typing passwords. It is kept too.
+- **The QR code follows the network.** Without a network the board says *This computer is not on a network* (with a
+  button to this page) instead of a QR code; once Wi-Fi or a cable connects, the QR code and the address under it
+  appear by themselves, within a few seconds. A remembered Wi-Fi or a plugged-in cable is given up to 20 seconds at
+  the start, so the first board usually has it already.
+- If the phones can't join: check that they are on the same network, not on mobile data or a guest Wi-Fi.
+
+Why a page of its own, not part of the board's settings: choosing a Wi-Fi network is the computer's business, not the
+table's, and only this stick can do it. The table only links to the page (`TABLE_COMPUTER_PAGE`, a generic link any
+table's starter can set), and the page uses NetworkManager, Debian's own network manager.
+
+## Private games with a game key
+
+A game key (`gtk_…`) downloads the private games it covers from games.skylar.technology, without a GitHub account.
+It comes from whoever runs the Game Table service: for games.skylar.technology, ask Klaus, who makes it in the console
+under *Game keys* ([how a key is made](private-games.md#for-whoever-runs-the-service-making-a-key)). On the board: **Advanced › This computer › Wi-Fi, private games (game key), keyboard and power**, part *Private games*. (Advanced › This computer also has a line *Private games*: the
+saved key's first characters and until when it downloads, and the games that came with it.)
+
+1. Type the key into the field (with the keyboard, or the keyboard on the screen) and press **Download**. Or press
+   **Type it on a phone…**: the page shows a QR code; scan it with a phone on the same Wi-Fi, paste the key there and
+   send it. That page works once, for five minutes, only while the computer page shows its QR code, and only from
+   the table's own network.
+2. The page shows the answer: the games that came, or why not (a wrong, expired or revoked key; no internet).
+3. **Restart the table with the games** puts them on the board (a game that is on ends). The board's notice says
+   they came as installed packages with a game key.
+
+The key is saved where the table's starter keeps it (`game-key` in its folder, readable by the table's user only), on
+the stick's memory partition, so every start with the internet brings newer versions by itself. **Without memory**
+the key and the games last until power off. **Forget the key…** asks first, naming the games (*Forget the key and
+remove its 3 games from this stick?*), then deletes the key and removes the games that came with it, only those, and
+the table restarts without them. The page never shows the key again in full, only its first characters
+(`gtk_AbC12…`), and nothing logs it. Like the Wi-Fi passwords, the saved
+key is on the stick unencrypted: whoever has the stick can read it.
+
+**Before handing the stick on:** *Forget the key…* removes the key and its games. The stick's memory also holds the
+Wi-Fi networks with their passwords, the table's name, settings and game logs: to leave nothing of yours, write the
+image to the stick again (that starts its memory afresh).
+
+## What is kept, and where
+
+At the first start, the stick makes a second partition, labelled `persistence`, in its free space after the image
+(live-boot's *persistence*). Kept there, from start to start:
+
+| What | Where (on the running system) |
+| --- | --- |
+| The table: its name, settings, game data, game logs, the games updated from GitHub | `/home/table/.local/share/game-table` |
+| The board's browser (Chromium's profile) | `/home/table/.local/share/game-table/kiosk-browser` |
+| The keyboard's layout, the stick's own logs | `/home/table/.config/game-table-iso`, `/home/table/.local/share/game-table-iso` |
+| Wi-Fi networks and their passwords | `/etc/NetworkManager/system-connections` |
+| A game key, and the private games it downloaded | `/home/table/.local/share/game-table` (`game-key`, `repos/`) |
+
+That is all (`persistence.conf`: `/home union` and `/etc/NetworkManager/system-connections union`). Everything else
+is the image as it was built, fresh at every start. The Wi-Fi passwords are on the stick unencrypted: whoever has the
+stick can read them.
+
+- **Without memory:** on a stick that isn't *removable* (some USB SSDs), from a CD or DVD, or when the stick has less
+  than 256 MB free, no memory partition is made: the table runs, and forgets everything when the computer is off.
+- **A start without memory, once:** in the stick's boot menu (it shows for 3 seconds), choose *Game Table without
+  memory (nothing is kept)*: nothing is read from or written to the memory partition.
+- **To forget everything:** write the image to the stick again.
+
+## The computer stays as it was
+
+Klaus's first requirement: starting from this stick must never write to, mount, change or depend on the computer's
+own disks or settings. It is enforced in several layers:
+
+1. **Finding the live system** by its own name only: the kernel's command line says
+   `live-media=/dev/disk/by-label/GAMETABLE`, and the stick's live-boot is changed so that it waits for that device and
+   never goes on to search the computer's disks (it would mount them read-only to look, and a read-only mount of a
+   Linux file system that wasn't shut down cleanly still writes its journal).
+2. **Memory only on the stick:** `persistence-media=removable-usb` and `persistence-storage=filesystem` (live-boot's
+   strictest): it looks for the memory partition only on removable USB disks, and only as a partition, never as a
+   file inside some disk's file system.
+3. **No swap, no hibernation:** `noswap`, `noresume`, `systemd.swap=0` on the command line, `RESUME=none` in the
+   initramfs, swap and hibernation switched off in systemd (masked units, `sleep.conf`), polkit refuses hibernation.
+   The live system never uses a swap partition of the computer and never resumes a hibernated system from it.
+4. **No automatic partitions or mounts:** `systemd.gpt_auto=0` (systemd doesn't mount partitions it recognizes), no
+   `/etc/fstab` entry for any disk, no udisks2, no file manager, no automounter; polkit refuses every udisks2 action,
+   and a udev rule hides the computer's disks from any disk manager. No fsck runs (there is nothing in fstab to check).
+   No RAID or LVM tools are on the stick, so nothing is assembled.
+5. **No boot loader installation, no firmware variables:** no GRUB packages in the running system (only the image's
+   own boot loader, on the stick), no `os-prober`, no `efibootmgr`; the firmware's variables
+   (`/sys/firmware/efi/efivars`) are mounted read-only; systemd's units that write them (boot random seed, boot
+   counting, hibernation location) or the TPM are masked. The boot order is never changed: you start from the stick
+   with the boot menu.
+6. **The hardware clock is never written; the system clock follows the network.** Windows keeps the computer's
+   hardware clock (RTC) in local time, and the stick reads it as UTC: in US Central its clock starts 6 hours behind,
+   and secure connections (GitHub, the game key service) fail because their certificates look not yet valid. So,
+   once online, the stick sets its **system** clock from the network: it measures the offset against well-known NTP
+   servers (`2.debian.pool.ntp.org`, and `time.cloudflare.com` with NTS, with `chronyd -Q`, which only measures) and
+   steps the clock with `date` at once however far off, again every 15 minutes; where a network blocks NTP, once from
+   the `Date` header of two web servers (plain HTTP, checked against each other and the image's build time). The
+   hardware clock is never written: setting the clock this way leaves the kernel's clock marked unsynchronised, so the
+   kernel never writes the RTC (its 11-minute mode, `CONFIG_RTC_SYSTOHC`); no time daemon runs (chrony's and
+   systemd-timesyncd would mark it synchronised), no `hwclock`, and `/etc/adjtime` says UTC. Windows' clock is right afterwards. The table waits up to 30 seconds for the clock before
+   it updates its games, and a game key's download up to 20 seconds. The computer page shows the clock's state
+   (*Network*); offline, the clock is the hardware clock read as UTC.
+7. **The memory partition** is made by a script that refuses unless everything checks out: it takes the disk the
+   live system was started from (the device behind `/run/live/medium`), requires it to be removable and on USB,
+   requires it to start with this image (its ISO 9660 volume `GAMETABLE`) and to have the image's own partition table
+   (an MBR that doesn't protect a GPT, only partitions inside the image, a free entry; the image's hybrid GPT, which
+   Linux doesn't use, stays as it is), and at least 256 MB free after the image. Then it
+   writes one 16-byte partition entry and formats the new partition; it never touches another disk. Otherwise it
+   says why in the journal (`journalctl -u game-table-persistence`) and the table runs without memory. A stick with a
+   `persistence` partition is left as it is.
+
+**Tested:** the installers' workflow (*local-table-packages*) builds the image with the packages and starts the image in QEMU three times with a virtual internal disk (GPT with a
+Linux file system flagged as needing journal recovery, so that even a read-only mount would write to it, a swap
+partition and an EFI system partition): UEFI with Secure Boot and Microsoft's keys from a USB stick without the
+internet (the memory partition is made, the table answers), the same stick with the internet (the games are updated,
+the memory is kept), and legacy BIOS from a CD. The internal disk's sha256 is the same before and after.
+
+## Leave
+
+Power off: **Advanced › Wi-Fi, private games (game key), keyboard and power › Power off**, or **Advanced › Quit the table…** (the computer
+powers off after the table quits; so does closing the board's browser with Alt+F4), or press the computer's power
+button briefly. Wait until it is off, then take the
+stick out. The next start is the computer's own system.
+
+## Limits
+
+- **Drivers:** Debian's kernel and the firmware for common Intel, AMD, Realtek, MediaTek, Atheros and Broadcom Wi-Fi
+  and graphics, and Intel's SOF sound, are on the stick. Very new hardware may need a newer kernel; a Wi-Fi adapter
+  without a free driver (some Broadcom ones) won't work: use Ethernet or a USB Wi-Fi adapter.
+- **NVIDIA graphics** run with the free `nouveau` driver (no NVIDIA driver on the stick): fine for the board, but some
+  new cards show only a basic picture.
+- **Secure Boot** works with Microsoft's third-party UEFI key (*Microsoft UEFI CA*), which almost all PCs trust. Some
+  computers sold as *Secured-core PCs* trust only Windows' own key by default: there the stick doesn't start until
+  *Allow Microsoft 3rd party UEFI CA* is switched on in the firmware settings (on such a computer with BitLocker,
+  have the recovery key at hand first).
+- **Touch screens** work as a mouse does, through libinput. Typing a Wi-Fi password without a keyboard: the computer
+  page has its own keyboard on the screen.
+- **Sound** comes through PipeWire; FM-1 Synth and the games' sounds play on the computer's speakers. Some laptops'
+  speaker amplifiers need a newer Linux kernel than the stick's (Debian 13's 6.12): some Samsung Galaxy Book models
+  stay very quiet or silent there, and their Fn keys need the `samsung-galaxybook` driver (kernel 6.14 and later).
+  *About this computer* shows the kernel and the sound hardware.
+- **Keys** that send no key event at all on this kernel (some laptops' Fn keys go through a vendor driver) do nothing;
+  the computer page's sliders do the same.
+- **Private games** come with a game key only ([below](#private-games-with-a-game-key)); the stick never signs in to
+  GitHub.
+- **Join from anywhere** (the Game Table service) is off: there is no way on the stick yet to connect the table to the
+  service.
+- **The computer's clock** is the network's once online. Offline it is the hardware clock read as UTC, so it may be
+  off by the time zone (Windows): the game logs' times then are too; nothing else on the board depends on it.
+
+## Tested on
+
+| Computer | Firmware | Result |
+| --- | --- | --- |
+| QEMU/KVM, OVMF (UEFI, Secure Boot on, Microsoft keys), USB stick | UEFI | the workflow's test: board, memory partition, internal disk unchanged |
+| QEMU/KVM, SeaBIOS, CD | legacy BIOS | the workflow's test: board, no memory partition, internal disk unchanged |
+| Samsung Galaxy Book2 Pro 15", NP950XCJ (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone) |
+| HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
+
+## For developers
+
+The image is built with the installers by `.github/workflows/local-table-packages.yml` (jobs *stick* and *stick-test*;
+os *usb-stick* builds and tests it alone) from `scripts/iso/`: `prefill.sh` (the starter's home with
+the games, made by the package's own starter), `build-iso.sh` (live-build in a Debian container), `config/` (package
+lists, the chroot hook, the session, the memory partition's script, the computer page) and `boot-test.py` (QEMU).
+`tests/usb-stick.test.ts` checks the sources: only these public repositories, the boot options, no forbidden
+packages. Decision: D-414.

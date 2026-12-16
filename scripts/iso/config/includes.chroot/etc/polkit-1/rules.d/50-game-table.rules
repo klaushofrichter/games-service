@@ -1,0 +1,12 @@
+// Game Table's USB stick (D-414).
+polkit.addRule(function (action, subject) {
+  // Never mount, format or change the computer's disks, for anyone (udisks2 isn't installed either).
+  if (action.id.indexOf("org.freedesktop.udisks2.") === 0) return polkit.Result.NO;
+  // Hibernation writes the memory to a disk: never.
+  if (action.id.indexOf("org.freedesktop.login1.hibernate") === 0) return polkit.Result.NO;
+  if (subject.user !== "table") return polkit.Result.NOT_HANDLED;
+  // The board's computer page: Wi-Fi networks (NetworkManager), power off and restart.
+  if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0) return polkit.Result.YES;
+  if (action.id.indexOf("org.freedesktop.login1.power-off") === 0 || action.id.indexOf("org.freedesktop.login1.reboot") === 0) return polkit.Result.YES;
+  return polkit.Result.NOT_HANDLED;
+});

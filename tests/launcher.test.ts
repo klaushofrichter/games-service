@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { allGameRepos, downloadedGameRepos, kioskExitMeans, kioskProfile, onPath, snapOf, stopKioskOnWindows } from "../scripts/package/launch.ts";
+import { allGameRepos, downloadedGameRepos, kioskExitMeans, kioskProfile, onPath, publicRepos, snapOf, stopKioskOnWindows } from "../scripts/package/launch.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 const repo = (full: string, extra: Record<string, unknown> = {}) => ({ full_name: full, name: full.split("/")[1], owner: { login: full.split("/")[0] }, ...extra });
@@ -83,9 +83,11 @@ describe("the starter's programs and kiosk browser (D-357)", () => {
 describe("the public game repositories (D-365)", () => {
   const read = (...p: string[]) => readFileSync(join(import.meta.dirname, "..", ...p), "utf8");
   it("are the same in the starter, the Windows script and the package's notes, ge150pro-game and smartbox-game included", () => {
-    const launch = [...read("scripts", "package", "launch.ts").match(/const PUBLIC_REPOS = \[([^\]]*)\]/)![1]!.matchAll(/\$\{OWNER\}\/([\w.-]+)/g)].map((m) => m[1]);
+    const launch = [...read("scripts", "package", "launch.ts").match(/const ALL_PUBLIC_REPOS = \[([^\]]*)\]/)![1]!.matchAll(/\$\{OWNER\}\/([\w.-]+)/g)].map((m) => m[1]);
     const ps1 = [...read("scripts", "windows", "game-table.ps1").match(/\$PublicRepos = @\(([^)]*)\)/)![1]!.matchAll(/\$Owner\/([\w.-]+)/g)].map((m) => m[1]).filter((r) => r !== "games-service");
-    const notes = [...read("scripts", "package", "build.ts").match(/downloadedAtStart: \[([^\]]*)\]/)![1]!.matchAll(/github\.com\/klaushofrichter\/([\w.-]+)/g)].map((m) => m[1]);
+    // The package's notes list what the starter downloads: the same list, narrowed only by GAME_TABLE_PUBLIC_REPOS (D-414).
+    expect(read("scripts", "package", "build.ts")).toMatch(/downloadedAtStart: \[\.\.\.publicRepos\(\)\.map/);
+    const notes = publicRepos(undefined).map((r) => r.split("/")[1]);
     expect(launch).toEqual(["extra-games", "synth-game", "ge150pro-game", "smartbox-game"]);
     expect(ps1).toEqual(launch);
     expect(notes).toEqual(launch);

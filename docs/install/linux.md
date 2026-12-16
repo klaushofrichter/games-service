@@ -12,6 +12,9 @@ You get the built-in games, the games of
 [smartbox-game](https://github.com/klaushofrichter/smartbox-game), and the private game repositories your GitHub
 account can read.
 
+**Or start without installing:** [Game Table on a USB stick](usb-stick.md) starts an Intel or AMD PC or laptop
+straight into the board, and leaves the computer's own disks untouched.
+
 This guide describes the newest package on the release page. An older installation can behave differently: compare
 the version that `--version` shows (like `v2026.11.02.10 (22570a1)`) with the *Version* in the release notes, and install
 the newest first.
@@ -365,7 +368,8 @@ still keeps every phone out.
 
   The table doesn't need a restart. Docker's published ports often bypass `ufw`, so a Docker table may have worked
   where this one doesn't.
-- The QR code holds the computer's address on the network (WiFi or Ethernet) and the port, like `http://192.168.1.20:8080/j/4821`. Open that
+- The QR code holds the computer's address on the network (WiFi or Ethernet) and the port, and follows it within a
+  few seconds when the computer joins or changes networks (D-415), like `http://192.168.1.20:8080/j/4821`. Open that
   address in the phone's browser to check.
 - Open the address exactly as the QR code has it. `/board/` answers 403 from another device, because the board is for
   this computer ([another screen](#the-board-on-another-screen) needs its own link).
@@ -407,6 +411,7 @@ still keeps every phone out.
 | `--game-key gtk_…`, `--game-key-file FILE` | A [game key](private-games.md) for the private games, instead of a GitHub sign-in: the start downloads new versions first. Without the option: `GAME_KEY`, then the saved key |
 | `--save-game-key` | Keep the game key for later starts (in the starter's folder, readable by you only) |
 | `--forget-game-key` | Delete the saved game key; the games it downloaded stay |
+| `--forget-game-key --remove-games` | Delete the saved game key and remove the games installed with a game key (only those); the table drops them at its next start |
 | `download-games`, `installed-games`, `--json` | Download the game key's private games without starting a table, or list what is installed ([private games](private-games.md)); `--json` for scripts and agents |
 | `--version` | The package's version, and every game on the table with its version and source |
 | `--smoke-test` | Check the installation: start, check that the board answers and the games are there, stop; fails if a named repository is missing |

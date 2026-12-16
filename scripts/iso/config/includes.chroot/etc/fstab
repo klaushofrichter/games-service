@@ -1,0 +1,3 @@
+# Game Table's USB stick (D-414): no disk of the computer is mounted, and the firmware's variables (EFI NVRAM, the
+# boot order) are read-only: systemd-remount-fs applies this to the API file system.
+efivarfs /sys/firmware/efi/efivars efivarfs ro,nosuid,nodev,noexec 0 0

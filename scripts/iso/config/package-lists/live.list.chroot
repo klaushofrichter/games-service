@@ -1,0 +1,4 @@
+# The live system's base (replaces live-build's default list): live-boot only, no live-config (its user, sudo and
+# autologin are set up by this image itself, scripts/iso/config/hooks/live/0100-game-table.hook.chroot).
+live-boot
+systemd-sysv

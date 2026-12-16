@@ -1,0 +1,46 @@
+#!/bin/sh
+# Game Table's USB stick (D-414): the boot menus (UEFI: GRUB, legacy BIOS: isolinux) offer only starts with the
+# safety options: "Game Table" (with memory, the default, started after 3 seconds) and "Game Table without memory".
+# live-build's fail-safe entry (none of the safety options) is left out. Runs in the image's folder (binary/).
+set -e
+
+# GRUB (UEFI)
+cfg=boot/grub/grub.cfg
+kernel="$(grep -m1 "$(printf '^\tlinux\t')" "$cfg" | sed "s/$(printf '\t')linux$(printf '\t')//")"
+initrd="$(grep -m1 "$(printf '^\tinitrd\t')" "$cfg" | sed "s/$(printf '\t')initrd$(printf '\t')//")"
+case " $kernel " in *" persistence "*) ;; *) echo "no persistence on GRUB's kernel line: $kernel" >&2; exit 1 ;; esac
+utilities="$(sed -n "/^submenu 'Utilities/,\$p" "$cfg")"
+{
+  echo "source /boot/grub/config.cfg"
+  echo "set default=0"
+  echo "set timeout=3"
+  echo
+  echo "menuentry \"Game Table\" --hotkey=g {"
+  printf '\tlinux\t%s\n\tinitrd\t%s\n}\n' "$kernel" "$initrd"
+  echo "menuentry \"Game Table without memory (nothing is kept)\" --hotkey=w {"
+  printf '\tlinux\t%s\n\tinitrd\t%s\n}\n' "$(echo " $kernel " | sed 's/ persistence / nopersistence /; s/^ //; s/ $//')" "$initrd"
+  echo
+  echo "$utilities"
+} > "$cfg.new"
+mv "$cfg.new" "$cfg"
+
+# isolinux (legacy BIOS)
+live=isolinux/live.cfg
+append="$(grep -m1 "$(printf '^\tappend ')" "$live" | sed "s/^$(printf '\t')append //")"
+case " $append " in *" persistence "*) ;; *) echo "no persistence on isolinux's line: $append" >&2; exit 1 ;; esac
+cat > "$live" <<CFG
+label game-table
+	menu label ^Game Table
+	menu default
+	linux /live/vmlinuz
+	initrd /live/initrd.img
+	append $append
+
+label game-table-without-memory
+	menu label Game Table ^without memory (nothing is kept)
+	linux /live/vmlinuz
+	initrd /live/initrd.img
+	append $(echo " $append " | sed 's/ persistence / nopersistence /; s/^ //; s/ $//')
+CFG
+sed -i 's/^timeout .*/timeout 30/; s/^menu title .*/menu title Game Table/' isolinux/isolinux.cfg isolinux/menu.cfg
+grep -q '^timeout 30' isolinux/isolinux.cfg || echo 'timeout 30' >> isolinux/isolinux.cfg

@@ -3,6 +3,10 @@
 # hosts and started without the Game Table service (a smoke test: the board answers, the games of games-service and
 # extra-games are on the table): without GitHub sign-in, with it (the GitHub CLI's path), then with --no-update. With "publish", the packages replace the files of the
 # release "local-table": one package per platform, no history.
+# The USB stick (D-414, D-416): a bootable Debian live image for x86-64 PCs that starts into the board, built from the
+# same ref with live-build (scripts/iso/) and started in QEMU (UEFI with Secure Boot, legacy BIOS; a virtual internal
+# disk must stay byte for byte the same). It is published with the packages, game-table-usb-stick.iso, and its checksum
+# is in the same game-table-SHA256SUMS.txt. os "usb-stick" builds and tests it alone (never published).
 # Only on request: Actions > local-table-packages > Run workflow. Unsigned for now (Klaus, 2026-11-01).
 name: local-table-packages
 
@@ -15,7 +19,7 @@ on:
       os:
         description: which packages
         type: choice
-        options: [all, windows, macos, linux]
+        options: [all, windows, macos, linux, usb-stick]
         default: all
       publish:
         description: publish the tested packages on the release "local-table" (needs "all" packages)
@@ -259,9 +263,134 @@ jobs:
           "$HOME/apps/game-table/game-table" --no-update --smoke-test --expect-games "$EXPECT"
           test -x "${XDG_DATA_HOME:-$HOME/.local/share}/game-table/tools/gh/bin/gh"
 
+  # The USB stick's image (D-414, D-416): the Linux package and the public game repositories in a Debian live image.
+  stick:
+    if: ${{ !inputs.notes_only && ((inputs.os || 'all') == 'all' || inputs.os == 'usb-stick') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    env:
+      # The public game repositories on the stick (their production branch). Never a private one (D-414).
+      GAME_TABLE_PUBLIC_REPOS: klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-tags: true
+      - name: The commit built
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: The Linux package and the games
+        timeout-minutes: 15
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          node scripts/package/build.ts --os linux --out dist
+          scripts/iso/prefill.sh dist/linux/game-table out/prefill
+        env:
+          PACKAGE_REF: ${{ inputs.ref || github.ref_name }}
+      - name: The computer page's game key, with the real starter and service (a made-up key, D-417)
+        timeout-minutes: 5
+        run: node scripts/iso/game-key-check.mjs dist/linux/game-table
+      - name: Room for the build
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: The image (live-build in Debian trixie)
+        timeout-minutes: 75
+        run: |
+          docker run --rm --privileged -v "$PWD:/src" -w /src debian:trixie \
+            scripts/iso/build-iso.sh dist/linux/game-table out/prefill out/iso
+          sudo chown -R "$(id -u):$(id -g)" out
+          cat out/iso/build-notes.txt
+      - name: Check the image
+        run: |
+          iso=out/iso/game-table-usb-stick.iso
+          size=$(stat -c %s "$iso")
+          echo "size: $size bytes ($((size / 1024 / 1024)) MB)"
+          # A GitHub release file can be at most 2 GiB.
+          [ "$size" -lt 2147483648 ] || { echo "::error::the image is over 2 GB"; exit 1; }
+          # Nothing that installs boot loaders, writes firmware variables, mounts or manages disks, or sets the clock.
+          bad=$(awk '{print $1}' out/iso/game-table-usb-stick.packages | sed 's/:.*//' | grep -E '^(grub-|os-prober$|efibootmgr$|udisks2$|gvfs|systemd-timesyncd$|ntp$|ntpsec$|fake-hwclock$|mdadm$|lvm2$|live-config)' || true)
+          [ -z "$bad" ] || { echo "::error::packages that must not be on the stick: $bad"; exit 1; }
+          # The safety options on the boot menus (BIOS and UEFI).
+          for o in persistence-media=removable-usb persistence-storage=filesystem noresume systemd.gpt_auto=0 live-media=/dev/disk/by-label/GAMETABLE; do
+            grep -q -- "$o" out/iso/build-notes.txt || { echo "::error::$o is not on the boot menu"; exit 1; }
+          done
+          # chrony sets the system clock, never the hardware clock: no rtcsync in its configuration (D-417).
+          sed -n '/== the clock/,$p' out/iso/build-notes.txt | grep -q '^rtcsync' && { echo "::error::chrony.conf has rtcsync"; exit 1; }
+          grep -q '^server time.cloudflare.com iburst nts' out/iso/build-notes.txt || { echo "::error::chrony's configuration is not the image's"; exit 1; }
+          # and no chrony daemon (it would mark the kernel's clock synchronised: the kernel then writes the RTC)
+          grep -q '^chrony.service: /dev/null' out/iso/build-notes.txt || { echo "::error::chrony.service is not masked"; exit 1; }
+          # live-boot looks for the named medium only, never scans the computer's disks (the chroot hook's patch).
+          grep -q 'Game Table (D-414): the named medium only' out/iso/build-notes.txt || { echo "::error::live-boot is not patched"; exit 1; }
+          sha256sum "$iso"
+          # Only the image goes into package-usb-stick (the publish step uploads every game-table-* file); the package
+          # list and the build's notes go into an artifact of their own.
+          mkdir -p out/pub out/notes
+          mv "$iso" out/pub/
+          mv out/iso/game-table-usb-stick.packages out/notes/usb-stick-packages.txt
+          mv out/iso/build-notes.txt out/notes/usb-stick-build-notes.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-usb-stick
+          path: out/pub/game-table-usb-stick.iso
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: usb-stick-notes
+          path: out/notes
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: usb-stick-build-log
+          path: out/iso/build.log
+          retention-days: 7
+
+  # The stick in QEMU (scripts/iso/boot-test.py): UEFI with Secure Boot from a USB stick offline (the memory partition
+  # is made), again online (the games are updated, the memory kept), legacy BIOS from a CD; a virtual internal disk
+  # whose Linux file system any mount would write must be byte for byte the same afterwards.
+  stick-test:
+    needs: stick
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          sparse-checkout: scripts/iso
+      - uses: actions/download-artifact@v8
+        with: { name: package-usb-stick, path: iso }
+      - name: QEMU with KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf dosfstools >/dev/null
+          ls -l /dev/kvm
+      - name: Start the stick (UEFI with Secure Boot, again with the internet, legacy BIOS)
+        run: sudo python3 scripts/iso/boot-test.py iso/game-table-usb-stick.iso boot-test
+      - name: Screenshots and logs
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" boot-test || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: usb-stick-boot-test
+          path: boot-test
+          retention-days: 7
+
   publish:
-    needs: [build, test-windows, test-macos, test-linux]
-    if: inputs.publish && (inputs.os || 'all') == 'all' && !cancelled() && needs.build.result == 'success' && !contains(needs.*.result, 'failure')
+    needs: [build, test-windows, test-macos, test-linux, stick, stick-test]
+    # Every package and the USB stick, built and tested (D-416): a failed or skipped stick keeps the release as it is.
+    if: inputs.publish && (inputs.os || 'all') == 'all' && !cancelled() && needs.build.result == 'success' && needs.stick.result == 'success' && needs.stick-test.result == 'success' && !contains(needs.*.result, 'failure')
     timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
@@ -276,12 +405,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ needs.build.outputs.sha }}
+          STICK_SHA: ${{ needs.stick.outputs.sha }}
         run: |
           # The commit the build checked out (D-357), not the ref's commit now: a push meanwhile is not what was built.
           sha="$SHA"
           if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::the build did not say which commit it built: '$sha'"; exit 1; fi
+          # The USB stick from the same commit as the packages (a push between the jobs' checkouts would mix them).
+          if [ "$STICK_SHA" != "$sha" ]; then echo "::error::the USB stick was built from $STICK_SHA, the packages from $sha"; exit 1; fi
           # The same sums as a file, so an agent can check its download without copying a hash by hand (Windows review).
-          sha256sum game-table-windows.exe game-table-macos.pkg game-table-linux.tar.gz > game-table-SHA256SUMS.txt
+          sha256sum game-table-windows.exe game-table-macos.pkg game-table-linux.tar.gz game-table-usb-stick.iso > game-table-SHA256SUMS.txt
           notes=$(bash src/scripts/package/release-notes.sh .)
           if gh release view local-table >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/local-table" -f sha="$sha" -F force=true >/dev/null

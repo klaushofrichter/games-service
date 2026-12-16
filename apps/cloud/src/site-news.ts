@@ -79,7 +79,6 @@ export const NEWS: NewsEntry[] = [
     id: "2026-12-16-join-from-anywhere",
     date: "2026-12-16",
     title: "Join a table from anywhere with the board's QR code",
-    draft: true,
     image: { src: "/site/news/join-anywhere.webp", alt: "The board's lobby on a table connected to the game service: one QR code under Scan to join, the words Scan to join from anywhere, and below it the table's own address with its 4-digit code", width: 1184, height: 666 },
     body: [
       "Phones can now join a table's game without being on the table's Wi-Fi. The board's one QR code works from mobile data or from another house, and the player sits at the table like everyone else, with their phone only. On the table's Wi-Fi the same QR code works too, and the board still shows the table's own address and its 4-digit code under it.",

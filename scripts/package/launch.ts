@@ -28,18 +28,28 @@ import { gunzipSync } from "node:zlib";
 import JSZip from "jszip";
 import { readTarGz } from "../../packages/protocol/src/bundle.ts";
 import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, type ScreenOptionsGiven } from "../../apps/table-host/src/screen-options.ts";
-import { downloadExit, EXIT, forgetGameKey, installedPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
+import { downloadExit, EXIT, forgetGameKey, installedPackages, removeKeyPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
 
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, and synth-game (FM-1 Synth, a solo game). */
 /** Public game repositories, downloaded without a sign-in and shown as public; ge150pro-game since D-365, smartbox-game since D-388. */
-const PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`, `${OWNER}/smartbox-game`];
+const ALL_PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`, `${OWNER}/smartbox-game`];
+/**
+ * The public repositories a start downloads: all of them, or only those GAME_TABLE_PUBLIC_REPOS names (owner/name,
+ * separated by spaces or commas), as a table image with a fixed set of games does (the USB stick, D-414). It can only
+ * leave public repositories out, never add one; the others stay public (shown and linked as public).
+ */
+export function publicRepos(named = process.env.GAME_TABLE_PUBLIC_REPOS): string[] {
+  const want = (named ?? "").split(/[\s,]+/).filter(Boolean).map((r) => r.toLowerCase());
+  return want.length ? ALL_PUBLIC_REPOS.filter((r) => want.includes(r.toLowerCase())) : [...ALL_PUBLIC_REPOS];
+}
+const PUBLIC_REPOS = publicRepos();
 const SERVICE_URL = "https://games.skylar.technology";
 const CONSOLE_URL = "https://games-console.skylar.technology";
 const UA = { "User-Agent": "game-table-launcher" };
 /** Repositories anyone can see: games.json links them; private ones are named only. */
 const PUBLIC_LINKS: Record<string, string> = Object.fromEntries(
-  [["games-service", `${OWNER}/games-service`], ...PUBLIC_REPOS.map((r) => [r, r])].map(([label, repo]) => [label, `https://github.com/${repo}`]),
+  [["games-service", `${OWNER}/games-service`], ...ALL_PUBLIC_REPOS.map((r) => [r, r])].map(([label, repo]) => [label, `https://github.com/${repo}`]),
 );
 
 /** Where a downloaded repository's games came from: <reposDir>/<owner>/<name>.json. */
@@ -84,6 +94,8 @@ interface Options {
   gameKeyFile?: string;
   saveGameKey: boolean;
   forgetGameKey: boolean;
+  /** With --forget-game-key: remove the packages installed with a game key too (D-417). */
+  removeGames: boolean;
   /** download-games and installed-games: one JSON object on stdout instead of text. */
   json: boolean;
 }
@@ -92,7 +104,7 @@ interface Options {
 const COMMANDS = ["download-games", "installed-games"] as const;
 
 export function parseArgs(argv: string[]): Options {
-  const o: Options = { noUpdate: false, port: 8080, open: true, branch: "production", signIn: false, service: false, joinAnywhere: true, smokeTest: false, expectGames: [], screen: {}, saveGameKey: false, forgetGameKey: false, json: false };
+  const o: Options = { noUpdate: false, port: 8080, open: true, branch: "production", signIn: false, service: false, joinAnywhere: true, smokeTest: false, expectGames: [], screen: {}, saveGameKey: false, forgetGameKey: false, removeGames: false, json: false };
   for (let i = 0; i < argv.length; i++) {
     if (i === 0 && (COMMANDS as readonly string[]).includes(argv[0].toLowerCase())) {
       o.command = argv[0].toLowerCase() as Options["command"];
@@ -123,6 +135,7 @@ export function parseArgs(argv: string[]): Options {
       case "gamekeyfile": o.gameKeyFile = value(); break;
       case "savegamekey": o.saveGameKey = true; break;
       case "forgetgamekey": o.forgetGameKey = true; break;
+      case "removegames": o.removeGames = true; break;
       case "json": o.json = true; break;
       case "help": case "h": case "?":
         console.log(readmeText());
@@ -137,6 +150,7 @@ export function parseArgs(argv: string[]): Options {
   if (!Number.isInteger(o.port) || o.port < 1 || o.port > 65535) fail("--port needs a port number");
   if (!/^[A-Za-z0-9._/-]+$/.test(o.branch)) fail("--branch needs a branch name");
   if (o.json && !o.command) fail("--json goes with download-games or installed-games (see --help)");
+  if (o.removeGames && !o.forgetGameKey) fail("--remove-games goes with --forget-game-key (see --help)");
   if (o.gameKey !== undefined && o.gameKeyFile !== undefined) fail("give the game key once: --game-key or --game-key-file, not both");
   try {
     screenOptions(o.screen);
@@ -186,6 +200,8 @@ export function readmeText() {
     "  --save-game-key   keep the key for later starts in <home>/game-key (readable by this user only), so that every",
     "                    start downloads new versions by itself. Saved once the service accepts it (or can't be asked)",
     "  --forget-game-key delete the saved key, and stop; the games it downloaded stay installed",
+    "  --forget-game-key --remove-games  also remove the games installed with a game key (only those: repositories",
+    "                    from GitHub stay); the table drops them at its next start",
     "  At a start that knows a key, the starter downloads what has changed (only packages whose version changed) and",
     "  doesn't ask for private repositories or a GitHub sign-in; --repos still adds repositories through GitHub. Installed",
     "  packages are on the table at every start, with --no-update too, also without a key.",
@@ -376,7 +392,7 @@ export async function allGameRepos(token: string): Promise<string[]> {
     for (const r of list) {
       // (the owner as this starter spells it, whatever case GitHub gives: the public list and the folders on disk use it)
       const full = `${OWNER}/${r.name}`;
-      if (r.owner.login.toLowerCase() === OWNER && GAME_REPO.test(r.name) && !r.archived && !PUBLIC_REPOS.includes(full)) found.push(full);
+      if (r.owner.login.toLowerCase() === OWNER && GAME_REPO.test(r.name) && !r.archived && !ALL_PUBLIC_REPOS.includes(full)) found.push(full);
     }
     if (list.length < 100) break;
   }
@@ -386,7 +402,7 @@ export async function allGameRepos(token: string): Promise<string[]> {
 /** The game repositories of OWNER downloaded before (for `--repos all` without the network, or with --no-update). */
 export async function downloadedGameRepos(reposDir: string): Promise<string[]> {
   const names = await readdir(join(reposDir, OWNER), { withFileTypes: true }).catch(() => []);
-  return names.filter((e) => e.isDirectory() && GAME_REPO.test(e.name) && existsSync(join(reposDir, OWNER, e.name, "games"))).map((e) => `${OWNER}/${e.name}`).filter((r) => !PUBLIC_REPOS.includes(r)).sort();
+  return names.filter((e) => e.isDirectory() && GAME_REPO.test(e.name) && existsSync(join(reposDir, OWNER, e.name, "games"))).map((e) => `${OWNER}/${e.name}`).filter((r) => !ALL_PUBLIC_REPOS.includes(r)).sort();
 }
 
 async function choosePrivate(o: Options, savedFile: string): Promise<string[]> {
@@ -410,7 +426,7 @@ async function choosePrivate(o: Options, savedFile: string): Promise<string[]> {
   for (const p of answer.split(/[\s,;]+/)) {
     if (!p || p === "-" || p === "none") continue;
     const r = repoName(p);
-    if (!PUBLIC_REPOS.includes(r) && !list.includes(r)) list.push(r);
+    if (!ALL_PUBLIC_REPOS.includes(r) && !list.includes(r)) list.push(r);
   }
   // Only the answer to the question is saved. --repos is for this start, and a check changes nothing: --repos none on
   // an existing install keeps its list (Linux and Windows reviews, 2026-11-02).
@@ -888,6 +904,19 @@ async function gameKeyStep(o: Options, home: string, reposDir: string): Promise<
 const packagesJson = (pkgs: InstalledPackage[], changed: Set<string> = new Set()) =>
   pkgs.map((p) => ({ repository: p.repository, branch: p.branch, commit: p.commit, hash: p.hash, downloaded: p.downloaded, source: `game key, ${hostOf(p.service)}`, service: p.service, games: p.games, ...(changed.size ? { downloadedNow: changed.has(p.repository.toLowerCase()) } : {}) }));
 
+/**
+ * The private games with a game key on this computer, for the board (D-417): the saved key's first 9 characters and
+ * its expiry as the service last said it (never the key), and the games installed with a game key.
+ */
+export async function privateGamesSummary(home: string, reposDir: string) {
+  const saved = (await readFile(join(home, KEY_FILE), "utf8").catch(() => "")).trim();
+  const state = await readKeyState(home);
+  const prefix = saved ? saved.slice(0, 9) : "";
+  const key = prefix ? { prefix, expiresAt: state?.keyPrefix === prefix ? state.expiresAt : null } : null;
+  const packages = (await installedPackages(reposDir)).map((p) => ({ repository: p.repository, games: p.games.map((g) => ({ name: g.name || g.id, version: g.version })) }));
+  return { key, packages };
+}
+
 /** `download-games` (D-362): the key's packages, then stop. Returns the exit code (EXIT). */
 async function downloadGames(o: Options, home: string, reposDir: string): Promise<number> {
   // A key file that can't be read is no key either: with --json it is said in the JSON too (D-368), not only on stderr.
@@ -985,7 +1014,7 @@ async function buildGamesFolder(home: string, runtime: string, reposDir: string,
     const d = downloads.get(label);
     sourcesJson[id] = {
       repo: label,
-      private: !PUBLIC_REPOS.includes(label),
+      private: !ALL_PUBLIC_REPOS.includes(label),
       ...(d?.branch ? { branch: d.branch } : {}),
       ...(d?.commit ? { commit: d.commit.slice(0, 7) } : {}),
       ...(d?.via === "game-key" ? { via: "package" as const, downloaded: d.downloaded } : {}),
@@ -997,7 +1026,7 @@ async function buildGamesFolder(home: string, runtime: string, reposDir: string,
 }
 
 /** The table host's environment for this start. */
-async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: string): Promise<NodeJS.ProcessEnv> {
+async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: string): Promise<{ env: NodeJS.ProcessEnv; phones: string }> {
   const keyFile = join(dataDir, "table-key");
   if (!existsSync(keyFile)) await writeFile(keyFile, randomBytes(16).toString("hex") + "\n", { mode: 0o600 });
   const ip = await routeAddress();
@@ -1022,11 +1051,11 @@ async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: 
   if (o.code) env.TABLE_CODE = o.code;
   // Phones join through the service while the table is connected to it (D-405), unless switched off for this start.
   if (!o.joinAnywhere) env.JOIN_ANYWHERE = "0";
-  // PUBLIC_URL set by the user wins (a VPN can make the default route's address the wrong one for phones).
+  // PUBLIC_URL set by the user wins (a VPN can make the default route's address the wrong one for phones). Without it
+  // the table host follows the computer's address itself (D-415): a Wi-Fi joined later, another network, none.
   if (process.env.PUBLIC_URL) env.PUBLIC_URL = process.env.PUBLIC_URL;
-  else if (ip) env.PUBLIC_URL = `http://${ip}:${o.port}`;
   else delete env.PUBLIC_URL;
-  return env;
+  return { env, phones: env.PUBLIC_URL || (ip ? `http://${ip}:${o.port}` : "") };
 }
 
 /** --smoke-test: what is wrong with the table that started (nothing: an empty list). */
@@ -1071,7 +1100,20 @@ async function main() {
     return;
   }
   if (o.forgetGameKey) {
-    say((await forgetGameKey(home)) ? `The saved game key is deleted (${join(home, KEY_FILE)}). The games it downloaded stay installed.` : "No game key was saved.");
+    const had = await forgetGameKey(home);
+    if (!o.removeGames) {
+      say(had ? `The saved game key is deleted (${join(home, KEY_FILE)}). The games it downloaded stay installed.` : "No game key was saved.");
+      return;
+    }
+    // (D-417) The packages installed with a game key, and what the starter remembers of the key (its start, expiry).
+    const removed = await removeKeyPackages(join(home, "repos"));
+    await rm(join(home, KEY_STATE_FILE), { force: true });
+    say(had ? `The saved game key is deleted (${join(home, KEY_FILE)}).` : "No game key was saved.");
+    if (!removed.length) say("No games were installed with a game key.");
+    else {
+      say(`Removed the games installed with a game key (${removed.length} ${removed.length === 1 ? "package" : "packages"}); the table drops them at its next start:`);
+      for (const p of removed) say(`  ${p.repository}: ${p.games.map((g) => `${g.id} ${g.version}`).join(", ") || "no games"}`);
+    }
     return;
   }
   // The game key's commands (D-362): no table, no port, no runtime copy.
@@ -1104,12 +1146,15 @@ async function main() {
   const fromKey = await gameKeyStep(o, home, reposDir);
   const { have, missing } = await fetchRepos(o, home, tools, reposDir, fromKey);
   const { gamesDir, gamesList } = await buildGamesFolder(home, runtime, reposDir, have);
-  const env = await buildEnv(o, version, dataDir, gamesDir);
+  const { env, phones } = await buildEnv(o, version, dataDir, gamesDir);
+  // What the board's Advanced › This computer says of private games (D-417): never the key, only its start.
+  env.TABLE_PRIVATE_GAMES = JSON.stringify(await privateGamesSummary(home, reposDir));
 
   say("");
   say(`Game Table ${version} on this computer`);
   say(`  board:   http://localhost:${o.port}/board/`);
-  if (env.PUBLIC_URL) say(`  phones:  scan the QR code on the board: it holds ${env.PUBLIC_URL} and a join code that is new at every start; on the same network as this computer (its WiFi, or a WiFi on the same router), not mobile data or a guest WiFi`);
+  if (phones) say(`  phones:  scan the QR code on the board: it holds ${phones} and a join code that is new at every start; on the same network as this computer (its WiFi, or a WiFi on the same router), not mobile data or a guest WiFi${env.PUBLIC_URL ? "" : ". The QR code follows this computer's address when its network changes"}`);
+  else say("  phones:  this computer is not on a network yet: connect it to a Wi-Fi or a cable, and the board's QR code appears by itself");
   if (o.service) {
     say(`  service: ${SERVICE_URL}: remote players can join once the table is approved`);
     if (!o.code) say(`           If the board shows a pairing code, approve it in the console at ${CONSOLE_URL}.`);

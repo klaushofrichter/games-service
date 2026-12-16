@@ -1,0 +1,64 @@
+#!/bin/sh
+# Game Table's USB stick (D-414): the user, the services, and everything that could touch the computer's own disks,
+# firmware variables or clock switched off. Runs in the image's chroot at build time.
+set -e
+
+# The user the board runs as: no password (nobody logs in; LightDM starts its session), no sudo.
+groupadd -r autologin 2>/dev/null || true
+id table >/dev/null 2>&1 || useradd -m -s /bin/bash -c "Game Table" table
+passwd -l table
+usermod -aG autologin,audio,video,netdev,plugdev,input table 2>/dev/null || usermod -aG autologin,audio,video,input table
+chown -R table:table /home/table
+chmod 755 /usr/lib/game-table-iso/session /usr/lib/game-table-iso/make-persistence
+# The table's package (scripts/package/build.ts, Linux): read-only for the user, as installed.
+chown -R root:root /opt/game-table
+
+systemctl enable game-table-persistence.service
+# The system clock from the network, never the hardware clock (D-417): clock-sync measures with `chronyd -Q` and sets
+# the clock with `date`. No chrony daemon: as a daemon it marks the kernel's clock synchronised, and the kernel then
+# writes the RTC every 11 minutes (CONFIG_RTC_SYSTOHC).
+chmod 755 /usr/lib/game-table-iso/clock-sync
+systemctl disable chrony.service 2>/dev/null || true
+systemctl mask chrony.service chronyd.service chrony-wait.service
+systemctl enable game-table-clock.service
+# The laptop's volume and brightness keys without a desktop (D-418), and "About this computer".
+chmod 755 /usr/lib/game-table-iso/keys /usr/lib/game-table-iso/about
+systemctl enable triggerhappy.service
+grep -q '^rtcsync' /etc/chrony/chrony.conf && { echo "chrony.conf must not have rtcsync" >&2; exit 1; }
+# The image's build time: the HTTP Date fallback never sets the clock before it.
+date -u +%FT%TZ > /usr/lib/game-table-iso/build-time
+systemctl enable NetworkManager.service
+systemctl set-default graphical.target
+
+# Never: swap, hibernation and its resume, firmware variables (boot entries, random seeds, TPM), clock writes, disk
+# maintenance timers, automatic updates. (Masking a unit this system doesn't have is harmless, and keeps it off
+# should a package bring it.) ldconfig.service: the image's library cache is built with it and never changes; at every
+# start it read every library folder from the stick again (1.3 s in QEMU, much longer on a slow stick).
+for u in \
+  swap.target \
+  hibernate.target hybrid-sleep.target suspend-then-hibernate.target \
+  systemd-hibernate.service systemd-hybrid-sleep.service systemd-suspend-then-hibernate.service \
+  systemd-hibernate-resume.service systemd-hibernate-clear.service \
+  systemd-boot-random-seed.service systemd-bless-boot.service systemd-boot-check-no-failures.service systemd-boot-update.service \
+  systemd-tpm2-setup.service systemd-tpm2-setup-early.service systemd-pcrphase.service systemd-pcrphase-sysinit.service \
+  systemd-pcrphase-initrd.service systemd-pcrmachine.service systemd-pcrfs-root.service systemd-pcrextend.socket \
+  systemd-timesyncd.service hwclock.service hwclock-save.service \
+  systemd-repart.service systemd-growfs-root.service \
+  fstrim.service fstrim.timer e2scrub_all.service e2scrub_all.timer e2scrub_reap.service \
+  apt-daily.timer apt-daily-upgrade.timer man-db.timer \
+  udisks2.service \
+  ldconfig.service
+do
+  systemctl mask "$u"
+done
+
+# live-boot looks for the live system on the device named by live-media= (this image's label) and, when that isn't
+# there (yet), goes on to mount every disk read-only to look: the computer's too, and a read-only mount of a Linux
+# file system that wasn't shut down cleanly still writes its journal. Here a named medium is the only one: live-boot
+# waits for it (it tries again every second for a minute) and never scans the computer's disks.
+helpers=/usr/lib/live/boot/9990-misc-helpers.sh
+perl -0pi -e 's/(\t\t\t\tif check_dev "null" "\$\{LIVE_MEDIA\}" "skip_uuid_check"\n\t\t\t\tthen\n\t\t\t\t\treturn 0\n\t\t\t\tfi\n)/$1\t\t\t\t# Game Table (D-414): the named medium only, never a scan of the other disks\n\t\t\t\treturn 1\n/' "$helpers"
+grep -q 'Game Table (D-414): the named medium only' "$helpers" || { echo "live-boot's find_livefs has changed: patch it again" >&2; exit 1; }
+
+# No hibernation resume from the computer's swap (initramfs-tools: RESUME=none in conf.d).
+update-initramfs -u -k all
