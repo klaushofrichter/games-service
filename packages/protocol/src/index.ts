@@ -469,6 +469,8 @@ export interface LobbyState {
   canQuit?: boolean;
   /** A page of the table's computer (TABLE_COMPUTER_PAGE, D-414), the table's own board only: its address and button text. */
   computerPage?: { url: string; label: string };
+  /** Private games with a game key on this computer (D-417), the table's own board only: the key's start and expiry, never the key. */
+  privateGames?: { key: { prefix: string; expiresAt: string | null } | null; packages: { repository: string; games: { name: string; version: string }[] }[] };
   /** The computer has no address on a network (D-415): the board shows no QR code, but how to connect it. */
   noNetwork?: boolean;
   /**

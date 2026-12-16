@@ -1,6 +1,7 @@
 # Game Table's USB stick (D-414): what the board needs and nothing to manage the computer's own disks.
 # Never add: grub-* (only the image's own boot loader, from live-build), os-prober, efibootmgr, udisks2, gvfs,
-# systemd-timesyncd, ntp, chrony, fake-hwclock, mdadm, lvm2 (tests/usb-stick.test.ts and the workflow check).
+# systemd-timesyncd, ntp, fake-hwclock, mdadm, lvm2 (tests/usb-stick.test.ts and the workflow check). chrony only for
+# measuring, its daemon masked: running, it would let the kernel write the hardware clock (D-417).
 
 # The board: X, a display manager that logs in by itself, Chromium in kiosk mode
 lightdm
@@ -24,10 +25,20 @@ wireless-regdb
 iw
 polkitd
 dbus
+# The system clock from the network (never the hardware clock): chrony's `chronyd -Q` measures it (NTS for
+# time.cloudflare.com); no chrony daemon runs (clock-sync)
+chrony
 
-# Sound (the board's browser): PipeWire, and the configuration Intel laptops' sound needs
+# Sound (the board's browser): PipeWire, and the configuration Intel laptops' sound needs; alsa-utils for the sound
+# card's own controls (amixer: speaker and master unmuted at the start)
 pipewire-audio
 alsa-ucm-conf
+alsa-utils
+
+# The laptop's keys without a desktop (D-418): triggerhappy reads the keyboards directly (volume, mute, brightness);
+# brightnessctl sets the screen's backlight (also for the computer page, through logind)
+triggerhappy
+brightnessctl
 
 # The memory between starts (first boot): partitions on the boot stick only
 e2fsprogs

@@ -1,6 +1,6 @@
 // Table Host entry point. Configuration comes from environment variables (see README).
 import { startHost } from "./host.ts";
-import { computerPageOf } from "./table.ts";
+import { computerPageOf, privateGamesOf } from "./table.ts";
 import { argValue, SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, screenOptionsGiven, type ScreenOptions } from "./screen-options.ts";
 
 const env = process.env;
@@ -37,6 +37,8 @@ let quit = () => {};
 const host = await startHost({
   onQuit: env.TABLE_QUIT === "1" ? () => quit() : undefined,
   computerPage,
+  // Private games with a game key, as the starter found them (D-417): a safe summary, never the key.
+  privateGames: privateGamesOf(env.TABLE_PRIVATE_GAMES),
   screen,
   port: num(env.PORT),
   tableName: env.TABLE_NAME,

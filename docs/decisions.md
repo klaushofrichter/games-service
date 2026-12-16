@@ -5687,3 +5687,102 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     with `--kiosk --no-open`. The session log has the stages (uptime marks, `systemd-analyze`), printed by the test.
   *Implementation (Claude):* `.github/workflows/local-table-packages.yml`, `scripts/package/release-notes.sh`,
   `scripts/iso/`, `docs/install/`, `README.md`. Checks: `tests/usb-stick.test.ts`, `tests/ci-scripts.test.ts`.
+
+- **D-417 · 2026-12-15 · Klaus** — **Private games with a game key on the USB stick.** Klaus: the stick takes a game
+  key (D-362) on its computer page, so private games come to a stick table without GitHub.
+  - The computer page (Advanced › This computer, D-414) has a *Private games* part: the saved key's first characters
+    and expiry, the installed packages, a field for the key, **Download** with its progress and answer (the games that
+    came, or the starter's one-line reason), **Restart the table with the games** after a download, and **Forget the
+    key**. Without memory it says that the key and the games last until power off.
+  - The work is the table's starter's own: `download-games --save-game-key --json` with the key in `GAME_KEY` (never
+    on a command line), `installed-games --json`, `--forget-game-key`. The key is saved where the starter keeps it, on
+    the memory partition. The restart: the page leaves a file for the session and ends the starter; the session starts
+    the table again instead of powering off. The board's notice for packages installed with a game key is the
+    platform's (D-362).
+  - Typing a 47-character key on a touch screen is hard: **Type it on a phone…** shows a QR code of a one-time page
+    on the computer's network address (port 8091, open only while a code is shown): a random 144-bit token in its
+    address, valid five minutes and only while the computer page shows it (leaving the page or *Close* ends it), for
+    one key in the `gtk_` format (anything else is refused without using the token), 12 requests a minute per
+    address, private, link-local and loopback addresses only. It never shows the key back in full (only `gtk_AbC12…`),
+    and nothing logs it. It is the stick's own small server, not the table host's: the table host has no reason to
+    know keys, and it serves phones from anywhere through the service.
+  - Checks: `tests/game-key-page.test.ts` (the key's format, the token's expiry and single use, the rate limit, the
+    network check, the key only in `GAME_KEY`, never in a page or log); the installers' workflow runs the page with
+    the real starter against the real service and a made-up key (`scripts/iso/game-key-check.mjs`: refused, the
+    page shows the service's answer, the key nowhere); the QEMU test checks that the page runs on the stick with its
+    QR codes. No real key is used anywhere in the checks.
+  - *Forget removes the games (Klaus, 2026-12-16):* **Forget the key…** asks first, naming the games ("Forget the key
+    and remove its N games from this stick?"), then deletes the key and removes the packages that key downloaded, and
+    the table restarts without them. The starter does it, for every installed table: `--forget-game-key
+    --remove-games` (alone, `--remove-games` is refused) removes the packages installed with a game key, found by
+    their own records (`<repos>/<owner>/<name>.json` with `"via": "game-key"` naming that same folder), and the key's
+    state (`game-key.json`); never a repository downloaded from GitHub. `--forget-game-key` alone still keeps the
+    games. Before handing a stick on: Forget the key, or write the image again to leave nothing (Wi-Fi, logs).
+    Checks: `tests/remove-key-games.test.ts` (only key packages go, public ones stay, a record that names another
+    folder stays, the key and its state are gone, the key is never printed), the page's confirmation and restart in
+    `tests/game-key-page.test.ts`, and the real starter's option in `scripts/iso/game-key-check.mjs`.
+  - *Where a key comes from (Klaus, 2026-12-16):* the guides say it: players ask whoever runs the service (for
+    games.skylar.technology, Klaus); whoever runs it makes the key in the console (games-console.skylar.technology,
+    *Game keys*: a name, 1 to 12 months, all or some private repositories), where it is shown once (the service keeps
+    only its hash, `hashKey`), and revokes it there. The stick's page says where keys come from under its field, and
+    the console's *New game key* note names the stick's place for it (Advanced › This computer › Private games).
+  - *The clock (Klaus's test on the Samsung laptop, US Central, 2026-12-16):* the key went in from the phone, but the
+    download failed with CERT_NOT_YET_VALID: the stick read Windows' local-time RTC as UTC, 6 hours behind, and never
+    set its clock. Now, keeping Klaus's rule that the RTC is never written, the system clock follows the network:
+    `clock-sync` (`game-table-clock.service`, its state in `/run/game-table-clock`) measures the offset against
+    Klaus's well-known servers with `chronyd -Q` (measure only; `2.debian.pool.ntp.org`, `time.cloudflare.com` with
+    NTS and `nocerttimecheck 1`, no `rtcsync`) and steps the clock with `date` however far off (the `makestep 1 -1`
+    behaviour), again every 15 minutes; where NTP is blocked, once from the plain-HTTP `Date` header of
+    games.skylar.technology and github.com (two answers within 2 minutes, after the image's build time). No chrony
+    daemon: the first QEMU run showed that chronyd, even without `rtcsync`, marks the kernel's clock synchronised
+    ("System clock synchronized: yes"), and with `CONFIG_RTC_SYSTOHC=y` (the build notes print it) the kernel then
+    writes the RTC every 11 minutes; `date` (settimeofday) leaves it unsynchronised. chrony's units are masked, and
+    the workflow refuses an image where they aren't. Plain HTTP for the fallback, not HTTPS with certificates
+    unchecked: the header is no less trustworthy, and nothing disables certificate checks (CodeQL). The session waits up to 30 s
+    for it before the starter's GitHub update, a key's download up to 20 s. A certificate time error now says the
+    computer's clock seems wrong, in the starter for every table (`clockWrong`) and on the stick's page (it corrects
+    itself once online; Download again). A key the service couldn't be asked about stays saved (the starter's rule:
+    only a refused key isn't kept), and the page says so. The QEMU test starts B with the RTC 6 hours behind and a
+    made-up saved key: the clock is set, the GitHub update works, the key gets the service's refusal (not a TLS
+    error), the kernel's clock is not marked synchronised, and QEMU's RTC is still 6 hours behind after power off.
+  - *Advanced › This computer (Klaus):* on the stick its button reads *Wi-Fi, private games (game key), keyboard and
+    power*. On every table the group has a *Private games* line: the saved key's first characters and expiry, the
+    games that came with it, or without a key a link to the guide; read-only, the table's own board only. The starter
+    passes a summary (`TABLE_PRIVATE_GAMES`: the key's first 9 characters, never the key); the table host keeps only a
+    prefix of at most 9 characters and never gives it to a remote board (`privateGamesOf`, `forClient`).
+  *Implementation (Claude):* `scripts/package/{launch,game-keys}.ts` (`--remove-games`, `removeKeyPackages`,
+  `privateGamesSummary`, `clockWrong`), `apps/table-host/src/{main,host,table,server}.ts` and the board's Advanced
+  (`privateGamesOf`, the Private games line), `scripts/iso/config/` (chrony.conf, `clock-sync`, `http-date.mjs`),
+  `apps/cloud/public/admin.html` (the new key's note),
+  `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{game-key-page,computer-page}.mjs`,
+  its `session`, `scripts/iso/game-key-check.mjs`, `scripts/iso/boot-test.py`, `.github/workflows/local-table-packages.yml`,
+  `docs/install/{usb-stick,private-games}.md`.
+
+- **D-418 · 2026-12-16 · Klaus** — **The USB stick's sound, keys and hardware.** Klaus's test on the Samsung Galaxy
+  laptop: the stick works well (a private game with a game key; Wi-Fi and key kept across a restart), but the sound is
+  barely audible at a game's full volume, and the Fn keys (volume, brightness) do nothing: nothing handles media keys
+  without a desktop.
+  - *Sound:* at the start of the board's session the sound card's own controls (Master, Speaker, PCM, …) go to 100 %
+    and unmuted (Headphone 80 %), then the board's PipeWire output to at least 90 %, unmuted (`alsa-utils`, `wpctl`).
+    Turned down later it stays so until the next start.
+  - *Keys:* `triggerhappy` reads the keyboards directly (no desktop needed) and runs `keys` for KEY_VOLUMEUP/DOWN,
+    KEY_MUTE and KEY_BRIGHTNESSUP/DOWN, pressed and held: the board's sound as the user `table` (5 % steps, at most
+    100 %), the backlight with `brightnessctl` (10 % steps, never below 5 %). It runs as root (a drop-in without
+    `--user nobody`). Keys that send no event on this kernel stay without effect; the page's sliders do the same.
+  - *The computer page:* *Sound* (a volume slider, mute, a test tone) and *Screen brightness* (only with a backlight);
+    *About this computer* (`about`: DMI model and firmware, kernel, UEFI/Secure Boot or BIOS, graphics driver, sound
+    cards and codecs, the sound output and its volume, the speaker controls, the backlight, the Wi-Fi chip and driver,
+    the keyboards, the last keys), for a photo when hardware doesn't work. Read only. The session's log has it too.
+  - *A hiss after a game had ended* was Copper Pipes' own 2-second sound (Klaus; looked at in extra-games), not the
+    sound hardware: the sound device's power saving stays as Debian has it. About this computer shows it.
+  - *Generic, not per model (Klaus):* the laptop is a Samsung NP950XCJ (Galaxy Book2 Pro, 15"); it is a data point,
+    not a target: no per-model quirks, only choices that help many computers.
+  - *Kernel:* the image keeps Debian 13's kernel (6.12). Some Samsung Galaxy Book models' speaker amplifiers (e.g.
+    MAX98390) need newer kernel quirks, and their Fn keys the `samsung-galaxybook` platform driver (6.14 and later):
+    a newer kernel from trixie-backports is a possible next step, decided once *About this computer* from the real
+    laptop shows its sound hardware and codec, not switched blindly.
+  - Checks: `tests/stick-hardware.test.ts`; the QEMU test adds an Intel HD Audio card and presses the media keys
+    through QEMU's keyboard: the output starts at 90 % or more, unmuted, each volume-down press turns it down by
+    5 %, mute mutes and unmutes, and About this computer names the machine.
+  *Implementation (Claude):* `scripts/iso/config/` (packages, `triggerhappy` triggers and drop-in, `keys`, `about`,
+  the session, the computer page), `scripts/iso/boot-test.py`, `docs/install/usb-stick.md`.

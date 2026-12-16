@@ -16,7 +16,9 @@ never mounted, changed or used the computer's disk.
   C  Legacy BIOS, the image as a CD (not a USB stick): the table answers; no memory partition is made.
 Screenshots: OUT_DIR/screen-*.png. Logs: OUT_DIR/*.log.
 """
+import datetime
 import hashlib
+import re
 import os
 import shutil
 import socket
@@ -91,11 +93,35 @@ class Vm:
         s.recv(4096)
         s.sendall((command + "\n").encode())
         time.sleep(1)
+        got = b""
         try:
-            s.recv(65536)
+            got = s.recv(65536)
         except socket.timeout:
             pass
         s.close()
+        return got.decode(errors="replace")
+
+    def rtc(self):
+        """The virtual PC's hardware clock (QEMU's mc146818 RTC), as a UTC datetime, or None."""
+        text = self.monitor("qom-get /machine rtc-time")
+        f = {k: int(v) for k, v in re.findall(r'"?(tm_\w+)"?\s*[:=]\s*(-?\d+)', text)}
+        try:
+            return datetime.datetime(f["tm_year"] + 1900, f["tm_mon"] + 1, f["tm_mday"], f["tm_hour"], f["tm_min"], f["tm_sec"], tzinfo=datetime.timezone.utc)
+        except KeyError:
+            print(f"no RTC from the monitor: {text!r}", flush=True)
+            return None
+
+    def power_off_and_read_rtc(self):
+        """With -no-shutdown: the guest powers off (and may write its RTC on the way); then QEMU's RTC is read."""
+        self.monitor("system_powerdown")
+        for _ in range(90):
+            if "shutdown" in self.monitor("info status"):
+                break
+            time.sleep(2)
+        clock = self.rtc()
+        self.monitor("quit")
+        self.proc.wait(timeout=30)
+        return clock
 
     def screenshot(self, label):
         ppm = os.path.join(WORK, f"{label}.ppm")
@@ -196,7 +222,7 @@ def stick_files(label):
             got = {}
             for rel in ["persistence.conf", "game-table-persistence.log", "home/rw/table/.local/share/game-table/data/table-key",
                         "home/rw/table/.local/share/game-table-iso/starter.log", "home/rw/table/.local/share/game-table-iso/session.log",
-                        "home/rw/table/.local/share/game-table-iso/computer-page.log"]:
+                        "home/rw/table/.local/share/game-table-iso/computer-page.log", "home/rw/table/.local/share/game-table-iso/keys.log"]:
                 p = os.path.join(m, rel)
                 if os.path.exists(p):
                     got[rel] = open(p, errors="replace").read()
@@ -240,14 +266,46 @@ if a:
     expect("home/rw/table/.local/share/game-table/data/table-key" in a, "A: the table's data is on the memory partition")
     print(a.get("game-table-persistence.log", ""), flush=True)
 
-# --- B: the same stick, with the internet ---------------------------------------------------------------------------
-vm = Vm("B-uefi-secureboot-online", [*UEFI_SB, *STICK, *DISK, *ONLINE])
+# --- B: the same stick, with the internet, the hardware clock 6 hours behind (D-417) --------------------------------
+# A Windows PC in US Central keeps its RTC in local time: read as UTC, the stick's clock starts 6 hours behind, and
+# certificates look not yet valid. The stick must set its system clock from the network, never the RTC. A made-up
+# game key (no real key) is saved on the stick, so the start asks the service: a refusal, not a TLS error.
+FAKE_KEY = "gtk_" + "QemuCheckOnlyNotARealKey000000000000000000x"
+loop = sh(f"losetup -P --show -f {stick}").stdout.strip()
+m = os.path.join(WORK, "p")
+os.makedirs(m, exist_ok=True)
+sh(f"mount {loop}p3 {m}")
+home_dir = os.path.join(m, "home/rw/table/.local/share/game-table")
+st = os.stat(os.path.join(m, "home/rw/table"))
+with open(os.path.join(home_dir, "game-key"), "w") as f:
+    f.write(FAKE_KEY + "\n")
+os.chown(os.path.join(home_dir, "game-key"), st.st_uid, st.st_gid)
+os.chmod(os.path.join(home_dir, "game-key"), 0o600)
+sh(f"umount {m} && losetup -d {loop}")
+BEHIND = datetime.timedelta(hours=6)
+rtc_base = datetime.datetime.now(datetime.timezone.utc) - BEHIND
+# A sound card (Intel HD Audio, no output on the runner), so the board has a sound output and the keys can turn it.
+SOUND = ["-audiodev", "none,id=snd0", "-device", "intel-hda", "-device", "hda-output,audiodev=snd0"]
+vm = Vm("B-uefi-secureboot-online", [*UEFI_SB, *STICK, *DISK, *ONLINE, *SOUND, "-rtc", f"base={rtc_base.strftime('%Y-%m-%dT%H:%M:%S')},clock=host", "-no-shutdown"])
 up = vm.wait_table(10)
-expect(up, "B: the table answers on /health (with the internet)")
+expect(up, "B: the table answers on /health (with the internet, the hardware clock 6 hours behind)")
+t_up = datetime.datetime.now(datetime.timezone.utc)
 if up:
     time.sleep(40)
+    # The laptop's keys (D-418): volume down twice, mute, unmute (the keyboard's media keys, as a laptop's Fn keys send them).
+    for k in ["volumedown", "volumedown", "audiomute", "audiomute"]:
+        vm.monitor(f"sendkey {k}")
+        time.sleep(1.5)
+    time.sleep(3)
 vm.screenshot("B-board")
-expect(vm.power_off(), "B: powers off cleanly")
+rtc_after = vm.power_off_and_read_rtc()
+now = datetime.datetime.now(datetime.timezone.utc)
+if rtc_after:
+    behind = now - rtc_after
+    print(f"B: QEMU's RTC after the start: {rtc_after.isoformat()} ({behind} behind the real time)", flush=True)
+    expect(abs(behind - BEHIND) < datetime.timedelta(minutes=3), "B: the hardware clock was never written (still 6 hours behind after power off)")
+else:
+    expect(False, "B: QEMU's RTC could be read after power off")
 vm.serial_log()
 b = stick_files("B")
 if b and a:
@@ -256,6 +314,38 @@ if b and a:
     for repo in ["extra-games", "synth-game", "ge150pro-game"]:
         expect(f"klaushofrichter/{repo} (production):" in log, f"B: {repo} updated from GitHub at the start")
     expect("could not be downloaded" not in log, "B: no repository failed to update")
+    # The clock (D-417): set from the network, the RTC left alone.
+    sess = b.get("home/rw/table/.local/share/game-table-iso/session.log", "")
+    sess = sess[sess.rfind("=== "):]
+    said = re.findall(r"clock: date -u: (\S+)", sess)
+    if said:
+        t = datetime.datetime.fromisoformat(said[-1].replace("Z", "+00:00"))
+        print(f"B: the stick's clock said {said[-1]} about a minute after the table answered at {t_up.isoformat()}", flush=True)
+        expect(abs(t - t_up) < datetime.timedelta(minutes=5), "B: the stick's system clock was set from the network (6 hours corrected)")
+    else:
+        expect(False, "B: the session logged the clock")
+    expect(re.search(r"clock-sync: (synced|set)", sess) is not None, "B: clock-sync says the clock is synced (NTP) or set (HTTP Date)")
+    expect("System clock synchronized: no" in sess, "B: the kernel's clock is not marked synchronised (so the kernel never writes the RTC)")
+    expect("did not accept the game key gtk_QemuC" in log, "B: the saved made-up key got the service's refusal")
+    expect("CERT_NOT_YET_VALID" not in log and "clock seems wrong" not in log, "B: no certificate time error (the clock was right before the starter asked)")
+    for line in sess.splitlines():
+        if "clock:" in line or "the clock" in line:
+            print("  " + line, flush=True)
+    # Sound and keys (D-418): the output at 90 % at the start, the keys turn it, "About this computer" knows the machine.
+    start = re.findall(r"--- sound: Volume: ([\d.]+)(\s*\[MUTED\])?", sess)
+    expect(bool(start) and float(start[-1][0]) >= 0.9 and not start[-1][1], "B: the board's sound output starts at 90 % or more, unmuted")
+    keys = b.get("home/rw/table/.local/share/game-table-iso/keys.log", "")
+    print("B: keys.log:\n  " + "\n  ".join(keys.splitlines()[-6:]), flush=True)
+    downs = [float(v) for v in re.findall(r"volume-down: sound Volume: ([\d.]+)", keys)]
+    expect(bool(start) and len(downs) >= 2 and abs(downs[-2] - (float(start[-1][0]) - 0.05)) < 0.001 and abs(downs[-1] - (downs[-2] - 0.05)) < 0.001, "B: the volume-down key turns the sound down by 5 % each press")
+    mutes = re.findall(r"mute: sound Volume: [\d.]+( \[MUTED\])?", keys)
+    expect(len(mutes) >= 2 and mutes[-2] == " [MUTED]" and mutes[-1] == "", "B: the mute key mutes, and again unmutes")
+    expect(re.search(r"about: Computer: QEMU", sess) is not None, "B: About this computer names the machine (DMI)")
+    for line in sess.splitlines():
+        if "about:" in line or "--- sound" in line:
+            print("  " + line, flush=True)
+    page = b.get("home/rw/table/.local/share/game-table-iso/computer-page.log", "")
+    expect("QR codes for the phone's game key page: ok" in page, "B: the computer page runs, with QR codes for the phone's game key page (D-417)")
 
 # --- C: legacy BIOS, the image as a CD ------------------------------------------------------------------------------
 vm = Vm("C-bios-cd-offline", ["-machine", "pc,accel=kvm", "-cdrom", ISO, "-boot", "d", *DISK, *OFFLINE])

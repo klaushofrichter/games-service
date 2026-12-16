@@ -47,7 +47,7 @@ describe("the USB stick's sources (D-414)", () => {
 
   it("carry nothing that installs boot loaders, writes firmware variables, mounts disks or sets the clock", () => {
     const packages = files("scripts/iso/config/package-lists").flatMap((f) => read(f).split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
-    for (const p of packages) expect(p).not.toMatch(/^(grub|os-prober|efibootmgr|udisks2|gvfs|systemd-timesyncd|ntp|chrony|fake-hwclock|mdadm|lvm2|live-config)/);
+    for (const p of packages) expect(p).not.toMatch(/^(grub|os-prober|efibootmgr|udisks2|gvfs|systemd-timesyncd|ntp|fake-hwclock|mdadm|lvm2|live-config)/);
     expect(packages).toEqual(expect.arrayContaining(["live-boot", "chromium", "network-manager", "firmware-iwlwifi", "firmware-sof-signed"]));
     const hook = read("scripts/iso/config/hooks/live/0100-game-table.hook.chroot");
     for (const u of ["systemd-timesyncd.service", "hibernate.target", "systemd-hibernate-resume.service", "systemd-boot-random-seed.service", "swap.target", "ldconfig.service"]) expect(hook).toContain(u);

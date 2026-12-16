@@ -21,6 +21,24 @@ xset s off s noblank -dpms 2>/dev/null
 layout="$(cat "$HOME/.config/game-table-iso/keyboard" 2>/dev/null)"
 [ -n "$layout" ] && setxkbmap "$layout"
 
+# Sound at a level that is heard (D-418): laptops often start with the speaker or master control low or muted. The
+# sound card's own controls up and unmuted (headphones a little lower), then the board's output (PipeWire) to at least
+# 90 %, unmuted. Turned down later (the keys, the computer page, a game's own volume) it stays so until the next start.
+(
+  for i in $(seq 1 40); do wpctl status >/dev/null 2>&1 && break; sleep 0.5; done
+  for c in /proc/asound/card[0-9]*; do
+    n=${c##*card}
+    for ctl in Master Speaker PCM "Bass Speaker" "Front"; do amixer -q -c "$n" sset "$ctl" 100% unmute 2>/dev/null; done
+    amixer -q -c "$n" sset Headphone 80% unmute 2>/dev/null
+  done
+  sink=@DEFAULT_AUDIO_SINK@
+  wpctl set-mute "$sink" 0 2>/dev/null
+  v=$(wpctl get-volume "$sink" 2>/dev/null | awk '{print $2}')
+  [ -n "$v" ] && awk -v v="$v" 'BEGIN { exit !(v < 0.9) }' && wpctl set-volume "$sink" 0.9
+  mark "sound: $(wpctl get-volume "$sink" 2>&1)"
+  /usr/lib/game-table-iso/about 2>/dev/null | sed 's/^/  about: /'
+) &
+
 # A window manager for kiosks: every window fills the screen (Chromium's kiosk window alone doesn't, without one).
 matchbox-window-manager -use_titlebar no -use_cursor yes &
 
@@ -40,7 +58,7 @@ browser=$!
 mark "kiosk browser started (the starting page)"
 
 export TABLE_COMPUTER_PAGE=http://127.0.0.1:8090/
-export TABLE_COMPUTER_PAGE_LABEL="Wi-Fi, keyboard and power"
+export TABLE_COMPUTER_PAGE_LABEL="Wi-Fi, private games (game key), keyboard and power"
 # Only the public game repositories the stick carries; never a sign-in, never private repositories.
 export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 export TABLE_NAME="${TABLE_NAME:-Game Table}"
@@ -51,9 +69,14 @@ export TABLE_NAME="${TABLE_NAME:-Game Table}"
   mark "the table answers on port 8080"
   sleep 20
   { systemd-analyze; systemd-analyze blame | head -15; systemd-analyze critical-chain graphical.target; } 2>&1 | sed 's/^/  analyze: /'
+  # The clock (D-417): the system clock from the network, the hardware clock never written ("System clock
+  # synchronized: no" means the kernel doesn't write the RTC either).
+  { echo "date -u: $(date -u +%FT%TZ)"; echo "clock-sync: $(cat /run/game-table-clock 2>/dev/null)"; timedatectl; chronyc -n tracking; } 2>&1 | sed 's/^/  clock: /'
 ) &
 
-for attempt in 1 2 3; do
+attempt=0
+while [ "$attempt" -lt 3 ]; do
+  attempt=$((attempt + 1))
   # With the internet the games are brought up to date from GitHub; without it the table starts at once with the
   # games in the image (or those downloaded at an earlier start, kept on the stick's memory partition).
   # A remembered Wi-Fi or a plugged-in cable is given up to 20 s to connect, so the first board already has the
@@ -63,12 +86,25 @@ for attempt in 1 2 3; do
   nmcli -t -f TYPE connection show 2>/dev/null | grep -q 802-11-wireless && wait=20
   for c in /sys/class/net/e*/carrier; do [ "$(cat "$c" 2>/dev/null)" = 1 ] && wait=20; done
   update=--no-update
-  if nm-online -q -t "$wait" && getent hosts codeload.github.com >/dev/null; then update=; fi
+  if nm-online -q -t "$wait" && getent hosts codeload.github.com >/dev/null; then
+    update=
+    # Online: the clock set from the network first (D-417), at most 30 s: with the hardware clock in local time
+    # (Windows) the stick's clock can be hours off, and GitHub's and the service's certificates would look not valid.
+    for i in $(seq 1 60); do grep -qE '^(synced|set)' /run/game-table-clock 2>/dev/null && break; sleep 0.5; done
+    mark "the clock: $(cat /run/game-table-clock 2>/dev/null) (now $(date -u +%FT%TZ))"
+  fi
   mark "starting the table ${update:-(with updates from GitHub)} (network wait up to ${wait} s)"
   # --kiosk: the board is the screen's only content (TABLE_KIOSK); --no-open: this session has opened the browser.
   /opt/game-table/game-table --kiosk --no-open --repos none $update 2>&1 | stamp | tee -a "$LOGDIR/starter.log"
   rc=${PIPESTATUS[0]}
   mark "the table ended ($rc)"
+  # The computer page asked for a restart (new private games, D-417): start the table again.
+  if [ -e "$LOGDIR/restart-table" ]; then
+    rm -f "$LOGDIR/restart-table"
+    attempt=0
+    mark "restarting the table (asked on the computer page)"
+    continue
+  fi
   # Quit the table (the board's Advanced), or the browser closed: the computer powers off.
   [ "$rc" = 0 ] && break
   kill -0 "$browser" 2>/dev/null || break

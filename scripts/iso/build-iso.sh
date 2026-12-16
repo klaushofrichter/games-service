@@ -87,6 +87,15 @@ cp live-image-amd64.packages "$out/game-table-usb-stick.packages"
   grep -n -B2 -A8 'PERSISTENCE_MEDIA' chroot/usr/lib/live/boot/9990-misc-helpers.sh | head -60 || true
   grep -rn -i 'noswap\|NOSWAP' chroot/usr/lib/live/boot/ | head -5 || echo "(noswap: not a live-boot option)"
   echo "== grub config.cfg"; cat binary/boot/grub/config.cfg 2>/dev/null || true
+  echo "== the clock (D-417): the kernel's RTC writing, chrony's features and configuration"
+  grep -h 'CONFIG_RTC_SYSTOHC\|CONFIG_RTC_HCTOSYS' chroot/boot/config-* || true
+  chroot chroot chronyd -v 2>/dev/null || true
+  grep -v '^#' chroot/etc/chrony/chrony.conf | grep . || true
+  echo "chrony.service: $(readlink chroot/etc/systemd/system/chrony.service || echo not masked)"
+  echo "== the kernel and the keys (D-418)"
+  ls chroot/boot | grep vmlinuz || true
+  sed -n '/^\[Service\]/,$p' chroot/usr/lib/systemd/system/triggerhappy.service 2>/dev/null || true
+  cat chroot/etc/systemd/system/triggerhappy.service.d/game-table.conf 2>/dev/null || true
 } > "$out/build-notes.txt"
 cd /
 rm -rf "$work"

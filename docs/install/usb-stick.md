@@ -100,11 +100,21 @@ The board is the table's board, full screen. Phones scan its QR code; they must 
 computer (its Wi-Fi, or the Wi-Fi of the router its cable goes to). The screen never blanks while the board runs,
 also on a laptop's battery. Closing a laptop's lid does nothing: the board keeps running (keep it open to see it).
 
+**Sound and brightness.** The sound starts at 90 % (the sound card's speaker and master controls up and unmuted),
+since laptops often start low or muted. The laptop's volume and brightness keys work (often Fn with F-keys), also
+without a desktop; and on the board, **Advanced › This computer › Wi-Fi, private games (game key), keyboard and
+power** has *Sound* (a volume slider, mute, a test sound) and *Screen brightness* (where the screen has a backlight).
+A game's own volume comes on top of the computer's.
+
+**About this computer**, at the end of that page, lists the computer's model, the Linux kernel, the graphics, sound
+and Wi-Fi hardware with their drivers, the backlight, the keyboards and the last keys pressed: if something doesn't
+work on a computer (no sound, keys that do nothing), a photo of that list tells what to fix.
+
 ## Network and Wi-Fi
 
 - **Ethernet** works by itself: plug the cable in (before or after the start).
 - **Wi-Fi:** on the board, open **Advanced** (the hammer-and-wrench button beside the gear), then under *This
-  computer* **Wi-Fi, keyboard and power › Open…**. The page lists the Wi-Fi networks nearby: choose one, type its
+  computer* **Wi-Fi, private games (game key), keyboard and power › Open…**. The page lists the Wi-Fi networks nearby: choose one, type its
   password (with the keyboard, or with the keyboard on the screen) and *Connect*. The network is kept on the stick and
   used at every start from then on. *Back to the board* returns to the board. The same page forgets saved networks.
 - **Keyboard:** the page also sets the keyboard's layout (English US at first), for typing passwords. It is kept too.
@@ -118,6 +128,33 @@ Why a page of its own, not part of the board's settings: choosing a Wi-Fi networ
 table's, and only this stick can do it. The table only links to the page (`TABLE_COMPUTER_PAGE`, a generic link any
 table's starter can set), and the page uses NetworkManager, Debian's own network manager.
 
+## Private games with a game key
+
+A game key (`gtk_…`) downloads the private games it covers from games.skylar.technology, without a GitHub account.
+It comes from whoever runs the Game Table service: for games.skylar.technology, ask Klaus, who makes it in the console
+under *Game keys* ([how a key is made](private-games.md#for-whoever-runs-the-service-making-a-key)). On the board: **Advanced › This computer › Wi-Fi, private games (game key), keyboard and power**, part *Private games*. (Advanced › This computer also has a line *Private games*: the
+saved key's first characters and until when it downloads, and the games that came with it.)
+
+1. Type the key into the field (with the keyboard, or the keyboard on the screen) and press **Download**. Or press
+   **Type it on a phone…**: the page shows a QR code; scan it with a phone on the same Wi-Fi, paste the key there and
+   send it. That page works once, for five minutes, only while the computer page shows its QR code, and only from
+   the table's own network.
+2. The page shows the answer: the games that came, or why not (a wrong, expired or revoked key; no internet).
+3. **Restart the table with the games** puts them on the board (a game that is on ends). The board's notice says
+   they came as installed packages with a game key.
+
+The key is saved where the table's starter keeps it (`game-key` in its folder, readable by the table's user only), on
+the stick's memory partition, so every start with the internet brings newer versions by itself. **Without memory**
+the key and the games last until power off. **Forget the key…** asks first, naming the games (*Forget the key and
+remove its 3 games from this stick?*), then deletes the key and removes the games that came with it, only those, and
+the table restarts without them. The page never shows the key again in full, only its first characters
+(`gtk_AbC12…`), and nothing logs it. Like the Wi-Fi passwords, the saved
+key is on the stick unencrypted: whoever has the stick can read it.
+
+**Before handing the stick on:** *Forget the key…* removes the key and its games. The stick's memory also holds the
+Wi-Fi networks with their passwords, the table's name, settings and game logs: to leave nothing of yours, write the
+image to the stick again (that starts its memory afresh).
+
 ## What is kept, and where
 
 At the first start, the stick makes a second partition, labelled `persistence`, in its free space after the image
@@ -129,6 +166,7 @@ At the first start, the stick makes a second partition, labelled `persistence`, 
 | The board's browser (Chromium's profile) | `/home/table/.local/share/game-table/kiosk-browser` |
 | The keyboard's layout, the stick's own logs | `/home/table/.config/game-table-iso`, `/home/table/.local/share/game-table-iso` |
 | Wi-Fi networks and their passwords | `/etc/NetworkManager/system-connections` |
+| A game key, and the private games it downloaded | `/home/table/.local/share/game-table` (`game-key`, `repos/`) |
 
 That is all (`persistence.conf`: `/home union` and `/etc/NetworkManager/system-connections union`). Everything else
 is the image as it was built, fresh at every start. The Wi-Fi passwords are on the stick unencrypted: whoever has the
@@ -164,10 +202,18 @@ own disks or settings. It is enforced in several layers:
    (`/sys/firmware/efi/efivars`) are mounted read-only; systemd's units that write them (boot random seed, boot
    counting, hibernation location) or the TPM are masked. The boot order is never changed: you start from the stick
    with the boot menu.
-6. **The hardware clock is never written:** no time synchronisation (no systemd-timesyncd, NTP or chrony: the kernel
-   writes the hardware clock every 11 minutes only while it is synchronised), no `hwclock`, and `/etc/adjtime` says
-   UTC. Windows keeps the hardware clock in local time; the stick reads it as UTC and leaves it alone, so the board's
-   clock and the game logs' times may be off by your time zone's hours, and Windows' clock is right afterwards.
+6. **The hardware clock is never written; the system clock follows the network.** Windows keeps the computer's
+   hardware clock (RTC) in local time, and the stick reads it as UTC: in US Central its clock starts 6 hours behind,
+   and secure connections (GitHub, the game key service) fail because their certificates look not yet valid. So,
+   once online, the stick sets its **system** clock from the network: it measures the offset against well-known NTP
+   servers (`2.debian.pool.ntp.org`, and `time.cloudflare.com` with NTS, with `chronyd -Q`, which only measures) and
+   steps the clock with `date` at once however far off, again every 15 minutes; where a network blocks NTP, once from
+   the `Date` header of two web servers (plain HTTP, checked against each other and the image's build time). The
+   hardware clock is never written: setting the clock this way leaves the kernel's clock marked unsynchronised, so the
+   kernel never writes the RTC (its 11-minute mode, `CONFIG_RTC_SYSTOHC`); no time daemon runs (chrony's and
+   systemd-timesyncd would mark it synchronised), no `hwclock`, and `/etc/adjtime` says UTC. Windows' clock is right afterwards. The table waits up to 30 seconds for the clock before
+   it updates its games, and a game key's download up to 20 seconds. The computer page shows the clock's state
+   (*Network*); offline, the clock is the hardware clock read as UTC.
 7. **The memory partition** is made by a script that refuses unless everything checks out: it takes the disk the
    live system was started from (the device behind `/run/live/medium`), requires it to be removable and on USB,
    requires it to start with this image (its ISO 9660 volume `GAMETABLE`) and to have the image's own partition table
@@ -185,7 +231,7 @@ the memory is kept), and legacy BIOS from a CD. The internal disk's sha256 is th
 
 ## Leave
 
-Power off: **Advanced › Wi-Fi, keyboard and power › Power off**, or **Advanced › Quit the table…** (the computer
+Power off: **Advanced › Wi-Fi, private games (game key), keyboard and power › Power off**, or **Advanced › Quit the table…** (the computer
 powers off after the table quits; so does closing the board's browser with Alt+F4), or press the computer's power
 button briefly. Wait until it is off, then take the
 stick out. The next start is the computer's own system.
@@ -203,12 +249,18 @@ stick out. The next start is the computer's own system.
   have the recovery key at hand first).
 - **Touch screens** work as a mouse does, through libinput. Typing a Wi-Fi password without a keyboard: the computer
   page has its own keyboard on the screen.
-- **Sound** comes through PipeWire; FM-1 Synth and the games' sounds play on the computer's speakers.
-- **Private games** aren't on the stick, and it doesn't sign in to GitHub. A game key ([private games](private-games.md))
-  isn't supported on the stick yet.
+- **Sound** comes through PipeWire; FM-1 Synth and the games' sounds play on the computer's speakers. Some laptops'
+  speaker amplifiers need a newer Linux kernel than the stick's (Debian 13's 6.12): some Samsung Galaxy Book models
+  stay very quiet or silent there, and their Fn keys need the `samsung-galaxybook` driver (kernel 6.14 and later).
+  *About this computer* shows the kernel and the sound hardware.
+- **Keys** that send no key event at all on this kernel (some laptops' Fn keys go through a vendor driver) do nothing;
+  the computer page's sliders do the same.
+- **Private games** come with a game key only ([below](#private-games-with-a-game-key)); the stick never signs in to
+  GitHub.
 - **Join from anywhere** (the Game Table service) is off: there is no way on the stick yet to connect the table to the
   service.
-- **The computer's clock** may be off by the time zone (above); nothing on the board depends on it.
+- **The computer's clock** is the network's once online. Offline it is the hardware clock read as UTC, so it may be
+  off by the time zone (Windows): the game logs' times then are too; nothing else on the board depends on it.
 
 ## Tested on
 
@@ -216,7 +268,7 @@ stick out. The next start is the computer's own system.
 | --- | --- | --- |
 | QEMU/KVM, OVMF (UEFI, Secure Boot on, Microsoft keys), USB stick | UEFI | the workflow's test: board, memory partition, internal disk unchanged |
 | QEMU/KVM, SeaBIOS, CD | legacy BIOS | the workflow's test: board, no memory partition, internal disk unchanged |
-| Samsung Galaxy laptop (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.) |
+| Samsung Galaxy Book2 Pro 15", NP950XCJ (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone) |
 | HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
 
 ## For developers

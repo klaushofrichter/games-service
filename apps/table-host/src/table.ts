@@ -66,6 +66,37 @@ export class TableError extends Error {
   }
 }
 
+/** Private games with a game key on this computer (D-417): what the board may say of them, nothing secret. */
+export interface PrivateGames {
+  key: { prefix: string; expiresAt: string | null } | null;
+  packages: { repository: string; games: { name: string; version: string }[] }[];
+}
+
+/**
+ * TABLE_PRIVATE_GAMES (the starter's JSON) as PrivateGames, or undefined. Only what the board may show: a key's start
+ * of at most 9 characters ("gtk_" and 5 more, so a whole key can't get through even if given), an ISO date, names and
+ * versions; anything else is dropped.
+ */
+export function privateGamesOf(json: string | undefined): PrivateGames | undefined {
+  if (!json) return undefined;
+  let v: { key?: { prefix?: unknown; expiresAt?: unknown } | null; packages?: unknown };
+  try {
+    v = JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+  const text = (x: unknown, max: number) => (typeof x === "string" ? x.slice(0, max) : "");
+  const prefix = text(v?.key?.prefix, 64);
+  const key = /^gtk_[A-Za-z0-9_-]{1,5}$/.test(prefix) ? { prefix, expiresAt: /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(text(v?.key?.expiresAt, 40)) ? text(v?.key?.expiresAt, 40) : null } : null;
+  const packages = (Array.isArray(v?.packages) ? v.packages : []).slice(0, 50).flatMap((p: { repository?: unknown; games?: unknown }) => {
+    const repository = text(p?.repository, 120);
+    if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repository)) return [];
+    const games = (Array.isArray(p.games) ? p.games : []).slice(0, 50).map((g: { name?: unknown; id?: unknown; version?: unknown }) => ({ name: text(g?.name, 80) || text(g?.id, 80), version: text(g?.version, 40) })).filter((g: { name: string }) => g.name);
+    return [{ repository, games }];
+  });
+  return { key, packages };
+}
+
 /** A page of the table's computer that its own board links to (D-414): an address on this computer, and the button's words. */
 export interface ComputerPage {
   url: string;
@@ -111,6 +142,12 @@ export interface TableConfig {
    * served on this computer. The table's own board offers it in Advanced › This computer; remote boards never see it.
    */
   computerPage?: ComputerPage;
+  /**
+   * Private games with a game key (D-417), as the starter found them at this start (TABLE_PRIVATE_GAMES): the saved
+   * key's first characters and expiry (never the key), and the games installed with it. The table's own board shows
+   * it in Advanced › This computer; remote boards never see it.
+   */
+  privateGames?: PrivateGames;
   /** What this start asks of the table's own screen (--screensaver, --pointer, --sound, D-319). */
   screen?: ScreenOptions;
   /** A snapshot of the whole state in the log every N inputs (D-116); 0: none. */
@@ -409,6 +446,7 @@ export class Table extends EventEmitter {
       developer: { allowNoLocalPlayer: this.allowNoLocalPlayer, boardDeck: this.boardDeck, protectedPlayer: this.protectedPlayer()?.id ?? null },
       ...(this.config.canQuit ? { canQuit: true } : {}),
       ...(this.config.computerPage ? { computerPage: this.config.computerPage } : {}),
+      ...(this.config.privateGames ? { privateGames: this.config.privateGames } : {}),
       ...(this.noNetwork ? { noNetwork: true } : {}),
       // For the table's own screen, this start (D-319); `start` tells the board one start from the next.
       ...(this.config.screen ? { screen: { start: this.startedAt, ...this.config.screen } } : {}),

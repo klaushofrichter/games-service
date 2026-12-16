@@ -28,7 +28,7 @@ import { gunzipSync } from "node:zlib";
 import JSZip from "jszip";
 import { readTarGz } from "../../packages/protocol/src/bundle.ts";
 import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, type ScreenOptionsGiven } from "../../apps/table-host/src/screen-options.ts";
-import { downloadExit, EXIT, forgetGameKey, installedPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
+import { downloadExit, EXIT, forgetGameKey, installedPackages, removeKeyPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
 
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, and synth-game (FM-1 Synth, a solo game). */
@@ -94,6 +94,8 @@ interface Options {
   gameKeyFile?: string;
   saveGameKey: boolean;
   forgetGameKey: boolean;
+  /** With --forget-game-key: remove the packages installed with a game key too (D-417). */
+  removeGames: boolean;
   /** download-games and installed-games: one JSON object on stdout instead of text. */
   json: boolean;
 }
@@ -102,7 +104,7 @@ interface Options {
 const COMMANDS = ["download-games", "installed-games"] as const;
 
 export function parseArgs(argv: string[]): Options {
-  const o: Options = { noUpdate: false, port: 8080, open: true, branch: "production", signIn: false, service: false, joinAnywhere: true, smokeTest: false, expectGames: [], screen: {}, saveGameKey: false, forgetGameKey: false, json: false };
+  const o: Options = { noUpdate: false, port: 8080, open: true, branch: "production", signIn: false, service: false, joinAnywhere: true, smokeTest: false, expectGames: [], screen: {}, saveGameKey: false, forgetGameKey: false, removeGames: false, json: false };
   for (let i = 0; i < argv.length; i++) {
     if (i === 0 && (COMMANDS as readonly string[]).includes(argv[0].toLowerCase())) {
       o.command = argv[0].toLowerCase() as Options["command"];
@@ -133,6 +135,7 @@ export function parseArgs(argv: string[]): Options {
       case "gamekeyfile": o.gameKeyFile = value(); break;
       case "savegamekey": o.saveGameKey = true; break;
       case "forgetgamekey": o.forgetGameKey = true; break;
+      case "removegames": o.removeGames = true; break;
       case "json": o.json = true; break;
       case "help": case "h": case "?":
         console.log(readmeText());
@@ -147,6 +150,7 @@ export function parseArgs(argv: string[]): Options {
   if (!Number.isInteger(o.port) || o.port < 1 || o.port > 65535) fail("--port needs a port number");
   if (!/^[A-Za-z0-9._/-]+$/.test(o.branch)) fail("--branch needs a branch name");
   if (o.json && !o.command) fail("--json goes with download-games or installed-games (see --help)");
+  if (o.removeGames && !o.forgetGameKey) fail("--remove-games goes with --forget-game-key (see --help)");
   if (o.gameKey !== undefined && o.gameKeyFile !== undefined) fail("give the game key once: --game-key or --game-key-file, not both");
   try {
     screenOptions(o.screen);
@@ -196,6 +200,8 @@ export function readmeText() {
     "  --save-game-key   keep the key for later starts in <home>/game-key (readable by this user only), so that every",
     "                    start downloads new versions by itself. Saved once the service accepts it (or can't be asked)",
     "  --forget-game-key delete the saved key, and stop; the games it downloaded stay installed",
+    "  --forget-game-key --remove-games  also remove the games installed with a game key (only those: repositories",
+    "                    from GitHub stay); the table drops them at its next start",
     "  At a start that knows a key, the starter downloads what has changed (only packages whose version changed) and",
     "  doesn't ask for private repositories or a GitHub sign-in; --repos still adds repositories through GitHub. Installed",
     "  packages are on the table at every start, with --no-update too, also without a key.",
@@ -898,6 +904,19 @@ async function gameKeyStep(o: Options, home: string, reposDir: string): Promise<
 const packagesJson = (pkgs: InstalledPackage[], changed: Set<string> = new Set()) =>
   pkgs.map((p) => ({ repository: p.repository, branch: p.branch, commit: p.commit, hash: p.hash, downloaded: p.downloaded, source: `game key, ${hostOf(p.service)}`, service: p.service, games: p.games, ...(changed.size ? { downloadedNow: changed.has(p.repository.toLowerCase()) } : {}) }));
 
+/**
+ * The private games with a game key on this computer, for the board (D-417): the saved key's first 9 characters and
+ * its expiry as the service last said it (never the key), and the games installed with a game key.
+ */
+export async function privateGamesSummary(home: string, reposDir: string) {
+  const saved = (await readFile(join(home, KEY_FILE), "utf8").catch(() => "")).trim();
+  const state = await readKeyState(home);
+  const prefix = saved ? saved.slice(0, 9) : "";
+  const key = prefix ? { prefix, expiresAt: state?.keyPrefix === prefix ? state.expiresAt : null } : null;
+  const packages = (await installedPackages(reposDir)).map((p) => ({ repository: p.repository, games: p.games.map((g) => ({ name: g.name || g.id, version: g.version })) }));
+  return { key, packages };
+}
+
 /** `download-games` (D-362): the key's packages, then stop. Returns the exit code (EXIT). */
 async function downloadGames(o: Options, home: string, reposDir: string): Promise<number> {
   // A key file that can't be read is no key either: with --json it is said in the JSON too (D-368), not only on stderr.
@@ -1081,7 +1100,20 @@ async function main() {
     return;
   }
   if (o.forgetGameKey) {
-    say((await forgetGameKey(home)) ? `The saved game key is deleted (${join(home, KEY_FILE)}). The games it downloaded stay installed.` : "No game key was saved.");
+    const had = await forgetGameKey(home);
+    if (!o.removeGames) {
+      say(had ? `The saved game key is deleted (${join(home, KEY_FILE)}). The games it downloaded stay installed.` : "No game key was saved.");
+      return;
+    }
+    // (D-417) The packages installed with a game key, and what the starter remembers of the key (its start, expiry).
+    const removed = await removeKeyPackages(join(home, "repos"));
+    await rm(join(home, KEY_STATE_FILE), { force: true });
+    say(had ? `The saved game key is deleted (${join(home, KEY_FILE)}).` : "No game key was saved.");
+    if (!removed.length) say("No games were installed with a game key.");
+    else {
+      say(`Removed the games installed with a game key (${removed.length} ${removed.length === 1 ? "package" : "packages"}); the table drops them at its next start:`);
+      for (const p of removed) say(`  ${p.repository}: ${p.games.map((g) => `${g.id} ${g.version}`).join(", ") || "no games"}`);
+    }
     return;
   }
   // The game key's commands (D-362): no table, no port, no runtime copy.
@@ -1115,6 +1147,8 @@ async function main() {
   const { have, missing } = await fetchRepos(o, home, tools, reposDir, fromKey);
   const { gamesDir, gamesList } = await buildGamesFolder(home, runtime, reposDir, have);
   const { env, phones } = await buildEnv(o, version, dataDir, gamesDir);
+  // What the board's Advanced › This computer says of private games (D-417): never the key, only its start.
+  env.TABLE_PRIVATE_GAMES = JSON.stringify(await privateGamesSummary(home, reposDir));
 
   say("");
   say(`Game Table ${version} on this computer`);

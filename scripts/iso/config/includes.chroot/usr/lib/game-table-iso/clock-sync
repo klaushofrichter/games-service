@@ -1,0 +1,55 @@
+#!/bin/bash
+# Game Table's USB stick (D-417): sets the system clock from the network, never the computer's hardware clock (RTC).
+# Windows keeps the RTC in local time, which the stick reads as UTC: hours off, and certificates look not yet valid.
+# Once online it measures the clock against well-known NTP servers (`chronyd -Q`: measure only; chrony.conf) and
+# steps the system clock however far off with `date`, again every 15 minutes. settimeofday marks the kernel's clock
+# unsynchronised, so the kernel never writes the RTC (its 11-minute mode); no chrony daemon runs, no hwclock. Where
+# NTP doesn't answer (UDP 123 blocked), it sets the clock once from the Date header of two web servers (http-date.mjs).
+# The state, one line in /run/game-table-clock: "synced (NTP) …", "set (HTTP Date) …", "waiting …", "offline …".
+STATUS=/run/game-table-clock
+NODE=/opt/game-table/node/linux-x64/node
+up() { cut -d. -f1 /proc/uptime; }
+say() { [ "$(cat "$STATUS" 2>/dev/null)" = "$1" ] || { echo "game-table-clock: $1"; printf '%s\n' "$1" > "$STATUS.new" && mv "$STATUS.new" "$STATUS"; }; }
+online() { ip route show default 2>/dev/null | grep -q . && getent hosts games.skylar.technology >/dev/null 2>&1; }
+# The NTP servers' answer: seconds to add to the system clock, or nothing.
+measure() {
+  local log=/run/game-table-chronyd.log
+  rm -f "$log"
+  timeout 30 chronyd -Q -t 15 -f /etc/chrony/chrony.conf -l "$log" >/dev/null 2>&1
+  sed -n 's/.*System clock wrong by \(-\{0,1\}[0-9.]*\) seconds.*/\1/p' "$log" 2>/dev/null | tail -1
+}
+# Adds $1 seconds to the system clock (only when it is off by more than half a second).
+step() {
+  awk -v o="$1" 'BEGIN { exit !(o > 0.5 || o < -0.5) }' || return 0
+  date -u -s "@$(awk -v n="$(date -u +%s.%N)" -v o="$1" 'BEGIN { printf "%.3f", n + o }')" >/dev/null
+}
+next=0
+set_by=""
+say "waiting (the clock: $(date -u +%FT%TZ))"
+while true; do
+  if online; then
+    if [ "$(up)" -ge "$next" ]; then
+      off=$(measure)
+      if [ -n "$off" ]; then
+        step "$off"
+        set_by=ntp
+        say "synced (NTP) at $(date -u +%FT%TZ), it was off by ${off} s"
+        next=$(( $(up) + 900 ))
+      else
+        if [ -z "$set_by" ] && t=$("$NODE" /usr/lib/game-table-iso/http-date.mjs 2>/dev/null) && [ -n "$t" ]; then
+          off=$(( t - $(date -u +%s) ))
+          step "$off"
+          set_by=http
+          say "set (HTTP Date) at $(date -u +%FT%TZ), it was off by ${off} s; NTP didn't answer"
+        elif [ -z "$set_by" ]; then
+          say "waiting (online; neither NTP nor the HTTP Date answered yet; the clock: $(date -u +%FT%TZ))"
+        fi
+        next=$(( $(up) + 60 ))
+      fi
+    fi
+  else
+    next=0
+    [ -n "$set_by" ] || say "offline (the clock is the hardware clock read as UTC: $(date -u +%FT%TZ))"
+  fi
+  sleep 2
+done

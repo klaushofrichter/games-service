@@ -71,6 +71,7 @@ export async function startHost(o: HostOptions = {}) {
     showTestGames: o.showTestGames ?? true,
     canQuit: !!o.onQuit,
     computerPage: o.computerPage,
+    privateGames: o.privateGames,
     screen: o.screen,
     logSnapshotEvery: o.logSnapshotEvery ?? 0,
     allowNoLocalPlayer: o.allowNoLocalPlayer ?? false,
