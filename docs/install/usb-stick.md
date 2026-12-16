@@ -5,6 +5,11 @@ and the board fills the screen. Players join with their phones by the QR code on
 is installed on the computer, and **the computer's own disks are never used**: power off, take the stick out, and the
 computer is as it was (D-414).
 
+> **Use at your own risk.** The stick is provided as is, without warranty (see the
+> [Terms](https://games.skylar.technology/terms)). It is built and tested not to change the PC, but every PC is
+> different: back up anything important first, and if the PC uses BitLocker, have its recovery key at hand. Writing
+> the stick erases everything on it.
+
 - **For:** Intel or AMD PCs and laptops (x86-64, 64-bit) of the last ten years or so, with UEFI (Secure Boot on or
   off) or a legacy BIOS. Not for Apple computers with Apple chips, not for ARM computers (a Raspberry Pi: see
   [Linux](linux.md)).
