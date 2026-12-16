@@ -1,0 +1,3 @@
+# Game Table's USB stick (D-414): nothing on this system mounts disks, and should a disk manager ever be installed,
+# it ignores every disk but the stick's own memory partition.
+SUBSYSTEM=="block", ENV{ID_FS_LABEL}!="persistence", ENV{UDISKS_IGNORE}="1"

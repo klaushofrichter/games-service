@@ -1,0 +1,15 @@
+# Game Table's USB stick (D-414): the memory partition on the boot stick, at the first start (see the script).
+[Unit]
+Description=Game Table: memory partition on the boot stick
+After=local-fs.target systemd-udevd.service
+Before=display-manager.service
+ConditionKernelCommandLine=persistence
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/game-table-iso/make-persistence
+StandardOutput=journal+console
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

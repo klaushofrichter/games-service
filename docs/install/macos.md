@@ -12,6 +12,9 @@ You get the built-in games, the games of
 [smartbox-game](https://github.com/klaushofrichter/smartbox-game), and the private game repositories your GitHub
 account can read.
 
+**Or start without installing:** [Game Table on a USB stick](usb-stick.md) starts an Intel or AMD PC or laptop
+straight into the board, and leaves the computer's own disks untouched.
+
 This guide describes the newest package on the release page. An older installation can behave differently: compare
 the version that `--version` shows (like `v2026.11.02.10 (22570a1)`) with the *Version* in the release notes, and install
 the newest first.
@@ -257,6 +260,7 @@ Run the starter in Terminal with options:
 | `--game-key gtk_…`, `--game-key-file FILE` | A [game key](private-games.md) for the private games, instead of a GitHub sign-in: the start downloads new versions first. Without the option: `GAME_KEY`, then the saved key |
 | `--save-game-key` | Keep the game key for later starts (in the starter's folder, readable by you only) |
 | `--forget-game-key` | Delete the saved game key; the games it downloaded stay |
+| `--forget-game-key --remove-games` | Delete the saved game key and remove the games installed with a game key (only those); the table drops them at its next start |
 | `download-games`, `installed-games`, `--json` | Download the game key's private games without starting a table, or list what is installed ([private games](private-games.md)); `--json` for scripts and agents |
 | `--version` | The package's version, and every game on the table with its version and source |
 | `--smoke-test` | Check the installation: start, check that the board answers and the games are there, stop; fails if a named repository is missing |

@@ -40,5 +40,5 @@ The board shows a 6-character **pairing code**. Approve it in the console at `ht
 ## Notes
 
 - The board page is served to the PC itself (loopback), which is where it gets `TABLE_KEY`, and to another screen on the same network that was given the board's link (settings › *Board on another screen…*, D-190; the link carries the key, so show it only on your own screens). The control API needs the key from anyone else. Phones only get the deck pages. Keep `TABLE_KEY` on this machine.
-- The PC's address can change (no fixed IP range at venues); the QR code always uses the current LAN address unless `PUBLIC_URL` is set.
+- The PC's address can change (no fixed IP range at venues); the QR code always uses the current LAN address, followed while the table runs (D-415), unless `PUBLIC_URL` is set.
 - No offline play: without the service the board shows a notice, new games cannot start, and running games pause until the connection returns.
