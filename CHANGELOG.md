@@ -8,7 +8,7 @@ history.
 
 ## [Unreleased]
 
-- Website: the download section offers Game Table on a USB stick as the easy start (*Easy start: a USB stick*, `/#usb-stick`): what it is, the download and its size, the checksum on the release page, three steps (write it, start the PC from it, Wi-Fi or a cable) and that the PC stays as it was, with the full guide, which the website now serves at `/docs/install/usb-stick.md` beside the other install guides; the landing page's gamers' card, the FAQ and the table page mention it (D-417).
+- Website: the download section offers Game Table on a USB stick as the easy start (*Easy start: a USB stick*, `/#usb-stick`): what it is, the download and its size, the checksum on the release page, three steps (write it, start the PC from it, Wi-Fi or a cable) and that the PC stays as it was, with the full guide, which the website now serves at `/docs/install/usb-stick.md` beside the other install guides; the landing page's gamers' card, the FAQ and the table page mention it (D-419).
 - Game pages: Copper Pipes' rules come from 2026.12.15.2 and say what the AI levels and characters do (extra-games E-119).
 - Game pages: a page can show a picture about the game in a box under the video, opened whole with a click; Copper Pipes' shows its AI study, which AI character wins and what a level is worth (D-413).
 - Desktop images: the Copper Pipes title picture is no longer one of them (Klaus: it is the game's video title, not a desktop background), so `/desktop-images` shows ten again; the News entry on the desktop images says ten, and its strip of thumbnails is made again from the ten current pictures (with the Skat court's fixed jack).

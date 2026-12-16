@@ -73,7 +73,7 @@ describe("cloud service", () => {
       expect(g).toContain("https://github.com/klaushofrichter/games-service/releases/");
       guides.push(g);
     }
-    // The USB stick's guide (D-414, D-417): served too, since the Linux guide links it relatively, and the download
+    // The USB stick's guide (D-414, D-419): served too, since the Linux guide links it relatively, and the download
     // section's box links it here.
     const stick = await fetch(`${base}/docs/install/usb-stick.md`);
     expect(stick.status).toBe(200);

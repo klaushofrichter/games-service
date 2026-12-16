@@ -310,7 +310,7 @@ describe("the public website (D-176)", () => {
     // The news (D-394): every page's head links its feed and the foot links the page (about 130 bytes each); the news
     // page itself grows with its entries (twelve: 40 524 bytes, 12 783 compressed).
     // The picture box's styles (D-413) are on every game's page: Skat's went from 16 496 to 16 553 compressed.
-    // The USB stick's part of the download section (D-417), its words, three steps and styles: "/" went from 109 452
+    // The USB stick's part of the download section (D-419), its words, three steps and styles: "/" went from 109 452
     // bytes (29 773 compressed) to 113 683 (30 940), over the bounds of 112 000 (30 500); they grow by 4 000 (1 000),
     // still below the one page for all.
     const most = { "/": { text: 116_000, gzip: 31_500 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 17_000 }, "/news": { text: 60_000, gzip: 18_000 } };

@@ -72,7 +72,7 @@ export const NEWS: NewsEntry[] = [
     links: [
       { href: "/#usb-stick", text: "Easy start: a USB stick" },
       { href: `${GS}/blob/main/docs/install/usb-stick.md`, text: "Game Table on a USB stick (guide)" },
-      { href: DECISIONS, text: "Decisions D-414, D-415 and D-417" },
+      { href: DECISIONS, text: "Decisions D-414, D-415 and D-419" },
     ],
   },
   {

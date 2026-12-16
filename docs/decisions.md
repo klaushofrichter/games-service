@@ -5599,9 +5599,9 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
 
 ## The USB stick on the website (15 Dec 2026)
 
-- **D-417 · 2026-12-15 · Klaus** — **The website offers the USB stick: a part of the download section, and a News
-  entry for 17 December.** (D-417, not D-416: D-414 and D-415 are taken on `feat/table-iso`, games-service PR #621,
-  which may take D-416 too.) Klaus: once the stick of D-414 is published beside the installers, the website should
+- **D-419 · 2026-12-15 · Klaus** — **The website offers the USB stick: a part of the download section, and a News
+  entry for 17 December.** (D-419: D-414 to D-418 are taken by the USB stick's pull requests #621, #623 and #624.)
+  Klaus: once the stick of D-414 is published beside the installers, the website should
   offer it as the easy start.
   - **Download section** (`/#download`, its own place `/#usb-stick`): *Easy start: a USB stick*, a box under the
     packages: what it is in three sentences (no installation, a PC or laptop starts from it, everything on the stick,
