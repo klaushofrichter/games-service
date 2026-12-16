@@ -33,7 +33,8 @@ describe("the stick's sound, keys and hardware (D-418)", () => {
     const k = lib("keys");
     expect(k).toContain('runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid"');
     expect(k).toContain("wpctl set-volume -l 1.0"); // never above 100 %
-    expect(k).toContain("brightnessctl -q -n 5% set 10%-"); // never dark
+    expect(k).toContain("brightnessctl -q -c backlight -n 5% set 10%-"); // the screen only, never dark
+    expect(k).not.toMatch(/brightnessctl -q set/);
     // thd runs the commands as root (not "nobody"): no --user in its command line
     const unit = iso("config/includes.chroot/etc/systemd/system/triggerhappy.service.d/game-table.conf");
     expect(unit).toMatch(/^ExecStart=\/usr\/sbin\/thd /m);

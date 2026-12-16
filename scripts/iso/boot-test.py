@@ -332,11 +332,14 @@ if b and a:
         if "clock:" in line or "the clock" in line:
             print("  " + line, flush=True)
     # Sound and keys (D-418): the output at 90 % at the start, the keys turn it, "About this computer" knows the machine.
-    expect(re.search(r"--- sound: Volume: 0\.9", sess) is not None, "B: the board's sound output starts at 90 %, unmuted")
+    start = re.findall(r"--- sound: Volume: ([\d.]+)(\s*\[MUTED\])?", sess)
+    expect(bool(start) and float(start[-1][0]) >= 0.9 and not start[-1][1], "B: the board's sound output starts at 90 % or more, unmuted")
     keys = b.get("home/rw/table/.local/share/game-table-iso/keys.log", "")
     print("B: keys.log:\n  " + "\n  ".join(keys.splitlines()[-6:]), flush=True)
-    expect("volume-down: sound Volume: 0.85" in keys and "volume-down: sound Volume: 0.80" in keys, "B: the volume-down key turns the sound down (90 → 85 → 80 %)")
-    expect(re.search(r"mute: sound Volume: 0\.80 \[MUTED\]", keys) is not None, "B: the mute key mutes")
+    downs = [float(v) for v in re.findall(r"volume-down: sound Volume: ([\d.]+)", keys)]
+    expect(bool(start) and len(downs) >= 2 and abs(downs[-2] - (float(start[-1][0]) - 0.05)) < 0.001 and abs(downs[-1] - (downs[-2] - 0.05)) < 0.001, "B: the volume-down key turns the sound down by 5 % each press")
+    mutes = re.findall(r"mute: sound Volume: [\d.]+( \[MUTED\])?", keys)
+    expect(len(mutes) >= 2 and mutes[-2] == " [MUTED]" and mutes[-1] == "", "B: the mute key mutes, and again unmutes")
     expect(re.search(r"about: Computer: QEMU", sess) is not None, "B: About this computer names the machine (DMI)")
     expect(re.search(r"about: Sound power saving: snd_hda_intel power_save 0, controllers on", sess) is not None, "B: the sound device is never powered down when idle (no hiss or pop)")
     for line in sess.splitlines():

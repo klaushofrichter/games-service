@@ -1,7 +1,8 @@
 #!/bin/bash
 # Game Table's USB stick (D-418): what the laptop's volume and brightness keys do (triggerhappy runs it, as root).
 #   keys volume-up | volume-down | mute | brightness-up | brightness-down
-# The sound is the board's (PipeWire of the user "table"); brightness through brightnessctl, never below 5 %.
+# The sound is the board's (PipeWire of the user "table"); brightness through brightnessctl, the screen's backlight
+# only (never a keyboard's LEDs), never below 5 %.
 user=table
 uid=$(id -u "$user" 2>/dev/null) || exit 0
 as_user() { runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" "$@"; }
@@ -10,13 +11,13 @@ case "$1" in
   volume-up) as_user wpctl set-mute "$sink" 0; as_user wpctl set-volume -l 1.0 "$sink" 5%+ ;;
   volume-down) as_user wpctl set-volume "$sink" 5%- ;;
   mute) as_user wpctl set-mute "$sink" toggle ;;
-  brightness-up) brightnessctl -q set 10%+ ;;
-  brightness-down) brightnessctl -q -n 5% set 10%- ;;
+  brightness-up) brightnessctl -q -c backlight set 10%+ ;;
+  brightness-down) brightnessctl -q -c backlight -n 5% set 10%- ;;
   *) exit 1 ;;
 esac
 # What it did, for the computer page's "About this computer" and for finding problems (the last 100 keys).
 log="/home/$user/.local/share/game-table-iso/keys.log"
 mkdir -p "$(dirname "$log")"
-printf '%s %s: sound %s, brightness %s\n' "$(date -u +%FT%TZ)" "$1" "$(as_user wpctl get-volume "$sink" 2>/dev/null || echo '?')" "$(brightnessctl -m 2>/dev/null | cut -d, -f4 | head -1)" >> "$log"
+printf '%s %s: sound %s, brightness %s\n' "$(date -u +%FT%TZ)" "$1" "$(as_user wpctl get-volume "$sink" 2>/dev/null || echo '?')" "$(brightnessctl -m -c backlight 2>/dev/null | cut -d, -f4 | head -1)" >> "$log"
 tail -n 100 "$log" > "$log.new" && mv "$log.new" "$log"
 chown "$user:" "$log"

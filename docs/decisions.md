@@ -5787,7 +5787,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     a newer kernel from trixie-backports is a possible next step, decided once *About this computer* from the real
     laptop shows its sound hardware and codec, not switched blindly.
   - Checks: `tests/stick-hardware.test.ts`; the QEMU test adds an Intel HD Audio card and presses the media keys
-    through QEMU's keyboard: the output starts at 90 %, volume-down turns it to 85 % and 80 %, mute mutes, and
-    About this computer names the machine.
+    through QEMU's keyboard: the output starts at 90 % or more, unmuted, each volume-down press turns it down by
+    5 %, mute mutes and unmutes, and About this computer names the machine and shows the power saving off.
   *Implementation (Claude):* `scripts/iso/config/` (packages, `triggerhappy` triggers and drop-in, `keys`, `about`,
   the session, the computer page), `scripts/iso/boot-test.py`, `docs/install/usb-stick.md`.
