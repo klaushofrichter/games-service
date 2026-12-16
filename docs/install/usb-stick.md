@@ -120,8 +120,9 @@ table's starter can set), and the page uses NetworkManager, Debian's own network
 
 ## Private games with a game key
 
-A game key (`gtk_…`, from Klaus, see [private games](private-games.md)) downloads the private games it covers from
-games.skylar.technology, without a GitHub account. On the board: **Advanced › This computer › Wi-Fi, keyboard and
+A game key (`gtk_…`) downloads the private games it covers from games.skylar.technology, without a GitHub account.
+It comes from whoever runs the Game Table service: for games.skylar.technology, ask Klaus, who makes it in the console
+under *Game keys* ([how a key is made](private-games.md#for-whoever-runs-the-service-making-a-key)). On the board: **Advanced › This computer › Wi-Fi, keyboard and
 power**, part *Private games*:
 
 1. Type the key into the field (with the keyboard, or the keyboard on the screen) and press **Download**. Or press

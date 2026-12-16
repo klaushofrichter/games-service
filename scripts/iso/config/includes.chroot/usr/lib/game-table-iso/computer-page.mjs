@@ -160,6 +160,7 @@ function gamesSection(s, confirm) {
     : "";
   return `<h2 id="games">Private games</h2>
 <p class="faint">A game key (it starts with gtk_) downloads the private games it covers from games.skylar.technology, without a GitHub account. ${where}</p>
+<p class="faint">A game key comes from whoever runs the Game Table service: for games.skylar.technology, ask Klaus, who makes one in the console under <i>Game keys</i>.</p>
 <p>${keyLine}</p>${pk ? `<ul>${pk}</ul>` : ""}
 ${ask}${jobHtml}${phone}
 ${job?.running ? "" : `<form method="post" action="/games/download" class="net"><input class="pw" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="gtk_…" required><button>Download</button></form>

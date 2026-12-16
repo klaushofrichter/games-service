@@ -170,6 +170,7 @@ describe("forgetting the key on the computer page (D-417)", () => {
 
     const plain = await (await fetch(`${base}/`)).text();
     expect(plain).toContain("Forget the key…");
+    expect(plain).toContain("A game key comes from whoever runs the Game Table service");
     expect(plain).not.toContain("remove its 2 games");
     const ask = await (await fetch(`${base}/?confirm=forget`)).text();
     expect(ask).toContain("Forget the key and remove its 2 games from this stick?");

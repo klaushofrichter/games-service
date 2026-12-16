@@ -5721,7 +5721,13 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     Checks: `tests/remove-key-games.test.ts` (only key packages go, public ones stay, a record that names another
     folder stays, the key and its state are gone, the key is never printed), the page's confirmation and restart in
     `tests/game-key-page.test.ts`, and the real starter's option in `scripts/iso/game-key-check.mjs`.
+  - *Where a key comes from (Klaus, 2026-12-16):* the guides say it: players ask whoever runs the service (for
+    games.skylar.technology, Klaus); whoever runs it makes the key in the console (games-console.skylar.technology,
+    *Game keys*: a name, 1 to 12 months, all or some private repositories), where it is shown once (the service keeps
+    only its hash, `hashKey`), and revokes it there. The stick's page says where keys come from under its field, and
+    the console's *New game key* note names the stick's place for it (Advanced › This computer › Private games).
   *Implementation (Claude):* `scripts/package/{launch,game-keys}.ts` (`--remove-games`, `removeKeyPackages`),
+  `apps/cloud/public/admin.html` (the new key's note),
   `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{game-key-page,computer-page}.mjs`,
   its `session`, `scripts/iso/game-key-check.mjs`, `scripts/iso/boot-test.py`, `.github/workflows/local-table-packages.yml`,
   `docs/install/{usb-stick,private-games}.md`.

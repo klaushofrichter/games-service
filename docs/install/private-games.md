@@ -23,6 +23,16 @@ computer. No GitHub account is needed.
 Ask **Klaus Hofrichter**, who runs Game Table. Say who it is for. He creates the key in the Game Table console and
 sends it to you, usually with the command line to run.
 
+### For whoever runs the service: making a key
+
+Keys are made in the Game Table console, [games-console.skylar.technology/admin](https://games-console.skylar.technology/admin),
+section **Game keys**: who it is for (a name), how long it may download (1, 3, 6 or 12 months), and which private
+repositories it covers (all of them, also ones added later, or some you tick), then **Create key**. The key is shown
+**once**, with ready command lines and where the USB stick takes it: copy it then. The service keeps only a
+fingerprint (a hash) of it, so nobody can show it again; a lost key is replaced by a new one. The same section lists
+every key with its validity, last use and downloads, and changes its validity or repositories (**Edit**), stops it at
+once (**Revoke**: it downloads nothing more, the games already downloaded keep working) or removes it (**Delete**).
+
 ## Use it
 
 You need Game Table installed first: follow the install guide for [Windows](windows.md), [macOS](macos.md) or

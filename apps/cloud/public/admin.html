@@ -595,7 +595,7 @@ $("#key-form").addEventListener("submit", async (e) => {
       <div class="copyline"><span class="mono" id="key-new" style="font-size:17px;color:var(--brass)">${esc(r.key)}</span><button type="button" class="copy" data-key-copy="key-new" id="key-copy" title="Copy key" aria-label="Copy key">${COPY_ICON}</button></div>
       ${line("key-cmd-download", "Download the games (no table is started; then start Game Table as usual):", c.download)}
       ${line("key-cmd-start", "Or start the table, downloading first:", c.start)}
-      <div class="muted" style="margin-top:8px">Downloads until ${day(r.expiresAt)} · ${r.scope.kind === "all" ? "all private repositories, also ones added later" : esc(r.scope.repos.join(", "))}. On Windows the command is <span class="mono">game-table.cmd</span> in Game Table's folder; on a Mac, <span class="mono">game-table.command</span> in the app (the install guide, <em>Private games with a game key</em>).
+      <div class="muted" style="margin-top:8px">Downloads until ${day(r.expiresAt)} · ${r.scope.kind === "all" ? "all private repositories, also ones added later" : esc(r.scope.repos.join(", "))}. On Windows the command is <span class="mono">game-table.cmd</span> in Game Table's folder; on a Mac, <span class="mono">game-table.command</span> in the app; on the USB stick, no command: the key goes in on the board under Advanced › This computer › Private games (the install guide, <em>Private games with a game key</em>).
       Copy it now: the service keeps only a fingerprint, so it is not shown again.</div></div>`;
     $("#key-name").value = "";
     refresh();
