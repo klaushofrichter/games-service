@@ -222,7 +222,7 @@ def stick_files(label):
             got = {}
             for rel in ["persistence.conf", "game-table-persistence.log", "home/rw/table/.local/share/game-table/data/table-key",
                         "home/rw/table/.local/share/game-table-iso/starter.log", "home/rw/table/.local/share/game-table-iso/session.log",
-                        "home/rw/table/.local/share/game-table-iso/computer-page.log"]:
+                        "home/rw/table/.local/share/game-table-iso/computer-page.log", "home/rw/table/.local/share/game-table-iso/keys.log"]:
                 p = os.path.join(m, rel)
                 if os.path.exists(p):
                     got[rel] = open(p, errors="replace").read()
@@ -284,12 +284,19 @@ os.chmod(os.path.join(home_dir, "game-key"), 0o600)
 sh(f"umount {m} && losetup -d {loop}")
 BEHIND = datetime.timedelta(hours=6)
 rtc_base = datetime.datetime.now(datetime.timezone.utc) - BEHIND
-vm = Vm("B-uefi-secureboot-online", [*UEFI_SB, *STICK, *DISK, *ONLINE, "-rtc", f"base={rtc_base.strftime('%Y-%m-%dT%H:%M:%S')},clock=host", "-no-shutdown"])
+# A sound card (Intel HD Audio, no output on the runner), so the board has a sound output and the keys can turn it.
+SOUND = ["-audiodev", "none,id=snd0", "-device", "intel-hda", "-device", "hda-output,audiodev=snd0"]
+vm = Vm("B-uefi-secureboot-online", [*UEFI_SB, *STICK, *DISK, *ONLINE, *SOUND, "-rtc", f"base={rtc_base.strftime('%Y-%m-%dT%H:%M:%S')},clock=host", "-no-shutdown"])
 up = vm.wait_table(10)
 expect(up, "B: the table answers on /health (with the internet, the hardware clock 6 hours behind)")
 t_up = datetime.datetime.now(datetime.timezone.utc)
 if up:
     time.sleep(40)
+    # The laptop's keys (D-418): volume down twice, mute, unmute (the keyboard's media keys, as a laptop's Fn keys send them).
+    for k in ["volumedown", "volumedown", "audiomute", "audiomute"]:
+        vm.monitor(f"sendkey {k}")
+        time.sleep(1.5)
+    time.sleep(3)
 vm.screenshot("B-board")
 rtc_after = vm.power_off_and_read_rtc()
 now = datetime.datetime.now(datetime.timezone.utc)
@@ -323,6 +330,17 @@ if b and a:
     expect("CERT_NOT_YET_VALID" not in log and "clock seems wrong" not in log, "B: no certificate time error (the clock was right before the starter asked)")
     for line in sess.splitlines():
         if "clock:" in line or "the clock" in line:
+            print("  " + line, flush=True)
+    # Sound and keys (D-418): the output at 90 % at the start, the keys turn it, "About this computer" knows the machine.
+    expect(re.search(r"--- sound: Volume: 0\.9", sess) is not None, "B: the board's sound output starts at 90 %, unmuted")
+    keys = b.get("home/rw/table/.local/share/game-table-iso/keys.log", "")
+    print("B: keys.log:\n  " + "\n  ".join(keys.splitlines()[-6:]), flush=True)
+    expect("volume-down: sound Volume: 0.85" in keys and "volume-down: sound Volume: 0.80" in keys, "B: the volume-down key turns the sound down (90 → 85 → 80 %)")
+    expect(re.search(r"mute: sound Volume: 0\.80 \[MUTED\]", keys) is not None, "B: the mute key mutes")
+    expect(re.search(r"about: Computer: QEMU", sess) is not None, "B: About this computer names the machine (DMI)")
+    expect(re.search(r"about: Sound power saving: snd_hda_intel power_save 0, controllers on", sess) is not None, "B: the sound device is never powered down when idle (no hiss or pop)")
+    for line in sess.splitlines():
+        if "about:" in line or "--- sound" in line:
             print("  " + line, flush=True)
     page = b.get("home/rw/table/.local/share/game-table-iso/computer-page.log", "")
     expect("QR codes for the phone's game key page: ok" in page, "B: the computer page runs, with QR codes for the phone's game key page (D-417)")

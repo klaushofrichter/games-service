@@ -10,7 +10,7 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { downloads, waitForClock, clockState, lanAddress, phoneServer, phoneTokens, runStarter, parseStarterJson, GAME_KEY_RE, cleanKey } from "./game-key-page.mjs";
@@ -108,6 +108,33 @@ function run(cmd, args, timeout = 30000) {
 
 const keyboardFile = join(homedir(), ".config", "game-table-iso", "keyboard");
 
+/** `wpctl get-volume` ("Volume: 0.90 [MUTED]") as { volume: 0…1.5, muted }, or null (no sound output). */
+export function parseVolume(text) {
+  const m = String(text ?? "").match(/Volume:\s*([\d.]+)(\s*\[MUTED\])?/);
+  return m ? { volume: Number(m[1]), muted: !!m[2] } : null;
+}
+
+/** `brightnessctl -m -c backlight` ("intel_backlight,backlight,120,47%,255") as { device, percent }, or null. */
+export function parseBrightness(text) {
+  const [device, cls, , pct] = String(text ?? "").trim().split("\n")[0].split(",");
+  return device && cls === "backlight" && /^\d+%$/.test(pct ?? "") ? { device, percent: Number(pct.slice(0, -1)) } : null;
+}
+
+/** A short tone as a WAV file (16-bit mono), for the page's test sound: 660 Hz, 0.6 s, faded in and out. */
+export function wavTone(freq = 660, ms = 600, rate = 48000) {
+  const n = Math.round((rate * ms) / 1000);
+  const b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVE", 8); b.write("fmt ", 12);
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  const fade = Math.round(rate * 0.03);
+  for (let i = 0; i < n; i++) {
+    const env = Math.min(1, i / fade, (n - i) / fade);
+    b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * freq * i) / rate) * 0.6 * env * 32767), 44 + i * 2);
+  }
+  return b;
+}
+
 async function status(ctx) {
   const dev = await run("nmcli", ["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]);
   const devices = dev.out.split("\n").filter(Boolean).map(splitTerse).map(([device, type, state, connection]) => ({ device, type, state, connection }));
@@ -125,7 +152,10 @@ async function status(ctx) {
   const phoneUrl = phone && ctx.phoneLink ? ctx.phoneLink : null;
   const phoneQr = phoneUrl ? await qrcode().toString(phoneUrl, { type: "svg", margin: 1, color: { dark: "#000000", light: "#ffffff" } }).catch(() => "") : "";
   const clock = await clockState();
-  return { clock, memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: { installed, job: ctx.dl.state(), phone, phoneUrl, phoneQr } };
+  const sound = parseVolume((await run("wpctl", ["get-volume", "@DEFAULT_AUDIO_SINK@"])).out);
+  const brightness = parseBrightness((await run("brightnessctl", ["-m", "-c", "backlight"])).out);
+  const about = (await run("/usr/lib/game-table-iso/about", [], 15000)).out.split("\n").filter((l) => l.includes(": "));
+  return { sound, brightness, about, clock, memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: { installed, job: ctx.dl.state(), phone, phoneUrl, phoneQr } };
 }
 
 /** The private games' part of the page (D-417): the key, the download, the phone's code, what is installed. */
@@ -218,7 +248,16 @@ ${nets}
 ${saved}
 ${gamesSection(s, confirm)}
 <h2>Memory</h2><p>${s.memory.on ? "On: the table's data and the Wi-Fi networks are kept on the stick." : "Off: nothing is kept after power off."}</p>${s.memory.last ? `<div class="faint">${esc(s.memory.last)}</div>` : ""}
+<h2>Sound</h2>${s.sound
+    ? `<form method="post" action="/sound" class="row"><input type="range" name="volume" min="0" max="100" step="5" value="${Math.round(s.sound.volume * 100)}" style="flex:1 1 260px" onchange="this.form.requestSubmit()"><span class="faint">${Math.round(s.sound.volume * 100)} %${s.sound.muted ? ", muted" : ""}</span></form>
+<div class="row" style="margin-top:8px"><form method="post" action="/sound"><input type="hidden" name="mute" value="${s.sound.muted ? "off" : "on"}"><button class="quiet">${s.sound.muted ? "Unmute" : "Mute"}</button></form><form method="post" action="/sound/test"><button class="quiet">Test sound</button></form></div>
+<p class="faint">The laptop's volume keys do the same. A game's own volume comes on top of this.</p>`
+    : `<p class="faint">No sound output found on this computer.</p>`}
+${s.brightness ? `<h2>Screen brightness</h2><form method="post" action="/brightness" class="row"><input type="range" name="percent" min="5" max="100" step="5" value="${s.brightness.percent}" style="flex:1 1 260px" onchange="this.form.requestSubmit()"><span class="faint">${s.brightness.percent} %</span></form>` : ""}
 <h2>Keyboard</h2><form method="post" action="/keyboard" class="row"><select name="layout">${LAYOUTS.map(([id, name]) => `<option value="${id}"${id === s.layout ? " selected" : ""}>${esc(name)}</option>`).join("")}</select><button>Use</button></form>
+<details style="margin-top:28px"><summary style="font-size:24px;font-weight:600;cursor:pointer">About this computer</summary>
+<p class="faint">For finding problems with this computer's hardware: a photo of this list helps.</p>
+<ul>${(s.about ?? []).map((l) => { const i = l.indexOf(": "); return `<li><b>${esc(l.slice(0, i))}</b>: ${esc(l.slice(i + 2)) || "–"}</li>`; }).join("")}</ul></details>
 <h2>Power</h2><p class="faint">Power off, then take the stick out: the computer is as it was. Its own disks were never used.</p>
 <div class="row"><form method="post" action="/power"><input type="hidden" name="do" value="off"><button>Power off</button></form>
 <form method="post" action="/power"><input type="hidden" name="do" value="restart"><button class="quiet">Restart</button></form></div>
@@ -368,6 +407,28 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
         await mkdir(dirname(keyboardFile), { recursive: true });
         await writeFile(keyboardFile, id + "\n");
         m = r.ok ? `The keyboard is ${LAYOUTS.find(([l]) => l === id)[1]} now, also at the next starts.` : `Saved for the next start (${r.err}).`;
+      } else if (url.pathname === "/sound") {
+        // (D-418) The board's sound output: a volume 0–100 %, or mute on/off.
+        const sink = "@DEFAULT_AUDIO_SINK@";
+        if (f.mute === "on" || f.mute === "off") await run("wpctl", ["set-mute", sink, f.mute === "on" ? "1" : "0"]);
+        else {
+          const v = Math.max(0, Math.min(100, Math.round(Number(f.volume))));
+          if (!Number.isFinite(v)) return send(400, "text/plain", "volume 0 to 100");
+          await run("wpctl", ["set-mute", sink, "0"]);
+          await run("wpctl", ["set-volume", sink, (v / 100).toFixed(2)]);
+        }
+        const now = parseVolume((await run("wpctl", ["get-volume", sink])).out);
+        m = now ? `Sound: ${Math.round(now.volume * 100)} %${now.muted ? ", muted" : ""}.` : "No sound output found.";
+      } else if (url.pathname === "/sound/test") {
+        const file = join(tmpdir(), "game-table-test-sound.wav");
+        await writeFile(file, wavTone());
+        const r = await run("pw-play", [file], 10000);
+        m = r.ok ? "A test sound played: if you heard nothing, turn the sound up (or check the computer's speakers)." : "The test sound could not play: no sound output found.";
+      } else if (url.pathname === "/brightness") {
+        const p = Math.max(5, Math.min(100, Math.round(Number(f.percent))));
+        if (!Number.isFinite(p)) return send(400, "text/plain", "percent 5 to 100");
+        const r = await run("brightnessctl", ["-q", "-c", "backlight", "set", `${p}%`]);
+        m = r.ok ? `Screen brightness: ${p} %.` : "The brightness could not be set on this computer.";
       } else if (url.pathname === "/games/download") {
         const key = cleanKey(f.key);
         if (!GAME_KEY_RE.test(key)) m = "That is not a game key: a game key starts with gtk_ and is about 47 characters long.";

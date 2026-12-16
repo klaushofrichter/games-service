@@ -21,6 +21,9 @@ chmod 755 /usr/lib/game-table-iso/clock-sync
 systemctl disable chrony.service 2>/dev/null || true
 systemctl mask chrony.service chronyd.service chrony-wait.service
 systemctl enable game-table-clock.service
+# The laptop's volume and brightness keys without a desktop (D-418), and "About this computer".
+chmod 755 /usr/lib/game-table-iso/keys /usr/lib/game-table-iso/about
+systemctl enable triggerhappy.service
 grep -q '^rtcsync' /etc/chrony/chrony.conf && { echo "chrony.conf must not have rtcsync" >&2; exit 1; }
 # The image's build time: the HTTP Date fallback never sets the clock before it.
 date -u +%FT%TZ > /usr/lib/game-table-iso/build-time

@@ -5757,3 +5757,37 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{game-key-page,computer-page}.mjs`,
   its `session`, `scripts/iso/game-key-check.mjs`, `scripts/iso/boot-test.py`, `.github/workflows/local-table-packages.yml`,
   `docs/install/{usb-stick,private-games}.md`.
+
+- **D-418 · 2026-12-16 · Klaus** — **The USB stick's sound, keys and hardware.** Klaus's test on the Samsung Galaxy
+  laptop: the stick works well (a private game with a game key; Wi-Fi and key kept across a restart), but the sound is
+  barely audible at a game's full volume, and the Fn keys (volume, brightness) do nothing: nothing handles media keys
+  without a desktop.
+  - *Sound:* at the start of the board's session the sound card's own controls (Master, Speaker, PCM, …) go to 100 %
+    and unmuted (Headphone 80 %), then the board's PipeWire output to at least 90 %, unmuted (`alsa-utils`, `wpctl`).
+    Turned down later it stays so until the next start.
+  - *Keys:* `triggerhappy` reads the keyboards directly (no desktop needed) and runs `keys` for KEY_VOLUMEUP/DOWN,
+    KEY_MUTE and KEY_BRIGHTNESSUP/DOWN, pressed and held: the board's sound as the user `table` (5 % steps, at most
+    100 %), the backlight with `brightnessctl` (10 % steps, never below 5 %). It runs as root (a drop-in without
+    `--user nobody`). Keys that send no event on this kernel stay without effect; the page's sliders do the same.
+  - *The computer page:* *Sound* (a volume slider, mute, a test tone) and *Screen brightness* (only with a backlight);
+    *About this computer* (`about`: DMI model and firmware, kernel, UEFI/Secure Boot or BIOS, graphics driver, sound
+    cards and codecs, the sound output and its volume, the speaker controls, the backlight, the Wi-Fi chip and driver,
+    the keyboards, the last keys), for a photo when hardware doesn't work. Read only. The session's log has it too.
+  - *No hiss when idle:* after a game had ended the laptop hissed now and then: most likely the sound device powered
+    down and up by power saving (WirePlumber suspends an idle output after 5 s; the codec's own power saving), which on
+    many laptop amplifiers hisses or pops each time. So the output never suspends (WirePlumber:
+    `session.suspend-timeout-seconds = 0` for ALSA nodes), and the codec and controller stay powered
+    (`snd_hda_intel power_save=0 power_save_controller=N`; a udev rule sets the PCI sound controllers' and HDA codecs'
+    `power/control` to `on`, which covers SOF too). An idle codec draws well under a watt. Not certain it was that:
+    Klaus checks on the next stick; About this computer shows the settings in effect.
+  - *Generic, not per model (Klaus):* the laptop is a Samsung NP950XCJ (Galaxy Book2 Pro, 15"); it is a data point,
+    not a target: no per-model quirks, only choices that help many computers.
+  - *Kernel:* the image keeps Debian 13's kernel (6.12). Some Samsung Galaxy Book models' speaker amplifiers (e.g.
+    MAX98390) need newer kernel quirks, and their Fn keys the `samsung-galaxybook` platform driver (6.14 and later):
+    a newer kernel from trixie-backports is a possible next step, decided once *About this computer* from the real
+    laptop shows its sound hardware and codec, not switched blindly.
+  - Checks: `tests/stick-hardware.test.ts`; the QEMU test adds an Intel HD Audio card and presses the media keys
+    through QEMU's keyboard: the output starts at 90 %, volume-down turns it to 85 % and 80 %, mute mutes, and
+    About this computer names the machine.
+  *Implementation (Claude):* `scripts/iso/config/` (packages, `triggerhappy` triggers and drop-in, `keys`, `about`,
+  the session, the computer page), `scripts/iso/boot-test.py`, `docs/install/usb-stick.md`.

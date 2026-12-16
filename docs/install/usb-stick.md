@@ -100,6 +100,17 @@ The board is the table's board, full screen. Phones scan its QR code; they must 
 computer (its Wi-Fi, or the Wi-Fi of the router its cable goes to). The screen never blanks while the board runs,
 also on a laptop's battery. Closing a laptop's lid does nothing: the board keeps running (keep it open to see it).
 
+**Sound and brightness.** The sound starts at 90 % (the sound card's speaker and master controls up and unmuted),
+since laptops often start low or muted. The sound device stays on while the board runs (no power saving), since
+powering it down and up hisses or pops on many laptops. The laptop's volume and brightness keys work (often Fn with F-keys), also
+without a desktop; and on the board, **Advanced › This computer › Wi-Fi, private games (game key), keyboard and
+power** has *Sound* (a volume slider, mute, a test sound) and *Screen brightness* (where the screen has a backlight).
+A game's own volume comes on top of the computer's.
+
+**About this computer**, at the end of that page, lists the computer's model, the Linux kernel, the graphics, sound
+and Wi-Fi hardware with their drivers, the backlight, the keyboards and the last keys pressed: if something doesn't
+work on a computer (no sound, keys that do nothing), a photo of that list tells what to fix.
+
 ## Network and Wi-Fi
 
 - **Ethernet** works by itself: plug the cable in (before or after the start).
@@ -239,7 +250,12 @@ stick out. The next start is the computer's own system.
   have the recovery key at hand first).
 - **Touch screens** work as a mouse does, through libinput. Typing a Wi-Fi password without a keyboard: the computer
   page has its own keyboard on the screen.
-- **Sound** comes through PipeWire; FM-1 Synth and the games' sounds play on the computer's speakers.
+- **Sound** comes through PipeWire; FM-1 Synth and the games' sounds play on the computer's speakers. Some laptops'
+  speaker amplifiers need a newer Linux kernel than the stick's (Debian 13's 6.12): some Samsung Galaxy Book models
+  stay very quiet or silent there, and their Fn keys need the `samsung-galaxybook` driver (kernel 6.14 and later).
+  *About this computer* shows the kernel and the sound hardware.
+- **Keys** that send no key event at all on this kernel (some laptops' Fn keys go through a vendor driver) do nothing;
+  the computer page's sliders do the same.
 - **Private games** come with a game key only ([below](#private-games-with-a-game-key)); the stick never signs in to
   GitHub.
 - **Join from anywhere** (the Game Table service) is off: there is no way on the stick yet to connect the table to the
@@ -253,7 +269,7 @@ stick out. The next start is the computer's own system.
 | --- | --- | --- |
 | QEMU/KVM, OVMF (UEFI, Secure Boot on, Microsoft keys), USB stick | UEFI | the workflow's test: board, memory partition, internal disk unchanged |
 | QEMU/KVM, SeaBIOS, CD | legacy BIOS | the workflow's test: board, no memory partition, internal disk unchanged |
-| Samsung Galaxy laptop (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone) |
+| Samsung Galaxy Book2 Pro 15", NP950XCJ (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone) |
 | HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
 
 ## For developers
