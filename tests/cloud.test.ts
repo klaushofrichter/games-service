@@ -73,9 +73,15 @@ describe("cloud service", () => {
       expect(g).toContain("https://github.com/klaushofrichter/games-service/releases/");
       guides.push(g);
     }
+    // The USB stick's guide (D-414, D-419): served too, since the Linux guide links it relatively, and the download
+    // section's box links it here.
+    const stick = await fetch(`${base}/docs/install/usb-stick.md`);
+    expect(stick.status).toBe(200);
+    expect(stick.headers.get("content-type")).toMatch(/^text\/markdown/);
+    expect(await stick.text()).toMatch(/^# Game Table on a USB stick\n[\s\S]*## Write the stick/);
     expect((await fetch(`${base}/docs/install/other.md`)).status).toBe(404);
     const home = await (await fetch(`${base}/`)).text();
-    for (const os of ["windows", "macos", "linux"]) expect(home).toContain(`href="/docs/install/${os}.md"`);
+    for (const os of ["windows", "macos", "linux", "usb-stick"]) expect(home).toContain(`href="/docs/install/${os}.md"`);
     expect(home).toContain('id="download-prompt"');
     // Only public repositories: no private game repository is named as a source.
     for (const t of [text, guide, local, ...guides]) expect(t).not.toMatch(/loopy-game|starforge-game|traders-game/);
