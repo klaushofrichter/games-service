@@ -195,12 +195,13 @@ own disks or settings. It is enforced in several layers:
 6. **The hardware clock is never written; the system clock follows the network.** Windows keeps the computer's
    hardware clock (RTC) in local time, and the stick reads it as UTC: in US Central its clock starts 6 hours behind,
    and secure connections (GitHub, the game key service) fail because their certificates look not yet valid. So,
-   once online, the stick sets its **system** clock from the network: chrony with well-known servers
-   (`2.debian.pool.ntp.org`, and `time.cloudflare.com` with NTS), stepping at once however far off; where a network
-   blocks NTP, once from the `Date` header of two HTTPS servers (checked against each other and the image's build
-   time). The hardware clock is never written: chrony runs without `rtcsync`, so the kernel never marks its clock
-   synchronised and never writes the RTC (its 11-minute mode); no systemd-timesyncd (it would), no `hwclock`, and
-   `/etc/adjtime` says UTC. Windows' clock is right afterwards. The table waits up to 30 seconds for the clock before
+   once online, the stick sets its **system** clock from the network: it measures the offset against well-known NTP
+   servers (`2.debian.pool.ntp.org`, and `time.cloudflare.com` with NTS, with `chronyd -Q`, which only measures) and
+   steps the clock with `date` at once however far off, again every 15 minutes; where a network blocks NTP, once from
+   the `Date` header of two web servers (plain HTTP, checked against each other and the image's build time). The
+   hardware clock is never written: setting the clock this way leaves the kernel's clock marked unsynchronised, so the
+   kernel never writes the RTC (its 11-minute mode, `CONFIG_RTC_SYSTOHC`); no time daemon runs (chrony's and
+   systemd-timesyncd would mark it synchronised), no `hwclock`, and `/etc/adjtime` says UTC. Windows' clock is right afterwards. The table waits up to 30 seconds for the clock before
    it updates its games, and a game key's download up to 20 seconds. The computer page shows the clock's state
    (*Network*); offline, the clock is the hardware clock read as UTC.
 7. **The memory partition** is made by a script that refuses unless everything checks out: it takes the disk the

@@ -1,7 +1,7 @@
 # Game Table's USB stick (D-414): what the board needs and nothing to manage the computer's own disks.
 # Never add: grub-* (only the image's own boot loader, from live-build), os-prober, efibootmgr, udisks2, gvfs,
-# systemd-timesyncd, ntp, fake-hwclock, mdadm, lvm2 (tests/usb-stick.test.ts and the workflow check). chrony only
-# with the image's own chrony.conf: no rtcsync, so the hardware clock is never written (D-417).
+# systemd-timesyncd, ntp, fake-hwclock, mdadm, lvm2 (tests/usb-stick.test.ts and the workflow check). chrony only for
+# measuring, its daemon masked: running, it would let the kernel write the hardware clock (D-417).
 
 # The board: X, a display manager that logs in by itself, Chromium in kiosk mode
 lightdm
@@ -25,7 +25,8 @@ wireless-regdb
 iw
 polkitd
 dbus
-# The system clock from the network (never the hardware clock): chrony, with NTS for time.cloudflare.com
+# The system clock from the network (never the hardware clock): chrony's `chronyd -Q` measures it (NTS for
+# time.cloudflare.com); no chrony daemon runs (clock-sync)
 chrony
 
 # Sound (the board's browser): PipeWire, and the configuration Intel laptops' sound needs

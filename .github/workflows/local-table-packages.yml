@@ -323,6 +323,8 @@ jobs:
           # chrony sets the system clock, never the hardware clock: no rtcsync in its configuration (D-417).
           sed -n '/== the clock/,$p' out/iso/build-notes.txt | grep -q '^rtcsync' && { echo "::error::chrony.conf has rtcsync"; exit 1; }
           grep -q '^server time.cloudflare.com iburst nts' out/iso/build-notes.txt || { echo "::error::chrony's configuration is not the image's"; exit 1; }
+          # and no chrony daemon (it would mark the kernel's clock synchronised: the kernel then writes the RTC)
+          grep -q '^chrony.service: /dev/null' out/iso/build-notes.txt || { echo "::error::chrony.service is not masked"; exit 1; }
           # live-boot looks for the named medium only, never scans the computer's disks (the chroot hook's patch).
           grep -q 'Game Table (D-414): the named medium only' out/iso/build-notes.txt || { echo "::error::live-boot is not patched"; exit 1; }
           sha256sum "$iso"

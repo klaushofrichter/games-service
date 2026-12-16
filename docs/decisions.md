@@ -5729,12 +5729,16 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *The clock (Klaus's test on the Samsung laptop, US Central, 2026-12-16):* the key went in from the phone, but the
     download failed with CERT_NOT_YET_VALID: the stick read Windows' local-time RTC as UTC, 6 hours behind, and never
     set its clock. Now, keeping Klaus's rule that the RTC is never written, the system clock follows the network:
-    chrony (with the image's own `chrony.conf`: `2.debian.pool.ntp.org`, `time.cloudflare.com` with NTS and
-    `nocerttimecheck 1`, `makestep 1 -1`, no `rtcsync`, so the kernel's clock is never marked synchronised and its
-    11-minute RTC write stays off; the build notes print `CONFIG_RTC_SYSTOHC` and the workflow refuses an `rtcsync`),
-    and where NTP is blocked once the HTTPS `Date` header of games.skylar.technology and github.com (certificates
-    unchecked for that header only; two answers within 2 minutes, after the image's build time), set with `date`
-    (`clock-sync`, `game-table-clock.service`, its state in `/run/game-table-clock`). The session waits up to 30 s
+    `clock-sync` (`game-table-clock.service`, its state in `/run/game-table-clock`) measures the offset against
+    Klaus's well-known servers with `chronyd -Q` (measure only; `2.debian.pool.ntp.org`, `time.cloudflare.com` with
+    NTS and `nocerttimecheck 1`, no `rtcsync`) and steps the clock with `date` however far off (the `makestep 1 -1`
+    behaviour), again every 15 minutes; where NTP is blocked, once from the plain-HTTP `Date` header of
+    games.skylar.technology and github.com (two answers within 2 minutes, after the image's build time). No chrony
+    daemon: the first QEMU run showed that chronyd, even without `rtcsync`, marks the kernel's clock synchronised
+    ("System clock synchronized: yes"), and with `CONFIG_RTC_SYSTOHC=y` (the build notes print it) the kernel then
+    writes the RTC every 11 minutes; `date` (settimeofday) leaves it unsynchronised. chrony's units are masked, and
+    the workflow refuses an image where they aren't. Plain HTTP for the fallback, not HTTPS with certificates
+    unchecked: the header is no less trustworthy, and nothing disables certificate checks (CodeQL). The session waits up to 30 s
     for it before the starter's GitHub update, a key's download up to 20 s. A certificate time error now says the
     computer's clock seems wrong, in the starter for every table (`clockWrong`) and on the stick's page (it corrects
     itself once online; Download again). A key the service couldn't be asked about stays saved (the starter's rule:
@@ -5748,7 +5752,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     prefix of at most 9 characters and never gives it to a remote board (`privateGamesOf`, `forClient`).
   *Implementation (Claude):* `scripts/package/{launch,game-keys}.ts` (`--remove-games`, `removeKeyPackages`,
   `privateGamesSummary`, `clockWrong`), `apps/table-host/src/{main,host,table,server}.ts` and the board's Advanced
-  (`privateGamesOf`, the Private games line), `scripts/iso/config/` (chrony, `clock-sync`, `https-date.mjs`),
+  (`privateGamesOf`, the Private games line), `scripts/iso/config/` (chrony.conf, `clock-sync`, `http-date.mjs`),
   `apps/cloud/public/admin.html` (the new key's note),
   `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{game-key-page,computer-page}.mjs`,
   its `session`, `scripts/iso/game-key-check.mjs`, `scripts/iso/boot-test.py`, `.github/workflows/local-table-packages.yml`,

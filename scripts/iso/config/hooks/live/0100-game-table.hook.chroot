@@ -14,11 +14,15 @@ chmod 755 /usr/lib/game-table-iso/session /usr/lib/game-table-iso/make-persisten
 chown -R root:root /opt/game-table
 
 systemctl enable game-table-persistence.service
-# The system clock from the network, never the hardware clock (D-417): chrony (no rtcsync), and the HTTPS fallback.
+# The system clock from the network, never the hardware clock (D-417): clock-sync measures with `chronyd -Q` and sets
+# the clock with `date`. No chrony daemon: as a daemon it marks the kernel's clock synchronised, and the kernel then
+# writes the RTC every 11 minutes (CONFIG_RTC_SYSTOHC).
 chmod 755 /usr/lib/game-table-iso/clock-sync
-systemctl enable chrony.service game-table-clock.service
+systemctl disable chrony.service 2>/dev/null || true
+systemctl mask chrony.service chronyd.service chrony-wait.service
+systemctl enable game-table-clock.service
 grep -q '^rtcsync' /etc/chrony/chrony.conf && { echo "chrony.conf must not have rtcsync" >&2; exit 1; }
-# The image's build time: the HTTPS Date fallback never sets the clock before it.
+# The image's build time: the HTTP Date fallback never sets the clock before it.
 date -u +%FT%TZ > /usr/lib/game-table-iso/build-time
 systemctl enable NetworkManager.service
 systemctl set-default graphical.target

@@ -91,6 +91,7 @@ cp live-image-amd64.packages "$out/game-table-usb-stick.packages"
   grep -h 'CONFIG_RTC_SYSTOHC\|CONFIG_RTC_HCTOSYS' chroot/boot/config-* || true
   chroot chroot chronyd -v 2>/dev/null || true
   grep -v '^#' chroot/etc/chrony/chrony.conf | grep . || true
+  echo "chrony.service: $(readlink chroot/etc/systemd/system/chrony.service || echo not masked)"
 } > "$out/build-notes.txt"
 cd /
 rm -rf "$work"

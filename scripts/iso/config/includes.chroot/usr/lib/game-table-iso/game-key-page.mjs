@@ -54,7 +54,7 @@ export function runStarter(starter, args, { key, env = process.env, timeoutMs = 
 
 /** The stick's clock (clock-sync, D-417): its state line, "" without one (not on the stick). */
 export const clockState = (file = "/run/game-table-clock") => readFile(file, "utf8").then((s) => s.trim(), () => "");
-/** Whether the clock is set from the network: synced by NTP, or set from the HTTPS Date header. */
+/** Whether the clock is set from the network: synced by NTP, or set from the HTTP Date header. */
 export const clockSet = (state) => /^(synced|set)\b/.test(state);
 
 /**

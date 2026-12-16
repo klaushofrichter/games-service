@@ -103,7 +103,7 @@ class Vm:
 
     def rtc(self):
         """The virtual PC's hardware clock (QEMU's mc146818 RTC), as a UTC datetime, or None."""
-        text = self.monitor("qom-get /machine/rtc date")
+        text = self.monitor("qom-get /machine rtc-time")
         f = {k: int(v) for k, v in re.findall(r'"?(tm_\w+)"?\s*[:=]\s*(-?\d+)', text)}
         try:
             return datetime.datetime(f["tm_year"] + 1900, f["tm_mon"] + 1, f["tm_mday"], f["tm_hour"], f["tm_min"], f["tm_sec"], tzinfo=datetime.timezone.utc)
@@ -317,7 +317,7 @@ if b and a:
         expect(abs(t - t_up) < datetime.timedelta(minutes=5), "B: the stick's system clock was set from the network (6 hours corrected)")
     else:
         expect(False, "B: the session logged the clock")
-    expect(re.search(r"clock-sync: (synced|set)", sess) is not None, "B: clock-sync says the clock is synced (NTP) or set (HTTPS Date)")
+    expect(re.search(r"clock-sync: (synced|set)", sess) is not None, "B: clock-sync says the clock is synced (NTP) or set (HTTP Date)")
     expect("System clock synchronized: no" in sess, "B: the kernel's clock is not marked synchronised (so the kernel never writes the RTC)")
     expect("did not accept the game key gtk_QemuC" in log, "B: the saved made-up key got the service's refusal")
     expect("CERT_NOT_YET_VALID" not in log and "clock seems wrong" not in log, "B: no certificate time error (the clock was right before the starter asked)")

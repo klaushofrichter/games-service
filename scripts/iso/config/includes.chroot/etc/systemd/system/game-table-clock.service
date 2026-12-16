@@ -1,9 +1,8 @@
-# Game Table's USB stick (D-417): the system clock from the network (chrony's NTP, else once the HTTPS Date header),
-# never the hardware clock. Its state is in /run/game-table-clock for the session and the computer page.
+# Game Table's USB stick (D-417): the system clock from the network (NTP measured by `chronyd -Q`, else once the HTTP
+# Date header), never the hardware clock. Its state is in /run/game-table-clock for the session and the computer page.
 [Unit]
 Description=Game Table: the system clock from the network (never the hardware clock)
-After=chrony.service NetworkManager.service
-Wants=chrony.service
+After=NetworkManager.service
 
 [Service]
 Type=simple
