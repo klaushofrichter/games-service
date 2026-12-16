@@ -87,6 +87,10 @@ cp live-image-amd64.packages "$out/game-table-usb-stick.packages"
   grep -n -B2 -A8 'PERSISTENCE_MEDIA' chroot/usr/lib/live/boot/9990-misc-helpers.sh | head -60 || true
   grep -rn -i 'noswap\|NOSWAP' chroot/usr/lib/live/boot/ | head -5 || echo "(noswap: not a live-boot option)"
   echo "== grub config.cfg"; cat binary/boot/grub/config.cfg 2>/dev/null || true
+  echo "== the clock (D-417): the kernel's RTC writing, chrony's features and configuration"
+  grep -h 'CONFIG_RTC_SYSTOHC\|CONFIG_RTC_HCTOSYS' chroot/boot/config-* || true
+  chroot chroot chronyd -v 2>/dev/null || true
+  grep -v '^#' chroot/etc/chrony/chrony.conf | grep . || true
 } > "$out/build-notes.txt"
 cd /
 rm -rf "$work"

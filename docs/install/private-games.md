@@ -73,7 +73,7 @@ GitHub access, `--repos` still downloads repositories through GitHub as before.
 ## On the USB stick
 
 [Game Table on a USB stick](usb-stick.md#private-games-with-a-game-key) takes the key on the board: **Advanced › This
-computer › Wi-Fi, keyboard and power**, part *Private games*. Type it there, or open the page's QR code on a phone on
+computer › Wi-Fi, private games (game key), keyboard and power**, part *Private games*. Type it there, or open the page's QR code on a phone on
 the same Wi-Fi and paste it there (one key, five minutes, the table's network only); then **Restart the table with
 the games**. The stick saves the key on its memory partition, like `--save-game-key`, so later starts with the
 internet bring newer versions; without memory it lasts until power off. *Forget the key…* there asks first, naming
@@ -85,6 +85,11 @@ At each start the starter lists every repository installed from a package: its b
 version, and that it is an **installed package** downloaded from games.skylar.technology with a game key (with the
 download time), **not the live GitHub sources**. The board's notice for a table on its own says the same, and
 `--version` and `games.json` in the starter's folder list it per game.
+
+On the board, **Advanced › This computer** has a line *Private games* (on the table's own board only, never on a
+remote board): the saved key's first characters and until when it may download (never the key), and the games that
+came with it; without a key, a link to this guide. It is read at each start of the table, and only says: the key is
+set with the commands above.
 
 `installed-games` lists the installed packages without asking the service (offline too):
 

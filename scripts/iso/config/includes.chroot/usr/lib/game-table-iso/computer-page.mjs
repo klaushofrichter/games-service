@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { downloads, lanAddress, phoneServer, phoneTokens, runStarter, parseStarterJson, GAME_KEY_RE, cleanKey } from "./game-key-page.mjs";
+import { downloads, waitForClock, clockState, lanAddress, phoneServer, phoneTokens, runStarter, parseStarterJson, GAME_KEY_RE, cleanKey } from "./game-key-page.mjs";
 
 /** The table's starter (the Linux package), for the private games (D-417). */
 const STARTER_DEFAULT = "/opt/game-table/game-table";
@@ -124,7 +124,8 @@ async function status(ctx) {
   const phone = ctx.tokens.active();
   const phoneUrl = phone && ctx.phoneLink ? ctx.phoneLink : null;
   const phoneQr = phoneUrl ? await qrcode().toString(phoneUrl, { type: "svg", margin: 1, color: { dark: "#000000", light: "#ffffff" } }).catch(() => "") : "";
-  return { memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: { installed, job: ctx.dl.state(), phone, phoneUrl, phoneQr } };
+  const clock = await clockState();
+  return { clock, memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: { installed, job: ctx.dl.state(), phone, phoneUrl, phoneQr } };
 }
 
 /** The private games' part of the page (D-417): the key, the download, the phone's code, what is installed. */
@@ -144,7 +145,11 @@ function gamesSection(s, confirm) {
   if (job?.running) jobHtml = `<div class="msg" data-running>Downloading the private games for ${esc(job.key)} … <span class="faint">(this takes a moment)</span></div>`;
   else if (job) {
     const games = job.packages.filter((p) => p.downloadedNow).map((p) => `<li>${esc(p.games.join(", ") || p.repository)}</li>`).join("");
-    jobHtml = `<div class="msg">${esc(job.message)}${games ? `<ul>${games}</ul>` : ""}
+    const clockNote = job.clock
+      ? `<p><b>This computer's clock is wrong</b> (it said ${esc(job.clockAt ?? "")}), so secure connections failed. It sets itself from the internet within a minute of being online: then press <b>Download</b> again.</p>`
+      : "";
+    const keptNote = job.status === "unreachable" && job.saved ? `<p class="faint">The key is saved: the next start with the internet tries again by itself, or press Download again.</p>` : "";
+    jobHtml = `<div class="msg">${clockNote}${esc(job.message)}${keptNote}${games ? `<ul>${games}</ul>` : ""}
       ${job.exitCode === 0 ? `<form method="post" action="/games/restart" class="row" style="margin-top:10px"><button>Restart the table with the games</button><span class="faint">A game that is on ends.</span></form>` : ""}</div>`;
   }
   const phone = g.phone
@@ -207,6 +212,7 @@ ul{padding-left:22px;margin:6px 0}.row{display:flex;gap:12px;flex-wrap:wrap;alig
 <div class="top"><div><h1>This computer</h1><div class="faint">Game Table on a USB stick</div></div><a class="btn" href="${esc(board)}">Back to the board</a></div>
 ${message ? `<div class="msg">${esc(message)}</div>` : ""}
 <h2>Network</h2><ul>${conn}</ul>${s.addresses.length ? `<div class="faint">Address: ${s.addresses.map(esc).join(", ")}</div>` : ""}
+${s.clock ? `<div class="faint">Clock: ${esc(s.clock)}. It is set from the internet; the computer's own (hardware) clock is never changed.</div>` : ""}
 <h2>Wi-Fi</h2><p class="faint">Choose a network and type its password once: it is kept on the stick and used at every start. Phones must be on the same network to join.</p>
 ${nets}
 ${saved}
@@ -318,7 +324,8 @@ async function restartTableDefault(file) {
 
 export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile) } = {}) {
   const tokens = phoneTokens();
-  const dl = downloads(starter, { env });
+  // Before a key's download, the clock set from the network (D-417), for at most 20 s.
+  const dl = downloads(starter, { env, prepare: () => waitForClock(20_000) });
   let expireTimer = null;
   const ctx = { starter, tokens, dl, phoneLink: null };
   const closePhone = () => {

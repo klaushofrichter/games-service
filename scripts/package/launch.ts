@@ -904,6 +904,19 @@ async function gameKeyStep(o: Options, home: string, reposDir: string): Promise<
 const packagesJson = (pkgs: InstalledPackage[], changed: Set<string> = new Set()) =>
   pkgs.map((p) => ({ repository: p.repository, branch: p.branch, commit: p.commit, hash: p.hash, downloaded: p.downloaded, source: `game key, ${hostOf(p.service)}`, service: p.service, games: p.games, ...(changed.size ? { downloadedNow: changed.has(p.repository.toLowerCase()) } : {}) }));
 
+/**
+ * The private games with a game key on this computer, for the board (D-417): the saved key's first 9 characters and
+ * its expiry as the service last said it (never the key), and the games installed with a game key.
+ */
+export async function privateGamesSummary(home: string, reposDir: string) {
+  const saved = (await readFile(join(home, KEY_FILE), "utf8").catch(() => "")).trim();
+  const state = await readKeyState(home);
+  const prefix = saved ? saved.slice(0, 9) : "";
+  const key = prefix ? { prefix, expiresAt: state?.keyPrefix === prefix ? state.expiresAt : null } : null;
+  const packages = (await installedPackages(reposDir)).map((p) => ({ repository: p.repository, games: p.games.map((g) => ({ name: g.name || g.id, version: g.version })) }));
+  return { key, packages };
+}
+
 /** `download-games` (D-362): the key's packages, then stop. Returns the exit code (EXIT). */
 async function downloadGames(o: Options, home: string, reposDir: string): Promise<number> {
   // A key file that can't be read is no key either: with --json it is said in the JSON too (D-368), not only on stderr.
@@ -1134,6 +1147,8 @@ async function main() {
   const { have, missing } = await fetchRepos(o, home, tools, reposDir, fromKey);
   const { gamesDir, gamesList } = await buildGamesFolder(home, runtime, reposDir, have);
   const { env, phones } = await buildEnv(o, version, dataDir, gamesDir);
+  // What the board's Advanced › This computer says of private games (D-417): never the key, only its start.
+  env.TABLE_PRIVATE_GAMES = JSON.stringify(await privateGamesSummary(home, reposDir));
 
   say("");
   say(`Game Table ${version} on this computer`);

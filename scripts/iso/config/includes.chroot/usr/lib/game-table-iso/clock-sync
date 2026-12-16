@@ -1,0 +1,38 @@
+#!/bin/bash
+# Game Table's USB stick (D-417): sets the system clock from the network, never the computer's hardware clock (RTC).
+# chrony does it by NTP (its configuration has no rtcsync, so the kernel never writes the RTC). Where NTP doesn't
+# answer (UDP 123 blocked on some networks) and the computer is online, the clock is set once from the Date header of
+# two HTTPS servers (https-date.mjs: read only that header, with certificates unchecked, since a clock hours off is
+# why they fail; checked for sense against each other and the image's build time). `date` sets the system clock only.
+# The state, one line in /run/game-table-clock: "synced (NTP) …", "set (HTTPS Date) …", "waiting …", "offline …".
+STATUS=/run/game-table-clock
+NODE=/opt/game-table/node/linux-x64/node
+up() { cut -d. -f1 /proc/uptime; }
+say() { [ "$(cat "$STATUS" 2>/dev/null)" = "$1" ] || { echo "game-table-clock: $1"; printf '%s\n' "$1" > "$STATUS.new" && mv "$STATUS.new" "$STATUS"; }; }
+online_since=""
+https_done=""
+say "waiting (the clock: $(date -u +%FT%TZ))"
+while true; do
+  if chronyc -n tracking 2>/dev/null | grep -q '^Leap status *: Normal'; then
+    say "synced (NTP) $(chronyc -n tracking 2>/dev/null | awk -F': ' '/^Reference ID/ {print $2}')"
+    sleep 30
+    continue
+  fi
+  if ip route show default 2>/dev/null | grep -q . && getent hosts games.skylar.technology >/dev/null 2>&1; then
+    [ -n "$online_since" ] || online_since=$(up)
+    if [ -z "$https_done" ] && [ $(( $(up) - online_since )) -ge 12 ]; then
+      if t=$("$NODE" /usr/lib/game-table-iso/https-date.mjs 2>/dev/null) && [ -n "$t" ]; then
+        off=$(( t - $(date -u +%s) ))
+        if [ "${off#-}" -gt 60 ]; then date -u -s "@$t" >/dev/null; fi
+        https_done=1
+        say "set (HTTPS Date) at $(date -u +%FT%TZ), it was off by ${off} s"
+        continue
+      fi
+    fi
+    [ -n "$https_done" ] || say "waiting (online; NTP hasn't answered yet; the clock: $(date -u +%FT%TZ))"
+  else
+    online_since=""
+    [ -n "$https_done" ] || say "offline (the clock is the hardware clock read as UTC: $(date -u +%FT%TZ))"
+  fi
+  sleep 2
+done

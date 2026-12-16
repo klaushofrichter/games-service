@@ -314,12 +314,15 @@ jobs:
           # A GitHub release file can be at most 2 GiB.
           [ "$size" -lt 2147483648 ] || { echo "::error::the image is over 2 GB"; exit 1; }
           # Nothing that installs boot loaders, writes firmware variables, mounts or manages disks, or sets the clock.
-          bad=$(awk '{print $1}' out/iso/game-table-usb-stick.packages | sed 's/:.*//' | grep -E '^(grub-|os-prober$|efibootmgr$|udisks2$|gvfs|systemd-timesyncd$|ntp$|ntpsec$|chrony$|fake-hwclock$|mdadm$|lvm2$|live-config)' || true)
+          bad=$(awk '{print $1}' out/iso/game-table-usb-stick.packages | sed 's/:.*//' | grep -E '^(grub-|os-prober$|efibootmgr$|udisks2$|gvfs|systemd-timesyncd$|ntp$|ntpsec$|fake-hwclock$|mdadm$|lvm2$|live-config)' || true)
           [ -z "$bad" ] || { echo "::error::packages that must not be on the stick: $bad"; exit 1; }
           # The safety options on the boot menus (BIOS and UEFI).
           for o in persistence-media=removable-usb persistence-storage=filesystem noresume systemd.gpt_auto=0 live-media=/dev/disk/by-label/GAMETABLE; do
             grep -q -- "$o" out/iso/build-notes.txt || { echo "::error::$o is not on the boot menu"; exit 1; }
           done
+          # chrony sets the system clock, never the hardware clock: no rtcsync in its configuration (D-417).
+          sed -n '/== the clock/,$p' out/iso/build-notes.txt | grep -q '^rtcsync' && { echo "::error::chrony.conf has rtcsync"; exit 1; }
+          grep -q '^server time.cloudflare.com iburst nts' out/iso/build-notes.txt || { echo "::error::chrony's configuration is not the image's"; exit 1; }
           # live-boot looks for the named medium only, never scans the computer's disks (the chroot hook's patch).
           grep -q 'Game Table (D-414): the named medium only' out/iso/build-notes.txt || { echo "::error::live-boot is not patched"; exit 1; }
           sha256sum "$iso"

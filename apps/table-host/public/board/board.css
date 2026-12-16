@@ -703,3 +703,4 @@ button.pad-value { min-width: 120px; font: 600 1em var(--mono); letter-spacing: 
 #gt-saver .time { font: 300 min(14vw, 24vh)/1 system-ui, sans-serif; letter-spacing: .02em; }
 #gt-saver .date { font: 400 min(3vw, 4vh)/1.2 system-ui, sans-serif; margin-top: .4em; }
 html.gt-saver-dark body > :not(#gt-saver) { visibility: hidden; }
+.advanced .mono { font-family: var(--mono); font-size: .9em; }

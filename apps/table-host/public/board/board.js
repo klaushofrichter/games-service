@@ -3091,6 +3091,26 @@ function computerPageHere() {
 }
 
 /**
+ * Private games with a game key on this computer (D-417), from the starter's summary: the key's first characters and
+ * expiry (never the key) and the games that came with it; without a key, where one comes from. Read-only: the key is
+ * set with the starter's commands, or on the USB stick's computer page (its button, above this row). The table's own
+ * board only (the state of a remote board has no privateGames).
+ */
+const PRIVATE_GAMES_GUIDE = "https://games.skylar.technology/docs/install/private-games.md";
+function privateGamesRow() {
+  const pg = state?.privateGames;
+  if (!pg || REMOTE) return "";
+  const games = pg.packages.flatMap((p) => p.games.map((g) => `${g.name} ${g.version}`.trim()));
+  const where = computerPageHere() ? `set it on this computer's page: <b>${esc(state.computerPage.label)}</b>` : `set it with the starter: <span class="mono">game-table download-games --game-key … --save-game-key</span>`;
+  const text = pg.key
+    ? `Game key <b>${esc(pg.key.prefix)}…</b>${pg.key.expiresAt ? `, downloads until ${esc(pg.key.expiresAt.slice(0, 10))}` : ""}${games.length ? ` · ${esc(games.join(", "))}` : " · no games downloaded with it yet"}`
+    : games.length
+      ? `No game key saved; installed with one before: ${esc(games.join(", "))}`
+      : `No game key: private games need one (<a href="${PRIVATE_GAMES_GUIDE}" target="_blank" rel="noopener">how to get one</a>); ${where}`;
+  return `<div class="row" data-private-games><span>Private games <span class="faint">· ${text}</span></span></div>`;
+}
+
+/**
  * Tools that are not part of playing: AI-only simulations, the game logs and the developer setting, behind the
  * hammer-and-wrench button beside the gear. A remote board with board control gets the game logs only.
  */
@@ -3115,7 +3135,8 @@ function openAdvanced() {
         <div class="row" style="margin-top:10px"><span>Play from the board: one player's deck beside the board, no phone</span><button data-adv="board-deck" class="${state.developer?.boardDeck ? "on" : ""}" role="switch" aria-checked="${!!state.developer?.boardDeck}">${state.developer?.boardDeck ? "On" : "Off"}</button></div>
         <div class="faint" style="font-size:.7em;margin-top:6px">For developing games without a phone: the board shows one player's deck, like a remote player's page, and nobody else joins at the table (the QR code goes); remote and AI players as usual. Only while nobody is at the table with a phone. Off again when the table restarts; that player stays.</div>
         <div class="row" style="margin-top:10px"><span>What holds the game up right now: AI players, the board, the phones</span><button data-adv="live">Live status…</button></div></div>`}
-      ${(state.canQuit || computerPageHere()) && !REMOTE ? `<div class="group"><div class="eyebrow">${onScreen ? "The table's computer" : "This computer"}</div>
+      ${(state.canQuit || computerPageHere() || state.privateGames) && !REMOTE ? `<div class="group"><div class="eyebrow">${onScreen ? "The table's computer" : "This computer"}</div>
+        ${privateGamesRow()}
         ${computerPageHere() ? `<div class="row"><span>${esc(state.computerPage.label)} <span class="faint">· a page of this computer, in this window; it leads back to the board</span></span><button data-adv="computer">Open…</button></div>` : ""}
         ${state.canQuit ? `<div class="row"><span>Quit the table <span class="faint">· stops Game Table on ${onScreen ? "the table's computer (this screen only shows its board)" : "this computer"}; a game that is on ends</span></span><button data-adv="quit">Quit the table…</button></div>` : ""}</div>` : ""}
       ${serviceSettings()}

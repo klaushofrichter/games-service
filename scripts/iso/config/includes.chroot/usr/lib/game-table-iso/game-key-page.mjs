@@ -7,6 +7,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createSocket } from "node:dgram";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 
@@ -51,11 +52,32 @@ export function runStarter(starter, args, { key, env = process.env, timeoutMs = 
   });
 }
 
+/** The stick's clock (clock-sync, D-417): its state line, "" without one (not on the stick). */
+export const clockState = (file = "/run/game-table-clock") => readFile(file, "utf8").then((s) => s.trim(), () => "");
+/** Whether the clock is set from the network: synced by NTP, or set from the HTTPS Date header. */
+export const clockSet = (state) => /^(synced|set)\b/.test(state);
+
+/**
+ * Waits up to `ms` for the clock to be set from the network while the computer is online ("waiting (online…" ), so a
+ * key's download doesn't meet certificates that look not yet valid. Offline, or not on the stick: no wait.
+ */
+export async function waitForClock(ms = 20_000, { file, sleep = (t) => new Promise((ok) => setTimeout(ok, t)) } = {}) {
+  for (let waited = 0; waited < ms; waited += 500) {
+    const s = await clockState(file);
+    if (!s || clockSet(s) || !s.startsWith("waiting (online")) return s;
+    await sleep(500);
+  }
+  return clockState(file);
+}
+
+/** A certificate time error in the starter's answer (CERT_NOT_YET_VALID, CERT_HAS_EXPIRED): the clock is wrong. */
+export const clockError = (message) => /CERT_NOT_YET_VALID|CERT_HAS_EXPIRED|clock seems wrong/.test(String(message ?? ""));
+
 /**
  * The download: one at a time. `state()` says what the page shows: running since when, or the last result (status,
  * message, the games that came), and the key's start, never the key.
  */
-export function downloads(starter, { env = process.env, now = Date.now } = {}) {
+export function downloads(starter, { env = process.env, now = Date.now, prepare = async () => {} } = {}) {
   let job = null;
   return {
     state: () => job,
@@ -66,7 +88,10 @@ export function downloads(starter, { env = process.env, now = Date.now } = {}) {
       if (!GAME_KEY_RE.test(k)) return false;
       job = { running: true, started: now(), key: keyPrefix(k) };
       const mine = job;
-      void runStarter(starter, ["download-games", "--save-game-key", "--json"], { key: k, env }).then(({ code, out }) => {
+      void prepare()
+        .catch(() => {})
+        .then(() => runStarter(starter, ["download-games", "--save-game-key", "--json"], { key: k, env }))
+        .then(({ code, out }) => {
         const j = parseStarterJson(out);
         const packages = (j?.packages ?? []).map((p) => ({ repository: p.repository, downloadedNow: !!p.downloadedNow, games: (p.games ?? []).map((g) => `${g.name ?? g.id} ${g.version ?? ""}`.trim()) }));
         Object.assign(mine, {
@@ -79,6 +104,11 @@ export function downloads(starter, { env = process.env, now = Date.now } = {}) {
           expiresAt: j?.key?.expiresAt ?? null,
           packages,
           changed: packages.some((p) => p.downloadedNow),
+          // the starter keeps a key the service couldn't be asked about (it is tried again at the next start with the
+          // internet); a refused one it doesn't keep
+          saved: !!j?.key?.saved,
+          clock: clockError(j?.message),
+          clockAt: new Date(now()).toISOString().replace(/\.\d+Z$/, "Z"),
         });
       });
       return true;

@@ -40,7 +40,7 @@ browser=$!
 mark "kiosk browser started (the starting page)"
 
 export TABLE_COMPUTER_PAGE=http://127.0.0.1:8090/
-export TABLE_COMPUTER_PAGE_LABEL="Wi-Fi, keyboard and power"
+export TABLE_COMPUTER_PAGE_LABEL="Wi-Fi, private games (game key), keyboard and power"
 # Only the public game repositories the stick carries; never a sign-in, never private repositories.
 export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 export TABLE_NAME="${TABLE_NAME:-Game Table}"
@@ -51,6 +51,9 @@ export TABLE_NAME="${TABLE_NAME:-Game Table}"
   mark "the table answers on port 8080"
   sleep 20
   { systemd-analyze; systemd-analyze blame | head -15; systemd-analyze critical-chain graphical.target; } 2>&1 | sed 's/^/  analyze: /'
+  # The clock (D-417): the system clock from the network, the hardware clock never written ("System clock
+  # synchronized: no" means the kernel doesn't write the RTC either).
+  { echo "date -u: $(date -u +%FT%TZ)"; echo "clock-sync: $(cat /run/game-table-clock 2>/dev/null)"; timedatectl; chronyc -n tracking; } 2>&1 | sed 's/^/  clock: /'
 ) &
 
 attempt=0
@@ -65,7 +68,13 @@ while [ "$attempt" -lt 3 ]; do
   nmcli -t -f TYPE connection show 2>/dev/null | grep -q 802-11-wireless && wait=20
   for c in /sys/class/net/e*/carrier; do [ "$(cat "$c" 2>/dev/null)" = 1 ] && wait=20; done
   update=--no-update
-  if nm-online -q -t "$wait" && getent hosts codeload.github.com >/dev/null; then update=; fi
+  if nm-online -q -t "$wait" && getent hosts codeload.github.com >/dev/null; then
+    update=
+    # Online: the clock set from the network first (D-417), at most 30 s: with the hardware clock in local time
+    # (Windows) the stick's clock can be hours off, and GitHub's and the service's certificates would look not valid.
+    for i in $(seq 1 60); do grep -qE '^(synced|set)' /run/game-table-clock 2>/dev/null && break; sleep 0.5; done
+    mark "the clock: $(cat /run/game-table-clock 2>/dev/null) (now $(date -u +%FT%TZ))"
+  fi
   mark "starting the table ${update:-(with updates from GitHub)} (network wait up to ${wait} s)"
   # --kiosk: the board is the screen's only content (TABLE_KIOSK); --no-open: this session has opened the browser.
   /opt/game-table/game-table --kiosk --no-open --repos none $update 2>&1 | stamp | tee -a "$LOGDIR/starter.log"

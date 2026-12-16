@@ -104,7 +104,7 @@ also on a laptop's battery. Closing a laptop's lid does nothing: the board keeps
 
 - **Ethernet** works by itself: plug the cable in (before or after the start).
 - **Wi-Fi:** on the board, open **Advanced** (the hammer-and-wrench button beside the gear), then under *This
-  computer* **Wi-Fi, keyboard and power › Open…**. The page lists the Wi-Fi networks nearby: choose one, type its
+  computer* **Wi-Fi, private games (game key), keyboard and power › Open…**. The page lists the Wi-Fi networks nearby: choose one, type its
   password (with the keyboard, or with the keyboard on the screen) and *Connect*. The network is kept on the stick and
   used at every start from then on. *Back to the board* returns to the board. The same page forgets saved networks.
 - **Keyboard:** the page also sets the keyboard's layout (English US at first), for typing passwords. It is kept too.
@@ -122,8 +122,8 @@ table's starter can set), and the page uses NetworkManager, Debian's own network
 
 A game key (`gtk_…`) downloads the private games it covers from games.skylar.technology, without a GitHub account.
 It comes from whoever runs the Game Table service: for games.skylar.technology, ask Klaus, who makes it in the console
-under *Game keys* ([how a key is made](private-games.md#for-whoever-runs-the-service-making-a-key)). On the board: **Advanced › This computer › Wi-Fi, keyboard and
-power**, part *Private games*:
+under *Game keys* ([how a key is made](private-games.md#for-whoever-runs-the-service-making-a-key)). On the board: **Advanced › This computer › Wi-Fi, private games (game key), keyboard and power**, part *Private games*. (Advanced › This computer also has a line *Private games*: the
+saved key's first characters and until when it downloads, and the games that came with it.)
 
 1. Type the key into the field (with the keyboard, or the keyboard on the screen) and press **Download**. Or press
    **Type it on a phone…**: the page shows a QR code; scan it with a phone on the same Wi-Fi, paste the key there and
@@ -192,10 +192,17 @@ own disks or settings. It is enforced in several layers:
    (`/sys/firmware/efi/efivars`) are mounted read-only; systemd's units that write them (boot random seed, boot
    counting, hibernation location) or the TPM are masked. The boot order is never changed: you start from the stick
    with the boot menu.
-6. **The hardware clock is never written:** no time synchronisation (no systemd-timesyncd, NTP or chrony: the kernel
-   writes the hardware clock every 11 minutes only while it is synchronised), no `hwclock`, and `/etc/adjtime` says
-   UTC. Windows keeps the hardware clock in local time; the stick reads it as UTC and leaves it alone, so the board's
-   clock and the game logs' times may be off by your time zone's hours, and Windows' clock is right afterwards.
+6. **The hardware clock is never written; the system clock follows the network.** Windows keeps the computer's
+   hardware clock (RTC) in local time, and the stick reads it as UTC: in US Central its clock starts 6 hours behind,
+   and secure connections (GitHub, the game key service) fail because their certificates look not yet valid. So,
+   once online, the stick sets its **system** clock from the network: chrony with well-known servers
+   (`2.debian.pool.ntp.org`, and `time.cloudflare.com` with NTS), stepping at once however far off; where a network
+   blocks NTP, once from the `Date` header of two HTTPS servers (checked against each other and the image's build
+   time). The hardware clock is never written: chrony runs without `rtcsync`, so the kernel never marks its clock
+   synchronised and never writes the RTC (its 11-minute mode); no systemd-timesyncd (it would), no `hwclock`, and
+   `/etc/adjtime` says UTC. Windows' clock is right afterwards. The table waits up to 30 seconds for the clock before
+   it updates its games, and a game key's download up to 20 seconds. The computer page shows the clock's state
+   (*Network*); offline, the clock is the hardware clock read as UTC.
 7. **The memory partition** is made by a script that refuses unless everything checks out: it takes the disk the
    live system was started from (the device behind `/run/live/medium`), requires it to be removable and on USB,
    requires it to start with this image (its ISO 9660 volume `GAMETABLE`) and to have the image's own partition table
@@ -213,7 +220,7 @@ the memory is kept), and legacy BIOS from a CD. The internal disk's sha256 is th
 
 ## Leave
 
-Power off: **Advanced › Wi-Fi, keyboard and power › Power off**, or **Advanced › Quit the table…** (the computer
+Power off: **Advanced › Wi-Fi, private games (game key), keyboard and power › Power off**, or **Advanced › Quit the table…** (the computer
 powers off after the table quits; so does closing the board's browser with Alt+F4), or press the computer's power
 button briefly. Wait until it is off, then take the
 stick out. The next start is the computer's own system.
@@ -236,7 +243,8 @@ stick out. The next start is the computer's own system.
   GitHub.
 - **Join from anywhere** (the Game Table service) is off: there is no way on the stick yet to connect the table to the
   service.
-- **The computer's clock** may be off by the time zone (above); nothing on the board depends on it.
+- **The computer's clock** is the network's once online. Offline it is the hardware clock read as UTC, so it may be
+  off by the time zone (Windows): the game logs' times then are too; nothing else on the board depends on it.
 
 ## Tested on
 

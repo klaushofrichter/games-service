@@ -5726,7 +5726,29 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     *Game keys*: a name, 1 to 12 months, all or some private repositories), where it is shown once (the service keeps
     only its hash, `hashKey`), and revokes it there. The stick's page says where keys come from under its field, and
     the console's *New game key* note names the stick's place for it (Advanced › This computer › Private games).
-  *Implementation (Claude):* `scripts/package/{launch,game-keys}.ts` (`--remove-games`, `removeKeyPackages`),
+  - *The clock (Klaus's test on the Samsung laptop, US Central, 2026-12-16):* the key went in from the phone, but the
+    download failed with CERT_NOT_YET_VALID: the stick read Windows' local-time RTC as UTC, 6 hours behind, and never
+    set its clock. Now, keeping Klaus's rule that the RTC is never written, the system clock follows the network:
+    chrony (with the image's own `chrony.conf`: `2.debian.pool.ntp.org`, `time.cloudflare.com` with NTS and
+    `nocerttimecheck 1`, `makestep 1 -1`, no `rtcsync`, so the kernel's clock is never marked synchronised and its
+    11-minute RTC write stays off; the build notes print `CONFIG_RTC_SYSTOHC` and the workflow refuses an `rtcsync`),
+    and where NTP is blocked once the HTTPS `Date` header of games.skylar.technology and github.com (certificates
+    unchecked for that header only; two answers within 2 minutes, after the image's build time), set with `date`
+    (`clock-sync`, `game-table-clock.service`, its state in `/run/game-table-clock`). The session waits up to 30 s
+    for it before the starter's GitHub update, a key's download up to 20 s. A certificate time error now says the
+    computer's clock seems wrong, in the starter for every table (`clockWrong`) and on the stick's page (it corrects
+    itself once online; Download again). A key the service couldn't be asked about stays saved (the starter's rule:
+    only a refused key isn't kept), and the page says so. The QEMU test starts B with the RTC 6 hours behind and a
+    made-up saved key: the clock is set, the GitHub update works, the key gets the service's refusal (not a TLS
+    error), the kernel's clock is not marked synchronised, and QEMU's RTC is still 6 hours behind after power off.
+  - *Advanced › This computer (Klaus):* on the stick its button reads *Wi-Fi, private games (game key), keyboard and
+    power*. On every table the group has a *Private games* line: the saved key's first characters and expiry, the
+    games that came with it, or without a key a link to the guide; read-only, the table's own board only. The starter
+    passes a summary (`TABLE_PRIVATE_GAMES`: the key's first 9 characters, never the key); the table host keeps only a
+    prefix of at most 9 characters and never gives it to a remote board (`privateGamesOf`, `forClient`).
+  *Implementation (Claude):* `scripts/package/{launch,game-keys}.ts` (`--remove-games`, `removeKeyPackages`,
+  `privateGamesSummary`, `clockWrong`), `apps/table-host/src/{main,host,table,server}.ts` and the board's Advanced
+  (`privateGamesOf`, the Private games line), `scripts/iso/config/` (chrony, `clock-sync`, `https-date.mjs`),
   `apps/cloud/public/admin.html` (the new key's note),
   `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{game-key-page,computer-page}.mjs`,
   its `session`, `scripts/iso/game-key-check.mjs`, `scripts/iso/boot-test.py`, `.github/workflows/local-table-packages.yml`,
