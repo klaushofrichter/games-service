@@ -23,6 +23,16 @@ computer. No GitHub account is needed.
 Ask **Klaus Hofrichter**, who runs Game Table. Say who it is for. He creates the key in the Game Table console and
 sends it to you, usually with the command line to run.
 
+### For whoever runs the service: making a key
+
+Keys are made in the Game Table console, [games-console.skylar.technology/admin](https://games-console.skylar.technology/admin),
+section **Game keys**: who it is for (a name), how long it may download (1, 3, 6 or 12 months), and which private
+repositories it covers (all of them, also ones added later, or some you tick), then **Create key**. The key is shown
+**once**, with ready command lines and where the USB stick takes it: copy it then. The service keeps only a
+fingerprint (a hash) of it, so nobody can show it again; a lost key is replaced by a new one. The same section lists
+every key with its validity, last use and downloads, and changes its validity or repositories (**Edit**), stops it at
+once (**Revoke**: it downloads nothing more, the games already downloaded keep working) or removes it (**Delete**).
+
 ## Use it
 
 You need Game Table installed first: follow the install guide for [Windows](windows.md), [macOS](macos.md) or
@@ -48,10 +58,26 @@ wins):
 | In the environment | `GAME_KEY=gtk_… game-table` (PowerShell: `$env:GAME_KEY = "gtk_…"`) |
 | Saved earlier with `--save-game-key` | `game-table` |
 
-`--forget-game-key` deletes the saved key; the games it downloaded stay installed.
+`--forget-game-key` deletes the saved key; the games it downloaded stay installed. `--forget-game-key --remove-games`
+also removes the games installed with a game key, and what the starter remembers of the key (its start and expiry):
+only those, never repositories downloaded from GitHub. The table drops them at its next start; until then its list
+still shows them. Before handing a computer on, this leaves no trace of the key and its games:
+
+```sh
+~/apps/game-table/game-table --forget-game-key --remove-games
+```
 
 A start that knows a game key doesn't ask for private repositories and doesn't sign in to GitHub. If you also have
 GitHub access, `--repos` still downloads repositories through GitHub as before.
+
+## On the USB stick
+
+[Game Table on a USB stick](usb-stick.md#private-games-with-a-game-key) takes the key on the board: **Advanced › This
+computer › Wi-Fi, private games (game key), keyboard and power**, part *Private games*. Type it there, or open the page's QR code on a phone on
+the same Wi-Fi and paste it there (one key, five minutes, the table's network only); then **Restart the table with
+the games**. The stick saves the key on its memory partition, like `--save-game-key`, so later starts with the
+internet bring newer versions; without memory it lasts until power off. *Forget the key…* there asks first, naming
+the games, then removes the key and its games (`--forget-game-key --remove-games`) and restarts the table.
 
 ## What the table says
 
@@ -59,6 +85,11 @@ At each start the starter lists every repository installed from a package: its b
 version, and that it is an **installed package** downloaded from games.skylar.technology with a game key (with the
 download time), **not the live GitHub sources**. The board's notice for a table on its own says the same, and
 `--version` and `games.json` in the starter's folder list it per game.
+
+On the board, **Advanced › This computer** has a line *Private games* (on the table's own board only, never on a
+remote board): the saved key's first characters and until when it may download (never the key), and the games that
+came with it; without a key, a link to this guide. It is read at each start of the table, and only says: the key is
+set with the commands above.
 
 `installed-games` lists the installed packages without asking the service (offline too):
 

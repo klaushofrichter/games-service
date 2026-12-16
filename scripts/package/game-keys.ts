@@ -116,6 +116,35 @@ export async function saveGameKey(home: string, key: string) {
   return f;
 }
 
+/**
+ * Removes every package installed with a game key (D-417): its games folder and its record, found by the records
+ * themselves (<reposDir>/<owner>/<name>.json with "via": "game-key", naming that same repository), and nothing else:
+ * repositories downloaded from GitHub (the public ones, private ones through a sign-in) stay. Returns those removed.
+ */
+export async function removeKeyPackages(reposDir: string): Promise<InstalledPackage[]> {
+  const removed: InstalledPackage[] = [];
+  for (const owner of await readdir(reposDir, { withFileTypes: true }).catch(() => [])) {
+    if (!owner.isDirectory() || !/^[A-Za-z0-9-]+$/.test(owner.name)) continue;
+    for (const f of await readdir(join(reposDir, owner.name)).catch(() => [] as string[])) {
+      const name = f.slice(0, -5);
+      if (!f.endsWith(".json") || !/^[A-Za-z0-9._-]+$/.test(name) || name.startsWith(".")) continue;
+      let d: InstalledPackage;
+      try {
+        d = JSON.parse(await readFile(join(reposDir, owner.name, f), "utf8")) as InstalledPackage;
+      } catch {
+        continue;
+      }
+      if (d.via !== "game-key" || d.repository?.toLowerCase() !== `${owner.name}/${name}`.toLowerCase()) continue;
+      await rm(join(reposDir, owner.name, name), { recursive: true, force: true });
+      await rm(join(reposDir, owner.name, `${name}.new`), { recursive: true, force: true });
+      await rm(join(reposDir, owner.name, `${name}.old`), { recursive: true, force: true });
+      await rm(join(reposDir, owner.name, f), { force: true });
+      removed.push(d);
+    }
+  }
+  return removed.sort((a, b) => a.repository.localeCompare(b.repository));
+}
+
 /** Forget the saved key. What it downloaded stays installed. Returns whether there was one. */
 export async function forgetGameKey(home: string) {
   const f = join(home, KEY_FILE);
@@ -148,6 +177,12 @@ export async function installedPackages(reposDir: string): Promise<InstalledPack
   return out.sort((a, b) => a.repository.localeCompare(b.repository));
 }
 
+/** TLS errors that mean this computer's clock is wrong more often than the server's certificate (D-417). */
+export const CLOCK_ERRORS = ["CERT_NOT_YET_VALID", "CERT_HAS_EXPIRED"];
+/** What a certificate time error says (D-417): most likely this computer's clock, not the service. */
+export const clockWrong = (code: string, now = new Date()) =>
+  `this computer's clock seems wrong (it says ${now.toISOString().replace(/\.\d+Z$/, "Z")} UTC), so the service's certificate looks ${code === "CERT_NOT_YET_VALID" ? "not yet valid" : "expired"} (${code}); set the clock, or let it set itself from the internet, and try again`;
+
 class Refused extends Error {}
 class Unreachable extends Error {}
 
@@ -159,6 +194,7 @@ async function ask(url: string, key: string, timeoutMs: number): Promise<Respons
   } catch (e) {
     const cause = (e as { cause?: { code?: string; message?: string; errors?: { code?: string }[] } }).cause;
     const c = cause?.code ?? cause?.errors?.[0]?.code ?? cause?.message;
+    if (c && CLOCK_ERRORS.includes(c)) throw new Unreachable(clockWrong(c));
     throw new Unreachable((e as Error).name === "TimeoutError" ? "no answer in time" : c ? `no answer (${c})` : (e as Error).message);
   }
   if (r.status === 401) throw new Refused("refused");

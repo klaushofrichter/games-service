@@ -467,6 +467,12 @@ export interface LobbyState {
   developer: { allowNoLocalPlayer: boolean; boardDeck: boolean; protectedPlayer: string | null };
   /** The table may be quit from its own board (D-315): a table on a computer of its own, started with TABLE_QUIT=1. */
   canQuit?: boolean;
+  /** A page of the table's computer (TABLE_COMPUTER_PAGE, D-414), the table's own board only: its address and button text. */
+  computerPage?: { url: string; label: string };
+  /** Private games with a game key on this computer (D-417), the table's own board only: the key's start and expiry, never the key. */
+  privateGames?: { key: { prefix: string; expiresAt: string | null } | null; packages: { repository: string; games: { name: string; version: string }[] }[] };
+  /** The computer has no address on a network (D-415): the board shows no QR code, but how to connect it. */
+  noNetwork?: boolean;
   /**
    * What this start asks of the table's own screen (--screensaver minutes, --pointer, --sound percent; D-319). Not
    * saved: it wins over what the board's browser keeps until the setting is changed on the board. `start` tells one

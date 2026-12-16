@@ -1,5 +1,5 @@
 // Assembles a Table Host from config. Used by main.ts and by the tests.
-import { networkInterfaces } from "node:os";
+import { lanAddress, watchLan } from "./lan.ts";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
@@ -46,13 +46,9 @@ export interface HostOptions extends Partial<TableConfig> {
   localTable?: boolean;
   /** The lock-out after wrong join codes (D-379); the defaults of code-guard.ts unless a test sets its own. */
   codeGuess?: Partial<CodeGuessLimits>;
-}
-
-function lanAddress(): string {
-  for (const list of Object.values(networkInterfaces())) {
-    for (const a of list ?? []) if (a.family === "IPv4" && !a.internal) return a.address;
-  }
-  return "127.0.0.1";
+  /** The computer's address on its network (D-415; lan.ts by default, a test gives its own), and how often it is asked. */
+  lanAddress?: () => Promise<string | null>;
+  lanPollMs?: number;
 }
 
 export async function startHost(o: HostOptions = {}) {
@@ -74,6 +70,8 @@ export async function startHost(o: HostOptions = {}) {
     maxRemotePlayers: o.maxRemotePlayers ?? 4,
     showTestGames: o.showTestGames ?? true,
     canQuit: !!o.onQuit,
+    computerPage: o.computerPage,
+    privateGames: o.privateGames,
     screen: o.screen,
     logSnapshotEvery: o.logSnapshotEvery ?? 0,
     allowNoLocalPlayer: o.allowNoLocalPlayer ?? false,
@@ -106,7 +104,15 @@ export async function startHost(o: HostOptions = {}) {
   gateway.isWatcher = (session) => table.watcherIdOf(session) !== null; // for the service's count of relay use (D-407)
   // A phone that came through the game service showed a code (D-405): the right one lets it stay, a wrong one ends it.
   table.on("join-session", (session: string, ok: boolean) => (ok ? gateway.proven(session) : gateway.end(session)));
-  if (!config.publicUrl) config.publicUrl = `http://${lanAddress()}:${server.port}`;
+  // Without PUBLIC_URL the address phones use is the computer's current one (D-415): followed while the table runs, so
+  // a Wi-Fi joined after the start, another network or none at all reaches the board's QR code without a restart.
+  let stopLan = () => {};
+  if (!config.publicUrl) {
+    const find = o.lanAddress ?? lanAddress;
+    const apply = (a: string | null) => table.setNetworkAddress(a ? `http://${a}:${server.port}` : `http://127.0.0.1:${server.port}`, !!a);
+    apply(await find().catch(() => null));
+    stopLan = watchLan(find, apply, o.lanPollMs ?? 5000);
+  }
   await logs.prune();
   // Tables run for weeks: prune once a day too, not only at start.
   const pruneTimer = setInterval(() => void logs.prune().catch(() => {}), 24 * 3600_000);
@@ -126,6 +132,7 @@ export async function startHost(o: HostOptions = {}) {
   await cloud?.start();
   const close = async () => {
     clearInterval(pruneTimer);
+    stopLan();
     cloud?.stop();
     gateway.close();
     await server.close();

@@ -5596,3 +5596,193 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     study's 2x picture; "AI players compared", "Which AI character wins?".
   - The box's styles are on every game's page: Skat's page, the size test's example, is 16 553 bytes compressed, over
     its 16 500 bound; the bound is now 17 000.
+
+- **D-414 · 2026-12-15 · Klaus** — **Game Table on a USB stick.** Klaus: a USB stick that a user writes, plugs into an
+  Intel or AMD PC, starts from, and the board runs full screen with nothing to set up; the PC unchanged afterwards. His
+  choices:
+  - *Base:* a Debian stable (trixie) live image built with live-build by a workflow of games-service
+    (`.github/workflows/table-iso.yml`, on request like `local-table-packages`), later published beside the
+    installers; for now a workflow artifact only. Fixed versions: built again from time to time, like the installers.
+  - *Start:* straight into the board in Chromium's kiosk mode (LightDM logs the user `table` in by itself; its session
+    is the Linux package's starter with `--kiosk`), no login, no desktop, no screen blanking. UEFI with Secure Boot on
+    (Debian's signed shim, GRUB and kernel) and legacy BIOS; isohybrid, so dd, Etcher and Rufus write it. Started
+    once from the computer's boot menu (HP: Esc, F9), never by changing the boot order; Secure Boot stays on, since
+    switching it off makes BitLocker ask for its recovery key. The first real test computer is Klaus's HP laptop
+    with Windows 11 and BitLocker: firmware for Intel/Realtek/MediaTek Wi-Fi and Bluetooth, Intel graphics and SOF
+    sound is on the stick; the lid does nothing (no suspend, never hibernation).
+  - *Offline:* Node.js and the table (`scripts/package/build.ts`, Linux), the platform's games and the public game
+    repositories extra-games, synth-game and ge150pro-game (`production`), filled in by the package's own starter
+    (`scripts/iso/prefill.sh`: `--smoke-test` into the home the stick's starter uses), so nothing is downloaded at the
+    start and the games are updated from GitHub when the internet is there. No private repository, no sign-in. The
+    starter's new `GAME_TABLE_PUBLIC_REPOS` names the public repositories a start downloads (it can only leave some
+    out); the stick names these three.
+  - *Network:* Ethernet with DHCP by itself (NetworkManager). Wi-Fi: a page of the computer (`computer-page.mjs` on
+    127.0.0.1:8090: networks, password with an on-screen keyboard, forget, the keyboard's layout, power off, restart)
+    that the board links to: the table host's new generic `TABLE_COMPUTER_PAGE` (and `_LABEL`), a page on this computer
+    only (http on localhost or 127.0.0.1), offered on the table's own board in Advanced › *This computer*, never on a
+    remote board or another screen. Chosen over a Wi-Fi picker in the board itself: the computer's network is not the
+    table's business and only the stick has one to choose; the board only links. The PC's own hotspot is a later option.
+  - *Memory between starts:* at the first start a partition labelled `persistence` (live-boot) in the free space of the
+    boot stick only, keeping `/home` (the table's data, games, browser profile, keyboard) and
+    `/etc/NetworkManager/system-connections` (Wi-Fi); then one restart. Its script refuses (and the table runs without
+    memory) unless the disk behind `/run/live/medium` is removable, on USB, starts with this image (ISO 9660 volume
+    `GAMETABLE`) with the image's own MBR (not protecting a GPT, partitions inside the image, a free entry) and has 256 MB free after
+    it; it never touches another device, and a stick that has the partition is left as it is.
+  - *Join from anywhere:* off (a local table, no service configuration, no secrets on the stick).
+  - *Safety, Klaus's first requirement:* the stick never mounts, writes, changes or depends on the computer's disks or
+    settings, in layers: the live medium by its label only (`live-media=/dev/disk/by-label/GAMETABLE`, and live-boot's
+    `find_livefs` patched in the image so that a named medium is never followed by a scan that mounts the computer's
+    disks), `persistence-media=removable-usb persistence-storage=filesystem`,
+    `noswap noresume systemd.swap=0 systemd.gpt_auto=0`, `RESUME=none`; swap, hibernation, the hibernation location,
+    boot random seed, boot counting and TPM units masked; efivarfs read-only; no GRUB, os-prober, efibootmgr,
+    udisks2, automounter, RAID or LVM tools in the running system; polkit refuses udisks2 and hibernation; no time
+    synchronisation and no hwclock (the RTC is never written; Windows keeps it in local time, so the stick's clock may
+    be off by the time zone). The workflow starts the image in QEMU with a virtual internal disk whose Linux file
+    system is flagged as needing journal recovery (a read-only mount would write it): UEFI with Secure Boot from a
+    USB stick offline (memory partition made, table answers, screenshot), again online (games updated, memory kept),
+    legacy BIOS from a CD; the disk's sha256 must be unchanged.
+  *Implementation (Claude):* `scripts/iso/` (`build-iso.sh`, `prefill.sh`, `boot-test.py`, `config/`),
+  `.github/workflows/table-iso.yml`, `scripts/package/launch.ts` (`publicRepos`), `scripts/package/build.ts`,
+  `apps/table-host/src/{main,host,table,server}.ts` (`computerPageOf`), the board's Advanced, `docs/install/usb-stick.md`.
+  Checks: `tests/usb-stick.test.ts`, `tests/launcher.test.ts`.
+
+- **D-415 · 2026-12-15 · Klaus** — **The table follows the computer's network address.** Klaus's first test of the
+  USB stick (D-414) on a Samsung Galaxy laptop: the table started before there was a network, so the board's QR code
+  and local address held 127.0.0.1; after Wi-Fi was connected on the computer page (192.168.1.40) they stayed so.
+  Fixed at the root, for every table, since laptops with the installers change networks too:
+  - Without `PUBLIC_URL` the table host asks for the computer's address every 5 seconds (`apps/table-host/src/lan.ts`:
+    the interface of the default route, found without sending a packet, else the first IPv4 address that isn't
+    loopback or link-local) and, when an address appears, changes or goes, updates the join link: the board's QR
+    code, the address under it, the local QR window (D-409), a phone's way home over the service (D-405) and the link
+    for another screen, without a restart. The join code stays. `PUBLIC_URL` as given is never followed (Docker,
+    hosted tables, a VPN). The packages' starter and `scripts/local-table.sh` no longer fix the address at the start.
+  - Without an address (`noNetwork` in the state) the board shows no QR code of 127.0.0.1: the join panel and the join
+    window say *This computer is not on a network*, with a button to the computer's page where the start gives one
+    (`TABLE_COMPUTER_PAGE`, the stick's Wi-Fi page), else "connect it to a Wi-Fi or a network cable"; the QR code
+    appears by itself once it is connected. A table connected to the service keeps the service's QR code.
+  - On the stick, a start with a remembered Wi-Fi or a plugged-in cable waits up to 20 seconds for the network (for
+    the updates and the first QR code), and with neither waits for nothing; the board never waits longer.
+  - The guide: macOS writes the stick in Terminal first (`diskutil list external`, `dd` to `/dev/rdiskN`, Eject when
+    macOS says the disk isn't readable), with Raspberry Pi Imager or an older balenaEtcher as alternatives (recent
+    Etcher fails on macOS with *requestMetadata is not a function*); the Samsung laptop in *Tested on*.
+  *Implementation (Claude):* `apps/table-host/src/{lan,host,table}.ts`, the board's join panel and join window,
+  `scripts/package/launch.ts`, `scripts/local-table.sh`, `scripts/iso/config/…/session`, `docs/install/`. Checks:
+  `tests/lan.test.ts`.
+
+- **D-416 · 2026-12-15 · Klaus** — **The USB stick is built, tested and published with the installers.** Klaus: rebuild
+  and publish the stick's image together with the installers, and put the guide on GitHub as soon as it is merged.
+  - `.github/workflows/local-table-packages.yml` builds the image from the same ref (job `stick`: the Linux package,
+    the games, live-build) and starts it in QEMU (job `stick-test`, `scripts/iso/boot-test.py`), with os `all` and with
+    the new os `usb-stick` (the image alone, never published). With `publish`, `game-table-usb-stick.iso` goes on the
+    release `local-table` beside the packages, and its checksum into the same `game-table-SHA256SUMS.txt`; the other
+    assets keep their names. Publishing needs every package and the stick built and tested, from the same commit; a
+    failed or skipped stick leaves the release as it is. The release notes name the stick (from the checksums file, so
+    a notes-only run of an older release doesn't). `table-iso.yml` (D-414) is gone: the installers' workflow replaces it.
+  - The stable download: https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-usb-stick.iso.
+    `docs/install/usb-stick.md` names it and the checksums file; Windows, macOS and Linux guides and the README link
+    the stick ("or start without installing"). The website is not changed here (it serves its own list of guides).
+  - The stick's start (Klaus measured 140 s to the board on a slow stick, 65 s of it between X and Chromium): the kiosk
+    browser now opens at once on a "Game Table is starting…" page of the stick's own server and goes to the board when
+    the table answers, so Chromium loads while the starter updates the games and starts the table; the starter runs
+    with `--kiosk --no-open`. The session log has the stages (uptime marks, `systemd-analyze`), printed by the test.
+  *Implementation (Claude):* `.github/workflows/local-table-packages.yml`, `scripts/package/release-notes.sh`,
+  `scripts/iso/`, `docs/install/`, `README.md`. Checks: `tests/usb-stick.test.ts`, `tests/ci-scripts.test.ts`.
+
+- **D-417 · 2026-12-15 · Klaus** — **Private games with a game key on the USB stick.** Klaus: the stick takes a game
+  key (D-362) on its computer page, so private games come to a stick table without GitHub.
+  - The computer page (Advanced › This computer, D-414) has a *Private games* part: the saved key's first characters
+    and expiry, the installed packages, a field for the key, **Download** with its progress and answer (the games that
+    came, or the starter's one-line reason), **Restart the table with the games** after a download, and **Forget the
+    key**. Without memory it says that the key and the games last until power off.
+  - The work is the table's starter's own: `download-games --save-game-key --json` with the key in `GAME_KEY` (never
+    on a command line), `installed-games --json`, `--forget-game-key`. The key is saved where the starter keeps it, on
+    the memory partition. The restart: the page leaves a file for the session and ends the starter; the session starts
+    the table again instead of powering off. The board's notice for packages installed with a game key is the
+    platform's (D-362).
+  - Typing a 47-character key on a touch screen is hard: **Type it on a phone…** shows a QR code of a one-time page
+    on the computer's network address (port 8091, open only while a code is shown): a random 144-bit token in its
+    address, valid five minutes and only while the computer page shows it (leaving the page or *Close* ends it), for
+    one key in the `gtk_` format (anything else is refused without using the token), 12 requests a minute per
+    address, private, link-local and loopback addresses only. It never shows the key back in full (only `gtk_AbC12…`),
+    and nothing logs it. It is the stick's own small server, not the table host's: the table host has no reason to
+    know keys, and it serves phones from anywhere through the service.
+  - Checks: `tests/game-key-page.test.ts` (the key's format, the token's expiry and single use, the rate limit, the
+    network check, the key only in `GAME_KEY`, never in a page or log); the installers' workflow runs the page with
+    the real starter against the real service and a made-up key (`scripts/iso/game-key-check.mjs`: refused, the
+    page shows the service's answer, the key nowhere); the QEMU test checks that the page runs on the stick with its
+    QR codes. No real key is used anywhere in the checks.
+  - *Forget removes the games (Klaus, 2026-12-16):* **Forget the key…** asks first, naming the games ("Forget the key
+    and remove its N games from this stick?"), then deletes the key and removes the packages that key downloaded, and
+    the table restarts without them. The starter does it, for every installed table: `--forget-game-key
+    --remove-games` (alone, `--remove-games` is refused) removes the packages installed with a game key, found by
+    their own records (`<repos>/<owner>/<name>.json` with `"via": "game-key"` naming that same folder), and the key's
+    state (`game-key.json`); never a repository downloaded from GitHub. `--forget-game-key` alone still keeps the
+    games. Before handing a stick on: Forget the key, or write the image again to leave nothing (Wi-Fi, logs).
+    Checks: `tests/remove-key-games.test.ts` (only key packages go, public ones stay, a record that names another
+    folder stays, the key and its state are gone, the key is never printed), the page's confirmation and restart in
+    `tests/game-key-page.test.ts`, and the real starter's option in `scripts/iso/game-key-check.mjs`.
+  - *Where a key comes from (Klaus, 2026-12-16):* the guides say it: players ask whoever runs the service (for
+    games.skylar.technology, Klaus); whoever runs it makes the key in the console (games-console.skylar.technology,
+    *Game keys*: a name, 1 to 12 months, all or some private repositories), where it is shown once (the service keeps
+    only its hash, `hashKey`), and revokes it there. The stick's page says where keys come from under its field, and
+    the console's *New game key* note names the stick's place for it (Advanced › This computer › Private games).
+  - *The clock (Klaus's test on the Samsung laptop, US Central, 2026-12-16):* the key went in from the phone, but the
+    download failed with CERT_NOT_YET_VALID: the stick read Windows' local-time RTC as UTC, 6 hours behind, and never
+    set its clock. Now, keeping Klaus's rule that the RTC is never written, the system clock follows the network:
+    `clock-sync` (`game-table-clock.service`, its state in `/run/game-table-clock`) measures the offset against
+    Klaus's well-known servers with `chronyd -Q` (measure only; `2.debian.pool.ntp.org`, `time.cloudflare.com` with
+    NTS and `nocerttimecheck 1`, no `rtcsync`) and steps the clock with `date` however far off (the `makestep 1 -1`
+    behaviour), again every 15 minutes; where NTP is blocked, once from the plain-HTTP `Date` header of
+    games.skylar.technology and github.com (two answers within 2 minutes, after the image's build time). No chrony
+    daemon: the first QEMU run showed that chronyd, even without `rtcsync`, marks the kernel's clock synchronised
+    ("System clock synchronized: yes"), and with `CONFIG_RTC_SYSTOHC=y` (the build notes print it) the kernel then
+    writes the RTC every 11 minutes; `date` (settimeofday) leaves it unsynchronised. chrony's units are masked, and
+    the workflow refuses an image where they aren't. Plain HTTP for the fallback, not HTTPS with certificates
+    unchecked: the header is no less trustworthy, and nothing disables certificate checks (CodeQL). The session waits up to 30 s
+    for it before the starter's GitHub update, a key's download up to 20 s. A certificate time error now says the
+    computer's clock seems wrong, in the starter for every table (`clockWrong`) and on the stick's page (it corrects
+    itself once online; Download again). A key the service couldn't be asked about stays saved (the starter's rule:
+    only a refused key isn't kept), and the page says so. The QEMU test starts B with the RTC 6 hours behind and a
+    made-up saved key: the clock is set, the GitHub update works, the key gets the service's refusal (not a TLS
+    error), the kernel's clock is not marked synchronised, and QEMU's RTC is still 6 hours behind after power off.
+  - *Advanced › This computer (Klaus):* on the stick its button reads *Wi-Fi, private games (game key), keyboard and
+    power*. On every table the group has a *Private games* line: the saved key's first characters and expiry, the
+    games that came with it, or without a key a link to the guide; read-only, the table's own board only. The starter
+    passes a summary (`TABLE_PRIVATE_GAMES`: the key's first 9 characters, never the key); the table host keeps only a
+    prefix of at most 9 characters and never gives it to a remote board (`privateGamesOf`, `forClient`).
+  *Implementation (Claude):* `scripts/package/{launch,game-keys}.ts` (`--remove-games`, `removeKeyPackages`,
+  `privateGamesSummary`, `clockWrong`), `apps/table-host/src/{main,host,table,server}.ts` and the board's Advanced
+  (`privateGamesOf`, the Private games line), `scripts/iso/config/` (chrony.conf, `clock-sync`, `http-date.mjs`),
+  `apps/cloud/public/admin.html` (the new key's note),
+  `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{game-key-page,computer-page}.mjs`,
+  its `session`, `scripts/iso/game-key-check.mjs`, `scripts/iso/boot-test.py`, `.github/workflows/local-table-packages.yml`,
+  `docs/install/{usb-stick,private-games}.md`.
+
+- **D-418 · 2026-12-16 · Klaus** — **The USB stick's sound, keys and hardware.** Klaus's test on the Samsung Galaxy
+  laptop: the stick works well (a private game with a game key; Wi-Fi and key kept across a restart), but the sound is
+  barely audible at a game's full volume, and the Fn keys (volume, brightness) do nothing: nothing handles media keys
+  without a desktop.
+  - *Sound:* at the start of the board's session the sound card's own controls (Master, Speaker, PCM, …) go to 100 %
+    and unmuted (Headphone 80 %), then the board's PipeWire output to at least 90 %, unmuted (`alsa-utils`, `wpctl`).
+    Turned down later it stays so until the next start.
+  - *Keys:* `triggerhappy` reads the keyboards directly (no desktop needed) and runs `keys` for KEY_VOLUMEUP/DOWN,
+    KEY_MUTE and KEY_BRIGHTNESSUP/DOWN, pressed and held: the board's sound as the user `table` (5 % steps, at most
+    100 %), the backlight with `brightnessctl` (10 % steps, never below 5 %). It runs as root (a drop-in without
+    `--user nobody`). Keys that send no event on this kernel stay without effect; the page's sliders do the same.
+  - *The computer page:* *Sound* (a volume slider, mute, a test tone) and *Screen brightness* (only with a backlight);
+    *About this computer* (`about`: DMI model and firmware, kernel, UEFI/Secure Boot or BIOS, graphics driver, sound
+    cards and codecs, the sound output and its volume, the speaker controls, the backlight, the Wi-Fi chip and driver,
+    the keyboards, the last keys), for a photo when hardware doesn't work. Read only. The session's log has it too.
+  - *A hiss after a game had ended* was Copper Pipes' own 2-second sound (Klaus; looked at in extra-games), not the
+    sound hardware: the sound device's power saving stays as Debian has it. About this computer shows it.
+  - *Generic, not per model (Klaus):* the laptop is a Samsung NP950XCJ (Galaxy Book2 Pro, 15"); it is a data point,
+    not a target: no per-model quirks, only choices that help many computers.
+  - *Kernel:* the image keeps Debian 13's kernel (6.12). Some Samsung Galaxy Book models' speaker amplifiers (e.g.
+    MAX98390) need newer kernel quirks, and their Fn keys the `samsung-galaxybook` platform driver (6.14 and later):
+    a newer kernel from trixie-backports is a possible next step, decided once *About this computer* from the real
+    laptop shows its sound hardware and codec, not switched blindly.
+  - Checks: `tests/stick-hardware.test.ts`; the QEMU test adds an Intel HD Audio card and presses the media keys
+    through QEMU's keyboard: the output starts at 90 % or more, unmuted, each volume-down press turns it down by
+    5 %, mute mutes and unmutes, and About this computer names the machine.
+  *Implementation (Claude):* `scripts/iso/config/` (packages, `triggerhappy` triggers and drop-in, `keys`, `about`,
+  the session, the computer page), `scripts/iso/boot-test.py`, `docs/install/usb-stick.md`.

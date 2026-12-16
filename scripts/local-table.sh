@@ -130,18 +130,8 @@ if [ ! -s "$KEY_FILE" ]; then
 fi
 
 PORT=${PORT:-8080}
-# The QR code must carry the address phones on the WiFi can reach. Ask the system which interface the default route
-# uses: the host's own guess may pick a VPN or a Docker network instead.
-if [ -z "${PUBLIC_URL:-}" ]; then
-  ip=""
-  if [ "$(uname)" = "Darwin" ]; then
-    iface=$(route -n get default 2>/dev/null | awk '/interface:/{print $2}')
-    [ -n "$iface" ] && ip=$(ipconfig getifaddr "$iface" 2>/dev/null || true)
-  elif command -v ip >/dev/null 2>&1; then
-    ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}')
-  fi
-  [ -n "$ip" ] && PUBLIC_URL="http://$ip:$PORT"
-fi
+# The QR code carries the address phones on the WiFi can reach: the table host asks which interface the default route
+# uses, and follows it when the network changes (D-415). PUBLIC_URL, when set, is used as it is.
 
 default_name="$(hostname -s 2>/dev/null || echo "Game Table")"
 [ "$(uname)" = "Darwin" ] && default_name="$(scutil --get ComputerName 2>/dev/null || echo "$default_name")"
