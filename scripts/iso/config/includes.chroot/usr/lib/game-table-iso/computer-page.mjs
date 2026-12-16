@@ -128,7 +128,10 @@ async function status(ctx) {
 }
 
 /** The private games' part of the page (D-417): the key, the download, the phone's code, what is installed. */
-function gamesSection(s) {
+/** "Hold'em 1.2, Skat 3.4" for the games of installed packages (installed-games --json). */
+const gameNames = (packages) => (packages ?? []).flatMap((p) => (p.games ?? []).map((x) => `${x.name ?? x.id} ${x.version ?? ""}`.trim()));
+
+function gamesSection(s, confirm) {
   const g = s.games;
   const inst = g.installed;
   const keyLine = inst?.savedKey
@@ -149,15 +152,21 @@ function gamesSection(s) {
         <div class="name">Scan this with a phone on the same Wi-Fi, and paste the key there.<div class="faint">${esc(g.phoneUrl)}<br>It works once, for ${Math.max(1, Math.round((g.phone.expires - Date.now()) / 60000))} more minutes, and only while this page shows it.</div>
         <form method="post" action="/phone-key/cancel" style="margin-top:10px"><button class="quiet">Close</button></form></div></div>`
     : "";
-  return `<h2>Private games</h2>
+  const names = gameNames(inst?.packages);
+  const ask = confirm === "forget" && !job?.running
+    ? `<div class="msg" id="confirm"><b>${names.length ? `Forget the key and remove its ${names.length} ${names.length === 1 ? "game" : "games"} from this stick?` : "Forget the key?"}</b>
+        ${names.length ? `<ul>${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><div class="faint">Only the games that came with a game key are removed; the others stay. The table restarts without them (a game that is on ends).</div>` : ""}
+        <div class="row" style="margin-top:10px"><form method="post" action="/games/forget"><button>${names.length ? "Forget the key and remove the games" : "Forget the key"}</button></form><a class="btn quiet-link" href="/#games">Keep them</a></div></div>`
+    : "";
+  return `<h2 id="games">Private games</h2>
 <p class="faint">A game key (it starts with gtk_) downloads the private games it covers from games.skylar.technology, without a GitHub account. ${where}</p>
 <p>${keyLine}</p>${pk ? `<ul>${pk}</ul>` : ""}
-${jobHtml}${phone}
+${ask}${jobHtml}${phone}
 ${job?.running ? "" : `<form method="post" action="/games/download" class="net"><input class="pw" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="gtk_…" required><button>Download</button></form>
-<div class="row">${g.phone ? "" : `<form method="post" action="/phone-key"><button class="quiet">Type it on a phone…</button></form>`}${inst?.savedKey ? `<form method="post" action="/games/forget"><button class="quiet">Forget the key</button></form>` : ""}</div>`}`;
+<div class="row">${g.phone ? "" : `<form method="post" action="/phone-key"><button class="quiet">Type it on a phone…</button></form>`}${(inst?.savedKey || inst?.packages?.length) && confirm !== "forget" ? `<form method="get" action="/"><input type="hidden" name="confirm" value="forget"><button class="quiet">Forget the key…</button></form>` : ""}</div>`}`;
 }
 
-function page(s, board, message) {
+function page(s, board, message, confirm = "") {
   const conn = s.devices.map((d) => `<li><b>${d.type === "wifi" ? "Wi-Fi" : "Ethernet"}</b> (${esc(d.device)}): ${esc(d.state)}${d.connection && d.connection !== "--" ? `, ${esc(d.connection)}` : ""}</li>`).join("") || "<li>No network adapter found.</li>";
   const nets = !s.wifiDevice
     ? `<p class="faint">This computer has no Wi-Fi adapter that works with this stick. Ethernet works with a cable, nothing to set.</p>`
@@ -184,7 +193,7 @@ main{max-width:980px;margin:0 auto;padding:24px 16px 360px}h1{font-size:34px;mar
 .top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 a,button{font:inherit}button,.btn{background:var(--accent);color:#1b1408;border:0;border-radius:12px;padding:12px 22px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
 button.quiet{background:transparent;color:var(--ink);border:2px solid var(--line)}
-.faint{color:var(--soft);font-size:.85em}.msg{background:var(--panel);border-left:6px solid var(--accent);padding:12px 16px;border-radius:8px;margin:16px 0}
+.faint{color:var(--soft);font-size:.85em}a.quiet-link{background:transparent;color:var(--ink);border:2px solid var(--line)}.msg{background:var(--panel);border-left:6px solid var(--accent);padding:12px 16px;border-radius:8px;margin:16px 0}
 .net{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
 .net.on{border-color:var(--accent)}.net .name{flex:1 1 260px;font-weight:600;overflow-wrap:anywhere}
 input.pw,select{font:inherit;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:#0e1813;color:var(--ink);min-width:0;flex:1 1 220px}
@@ -200,7 +209,7 @@ ${message ? `<div class="msg">${esc(message)}</div>` : ""}
 <h2>Wi-Fi</h2><p class="faint">Choose a network and type its password once: it is kept on the stick and used at every start. Phones must be on the same network to join.</p>
 ${nets}
 ${saved}
-${gamesSection(s)}
+${gamesSection(s, confirm)}
 <h2>Memory</h2><p>${s.memory.on ? "On: the table's data and the Wi-Fi networks are kept on the stick." : "Off: nothing is kept after power off."}</p>${s.memory.last ? `<div class="faint">${esc(s.memory.last)}</div>` : ""}
 <h2>Keyboard</h2><form method="post" action="/keyboard" class="row"><select name="layout">${LAYOUTS.map(([id, name]) => `<option value="${id}"${id === s.layout ? " selected" : ""}>${esc(name)}</option>`).join("")}</select><button>Use</button></form>
 <h2>Power</h2><p class="faint">Power off, then take the stick out: the computer is as it was. Its own disks were never used.</p>
@@ -299,7 +308,14 @@ async function body(req) {
   return Object.fromEntries(new URLSearchParams(s));
 }
 
-export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env } = {}) {
+/** Ends the table so that the session starts it again (D-417): the file tells the session, the signal ends the starter. */
+async function restartTableDefault(file) {
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, new Date().toISOString() + "\n");
+  await run("pkill", ["-TERM", "-f", "launch.ts --kiosk"]);
+}
+
+export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile) } = {}) {
   const tokens = phoneTokens();
   const dl = downloads(starter, { env });
   let expireTimer = null;
@@ -317,7 +333,7 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
     const url = new URL(req.url ?? "/", "http://x");
     try {
       if (req.method === "GET" && url.pathname === "/starting") return send(200, "text/html; charset=utf-8", startingPage(board));
-      if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? ""));
+      if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? "", url.searchParams.get("confirm") ?? ""));
       // What the page watches while a download runs or the phone's code is shown (never the key).
       if (req.method === "GET" && url.pathname === "/status") {
         const j = dl.state();
@@ -349,13 +365,22 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
         if (!GAME_KEY_RE.test(key)) m = "That is not a game key: a game key starts with gtk_ and is about 47 characters long.";
         else if (!dl.start(key)) m = "A download is running already.";
       } else if (url.pathname === "/games/forget") {
-        const r = await runStarter(starter, ["--forget-game-key"], { env, timeoutMs: 30_000 });
-        m = r.code === 0 ? "The game key is forgotten. The games it downloaded stay installed." : "The key could not be forgotten.";
+        // (D-417) The key and the games that came with a game key (the starter's --remove-games: only those), then
+        // the table starts again without them.
+        if (dl.running()) m = "A download is running: wait until it has finished.";
+        else {
+          const before = gameNames(parseStarterJson((await runStarter(starter, ["installed-games", "--json"], { env, timeoutMs: 30_000 })).out)?.packages);
+          const r = await runStarter(starter, ["--forget-game-key", "--remove-games"], { env, timeoutMs: 60_000 });
+          if (r.code !== 0) m = "The key could not be forgotten.";
+          else if (!before.length) m = "The game key is forgotten.";
+          else {
+            await restartTable();
+            m = `The game key is forgotten, and its ${before.length} ${before.length === 1 ? "game is" : "games are"} removed from this stick: ${before.join(", ")}. The table restarts without them.`;
+          }
+        }
       } else if (url.pathname === "/games/restart") {
         // The session sees the file and starts the table again (with the new games) instead of powering off.
-        await mkdir(dirname(restartFile), { recursive: true });
-        await writeFile(restartFile, new Date().toISOString() + "\n");
-        await run("pkill", ["-TERM", "-f", "launch.ts --kiosk"]);
+        await restartTable();
         m = "The table restarts with the games: the board comes back by itself in a moment.";
       } else if (url.pathname === "/phone-key") {
         const ip = await lanAddress();

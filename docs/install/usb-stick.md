@@ -134,9 +134,15 @@ power**, part *Private games*:
 
 The key is saved where the table's starter keeps it (`game-key` in its folder, readable by the table's user only), on
 the stick's memory partition, so every start with the internet brings newer versions by itself. **Without memory**
-the key and the games last until power off. **Forget the key** deletes it; the games stay. The page never shows the
-key again in full, only its first characters (`gtk_AbC12…`), and nothing logs it. Like the Wi-Fi passwords, the saved
+the key and the games last until power off. **Forget the key…** asks first, naming the games (*Forget the key and
+remove its 3 games from this stick?*), then deletes the key and removes the games that came with it, only those, and
+the table restarts without them. The page never shows the key again in full, only its first characters
+(`gtk_AbC12…`), and nothing logs it. Like the Wi-Fi passwords, the saved
 key is on the stick unencrypted: whoever has the stick can read it.
+
+**Before handing the stick on:** *Forget the key…* removes the key and its games. The stick's memory also holds the
+Wi-Fi networks with their passwords, the table's name, settings and game logs: to leave nothing of yours, write the
+image to the stick again (that starts its memory afresh).
 
 ## What is kept, and where
 

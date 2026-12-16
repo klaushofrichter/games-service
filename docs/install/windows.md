@@ -244,6 +244,7 @@ Add them to the starter in a terminal: `"%LOCALAPPDATA%\Programs\Game Table\game
 | `--game-key gtk_…`, `--game-key-file FILE` | A [game key](private-games.md) for the private games, instead of a GitHub sign-in: the start downloads new versions first. Without the option: `GAME_KEY`, then the saved key |
 | `--save-game-key` | Keep the game key for later starts (in the starter's folder, readable by you only) |
 | `--forget-game-key` | Delete the saved game key; the games it downloaded stay |
+| `--forget-game-key --remove-games` | Delete the saved game key and remove the games installed with a game key (only those); the table drops them at its next start |
 | `download-games`, `installed-games`, `--json` | Download the game key's private games without starting a table, or list what is installed ([private games](private-games.md)); `--json` for scripts and agents |
 | `--version` | The package's version, and every game on the table with its version and source |
 | `--smoke-test` | Check the installation: start, check that the board answers and the games are there, stop; fails if a named repository is missing |

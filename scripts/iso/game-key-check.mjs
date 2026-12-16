@@ -46,6 +46,11 @@ check(/did not accept the game key gtk_Ch3ck/.test(html), "the page shows the se
 check(!html.includes(KEY), "the page never shows the whole key");
 check(/No game key is saved/.test(html), "a refused key is not saved");
 check(!out.join("\n").includes(KEY), "the page's output never has the key");
+// Forget: the real starter's --forget-game-key --remove-games (nothing was installed, so nothing to restart).
+const f = await fetch(`${base}/games/forget`, { method: "POST", headers: { origin: base }, body: "", redirect: "manual" });
+const said = decodeURIComponent(f.headers.get("location") ?? "");
+console.log(`forget: ${said}`);
+check(f.status === 303 && said.includes("The game key is forgotten."), "Forget the key works with the real starter (--forget-game-key --remove-games)");
 const files = [];
 const walk = (d) => {
   for (const n of readdirSync(d)) {

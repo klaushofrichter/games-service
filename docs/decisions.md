@@ -5711,6 +5711,17 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     the real starter against the real service and a made-up key (`scripts/iso/game-key-check.mjs`: refused, the
     page shows the service's answer, the key nowhere); the QEMU test checks that the page runs on the stick with its
     QR codes. No real key is used anywhere in the checks.
-  *Implementation (Claude):* `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{game-key-page,computer-page}.mjs`,
+  - *Forget removes the games (Klaus, 2026-12-16):* **Forget the key…** asks first, naming the games ("Forget the key
+    and remove its N games from this stick?"), then deletes the key and removes the packages that key downloaded, and
+    the table restarts without them. The starter does it, for every installed table: `--forget-game-key
+    --remove-games` (alone, `--remove-games` is refused) removes the packages installed with a game key, found by
+    their own records (`<repos>/<owner>/<name>.json` with `"via": "game-key"` naming that same folder), and the key's
+    state (`game-key.json`); never a repository downloaded from GitHub. `--forget-game-key` alone still keeps the
+    games. Before handing a stick on: Forget the key, or write the image again to leave nothing (Wi-Fi, logs).
+    Checks: `tests/remove-key-games.test.ts` (only key packages go, public ones stay, a record that names another
+    folder stays, the key and its state are gone, the key is never printed), the page's confirmation and restart in
+    `tests/game-key-page.test.ts`, and the real starter's option in `scripts/iso/game-key-check.mjs`.
+  *Implementation (Claude):* `scripts/package/{launch,game-keys}.ts` (`--remove-games`, `removeKeyPackages`),
+  `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{game-key-page,computer-page}.mjs`,
   its `session`, `scripts/iso/game-key-check.mjs`, `scripts/iso/boot-test.py`, `.github/workflows/local-table-packages.yml`,
   `docs/install/{usb-stick,private-games}.md`.

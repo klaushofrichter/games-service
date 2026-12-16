@@ -116,6 +116,35 @@ export async function saveGameKey(home: string, key: string) {
   return f;
 }
 
+/**
+ * Removes every package installed with a game key (D-417): its games folder and its record, found by the records
+ * themselves (<reposDir>/<owner>/<name>.json with "via": "game-key", naming that same repository), and nothing else:
+ * repositories downloaded from GitHub (the public ones, private ones through a sign-in) stay. Returns those removed.
+ */
+export async function removeKeyPackages(reposDir: string): Promise<InstalledPackage[]> {
+  const removed: InstalledPackage[] = [];
+  for (const owner of await readdir(reposDir, { withFileTypes: true }).catch(() => [])) {
+    if (!owner.isDirectory() || !/^[A-Za-z0-9-]+$/.test(owner.name)) continue;
+    for (const f of await readdir(join(reposDir, owner.name)).catch(() => [] as string[])) {
+      const name = f.slice(0, -5);
+      if (!f.endsWith(".json") || !/^[A-Za-z0-9._-]+$/.test(name) || name.startsWith(".")) continue;
+      let d: InstalledPackage;
+      try {
+        d = JSON.parse(await readFile(join(reposDir, owner.name, f), "utf8")) as InstalledPackage;
+      } catch {
+        continue;
+      }
+      if (d.via !== "game-key" || d.repository?.toLowerCase() !== `${owner.name}/${name}`.toLowerCase()) continue;
+      await rm(join(reposDir, owner.name, name), { recursive: true, force: true });
+      await rm(join(reposDir, owner.name, `${name}.new`), { recursive: true, force: true });
+      await rm(join(reposDir, owner.name, `${name}.old`), { recursive: true, force: true });
+      await rm(join(reposDir, owner.name, f), { force: true });
+      removed.push(d);
+    }
+  }
+  return removed.sort((a, b) => a.repository.localeCompare(b.repository));
+}
+
 /** Forget the saved key. What it downloaded stays installed. Returns whether there was one. */
 export async function forgetGameKey(home: string) {
   const f = join(home, KEY_FILE);

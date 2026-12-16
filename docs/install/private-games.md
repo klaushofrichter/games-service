@@ -48,7 +48,14 @@ wins):
 | In the environment | `GAME_KEY=gtk_… game-table` (PowerShell: `$env:GAME_KEY = "gtk_…"`) |
 | Saved earlier with `--save-game-key` | `game-table` |
 
-`--forget-game-key` deletes the saved key; the games it downloaded stay installed.
+`--forget-game-key` deletes the saved key; the games it downloaded stay installed. `--forget-game-key --remove-games`
+also removes the games installed with a game key, and what the starter remembers of the key (its start and expiry):
+only those, never repositories downloaded from GitHub. The table drops them at its next start; until then its list
+still shows them. Before handing a computer on, this leaves no trace of the key and its games:
+
+```sh
+~/apps/game-table/game-table --forget-game-key --remove-games
+```
 
 A start that knows a game key doesn't ask for private repositories and doesn't sign in to GitHub. If you also have
 GitHub access, `--repos` still downloads repositories through GitHub as before.
@@ -59,7 +66,8 @@ GitHub access, `--repos` still downloads repositories through GitHub as before.
 computer › Wi-Fi, keyboard and power**, part *Private games*. Type it there, or open the page's QR code on a phone on
 the same Wi-Fi and paste it there (one key, five minutes, the table's network only); then **Restart the table with
 the games**. The stick saves the key on its memory partition, like `--save-game-key`, so later starts with the
-internet bring newer versions; without memory it lasts until power off.
+internet bring newer versions; without memory it lasts until power off. *Forget the key…* there asks first, naming
+the games, then removes the key and its games (`--forget-game-key --remove-games`) and restarts the table.
 
 ## What the table says
 

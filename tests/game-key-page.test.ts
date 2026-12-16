@@ -150,3 +150,38 @@ describe("the download on the computer page (D-417)", () => {
     expect((await fetch(`${base}/games/download`, { method: "POST", headers: { origin: "http://localhost:8080" }, body: new URLSearchParams({ key: KEY }) })).status).toBe(403);
   });
 });
+
+describe("forgetting the key on the computer page (D-417)", () => {
+  it("asks first, naming the games; then forgets the key, removes its games and restarts the table", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fake-starter-"));
+    const seen = join(dir, "seen.txt");
+    const file = join(dir, "game-table");
+    const installed = { savedKey: true, key: { prefix: "gtk_AbC12", expiresAt: "2027-01-31T00:00:00Z" }, packages: [{ repository: "acme/card-games", games: [{ id: "rummy", name: "Rummy", version: "1.2" }, { id: "solo", name: "Solo", version: "3.4" }] }] };
+    writeFileSync(file, `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(seen)}\ncase "$*" in\n  installed-games*) cat <<'JSON'\n${JSON.stringify(installed)}\nJSON\n;;\n  *) echo done ;;\nesac\n`);
+    chmodSync(file, 0o755);
+    let restarts = 0;
+    const logs: string[] = [];
+    for (const m of ["log", "error", "warn", "info"] as const) vi.spyOn(console, m).mockImplementation((...a) => void logs.push(a.join(" ")));
+    const port = 20000 + Math.floor(Math.random() * 20000);
+    const server = start(port, "http://localhost:8080/board/", { starter: file, phonePort: port + 1, restartTable: async () => void restarts++ });
+    close.push(() => new Promise((ok) => server.close(ok)));
+    const base = `http://127.0.0.1:${port}`;
+    await until(() => fetch(`${base}/status`).then((r) => r.ok, () => false));
+
+    const plain = await (await fetch(`${base}/`)).text();
+    expect(plain).toContain("Forget the key…");
+    expect(plain).not.toContain("remove its 2 games");
+    const ask = await (await fetch(`${base}/?confirm=forget`)).text();
+    expect(ask).toContain("Forget the key and remove its 2 games from this stick?");
+    expect(ask).toContain("Rummy 1.2");
+    expect(ask).toContain("Solo 3.4");
+    expect(readFileSync(seen, "utf8")).not.toContain("--forget-game-key"); // asking changes nothing
+
+    const r = await fetch(`${base}/games/forget`, { method: "POST", headers: { origin: base }, body: "", redirect: "manual" });
+    expect(r.status).toBe(303);
+    expect(decodeURIComponent(r.headers.get("location") ?? "")).toContain("its 2 games are removed from this stick: Rummy 1.2, Solo 3.4. The table restarts without them.");
+    expect(readFileSync(seen, "utf8")).toContain("--forget-game-key --remove-games");
+    expect(restarts).toBe(1);
+    expect(logs.join("\n")).not.toContain("gtk_");
+  });
+});
