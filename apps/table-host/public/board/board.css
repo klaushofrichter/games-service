@@ -93,6 +93,13 @@ html, body { overflow: hidden; }
   border: 1px solid var(--felt-line); display: flex; flex-direction: column; gap: 6px;
 }
 .tile .title { font-family: var(--display); font-size: 1.35em; color: var(--ink); }
+/* The lobby's order (D-425): featured games first, in a brass frame with a mark above the name; developer examples
+   last, marked and quieter. A private game's red border still wins (below). */
+.tile .place { font-size: 0.6em; margin-bottom: -6px; }
+.tile.featured { border-color: var(--brass-deep); background: linear-gradient(160deg, rgba(214,169,74,0.16), rgba(214,169,74,0.03)); }
+.tile.featured .place { color: var(--brass); }
+.tile.example .place { color: var(--ink-faint); font-weight: 500; }
+.tile.example .title { color: var(--ink-soft); }
 .tile .desc { font-size: 0.72em; color: var(--ink-soft); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tile .why { font-size: 0.68em; color: #e8a596; margin-top: auto; }
 .tile .hint { font-size: 0.68em; color: var(--jade); margin-top: auto; }
@@ -587,6 +594,21 @@ button.copy:hover, button.copy.done { color: var(--brass); border-color: var(--b
 .stats-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0 8px 16px 0; padding: 0 20px 10px 28px; scrollbar-width: thin; scrollbar-color: var(--brass-deep) transparent; }
 .stats-body.scrolls, .summary-scroll.scrolls, .viewer-panel .step.scrolls, .viewer-panel .scroll.scrolls, pre.raw.scrolls, .overlay.live-status .live-trace.scrolls { padding-right: 46px; } /* room for the wide bar (D-306) */
 .stats-head h2 { margin: 0 auto 0 0; font-size: 30px; }
+/* A narrower window (sideways on the table's board it is 950 px wide; a smaller browser window) takes a smaller title
+   and tighter buttons, so a long game's name, the turn buttons, Back to game and Done stay on one line (D-424).
+   Narrower still, the buttons wrap under the title. */
+.overlay .panel.stats-panel { container-type: inline-size; }
+@container (max-width: 1060px) {
+  .stats-head { padding: 16px 22px 12px; gap: 12px; }
+  .stats-head h2 { font-size: 26px; }
+}
+@container (max-width: 900px) {
+  .stats-head { padding: 14px 18px 10px; gap: 10px; }
+  .stats-head h2 { font-size: 22px; }
+  .stats-turn { gap: 4px; }
+  .stats-head .stats-turn button { min-width: 38px; padding: 6px 8px; }
+  .stats-head > button { padding-left: 14px; padding-right: 14px; }
+}
 .stats-turn { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); font-size: 15px; }
 .stats-turn button { min-width: 44px; padding: 8px 10px; }
 .stats-turn button.on { border-color: var(--brass); color: var(--brass); }

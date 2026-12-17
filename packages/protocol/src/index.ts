@@ -262,6 +262,12 @@ export const manifestSchema = z.object({
     .default({ columns: [] }),
   /** Test games are hidden on the board unless the table is configured to show them. */
   test: z.boolean().default(false),
+  /**
+   * Where the lobby lists the game (D-425): `featured` games first, with a brass mark, then `standard` ones, then
+   * `example` games (mostly of interest to developers, such as Coin Flip), marked *Developer example*; by name within
+   * each. Without the field the platform's own list decides (`LOBBY_DEFAULTS`), else `standard`.
+   */
+  lobby: z.enum(["featured", "standard", "example"]).optional(),
 });
 
 export type Manifest = z.infer<typeof manifestSchema>;
@@ -271,6 +277,19 @@ export function allowedPlayerCounts(m: Manifest): number[] {
   const out: number[] = [];
   for (let n = m.players.min; n <= m.players.max; n++) out.push(n);
   return out;
+}
+
+export type LobbyPlace = "featured" | "standard" | "example";
+
+/**
+ * The lobby's place of public games whose manifest doesn't say yet (D-425): the showcase games of the public example
+ * repository, until their manifests carry `lobby`. A manifest's own `lobby` always wins.
+ */
+export const LOBBY_DEFAULTS: Readonly<Record<string, LobbyPlace>> = { "copper-pipes": "featured", "nebula-express": "featured" };
+
+/** Where the lobby lists a game (D-425): its manifest's `lobby`, else the platform's default for its id, else standard. */
+export function lobbyPlace(m: Pick<Manifest, "id" | "lobby">): LobbyPlace {
+  return m.lobby ?? LOBBY_DEFAULTS[m.id] ?? "standard";
 }
 
 /** The most players the game takes. */
@@ -579,4 +598,6 @@ export interface GameAvailability {
   commit?: string;
   /** Where the game's rules for players are, or null (D-099). */
   howToPlay: string | null;
+  /** Where the lobby lists it (D-425): the list comes featured first, then standard, then examples, by name in each. */
+  lobby: LobbyPlace;
 }

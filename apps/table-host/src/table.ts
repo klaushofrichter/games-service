@@ -11,6 +11,7 @@ import {
   OLD_LOG_NOTE,
   PLAYER_COLORS,
   allowedPlayerCounts,
+  lobbyPlace,
   maxPlayers,
   rotateEdge,
   seatEdges,
@@ -1717,8 +1718,16 @@ export class Table extends EventEmitter {
     for (const p of this.players.values()) p.ready = p.kind === "ai";
   }
 
+  /**
+   * The games the lobby offers, in its order (D-425): featured games first, then standard ones, then developer
+   * examples, then test games (shown only when the table shows them); by name within each.
+   */
   availability(): GameAvailability[] {
-    return this.visibleGames().map((g) => {
+    const rank = (m: Manifest) => (m.test ? 3 : { featured: 0, standard: 1, example: 2 }[lobbyPlace(m)]);
+    const games = this.visibleGames().sort(
+      (a, b) => rank(a.manifest) - rank(b.manifest) || a.manifest.name.localeCompare(b.manifest.name, "en") || a.manifest.id.localeCompare(b.manifest.id),
+    );
+    return games.map((g) => {
       const { manifest: m, source } = g;
       const reasons = this.blockersFor(m);
       return {
@@ -1739,6 +1748,7 @@ export class Table extends EventEmitter {
         newAiOptions: newAiStart(m, this.newAiChosen(m)),
         ...(m.ai.notice ? { aiNotice: m.ai.notice } : {}),
         howToPlay: howToPlayUrl(g),
+        lobby: lobbyPlace(m),
         ...(source || g.from ? { extra: true } : {}),
         // The repository it comes from, for the lobby (D-287): its name, and whether it is private.
         ...(g.from ? { repo: g.from.repo.replace(/^.*\//, ""), ...(g.from.private ? { private: true } : {}) } : {}),

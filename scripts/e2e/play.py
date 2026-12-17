@@ -367,7 +367,7 @@ def coinflip(browser, board):
     wait(lambda: api("GET", "/state")["phase"] == "finished", 10, "the game to finish")
     board.wait_for_selector("#stats-button:not([hidden])")
     assert board.locator("#result-button").is_hidden(), "Show result besides Awards and Results"
-    assert board.inner_text("#stats-button").startswith("Awards and Results")
+    assert board.inner_text("#stats-button").startswith("Awards & Results")
     # In the game's corner (bottom right for Coin Flip), where Show result is, not inset beside it (D-217).
     gap = board.evaluate("""() => { const b = document.getElementById('stats-button').getBoundingClientRect();
       const s = document.getElementById('surface').getBoundingClientRect(), k = s.width / 1920;
