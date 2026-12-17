@@ -808,6 +808,8 @@ Tests use Vitest and run against the real host code.
   CLOUD_URL= scripts/local-table.sh --extra ../my-games    # your own games, no service
   scripts/local-table.sh --offline --all-games             # every checked-out game beside this one, no service;
                                                            # the board says once which checkouts and branches (D-251)
+  scripts/local-table.sh --force-port                      # stop what holds port 8080 (or PORT) and use it; without
+                                                           # it a port in use moves the table to the next free port (D-421)
   ```
 
 - **By hand, without a phone:** *Developer settings › Play from the board* on the board (the tools button) (or `BOARD_DECK=1`) puts one

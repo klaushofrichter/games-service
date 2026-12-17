@@ -5879,3 +5879,13 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   America/Chicago sets the stick's zone, the RTC still 6 hours behind after power off; a new start D offline: the zone
   kept and set before the browser, `timedatectl` says *RTC in local TZ: no*, the RTC still in UTC), `README.md`,
   `docs/install/`. Checks: `tests/screensaver-qr-timezone.test.ts`, `scripts/e2e/screensaver.py`.
+- **D-421 · 2026-12-17 · Klaus** — **`scripts/local-table.sh` finds a free port.** Klaus: on his Mac another service
+  runs on 8080, and the script started the table there anyway. The script now checks the port before it starts (Node
+  tries to listen on it, the way the host does; `lsof` names the program that holds it):
+  - A port in use moves the table to the next free port up to 50 above, says which program holds the port, and the
+    board's address, the QR code's address and the opened browser use the new port.
+  - `--force-port` stops the program that holds the port (TERM, and KILL after five seconds) and takes the port; it
+    stops with a message when no holder is found or the port stays in use.
+  *Implementation (Claude):* `scripts/local-table.sh`, `README.md`, the developer guide, section 14. Tried on Linux
+  with a listener on the port: without the option the table took the next port; with it the listener was stopped and
+  the table took the port.
