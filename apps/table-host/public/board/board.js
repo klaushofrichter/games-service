@@ -2230,8 +2230,10 @@ function viewOnly() {
 // A game only the seated players keep from being chosen (D-282) stays tappable on the table's board: it offers to free
 // the seats (makeRoom), then to choose the game.
 const roomTile = (g) => !g.selectable && g.room && !REMOTE;
-const tileHtml = (g) => `<button class="tile ${g.selectable ? "selectable" : ""} ${roomTile(g) ? "room" : ""} ${g.private ? "private" : ""} ${viewOnly() ? "view-only" : ""}" ${roomTile(g) ? "data-room" : "data-game"}="${g.id}" ${g.selectable || roomTile(g) ? (viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "") : viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "disabled"}>
-          <span class="title">${esc(g.name)}</span><span class="desc">${esc(withSettings(g.description, g.settings, {}, { hints: false }))}</span>
+// The lobby's order (D-425) comes with the list: featured games first, with a brass mark, developer examples last.
+const PLACE_MARK = { featured: "Featured", example: "Developer example" };
+const tileHtml = (g) => `<button class="tile ${g.lobby && g.lobby !== "standard" ? g.lobby : ""} ${g.selectable ? "selectable" : ""} ${roomTile(g) ? "room" : ""} ${g.private ? "private" : ""} ${viewOnly() ? "view-only" : ""}" ${roomTile(g) ? "data-room" : "data-game"}="${g.id}" ${g.selectable || roomTile(g) ? (viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "") : viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "disabled"}>
+          ${PLACE_MARK[g.lobby] ? `<span class="place eyebrow">${PLACE_MARK[g.lobby]}</span>` : ""}<span class="title">${esc(g.name)}</span><span class="desc">${esc(withSettings(g.description, g.settings, {}, { hints: false }))}</span>
           <span class="faint" style="font-size:.66em">${playersLabel(g.players)}${g.ai ? " · AI" : ""}</span>${g.extra ? `<span class="repo" style="font-size:.66em">${esc(g.repo ?? "added")}${g.private ? " · private" : ""}</span>` : ""}
           ${g.selectable ? `<span class="hint">${esc(tileHint(g))}</span>` : `<span class="why">${esc(g.reasons[0][0].toUpperCase() + g.reasons[0].slice(1))}${roomTile(g) ? " · tap to make room" : ""}</span>`}</button>`;
 function gameTiles() {
@@ -2484,7 +2486,7 @@ function renderFinished() {
       <div class="summary"><div class="eyebrow">${esc(state.game?.name ?? "Game")} · finished</div>
       <div class="big">${esc(s?.text ?? "Game over")}</div>
       ${s?.table ? `<div class="summary-scroll">${summaryTable(s.table, s)}</div>` : ""}
-      <div class="toolbar">${viewOnly() ? "" : `<button class="primary" data-again>Play again</button>`}${hasStatistics(s) ? `<button data-stats>Awards and Results</button>` : ""}${viewOnly() ? "" : `<button data-close>Back to lobby</button>`}</div></div>
+      <div class="toolbar">${viewOnly() ? "" : `<button class="primary" data-again>Play again</button>`}${hasStatistics(s) ? `<button data-stats>Awards &amp; Results</button>` : ""}${viewOnly() ? "" : `<button data-close>Back to lobby</button>`}</div></div>
     </section>${joinPanel()}`;
   findScrollers(); // the results table (D-306)
 }

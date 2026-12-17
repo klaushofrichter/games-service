@@ -5911,3 +5911,34 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the table; `--force-port` then says to stop it by hand.
   *Implementation (Claude):* `scripts/local-table.sh`. Tried on Linux with a listener on 127.0.0.1 only: the next port
   is taken, `--force-port` stops the listener, and the check alone (without `lsof`) finds it taken.
+- **D-424 · 2026-12-17 · Klaus** — **Awards & Results: a header on one line.** With a long game name, such as
+  Nebula Express, the window's header wrapped: "Nebula Express · Awards and Results", "Turn to" with S N W E, *Back to
+  game* and *Done*. Klaus: the title reads "<Game> · Awards & Results", and the visible "Turn to" goes (the turn
+  buttons keep their names for screen readers, "Turn to the north edge"). The corner button, the game's last screen
+  and the Game Viewer read *Awards & Results* too. A narrower window (sideways on the table's board it is 950 px wide;
+  a smaller browser window) takes a smaller title and tighter buttons, so the header stays on one line down to about
+  780 px; narrower still the buttons wrap under the title as before.
+  *Implementation (Claude):* `apps/table-host/public/board/{stats.js,index.html,viewer.js,board.js,board.css}` (a
+  container query on the window). Measured with "Nebula Express" at 1920 × 1080: one line facing south (1100 px) and
+  east (950 px); `scripts/e2e/play.py`.
+- **D-425 · 2026-12-17 · Klaus** — **The lobby lists the better games first.** Following D-422 (make the better games
+  easier to reach): the lobby's games come in three places, `featured`, `standard` and `example`, by name within each;
+  before, built-in games came first by folder name, then the extra games in their repositories' order.
+  - Featured games come first, in a brass frame with *Featured* above the name: the games people should find first.
+    Copper Pipes and Nebula Express, from extra-games.
+  - Developer examples come last, marked *Developer example*, their names quieter: games mostly of interest to
+    developers. Coin Flip only: it shows the smallest simultaneous game of the SDK and is rarely played. Roulette,
+    Pachisi, Hold'em and FreeCell are played and stay standard. Test games (shown only with `SHOW_TEST_GAMES`) come
+    after all of them, unmarked.
+  - A game says its place in its manifest, `lobby` (optional). Without it the platform's own list decides,
+    `LOBBY_DEFAULTS` in `packages/protocol` (Copper Pipes and Nebula Express featured, until extra-games' manifests
+    carry the field), else `standard`: private and other repositories work unchanged, and an older table ignores the
+    field. The platform names no private game.
+  - The lobby keeps its pages of three tiles (D-295) without headings, which would break the pages; the marks say
+    the place. No "recently played first": the lobby doesn't know the last games played without reading the logs, and
+    an order that moves would make the tiles harder to find. The phones have no game list.
+  *Implementation (Claude):* `packages/protocol` (`manifestSchema.lobby`, `lobbyPlace`, `LOBBY_DEFAULTS`,
+  `GameAvailability.lobby`), `apps/table-host/src/table.ts` (`availability()` sorts), the board's `board.js` and `board.css`,
+  `games/coin-flip/manifest.json` (`"lobby": "example"`), the developer guide (section 4).
+  Checks: `tests/lobby.test.ts`, `tests/lobby-place.test.ts`. Follow-up in extra-games: `"lobby": "featured"` in
+  Copper Pipes' and Nebula Express's manifests.

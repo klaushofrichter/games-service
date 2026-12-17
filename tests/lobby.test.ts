@@ -260,6 +260,12 @@ describe("game selection gating", () => {
     expect(games.map((g: any) => g.id)).toEqual(expect.arrayContaining(["coin-flip", "quartet", "roulette"]));
   });
 
+  it("lists featured games first, then standard ones, then developer examples, then test games; by name in each (D-425)", async () => {
+    const games = await t.ok("GET", "/games");
+    expect(games.map((g: any) => g.id)).toEqual(["freecell", "holdem", "pachisi", "roulette", "coin-flip", "card-sling", "lamps", "quartet"]);
+    expect(games.map((g: any) => g.lobby)).toEqual(["standard", "standard", "standard", "standard", "example", "standard", "standard", "standard"]);
+  });
+
   it("a game can be chosen before anyone joins; what it still needs is listed, and start waits for it", async () => {
     const g = await avail("roulette");
     expect(g.selectable).toBe(true);
