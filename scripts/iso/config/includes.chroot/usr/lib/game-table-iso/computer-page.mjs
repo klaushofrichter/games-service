@@ -7,7 +7,8 @@
 // Node.js of the table's package runs it; NetworkManager does the work through nmcli (its polkit rule allows the
 // user "table"), logind powers off.
 import { execFile } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
@@ -90,12 +91,198 @@ export function parseSavedWifi(text) {
     .map(([name]) => name);
 }
 
-/** Whether a request may use this page: its Host is this page, and a form comes from this page (CSRF, DNS rebinding). */
-export function allowed({ method, host, origin }, port) {
+/**
+ * Whether a request may use this page: its Host is this page, and a form comes from this page (CSRF, DNS rebinding).
+ * One exception (D-420): the table host, on this computer, reports a phone's time zone (`/time-zone/report`) without
+ * an Origin, as programs do; a browser always sends one with a POST, so no page can use it.
+ */
+export function allowed({ method, host, origin, path }, port) {
   const own = [`127.0.0.1:${port}`, `localhost:${port}`];
   if (!own.includes(String(host ?? "").toLowerCase())) return false;
   if (method === "GET" || method === "HEAD") return true;
+  if (method === "POST" && path === "/time-zone/report" && origin === undefined) return true;
   return own.some((h) => origin === `http://${h}`);
+}
+
+// ---------- the time zone (D-420) ----------
+/**
+ * The stick starts in UTC (its clock is set from the network, never from the computer's hardware clock, D-417), so the
+ * board's clock showed UTC. The first phone at the table that opens the join page or joins says its time zone (the
+ * table host passes it here, TABLE_TIME_ZONE_URL); unless one was chosen on this page, that zone becomes the system's
+ * (`timedatectl set-timezone`: /etc/localtime only; the hardware clock stays in UTC and is never written, /etc/adjtime
+ * says UTC) and is kept on the stick's memory, so a restart starts in it. Later phones don't change it; this page can.
+ */
+const ZONEINFO = "/usr/share/zoneinfo";
+const ZONE_AREAS = /^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//;
+const zoneFile = join(homedir(), ".config", "game-table-iso", "time-zone");
+
+/** Whether tzdata on this computer has `name` (where there is no tzdata, e.g. a test on another system: yes). */
+const zoneOnDisk = (name) => !existsSync(ZONEINFO) || existsSync(join(ZONEINFO, name));
+
+/**
+ * `name` as a time zone this computer can use, or null: an IANA name of at most 64 characters, that Node.js knows (its
+ * list, UTC, or an alias in one of tzdata's areas, like Asia/Kolkata) and that tzdata on this computer has.
+ */
+export function validZone(name, onDisk = zoneOnDisk) {
+  if (typeof name !== "string" || name.length > 64 || !/^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/.test(name)) return null;
+  const known = name === "UTC" || name === "Etc/UTC" || Intl.supportedValuesOf("timeZone").includes(name);
+  if (!known) {
+    if (!ZONE_AREAS.test(name)) return null;
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: name });
+    } catch {
+      return null;
+    }
+  }
+  return onDisk(name) ? name : null;
+}
+
+/** "Central Time (America/Chicago)": the zone's general name in English, and its IANA name. */
+export function zoneLabel(name) {
+  let long = "";
+  try {
+    long = new Intl.DateTimeFormat("en-US", { timeZone: name, timeZoneName: "longGeneric" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? "";
+  } catch {}
+  return long && long !== name ? `${long} (${name})` : name;
+}
+
+/**
+ * The zones' names: tzdata's own list on this computer (zone.tab, one or more per country, else zone1970.tab: today's names, Asia/Kolkata), else
+ * Node.js's (whose names are ICU's, some of them old ones, Asia/Calcutta).
+ */
+function zoneNames() {
+  for (const tab of ["zone.tab", "zone1970.tab"]) {
+    try {
+      const names = readFileSync(join(ZONEINFO, tab), "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split("\t")[2]).filter(Boolean);
+      if (names.length) return [...new Set(names)].sort();
+    } catch {}
+  }
+  return Intl.supportedValuesOf("timeZone");
+}
+
+/** The zones the page offers, by area (America, Europe, …; UTC first): [area, [[name, "Chicago · Central Time, GMT-6"], …]]. */
+let groupsCache = null;
+export function zoneGroups(onDisk = zoneOnDisk) {
+  if (groupsCache && onDisk === zoneOnDisk) return groupsCache;
+  const groups = new Map([["UTC", [["UTC", "UTC · Coordinated Universal Time"]]]]);
+  const now = new Date();
+  for (const name of zoneNames()) {
+    if (!ZONE_AREAS.test(name) || !onDisk(name)) continue;
+    const area = name.split("/")[0];
+    let part;
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: name });
+      part = (o) => new Intl.DateTimeFormat("en-US", { timeZone: name, ...o }).formatToParts(now).find((p) => p.type === "timeZoneName")?.value ?? "";
+    } catch {
+      continue; // a name this Node.js doesn't know can't be shown with its time
+    }
+    const city = name.slice(area.length + 1).replaceAll("_", " ").replaceAll("/", " · ");
+    if (!groups.has(area)) groups.set(area, []);
+    groups.get(area).push([name, `${city} · ${part({ timeZoneName: "longGeneric" })}, ${part({ timeZoneName: "shortOffset" })}`]);
+  }
+  const out = [...groups.entries()];
+  if (onDisk === zoneOnDisk) groupsCache = out;
+  return out;
+}
+
+/** The system's time zone now (timedatectl; else /etc/timezone), or "UTC". */
+async function systemZoneDefault() {
+  const r = await run("timedatectl", ["show", "-p", "Timezone", "--value"], 10000);
+  const z = r.ok ? r.out.trim() : (await readFile("/etc/timezone", "utf8").catch(() => "")).trim();
+  return z || "UTC";
+}
+
+/** Sets the system's time zone: /etc/localtime through timedated (polkit allows only this to the user "table"). */
+async function setSystemZoneDefault(name) {
+  const r = await run("timedatectl", ["set-timezone", name], 20000);
+  return r.ok ? { ok: true } : { ok: false, err: r.err };
+}
+
+/**
+ * The stick's time zone (D-420): what is kept (`file`: {"timeZone", "source": "phone" | "manual"}), the first phone's
+ * zone taken when none is kept, a zone chosen by hand, and back to the phones'. `setZone` changes the system's zone.
+ */
+export function timeZones({ file = zoneFile, setZone = setSystemZoneDefault, systemZone = systemZoneDefault, onDisk = zoneOnDisk, log = (l) => console.log(l) } = {}) {
+  let lastPhone = null; // the latest phone's zone at this start, for "Use the phones' time zone"
+  const kept = async () => {
+    try {
+      const v = JSON.parse(await readFile(file, "utf8"));
+      const name = validZone(v?.timeZone, onDisk);
+      return name && (v.source === "phone" || v.source === "manual") ? { timeZone: name, source: v.source } : null;
+    } catch {
+      return null;
+    }
+  };
+  const keep = async (timeZone, source) => {
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify({ timeZone, source, at: new Date().toISOString() }) + "\n");
+  };
+  const use = async (timeZone, source) => {
+    const r = await setZone(timeZone);
+    if (!r.ok) {
+      log(`time zone: ${timeZone} could not be set: ${r.err}`);
+      return false;
+    }
+    if (source) await keep(timeZone, source);
+    else await rm(file, { force: true });
+    log(`time zone: ${timeZone}, ${source === "phone" ? "from a phone at the table" : source === "manual" ? "chosen on this page" : "not set"}`);
+    return true;
+  };
+  return {
+    /** What the table host and the page show: the zone in use and where it came from ("none": not set). */
+    async state() {
+      const k = await kept();
+      return k ?? { timeZone: await systemZone(), source: "none" };
+    },
+    /** At the start: the kept zone is the system's again (/etc is not kept on the stick, the choice is). */
+    async restore() {
+      const k = await kept();
+      if (k && (await systemZone()) !== k.timeZone) await use(k.timeZone, k.source);
+      return k;
+    },
+    /** A phone at the table said its zone: taken only when none is kept. */
+    async report(zone) {
+      const name = validZone(zone, onDisk);
+      if (!name) return false;
+      lastPhone = name;
+      if (await kept()) return false;
+      return await use(name, "phone");
+    },
+    /** Chosen on this page: kept until changed here, whatever phones say. */
+    async choose(zone) {
+      const name = validZone(zone, onDisk);
+      return name ? await use(name, "manual") : false;
+    },
+    /** Back to the phones: the latest phone's zone at this start, or UTC until the next phone says one. */
+    async automatic() {
+      return lastPhone ? await use(lastPhone, "phone") : await use("UTC", null);
+    },
+  };
+}
+
+async function jsonBody(req) {
+  let s = "";
+  for await (const c of req) {
+    s += c;
+    if (s.length > 4096) throw new Error("too long");
+  }
+  return JSON.parse(s || "{}");
+}
+
+/** The page's Time zone part (D-420): the zone in use and where it came from, a choice by area, back to the phones. */
+function timeZoneSection(tz) {
+  const where = tz.source === "phone" ? ", from a phone at this table" : tz.source === "manual" ? ", set here" : "";
+  const now = tz.source === "none" ? `<b>Not set: ${esc(tz.timeZone)}</b>. The first phone that opens the join page (or joins) sets it.` : `<b>${esc(zoneLabel(tz.timeZone))}</b>${where}.`;
+  const groups = zoneGroups();
+  const area = tz.timeZone === "UTC" || tz.timeZone === "Etc/UTC" ? "UTC" : tz.timeZone.split("/")[0];
+  return `<h2 id="time-zone">Time zone</h2>
+<p data-time-zone="${esc(tz.timeZone)}" data-source="${esc(tz.source)}">${now}</p>
+<p class="faint">For the board's clock. Only the time zone is taken from a phone, and it stays on this computer. Later phones don't change it; a choice here wins. The computer's own (hardware) clock is never changed.</p>
+<form method="post" action="/time-zone" class="row" id="tz-form">
+<select id="tz-area" aria-label="Area" style="flex:0 1 220px">${groups.map(([a]) => `<option${a === area ? " selected" : ""}>${esc(a)}</option>`).join("")}</select>
+<select name="zone" id="tz-zone" aria-label="Time zone" style="flex:1 1 320px">${groups.map(([a, zones]) => `<optgroup label="${esc(a)}">${zones.map(([n, l]) => `<option value="${esc(n)}"${n === tz.timeZone ? " selected" : ""}>${esc(l)}</option>`).join("")}</optgroup>`).join("")}</select>
+<button>Use</button></form>
+${tz.source === "manual" ? `<form method="post" action="/time-zone" style="margin-top:10px"><input type="hidden" name="zone" value="auto"><button class="quiet">Use the phones' time zone</button></form>` : ""}`;
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -155,7 +342,8 @@ async function status(ctx) {
   const sound = parseVolume((await run("wpctl", ["get-volume", "@DEFAULT_AUDIO_SINK@"])).out);
   const brightness = parseBrightness((await run("brightnessctl", ["-m", "-c", "backlight"])).out);
   const about = (await run("/usr/lib/game-table-iso/about", [], 15000)).out.split("\n").filter((l) => l.includes(": "));
-  return { sound, brightness, about, clock, memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: { installed, job: ctx.dl.state(), phone, phoneUrl, phoneQr } };
+  const timeZone = await ctx.zones.state();
+  return { timeZone, sound, brightness, about, clock, memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: { installed, job: ctx.dl.state(), phone, phoneUrl, phoneQr } };
 }
 
 /** The private games' part of the page (D-417): the key, the download, the phone's code, what is installed. */
@@ -246,6 +434,7 @@ ${s.clock ? `<div class="faint">Clock: ${esc(s.clock)}. It is set from the inter
 <h2>Wi-Fi</h2><p class="faint">Choose a network and type its password once: it is kept on the stick and used at every start. Phones must be on the same network to join.</p>
 ${nets}
 ${saved}
+${timeZoneSection(s.timeZone)}
 ${gamesSection(s, confirm)}
 <h2>Memory</h2><p>${s.memory.on ? "On: the table's data and the Wi-Fi networks are kept on the stick." : "Off: nothing is kept after power off."}</p>${s.memory.last ? `<div class="faint">${esc(s.memory.last)}</div>` : ""}
 <h2>Sound</h2>${s.sound
@@ -284,6 +473,19 @@ ${s.brightness ? `<h2>Screen brightness</h2><form method="post" action="/brightn
   addEventListener("pagehide", () => {
     if (!leaving && document.getElementById("phone")) navigator.sendBeacon("/phone-key/cancel");
   });
+})();
+// The time zone (D-420): the area's zones only, in the second list (the full list, grouped, without the script).
+(() => {
+  const area = document.getElementById("tz-area"), zone = document.getElementById("tz-zone");
+  if (!area || !zone) return;
+  const groups = [...zone.querySelectorAll("optgroup")].map((g) => [g.label, [...g.children].map((o) => [o.value, o.textContent, o.selected])]);
+  const show = (pick) => {
+    const g = groups.find(([a]) => a === area.value) ?? groups[0];
+    zone.innerHTML = "";
+    for (const [v, t, sel] of g[1]) zone.add(new Option(t, v, false, pick ? sel : false));
+  };
+  area.addEventListener("change", () => show(false));
+  show(true);
 })();
 // An on-screen keyboard for the password, for a touch screen without a keyboard.
 (() => {
@@ -361,12 +563,12 @@ async function restartTableDefault(file) {
   await run("pkill", ["-TERM", "-f", "launch.ts --kiosk"]);
 }
 
-export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile) } = {}) {
+export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile), zones = timeZones() } = {}) {
   const tokens = phoneTokens();
   // Before a key's download, the clock set from the network (D-417), for at most 20 s.
   const dl = downloads(starter, { env, prepare: () => waitForClock(20_000) });
   let expireTimer = null;
-  const ctx = { starter, tokens, dl, phoneLink: null };
+  const ctx = { starter, tokens, dl, phoneLink: null, zones };
   const closePhone = () => {
     tokens.cancel();
     phone.close();
@@ -376,9 +578,15 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
   const phone = phoneServer({ tokens, dl, onUsed: () => setTimeout(closePhone, 3000) });
   const server = createServer(async (req, res) => {
     const send = (code, type, text, headers = {}) => (res.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-frame-options": "DENY", ...headers }), res.end(text));
-    if (!allowed({ method: req.method, host: req.headers.host, origin: req.headers.origin }, port)) return send(403, "text/plain", "not from this page");
     const url = new URL(req.url ?? "/", "http://x");
+    if (!allowed({ method: req.method, host: req.headers.host, origin: req.headers.origin, path: url.pathname }, port)) return send(403, "text/plain", "not from this page");
     try {
+      // The time zone (D-420): the table host asks which zone the computer uses, and reports a phone's.
+      if (req.method === "GET" && url.pathname === "/time-zone") return send(200, "application/json", JSON.stringify(await zones.state()));
+      if (req.method === "POST" && url.pathname === "/time-zone/report") {
+        await zones.report((await jsonBody(req))?.timeZone);
+        return send(200, "application/json", JSON.stringify(await zones.state()));
+      }
       if (req.method === "GET" && url.pathname === "/starting") return send(200, "text/html; charset=utf-8", startingPage(board));
       if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? "", url.searchParams.get("confirm") ?? ""));
       // What the page watches while a download runs or the phone's code is shown (never the key).
@@ -429,6 +637,10 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
         if (!Number.isFinite(p)) return send(400, "text/plain", "percent 5 to 100");
         const r = await run("brightnessctl", ["-q", "-c", "backlight", "set", `${p}%`]);
         m = r.ok ? `Screen brightness: ${p} %.` : "The brightness could not be set on this computer.";
+      } else if (url.pathname === "/time-zone") {
+        if (f.zone === "auto") m = (await zones.automatic()) ? `The time zone comes from the phones again: ${zoneLabel((await zones.state()).timeZone)}.` : "The time zone could not be changed.";
+        else if (!validZone(f.zone)) return send(400, "text/plain", "unknown time zone");
+        else m = (await zones.choose(f.zone)) ? `The time zone is ${zoneLabel(f.zone)} now, also at the next starts.` : "The time zone could not be changed.";
       } else if (url.pathname === "/games/download") {
         const key = cleanKey(f.key);
         if (!GAME_KEY_RE.test(key)) m = "That is not a game key: a game key starts with gtk_ and is about 47 characters long.";
@@ -481,7 +693,8 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
       return send(500, "text/plain", "Something went wrong on this page. Go back and try again.");
     }
   });
-  server.listen(port, "127.0.0.1");
+  // The kept time zone is the system's again before the page answers, so the board's browser starts in it (D-420).
+  zones.restore().catch((e) => console.error(`time zone: ${e?.message ?? e}`)).finally(() => server.listen(port, "127.0.0.1"));
   server.on("close", closePhone);
   return server;
 }

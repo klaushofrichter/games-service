@@ -5826,3 +5826,56 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *Use at your own risk* (Klaus): a short notice under the box's safety line and at the top of the stick's guide:
     provided as is, without warranty (the Terms), back up first, the BitLocker recovery key at hand, writing the stick
     erases it.
+
+## The screensaver's QR code and the phones' time zone (17 Dec 2026)
+
+- **D-420 · 2026-12-17 · Klaus** — **The screensaver shows the join QR code; a phone wakes the board and gives the USB
+  stick its time zone.** Klaus's Samsung laptop with the stick (D-414): the board's screensaver showed 1:01 AM on
+  Thursday at 7 PM Central, since the stick runs in UTC. His choices:
+  - *The QR code on the screensaver, every table:* under the screensaver's clock (D-298), small, the lobby's own join
+    QR code with *Scan to join*: the same address and code (D-405, D-408, D-415): on a table connected to the service
+    the service's join link, else the local one; none without a network address, without a free seat, when played from
+    the board, or on a remote board, as the lobby. It drifts with the clock (the same anti-burn-in movement, a few
+    pixels a second) and is dimmed (a grey square, not a white one: scanned well, no bright patch on the black), about
+    a sixth of the screen's height at most. It follows the state (a new code, a network that comes or goes).
+    `apps/table-host/public/board/saver.js` (`saverQr`, `clockZone`, `clockText`).
+  - *A phone wakes the board:* when a phone opens the join page (the deck's first look for a seat, `/j/<code>/seat?
+    opened=1`, with a right code, on the table's network or through the service's QR code), joins (hello with the code
+    or the service's key), or asks to join (D-379), the table host sends the table's own boards `system/wake`, and the
+    board treats it as a touch: the screensaver ends, and comes back after the usual time without input. Never on a
+    phone's heartbeat, a reconnect with its session, the join page's look again while no seat is free (every 4 s), a
+    wrong code, a remote player's invite or the deck beside the board; at most one wake a second.
+  - *The phones' time zone:* a phone says its time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`) on the
+    join page's first look and when it joins or asks to join; nothing else is taken, and it never leaves the computer.
+    The table host takes only an IANA name Node.js knows (`validTimeZone`: at most 64 characters, the names' letters,
+    Node's list or an alias in one of tzdata's areas, such as Asia/Kolkata). It never changes the computer's time
+    zone: a start may give a page of the computer for it, `TABLE_TIME_ZONE_URL` (like `TABLE_COMPUTER_PAGE`, http on
+    127.0.0.1 or localhost only): the table host POSTs each new zone to `…/report` and asks the page (GET, every 30 s)
+    which zone the computer uses and where it came from; the table's own boards get it in the lobby state
+    (`timeZone: { name, source }`, never remote boards) and their clock uses it where it was set. Without such a page
+    (an installed table: the time zone is the computer's business) a phone's zone is written to the table's log, once
+    per zone, and nothing else happens.
+  - *The stick takes the first phone's zone:* its computer page is that page. When no zone is kept, the first phone's
+    becomes the system's (`timedatectl set-timezone`: `/etc/localtime` only) and is kept on the stick's memory
+    (`~/.config/game-table-iso/time-zone`, with its source), set again at each start before the browser opens (the
+    page sets it before it answers, and the session waits for the page). Later phones don't change it. The hardware
+    clock is never touched: `/etc/adjtime` says UTC, so timedated doesn't write the RTC on a zone change, and the NTP
+    clock without the RTC of D-417 stays as it was. polkit lets the user `table` change the zone only, and refuses
+    everyone setting the time, the RTC's mode (`set-local-rtc`) or NTP through timedated. The page's report path
+    takes a POST without an Origin (the table host is a program; a browser always sends an Origin with a POST, so no
+    web page can use it); every other form still needs the page's own Origin.
+  - *The zone in use is shown:* the screensaver's date line ends with the zone's short name (*CST*, *UTC*); the
+    computer page's *Time zone* part says *Central Time (America/Chicago), from a phone at this table*, *…, set here*,
+    or *Not set: UTC. The first phone that opens the join page (or joins) sets it.*
+  - *A choice on the stick's computer page:* an area (UTC, Africa, America, … Pacific) and a zone in it (tzdata's own
+    list, `zone.tab`, with each zone's general name and offset: "Chicago · Central Time, GMT-6"), large selects for a
+    touch screen; *Use* keeps it (it wins over the phones until changed); *Use the phones' time zone* goes back: the
+    latest phone's zone at this start, or UTC until the next phone says one.
+  - No new release for this alone (Klaus): it comes with the next installers' release.
+  *Implementation (Claude):* `apps/table-host/src/{time-zone,server,host,main,table}.ts`, `packages/protocol`
+  (`LobbyState.timeZone`), `apps/table-host/public/board/{saver.js,board.js,board.css}`,
+  `apps/table-host/public/deck/deck.js`, `scripts/iso/config/` (the computer page's *Time zone*, its session's
+  `TABLE_TIME_ZONE_URL`, the polkit rule), `scripts/iso/boot-test.py` (B: a phone-like look at the join page with
+  America/Chicago sets the stick's zone, the RTC still 6 hours behind after power off; a new start D offline: the zone
+  kept and set before the browser, `timedatectl` says *RTC in local TZ: no*, the RTC still in UTC), `README.md`,
+  `docs/install/`. Checks: `tests/screensaver-qr-timezone.test.ts`, `scripts/e2e/screensaver.py`.

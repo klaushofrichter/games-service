@@ -5,10 +5,13 @@
   - an hour less a minute, with a key pressed in between, does not;
   - the tap that wakes the board brings it back and does nothing else (the game tile under it isn't opened);
   - Settings › Display › Screensaver Off: no screensaver, also after hours; the choice is kept after a reload.
+  - D-420: under the clock the lobby's join QR code (the same picture) with "Scan to join", and the time zone's short
+    name; a phone opening the join page wakes the board (as a touch: it comes back after the hour), the page asking
+    again for a seat doesn't.
 
   python3 scripts/e2e/screensaver.py out/
 """
-import os, sys
+import os, sys, urllib.request
 from playwright.sync_api import sync_playwright
 from common import api, errors, join_deck, start_table, watch
 
@@ -41,6 +44,13 @@ try:
         page.wait_for_function("document.documentElement.classList.contains('gt-saver-dark')")
         assert page.evaluate("() => getComputedStyle(document.getElementById('surface')).visibility") == "hidden", "the board is still painted under the screensaver"
         assert page.locator("#gt-saver .time").inner_text().strip(), "the screensaver shows no clock"
+        # D-420: the lobby's join QR code under the clock, and the zone's short name after the date.
+        page.wait_for_function("() => { const i = document.querySelector('#gt-saver .saver-join img'); return i && i.complete && i.naturalWidth > 0 }")
+        assert page.locator("#gt-saver .saver-join").is_visible(), "the screensaver shows no join QR code"
+        lobby_qr = page.evaluate("() => [...document.querySelectorAll('aside.join img')].map((i) => i.getAttribute('src')).find((s) => s.startsWith('/qr.svg?u='))")
+        assert page.locator("#gt-saver .saver-join img").get_attribute("src") == lobby_qr, "the screensaver's QR code is not the lobby's"
+        assert page.locator("#gt-saver .saver-join .scan").inner_text().strip() == "Scan to join"
+        assert page.locator("#gt-saver .zone").inner_text().strip().startswith("·"), "the screensaver shows no time zone"
         page.screenshot(path=os.path.join(OUT, "screensaver.png"))
 
         # The waking tap lands on a game tile's place: the board comes back, the tile is not opened.
@@ -60,6 +70,22 @@ try:
         page.keyboard.press("Shift")
         assert saver.count() == 0, "a key did not end the screensaver"
         page.wait_for_timeout(800)  # the rest of the waking input is swallowed for a moment
+
+        # D-420: a phone opening the join page wakes the board (as a touch); the page asking again for a seat doesn't.
+        token = A("GET", "/join")["token"]
+        page.clock.run_for("01:01:00")
+        page.wait_for_selector("#gt-saver.on")
+        urllib.request.urlopen(f"{HOME}/j/{token}/seat").read()
+        page.wait_for_timeout(1500)
+        assert saver.count() == 1, "the join page asking again woke the board"
+        urllib.request.urlopen(f"{HOME}/j/{token}/seat?opened=1&tz=America%2FChicago").read()
+        page.wait_for_selector("#gt-saver", state="detached", timeout=5000)
+        page.clock.run_for("59:00")
+        assert saver.count() == 0, "the screensaver came back before an hour after the phone"
+        page.clock.run_for("02:00")
+        page.wait_for_selector("#gt-saver.on")
+        page.keyboard.press("Shift")
+        page.wait_for_timeout(800)
 
         # The phones at the table rest with the board (D-328): a clock and a line saying the board rests. A touch on
         # the phone wakes the phone only (the touch presses nothing); a minute later it rests again; the board waking

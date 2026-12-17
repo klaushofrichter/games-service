@@ -111,6 +111,20 @@ without a desktop; and on the board, **Advanced › This computer › Wi-Fi, pri
 power** has *Sound* (a volume slider, mute, a test sound) and *Screen brightness* (where the screen has a backlight).
 A game's own volume comes on top of the computer's.
 
+**The screensaver** (after an hour without input, as on every table) shows a dim clock and, under it, the table's
+join QR code with *Scan to join*, both drifting slowly so that nothing burns into the screen. A phone that scans it
+(opens the join page) or joins wakes the board, as a touch does; it goes dark again after the usual time.
+
+**The time zone.** The stick starts in UTC (it can't know where it is), so its clock first shows UTC. The first phone
+at the table that opens the join page or joins says its time zone, and the stick takes it: the board's clock and
+screensaver show the local time with the zone's short name (*CST*), and the zone is kept on the stick for the next
+starts. Later phones don't change it. On the board, **Advanced › This computer › Wi-Fi, private games (game key),
+keyboard and power**, part *Time zone*, says which zone is in use and where it came from (*Central Time
+(America/Chicago), from a phone at this table*, *set here*, or *Not set: UTC*); choose an area and a zone there to set
+one by hand (it then wins over the phones), or *Use the phones' time zone* to go back. Only the time zone is taken
+from a phone, and it stays on the computer. It changes only the system's zone setting: the computer's hardware clock
+stays as it is (below, *Safety*).
+
 **About this computer**, at the end of that page, lists the computer's model, the Linux kernel, the graphics, sound
 and Wi-Fi hardware with their drivers, the backlight, the keyboards and the last keys pressed: if something doesn't
 work on a computer (no sound, keys that do nothing), a photo of that list tells what to fix.
@@ -218,7 +232,10 @@ own disks or settings. It is enforced in several layers:
    kernel never writes the RTC (its 11-minute mode, `CONFIG_RTC_SYSTOHC`); no time daemon runs (chrony's and
    systemd-timesyncd would mark it synchronised), no `hwclock`, and `/etc/adjtime` says UTC. Windows' clock is right afterwards. The table waits up to 30 seconds for the clock before
    it updates its games, and a game key's download up to 20 seconds. The computer page shows the clock's state
-   (*Network*); offline, the clock is the hardware clock read as UTC.
+   (*Network*); offline, the clock is the hardware clock read as UTC. The time zone (from the first phone, or chosen
+   on the computer page) is only the system's setting (`timedatectl set-timezone`, `/etc/localtime`): with
+   `/etc/adjtime` in UTC it never touches the hardware clock, and polkit lets the board's user change the zone only,
+   never the time, the hardware clock's mode or time synchronisation.
 7. **The memory partition** is made by a script that refuses unless everything checks out: it takes the disk the
    live system was started from (the device behind `/run/live/medium`), requires it to be removable and on USB,
    requires it to start with this image (its ISO 9660 volume `GAMETABLE`) and to have the image's own partition table
@@ -228,11 +245,13 @@ own disks or settings. It is enforced in several layers:
    says why in the journal (`journalctl -u game-table-persistence`) and the table runs without memory. A stick with a
    `persistence` partition is left as it is.
 
-**Tested:** the installers' workflow (*local-table-packages*) builds the image with the packages and starts the image in QEMU three times with a virtual internal disk (GPT with a
+**Tested:** the installers' workflow (*local-table-packages*) builds the image with the packages and starts the image in QEMU four times with a virtual internal disk (GPT with a
 Linux file system flagged as needing journal recovery, so that even a read-only mount would write to it, a swap
 partition and an EFI system partition): UEFI with Secure Boot and Microsoft's keys from a USB stick without the
 internet (the memory partition is made, the table answers), the same stick with the internet (the games are updated,
-the memory is kept), and legacy BIOS from a CD. The internal disk's sha256 is the same before and after.
+the memory is kept, a phone-like request with a time zone sets the stick's zone), the same stick again offline (the
+zone is kept, the hardware clock is still in UTC), and legacy BIOS from a CD. The internal disk's sha256 is the same
+before and after.
 
 ## Leave
 
@@ -266,6 +285,8 @@ stick out. The next start is the computer's own system.
   service.
 - **The computer's clock** is the network's once online. Offline it is the hardware clock read as UTC, so it may be
   off by the time zone (Windows): the game logs' times then are too; nothing else on the board depends on it.
+- **The time zone** is UTC until a phone at the table opens the join page or joins (or one is chosen on the computer
+  page); a stick that travels keeps the first zone until it is changed there.
 
 ## Tested on
 

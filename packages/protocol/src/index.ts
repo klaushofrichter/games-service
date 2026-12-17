@@ -474,6 +474,12 @@ export interface LobbyState {
   /** The computer has no address on a network (D-415): the board shows no QR code, but how to connect it. */
   noNetwork?: boolean;
   /**
+   * The computer's time zone as a page of it says (TABLE_TIME_ZONE_URL, the USB stick, D-420), the table's own boards
+   * only: an IANA name and where it came from (a phone at the table, chosen on that page, or not set). The board's
+   * clock and screensaver use it; without it, the browser's own.
+   */
+  timeZone?: { name: string; source: "phone" | "manual" | "none" };
+  /**
    * What this start asks of the table's own screen (--screensaver minutes, --pointer, --sound percent; D-319). Not
    * saved: it wins over what the board's browser keeps until the setting is changed on the board. `start` tells one
    * start of the table from the next.
