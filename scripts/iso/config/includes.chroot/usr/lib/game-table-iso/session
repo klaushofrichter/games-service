@@ -35,7 +35,8 @@ layout="$(cat "$HOME/.config/game-table-iso/keyboard" 2>/dev/null)"
   wpctl set-mute "$sink" 0 2>/dev/null
   v=$(wpctl get-volume "$sink" 2>/dev/null | awk '{print $2}')
   [ -n "$v" ] && awk -v v="$v" 'BEGIN { exit !(v < 0.9) }' && wpctl set-volume "$sink" 0.9
-  mark "sound: $(wpctl get-volume "$sink" 2>&1)"
+  # Only the volume: PipeWire may print a warning (e.g. RTKit missing) on stderr, which must not take its place.
+  mark "sound: $(wpctl get-volume "$sink" 2>/dev/null || echo 'no output')"
   /usr/lib/game-table-iso/about 2>/dev/null | sed 's/^/  about: /'
 ) &
 
