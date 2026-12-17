@@ -51,6 +51,8 @@ page=$!
 PROFILE="$HOME/.local/share/game-table/kiosk-browser"
 pkill -f -- "--user-data-dir=$PROFILE" 2>/dev/null
 for i in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/8090) 2>/dev/null && break; sleep 0.25; done
+# The page has set the time zone kept on the stick (D-420) before it answers: the browser starts in it.
+mark "time zone: $(timedatectl show -p Timezone --value 2>&1) ($(cat "$HOME/.config/game-table-iso/time-zone" 2>/dev/null || echo 'none kept'))"
 /usr/bin/chromium --kiosk "--user-data-dir=$PROFILE" --no-first-run --noerrdialogs --password-store=basic \
   --autoplay-policy=no-user-gesture-required --disable-pinch --overscroll-history-navigation=0 \
   http://127.0.0.1:8090/starting >/dev/null 2>&1 &
@@ -59,6 +61,9 @@ mark "kiosk browser started (the starting page)"
 
 export TABLE_COMPUTER_PAGE=http://127.0.0.1:8090/
 export TABLE_COMPUTER_PAGE_LABEL="Wi-Fi, private games (game key), keyboard and power"
+# The phones' time zone (D-420): the table host hands a phone's zone to the computer page, which sets the stick's
+# (the first phone's, unless one was chosen there) and says which one the board's clock uses.
+export TABLE_TIME_ZONE_URL=http://127.0.0.1:8090/time-zone
 # Only the public game repositories the stick carries; never a sign-in, never private repositories.
 export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 export TABLE_NAME="${TABLE_NAME:-Game Table}"

@@ -5826,3 +5826,119 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *Use at your own risk* (Klaus): a short notice under the box's safety line and at the top of the stick's guide:
     provided as is, without warranty (the Terms), back up first, the BitLocker recovery key at hand, writing the stick
     erases it.
+
+## The screensaver's QR code and the phones' time zone (17 Dec 2026)
+
+- **D-420 · 2026-12-17 · Klaus** — **The screensaver shows the join QR code; a phone wakes the board and gives the USB
+  stick its time zone.** Klaus's Samsung laptop with the stick (D-414): the board's screensaver showed 1:01 AM on
+  Thursday at 7 PM Central, since the stick runs in UTC. His choices:
+  - *The QR code on the screensaver, every table:* under the screensaver's clock (D-298), small, the lobby's own join
+    QR code with *Scan to join*: the same address and code (D-405, D-408, D-415): on a table connected to the service
+    the service's join link, else the local one; none without a network address, without a free seat, when played from
+    the board, or on a remote board, as the lobby. It drifts with the clock (the same anti-burn-in movement, a few
+    pixels a second) and is dimmed (a grey square, not a white one: scanned well, no bright patch on the black), about
+    a sixth of the screen's height at most. It follows the state (a new code, a network that comes or goes).
+    `apps/table-host/public/board/saver.js` (`saverQr`, `clockZone`, `clockText`).
+  - *A phone wakes the board:* when a phone opens the join page (the deck's first look for a seat, `/j/<code>/seat?
+    opened=1`, with a right code, on the table's network or through the service's QR code), joins (hello with the code
+    or the service's key), or asks to join (D-379), the table host sends the table's own boards `system/wake`, and the
+    board treats it as a touch: the screensaver ends, and comes back after the usual time without input. Never on a
+    phone's heartbeat, a reconnect with its session, the join page's look again while no seat is free (every 4 s), a
+    wrong code, a remote player's invite or the deck beside the board; at most one wake a second.
+  - *The phones' time zone:* a phone says its time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`) on the
+    join page's first look and when it joins or asks to join; nothing else is taken, and it never leaves the computer.
+    The table host takes only an IANA name Node.js knows (`validTimeZone`: at most 64 characters, the names' letters,
+    Node's list or an alias in one of tzdata's areas, such as Asia/Kolkata). It never changes the computer's time
+    zone: a start may give a page of the computer for it, `TABLE_TIME_ZONE_URL` (like `TABLE_COMPUTER_PAGE`, http on
+    127.0.0.1 or localhost only): the table host POSTs each new zone to `…/report` and asks the page (GET, every 30 s)
+    which zone the computer uses and where it came from; the table's own boards get it in the lobby state
+    (`timeZone: { name, source }`, never remote boards) and their clock uses it where it was set. Without such a page
+    (an installed table: the time zone is the computer's business) a phone's zone is written to the table's log, once
+    per zone, and nothing else happens.
+  - *The stick takes the first phone's zone:* its computer page is that page. When no zone is kept, the first phone's
+    becomes the system's (`timedatectl set-timezone`: `/etc/localtime` only) and is kept on the stick's memory
+    (`~/.config/game-table-iso/time-zone`, with its source), set again at each start before the browser opens (the
+    page sets it before it answers, and the session waits for the page). Later phones don't change it. The hardware
+    clock is never touched: `/etc/adjtime` says UTC, so timedated doesn't write the RTC on a zone change, and the NTP
+    clock without the RTC of D-417 stays as it was. polkit lets the user `table` change the zone only, and refuses
+    everyone setting the time, the RTC's mode (`set-local-rtc`) or NTP through timedated. The page's report path
+    takes a POST without an Origin (the table host is a program; a browser always sends an Origin with a POST, so no
+    web page can use it); every other form still needs the page's own Origin.
+  - *The zone in use is shown:* the screensaver's date line ends with the zone's short name (*CST*, *UTC*); the
+    computer page's *Time zone* part says *Central Time (America/Chicago), from a phone at this table*, *…, set here*,
+    or *Not set: UTC. The first phone that opens the join page (or joins) sets it.*
+  - *A choice on the stick's computer page:* an area (UTC, Africa, America, … Pacific) and a zone in it (tzdata's own
+    list, `zone.tab`, with each zone's general name and offset: "Chicago · Central Time, GMT-6"), large selects for a
+    touch screen; *Use* keeps it (it wins over the phones until changed); *Use the phones' time zone* goes back: the
+    latest phone's zone at this start, or UTC until the next phone says one.
+  - No new release for this alone (Klaus): it comes with the next installers' release.
+  *Implementation (Claude):* `apps/table-host/src/{time-zone,server,host,main,table}.ts`, `packages/protocol`
+  (`LobbyState.timeZone`), `apps/table-host/public/board/{saver.js,board.js,board.css}`,
+  `apps/table-host/public/deck/deck.js`, `scripts/iso/config/` (the computer page's *Time zone*, its session's
+  `TABLE_TIME_ZONE_URL`, the polkit rule), `scripts/iso/boot-test.py` (B: a phone-like look at the join page with
+  America/Chicago sets the stick's zone, the RTC still 6 hours behind after power off; a new start D offline: the zone
+  kept and set before the browser, `timedatectl` says *RTC in local TZ: no*, the RTC still in UTC), `README.md`,
+  `docs/install/`. Checks: `tests/screensaver-qr-timezone.test.ts`, `scripts/e2e/screensaver.py`.
+- **D-421 · 2026-12-17 · Klaus** — **`scripts/local-table.sh` finds a free port.** Klaus: on his Mac another service
+  runs on 8080, and the script started the table there anyway. The script now checks the port before it starts (Node
+  tries to listen on it, the way the host does; `lsof` names the program that holds it):
+  - A port in use moves the table to the next free port up to 50 above, says which program holds the port, and the
+    board's address, the QR code's address and the opened browser use the new port.
+  - `--force-port` stops the program that holds the port (TERM, and KILL after five seconds) and takes the port; it
+    stops with a message when no holder is found or the port stays in use.
+  *Implementation (Claude):* `scripts/local-table.sh`, `README.md`, the developer guide, section 14. Tried on Linux
+  with a listener on the port: without the option the table took the next port; with it the listener was stopped and
+  the table took the port.
+- **D-422 · 2026-12-17 · Klaus** — **Built-in games and extra-games: nothing moves; making the better games easier to
+  reach is for later.** Klaus asked why public games live in one place or the other: the early, simpler games are built
+  in (some mostly of developer interest, such as Coin Flip, rarely played), while the better ones, such as Copper
+  Pipes, are in extra-games, and having those on a first install would make it more interesting. Moving a game is
+  simple in code, but many places name the built-in games: the platform's tests and browser checks use Hold'em,
+  Pachisi, FreeCell, Roulette and Coin Flip, as do the USB stick's build check, the installer workflows and the
+  website. Decided for now:
+  - No game moves. The built-in games stay the platform's reference and test games (small, each showing a part of the
+    SDK); extra-games stays the showcase for the games people want to play, released apart from the platform.
+  - Later, not now: make the better games easier to reach. Ideas noted: the lobby's game selection (the showcase games
+    first, developer examples such as Coin Flip last or under a heading of their own), the website saying
+    "Developer example" instead of the player-facing split between built-in and extra games, and bundling extra-games
+    in the installers so a first start without a network offers them too (the USB stick already has them).
+- **D-423 · 2026-12-17 · Klaus** — **`scripts/local-table.sh`: a port is free only when nothing answers on it.** On
+  Klaus's Mac, myHarmony held 8080 on 127.0.0.1; D-421's check (can Node listen on the port?) said free, because macOS
+  lets a program listen on all addresses while another holds 127.0.0.1 on the same port. The table started on 8080 and
+  the browser's `localhost:8080` reached myHarmony. The check now also asks `lsof` for any program listening on the
+  port and tries to connect to 127.0.0.1 and ::1; any of the three makes the port taken, so the table moves to the next
+  free port, or `--force-port` stops the holder. A holder that `lsof` can't see (another user's program) still moves
+  the table; `--force-port` then says to stop it by hand.
+  *Implementation (Claude):* `scripts/local-table.sh`. Tried on Linux with a listener on 127.0.0.1 only: the next port
+  is taken, `--force-port` stops the listener, and the check alone (without `lsof`) finds it taken.
+- **D-424 · 2026-12-17 · Klaus** — **Awards & Results: a header on one line.** With a long game name, such as
+  Nebula Express, the window's header wrapped: "Nebula Express · Awards and Results", "Turn to" with S N W E, *Back to
+  game* and *Done*. Klaus: the title reads "<Game> · Awards & Results", and the visible "Turn to" goes (the turn
+  buttons keep their names for screen readers, "Turn to the north edge"). The corner button, the game's last screen
+  and the Game Viewer read *Awards & Results* too. A narrower window (sideways on the table's board it is 950 px wide;
+  a smaller browser window) takes a smaller title and tighter buttons, so the header stays on one line down to about
+  780 px; narrower still the buttons wrap under the title as before.
+  *Implementation (Claude):* `apps/table-host/public/board/{stats.js,index.html,viewer.js,board.js,board.css}` (a
+  container query on the window). Measured with "Nebula Express" at 1920 × 1080: one line facing south (1100 px) and
+  east (950 px); `scripts/e2e/play.py`.
+- **D-425 · 2026-12-17 · Klaus** — **The lobby lists the better games first.** Following D-422 (make the better games
+  easier to reach): the lobby's games come in three places, `featured`, `standard` and `example`, by name within each;
+  before, built-in games came first by folder name, then the extra games in their repositories' order.
+  - Featured games come first, in a brass frame with *Featured* above the name: the games people should find first.
+    Copper Pipes and Nebula Express, from extra-games.
+  - Developer examples come last, marked *Developer example*, their names quieter: games mostly of interest to
+    developers. Coin Flip only: it shows the smallest simultaneous game of the SDK and is rarely played. Roulette,
+    Pachisi, Hold'em and FreeCell are played and stay standard. Test games (shown only with `SHOW_TEST_GAMES`) come
+    after all of them, unmarked.
+  - A game says its place in its manifest, `lobby` (optional). Without it the platform's own list decides,
+    `LOBBY_DEFAULTS` in `packages/protocol` (Copper Pipes and Nebula Express featured, until extra-games' manifests
+    carry the field), else `standard`: private and other repositories work unchanged, and an older table ignores the
+    field. The platform names no private game.
+  - The lobby keeps its pages of three tiles (D-295) without headings, which would break the pages; the marks say
+    the place. No "recently played first": the lobby doesn't know the last games played without reading the logs, and
+    an order that moves would make the tiles harder to find. The phones have no game list.
+  *Implementation (Claude):* `packages/protocol` (`manifestSchema.lobby`, `lobbyPlace`, `LOBBY_DEFAULTS`,
+  `GameAvailability.lobby`), `apps/table-host/src/table.ts` (`availability()` sorts), the board's `board.js` and `board.css`,
+  `games/coin-flip/manifest.json` (`"lobby": "example"`), the developer guide (section 4).
+  Checks: `tests/lobby.test.ts`, `tests/lobby-place.test.ts`. Follow-up in extra-games: `"lobby": "featured"` in
+  Copper Pipes' and Nebula Express's manifests.

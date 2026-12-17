@@ -4,7 +4,12 @@ polkit.addRule(function (action, subject) {
   if (action.id.indexOf("org.freedesktop.udisks2.") === 0) return polkit.Result.NO;
   // Hibernation writes the memory to a disk: never.
   if (action.id.indexOf("org.freedesktop.login1.hibernate") === 0) return polkit.Result.NO;
+  // The clock (D-417, D-420): never the time itself, the hardware clock's mode or time synchronisation (the stick sets
+  // its clock with clock-sync, as root, and never writes the hardware clock), for anyone.
+  if (action.id === "org.freedesktop.timedate1.set-time" || action.id === "org.freedesktop.timedate1.set-local-rtc" || action.id === "org.freedesktop.timedate1.set-ntp") return polkit.Result.NO;
   if (subject.user !== "table") return polkit.Result.NOT_HANDLED;
+  // The computer page: the time zone only (/etc/localtime; with the hardware clock in UTC timedated doesn't touch it).
+  if (action.id === "org.freedesktop.timedate1.set-timezone") return polkit.Result.YES;
   // The board's computer page: Wi-Fi networks (NetworkManager), power off and restart.
   if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0) return polkit.Result.YES;
   if (action.id.indexOf("org.freedesktop.login1.power-off") === 0 || action.id.indexOf("org.freedesktop.login1.reboot") === 0) return polkit.Result.YES;

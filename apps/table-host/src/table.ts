@@ -11,6 +11,7 @@ import {
   OLD_LOG_NOTE,
   PLAYER_COLORS,
   allowedPlayerCounts,
+  lobbyPlace,
   maxPlayers,
   rotateEdge,
   seatEdges,
@@ -34,6 +35,7 @@ import { JoinRequests, type JoinRequestAnswer } from "./join-requests.ts";
 import { baseMeta, countRecords, rebuild, verifyGame, verifySummary } from "./game-log.ts";
 import { AiCancelled, AiWorker, aiMove, isPromise, usesWorker } from "./ai.ts";
 import { isCurrentMeta, type LogStore, type PlayerMeta, type RunningLog } from "./logs.ts";
+import type { ComputerTimeZone } from "./time-zone.ts";
 
 /** The URL a deck fetches a game's rules from (D-099), or null. */
 const howToPlayUrl = (g: InstalledGame) => (g.howToPlay ? `/games/${g.manifest.id}/${HOW_TO_PLAY}` : null);
@@ -310,6 +312,8 @@ export class Table extends EventEmitter {
   localTable = false;
   /** The computer has no address on a network (D-415): the board says so instead of a QR code phones can't use. */
   noNetwork = false;
+  /** The computer's time zone as a page of it says (TABLE_TIME_ZONE_URL, D-420), for the board's clock; null: unknown. */
+  computerTimeZone: ComputerTimeZone | null = null;
   readonly metrics = { gamesPlayed: 0, gamesTerminated: 0, totalGameMs: 0, simulations: 0 };
 
   /** When this table started: tells one start from the next (D-319). */
@@ -448,6 +452,7 @@ export class Table extends EventEmitter {
       ...(this.config.computerPage ? { computerPage: this.config.computerPage } : {}),
       ...(this.config.privateGames ? { privateGames: this.config.privateGames } : {}),
       ...(this.noNetwork ? { noNetwork: true } : {}),
+      ...(this.computerTimeZone ? { timeZone: this.computerTimeZone } : {}),
       // For the table's own screen, this start (D-319); `start` tells the board one start from the next.
       ...(this.config.screen ? { screen: { start: this.startedAt, ...this.config.screen } } : {}),
       noSeat: this.noFreeSeat(),
@@ -1713,8 +1718,16 @@ export class Table extends EventEmitter {
     for (const p of this.players.values()) p.ready = p.kind === "ai";
   }
 
+  /**
+   * The games the lobby offers, in its order (D-425): featured games first, then standard ones, then developer
+   * examples, then test games (shown only when the table shows them); by name within each.
+   */
   availability(): GameAvailability[] {
-    return this.visibleGames().map((g) => {
+    const rank = (m: Manifest) => (m.test ? 3 : { featured: 0, standard: 1, example: 2 }[lobbyPlace(m)]);
+    const games = this.visibleGames().sort(
+      (a, b) => rank(a.manifest) - rank(b.manifest) || a.manifest.name.localeCompare(b.manifest.name, "en") || a.manifest.id.localeCompare(b.manifest.id),
+    );
+    return games.map((g) => {
       const { manifest: m, source } = g;
       const reasons = this.blockersFor(m);
       return {
@@ -1735,6 +1748,7 @@ export class Table extends EventEmitter {
         newAiOptions: newAiStart(m, this.newAiChosen(m)),
         ...(m.ai.notice ? { aiNotice: m.ai.notice } : {}),
         howToPlay: howToPlayUrl(g),
+        lobby: lobbyPlace(m),
         ...(source || g.from ? { extra: true } : {}),
         // The repository it comes from, for the lobby (D-287): its name, and whether it is private.
         ...(g.from ? { repo: g.from.repo.replace(/^.*\//, ""), ...(g.from.private ? { private: true } : {}) } : {}),
@@ -2699,6 +2713,12 @@ export class Table extends EventEmitter {
     if (this.config.publicUrl === url && this.noNetwork === !onNetwork) return;
     this.config.publicUrl = url;
     this.noNetwork = !onNetwork;
+    this.changed();
+  }
+  /** The computer's time zone changed, as its page says (D-420): the table's own boards' clocks follow it. */
+  setComputerTimeZone(z: ComputerTimeZone | null) {
+    if (z?.name === this.computerTimeZone?.name && z?.source === this.computerTimeZone?.source) return;
+    this.computerTimeZone = z;
     this.changed();
   }
   setBoardResting(on: boolean) {

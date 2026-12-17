@@ -14,6 +14,7 @@ import { RemoteGateway } from "./remote.ts";
 import { ExtraGames } from "./extra-games.ts";
 import { GameData } from "./game-data.ts";
 import type { ScreenOptions } from "./screen-options.ts";
+import { PhoneTimeZones } from "./time-zone.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 
@@ -49,6 +50,16 @@ export interface HostOptions extends Partial<TableConfig> {
   /** The computer's address on its network (D-415; lan.ts by default, a test gives its own), and how often it is asked. */
   lanAddress?: () => Promise<string | null>;
   lanPollMs?: number;
+  /**
+   * A page of this computer that takes the phones' time zone and says the computer's (TABLE_TIME_ZONE_URL, D-420): the
+   * USB stick's computer page. Without it a phone's zone is only written to the log: the table never changes the
+   * computer's time zone itself.
+   */
+  timeZoneUrl?: string;
+  /** How often that page is asked for the computer's zone (a test gives a short one). */
+  timeZonePollMs?: number;
+  /** Where the table host's lines go (console.log by default; a test listens). */
+  log?: (line: string) => void;
 }
 
 export async function startHost(o: HostOptions = {}) {
@@ -113,6 +124,10 @@ export async function startHost(o: HostOptions = {}) {
     apply(await find().catch(() => null));
     stopLan = watchLan(find, apply, o.lanPollMs ?? 5000);
   }
+  // The phones' time zone (D-420): handed to the computer's page where the start gives one, else only logged.
+  const zones = new PhoneTimeZones({ url: o.timeZoneUrl, pollMs: o.timeZonePollMs, log: o.log ?? ((l) => console.log(l)), onZone: (z) => table.setComputerTimeZone(z) });
+  table.on("phone-time-zone", (zone: unknown) => void zones.report(zone));
+  zones.start();
   await logs.prune();
   // Tables run for weeks: prune once a day too, not only at start.
   const pruneTimer = setInterval(() => void logs.prune().catch(() => {}), 24 * 3600_000);
@@ -133,10 +148,11 @@ export async function startHost(o: HostOptions = {}) {
   const close = async () => {
     clearInterval(pruneTimer);
     stopLan();
+    zones.stop();
     cloud?.stop();
     gateway.close();
     await server.close();
     await gameData.flush();
   };
-  return { table, logs, tableKey, port: server.port, close, cloud, gateway };
+  return { table, logs, tableKey, port: server.port, close, cloud, gateway, zones };
 }

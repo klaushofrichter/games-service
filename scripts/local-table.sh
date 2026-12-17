@@ -14,6 +14,8 @@
 #   scripts/local-table.sh --offline --all-games   every game you have checked out, played here alone
 #   scripts/local-table.sh --no-open    start it without opening the board
 #   scripts/local-table.sh --code ABCD-EFGH    approved at once with an access code from the console (D-113)
+#   scripts/local-table.sh --force-port   stop whatever listens on the port (PORT, default 8080) and use it; without
+#                                         it, a port in use moves the table to the next free one (D-421)
 # Updating (D-188) switches to the branch and fast-forwards it to GitHub's; it stops instead when this checkout has
 # changes of its own or the local branch has commits GitHub doesn't. No containers are built: Node runs the code.
 # Overrides (environment): TABLE_NAME, PORT, CLOUD_URL (empty = no cloud), JOIN_ANYWHERE (0 = phones join on this
@@ -42,6 +44,7 @@ EXTRA=()
 NEXTRA=0 # bash 3.2 (macOS) calls an empty array unbound under set -u: count instead
 ALLDIR=""
 OFFLINE=0
+FORCE_PORT=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-open) OPEN=0 ;;
@@ -53,11 +56,12 @@ while [ $# -gt 0 ]; do
     --code) [ $# -ge 2 ] || { echo "--code needs a value, e.g. --code ABCD-EFGH" >&2; exit 2; }; TABLE_CODE="$2"; shift ;;
     --code=*) TABLE_CODE="${1#--code=}" ;;
     --offline) OFFLINE=1 ;;
+    --force-port) FORCE_PORT=1 ;;
     --all-games)
       # The folder that holds this checkout, or the one given (D-247).
       if [ $# -ge 2 ] && [ "${2#-}" = "$2" ]; then ALLDIR="$2"; shift; else ALLDIR="$(dirname "$LOCAL_TABLE_REPO")"; fi ;;
     --all-games=*) ALLDIR="${1#--all-games=}" ;;
-    *) echo "unknown option: $1 (use --branch NAME, --extra DIR, --all-games [DIR], --offline, --no-pull, --no-open, --code ABCD-EFGH)" >&2; exit 2 ;;
+    *) echo "unknown option: $1 (use --branch NAME, --extra DIR, --all-games [DIR], --offline, --force-port, --no-pull, --no-open, --code ABCD-EFGH)" >&2; exit 2 ;;
   esac
   shift
 done
@@ -130,6 +134,48 @@ if [ ! -s "$KEY_FILE" ]; then
 fi
 
 PORT=${PORT:-8080}
+# A port in use (D-421, D-423): another program, or a table already running. The port is free only when nothing
+# listens on it (lsof), nothing answers on 127.0.0.1 or ::1 (the browser's "localhost"), and Node can listen on it
+# the way the host does. Listening alone is not enough: macOS lets a program listen on all addresses while another
+# holds 127.0.0.1 on the same port, and the browser then reaches the other program.
+port_free() {
+  [ -z "$(port_holders "$1")" ] || return 1
+  node -e '
+    const net = require("net"), port = +process.argv[1];
+    const answers = (host) => new Promise((ok) => {
+      const c = net.connect({ host, port }); const done = (v) => { c.destroy(); ok(v); };
+      c.once("connect", () => done(true)); c.once("error", () => done(false)); c.setTimeout(500, () => done(false));
+    });
+    Promise.all([answers("127.0.0.1"), answers("::1")]).then(([a, b]) => {
+      if (a || b) process.exit(1);
+      const s = net.createServer(); s.once("error", () => process.exit(1));
+      s.listen(port, () => s.close(() => process.exit(0)));
+    });' "$1" 2>/dev/null
+}
+port_holders() { command -v lsof >/dev/null 2>&1 && lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | sort -u; }
+if ! port_free "$PORT"; then
+  holders="$(port_holders "$PORT" || true)"
+  if [ "$FORCE_PORT" = 1 ]; then
+    [ -n "$holders" ] || { echo "Port $PORT is in use, and no process that holds it was found (lsof); stop it yourself (it may belong to another user: sudo lsof -nP -iTCP:$PORT -sTCP:LISTEN) or pick another PORT." >&2; exit 1; }
+    for pid in $holders; do echo "Port $PORT: stopping $(ps -o comm= -p "$pid" 2>/dev/null || echo '?') (pid $pid)"; done
+    kill $holders 2>/dev/null || true
+    for _ in $(seq 1 20); do port_free "$PORT" && break; sleep 0.25; done
+    if ! port_free "$PORT"; then
+      kill -9 $holders 2>/dev/null || true
+      sleep 0.5
+    fi
+    port_free "$PORT" || { echo "Port $PORT is still in use; stop the program yourself (or run as its owner)." >&2; exit 1; }
+  else
+    used="$PORT"
+    for p in $(seq $((PORT + 1)) $((PORT + 50))); do
+      port_free "$p" && { PORT=$p; break; }
+    done
+    [ "$PORT" != "$used" ] || { echo "Ports $used to $((used + 50)) are all in use; set PORT to a free one." >&2; exit 1; }
+    who=""
+    for pid in $holders; do who="$who $(ps -o comm= -p "$pid" 2>/dev/null || echo '?') (pid $pid)"; done
+    echo "Port $used is in use${who:+ by$who}: this table uses port $PORT. --force-port stops that program and takes $used."
+  fi
+fi
 # The QR code carries the address phones on the WiFi can reach: the table host asks which interface the default route
 # uses, and follows it when the network changes (D-415). PUBLIC_URL, when set, is used as it is.
 

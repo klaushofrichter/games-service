@@ -167,6 +167,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `facing` | `north-south` (default): a running game faces north or south, the turn button flips it. `any`: for games played from all four edges; the lobby's corner arrows stay during the game and face it toward any edge, there is no turn button, and the *Lobby* button sits beside its corner (D-227). |
 | `viewer` | `{ columns: [{ key, label }] }`: up to four extra columns in the Game Viewer, filled by `describe` (section 12). |
 | `storage` | `true`: the game keeps data on the table between games, such as favourites; its board and phones get `ctx.store` (section 10, *Data the game keeps on the table*). |
+| `lobby` | Where the lobby lists the game (D-425): `featured` (first, in a brass frame marked *Featured*: the games people should find first), `standard`, or `example` (last, marked *Developer example*: a game mostly of interest to developers, such as Coin Flip). By name within each; test games come after all of them. Without the field the platform's own list decides (`LOBBY_DEFAULTS`: a few showcase games of extra-games are featured), else `standard`. Older tables ignore the field. |
 | `remoteBoardControl`, `saveGame`, `deck`, `permissions`, `seatConstraints`, `test` | Rarely needed; see the schema. `test: true` hides a game unless the table shows test games. |
 
 ## 5. The rules (`rules.ts`)
@@ -808,6 +809,8 @@ Tests use Vitest and run against the real host code.
   CLOUD_URL= scripts/local-table.sh --extra ../my-games    # your own games, no service
   scripts/local-table.sh --offline --all-games             # every checked-out game beside this one, no service;
                                                            # the board says once which checkouts and branches (D-251)
+  scripts/local-table.sh --force-port                      # stop what holds port 8080 (or PORT) and use it; without
+                                                           # it a port in use moves the table to the next free port (D-421)
   ```
 
 - **By hand, without a phone:** *Developer settings › Play from the board* on the board (the tools button) (or `BOARD_DECK=1`) puts one

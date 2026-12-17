@@ -354,7 +354,8 @@ jobs:
           retention-days: 7
 
   # The stick in QEMU (scripts/iso/boot-test.py): UEFI with Secure Boot from a USB stick offline (the memory partition
-  # is made), again online (the games are updated, the memory kept), legacy BIOS from a CD; a virtual internal disk
+  # is made), again online (the games are updated, the memory kept; a phone's time zone, D-420), again offline (the time zone
+  # kept, the hardware clock still in UTC), legacy BIOS from a CD; a virtual internal disk
   # whose Linux file system any mount would write must be byte for byte the same afterwards.
   stick-test:
     needs: stick
@@ -375,7 +376,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf dosfstools >/dev/null
           ls -l /dev/kvm
-      - name: Start the stick (UEFI with Secure Boot, again with the internet, legacy BIOS)
+      - name: Start the stick (UEFI with Secure Boot, again with the internet, again offline, legacy BIOS)
         run: sudo python3 scripts/iso/boot-test.py iso/game-table-usb-stick.iso boot-test
       - name: Screenshots and logs
         if: always()
