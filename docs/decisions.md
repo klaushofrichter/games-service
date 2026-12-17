@@ -5879,3 +5879,26 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   America/Chicago sets the stick's zone, the RTC still 6 hours behind after power off; a new start D offline: the zone
   kept and set before the browser, `timedatectl` says *RTC in local TZ: no*, the RTC still in UTC), `README.md`,
   `docs/install/`. Checks: `tests/screensaver-qr-timezone.test.ts`, `scripts/e2e/screensaver.py`.
+- **D-421 · 2026-12-17 · Klaus** — **`scripts/local-table.sh` finds a free port.** Klaus: on his Mac another service
+  runs on 8080, and the script started the table there anyway. The script now checks the port before it starts (Node
+  tries to listen on it, the way the host does; `lsof` names the program that holds it):
+  - A port in use moves the table to the next free port up to 50 above, says which program holds the port, and the
+    board's address, the QR code's address and the opened browser use the new port.
+  - `--force-port` stops the program that holds the port (TERM, and KILL after five seconds) and takes the port; it
+    stops with a message when no holder is found or the port stays in use.
+  *Implementation (Claude):* `scripts/local-table.sh`, `README.md`, the developer guide, section 14. Tried on Linux
+  with a listener on the port: without the option the table took the next port; with it the listener was stopped and
+  the table took the port.
+- **D-422 · 2026-12-17 · Klaus** — **Built-in games and extra-games: nothing moves; making the better games easier to
+  reach is for later.** Klaus asked why public games live in one place or the other: the early, simpler games are built
+  in (some mostly of developer interest, such as Coin Flip, rarely played), while the better ones, such as Copper
+  Pipes, are in extra-games, and having those on a first install would make it more interesting. Moving a game is
+  simple in code, but many places name the built-in games: the platform's tests and browser checks use Hold'em,
+  Pachisi, FreeCell, Roulette and Coin Flip, as do the USB stick's build check, the installer workflows and the
+  website. Decided for now:
+  - No game moves. The built-in games stay the platform's reference and test games (small, each showing a part of the
+    SDK); extra-games stays the showcase for the games people want to play, released apart from the platform.
+  - Later, not now: make the better games easier to reach. Ideas noted: the lobby's game selection (the showcase games
+    first, developer examples such as Coin Flip last or under a heading of their own), the website saying
+    "Developer example" instead of the player-facing split between built-in and extra games, and bundling extra-games
+    in the installers so a first start without a network offers them too (the USB stick already has them).
