@@ -5902,3 +5902,12 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     first, developer examples such as Coin Flip last or under a heading of their own), the website saying
     "Developer example" instead of the player-facing split between built-in and extra games, and bundling extra-games
     in the installers so a first start without a network offers them too (the USB stick already has them).
+- **D-423 · 2026-12-17 · Klaus** — **`scripts/local-table.sh`: a port is free only when nothing answers on it.** On
+  Klaus's Mac, myHarmony held 8080 on 127.0.0.1; D-421's check (can Node listen on the port?) said free, because macOS
+  lets a program listen on all addresses while another holds 127.0.0.1 on the same port. The table started on 8080 and
+  the browser's `localhost:8080` reached myHarmony. The check now also asks `lsof` for any program listening on the
+  port and tries to connect to 127.0.0.1 and ::1; any of the three makes the port taken, so the table moves to the next
+  free port, or `--force-port` stops the holder. A holder that `lsof` can't see (another user's program) still moves
+  the table; `--force-port` then says to stop it by hand.
+  *Implementation (Claude):* `scripts/local-table.sh`. Tried on Linux with a listener on 127.0.0.1 only: the next port
+  is taken, `--force-port` stops the listener, and the check alone (without `lsof`) finds it taken.
