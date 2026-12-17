@@ -5889,3 +5889,16 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   *Implementation (Claude):* `scripts/local-table.sh`, `README.md`, the developer guide, section 14. Tried on Linux
   with a listener on the port: without the option the table took the next port; with it the listener was stopped and
   the table took the port.
+- **D-422 · 2026-12-17 · Klaus** — **Built-in games and extra-games: nothing moves; making the better games easier to
+  reach is for later.** Klaus asked why public games live in one place or the other: the early, simpler games are built
+  in (some mostly of developer interest, such as Coin Flip, rarely played), while the better ones, such as Copper
+  Pipes, are in extra-games, and having those on a first install would make it more interesting. Moving a game is
+  simple in code, but many places name the built-in games: the platform's tests and browser checks use Hold'em,
+  Pachisi, FreeCell, Roulette and Coin Flip, as do the USB stick's build check, the installer workflows and the
+  website. Decided for now:
+  - No game moves. The built-in games stay the platform's reference and test games (small, each showing a part of the
+    SDK); extra-games stays the showcase for the games people want to play, released apart from the platform.
+  - Later, not now: make the better games easier to reach. Ideas noted: the lobby's game selection (the showcase games
+    first, developer examples such as Coin Flip last or under a heading of their own), the website saying
+    "Developer example" instead of the player-facing split between built-in and extra games, and bundling extra-games
+    in the installers so a first start without a network offers them too (the USB stick already has them).
