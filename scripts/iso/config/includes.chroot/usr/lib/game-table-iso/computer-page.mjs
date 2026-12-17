@@ -272,7 +272,7 @@ async function jsonBody(req) {
 /** The page's Time zone part (D-420): the zone in use and where it came from, a choice by area, back to the phones. */
 function timeZoneSection(tz) {
   const where = tz.source === "phone" ? ", from a phone at this table" : tz.source === "manual" ? ", set here" : "";
-  const now = tz.source === "none" ? `<b>Not set: ${esc(tz.timeZone)}</b>. The first phone that opens the join page (or joins) sets it.` : `<b>${esc(zoneLabel(tz.timeZone))}</b>${where}.`;
+  const now = tz.source === "none" ? `<b>Not set: ${esc(tz.timeZone === "Etc/UTC" ? "UTC" : tz.timeZone)}</b>. The first phone that opens the join page (or joins) sets it.` : `<b>${esc(zoneLabel(tz.timeZone))}</b>${where}.`;
   const groups = zoneGroups();
   const area = tz.timeZone === "UTC" || tz.timeZone === "Etc/UTC" ? "UTC" : tz.timeZone.split("/")[0];
   return `<h2 id="time-zone">Time zone</h2>

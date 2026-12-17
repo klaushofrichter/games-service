@@ -192,7 +192,7 @@ describe("the phones' time zone in the table host (D-420)", () => {
 
 describe("the stick's time zone (D-420)", () => {
   const fake = (file: string) => {
-    let system = "UTC";
+    let system = "Etc/UTC"; // Debian's own default
     const set: string[] = [];
     const zones = timeZones({ file, setZone: async (z: string) => (set.push(z), (system = z), { ok: true }), systemZone: async () => system, log: () => {} });
     return { zones, set, system: () => system };
@@ -201,7 +201,7 @@ describe("the stick's time zone (D-420)", () => {
   it("the first phone wins; later phones don't change it; a choice by hand wins; back to the phones; kept across a start", async () => {
     const file = join(mkdtempSync(join(tmpdir(), "tz-")), "time-zone");
     const a = fake(file);
-    expect(await a.zones.state()).toEqual({ timeZone: "UTC", source: "none" });
+    expect(await a.zones.state()).toEqual({ timeZone: "Etc/UTC", source: "none" });
     expect(await a.zones.report("not/a zone")).toBe(false);
     expect(await a.zones.report("America/Chicago")).toBe(true);
     expect(await a.zones.state()).toEqual({ timeZone: "America/Chicago", source: "phone" });
