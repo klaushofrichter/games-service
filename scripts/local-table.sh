@@ -134,14 +134,29 @@ if [ ! -s "$KEY_FILE" ]; then
 fi
 
 PORT=${PORT:-8080}
-# A port in use (D-421): another program, or a table already running. Node tells whether the port can be had, the way
-# the host listens; lsof names who holds it.
-port_free() { node -e 'const s=require("net").createServer();s.once("error",()=>process.exit(1));s.listen(+process.argv[1],()=>s.close(()=>process.exit(0)))' "$1" 2>/dev/null; }
+# A port in use (D-421, D-423): another program, or a table already running. The port is free only when nothing
+# listens on it (lsof), nothing answers on 127.0.0.1 or ::1 (the browser's "localhost"), and Node can listen on it
+# the way the host does. Listening alone is not enough: macOS lets a program listen on all addresses while another
+# holds 127.0.0.1 on the same port, and the browser then reaches the other program.
+port_free() {
+  [ -z "$(port_holders "$1")" ] || return 1
+  node -e '
+    const net = require("net"), port = +process.argv[1];
+    const answers = (host) => new Promise((ok) => {
+      const c = net.connect({ host, port }); const done = (v) => { c.destroy(); ok(v); };
+      c.once("connect", () => done(true)); c.once("error", () => done(false)); c.setTimeout(500, () => done(false));
+    });
+    Promise.all([answers("127.0.0.1"), answers("::1")]).then(([a, b]) => {
+      if (a || b) process.exit(1);
+      const s = net.createServer(); s.once("error", () => process.exit(1));
+      s.listen(port, () => s.close(() => process.exit(0)));
+    });' "$1" 2>/dev/null
+}
 port_holders() { command -v lsof >/dev/null 2>&1 && lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | sort -u; }
 if ! port_free "$PORT"; then
   holders="$(port_holders "$PORT" || true)"
   if [ "$FORCE_PORT" = 1 ]; then
-    [ -n "$holders" ] || { echo "Port $PORT is in use, and no process that holds it was found (lsof); stop it yourself or pick another PORT." >&2; exit 1; }
+    [ -n "$holders" ] || { echo "Port $PORT is in use, and no process that holds it was found (lsof); stop it yourself (it may belong to another user: sudo lsof -nP -iTCP:$PORT -sTCP:LISTEN) or pick another PORT." >&2; exit 1; }
     for pid in $holders; do echo "Port $PORT: stopping $(ps -o comm= -p "$pid" 2>/dev/null || echo '?') (pid $pid)"; done
     kill $holders 2>/dev/null || true
     for _ in $(seq 1 20); do port_free "$PORT" && break; sleep 0.25; done
