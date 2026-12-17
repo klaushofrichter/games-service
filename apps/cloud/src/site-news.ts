@@ -60,7 +60,6 @@ export const NEWS: NewsEntry[] = [
     id: "2026-12-17-usb-stick",
     date: "2026-12-17",
     title: "Game Table from a USB stick: no installation",
-    draft: true,
     image: { src: "/site/news/usb-stick-board.webp", alt: "The board started from the USB stick in a virtual PC: its window A local table says that only people here can join, by the QR code on this network, and lists the games that came from GitHub: extra-games with Backgammon, Chess, Copper Pipes and more, FM-1 Synth and GE150 Pro", width: 1280, height: 800 },
     body: [
       "Game Table now comes on a USB stick. Write it to a stick, start an ordinary PC or laptop from it, and the board fills the screen, ready to play, with nothing to install and nothing to set up. It is for trying Game Table on any PC, for a party at a friend's, or for a spare laptop that becomes a table for the evening.",
