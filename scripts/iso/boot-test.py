@@ -13,11 +13,14 @@ never mounted, changed or used the computer's disk.
      Then, from outside: the stick has partition "persistence" with persistence.conf and the table's data in it.
   B  The same stick again, with the internet: the table answers; its starter updated the games from GitHub; the
      table's key from start A is still there (the memory works).
+     A phone at the table (a request like the join page's, D-420) says its time zone: the stick takes it.
+  D  The same stick again, offline: the time zone from B is kept (the memory), and the hardware clock is still in UTC.
   C  Legacy BIOS, the image as a CD (not a USB stick): the table answers; no memory partition is made.
 Screenshots: OUT_DIR/screen-*.png. Logs: OUT_DIR/*.log.
 """
 import datetime
 import hashlib
+import json
 import re
 import os
 import shutil
@@ -26,6 +29,7 @@ import struct
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 import zlib
 
@@ -290,7 +294,18 @@ vm = Vm("B-uefi-secureboot-online", [*UEFI_SB, *STICK, *DISK, *ONLINE, *SOUND, "
 up = vm.wait_table(10)
 expect(up, "B: the table answers on /health (with the internet, the hardware clock 6 hours behind)")
 t_up = datetime.datetime.now(datetime.timezone.utc)
+PHONE_ZONE = "America/Chicago"
 if up:
+    # A phone at the table opens the join page (D-420): its time zone is the only thing it says. From QEMU's network
+    # (10.0.2.2, a private address, like a phone on the Wi-Fi), with the current join code (the table's key from A).
+    key = ((a or {}).get("home/rw/table/.local/share/game-table/data/table-key") or "").strip()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{PORT}/api/v1/join", headers={"x-table-key": key})
+        token = json.loads(urllib.request.urlopen(req, timeout=10).read())["token"]
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/j/{token}/seat?opened=1&tz={urllib.parse.quote(PHONE_ZONE, safe='')}", timeout=10) as r:
+            expect(r.status == 200, "B: a phone's look at the join page, with its time zone, is answered")
+    except Exception as e:
+        expect(False, f"B: a phone's look at the join page ({e})")
     time.sleep(40)
     # The laptop's keys (D-418): volume down twice, mute, unmute (the keyboard's media keys, as a laptop's Fn keys send them).
     for k in ["volumedown", "volumedown", "audiomute", "audiomute"]:
@@ -346,6 +361,39 @@ if b and a:
             print("  " + line, flush=True)
     page = b.get("home/rw/table/.local/share/game-table-iso/computer-page.log", "")
     expect("QR codes for the phone's game key page: ok" in page, "B: the computer page runs, with QR codes for the phone's game key page (D-417)")
+    # The time zone (D-420): the phone's taken, the system's set (the session's timedatectl), the RTC untouched (above).
+    expect(f"time zone: {PHONE_ZONE}, from a phone at the table" in page, "B: the stick took the first phone's time zone")
+    for line in page.splitlines():
+        if "time zone" in line:
+            print("  page: " + line, flush=True)
+
+# --- D: the same stick again, offline: the time zone kept, the hardware clock in UTC (D-420) -------------------------
+vm = Vm("D-uefi-secureboot-offline-again", [*UEFI_SB, *STICK, *DISK, *OFFLINE, "-no-shutdown"])
+up = vm.wait_table(10)
+expect(up, "D: the table answers on /health (the stick's third start)")
+if up:
+    time.sleep(45)  # the session logs the clock (timedatectl) 20 s after the table answers
+vm.screenshot("D-board")
+rtc_d = vm.power_off_and_read_rtc()
+now = datetime.datetime.now(datetime.timezone.utc)
+if rtc_d:
+    print(f"D: QEMU's RTC after the start: {rtc_d.isoformat()} ({now - rtc_d} behind the real time)", flush=True)
+    expect(abs(now - rtc_d) < datetime.timedelta(minutes=3), "D: the hardware clock is still in UTC after a start in America/Chicago (never written)")
+else:
+    expect(False, "D: QEMU's RTC could be read after power off")
+vm.serial_log()
+d = stick_files("D")
+if d:
+    sess = d.get("home/rw/table/.local/share/game-table-iso/session.log", "")
+    sess = sess[sess.rfind("=== "):]
+    expect(re.search(r"--- time zone: America/Chicago \(\{\"timeZone\":\"America/Chicago\",\"source\":\"phone\"", sess) is not None, "D: the phone's time zone is kept on the stick and set at the start, before the browser")
+    expect(re.search(r"clock: +Time zone: America/Chicago", sess) is not None, "D: the system's time zone is the phone's (timedatectl)")
+    expect(re.search(r"clock: +RTC in local TZ: no", sess) is not None, "D: the hardware clock stays in UTC (timedatectl: RTC in local TZ: no)")
+    for line in sess.splitlines():
+        if "time zone" in line.lower():
+            print("  " + line, flush=True)
+else:
+    expect(False, "D: the stick's memory partition could be read")
 
 # --- C: legacy BIOS, the image as a CD ------------------------------------------------------------------------------
 vm = Vm("C-bios-cd-offline", ["-machine", "pc,accel=kvm", "-cdrom", ISO, "-boot", "d", *DISK, *OFFLINE])

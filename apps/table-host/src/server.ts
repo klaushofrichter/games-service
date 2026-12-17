@@ -225,7 +225,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   const forClient = (remote: boolean | undefined, state: ReturnType<Table["state"]>, session?: string) => {
     if (!remote) return state;
     const hideLink = state.exchange && (state.exchange.kind === "local" || session === undefined || !table.remoteControlAllowed(session));
-    const s = { ...state, computerPage: undefined, privateGames: undefined, joinUrl: "", joinAnywhere: null, joinRequest: null, exchange: hideLink ? { ...state.exchange!, url: "" } : state.exchange };
+    const s = { ...state, computerPage: undefined, privateGames: undefined, timeZone: undefined, joinUrl: "", joinAnywhere: null, joinRequest: null, exchange: hideLink ? { ...state.exchange!, url: "" } : state.exchange };
     if (session === undefined) return s;
     const mayJoin = table.mayJoin(session);
     // Board control as the server decides it for this browser (D-277): the table's switch and, during a game, the game's
@@ -236,6 +236,22 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   /** The serialised state is shared by clients that see the same: the table's, remote decks, remote boards by their rights. */
   const stateKind = (c: Client) =>
     !c.remote ? "local" : c.session === undefined ? "remote" : table.hasRemotePlayer(c.session) ? `board:p${table.mayJoin(c.session) ? "j" : ""}` : `board:w${table.mayJoin(c.session) ? "j" : ""}:${table.watcherIdOf(c.session) ?? ""}`; // a watcher's carries their id (D-221)
+
+  /**
+   * A phone at the table opened the join page or joined (D-420): the table's own boards leave their screensaver as if
+   * touched, and the phone's time zone goes to the table (the only thing taken from a phone; host.ts passes it on).
+   * Only these: never a phone's heartbeat, a reconnect, or the join page asking again for a free seat. At most one
+   * wake a second (two phones scanning together need one).
+   */
+  let lastWake = 0;
+  const phoneAtTable = (timeZone: unknown) => {
+    if (timeZone !== undefined && timeZone !== null) table.emit("phone-time-zone", timeZone);
+    const now = Date.now();
+    if (now - lastWake < 1000) return;
+    lastWake = now;
+    const text = JSON.stringify(envelope("system", "wake", {}));
+    for (const c of clients) if (c.role === "board" && !c.remote) sendText(c.ws, text);
+  };
 
   table.on("state", (state) => {
     // Serialised once per kind of client (at the table, remote), not once per client.
@@ -686,6 +702,9 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
         if (via && !serviceCode(via, match[1])) return json(res, 403, isCodeGuess(match[1]) ? { error: NOT_OVER_SERVICE } : bad);
         // Wrong codes count, and too many lock out (D-379): a 429 with the reason, which the phone shows.
         if (!via && !tryCode(req, match[1])) return json(res, 403, bad);
+        // The page was just opened (its first look, not the look again while no seat is free): the board wakes, and the
+        // phone's time zone counts (D-420).
+        if (url.searchParams.get("opened") === "1") phoneAtTable(url.searchParams.get("tz"));
         if (table.isExchangeToken(match[1])) return json(res, 200, { free: true, message: null, exchange: true, ...(remoteOf(req) ? { local: table.config.publicUrl } : {}) }); // D-159
         // Played from the board (D-175): no phone joins at the table, said before a name is typed (D-397); the page looks
         // again by itself, so it can join once the setting is off.
@@ -701,7 +720,12 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
         if (remoteOf(req) || !isPrivate(req)) return json(res, 403, { error: "asking to join works only on the table's own network" });
         const m = req.method;
         if (m === "GET" && path === "/join-requests/check") return json(res, 200, table.checkJoinRequest(url.searchParams.get("name") ?? undefined, address(req)));
-        if (m === "POST" && path === "/join-requests") return json(res, 201, table.requestToJoin((await readBody(req, 4096)).name, address(req)));
+        if (m === "POST" && path === "/join-requests") {
+          const b = await readBody(req, 4096);
+          const r = table.requestToJoin(b.name, address(req));
+          phoneAtTable(b.timeZone); // the board asks "Let … join?": it wakes for it (D-420)
+          return json(res, 201, r);
+        }
         if ((match = path.match(/^\/join-requests\/([a-f0-9]{32})$/))) {
           if (m === "GET") return json(res, 200, table.joinRequestStatus(match[1]));
           if (m === "DELETE") return (table.cancelJoinRequest(match[1]), json(res, 200, { ok: true }));
@@ -939,6 +963,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
                 : table.join(String(p.joinToken ?? ""), p.name);
             c.role = "deck";
             c.playerId = playerId;
+            // A phone at the table joined (not a remote player's invite, not the deck beside the board): D-420.
+            if (!fromBoard && (viaService || !remoteCtx)) phoneAtTable(p.timeZone);
             // A remote player's newest window replaces their older ones too (D-133): one browser can't hold every slot.
             replaceOlderDecks(playerId);
             reply("welcome", { role: "deck", playerId, sessionToken }, msg.seq);

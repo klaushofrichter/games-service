@@ -110,10 +110,25 @@ let oldCode = false;
 /** Why a code can't be tried now (too many wrong ones, D-379), shown under the code field. */
 let codeNote = "";
 
-/** Ask the table whether a seat is free for this join code; look again every few seconds while there is none. */
-async function checkSeat() {
+/**
+ * This phone's time zone (an IANA name such as America/Chicago), the only thing the table takes from it (D-420): the
+ * USB stick sets its clock's zone from the first phone. "" where the browser doesn't say.
+ */
+function phoneTimeZone() {
   try {
-    const r = await fetch(`/j/${encodeURIComponent(joinToken)}/seat`, { cache: "no-store" });
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+  } catch {
+    return "";
+  }
+}
+/**
+ * Ask the table whether a seat is free for this join code; look again every few seconds while there is none. The first
+ * look says that the page was just opened (D-420): the board wakes from its screensaver; the looks again don't.
+ */
+async function checkSeat(opened = false) {
+  try {
+    const first = opened ? `?opened=1&tz=${encodeURIComponent(phoneTimeZone())}` : "";
+    const r = await fetch(`/j/${encodeURIComponent(joinToken)}/seat${first}`, { cache: "no-store" });
     // A code that no longer works is not asked about again: the table counts every wrong code (D-379), so a phone
     // waiting for a seat that went on asking with an old one was locked out, and three such phones locked every
     // phone out (D-384).
@@ -804,7 +819,7 @@ function openAsk(back) {
     clearTimeout(checkTimer);
     const name = input.value;
     try {
-      const r = await fetch("/join-requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }), cache: "no-store" });
+      const r = await fetch("/join-requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, timeZone: phoneTimeZone() }), cache: "no-store" });
       const b = await r.json();
       if (closed) return void (r.status === 201 && fetch(`/join-requests/${b.request}`, { method: "DELETE" }).catch(() => {}));
       if (r.status !== 201) {
@@ -923,7 +938,7 @@ function renderJoin() {
     const name = new FormData(e.target).get("name");
     // A name the player chose is kept on this phone once the table has taken it; the table's proposal never is.
     keepName = String(name ?? "").trim() !== "" && name !== suggested;
-    connect(BOARD ? { boardKey: boardKey(), name } : { joinToken, name });
+    connect(BOARD ? { boardKey: boardKey(), name } : { joinToken, name, timeZone: phoneTimeZone() });
   });
 }
 
@@ -1122,7 +1137,7 @@ function genericDeck(root) {
 
 render();
 // Joining by QR code (D-129): is there a seat? Asked before the name form, so nobody types a name for nothing.
-if (joinToken && !REMOTE && !storage.get()) void checkSeat();
+if (joinToken && !REMOTE && !storage.get()) void checkSeat(true);
 /** The deck beside the board (D-175) starts with a name too (D-245): "Player N", as a phone that scans the code. */
 function fetchSuggested() {
   fetch("/suggested-name", { cache: "no-store" })

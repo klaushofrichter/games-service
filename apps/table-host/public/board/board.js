@@ -7,6 +7,7 @@ import { hasStatistics, openStatistics, seatsByName, table as statsTable } from 
 import { isPictureChoice, labelFor, pictureCards, pictureFace, sideways, turnButtons } from "/board/picture-choice.js";
 import { PAGE_SIZE, dragOffset, jumpStep, neighbours, pageCount, pageStride, releaseSpeed, settle, snapMs, wrapPage } from "/board/games-pager.js";
 import { localQrOffered, localQrSrc, localQrWindow } from "/board/local-qr.js";
+import { clockText, clockZone, saverQr } from "/board/saver.js";
 
 const KEY = window.TABLE_KEY;
 /** The local address's QR code over the lobby's QR code (D-409), open or not; drawn by joinPanel(). */
@@ -1358,7 +1359,7 @@ async function watcherAction(b) {
 function fullscreenRow() {
   // A kiosk browser is full screen by itself and has no way out of it for a page (D-317): said, not offered.
   return `<div class="row"><span>Fullscreen</span>${browserFull() ? `<span class="faint" data-fs-kiosk>on: this browser shows nothing but the board</span>` : fsDoc.fullscreenEnabled ? `<button data-fs class="${fsDoc.fullscreenElement ? "on" : ""}">${fsDoc.fullscreenElement ? "Leave fullscreen" : "Fullscreen"}</button>` : `<span class="faint">not available in this browser</span>`}</div>
-    ${IN_PLAY ? "" : `<div class="row"><span>Screensaver <span class="faint">· after ${saverAfterText()} without input this window goes dark with a clock; a touch brings it back</span></span><button data-screensaver class="${saverOn ? "on" : ""}" role="switch" aria-checked="${saverOn}">${saverOn ? "On" : "Off"}</button></div>`}
+    ${IN_PLAY ? "" : `<div class="row"><span>Screensaver <span class="faint">· after ${saverAfterText()} without input this window goes dark with a clock and the join QR code; a touch, or a phone opening the join page, brings it back</span></span><button data-screensaver class="${saverOn ? "on" : ""}" role="switch" aria-checked="${saverOn}">${saverOn ? "On" : "Off"}</button></div>`}
     ${fsDoc.fullscreenEnabled ? `<div class="row"><span>Hide the mouse pointer in fullscreen <span class="faint">· for a touchscreen${browserFull() ? "" : "; Esc leaves fullscreen and shows it again"}</span></span><button data-hide-pointer class="${hidePointer ? "on" : ""}" role="switch" aria-checked="${hidePointer}">${hidePointer ? "On" : "Off"}</button></div>` : ""}`;
 }
 function toggleFullscreen() {
@@ -3608,6 +3609,11 @@ function onGameView(fn) {
  * phones is never hidden. Light on the screen and the graphics: once dark, the board underneath is not painted at all
  * (`visibility: hidden`), and the clock moves a few pixels once a second instead of animating. On by default, kept per
  * screen in this browser (Settings › Display). Not inside Play from the board, whose deck is input the board can't see.
+ *
+ * D-420: under the clock, small, the lobby's join QR code with "Scan to join" (saver.js: the same code, none without a
+ * network), drifting with the clock; a phone that opens the join page or joins wakes the board as a touch would (the
+ * table sends "wake"), and the screensaver comes back after the usual time. The date line ends with the time zone's
+ * short name: the computer's zone where its page says one (the USB stick), else this browser's.
  */
 const SAVER_KEY = "gametable.screensaver";
 const SAVER_HOUR_MS = 60 * 60 * 1000;
@@ -3632,19 +3638,31 @@ function scheduleSaver() {
 function showSaver() {
   saverEl = document.createElement("div");
   saverEl.id = "gt-saver";
-  saverEl.innerHTML = `<div class="clock"><div class="time"></div><div class="date"></div></div>`;
+  saverEl.innerHTML = `<div class="clock"><div class="time"></div><div class="date"><span class="day"></span> <span class="zone"></span></div>
+    <div class="saver-join" hidden><img alt="QR code to join this table"><div class="scan">Scan to join</div></div></div>`;
   document.body.appendChild(saverEl);
   const clock = saverEl.firstElementChild;
+  const join = clock.querySelector(".saver-join");
   const rot = state ? ROT[overlayEdge()] : 0;
   const pos = { x: window.innerWidth / 2, y: window.innerHeight / 2, vx: 2, vy: 1.5 };
   let shown = "";
+  let qrShown = "";
   const tick = () => {
     const now = new Date();
-    const text = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const c = clockText(now, clockZone(state));
+    const text = `${c.time}|${c.date}|${c.zone}`;
     if (text !== shown) {
       shown = text;
-      clock.firstElementChild.textContent = text;
-      clock.lastElementChild.textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+      clock.querySelector(".time").textContent = c.time;
+      clock.querySelector(".day").textContent = c.date;
+      clock.querySelector(".zone").textContent = c.zone ? `· ${c.zone}` : "";
+    }
+    // The lobby's QR code as it is now (a new code, a network that came or went), drawn only when it changes.
+    const qr = saverQr(state, { remote: REMOTE });
+    if ((qr?.src ?? "") !== qrShown) {
+      qrShown = qr?.src ?? "";
+      join.hidden = !qr;
+      if (qr) join.firstElementChild.src = qr.src;
     }
     // Drift, turning back at the window's edges; a quarter turn swaps the clock's width and height.
     const side = Math.abs(rot) === 90;
@@ -3973,6 +3991,8 @@ function connect() {
       return;
     }
     if (m.ch === "system" && m.type === "handedback") return void renderElsewhere("back", m.payload ?? {});
+    // A phone at the table opened the join page or joined (D-420): as a touch, it ends the screensaver.
+    if (m.ch === "system" && m.type === "wake") return void (!IN_PLAY && noteInput(null));
     if (m.ch === "system" && (m.type === "elsewhere" || m.type === "replaced")) {
       renderElsewhere(m.type, m.payload ?? {});
       if (m.type === "elsewhere") ws.close();

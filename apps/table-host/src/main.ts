@@ -1,6 +1,7 @@
 // Table Host entry point. Configuration comes from environment variables (see README).
 import { startHost } from "./host.ts";
 import { computerPageOf, privateGamesOf } from "./table.ts";
+import { timeZoneUrlOf } from "./time-zone.ts";
 import { argValue, SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, screenOptionsGiven, type ScreenOptions } from "./screen-options.ts";
 
 const env = process.env;
@@ -32,11 +33,20 @@ try {
   console.error(`[table-host] ${(e as Error).message}; the board doesn't offer it`);
 }
 
+// A page of this computer that takes the phones' time zone (TABLE_TIME_ZONE_URL, D-420): the USB stick's.
+let timeZoneUrl: string | undefined;
+try {
+  timeZoneUrl = timeZoneUrlOf(env.TABLE_TIME_ZONE_URL);
+} catch (e) {
+  console.error(`[table-host] ${(e as Error).message}; a phone's time zone is only logged`);
+}
+
 // Quit from the board (TABLE_QUIT=1, D-315): the packages' starter sets it; a hosted or Docker table does not.
 let quit = () => {};
 const host = await startHost({
   onQuit: env.TABLE_QUIT === "1" ? () => quit() : undefined,
   computerPage,
+  timeZoneUrl,
   // Private games with a game key, as the starter found them (D-417): a safe summary, never the key.
   privateGames: privateGamesOf(env.TABLE_PRIVATE_GAMES),
   screen,

@@ -702,5 +702,12 @@ button.pad-value { min-width: 120px; font: 600 1em var(--mono); letter-spacing: 
 #gt-saver .clock { position: absolute; left: 0; top: 0; color: #5a6470; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; user-select: none; }
 #gt-saver .time { font: 300 min(14vw, 24vh)/1 system-ui, sans-serif; letter-spacing: .02em; }
 #gt-saver .date { font: 400 min(3vw, 4vh)/1.2 system-ui, sans-serif; margin-top: .4em; }
+#gt-saver .zone { font-size: .75em; letter-spacing: .04em; }
+/* The join QR code under the clock (D-420): small, dimmed (a grey, not a white, square: scanned well, and no bright
+   patch on a black screen), drifting with the clock. */
+#gt-saver .saver-join { margin: min(3vh, 28px) auto 0; display: flex; flex-direction: column; align-items: center; gap: .5em; }
+#gt-saver .saver-join[hidden] { display: none; }
+#gt-saver .saver-join img { width: clamp(96px, 17vh, 190px); height: auto; aspect-ratio: 1; border-radius: 6px; filter: brightness(.62); }
+#gt-saver .saver-join .scan { font: 400 min(2.2vw, 2.8vh)/1.2 system-ui, sans-serif; color: #7d8894; }
 html.gt-saver-dark body > :not(#gt-saver) { visibility: hidden; }
 .advanced .mono { font-family: var(--mono); font-size: .9em; }
