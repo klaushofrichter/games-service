@@ -5965,3 +5965,50 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   (`PLACE_MARK`) and `board.css`, `scripts/local-table.sh`, `scripts/package/launch.ts`, `scripts/windows/game-table.ps1`,
   `scripts/site-games.ts`, the developer guide (section 4), README, cookbook. Checks: `tests/lobby.test.ts`,
   `tests/lobby-place.test.ts`, `tests/site-games.test.ts`, `tests/start-options.test.ts`.
+
+## Nebula Express on the public website (18 Dec 2026)
+
+- **D-427 · 2026-12-18 · Klaus** — **Nebula Express gets a page on the website: a draft for Klaus to
+  review.** Klaus, through the coordinating session: "you can start drafting the games page for the Nebula express,
+  with some screenshots which we can replace later. But the game rules seem to settle." So Nebula Express (extra-games
+  `games/nebula-express`, extra-games E-121 to E-143) is added everywhere the other public games appear, the way
+  Copper Pipes was (D-393), as a draft pull request: nothing is published until Klaus has read the words and kept or
+  replaced the pictures.
+  - **Where:** the fifteenth game of `GAME_PAGES`, after Copper Pipes with the other extra-games games, so its page
+    `/games/nebula-express`, the game directory's card and the previous/next links come from the one template (D-344);
+    the landing page's game card (2–8 players, extra-games, the board and phone pictures), both marquee lines, an
+    awards tab (Space Tycoon, Toll Baron, Grand Tour, Claim Jumper; the page and the game have all eighteen), the
+    extra-games repository card, the build page's example repository, the games page's AI players sentence, the
+    README, `llms.txt` ("eight games") and one question in the FAQ (how to give an order). The counts follow
+    `GAME_PAGES` (D-393): "Fifteen games", eight from extra-games.
+  - **The words** come from the game's rules for players, manifest and the extra-games records: an original game
+    (E-121), so no other game is named or linked and the page has no *More about* links but its repository; two to
+    eight players; orders chosen at once in secret (Build, Fly, Recruit, Refit, Pass when booked out), carried out by
+    kind (Fly, then Recruit and Pass, then Build, then Refit), the first company first and keeping its place for two
+    rounds; lanes and tolls; 45 passengers with wishes; space events announced a round ahead; Smiles; a passenger's
+    card flung onto the board; three maps and the other game settings; five AI characters at three levels; the art
+    and sounds AI generated with Higgsfield (E-123), as the site says of Copper Pipes'. The developers' points: the
+    simultaneous orders with quiet intents, the AI characters and the simulation tool, the board that faces any edge,
+    the flung card through the platform's sling, and who goes first with `skipTimers` and the round's gauge from
+    `remainingMs`. No video and no picture box yet.
+  - **Screenshots, placeholders** of the real game (2026.12.18.7) by the site's scripts: the landing pictures from
+    `scripts/site-screenshots.py` (four companies on the Donut Ring, Klaus by phone; in round 7 he opens Build and picks
+    a lane), and the page's carousel from `scripts/site_game_pages.py`: the settings window, an AI player's window, the
+    first pick's light show, the landing pictures, eight companies on the Pinwheel Spiral mid-game, the phone's orders,
+    a passenger's card, the card flung onto the board, the winner's announcement and Awards and Results (eleven
+    pictures). Klaus may replace any of them; taken again alone with `python3 scripts/site-screenshots.py
+    ../extra-games nebula-express`, then `… pages nebula-express`, then `node scripts/site-games.ts --extra
+    ../extra-games nebula-express` for the rules and score card.
+  - *Open for Klaus:* the words of the lede, the card and the FAQ answer; which pictures to keep; whether to wait for
+    a video or an AI study picture as Copper Pipes has (D-401, D-413); a News post when the page is published.
+  *Implementation (Claude):* `apps/cloud/src/site-games.ts`, `apps/cloud/public/site-games/nebula-express.json` and
+  `shots.json`, `apps/cloud/public/site/nebula-express*.webp`, `site/games/nebula-express/`,
+  `site/rules/nebula-express/`, `site-pages/{home,games,build,faq}.html`, `README.md`, `llms.txt`,
+  `scripts/site-screenshots.py`, `scripts/site_game_pages.py`. Checks: `tests/site-games.test.ts` (fifteen games,
+  eight from extra-games; every list against `GAME_PAGES`), `scripts/e2e/website.py` (eight extra-games games,
+  fifteen pages, the Nebula Express awards tab).
+- **D-428 · 2026-12-18 · Klaus** — **A game's page can show more than one video.** Klaus made two videos of Nebula
+  Express: a minute of play (https://youtu.be/NzCv5gDJVOI) and how to play (https://youtu.be/tRYmU8O3peA), and asked
+  for both on its page. `GamePage.video` takes one video or a list; each gets its own box in the side column, in order,
+  the first with the anchor `video` (as before), the next `video-2` and so on. The first video's title keeps the
+  pattern "<game> on the Game Table"; the others have their own titles. Every other page is unchanged.
