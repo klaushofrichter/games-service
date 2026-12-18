@@ -6012,3 +6012,6 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   for both on its page. `GamePage.video` takes one video or a list; each gets its own box in the side column, in order,
   the first with the anchor `video` (as before), the next `video-2` and so on. The first video's title keeps the
   pattern "<game> on the Game Table"; the others have their own titles. Every other page is unchanged.
+- **D-429 · 2026-12-18 · Klaus** — **Nebula Express's one-minute video is the narrated cut.** Klaus replaced the first
+  gameplay video with a new one: the explainer's narrators and music, a 3-, a 6- and an 8-player game, and QR codes to
+  the game's page. The page's first video box links to it (https://youtu.be/pH4uM5NaCMs); the old video is deleted.
