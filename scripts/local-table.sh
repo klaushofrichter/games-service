@@ -19,8 +19,9 @@
 # Updating (D-188) switches to the branch and fast-forwards it to GitHub's; it stops instead when this checkout has
 # changes of its own or the local branch has commits GitHub doesn't. No containers are built: Node runs the code.
 # Overrides (environment): TABLE_NAME, PORT, CLOUD_URL (empty = no cloud), JOIN_ANYWHERE (0 = phones join on this
-# network only, also with the service, D-405), PUBLIC_URL, SHOW_TEST_GAMES, DATA_DIR,
-# TABLE_CODE (an access code; the same as --code).
+# network only, also with the service, D-405), PUBLIC_URL, SHOW_TEST_GAMES, SHOW_PREVIEW_GAMES (default 1: games
+# whose manifest says "lobby": "preview" are listed last, marked Local Preview; 0 hides them; no other table shows
+# them, D-426), DATA_DIR, TABLE_CODE (an access code; the same as --code).
 #
 # The table's identity (tableId, and its token once approved) and its board API key live in DATA_DIR (default
 # ~/.gametable-local, or ~/.gametable-mac where an older table lives), so a restart is the same table and needs no new
@@ -201,6 +202,7 @@ export TABLE_KEY="$(cat "$KEY_FILE")"
 export TABLE_NAME="${TABLE_NAME:-$default_name}"
 export CLOUD_URL="${CLOUD_URL-https://games.skylar.technology}"
 export SHOW_TEST_GAMES="${SHOW_TEST_GAMES:-0}"
+export SHOW_PREVIEW_GAMES="${SHOW_PREVIEW_GAMES:-1}" # experiments ("lobby": "preview"): only tables started here show them (D-426)
 export LOCAL_TABLE=1 # the board says once that it is a local table, and where its games come from (D-251)
 [ -n "${PUBLIC_URL:-}" ] && export PUBLIC_URL
 [ -n "${TABLE_CODE:-}" ] && export TABLE_CODE

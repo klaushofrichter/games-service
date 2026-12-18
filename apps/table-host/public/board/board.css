@@ -100,6 +100,9 @@ html, body { overflow: hidden; }
 .tile.featured .place { color: var(--brass); }
 .tile.example .place { color: var(--ink-faint); font-weight: 500; }
 .tile.example .title { color: var(--ink-soft); }
+/* An experiment (D-426): a dashed outline and no fill, so nobody takes it for a finished game. */
+.tile.preview { border: 2px dashed var(--ink-faint); background: transparent; }
+.tile.preview .place { color: var(--ink-soft); font-weight: 600; letter-spacing: 0.08em; }
 .tile .desc { font-size: 0.72em; color: var(--ink-soft); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tile .why { font-size: 0.68em; color: #e8a596; margin-top: auto; }
 .tile .hint { font-size: 0.68em; color: var(--jade); margin-top: auto; }

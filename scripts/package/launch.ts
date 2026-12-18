@@ -753,8 +753,8 @@ async function writeGamesList(home: string, gamesDir: string, from: Map<string, 
 export async function gameVersions(dir: string): Promise<string> {
   const out: string[] = [];
   for (const e of (await readdir(join(dir, "games"), { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
-    const m = await readJson<{ id?: string; version?: string; test?: boolean }>(join(dir, "games", e.name, "manifest.json"));
-    if (m?.version && !m.test) out.push(`${m.id ?? e.name} ${m.version}`);
+    const m = await readJson<{ id?: string; version?: string; test?: boolean; lobby?: string }>(join(dir, "games", e.name, "manifest.json"));
+    if (m?.version && !m.test && m.lobby !== "preview") out.push(`${m.id ?? e.name} ${m.version}`);
   }
   return out.join(", ");
 }
@@ -1039,6 +1039,7 @@ async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: 
     TABLE_KEY: (await readFile(keyFile, "utf8")).trim(),
     TABLE_NAME: process.env.TABLE_NAME || (isWin ? process.env.COMPUTERNAME : undefined) || "Game Table",
     SHOW_TEST_GAMES: "0",
+    SHOW_PREVIEW_GAMES: "0", // experiments are for scripts/local-table.sh only, never the packages (D-426)
     LOCAL_TABLE: "1",
     TABLE_QUIT: "1", // the board's Advanced window can quit this table (D-315): the way out of a kiosk browser
     APP_VERSION: version,

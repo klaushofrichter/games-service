@@ -266,6 +266,33 @@ describe("game selection gating", () => {
     expect(games.map((g: any) => g.lobby)).toEqual(["standard", "standard", "standard", "standard", "example", "standard", "standard", "standard"]);
   });
 
+  it("a local preview is listed last, after test games, only on a table that shows previews; elsewhere it can't be chosen (D-426)", async () => {
+    // Copies of Coin Flip beside games/ (its rules import the SDK by relative path): an experiment and a standard game.
+    const dir = await mkdtemp(join(GAMES, "../.test-games-"));
+    try {
+      for (const [id, extra] of [["trial", { name: "Aardvark Trial", lobby: "preview" }], ["plain", { name: "Plain", lobby: "standard" }]] as const) {
+        await cp(join(GAMES, "coin-flip"), join(dir, id), { recursive: true });
+        const mf = join(dir, id, "manifest.json");
+        await writeFile(mf, JSON.stringify({ ...JSON.parse(await readFile(mf, "utf8")), id, ...extra }));
+      }
+      await cp(join(GAMES, "quartet"), join(dir, "quartet"), { recursive: true });
+      await t.close();
+      t = await testHost({ gamesDir: dir, showTestGames: true, showPreviewGames: true });
+      let games = await t.ok("GET", "/games");
+      expect(games.map((g: any) => g.id)).toEqual(["plain", "quartet", "trial"]);
+      expect(games.at(-1).lobby).toBe("preview");
+      expect((await t.api("POST", "/game/select", { gameId: "trial" })).status).toBe(200);
+      await t.close();
+      t = await testHost({ gamesDir: dir, showTestGames: true }); // without SHOW_PREVIEW_GAMES: as every other table
+      games = await t.ok("GET", "/games");
+      expect(games.map((g: any) => g.id)).toEqual(["plain", "quartet"]);
+      const r = await t.api("POST", "/game/select", { gameId: "trial" });
+      expect(r.status).toBe(404);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("a game can be chosen before anyone joins; what it still needs is listed, and start waits for it", async () => {
     const g = await avail("roulette");
     expect(g.selectable).toBe(true);
