@@ -57,7 +57,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/1TUPg8MP-4A",
   "https://youtu.be/iyQmCAJi84E", // GE150 Pro (D-370)
   "https://youtu.be/SheDK7SQtLQ", // Copper Pipes (D-401; replaced by Klaus's new cut, D-412)
-  "https://youtu.be/NzCv5gDJVOI", // Nebula Express, a minute of play (D-428)
+  "https://youtu.be/pH4uM5NaCMs", // Nebula Express, a minute of play (D-428; Klaus's narrated cut, D-429)
   "https://youtu.be/tRYmU8O3peA", // Nebula Express, how to play (D-428)
 ]);
 

@@ -238,7 +238,7 @@ export const GAME_PAGES: GamePage[] = [
     lede: "A game of its own for two to eight, in a pastel galaxy of cosmic aliens: run a little passenger line and earn the most Smiles from happy passengers. Each round everyone secretly chooses one order on their phone (Build space lanes, Fly passengers along them, Recruit new ones, or Refit the ship), then the board reveals all the orders at once and plays them out. Lanes stay with whoever claimed them, and anyone may fly them for a toll; a delivered passenger gives Smiles, more when its wish is met. A space event each round, announced a round ahead, shakes things up. Game settings choose the star map, 10, 14 or 18 rounds, a time per round, the events, the ship modules and the toll, and AI players come with five characters at three levels. The board's art and the sounds are AI generated, made with Higgsfield",
     // Klaus's two videos (D-428): a minute of play, then how to play.
     video: [
-      { youtubeId: "NzCv5gDJVOI", title: "Nebula Express on the Game Table" },
+      { youtubeId: "pH4uM5NaCMs", title: "Nebula Express on the Game Table" },
       { youtubeId: "tRYmU8O3peA", title: "How to play Nebula Express" },
     ],
     links: [],
