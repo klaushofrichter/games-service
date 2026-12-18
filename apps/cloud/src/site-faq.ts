@@ -110,7 +110,6 @@ export const NEBULA_EXPRESS_FAQ: GameFaq = {
           id: "rings",
           q: "What do the rings round the stars mean?",
           a: "A solid yellow ring marks the stars of this round's event, a dashed yellow ring next round's. A dashed ring in a company's colour is its home star.",
-          picture: { src: `${NX}rings-legend.webp`, width: 212, height: 385, kind: "board", alt: "The board's round panel: this round's event and next round's, and under them the key to the rings: this round's event, next round's, a home." },
         },
         {
           id: "gauge-still",
