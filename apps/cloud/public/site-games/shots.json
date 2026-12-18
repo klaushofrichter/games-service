@@ -618,6 +618,85 @@
    "caption": "One player, for points: Klaus begins at once; the pile thermometer stands beside his scale."
   }
  ],
+ "nebula-express": [
+  {
+   "src": "/site/nebula-express.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Four companies on the Donut Ring: this round's event and the next, the log, the Spaceport."
+  },
+  {
+   "src": "/site/games/nebula-express/settings.webp",
+   "width": 1390,
+   "height": 782,
+   "kind": "window",
+   "caption": "The settings window: the star map, the game's length, a time per round, events, modules, the toll."
+  },
+  {
+   "src": "/site/games/nebula-express/ai.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "An AI player's window: five characters at three levels."
+  },
+  {
+   "src": "/site/games/nebula-express/first.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Who goes first? A light runs round the plates and stops on the company drawn."
+  },
+  {
+   "src": "/site/nebula-express-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Build on your phone: the lanes you may claim, on your map and in a list, with their cost."
+  },
+  {
+   "src": "/site/games/nebula-express/orders.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Your phone each round: the events, what happened to you last round, and the four orders."
+  },
+  {
+   "src": "/site/games/nebula-express/eight.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Eight companies on the Pinwheel Spiral mid-game, each company's lanes in its colour."
+  },
+  {
+   "src": "/site/games/nebula-express/card.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "A passenger's card: who it is, its wish explained, and the kinds of star."
+  },
+  {
+   "src": "/site/games/nebula-express/fling.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A passenger's card flung from a phone onto the board, turned the way it came."
+  },
+  {
+   "src": "/site/games/nebula-express/end.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The end: the winner's announcement, how the Smiles added up, and everyone else's."
+  },
+  {
+   "src": "/site/games/nebula-express/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results: awards such as Space Tycoon, Toll Baron and Grand Tour."
+  }
+ ],
  "fm1-synth": [
   {
    "src": "/site/fm1-synth.webp",
