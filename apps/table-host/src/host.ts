@@ -80,6 +80,7 @@ export async function startHost(o: HostOptions = {}) {
     requireCloud: o.requireCloud ?? false,
     maxRemotePlayers: o.maxRemotePlayers ?? 4,
     showTestGames: o.showTestGames ?? true,
+    showPreviewGames: o.showPreviewGames ?? false, // experiments only where asked for: scripts/local-table.sh (D-426)
     canQuit: !!o.onQuit,
     computerPage: o.computerPage,
     privateGames: o.privateGames,

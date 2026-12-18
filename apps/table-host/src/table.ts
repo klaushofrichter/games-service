@@ -137,6 +137,8 @@ export interface TableConfig {
   requireCloud: boolean; // phase 1a dev mode may run without the cloud
   maxRemotePlayers: number;
   showTestGames: boolean; // stub games used by the automated tests
+  /** Experiments (`"lobby": "preview"`, D-426): only tables started with scripts/local-table.sh show them (SHOW_PREVIEW_GAMES=1). */
+  showPreviewGames: boolean;
   /** The table may be quit from its own board (TABLE_QUIT=1, D-315). */
   canQuit: boolean;
   /**
@@ -1418,7 +1420,12 @@ export class Table extends EventEmitter {
   }
 
   private visibleGames() {
-    return [...this.games.values()].filter(({ manifest: m }) => this.config.showTestGames || !m.test);
+    return [...this.games.values()].filter(({ manifest: m }) => (this.config.showTestGames || !m.test) && !this.hiddenPreview(m));
+  }
+
+  /** An experiment (`"lobby": "preview"`, D-426) on a table that doesn't show them: not listed, and not chosen by its id. */
+  private hiddenPreview(m: Manifest): boolean {
+    return !this.config.showPreviewGames && lobbyPlace(m) === "preview";
   }
 
   rotate(degrees: number) {
@@ -1720,10 +1727,11 @@ export class Table extends EventEmitter {
 
   /**
    * The games the lobby offers, in its order (D-425): featured games first, then standard ones, then developer
-   * examples, then test games (shown only when the table shows them); by name within each.
+   * examples, then test games (shown only when the table shows them), then previews (D-426, only on tables started with
+   * scripts/local-table.sh); by name within each.
    */
   availability(): GameAvailability[] {
-    const rank = (m: Manifest) => (m.test ? 3 : { featured: 0, standard: 1, example: 2 }[lobbyPlace(m)]);
+    const rank = (m: Manifest) => (lobbyPlace(m) === "preview" ? 4 : m.test ? 3 : { featured: 0, standard: 1, example: 2 }[lobbyPlace(m) as "featured" | "standard" | "example"]);
     const games = this.visibleGames().sort(
       (a, b) => rank(a.manifest) - rank(b.manifest) || a.manifest.name.localeCompare(b.manifest.name, "en") || a.manifest.id.localeCompare(b.manifest.id),
     );
@@ -2359,7 +2367,7 @@ export class Table extends EventEmitter {
     if (this.phase !== "idle" && this.phase !== "finished" && this.phase !== "ready")
       throw new TableError(409, "a game is running");
     const g = this.games.get(gameId);
-    if (!g) throw new TableError(404, "no such game");
+    if (!g || this.hiddenPreview(g.manifest)) throw new TableError(404, "no such game");
     const reasons = this.blockersFor(g.manifest);
     if (reasons.length) throw new TableError(409, `${g.manifest.name} ${reasons.join("; ")}`);
     if (newAiOptions !== undefined) checkNewAiOptions(g.manifest, newAiOptions);

@@ -3,6 +3,7 @@ import { startHost } from "./host.ts";
 import { computerPageOf, privateGamesOf } from "./table.ts";
 import { timeZoneUrlOf } from "./time-zone.ts";
 import { argValue, SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, screenOptionsGiven, type ScreenOptions } from "./screen-options.ts";
+import { lobbyPlace, type Manifest } from "../../../packages/protocol/src/index.ts";
 
 const env = process.env;
 // Unset values fall back to the defaults in host.ts.
@@ -65,6 +66,7 @@ const host = await startHost({
   maxRemotePlayers: num(env.MAX_REMOTE_PLAYERS),
   cloudUrl: env.CLOUD_URL,
   showTestGames: env.SHOW_TEST_GAMES === "1",
+  showPreviewGames: env.SHOW_PREVIEW_GAMES === "1", // set by scripts/local-table.sh only (D-426)
   logSnapshotEvery: num(env.LOG_SNAPSHOT_EVERY),
   allowNoLocalPlayer: env.ALLOW_NO_LOCAL_PLAYER === "1",
   boardDeck: env.BOARD_DECK === "1",
@@ -88,10 +90,17 @@ console.log(`[table-host] join:   ${host.table.currentJoin().url}`);
 {
   // Test games (manifest "test": true: quartet, card-sling and lamps) exist for the automated tests; the board shows them only
   // with SHOW_TEST_GAMES=1.
+  // Experiments ("lobby": "preview", D-426) only with SHOW_PREVIEW_GAMES=1, which scripts/local-table.sh sets.
   const all = [...host.table.games.values()].map((g) => g.manifest);
-  const shown = all.filter((m) => !m.test || env.SHOW_TEST_GAMES === "1").map((m) => m.id);
-  const hidden = all.filter((m) => m.test && env.SHOW_TEST_GAMES !== "1").map((m) => m.id);
-  console.log(`[table-host] games:  ${shown.join(", ") || "(none)"}${hidden.length ? `   (test games hidden: ${hidden.join(", ")}; SHOW_TEST_GAMES=1 shows them)` : ""}`);
+  const hideTest = (m: Manifest) => !!m.test && env.SHOW_TEST_GAMES !== "1";
+  const hidePreview = (m: Manifest) => lobbyPlace(m) === "preview" && env.SHOW_PREVIEW_GAMES !== "1";
+  const shown = all.filter((m) => !hideTest(m) && !hidePreview(m)).map((m) => m.id);
+  const hidden = all.filter((m) => hideTest(m) && !hidePreview(m)).map((m) => m.id);
+  const previews = all.filter(hidePreview).map((m) => m.id);
+  console.log(
+    `[table-host] games:  ${shown.join(", ") || "(none)"}${hidden.length ? `   (test games hidden: ${hidden.join(", ")}; SHOW_TEST_GAMES=1 shows them)` : ""}` +
+      `${previews.length ? `   (local previews hidden: ${previews.length}; scripts/local-table.sh shows them)` : ""}`,
+  );
 }
 if (!env.CLOUD_URL) {
   // A local table (D-251) runs without the service on purpose: no "development mode" to worry its players.

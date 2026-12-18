@@ -247,6 +247,7 @@ Behind the hammer-and-wrench button beside the gear on the board (*Advanced*), f
 - **Developer › Play from the board:** one player's deck beside the board, so you can develop without a phone.
 - **Developer › Live status…** what holds a game up right now (an AI player, the board, a phone).
 - Test games (`"test": true` in the manifest, like Card Sling) show only on tables with `SHOW_TEST_GAMES=1`.
+- Experiments (`"lobby": "preview"` in the manifest) show only on tables started with `scripts/local-table.sh`, last in the lobby and marked *Local Preview* (D-426).
 
 > Run 50 simulated games of my game with 4 AI players and tell me how long they take, who wins how often, and any
 > errors. Then open the log of the longest one and explain its last ten moves.

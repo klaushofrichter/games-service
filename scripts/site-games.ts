@@ -51,11 +51,14 @@ interface Manifest {
   ai?: { supported: boolean; options?: ManifestAiOption[] };
   settings?: ManifestSetting[];
   storage?: boolean;
+  lobby?: string;
 }
 
 /** The page data of the game in `dir` (its folder), and the pictures its rules use (relative to the folder). */
 export async function siteGame(dir: string, repo: string, licence: string): Promise<{ game: SiteGameData; pictures: string[] }> {
   const m = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")) as Manifest;
+  // An experiment ("lobby": "preview", D-426) is for tables started with scripts/local-table.sh only, never the website.
+  if (m.lobby === "preview") throw new Error(`${m.id}: a local preview ("lobby": "preview") has no page on the website`);
   const md = await readFile(join(dir, "how-to-play.md"), "utf8");
   const rules = renderRules(md, `/site/rules/${m.id}/`) as { title: string; html: string };
   const pictures = [...rules.html.matchAll(/<img src="\/site\/rules\/[a-z0-9-]+\/([^"]+)"/g)].map((x) => x[1]!);

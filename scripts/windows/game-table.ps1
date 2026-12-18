@@ -618,6 +618,7 @@ $env:GAMES_DIR = $gamesDir
 $env:TABLE_KEY = (Get-Content $keyFile).Trim()
 if (-not $env:TABLE_NAME) { $env:TABLE_NAME = $env:COMPUTERNAME }
 $env:SHOW_TEST_GAMES = "0"
+$env:SHOW_PREVIEW_GAMES = "0" # experiments are for scripts/local-table.sh only (D-426)
 $env:LOCAL_TABLE = "1"
 Remove-Item Env:CLOUD_URL -ErrorAction SilentlyContinue # no service: a table on its own
 if ($ip) { $env:PUBLIC_URL = "http://${ip}:$Port" } else { Remove-Item Env:PUBLIC_URL -ErrorAction SilentlyContinue }

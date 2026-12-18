@@ -5942,3 +5942,26 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `games/coin-flip/manifest.json` (`"lobby": "example"`), the developer guide (section 4).
   Checks: `tests/lobby.test.ts`, `tests/lobby-place.test.ts`. Follow-up in extra-games: `"lobby": "featured"` in
   Copper Pipes' and Nebula Express's manifests.
+- **D-426 · 2026-12-18 · Klaus** — **Local previews: experiments only on tables started with `scripts/local-table.sh`.**
+  A game being tried out, not ready for anyone else, may sit in a games repository beside finished ones; Klaus wants to
+  see it on his own table without it reaching anybody else's.
+  - A game whose manifest says `"lobby": "preview"` (D-425's field gains a fourth place) is an experiment. Its lobby
+    tile is marked *Local Preview*, with a dashed outline and no fill, so nobody takes it for a finished game, and it
+    is listed last, after test games.
+  - Only tables started with `scripts/local-table.sh` show it: the script sets `SHOW_PREVIEW_GAMES=1` (its default;
+    `SHOW_PREVIEW_GAMES=0` hides previews there too), and the table host lists previews only with it. Nothing else
+    sets it: the mini PC, Docker, the packages (macOS, Linux, Windows) and the USB stick hide previews even when the
+    game's folder is installed there; the packages' starters set `SHOW_PREVIEW_GAMES=0` outright, as they do for test
+    games. A hidden preview is also refused by its id (`/game/select` answers "no such game"), and the starters' list
+    of a repository's game versions leaves it out.
+  - The website never lists one: its game pages come from its own list (`GAME_PAGES`), and `scripts/site-games.ts`
+    refuses to write a page for a manifest that says `preview`.
+  - A table or game service from before this decision finds `"lobby": "preview"` invalid: the table skips the game
+    (never shows it), the service refuses the bundle of the whole repository. So a preview goes to a repository's
+    released branch only once both run this version; until then it stays on a branch or on the developer's computer.
+  *Implementation (Claude):* `packages/protocol` (`manifestSchema.lobby`, `LobbyPlace`), `apps/table-host/src/table.ts`
+  (`showPreviewGames`, `visibleGames()`, `availability()` sorts, `selectGame` refuses a hidden preview), `host.ts`
+  (off unless asked for), `main.ts` (`SHOW_PREVIEW_GAMES`, the start's games line), the board's `board.js`
+  (`PLACE_MARK`) and `board.css`, `scripts/local-table.sh`, `scripts/package/launch.ts`, `scripts/windows/game-table.ps1`,
+  `scripts/site-games.ts`, the developer guide (section 4), README, cookbook. Checks: `tests/lobby.test.ts`,
+  `tests/lobby-place.test.ts`, `tests/site-games.test.ts`, `tests/start-options.test.ts`.
