@@ -6015,3 +6015,15 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
 - **D-429 · 2026-12-18 · Klaus** — **Nebula Express's one-minute video is the narrated cut.** Klaus replaced the first
   gameplay video with a new one: the explainer's narrators and music, a 3-, a 6- and an 8-player game, and QR codes to
   the game's page. The page's first video box links to it (https://youtu.be/pH4uM5NaCMs); the old video is deleted.
+- **D-430 · 2026-12-18 · Klaus** — **A game can have questions and answers of its own on the website; Nebula
+  Express is the first.** Klaus approved fifteen questions about Nebula Express in two groups, *On your phone* and *On
+  the board*, from what players asked while playing. They are a page of their own, `/games/<id>/faq`, made from one
+  template (`site-pages/game-faq.html`) for any game whose `GamePage` has a `faq` (questions, answers as small HTML,
+  an optional small picture with its size and alternative text); the words live in `apps/cloud/src/site-faq.ts`. The
+  page looks like the general FAQ (`.qa` blocks, `<h4>` questions, pills for the groups); every question has an anchor
+  that its heading links to, so it can be linked from anywhere. The game's page lists it first under "More about"
+  (*Questions and answers*, the same tab, no arrow), and the page leads back to the game and to `/faq`; the general
+  FAQ's Nebula Express question links to it. Four small screenshots from the current game stand beside the answers
+  they show (no route yet, Warp drive in use, sending back, the board's key to the rings), webp under
+  `site/games/nebula-express/faq/`. A game without a `faq` has no such page (404). The website has no sitemap, and
+  llms.txt lists no game pages, so neither changes.

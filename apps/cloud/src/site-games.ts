@@ -7,6 +7,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { esc } from "./auth.ts";
+import { type GameFaq, NEBULA_EXPRESS_FAQ } from "./site-faq.ts";
 
 const DATA_DIR = fileURLToPath(new URL("../public/site-games/", import.meta.url));
 const SITE_DIR = fileURLToPath(new URL("../public/site/", import.meta.url));
@@ -62,6 +63,8 @@ export interface GamePage {
   video?: GameVideo | GameVideo[];
   /** A picture about the game (D-413), in a box under the video; none: no box. */
   picture?: GamePicture;
+  /** Questions and answers (D-430): a page of their own at /games/<id>/faq, linked first under "More about". */
+  faq?: GameFaq;
 }
 
 /** The developer guide (docs/developers/game-development.md) on GitHub, and the sections the points link to by anchor. */
@@ -241,6 +244,8 @@ export const GAME_PAGES: GamePage[] = [
       { youtubeId: "pH4uM5NaCMs", title: "Nebula Express on the Game Table" },
       { youtubeId: "tRYmU8O3peA", title: "How to play Nebula Express" },
     ],
+    // Klaus's questions and answers (D-430), at /games/nebula-express/faq.
+    faq: NEBULA_EXPRESS_FAQ,
     links: [],
     dev: [
       { text: "Everyone moves at once (`turnModel: \"simultaneous\"`): an order is locked in as a move, and the choice on the way reaches the rules as a quiet intent (`quietIntents`), so it is what a company plays when the time per round runs out, and *Change my order* works until the last company locks in. The rules carry out the round in the same step and open the next; the board shows it while the phones already choose.", links: ["games/nebula-express/rules.ts", "games/nebula-express/engine/game.ts", "games/nebula-express/manifest.json", "#5-the-rules-rulests"] },
@@ -391,6 +396,14 @@ export function siteDataFiles(path: string): string[] {
   return [];
 }
 export const gamePage = (id: string) => GAME_PAGES.find((g) => g.id === id);
+/** The website's page of a game: /games/<id>, or /games/<id>/faq where the game has questions and answers (D-430). */
+export function gameRoute(path: string): { page: GamePage; faq: boolean } | null {
+  const m = path.match(/^\/games\/([a-z0-9-]+)(\/faq)?$/);
+  const page = m ? gamePage(m[1]!) : undefined;
+  if (!page || (m![2] && !page.faq)) return null;
+  return { page, faq: !!m![2] };
+}
+export const faqPath = (id: string) => `/games/${id}/faq`;
 export const playersText = (p: { min: number; max: number }) => (p.min === p.max ? `${p.min} player${p.min === 1 ? "" : "s"}` : `${p.min}–${p.max} players`);
 const GH = "https://github.com/";
 const ext = (href: string, text: string, extra = "") => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer"${extra}>${text}</a>`;
@@ -429,11 +442,13 @@ function carousel(name: string, shots: Shot[]): string {
 
 function linkList(d: SiteGameData, page: GamePage): string {
   const repo: GameLink = { href: `${GH}${d.repo}/tree/main/${d.path}`, label: `${d.name} on GitHub`, note: `The game's code, manifest and rules in ${d.repo}${page.id === "fm1-synth" ? ", with the emulator built in" : ""}.` };
-  return [...page.links, repo]
+  // The game's questions and answers on this website first (D-430): a link of the same tab, without the arrow.
+  const faq = page.faq ? [`<li><a href="${faqPath(page.id)}">Questions and answers</a><p>${esc(`What players ask about ${d.name}: what the phone shows, and what happens on the board.`)}</p></li>`] : [];
+  return [...faq, ...[...page.links, repo]
     .map((l) => {
       const rel = l.sponsored ? "sponsored noopener noreferrer" : "noopener noreferrer";
       return `<li${l.sponsored ? ' class="sponsored"' : ""}><a href="${esc(l.href)}" target="_blank" rel="${rel}">${esc(l.label)} <span aria-hidden="true">↗</span></a><p>${esc(l.note)}</p></li>`;
-    })
+    })]
     .join("\n          ");
 }
 
@@ -590,6 +605,30 @@ export async function gameParts(id: string): Promise<Record<string, string> | nu
       : "",
     prev: `<a href="/games/${prev.id}">← ${esc(names[prev.id]!)}</a>`,
     next: `<a href="/games/${next.id}">${esc(names[next.id]!)} →</a>`,
+  };
+}
+
+/** The parts of a game's questions and answers (D-430), for the {{…}} places of game-faq.html. */
+export async function faqParts(id: string): Promise<Record<string, string> | null> {
+  const page = gamePage(id);
+  if (!page?.faq) return null;
+  const d = await gameData(id);
+  const toc = page.faq.groups.map((g) => `<a href="#${esc(g.id)}">${esc(g.title)}</a>`).join("");
+  const groups = page.faq.groups.map((g) => {
+    const items = g.items.map((it) => {
+      const p = it.picture;
+      const pic = p ? `<figure class="qa-pic ${p.kind}"><img src="${esc(p.src)}" alt="${esc(p.alt)}" width="${p.width}" height="${p.height}" loading="lazy"></figure>` : "";
+      return `<div class="qa${p ? " has-pic" : ""}" id="${esc(it.id)}"><div><h4><a class="qa-link" href="#${esc(it.id)}">${esc(it.q)}</a></h4><p>${it.a}</p></div>${pic}</div>`;
+    });
+    return `<div class="faq-group" id="${esc(g.id)}">\n      <h3>${esc(g.title)}</h3>\n      ${items.join("\n      ")}\n    </div>`;
+  });
+  return {
+    id: esc(id),
+    name: esc(d.name),
+    lede: esc(page.faq.lede),
+    toc,
+    groups: groups.join("\n    "),
+    count: String(page.faq.groups.reduce((n, g) => n + g.items.length, 0)),
   };
 }
 

@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { devLinkHref, GAME_PAGES, gameCounts, pictureSize, sizedPictures, youtubeUrl, youtubeThumb, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
+import { devLinkHref, faqPath, GAME_PAGES, gameCounts, gameRoute, pictureSize, sizedPictures, youtubeUrl, youtubeThumb, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
 import { licenceOf, missingDevLinks, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -414,5 +414,105 @@ describe("the counts and lists of games (D-393)", () => {
       expect(line, f).toBeDefined();
       for (const [, g] of from(all, f)) expect(line, g.name).toContain(g.name);
     }
+  });
+});
+
+// A game's questions and answers (D-430): /games/<id>/faq for every game with a `faq`, in the general FAQ's look, each
+// question linkable, linked from the game's "More about" and back to it.
+describe("a game's questions and answers (D-430)", () => {
+  const withFaq = GAME_PAGES.filter((g) => g.faq);
+  it("has Nebula Express's fifteen questions in two groups, each with its own anchor", () => {
+    const faq = GAME_PAGES.find((g) => g.id === "nebula-express")!.faq!;
+    expect(faq.groups.map((g) => g.title)).toEqual(["On your phone", "On the board"]);
+    expect(faq.groups.map((g) => g.items.length)).toEqual([9, 6]);
+    for (const page of withFaq) {
+      const ids = [...page.faq!.groups.map((g) => g.id), ...page.faq!.groups.flatMap((g) => g.items.map((i) => i.id))];
+      expect(new Set(ids).size, page.id).toBe(ids.length);
+      for (const id of ids) expect(id, page.id).toMatch(/^[a-z][a-z0-9-]*$/);
+    }
+  });
+
+  it("serves the page: every question with a unique anchor that links to itself, the groups, and the way back", async () => {
+    await start();
+    expect(withFaq.length).toBeGreaterThan(0);
+    for (const page of withFaq) {
+      const r = await get(faqPath(page.id));
+      expect(r.status, page.id).toBe(200);
+      const html = await r.text();
+      const name = (JSON.parse(await readFile(join(SITE_GAMES_DIR, `${page.id}.json`), "utf8")) as { name: string }).name;
+      expect(html).toContain(`<title>${name}: questions and answers · Game Table</title>`);
+      expect(html).not.toMatch(/\{\{\w+\}\}/);
+      const main = html.slice(html.indexOf("<main>\n"), html.indexOf("</main>"));
+      const qa = [...main.matchAll(/<div class="qa(?: has-pic)?" id="([^"]+)"><div><h4><a class="qa-link" href="#([^"]+)">([^<]+)<\/a><\/h4>/g)];
+      const items = page.faq!.groups.flatMap((g) => g.items);
+      expect(qa.map((m) => m[1]), page.id).toEqual(items.map((i) => i.id));
+      for (const m of qa) expect(m[2]).toBe(m[1]);
+      const ids = [...main.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+      expect(new Set(ids).size, `${page.id}: ids on the page`).toBe(ids.length);
+      for (const g of page.faq!.groups) {
+        expect(main).toContain(`<div class="faq-group" id="${g.id}">`);
+        expect(main).toContain(`<a href="#${g.id}">${g.title}</a>`);
+      }
+      // Back to the game's page (the crumbs, the text and the end), and to the general questions.
+      expect(main.match(new RegExp(`href="/games/${page.id}"`, "g"))!.length, page.id).toBeGreaterThanOrEqual(2);
+      expect(main).toContain('href="/faq"');
+      expect(main).toContain('<a href="/games">Games</a>');
+      // Games is the top bar's place for it.
+      expect(html).toMatch(/<a class="on" href="\/#games">Games<\/a>/);
+    }
+    const nx = await (await get("/games/nebula-express/faq")).text();
+    for (const q of ["A Spaceport passenger says &quot;You could fly it&quot; in red. What does that mean?", "What do the rings round the stars mean?", "The game ended before the last round."]) expect(nx).toContain(q);
+    expect(nx.match(/<div class="qa[" ]/g)).toHaveLength(15);
+  });
+
+  it("gives every picture its width, height and alternative text, small files that are what they say", async () => {
+    await start();
+    for (const page of withFaq) {
+      const html = await (await get(faqPath(page.id))).text();
+      const main = html.slice(html.indexOf("<main>\n"), html.indexOf("</main>"));
+      const imgs = main.match(/<img\b[^>]*>/g) ?? [];
+      const pictures = page.faq!.groups.flatMap((g) => g.items).flatMap((i) => (i.picture ? [i.picture] : []));
+      expect(imgs, page.id).toHaveLength(pictures.length);
+      for (const img of imgs) {
+        expect(img).toMatch(/\salt="[^"]{20,}"/);
+        expect(img).toMatch(/\swidth="\d+"[^>]*\sheight="\d+"/);
+      }
+      for (const p of pictures) {
+        expect(p.src.startsWith(`/site/games/${page.id}/faq/`), p.src).toBe(true);
+        const file = await readFile(join(SITE, p.src.slice("/site/".length)));
+        expect(pictureSize(file, p.src), p.src).toEqual({ width: p.width, height: p.height });
+        expect(file.length, p.src).toBeLessThan(60_000);
+        const r = await get(p.src);
+        expect(r.status, p.src).toBe(200);
+        expect(r.headers.get("content-type")).toBe("image/webp");
+      }
+    }
+  });
+
+  it("is linked first under More about on the game's page, and from the general FAQ's question about it", async () => {
+    await start();
+    for (const page of withFaq) {
+      const html = await (await get(`/games/${page.id}`)).text();
+      const more = html.slice(html.indexOf('id="more"'), html.indexOf("</aside>", html.indexOf('id="more"')));
+      const first = more.match(/<li><a href="([^"]+)"[^>]*>([^<]+)<\/a>/)!;
+      expect(first[1], page.id).toBe(faqPath(page.id));
+      expect(first[2]).toBe("Questions and answers");
+      // A page of this website: the same tab, no arrow.
+      expect(first[0]).not.toContain("target=");
+    }
+    const faq = await (await get("/faq")).text();
+    const q = faq.match(/<div class="qa" id="faq-nebula-express-order">.*?<\/div>/)![0];
+    expect(q).toContain('href="/games/nebula-express/faq"');
+  });
+
+  it("has no such page for a game without questions, nor under another name", async () => {
+    await start();
+    const without = GAME_PAGES.find((g) => !g.faq)!;
+    for (const path of [faqPath(without.id), "/games/nebula-express/faq/", "/games/nebula-express/faq/x", "/games/nobody/faq"]) {
+      expect((await get(path)).status, path).toBe(404);
+      expect(gameRoute(path), path).toBeNull();
+    }
+    expect(gameRoute("/games/nebula-express")).toMatchObject({ faq: false });
+    expect(gameRoute("/games/nebula-express/faq")).toMatchObject({ faq: true });
   });
 });
