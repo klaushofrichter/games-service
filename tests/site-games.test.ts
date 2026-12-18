@@ -57,14 +57,16 @@ const EXTERNAL = new Set([
   "https://youtu.be/1TUPg8MP-4A",
   "https://youtu.be/iyQmCAJi84E", // GE150 Pro (D-370)
   "https://youtu.be/SheDK7SQtLQ", // Copper Pipes (D-401; replaced by Klaus's new cut, D-412)
+  "https://youtu.be/NzCv5gDJVOI", // Nebula Express, a minute of play (D-428)
+  "https://youtu.be/tRYmU8O3peA", // Nebula Express, how to play (D-428)
 ]);
 
 describe("the games' pages (D-344)", () => {
-  it("has the landing page's cards in step with GAME_PAGES: the fourteen public games, their names, players and sources", async () => {
+  it("has the landing page's cards in step with GAME_PAGES: the fifteen public games, their names, players and sources", async () => {
     const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
     const cards = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)", name: "([^"]+)", players: "([^"]+)", src: "([a-z0-9-]+)"/g)];
     expect(cards.map((m) => m[1])).toEqual(GAME_PAGES.map((g) => g.id));
-    expect(cards).toHaveLength(14);
+    expect(cards).toHaveLength(15);
     for (const [, id, name, players, src] of cards) {
       const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
       const page = GAME_PAGES.find((g) => g.id === id)!;
@@ -126,7 +128,7 @@ describe("the games' pages (D-344)", () => {
     const dir = await (await get("/games")).text();
     expect(dir).toContain("<title>Games · Game Table</title>");
     for (const { id } of GAME_PAGES) expect(dir, id).toContain(`href="/games/${id}"`);
-    expect(dir.match(/class="gcard /g)).toHaveLength(14);
+    expect(dir.match(/class="gcard /g)).toHaveLength(15);
     expect((await get("/games/no-such-game")).status).toBe(404);
     expect((await get("/games/")).status).toBe(404);
     const all = await shots();
@@ -226,7 +228,7 @@ describe("the games' pages (D-344)", () => {
 
   it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "skat"]);
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "nebula-express", "skat"]);
     expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
@@ -237,7 +239,9 @@ describe("the games' pages (D-344)", () => {
         expect(html, page.id).not.toMatch(/youtu\.be|youtube\.com|ytimg/);
         continue;
       }
-      expect(page.video.youtubeId, page.id).toMatch(/^[A-Za-z0-9_-]{11}$/);
+      // Several videos (D-428): the first box is checked here, the others in the next test.
+      const video = Array.isArray(page.video) ? page.video[0]! : page.video;
+      expect(video.youtubeId, page.id).toMatch(/^[A-Za-z0-9_-]{11}$/);
       // In the side column, right after the "More about" box, before the developers' section.
       const more = html.indexOf('id="more"');
       expect(more, page.id).toBeGreaterThan(-1);
@@ -248,23 +252,41 @@ describe("the games' pages (D-344)", () => {
       if (page.dev?.length) expect(at, page.id).toBeLessThan(html.indexOf('id="developers"'));
       const a = html.slice(html.lastIndexOf("<a ", at), html.indexOf("</a>", at) + 4);
       expect(a.match(/<a\b/g), "one link, nothing inside it is another").toHaveLength(1);
-      expect(a).toContain(`href="${youtubeUrl(page.video.youtubeId)}"`);
+      expect(a).toContain(`href="${youtubeUrl(video.youtubeId)}"`);
       expect(a).toContain('target="_blank"');
       expect(a).toContain('rel="noopener noreferrer"');
       // The thumbnail from YouTube's image server (D-358), lazily, without a referrer, gone if it fails; no player frame.
-      expect(a).toContain(`src="${youtubeThumb(page.video.youtubeId)}"`);
+      expect(a).toContain(`src="${youtubeThumb(video.youtubeId)}"`);
       expect(a).toMatch(/<img [^>]*loading="lazy"[^>]*referrerpolicy="no-referrer"[^>]*onerror="this.remove\(\)"/);
       expect(html).not.toMatch(/<iframe|youtube\.com\/embed|youtube-nocookie/);
       // No length: the video may be edited without a change here (D-358).
       expect(a).not.toMatch(/\d:\d\d/);
       const title = `${html.match(/<h1[^>]*>([^<]+)<\/h1>/)![1]!.trim()} on the Game Table`; // the page's own name
-      expect(page.video.title, page.id).toBe(title);
+      expect(video.title, page.id).toBe(title);
       expect(a).toContain(`aria-label="Watch ${title} on YouTube"`);
       expect(a).toContain(`>${title}</span>`);
       // Only the title under the picture (D-361): no line with the channel, a note or "Watch on YouTube".
-      expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe(`Video ${title}${page.video.note ? ` ${page.video.note}` : ""}`);
+      expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe(`Video ${title}${video.note ? ` ${video.note}` : ""}`);
       // A note only where the video needs one (D-370): GE150 Pro's says what the video does not show.
-      expect(!!page.video.note, page.id).toBe(page.id === "ge150-pro");
+      expect(!!video.note, page.id).toBe(page.id === "ge150-pro");
+    }
+  });
+  it("shows a second video box after the first where a game has two videos (D-428)", async () => {
+    await start();
+    const two = GAME_PAGES.filter((g) => Array.isArray(g.video) && g.video.length > 1);
+    expect(two.map((g) => g.id)).toEqual(["nebula-express"]);
+    for (const page of two) {
+      const videos = page.video as { youtubeId: string; title: string }[];
+      const html = await (await get(`/games/${page.id}`)).text();
+      const first = html.indexOf('id="video"'), second = html.indexOf('id="video-2"');
+      expect(first, page.id).toBeGreaterThan(-1);
+      expect(second, page.id).toBeGreaterThan(first);
+      const a = html.slice(html.lastIndexOf("<a ", second), html.indexOf("</a>", second) + 4);
+      expect(a.match(/<a\b/g)).toHaveLength(1);
+      expect(a).toContain(`href="${youtubeUrl(videos[1]!.youtubeId)}"`);
+      expect(a).toContain(`src="${youtubeThumb(videos[1]!.youtubeId)}"`);
+      expect(a).toContain(`>${videos[1]!.title}</span>`);
+      expect(a).toContain(`aria-label="Watch ${videos[1]!.title} on YouTube"`);
     }
   });
   it("shows a picture box under the video on the pages with a picture: the small copy, a click opens the whole picture here (D-413)", async () => {
@@ -335,9 +357,9 @@ describe("the counts and lists of games (D-393)", () => {
   it("says how many games there are, counted from GAME_PAGES", async () => {
     const c = gameCounts();
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
-    expect(c.GameCountWord).toBe("Fourteen");
+    expect(c.GameCountWord).toBe("Fifteen");
     expect(c.builtInWord).toBe("five");
-    expect(c.extraWord).toBe("seven");
+    expect(c.extraWord).toBe("eight");
     await start();
     const home = await (await get("/")).text();
     const dir = await (await get("/games")).text();

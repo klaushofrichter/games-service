@@ -58,8 +58,8 @@ export interface GamePage {
   links: GameLink[];
   /** Points of interest for developers (D-351), shown at the end of the page; none: no such section. */
   dev?: DevPoint[];
-  /** A video about the game (D-356), in a box under the links; none: no box. */
-  video?: GameVideo;
+  /** A video about the game (D-356), in a box under the links; none: no box. Several (D-428): one box each, in order. */
+  video?: GameVideo | GameVideo[];
   /** A picture about the game (D-413), in a box under the video; none: no box. */
   picture?: GamePicture;
 }
@@ -80,7 +80,7 @@ export const GUIDE: Record<string, string> = {
 };
 
 const W = "https://en.wikipedia.org/wiki/";
-/** The fourteen public games, in the order of the landing page's list. */
+/** The fifteen public games, in the order of the landing page's list. */
 export const GAME_PAGES: GamePage[] = [
   {
     id: "holdem", from: "built-in",
@@ -229,6 +229,26 @@ export const GAME_PAGES: GamePage[] = [
       alt: "Copper Pipes: which AI character wins? Win rates of the four AI characters at each level, with 4 and 8 players, in each way to play, and what a level is worth; from 1,033,200 simulated games.",
       note: "A million simulated games: a higher level plays clearly better, and each character suits another game. A click or tap opens the whole picture.",
     },
+  },
+  {
+    // An original game (extra-games E-121): no other game is named or linked, and it has no Wikipedia page to follow.
+    // A draft for Klaus (D-427): the words and the pictures may change before it is published.
+    id: "nebula-express", from: "extra",
+    line: "Run a passenger liner in a cheerful galaxy: claim space lanes, fly alien passengers where they want to go.",
+    lede: "A game of its own for two to eight, in a pastel galaxy of cosmic aliens: run a little passenger line and earn the most Smiles from happy passengers. Each round everyone secretly chooses one order on their phone (Build space lanes, Fly passengers along them, Recruit new ones, or Refit the ship), then the board reveals all the orders at once and plays them out. Lanes stay with whoever claimed them, and anyone may fly them for a toll; a delivered passenger gives Smiles, more when its wish is met. A space event each round, announced a round ahead, shakes things up. Game settings choose the star map, 10, 14 or 18 rounds, a time per round, the events, the ship modules and the toll, and AI players come with five characters at three levels. The board's art and the sounds are AI generated, made with Higgsfield",
+    // Klaus's two videos (D-428): a minute of play, then how to play.
+    video: [
+      { youtubeId: "NzCv5gDJVOI", title: "Nebula Express on the Game Table" },
+      { youtubeId: "tRYmU8O3peA", title: "How to play Nebula Express" },
+    ],
+    links: [],
+    dev: [
+      { text: "Everyone moves at once (`turnModel: \"simultaneous\"`): an order is locked in as a move, and the choice on the way reaches the rules as a quiet intent (`quietIntents`), so it is what a company plays when the time per round runs out, and *Change my order* works until the last company locks in. The rules carry out the round in the same step and open the next; the board shows it while the phones already choose.", links: ["games/nebula-express/rules.ts", "games/nebula-express/engine/game.ts", "games/nebula-express/manifest.json", "#5-the-rules-rulests"] },
+      { text: "AI players with a character (Tycoon, Tour guide, Toll baron, Explorer, Shuttle) as weights on one evaluator and a level (Easy, Normal, Hard), tuned with a simulation tool that plays whole games on the platform's runtime through each seat's view, with balanced seating.", links: ["games/nebula-express/ai/agent.ts", "games/nebula-express/ai/characters.ts", "scripts/nebula-sim.ts", "#7-ai-players"] },
+      { text: "A board that faces any edge (`facing: \"any\"`): the star map stays where it is, while the star names, the side panels and the company details turn to the reader.", links: ["games/nebula-express/board.js", "games/nebula-express/board.css", "#9-the-board-ui-boardjs"] },
+      { text: "A whole passenger card flung from the phone with the phone's own gesture, landing on the board through the platform's sling (`slingBoard`): it glides in, turns the way it was flung, can be dragged about, and the next one puffs it away.", links: ["games/nebula-express/deck.js", "games/nebula-express/board.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { text: "Who goes first, chosen on the board without anybody's move (`skipTimers`), with a light show round the seat plates on a random pick, and a gauge for the time per round driven by the platform's timer (`remainingMs`).", links: ["games/nebula-express/board.js", "games/nebula-express/rules.ts", "#9-the-board-ui-boardjs"] },
+    ],
   },
   {
     id: "freecell", from: "built-in",
@@ -456,14 +476,18 @@ export const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIC
  * (four card suits) shows instead.
  */
 function videoBox(page: GamePage): string {
-  const v = page.video;
-  if (!v) return "";
+  const list = page.video === undefined ? [] : Array.isArray(page.video) ? page.video : [page.video];
+  return list.map((v, i) => oneVideoBox(v, i)).join("\n      ");
+}
+
+/** One video's box; the first has the anchor `video`, the next `video-2` and so on. */
+function oneVideoBox(v: GameVideo, i: number): string {
   const label = `Watch ${v.title} on YouTube`;
   // Four card suits, faint, around the play button.
   const suits = [["♠", 22, 30, -12], ["♥", 138, 28, 10], ["♣", 30, 80, 8], ["♦", 108, 84, -8]]
     .map(([c, x, y, r]) => `<text x="${x}" y="${y}" transform="rotate(${r} ${x} ${y})"${c === "♥" || c === "♦" ? ' class="red"' : ""}>${c}</text>`)
     .join("");
-  return `<a class="video-card rv" style="--d:.14s" id="video" href="${esc(youtubeUrl(v.youtubeId))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">
+  return `<a class="video-card rv" style="--d:${(0.14 + i * 0.04).toFixed(2)}s" id="${i ? `video-${i + 1}` : "video"}" href="${esc(youtubeUrl(v.youtubeId))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}">
         <span class="vc-head">Video</span>
         <span class="vc-tile"><svg class="vc-suits" viewBox="0 0 160 90" aria-hidden="true" focusable="false">${suits}</svg><img class="vc-thumb" src="${esc(youtubeThumb(v.youtubeId))}" alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="vc-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></span>
         <span class="vc-title">${esc(v.title)}</span>${v.note ? `\n        <span class="vc-note">${esc(v.note)}</span>` : ""}

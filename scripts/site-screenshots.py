@@ -8,13 +8,16 @@ Needs Pillow and a checkout of extra-games.
   python3 scripts/site-screenshots.py ../extra-games copper-pipes && \
     python3 scripts/site-screenshots.py ../extra-games pages copper-pipes && \
     node scripts/site-games.ts --extra ../extra-games copper-pipes   # Copper Pipes alone: pictures, page, rules
+  python3 scripts/site-screenshots.py ../extra-games nebula-express && \
+    python3 scripts/site-screenshots.py ../extra-games pages nebula-express && \
+    node scripts/site-games.ts --extra ../extra-games nebula-express # Nebula Express alone, the same way
   python3 scripts/site-screenshots.py ../extra-games lobby      # the landing page's lobby, board and phone
   python3 scripts/site-screenshots.py ../extra-games statistics # the statistics window after a game of Hold'em
   python3 scripts/site-screenshots.py ../extra-games viewer     # the Game Viewer with a Hold'em simulation
   python3 scripts/site-screenshots.py ../extra-games pages [game ...] [--synth=../synth-game] [--ge150=../ge150pro-game]
                                                                  # the carousels of the games' pages (D-344)
 """
-import json, os, shutil, sys, tempfile, time
+import json, os, re, shutil, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "e2e"))
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -76,6 +79,7 @@ PLAN = [
     ("last-card", {"turnSeconds": 0, "tapToPlay": True}, 6, ["Klaus"], 5, 60),
     ("skat", {"hands": "3", "turnSeconds": 0, "nextSeconds": 0}, 3, ["Klaus"], 2, 240),
     ("copper-pipes", {"mode": "scoring", "boiler": True, "hand": "3", "teams": False, "turnSeconds": "30"}, 6, ["Klaus"], 5, 300),
+    ("nebula-express", {"map": "auto", "length": "standard", "roundSeconds": "0", "events": True, "modules": True, "toll": "1"}, 4, ["Klaus"], 3, 400),
 ]
 
 # FreeCell's card designs, as the game's assets/cards.js names them
@@ -107,6 +111,46 @@ def cp_turn(ph, place=True):
             ph.locator(".cpd-right").click()
     if place:
         ph.locator(".cpd-place").click()
+
+
+def ne_order(ph):
+    """Nebula Express (extra-games): Klaus's order for the round, as a simple player gives it: Fly the passengers he can
+    afford, else claim the first lane offered, else Recruit from the deck (Pass when booked out). As in
+    site_game_pages.py."""
+    if not ph.locator(".ned-change").count() and ph.locator(".ned-back").count():
+        ph.locator(".ned-back").click()  # (a lock the rules refused leaves the phone on its order)
+    if ph.locator(".ned-change").count() or not ph.locator(".ned-tile").count():
+        return False
+    fly = ph.locator(".ned-tile.t-fly")
+    if fly.count() and fly.is_enabled():
+        fly.click()
+        pick = ph.locator(".ned-pickbtn:not([disabled])")
+        for i in range(min(pick.count(), 2)):
+            if pick.nth(i).is_enabled():
+                pick.nth(i).click()
+        if ph.locator(".ned-lock").is_enabled():
+            ph.locator(".ned-lock").click()
+            return True
+        ph.locator(".ned-back").click()
+    build = ph.locator(".ned-tile.t-build")
+    if build.count() and build.is_enabled():
+        build.click()
+        if ph.locator(".ned-lanerow").count():
+            ph.locator(".ned-lanerow").first.click()
+            if ph.locator(".ned-lock").is_enabled():
+                ph.locator(".ned-lock").click()
+                return True
+        ph.locator(".ned-back").click()
+    if ph.locator(".ned-tile.t-pass").count():
+        ph.locator(".ned-tile.t-pass").click()
+    else:
+        ph.locator(".ned-tile.t-recruit").click()
+        take = int(re.search(r"take (\d+)", ph.locator(".ned-h").inner_text()).group(1))
+        for _ in range(take):
+            ph.locator(".ned-port.deck").click()
+    ph.locator(".ned-lock").click()
+    return True
+
 
 try:
     with sync_playwright() as p:
@@ -267,6 +311,26 @@ try:
                         time.sleep(1)
                     time.sleep(0.4)
                 time.sleep(11)  # (of the 30 s per turn: the gauge shows after 2 s, its needle a third of the way round)
+            elif game == "nebula-express":
+                # Who goes first: Start draws (the light show). Klaus plays from the phone until the middle of the game,
+                # then opens Build on a round of his and picks a lane: it pulses on the board in his colour, and the
+                # phone shows it on his map, in the list, with its cost. With no time per round the game waits there.
+                ph, end = phones[0], time.time() + secs
+                board.locator(".ne-start").click(timeout=20000)
+                ph.wait_for_selector(".ned-tile", timeout=20000)
+                while time.time() < end and a("GET", "/state")["phase"] == "active":
+                    m = re.search(r"Round (\d+) of", ph.locator(".ned-head").inner_text())
+                    if m and int(m.group(1)) >= 7 and ph.locator(".ned-tile.t-build:not([disabled])").count() and not ph.locator(".ned-change").count():
+                        ph.locator(".ned-tile.t-build").click()
+                        if ph.locator(".ned-lanerow").count():
+                            ph.locator(".ned-lanerow").first.click()
+                            time.sleep(0.4)
+                            ph.evaluate("() => window.scrollTo(0, 0)")
+                            break
+                        ph.locator(".ned-back").click()
+                    ne_order(ph)
+                    time.sleep(0.5)
+                time.sleep(2.5)  # (the board shows the last round, then the picked lane pulses)
             else:
                 time.sleep(secs)
             if game == "holdem":

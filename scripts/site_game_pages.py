@@ -2,8 +2,9 @@
   python3 scripts/site-screenshots.py ../extra-games pages                    # every game
   python3 scripts/site-screenshots.py ../extra-games pages skat chess         # only some
   python3 scripts/site-screenshots.py ../extra-games pages copper-pipes       # Copper Pipes alone
+  python3 scripts/site-screenshots.py ../extra-games pages nebula-express     # Nebula Express alone
   python3 scripts/site-screenshots.py ../extra-games pages --synth=../synth-game --ge150=../ge150pro-game
-A Table Host with the fourteen public games (built in, extra-games, synth-game, ge150pro-game) plays each game with
+A Table Host with the fifteen public games (built in, extra-games, synth-game, ge150pro-game) plays each game with
 AI players, and a phone where it has one, and saves 3 to 12 pictures per game for the carousel on its page: the
 settings window, the lobby, boards at several moments and player counts, phones, AI players' windows, the end. They go
 to apps/cloud/public/site/games/<id>/ as WebP (boards 1600 x 900, phones 500 px wide), and their order and captions to
@@ -619,9 +620,129 @@ def copper_pipes(g):
     time.sleep(2.5)
     g.shot("solo", "One player, for points: Klaus begins at once; the pile thermometer stands beside his scale.")
 
+
+def ne_order(ph):
+    """Nebula Express (extra-games): this phone's order for the round, as a simple player gives it: Fly the passengers
+    it can afford, else claim the first lane offered, else Recruit from the deck (Pass when booked out). False when the
+    phone has nothing to choose (locked in, or between rounds)."""
+    if not ph.locator(".ned-change").count() and ph.locator(".ned-back").count():
+        ph.locator(".ned-back").click()  # (a lock the rules refused leaves the phone on its order)
+    if ph.locator(".ned-change").count() or not ph.locator(".ned-tile").count():
+        return False
+    fly = ph.locator(".ned-tile.t-fly")
+    if fly.count() and fly.is_enabled():
+        fly.click()
+        pick = ph.locator(".ned-pickbtn:not([disabled])")
+        for i in range(min(pick.count(), 2)):
+            if pick.nth(i).is_enabled():
+                pick.nth(i).click()
+        if ph.locator(".ned-lock").is_enabled():
+            ph.locator(".ned-lock").click()
+            return True
+        ph.locator(".ned-back").click()
+    build = ph.locator(".ned-tile.t-build")
+    if build.count() and build.is_enabled():
+        build.click()
+        if ph.locator(".ned-lanerow").count():
+            ph.locator(".ned-lanerow").first.click()
+            if ph.locator(".ned-lock").is_enabled():
+                ph.locator(".ned-lock").click()
+                return True
+        ph.locator(".ned-back").click()
+    if ph.locator(".ned-tile.t-pass").count():
+        ph.locator(".ned-tile.t-pass").click()
+    else:
+        ph.locator(".ned-tile.t-recruit").click()
+        take = int(re.search(r"take (\d+)", ph.locator(".ned-h").inner_text()).group(1))
+        for _ in range(take):
+            ph.locator(".ned-port.deck").click()
+    ph.locator(".ned-lock").click()
+    return True
+
+
+def ne_round(ph):
+    """The round the phone shows (its company banner says "Round 6 of 14"), 0 before the first."""
+    m = re.search(r"Round (\d+) of", ph.locator(".ned-head").inner_text() if ph.locator(".ned-head").count() else "")
+    return int(m.group(1)) if m else 0
+
+
+def ne_touch(ph, points, gap=0.016):
+    """A finger on the phone (Chromium's touch input), as Nebula Express' own browser check moves one."""
+    cdp = ph.context.new_cdp_session(ph)
+    (x, y), rest = points[0], points[1:]
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for x, y in rest:
+        time.sleep(gap)
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y}]})
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
+
+
+def nebula_express(g):
+    # Kept apart from the others so that it can be taken again alone (the game is still growing in extra-games):
+    #   python3 scripts/site-screenshots.py ../extra-games pages nebula-express
+    # A draft (D-427): placeholders that Klaus may replace.
+    base = {"map": "auto", "length": "standard", "roundSeconds": "0", "events": True, "modules": True, "toll": "1"}
+    chars = ["tycoon", "guide", "baron", "explorer", "shuttle", "tycoon", "baron"]
+    levels = ["hard", "normal", "hard", "normal", "easy", "normal", "hard"]
+    ids = g.setup(8, ["Klaus"], 7, base, dialog="The settings window: the star map, the game's length, a time per round, events, modules, the toll.",
+                  ai_options=[{"character": c, "level": l} for c, l in zip(chars, levels)])
+    g.ai_window("ai", "An AI player's window: five characters at three levels.", ids[2])
+    # Who goes first: Start with no plate picked draws one, and a light runs round the plates until it stops.
+    g.start(0)
+    g.board.locator(".ne-start").click(timeout=20000)
+    g.board.wait_for_selector(".kit-plate.ne-lit", timeout=5000)
+    time.sleep(0.6)
+    g.shot("first", "Who goes first? A light runs round the plates and stops on the company drawn.")
+    g.reuse("nebula-express.webp", "Four companies on the Donut Ring: this round's event and the next, the log, the Spaceport.")
+    g.reuse("nebula-express-phone.webp", "Build on your phone: the lanes you may claim, on your map and in a list, with their cost.", "phone")
+    # Klaus and seven AI players on the Pinwheel Spiral: Klaus plays from the phone.
+    ph = g.phones[0]
+    ph.wait_for_selector(".ned-tile", timeout=20000)
+    done = set()
+    end = time.time() + 900
+    while time.time() < end and phase() == "active":
+        r = ne_round(ph)
+        if r >= 7 and "orders" not in done and ph.locator(".ned-tile").count() and not ph.locator(".ned-change").count():
+            time.sleep(1)
+            g.shot("orders", "Your phone each round: the events, what happened to you last round, and the four orders.", ph, "phone")
+            g.shot("eight", "Eight companies on the Pinwheel Spiral mid-game, each company's lanes in its colour.")
+            done.add("orders")
+        if r >= 8 and "card" not in done and ph.locator(".ned-tile").count() and not ph.locator(".ned-change").count():
+            ph.locator(".ned-main .ned-pass .ned-face").first.click()
+            ph.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
+            time.sleep(0.8)
+            g.shot("card", "A passenger's card: who it is, its wish explained, and the kinds of star.", ph, "phone")
+            # Pushed up and off the top of the phone, the whole card glides onto the board.
+            ph.evaluate("() => { const o = document.querySelector('.ned-info'); o.scrollTop = o.scrollHeight; o.dispatchEvent(new Event('scroll')); }")
+            time.sleep(0.3)
+            bb = ph.locator(".ned-info .ned-portrait").bounding_box()
+            x, y = bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2
+            ne_touch(ph, [(x + i * 10, y - i * (y + 150) / 8) for i in range(9)])
+            try:
+                g.board.wait_for_selector(".ne-shownwrap", timeout=6000)
+                time.sleep(1.5)
+                g.shot("fling", "A passenger's card flung from a phone onto the board, turned the way it came.")
+                g.board.locator(".ne-shownwrap").click()
+            except Exception as e:
+                print("  no card on the board", repr(e)[:200])
+            if ph.locator(".ned-info:not([hidden]) [data-infoclose]").count():
+                ph.locator(".ned-info [data-infoclose]").click()
+            done.add("card")
+            continue
+        ne_order(ph)
+        time.sleep(0.5)
+    g.finish(120)
+    g.board.wait_for_selector(".ne-win", timeout=60000)
+    time.sleep(1.5)
+    g.shot("end", "The end: the winner's announcement, how the Smiles added up, and everyone else's.")
+    g.board.locator(".ne-win").click()
+    time.sleep(0.8)
+    g.stats("results", "Awards and Results: awards such as Space Tycoon, Toll Baron and Grand Tour.")
+
 RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "coin-flip": coin_flip,
            "backgammon": backgammon, "liars-dice": liars_dice, "chess": chess, "mexican-train": mexican_train,
-           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
+           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
 
 
 def save(g):
