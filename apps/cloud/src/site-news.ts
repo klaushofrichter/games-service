@@ -57,6 +57,25 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-18-nebula-express",
+    date: "2026-12-18",
+    title: "Nebula Express, a new game for two to eight",
+    draft: true,
+    image: { src: "/site/nebula-express.webp", alt: "Nebula Express on the board: companies' coloured space lanes between stars in pastel clouds, a turning galaxy in the middle, the round's events and log on the left, the Spaceport's passengers on the right, and the players' boxes round the edges", width: 1600, height: 900 },
+    body: [
+      "Nebula Express is a new game in extra-games, on every table now. It is a game of our own, made for Game Table, for two to eight players: run a little passenger line in a cheerful galaxy, fly cosmic aliens where they want to go, and earn the most Smiles.",
+      "Every round, everyone picks one order on their phone in secret (Build space lanes, Fly passengers, Recruit new ones or Refit the ship), and the board plays the round out. Your lanes earn tolls when others fly them, and 45 alien passengers each bring a wish worth extra Smiles. A space event every round, announced a round ahead, changes the plan.",
+      "It is a game to make your own: three star maps, games of 10 to 32 rounds, a time per round from 7 seconds to none, space events and ship modules on or off, and a toll of 1 or 2 credits per lane. AI players come with five characters (Tycoon, Tour guide, Toll baron, Explorer and Shuttle) at three levels.",
+      "The art is all its own: the galaxy, the stars, the liner and every one of the 45 passengers were made for this game, with AI generated art made with Higgsfield. And there is more to watch than in our other games: liners fly their routes, lanes are drawn in beams of colour, toll coins hop to the lanes' owners, galaxies turn slowly in the middle of the maps, and a light show picks who goes first.",
+      'The game\'s page has the rules for players, the screenshots and two videos. The explainer, <a href="https://youtu.be/tRYmU8O3peA">How to play Nebula Express</a>, explains the game in three minutes.',
+    ],
+    links: [
+      { href: "/games/nebula-express", text: "Nebula Express" },
+      { href: "https://youtu.be/tRYmU8O3peA", text: "How to play Nebula Express (video)" },
+      { href: `${EXTRA}/tree/main/games/nebula-express`, text: "The game's folder in extra-games" },
+    ],
+  },
+  {
     id: "2026-12-17-usb-stick",
     date: "2026-12-17",
     title: "Game Table from a USB stick: no installation",
