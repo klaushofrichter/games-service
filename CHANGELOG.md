@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Website: Nebula Express has its own questions and answers, `/games/nebula-express/faq`: fifteen questions on what the phone shows and what happens on the board, each with a link of its own, four with a small screenshot; linked first under *More about* on the game's page and from the FAQ's Nebula Express question. Any game can get such a page with a `faq` in `GAME_PAGES` (D-430).
 - Local previews: a game whose manifest says `"lobby": "preview"` is an experiment. Only tables started with `scripts/local-table.sh` list it (`SHOW_PREVIEW_GAMES=1`, the script's default), last, after test games, its tile marked *Local Preview* with a dashed outline; every other table (the mini PC, the packages, the USB stick, Docker) hides it and refuses it by id even when its folder is installed, and the website gives it no page (D-426).
 - The website shows Nebula Express (extra-games): its own page `/games/nebula-express` with the rules, the score card and eleven screenshots, a card in the landing page's games, the marquee, its awards, the extra-games repository card, the game directory and one question in the FAQ; "Fifteen games" (D-427, a draft for Klaus).
 - The lobby lists the better games first: featured games (Copper Pipes, Nebula Express) in a brass frame marked *Featured*, then the others by name, and developer examples (Coin Flip) last, marked *Developer example*. A game says its place with the new optional manifest field `lobby` (`featured`, `standard`, `example`); without it the platform's defaults decide, else standard (D-425).
