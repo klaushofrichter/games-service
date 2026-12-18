@@ -77,6 +77,19 @@ describe("the games' pages (D-344)", () => {
     for (const [from, { label }] of Object.entries(SOURCE)) expect(labels, from).toContain(`${/^[a-z][a-z0-9]*$/.test(from) ? from : `"${from}"`}: "${label}"`);
   });
 
+  it("gives no page to a local preview (D-426)", async () => {
+    const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const dir = await mkdtemp(join(tmpdir(), "site-preview-"));
+    try {
+      await writeFile(join(dir, "manifest.json"), JSON.stringify({ id: "trial", name: "Trial", version: "1", players: { min: 1, max: 2 }, lobby: "preview" }));
+      await writeFile(join(dir, "how-to-play.md"), "# Trial\n");
+      await expect(siteGame(dir, "extra-games", "MIT")).rejects.toThrow(/local preview/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("keeps the built-in games' rules and score card in step with their folders (run scripts/site-games.ts)", async () => {
     for (const { id, repo, from } of PUBLIC_GAMES) {
       if (from !== "built-in") continue;

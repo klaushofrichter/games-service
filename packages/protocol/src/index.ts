@@ -265,9 +265,11 @@ export const manifestSchema = z.object({
   /**
    * Where the lobby lists the game (D-425): `featured` games first, with a brass mark, then `standard` ones, then
    * `example` games (mostly of interest to developers, such as Coin Flip), marked *Developer example*; by name within
-   * each. Without the field the platform's own list decides (`LOBBY_DEFAULTS`), else `standard`.
+   * each. Without the field the platform's own list decides (`LOBBY_DEFAULTS`), else `standard`. `preview` (D-426) is an
+   * experiment: listed last, after test games, marked *Local Preview*, and only on tables started with
+   * `scripts/local-table.sh` (`SHOW_PREVIEW_GAMES=1`); every other table hides it, even with its folder installed.
    */
-  lobby: z.enum(["featured", "standard", "example"]).optional(),
+  lobby: z.enum(["featured", "standard", "example", "preview"]).optional(),
 });
 
 export type Manifest = z.infer<typeof manifestSchema>;
@@ -279,7 +281,7 @@ export function allowedPlayerCounts(m: Manifest): number[] {
   return out;
 }
 
-export type LobbyPlace = "featured" | "standard" | "example";
+export type LobbyPlace = "featured" | "standard" | "example" | "preview";
 
 /**
  * The lobby's place of public games whose manifest doesn't say yet (D-425): the showcase games of the public example
@@ -598,6 +600,9 @@ export interface GameAvailability {
   commit?: string;
   /** Where the game's rules for players are, or null (D-099). */
   howToPlay: string | null;
-  /** Where the lobby lists it (D-425): the list comes featured first, then standard, then examples, by name in each. */
+  /**
+   * Where the lobby lists it (D-425): the list comes featured first, then standard, then examples, then test games, then
+   * previews (D-426, only on local-table.sh tables), by name in each.
+   */
   lobby: LobbyPlace;
 }
