@@ -60,7 +60,6 @@ export const NEWS: NewsEntry[] = [
     id: "2026-12-18-nebula-express",
     date: "2026-12-18",
     title: "Nebula Express, a new game for two to eight",
-    draft: true,
     image: { src: "/site/nebula-express.webp", alt: "Nebula Express on the board: companies' coloured space lanes between stars in pastel clouds, a turning galaxy in the middle, the round's events and log on the left, the Spaceport's passengers on the right, and the players' boxes round the edges", width: 1600, height: 900 },
     body: [
       "Nebula Express is a new game in extra-games, on every table now. It is a game of our own, made for Game Table, for two to eight players: run a little passenger line in a cheerful galaxy, fly cosmic aliens where they want to go, and earn the most Smiles.",
