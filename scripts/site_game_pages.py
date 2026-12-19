@@ -694,9 +694,9 @@ def nebula_express(g):
     g.board.wait_for_selector(".kit-plate.ne-lit", timeout=5000)
     time.sleep(0.6)
     g.shot("first", "Who goes first? A light runs round the plates and stops on the company drawn.")
-    g.reuse("nebula-express.webp", "Four companies on the Donut Ring: this round's event and the next, the log, the Spaceport.")
+    g.reuse("nebula-express.webp", "Four companies on a midsize star map: this round's event and the next, the log, the Spaceport.")
     g.reuse("nebula-express-phone.webp", "Build on your phone: the lanes you may claim, on your map and in a list, with their cost.", "phone")
-    # Klaus and seven AI players on the Pinwheel Spiral: Klaus plays from the phone.
+    # Klaus and seven AI players on an eight-player map (Suited to the players picks one of two): Klaus plays from the phone.
     ph = g.phones[0]
     ph.wait_for_selector(".ned-tile", timeout=20000)
     done = set()
@@ -706,7 +706,7 @@ def nebula_express(g):
         if r >= 7 and "orders" not in done and ph.locator(".ned-tile").count() and not ph.locator(".ned-change").count():
             time.sleep(1)
             g.shot("orders", "Your phone each round: the events, what happened to you last round, and the four orders.", ph, "phone")
-            g.shot("eight", "Eight companies on the Pinwheel Spiral mid-game, each company's lanes in its colour.")
+            g.shot("eight", "Eight companies on an eight-player star map mid-game, each company's lanes in its colour.")
             done.add("orders")
         if r >= 8 and "card" not in done and ph.locator(".ned-tile").count() and not ph.locator(".ned-change").count():
             ph.locator(".ned-main .ned-pass .ned-face").first.click()
