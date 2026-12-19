@@ -80,7 +80,6 @@ describe("the game holds while an exchange window is open (D-352)", () => {
     expect(log.at(-1)).toMatchObject({ t: "pause", reason: "exchange" });
     expect(t.host.table.runtime!.timerDeadlines()).toEqual({});
     expect((await ann.request("game", "intent", { name: "placeBet", payload: { type: "red", amount: 10 } })).payload.message).toMatch(/paused/);
-    expect((await t.api("POST", "/game/resume")).status).toBe(409); // only closing the window resumes it
     const n = log.length;
     await sleep(300); // an AI player would have bet by now (aiDelayMs 5)
     expect(log.length).toBe(n);
@@ -135,7 +134,7 @@ describe("the game holds while an exchange window is open (D-352)", () => {
     await ann.waitState((x) => x.phase === "active");
   });
 
-  it("a pause that came while held (the service lost) takes over when the window closes; a hold needs a running game", async () => {
+  it("the service lost while held changes nothing: closing the window resumes the game (D-431); a hold needs a running game", async () => {
     t = await testHost();
     board = await connectBoard();
     expect((await t.api("POST", "/exchange/hold", { id: "w1", seat: 0, board: board.welcome.board })).status).toBe(409); // no game
@@ -148,9 +147,8 @@ describe("the game holds while an exchange window is open (D-352)", () => {
     t.host.table.setCloud({ status: "offline" }); // the service goes while held: the hold stays the reason shown
     expect((await state()).pause.reason).toBe("exchange");
     await hold({ id: "w1", open: false });
-    expect((await state()).pause.reason).toBe("cloud"); // closing the window: the cloud pause takes over
-    t.host.table.setCloud({ status: "online" });
-    await ann.waitState((x) => x.phase === "active");
+    await ann.waitState((x) => x.phase === "active"); // still offline: the game goes on all the same
+    expect(t.host.table.cloud.status).toBe("offline");
   });
 
   it("ends with the game", async () => {

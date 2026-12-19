@@ -97,6 +97,7 @@ function genericText(r: LogRecord, names: Record<number, string>): string {
     case "aiOptions":
       return `${who(r.seat)}'s AI options changed: ${compact(r.aiOptions)}`;
     case "pause":
+      // "cloud": logs from before D-431, when a lost service connection paused the game.
       return r.reason === "cloud" ? "Game paused: the connection to the service was lost"
         : r.reason === "player" ? "Game paused: waiting for a player to come back"
         : r.reason === "exchange" ? "Game held: the board is exchanging a player"

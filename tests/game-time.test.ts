@@ -47,9 +47,9 @@ describe("game time (D-126)", () => {
     const rt = new GameRuntime(manifest, def, 1, {}, seats, clock);
     clock.t += 1500;
     rt.submit(0, { name: "tap" }, "human");
-    rt.pause("cloud");
-    clock.t += 60_000; // the service was away for a minute: nobody's clock runs
-    rt.resume("cloud");
+    rt.pause("exchange");
+    clock.t += 60_000; // an exchange window was open for a minute: nobody's clock runs
+    rt.resume("exchange");
     clock.t += 250;
     rt.submit(1, { name: "tap" }, "human");
     rt.pause("ai", 1);

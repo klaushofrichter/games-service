@@ -57,9 +57,9 @@ describe("skipping a game's wait (D-136)", () => {
   it("is refused while no game runs and while the game is paused", async () => {
     expect((await t.api("POST", "/game/skip-timer", { id: "next" })).status).toBe(409);
     await toResult();
-    t.host.table.runtime!.pause("cloud");
+    t.host.table.runtime!.pause("player");
     expect(t.host.table.runtime!.skipTimer("next")).toBe(false); // a paused clock keeps its timers
-    t.host.table.runtime!.resume("cloud");
+    t.host.table.runtime!.resume("player");
     expect(t.host.table.runtime!.skipTimer("next")).toBe(true);
   });
 

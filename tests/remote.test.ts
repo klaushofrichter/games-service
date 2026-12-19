@@ -218,7 +218,6 @@ describe("remote play", { timeout: 60_000 }, () => {
       ["POST", "/api/v1/ai", {}],
       ["POST", "/api/v1/seats/move", { playerId: ana.id, seat: 3 }],
       ["POST", "/api/v1/game/save", {}],
-      ["POST", "/api/v1/game/resume", {}],
     ] as const) {
       const r = await peer.json(m, p, b);
       expect(r.status, `${m} ${p}`).toBe(403);

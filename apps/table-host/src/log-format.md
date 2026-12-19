@@ -69,10 +69,11 @@ since the start with paused time left out, and the time the board showed an AI p
   them (D-143, D-395): from then the player had the move in front of them. Written only when something was held. Not
   an input; replay skips it, and the move list has no row for it. The statistics time moves with it and with
   `disconnected`/`reconnected`.
-- `pause`: the game stood still, `reason` `cloud` (the connection to the service was lost), `ai` (an AI player, `seat`,
-  ran over its time), `player` (waiting for a player who went away) or `exchange` (the board's exchange window was open,
-  D-352). `resume`: it went on, `reason` `cloud`, `ai` (the AI answered), `playNow` (the AI's quick move was played),
-  `player` (everyone is back) or `exchange` (the exchange window was closed). Not inputs; replay skips them.
+- `pause`: the game stood still, `reason` `ai` (an AI player, `seat`, ran over its time), `player` (waiting for a player
+  who went away) or `exchange` (the board's exchange window was open, D-352). `resume`: it went on, `reason` `ai` (the
+  AI answered), `playNow` (the AI's quick move was played), `player` (everyone is back) or `exchange` (the exchange
+  window was closed). Not inputs; replay skips them. Logs from before D-431 can also have `reason` `cloud` (the
+  connection to the service was lost, and back for the `resume`): a running game no longer pauses for the service.
 - `snapshot`: the complete state after `inputs` accepted inputs, quiet intents not counted (only if the table was set to take snapshots).
 - `end`: `reason` as above, `summary` (`text` and `highlights`, the game's own result; null when interrupted) and
   `stateHash` (a fingerprint of the final state; null if it could not be rebuilt).

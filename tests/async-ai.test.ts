@@ -93,9 +93,8 @@ describe("AI players that take their time (D-112)", { timeout: 30_000 }, () => {
     const before = aborts();
     const s = await a.waitState((x) => x.phase === "paused");
     expect(s.pause).toMatchObject({ reason: "ai", ai: { playerId: aiId, name: expect.stringMatching(/\(AI\)$/) } });
-    // the players wait too: no moves, and Continue is not the way out
+    // the players wait too: no moves
     expect((await a.request("game", "intent", { name: "add", payload: { n: 1 } })).payload.message).toMatch(/paused/);
-    expect((await t.api("POST", "/game/resume")).status).toBe(409);
     await t.ok("POST", "/game/play-now");
     expect(t.host.table.phase).toBe("active");
     const [m] = aiMoves();
@@ -139,15 +138,16 @@ describe("AI players that take their time (D-112)", { timeout: 30_000 }, () => {
     expect(m).toMatchObject({ intent: { payload: { n: 2 } }, ai: { fallback: true, error: "the test AI failed on purpose" } });
   });
 
-  it("turns an AI pause into a connection pause when the service goes away, and asks the AI again after", async () => {
+  it("keeps an AI pause and the AI's thinking when the service goes away (D-431)", async () => {
     const { a } = await race("think-race", { thinkMs: 10_000 }, 5, { cloud: true });
     await a.waitState((x) => x.pause?.reason === "ai");
+    const before = aborts();
     t.host.table.setCloud({ status: "offline" });
-    expect(t.host.table.state().pause?.reason).toBe("cloud");
-    t.host.table.setCloud({ status: "online" });
-    await a.waitState((x) => x.phase === "active");
-    await a.waitState((x) => x.pause?.reason === "ai"); // a fresh move, a fresh budget
-    expect(pauses().slice(0, 3).map((r) => `${r.t} ${r.reason}`)).toEqual(["pause ai", "pause cloud", "resume cloud"]);
+    expect(t.host.table.state().pause?.reason).toBe("ai");
+    expect(aborts()).toBe(before); // the AI was not stopped
+    await t.ok("POST", "/game/play-now"); // the way out of an AI pause is the same offline
+    expect(t.host.table.phase).toBe("active");
+    expect(pauses().map((r) => `${r.t} ${r.reason}`).slice(0, 2)).toEqual(["pause ai", "resume playNow"]);
     await t.ok("POST", "/game/end");
   });
 });
