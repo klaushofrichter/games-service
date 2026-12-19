@@ -36,19 +36,20 @@ export type LogRecord =
   // Not an input either (D-395): the player's phone got the game's updates it was held back for while the table's board
   // showed the moves before (D-143), at `at`. Only written when something was held; for the statistics.
   | { t: "delivered"; at: number; seat: number }
-  // Not inputs either (D-120): the game stood still. `reason` "cloud" (the service connection was lost), "ai" (an AI
-  // player ran over its time, `seat`) or "player" (waiting for a player who went away, D-119); resume `reason` "cloud",
-  // "ai" (it answered), "playNow" (its quick move) or "player" (everyone is back).
-  | { t: "pause"; at: number; reason: PauseReason; seat?: number }
-  | { t: "resume"; at: number; reason: ResumeReason }
+  // Not inputs either (D-120): the game stood still. `reason` "ai" (an AI player ran over its time, `seat`), "player"
+  // (waiting for a player who went away, D-119) or "exchange" (D-352); resume `reason` "ai" (it answered), "playNow"
+  // (its quick move), "player" (everyone is back) or "exchange". "cloud" (the service connection was lost) is in logs
+  // from before D-431 only: a running game no longer pauses for the service.
+  | { t: "pause"; at: number; reason: PauseReason | "cloud"; seat?: number }
+  | { t: "resume"; at: number; reason: ResumeReason | "cloud" }
   // "interrupted": the table stopped during the game; the log was closed at its next start (no summary, and a hash
   // only if the game could be replayed then).
   | { t: "end"; at: number; reason: EndReason; summary: GameSummary | null; stateHash: string | null };
 
 type EndReason = "finished" | "terminated" | "interrupted";
 /** "exchange": the board has its exchange window open (D-352). */
-export type PauseReason = "cloud" | "ai" | "player" | "exchange";
-export type ResumeReason = "cloud" | "ai" | "playNow" | "player" | "exchange";
+export type PauseReason = "ai" | "player" | "exchange";
+export type ResumeReason = "ai" | "playNow" | "player" | "exchange";
 
 /** An exception thrown by the game's code, as recorded in its log (D-116). */
 interface LoggedError {

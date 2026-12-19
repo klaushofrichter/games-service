@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- A running game goes on when the table loses the game service (or an admin disconnects it): no pause window any more, timers and AI players go on, and an away player who comes back resumes the game also offline. During a game the board shows a small note beside its buttons: "No connection to the game service: phones can't join or come back from outside until it returns." The table's console logs each change of the connection (lost, with why the heartbeats failed; back, with how long it was gone; disconnected; waiting for approval), and a single missed heartbeat quietly (D-431).
 - Website: the download section's USB stick says that the stick keeps the games it brings up to date for the next start, online or not, that only the games update this way (a newer table needs a new download), and that a stick without its storage area forgets them at power off.
 - Website: Nebula Express's screenshots taken again from the current game (2026.12.18.14: larger maps, the three new maps, the Send back button across its card), its FAQ pictures too; the captions no longer name a map, since *Suited to the players* picks one of two per size.
 - Website: Nebula Express has its own questions and answers, `/games/nebula-express/faq`: fifteen questions on what the phone shows and what happens on the board, each with a link of its own, four with a small screenshot; linked first under *More about* on the game's page and from the FAQ's Nebula Express question. Any game can get such a page with a `faq` in `GAME_PAGES` (D-430).

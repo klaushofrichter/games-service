@@ -484,11 +484,9 @@ export class Table extends EventEmitter {
 
   setCloud(c: CloudStatus) {
     if (c.status === this.cloud.status && c.pairingCode === this.cloud.pairingCode && c.removed?.days === this.cloud.removed?.days && JSON.stringify(c.code ?? null) === JSON.stringify(this.cloud.code ?? null)) return;
-    const wasOnline = this.cloud.status === "online";
     this.cloud = c;
-    // D-015: losing the service pauses a running game; it resumes by itself when the link returns.
-    if (wasOnline && !this.cloudOnline && (this.phase === "active" || this.pause?.reason === "ai")) this.pauseGame("cloud");
-    else if (this.cloudOnline && this.phase === "paused" && this.pause?.reason === "cloud") this.resumeGame();
+    // D-431: a running game goes on without the service (it pauses for nothing of the service's); the board only says
+    // that phones can't join or come back from outside until it returns.
     this.changed();
   }
 
@@ -522,15 +520,9 @@ export class Table extends EventEmitter {
         rt.pause("player");
         this.pause = this.playerPause();
       } else if (this.pause?.reason === "player") this.pause = this.playerPause();
-      // Paused for the cloud: that pause stays; resumeGame comes back here when the link returns.
       return;
     }
     if (this.phase !== "paused" || this.pause?.reason !== "player") return;
-    if (!this.cloudOnline) {
-      rt.pause("cloud");
-      this.pause = this.pauseOf("cloud");
-      return;
-    }
     this.resumeAfter("player");
     this.scheduleAi();
   }
@@ -546,34 +538,6 @@ export class Table extends EventEmitter {
       if (r !== true) out[p.id] = r.wait;
     }
     return out;
-  }
-
-  pauseGame(reason: "cloud") {
-    if ((this.phase !== "active" && this.pause?.reason !== "ai") || !this.runtime) return;
-    this.runtime.pause(reason);
-    this.stopAllAi(); // AI players start again from the current view when the game resumes
-    this.phase = "paused";
-    this.pause = this.pauseOf(reason);
-    this.emit("game", [{ name: "paused", data: { reason } }]);
-  }
-
-  /** Resume a paused game (automatic when the cloud returns, or from the board once it is back). */
-  resumeGame() {
-    if (this.phase !== "paused" || !this.runtime) throw new TableError(409, "the game is not paused");
-    if (this.pause?.reason === "ai") throw new TableError(409, `waiting for ${this.pause.ai?.name ?? "an AI player"}; tap Play now to move for it`);
-    if (this.pause?.reason === "player") throw new TableError(409, `waiting for ${list(this.pause.players?.map((p) => p.name) ?? []) || "a player"} to come back`);
-    if (this.pause?.reason === "exchange") throw new TableError(409, "a player is being exchanged; the game goes on when the exchange window is closed");
-    if (!this.cloudOnline) throw new TableError(409, "still offline; the game resumes by itself when the connection returns");
-    if (this.waitingFor.size) {
-      // Back online, but someone the game needs is still away (D-119): wait for them instead.
-      this.runtime.pause("player");
-      this.pause = this.playerPause();
-      this.changed();
-      return;
-    }
-    this.resumeAfter("cloud");
-    this.scheduleAi();
-    this.changed();
   }
 
   /** Save the paused or running game to the table and end it. Resuming a save comes in a later phase. */
@@ -2141,10 +2105,7 @@ export class Table extends EventEmitter {
     const rt = this.liveRuntime;
     if (!rt) return;
     // What held the game before, or meanwhile, takes over; else it goes on.
-    if (!this.cloudOnline) {
-      rt.pause("cloud");
-      this.pause = this.pauseOf("cloud");
-    } else if (this.waitingFor.size) {
+    if (this.waitingFor.size) {
       rt.pause("player");
       this.pause = this.playerPause();
     } else {
@@ -2167,7 +2128,7 @@ export class Table extends EventEmitter {
       }
       return;
     }
-    // Any other pause (the cloud, a player away, an AI over its time) gives way while the window is open, and is
+    // Any other pause (a player away, an AI over its time) gives way while the window is open, and is
     // looked at again when it closes. AI players stop and think again from the current view afterwards.
     rt.pause("exchange");
     this.stopAllAi();

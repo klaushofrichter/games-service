@@ -145,7 +145,37 @@ export class CloudLink {
   /** The table's cloud status as the board sees it, with the code's. */
   private publish(c: { status: "pending" | "online" | "offline" | "revoked"; pairingCode?: string; removed?: { days: number } }) {
     const { removed, ...rest } = c;
+    this.logChange(this.table.cloud.status, c.status);
     this.table.setCloud({ ...rest, ...(removed ? { removed } : {}), code: this.codeInfo() });
+  }
+
+  /** Since when the table has been without the service (offline, revoked or pending after it was online), for the log. */
+  private lostAt: number | null = null;
+  /** Why the beats since the last good one failed (D-431), for the log line when the connection counts as lost. */
+  private missReasons: string[] = [];
+
+  /**
+   * One line in the table's console for each change of the service status (D-431): never for every beat, and never
+   * with a token, a code or an address. A single missed beat (the hiccup D-405 tolerates) gets a quiet line of its own
+   * in `tickOnce`.
+   */
+  private logChange(from: string, to: string) {
+    if (from === to) return;
+    const away = this.lostAt === null ? "" : ` after ${duration(Date.now() - this.lostAt)} without it`;
+    if (to === "online") {
+      console.log(`[table-host] connected to the game service${away}`);
+      this.lostAt = null;
+      return;
+    }
+    if (from === "online") this.lostAt = Date.now();
+    if (to === "offline") {
+      const why = [...new Set(this.missReasons)].join("; ") || "no answer";
+      const n = this.missed;
+      console.warn(from === "online"
+        ? `[table-host] lost the connection to the game service: ${n} heartbeat${n === 1 ? "" : "s"} missed (${why}); running games go on, phones can't join or come back from outside until it returns`
+        : `[table-host] can't reach the game service (${why}); trying again`);
+    } else if (to === "revoked") console.warn(`[table-host] the game service disconnected this table (revoked); running games go on, and an admin can reconnect it in the console`);
+    else if (to === "pending") console.log(`[table-host] waiting for an admin to approve this table at the game service (the board shows its pairing code)`);
   }
 
   /** Talk to the service now instead of at the next scheduled tick. */
@@ -310,6 +340,7 @@ export class CloudLink {
         await this.save();
         this.codeStatus = null; // ask again: the hello says what became of the code
         this.missed = 0;
+        this.missReasons = [];
         this.table.setJoinService(""); // the QR code is the table's own address again (D-405)
         this.publish({ status: "revoked" });
         return this.schedule(this.o.pollMs ?? 5000);
@@ -321,17 +352,21 @@ export class CloudLink {
       if (b.config) this.applyConfig(b.config);
       if (code && "accessCode" in present) this.noteCode(b.code, code);
       this.missed = 0;
+      this.missReasons = [];
       // The service took the reference (D-405): the board's QR code goes through it from now on. A service from
       // before that says nothing, and the QR code stays (or is again, D-408) the table's own address.
       if (ref !== null && ref === this.table.joinRef) this.table.setJoinService(typeof b.join?.url === "string" && /^https?:\/\//.test(b.join.url) ? b.join.url : "");
       this.publish({ status: "online" });
       this.openSocket();
       void this.flushUploads();
-    } catch {
+    } catch (err) {
       // One missed beat is a hiccup (D-405): the table stays as it is until the next beat is missed too. A table
       // that was not online has nothing to keep and says so at once.
       this.missed++;
-      if (this.table.cloud.status !== "online" || this.missed >= MISSED_BEATS) this.publish({ status: "offline" });
+      this.missReasons = [...this.missReasons, missReason(err)].slice(-MISSED_BEATS); // the beats that made it lost
+      const online = this.table.cloud.status === "online";
+      if (online && this.missed < MISSED_BEATS) console.log(`[table-host] missed a heartbeat to the game service (${this.missReasons.at(-1)}); still connected`);
+      if (!online || this.missed >= MISSED_BEATS) this.publish({ status: "offline" });
     }
     this.schedule(this.o.heartbeatMs ?? HEARTBEAT_MS);
   }
@@ -399,4 +434,25 @@ export class CloudLink {
       return "retry"; // offline: the next heartbeat tries again
     }
   }
+}
+
+/**
+ * Why a heartbeat failed, in a few words for the log (D-431): the service's status ("heartbeat 502"), no answer in
+ * time, or the network's error code. Never the address or a header: only the error's name, code or short message.
+ */
+function missReason(err: unknown): string {
+  const e = err as { name?: unknown; message?: unknown; cause?: { code?: unknown; message?: unknown } } | null;
+  if (e?.name === "TimeoutError" || e?.name === "AbortError") return "no answer within 10 s";
+  const code = typeof e?.cause?.code === "string" ? e.cause.code : "";
+  const msg = String(e?.message ?? err).replace(/https?:\/\/\S+/g, "…").slice(0, 120);
+  return code ? `${msg}: ${code}` : msg;
+}
+
+/** "45 s", "3 min 12 s", "2 h 5 min". */
+function duration(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}`;
+  const m = Math.floor(s / 60);
+  return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
 }

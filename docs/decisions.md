@@ -39,6 +39,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-226, D-352 | D-392 | New AI players start with the table's starting values for the game (the window that chooses it), not only the manifest's; choosing the game again with other starting values changes the AI players that still have them |
 | D-049, D-066, D-379 | D-405 | On a table connected to the service the QR code is a link there (phones join from anywhere); the service connection counts as lost after two missed heartbeats, not one; the lobby's "The table is offline" reads "No connection to the game service" |
 | D-175, D-288 | D-397 | *Play from the board* can't be switched on while someone is at the table with a phone (it no longer takes over that phone's seat); a phone is told before it types a name |
+| D-015, D-049, D-405 | D-431 | A running game no longer pauses when the service connection is lost (or the table is disconnected); no pause window, no *Continue*; the board's note during a game replaces the pause window's line; the table logs each change of the connection |
 | D-405 | D-408 | A table that is offline for a moment answers its QR code's phones "try again", not "no longer current"; the QR code is the table's own address again when the service stops taking it; the deck frame gets the key in its fragment; joining has limits of its own (reconnects with a session uncounted); a full table drops a never-answered session first |
 
 ## Product (concept phase, 12 Oct 2026)
@@ -6027,3 +6028,48 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   they show (no route yet, Warp drive in use, sending back, the board's key to the rings), webp under
   `site/games/nebula-express/faq/`. A game without a `faq` has no such page (404). The website has no sitemap, and
   llms.txt lists no game pages, so neither changes.
+- **D-431 · 2026-12-19 · Klaus** — **A running game goes on when the table loses the game service.** Klaus: "Keep the
+  games running when the service is lost for some reason." A game on the table PC had stopped with the pause window
+  suggesting to end the game and restart as a local table; "once a game is established, with phones connected and the
+  game running, a loss of connectivity to games.skylar.technology should not stop the game continuity." Until now a
+  lost service connection paused the running game (D-015, D-049; after two missed heartbeats since D-405) until it
+  returned. Nothing in a running game needs the service: the rules, the AI players, the timers and the board run on the
+  table's computer; phones on its network talk to it directly; phones that joined through the service (D-405) and
+  remote players are on WebRTC connections the service only brokered, direct or through the relay, which stay up
+  without it. Only a new connection through the service (joining with the QR code from outside, coming back after a
+  phone went away, a remote player's invite) needs it.
+  - **Nothing pauses for the service.** Losing it changes nothing in the game: no pause, timers run, moves are taken,
+    the AI players go on thinking. An AI's pause (D-112), a player's away phone (D-119) and an exchange window (D-352)
+    pause as before, offline too, and end as before: the game goes on when the player is back, also while the service
+    is still gone. The pause reason `cloud` is gone, with the pause window, its *Continue* (`POST /game/resume`, which
+    resumed nothing else) and its *Save and exit* button; `POST /game/save` stays.
+  - **Disconnected by an admin (revoked) is the same** *(Claude's choice, for Klaus to overrule)*: the game in
+    progress finishes; the lobby says why the table is disconnected, and a new game needs the service again
+    (`requireCloud`, as before). A revoke is about the table's future, not the people playing on it.
+  - **The board says it, without stopping anything.** During a game, on the table's own board, a small note beside
+    the buttons on the south edge (after the gear, the turn button and the tools, where the gear stays during a game,
+    D-127), its words turned to the way the game faces: **"No connection to the game service: phones can't join or
+    come back from outside until it returns."** Taps go through it. It goes by itself when the connection is back.
+    The lobby keeps D-405's words beside the QR code; remote boards don't show it. A phone's deck shows nothing new
+    (its own connection says "Reconnecting…" when it is the one that drops).
+  - **The table logs its connection** (Klaus): one line in the table's console for each change, never one per
+    heartbeat, and never a token, code or address: `lost the connection to the game service: 2 heartbeats missed
+    (heartbeat 502; fetch failed: ECONNREFUSED); running games go on, …` (`console.warn`), `connected to the game
+    service after 3 min 12 s without it` (`console.log`), `the game service disconnected this table (revoked); …`,
+    `waiting for an admin to approve this table …`, and `can't reach the game service (…)` at a start without it. A
+    single missed beat, the hiccup D-405 tolerates, gets a quiet `console.log` of its own (`missed a heartbeat to the
+    game service (…); still connected`), so a flaky line shows in the log before it costs anything.
+  - Logs from before this decision keep their `cloud` pauses; the move list and the statistics read them as before.
+  *Implementation (Claude):* `apps/table-host/src/table.ts` (`setCloud` no longer pauses; `pauseGame` and `resumeGame`
+  gone; a player pause and an exchange hold no longer turn into a cloud pause), `server.ts` (no `/game/resume`),
+  `runtime.ts` (`PauseReason`, `ResumeReason` without `cloud`; `LogRecord` keeps it for old logs), `moves.ts`,
+  `cloud.ts` (`logChange`, `missReason`), `packages/protocol/src/index.ts` (`pause.reason`),
+  `public/board/board.js` (`placeServiceNote`, `renderPause`), `index.html`, `board.css`, `public/deck/deck.js`;
+  `docs/developers/game-development.md`, `log-format.md`, the install guides, `deploy/table-pc/README.md`, `README.md`.
+  Checks: `tests/pause.test.ts` (a game goes on offline and revoked, its AI players play, no pause in the log, with
+  the real service gone too), `join-anywhere.test.ts` (the game goes on through two missed beats; the console's lines
+  for a missed beat, the loss with its reasons, and the return with its time, once each and without secrets),
+  `async-ai.test.ts`, `seat-loss.test.ts`, `seat-corners.test.ts`, `exchange-hold.test.ts`, `game-viewer.test.ts`
+  (old `cloud` pauses still read), `scripts/e2e/service_lost.py` (the service stops during a game: the game goes on,
+  the phone stays in and its pick counts; the note inside the board and clear of the buttons with the game facing
+  south and north; it goes when the service is back).

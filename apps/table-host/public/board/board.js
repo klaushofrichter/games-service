@@ -230,6 +230,7 @@ function applyMasterVolume() {
   for (const m of document.querySelectorAll("audio, video")) scaleMedia(m);
 }
 const watchBtn = document.getElementById("watchers-button");
+const serviceNote = document.getElementById("service-note");
 const viewBtn = document.getElementById("view-button");
 const resultBtn = document.getElementById("result-button");
 const statsBtn = document.getElementById("stats-button");
@@ -1286,7 +1287,7 @@ function placeSettings(playing) {
     settingsBtn.querySelector("svg").style.transform = `rotate(${ROT[front]}deg)`;
     placeFlip(playing, front, corner);
   }
-  placeTools(playing, front, corner);
+  placeServiceNote(corner, placeTools(playing, front, corner));
 }
 
 /**
@@ -1296,13 +1297,37 @@ function placeSettings(playing) {
  */
 function placeTools(playing, front, gearCorner) {
   toolsBtn.hidden = viewOnly();
-  if (toolsBtn.hidden) return placeAlong(watchBtn, REMOTE ? 102 : 172, front, gearCorner, placeWatchers());
+  if (toolsBtn.hidden) {
+    const watchers = placeWatchers();
+    placeAlong(watchBtn, REMOTE ? 102 : 172, front, gearCorner, watchers);
+    return (REMOTE ? 102 : 172) + (watchers ? 70 : 0);
+  }
   // The developer setting (D-118) marks it while it is on, so nobody forgets it.
   toolsBtn.classList.toggle("dev", !!(state.developer?.allowNoLocalPlayer || state.developer?.boardDeck) && !REMOTE);
   const flipInside = playing && !REMOTE && !anyFacing() && gearCorner !== FRONT_CORNERS[front][0]; // the turn button at 172 px
   const along = REMOTE ? 102 : flipInside ? 242 : 172;
   placeAlong(toolsBtn, along, front, gearCorner, true);
-  placeAlong(watchBtn, along + 70, front, gearCorner, placeWatchers());
+  const watchers = placeWatchers();
+  placeAlong(watchBtn, along + 70, front, gearCorner, watchers);
+  return along + (watchers ? 140 : 70); // where the next thing along the edge may go
+}
+
+/**
+ * The game goes on without the game service (D-431); while the table has no connection to it, a note beside the
+ * buttons along the south edge (from `along` px, the next free place), where the gear stays during a game (D-127), its
+ * words turned to the way the game faces (north or south). Taps go through it. On the table's own board only, during a
+ * game; the lobby says it beside the QR code (D-405).
+ */
+const SERVICE_NOTE = "No connection to the game service: phones can't join or come back from outside until it returns.";
+function placeServiceNote(gearCorner, along) {
+  const lost = state.cloud?.status === "offline" || state.cloud?.status === "revoked";
+  serviceNote.hidden = REMOTE || !lost || !(state.phase === "active" || state.phase === "paused");
+  if (serviceNote.hidden) return;
+  if (serviceNote.textContent !== SERVICE_NOTE) serviceNote.textContent = SERVICE_NOTE;
+  const st = serviceNote.style;
+  st.left = st.right = "";
+  st[gearCorner[1] === "l" ? "left" : "right"] = `${along}px`; // during a game the gear is at a south corner (D-127)
+  st.transform = `rotate(${ROT[gameEdge()]}deg)`;
 }
 
 /** Put a round corner button `along` px from the gear's corner, along the edge the board faces, turned to it. */
@@ -2496,21 +2521,11 @@ function renderFinished() {
 function renderPause() {
   const p = state.phase === "paused" ? state.pause : null;
   pauseLayer.hidden = !p;
-  pauseLayer.classList.toggle("ai-wait", p?.reason === "ai" || p?.reason === "player" || p?.reason === "exchange");
   if (!p) return putHtml(pauseLayer, "");
+  // A card near the seat for each reason; the game stays visible (a lost service pauses nothing, D-431).
   if (p.reason === "ai") return renderAiWait(p);
   if (p.reason === "exchange") return renderExchangeHold(p);
   if (p.reason === "player") return renderPlayerWait(p);
-  const online = state.cloud.status === "online" || state.cloud.status === "disabled";
-  putHtml(pauseLayer, `<div class="panel" style="transform:rotate(${ROT[viewEdge()]}deg)">
-    ${online ? "" : `<div class="spinner"></div>`}
-    <h2>${online ? "Connection is back" : "Game paused"}</h2>
-    <p>${online ? "Continue where you left off." : "The table lost its connection to the Game Table service. The game continues by itself when the connection returns."}</p>
-    ${online || REMOTE || !state.joinAnywhere ? "" : `<p class="faint pause-note">Until then, phones can't join or come back from outside. To play on this Wi-Fi only, end the game and restart as a local table.</p>`}
-    <div class="row">
-      ${REMOTE ? "" : online ? `<button class="primary" data-pause="resume">Continue</button>` : `<button disabled>Waiting…</button>`}
-      ${p.canSave && !REMOTE ? `<button data-pause="save">Save and exit</button>` : ""}
-      ${viewOnly() ? "" : `<button class="danger" data-pause="end">End game</button>`}</div></div>`);
 }
 
 /** Where a waiting card goes: from the seat a little toward the middle, so it covers the seat's corner of the game, not the table's edge. */
@@ -2772,12 +2787,7 @@ for (const layer of [pauseLayer, awayLayer])
 
 pauseLayer.addEventListener("click", async (e) => {
   const a = e.target.closest("button[data-pause]")?.dataset.pause;
-  if (a === "resume") act("POST", "/game/resume");
   if (a === "play-now") act("POST", "/game/play-now");
-  if (a === "save" && (await confirmDialog("Save and exit?", "The game is saved on this table and ends for now. Resuming saved games comes in a later update.", "Save and exit"))) {
-    const r = await api("POST", "/game/save").catch(() => null);
-    if (r) toast(`Saved as ${r.saveId}`);
-  }
   if (a === "end" && (await confirmDialog("End this game?", "The game stops for everyone and the result is recorded as ended.", "End game"))) act("POST", "/game/end");
 });
 

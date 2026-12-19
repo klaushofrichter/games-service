@@ -71,6 +71,7 @@ CHECKS=(
   "2   28  pace.py"
   "3   20  quiet.py"
   "3   62  join_anywhere.py"
+  "2   15  service_lost.py"
 )
 SHARDS=4
 

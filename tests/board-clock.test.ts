@@ -83,12 +83,12 @@ describe("the runtime's clock held for the board (D-396)", () => {
     const clock = new TickClock();
     const rt = new GameRuntime(manifest, def, 1, {}, seats, clock);
     rt.holdForBoard();
-    rt.pause("cloud");
+    rt.pause("player");
     clock.tick(5000);
     rt.releaseForBoard();
     expect(rt.timerDeadlines()).toEqual({}); // still paused
     rt.holdForBoard();
-    rt.resume("cloud");
+    rt.resume("player");
     expect(rt.timerDeadlines()).toEqual({}); // still held
     clock.tick(5000);
     rt.releaseForBoard();
@@ -104,7 +104,7 @@ describe("the runtime's clock held for the board (D-396)", () => {
     expect(rt.skipTimer("turn")).toBe(true);
     expect((rt.state as S).log).toEqual([["timeout0", 0]]);
     rt.releaseForBoard();
-    rt.pause("cloud");
+    rt.pause("player");
     expect(rt.skipTimer("turn")).toBe(false);
   });
 });

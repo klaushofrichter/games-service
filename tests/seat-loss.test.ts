@@ -60,10 +60,22 @@ describe("a game that can't go on without a player (D-119)", () => {
     expect(paused.needed).toMatchObject({ [ann.playerId]: "Partners can't go on without a full team." });
     await sleep(600); // twice the tests' waiting time (graceMs 300): the seat is still held
     expect((await state()).players.find((p: any) => p.name === "Ann")).toMatchObject({ connected: false });
-    expect((await t.api("POST", "/game/resume")).body.error).toMatch(/waiting for Ann to come back/);
     await back(ann);
     await until(async () => (await state()).phase === "active");
     expect((await state()).pause).toBeNull();
+  });
+
+  it("without the service as well: waits for the player, and goes on when they are back while still offline (D-431)", async () => {
+    const { ann } = await partners("teams");
+    t.host.table.setCloud({ status: "online" });
+    t.host.table.setCloud({ status: "offline" });
+    expect((await state()).phase).toBe("active"); // the lost service alone changes nothing
+    ann.close();
+    await until(async () => ((await state()).pause?.reason === "player" ? true : null));
+    await back(ann);
+    await until(async () => (await state()).phase === "active");
+    expect((await state()).pause).toBeNull();
+    expect(t.host.table.cloud.status).toBe("offline");
   });
 
   it("waits for everyone it needs: two players away, one comes back", async () => {
