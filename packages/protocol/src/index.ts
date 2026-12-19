@@ -426,7 +426,7 @@ export interface LobbyState {
    * "exchange" (D-352): a board has its exchange window open; the game holds until it is closed (`exchange`: whose seat).
    */
   pause: {
-    reason: "cloud" | "ai" | "player" | "exchange";
+    reason: "ai" | "player" | "exchange";
     since: number;
     canSave: boolean;
     ai?: { playerId: string; name: string; seat: number; since: number };

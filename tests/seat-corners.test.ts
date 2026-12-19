@@ -322,15 +322,14 @@ describe("exchanges at the edges", () => {
     expect(ai.name).toBe("Alexand (AI)");
   });
 
-  it("during a pause for the service, an exchange is made; the game goes on when the service is back", async () => {
+  it("while the service is lost the game goes on, and an exchange is made as before (D-431)", async () => {
     const { annSeat } = await twoSeats();
     table().setCloud({ status: "online" });
     table().setCloud({ status: "offline" });
-    expect(state().pause?.reason).toBe("cloud");
-    await t.ok("POST", "/exchange", { seat: annSeat, kind: "ai" });
-    expect(state()).toMatchObject({ phase: "paused", pause: { reason: "cloud" } });
-    table().setCloud({ status: "online" });
     expect(state()).toMatchObject({ phase: "active", pause: null });
+    await t.ok("POST", "/exchange", { seat: annSeat, kind: "ai" });
+    expect(state()).toMatchObject({ phase: "active", pause: null });
+    expect(state().players.find((p) => p.seat === annSeat)!.kind).toBe("ai");
   });
 });
 

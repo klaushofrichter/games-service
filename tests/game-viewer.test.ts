@@ -15,7 +15,7 @@ import { OLD_LOG_NOTE } from "../packages/protocol/src/index.ts";
 import { buildMoves, GAP_MS, pageMoves, stateAt } from "../apps/table-host/src/moves.ts";
 import { GameRuntime, replayLog, type Clock, type LogRecord } from "../apps/table-host/src/runtime.ts";
 import { runSimulation } from "../apps/table-host/src/simulation.ts";
-import { testHost } from "./helpers.ts";
+import { Deck, testHost } from "./helpers.ts";
 
 const games = await loadGames(join(import.meta.dirname, "..", "games"));
 const coin = games.get("coin-flip")!;
@@ -42,9 +42,9 @@ function playedCoinFlip() {
   rt.submit(1, { name: "guess", payload: "tails" }, "board" as const);
   clock.advance(GAP_MS + 5 * 60_000); // nobody did anything for a while
   rt.submit(0, { name: "guess", payload: "heads" }, "human");
-  rt.pause("cloud");
+  rt.pause("player");
   clock.advance(10 * 60_000); // a pause explains the silence: no gap row
-  rt.resume("cloud");
+  rt.resume("player");
   rt.submit(1, { name: "guess", payload: "heads" }, "human");
   return rt;
 }
@@ -73,7 +73,10 @@ describe("move lists (D-120)", () => {
     expect(rt.log[r2.line - 1]).toMatchObject({ t: "intent", accepted: false, reason: "already guessed this round" });
     expect(r2).toMatchObject({ player: "Ann", seat: 0, flags: ["rejected"], text: "guess tails · refused: already guessed this round" });
     expect(list.rows.find((r) => r.kind === "gap")!.text).toBe("No activity for 7 min");
-    expect(list.rows.find((r) => r.kind === "pause")!.text).toMatch(/connection to the service/);
+    expect(list.rows.find((r) => r.kind === "pause")!.text).toMatch(/waiting for a player/);
+    // Logs from before D-431 have pauses for a lost service connection; they still read as such.
+    const old = buildMoves(rt.log.map((r) => (r.t === "pause" || r.t === "resume" ? { ...r, reason: "cloud" } : r)) as LogRecord[]);
+    expect(old.rows.filter((r) => r.kind === "pause" || r.kind === "resume").map((r) => r.text)).toEqual(["Game paused: the connection to the service was lost", "Game resumed: the service is back"]);
   });
 
   it("lets the game describe each step: text, columns and the automatic flip as a sub-step", () => {
@@ -148,12 +151,13 @@ afterEach(async () => {
 });
 
 /**
- * A coin-flip game on a real table: Ann and Bob (phones), two rounds, the service lost and back in between. Two people
+ * A coin-flip game on a real table: Ann and Bob (phones), two rounds, the board's exchange window open for a moment in
+ * between (the game holds, D-352). Two people
  * rather than an AI, so the order is fixed: Ann's second tap comes before Bob's guess and is always refused.
  */
 async function playOnTable() {
   t = await testHost();
-  t.host.table.setCloud({ status: "online" });
+  const board = await Deck.connect(t.base, { role: "board", key: "test-key" } as never);
   const a = await t.joinDeck("Ann");
   const b = await t.joinDeck("Bob");
   await t.ok("POST", "/game/select", { gameId: "coin-flip", settings: { rounds: 2, roundSeconds: 0 } });
@@ -163,9 +167,9 @@ async function playOnTable() {
   await a.waitView((v) => v.view.round === 1);
   await a.request("game", "intent", { name: "guess", payload: "heads" });
   expect((await a.request("game", "intent", { name: "guess", payload: "tails" })).type).toBe("reject"); // already guessed
-  t.host.table.setCloud({ status: "offline" });
+  await t.ok("POST", "/exchange/hold", { board: board.welcome.board, id: "w1", seat: t.host.table.state().players.find((p) => p.name === "Bob")!.seat });
   await a.waitState((s) => s.phase === "paused");
-  t.host.table.setCloud({ status: "online" });
+  await t.ok("POST", "/exchange/hold", { board: board.welcome.board, id: "w1", open: false });
   await a.waitState((s) => s.phase === "active");
   await b.request("game", "intent", { name: "guess", payload: "tails" });
   await a.waitView((v) => v.view.round === 2 && !v.view.myGuess);
@@ -183,7 +187,7 @@ describe("the Game Viewer on the table (D-120)", { timeout: 30_000 }, () => {
     const zip = await JSZip.loadAsync((await t!.api("GET", `/logs/${id}.zip`)).body as Buffer);
     expect(Object.keys(zip.files)).toEqual(expect.arrayContaining(["game-001.jsonl", "game-001.moves.jsonl", "README.md"]));
     const records = (await zip.file("game-001.jsonl")!.async("string")).trim().split("\n").map((l) => JSON.parse(l));
-    expect(records.filter((r) => r.t === "pause" || r.t === "resume").map((r) => `${r.t} ${r.reason}`)).toEqual(["pause cloud", "resume cloud"]);
+    expect(records.filter((r) => r.t === "pause" || r.t === "resume").map((r) => `${r.t} ${r.reason}`)).toEqual(["pause exchange", "resume exchange"]);
     const meta = JSON.parse(await zip.file("run.json")!.async("string"));
     expect(meta.verify).toMatchObject({ checked: 1, ok: 1 });
     const moves = (await zip.file("game-001.moves.jsonl")!.async("string")).trim().split("\n").map((l) => JSON.parse(l));

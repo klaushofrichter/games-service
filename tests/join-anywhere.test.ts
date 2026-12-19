@@ -490,21 +490,55 @@ describe("the heartbeat to the service (D-405)", { timeout: 30_000 }, () => {
     expect(t.host.table.cloud.status).toBe("online");
   });
 
-  it("pauses a running game only at the second missed beat (D-015)", async () => {
+  it("a running game goes on through a lost connection and its return (D-431)", async () => {
     const t = await pairedHost();
     const ann = await t.joinDeck("Ann");
     await t.ok("POST", "/ai");
     await t.ok("POST", "/game/select", { gameId: "coin-flip", settings: { rounds: 1, roundSeconds: 30 } });
     await ann.send("lobby", "ready", { ready: true });
     await t.ok("POST", "/game/start");
+    const phases: string[] = [];
+    t.host.table.on("state", (s) => phases.push(s.phase));
     const m = missBeats();
-    m.left = 1;
-    await until(() => m.missed === 1);
-    await sleep(200);
-    expect(t.host.table.phase).toBe("active");
     m.left = 2;
-    await until(() => t.host.table.phase === "paused");
-    expect(t.host.table.pause?.reason).toBe("cloud");
-    await until(() => t.host.table.phase === "active");
+    await until(() => t.host.table.cloud.status === "offline");
+    expect(t.host.table.state()).toMatchObject({ phase: "active", pause: null });
+    await until(() => t.host.table.cloud.status === "online");
+    expect(phases.filter((p) => p !== "active")).toEqual([]);
+  });
+
+  it("logs each change of the connection once, with why the beats failed and how long it was gone (D-431)", async () => {
+    const t = await pairedHost();
+    await link(t);
+    const all: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((l) => void all.push(String(l)));
+    const warn = vi.spyOn(console, "warn").mockImplementation((l) => void all.push(String(l)));
+    const lines = () => log.mock.calls.concat(warn.mock.calls).map((c) => String(c[0])).filter((l) => l.includes("game service"));
+    const real = globalThis.fetch;
+    const m = { left: 0 };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input: any, init?: any) => {
+      if (!String(input).endsWith("/api/tables/heartbeat") || m.left <= 0) return real(input, init);
+      m.left--;
+      // first a proxy's error page, then the network refusing: both name their reason
+      return m.left % 2 ? new Response("bad gateway", { status: 502 }) : Promise.reject(new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }));
+    });
+    m.left = 1;
+    await until(() => log.mock.calls.some((c) => String(c[0]).includes("missed a heartbeat")));
+    expect(lines()).toEqual(["[table-host] missed a heartbeat to the game service (fetch failed: ECONNREFUSED); still connected"]);
+    await sleep(200); // good beats: nothing more is logged
+    expect(lines()).toHaveLength(1);
+    log.mockClear();
+    m.left = 6; // two to lose it, and four more while it is lost: logged once
+    await until(() => t.host.table.cloud.status === "offline");
+    await until(() => m.left === 0);
+    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([
+      expect.stringMatching(/^\[table-host\] lost the connection to the game service: 2 heartbeats missed \((heartbeat 502; fetch failed: ECONNREFUSED|fetch failed: ECONNREFUSED; heartbeat 502)\); running games go on/),
+    ]);
+    expect(log.mock.calls.map((c) => String(c[0]))).toEqual(["[table-host] missed a heartbeat to the game service (heartbeat 502); still connected"]);
+    log.mockClear();
+    await until(() => t.host.table.cloud.status === "online");
+    expect(log.mock.calls.map((c) => String(c[0]))).toEqual([expect.stringMatching(/^\[table-host\] connected to the game service after \d+ s without it$/)]);
+    // nothing secret: no token, code or address
+    for (const l of all) expect(l).not.toMatch(/https?:|Bearer|127\.0\.0\.1/);
   });
 });

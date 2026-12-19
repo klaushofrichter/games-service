@@ -91,7 +91,7 @@ describe("board intents (D-102)", () => {
     turnOf("Ann");
     expect((await board.request("game", "intent", { playerId: "nobody", name: "move" })).payload).toMatchObject({ status: 404 });
     expect((await board.request("game", "intent", { playerId: ids.Ann.id })).payload).toMatchObject({ status: 400 });
-    t.host.table.pauseGame("cloud");
+    await t.ok("POST", "/exchange/hold", { board: board.welcome.board, id: "w1", seat: ids.Ann.seat }); // the game holds (D-352)
     await until(() => t.host.table.phase === "paused");
     expect((await fromBoard("Ann", "move")).payload).toMatchObject({ status: 409, message: "the game is paused" });
   });
