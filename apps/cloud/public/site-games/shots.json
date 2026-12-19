@@ -624,12 +624,12 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Four companies on the Donut Ring: this round's event and the next, the log, the Spaceport."
+   "caption": "Four companies on a midsize star map: this round's event and the next, the log, the Spaceport."
   },
   {
    "src": "/site/games/nebula-express/settings.webp",
-   "width": 1390,
-   "height": 782,
+   "width": 1464,
+   "height": 824,
    "kind": "window",
    "caption": "The settings window: the star map, the game's length, a time per round, events, modules, the toll."
   },
@@ -666,7 +666,7 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Eight companies on the Pinwheel Spiral mid-game, each company's lanes in its colour."
+   "caption": "Eight companies on an eight-player star map mid-game, each company's lanes in its colour."
   },
   {
    "src": "/site/games/nebula-express/card.webp",
