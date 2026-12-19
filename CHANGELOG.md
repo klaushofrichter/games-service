@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Website: the download section's USB stick says that the stick keeps the games it brings up to date for the next start, online or not, that only the games update this way (a newer table needs a new download), and that a stick without its storage area forgets them at power off.
 - Website: Nebula Express's screenshots taken again from the current game (2026.12.18.14: larger maps, the three new maps, the Send back button across its card), its FAQ pictures too; the captions no longer name a map, since *Suited to the players* picks one of two per size.
 - Website: Nebula Express has its own questions and answers, `/games/nebula-express/faq`: fifteen questions on what the phone shows and what happens on the board, each with a link of its own, four with a small screenshot; linked first under *More about* on the game's page and from the FAQ's Nebula Express question. Any game can get such a page with a `faq` in `GAME_PAGES` (D-430).
 - Local previews: a game whose manifest says `"lobby": "preview"` is an experiment. Only tables started with `scripts/local-table.sh` list it (`SHOW_PREVIEW_GAMES=1`, the script's default), last, after test games, its tile marked *Local Preview* with a dashed outline; every other table (the mini PC, the packages, the USB stick, Docker) hides it and refuses it by id even when its folder is installed, and the website gives it no page (D-426).
