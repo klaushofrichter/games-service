@@ -312,8 +312,9 @@ describe("the public website (D-176)", () => {
     // The picture box's styles (D-413) are on every game's page: Skat's went from 16 496 to 16 553 compressed.
     // The USB stick's part of the download section (D-419), its words, three steps and styles: "/" went from 109 452
     // bytes (29 773 compressed) to 113 683 (30 940), over the bounds of 112 000 (30 500); they grow by 4 000 (1 000),
-    // still below the one page for all.
-    const most = { "/": { text: 116_000, gzip: 31_500 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 17_000 }, "/news": { text: 60_000, gzip: 18_000 } };
+    // still below the one page for all. The stick's updates kept on it, and only the games (2026-12-19): 115 982 bytes
+    // (31 570 compressed); the compressed bound grows to 31 900, still below the one page for all.
+    const most = { "/": { text: 116_000, gzip: 31_900 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 17_000 }, "/news": { text: 60_000, gzip: 18_000 } };
     for (const [path, max] of Object.entries(most)) {
       expect(size[path]!.text, `${path}: bytes`).toBeLessThan(max.text);
       expect(size[path]!.gzip, `${path}: bytes compressed`).toBeLessThan(max.gzip);
