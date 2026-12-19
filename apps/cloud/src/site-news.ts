@@ -57,6 +57,24 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-21-nebula-express-ai-study",
+    date: "2026-12-21",
+    title: "Nebula Express: which AI player wins?",
+    image: { src: "/site/news/nebula-ai-study.webp", alt: "The top of the study's picture, Nebula Express: which AI player wins? Four findings in boxes, and a table of the five AI characters' win rates at each level on each map, coloured from below 80 % to 120 % and up of an even share", width: 1200, height: 675 },
+    body: [
+      "How good are Nebula Express's AI players, and does it matter which character you pick? To find out, Claude let the AI players play 119,660 games against each other, on all six star maps, with two, four, six and eight companies. The games ran through the game's real rules, and every AI player saw only what a player sees on their phone. Every character sat in every seat equally often.",
+      "<b>The level decides.</b> With half the table at a higher level, the higher level wins clearly more often on every map: Normal against Easy in 78 to 96 games of 100, Hard against Easy in 87 to 98, and Hard against Normal in 59 to 68.",
+      "<b>The character is a style, not a handicap.</b> At the same level, every character wins between 76 % and 129 % of an even share, on every map and table size. At Easy and at Hard the five are nearly even. At Normal the style shows most: the Explorer and the Toll baron do best, the Tour guide least well. Switch off the space events and the Toll baron leads; switch off the ship modules and the Tour guide catches up.",
+      "<b>Seats.</b> The study also checked whether every home on a map is as good as the others. On the three newer maps, Twin Moons, Nebula Heart and Star Wheel, they are close. On the three older ones some homes win clearly more often than others, most of all with eight players on the Pinwheel Spiral.",
+      'The whole picture, with every number, is on the game\'s page under <i>AI players compared</i>, and the study\'s write-up is in extra-games, as for Copper Pipes.',
+    ],
+    links: [
+      { href: "/games/nebula-express", text: "Nebula Express" },
+      { href: "/site/games/nebula-express/ai-study.webp", text: "The whole picture" },
+      { href: `${EXTRA}/blob/main/docs/nebula-express-ai.md`, text: "The study's write-up in extra-games" },
+    ],
+  },
+  {
     id: "2026-12-18-nebula-express",
     date: "2026-12-18",
     title: "Nebula Express, a new game for two to eight",
