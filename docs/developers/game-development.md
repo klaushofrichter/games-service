@@ -295,7 +295,7 @@ The platform owns everything about players. A game must not reimplement any of t
 | Removing a player during a game | **Not possible.** The game always has the same players' seats. | — |
 | A timeout that hands a seat to an AI | **Not up to the game.** Only the table's own rule above (off by default) does it; otherwise replacing a player is a choice made at the table. | — |
 | An AI runs over its time, or the board's exchange window is open | The game pauses (timers stop, nobody moves) and resumes by itself or from the board. | Nothing. |
-| The table loses its service connection | **Nothing pauses** (D-431): the game, its timers and its AI players go on; phones that are in stay in. Only joining or coming back through the service waits until it returns; the board says so. | Nothing. |
+| The table loses its service connection | **Nothing pauses** (D-431): the game, its timers and its AI players go on to the end; phones that are in stay in. Only joining or coming back through the service waits until it returns; the board says so. A **new** game on a table set up with the service waits for the connection (D-432): it can be chosen and the players can tap Ready, but it starts only once the service is back (a local table without the service is not affected). | Nothing. |
 
 What this means for a game:
 

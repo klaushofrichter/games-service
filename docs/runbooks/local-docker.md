@@ -270,8 +270,8 @@ docker compose -f deploy/local/docker-compose.yml up -d --build
 4. The board's QR code stays the table's own address, with "Local network only" beside it: only a cloud service on
    an `https://` address takes the tables' QR codes, so that phones can join from outside the network (D-405;
    `JOIN_LINKS=1` on the service forces it for a test on `localhost`, `JOIN_ANYWHERE=0` on a table switches it off
-   there). If the board says "No connection to the game service", the cloud service is not running: start it, or go
-   back to Part A (a table without `CLOUD_URL` is a local table).
+   there). If the board says "No connection to the game service", the cloud service is not running (and new games wait
+   for it, D-432): start it, or go back to Part A (a table without `CLOUD_URL` is a local table).
 
 **Limit of plain http:** browsers allow remote play (it uses a service worker) only on `https://` or on `localhost`.
 So an invite link (`http://localhost:8081/…`) works in a browser on this machine, which is enough to try it, but not

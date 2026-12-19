@@ -77,7 +77,6 @@ export async function startHost(o: HostOptions = {}) {
     boardPacing: o.boardPacing ?? true,
     boardPaceTimeoutMs: o.boardPaceTimeoutMs ?? 20_000,
     joinTokenTtlMs: o.joinTokenTtlMs ?? 0, // no expiry: a new code at every start, or "New code" on the board (D-066)
-    requireCloud: o.requireCloud ?? false,
     maxRemotePlayers: o.maxRemotePlayers ?? 4,
     showTestGames: o.showTestGames ?? true,
     showPreviewGames: o.showPreviewGames ?? false, // experiments only where asked for: scripts/local-table.sh (D-426)
@@ -95,6 +94,7 @@ export async function startHost(o: HostOptions = {}) {
   const gameData = new GameData(join(dataDir, "game-data"));
   const table = new Table(config, games, logs, gameData);
   table.localTable = o.localTable ?? false;
+  table.usesService = !!o.cloudUrl; // new games wait for the service while it is not connected (D-432)
   if (table.localTable) {
     table.checkouts = await checkoutsOf(games); // games from local clones (D-251): the board says which branches
     // The lobby names a clone's games by its folder (D-287); whether it is private, git can't tell.

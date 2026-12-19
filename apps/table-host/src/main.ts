@@ -61,7 +61,6 @@ const host = await startHost({
   awayToAiMinuteMs: num(env.AWAY_TO_AI_MINUTE_MS), // a shorter "minute" for the browser tests (D-236)
   aiDelayMs: num(env.AI_DELAY_MS),
   boardPacing: env.BOARD_PACING === "0" ? false : undefined, // BOARD_PACING=0: AI players don't wait for the board (D-141)
-  requireCloud: env.REQUIRE_CLOUD === "1",
   allowRemoteBoard: env.ALLOW_REMOTE_BOARD === "1",
   maxRemotePlayers: num(env.MAX_REMOTE_PLAYERS),
   cloudUrl: env.CLOUD_URL,
