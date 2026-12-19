@@ -291,7 +291,7 @@ describe("the games' pages (D-344)", () => {
   });
   it("shows a picture box under the video on the pages with a picture: the small copy, a click opens the whole picture here (D-413)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.picture).map((g) => g.id)).toEqual(["copper-pipes"]);
+    expect(GAME_PAGES.filter((g) => g.picture).map((g) => g.id)).toEqual(["copper-pipes", "nebula-express"]);
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
       const at = html.indexOf('id="picture"');
