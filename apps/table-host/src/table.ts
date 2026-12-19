@@ -51,6 +51,8 @@ export function trimName(raw: unknown): string {
   return Array.from(n).slice(0, MAX_NAME).join("").trim();
 }
 
+/** What a new game needs on a table set up with the game service while it has no connection to it (D-432). */
+export const SERVICE_NEED = "needs the connection to the game service";
 /** Why another remote player or watcher can't come in (D-168): one message wherever the remote places are counted. */
 export const REMOTE_FULL = "the table has no room for more remote players or watchers";
 
@@ -134,7 +136,6 @@ export interface TableConfig {
   /** An AI waits at most this long for a board that does not answer (D-141). */
   boardPaceTimeoutMs: number;
   joinTokenTtlMs: number;
-  requireCloud: boolean; // phase 1a dev mode may run without the cloud
   maxRemotePlayers: number;
   showTestGames: boolean; // stub games used by the automated tests
   /** Experiments (`"lobby": "preview"`, D-426): only tables started with scripts/local-table.sh show them (SHOW_PREVIEW_GAMES=1). */
@@ -308,6 +309,11 @@ export class Table extends EventEmitter {
   /** The table's identity at the service, set by the cloud link; null without the service. */
   tableId: string | null = null;
   cloud: CloudStatus = { status: "disabled" };
+  /**
+   * Set up with the game service (CLOUD_URL, set by host.ts): its new games start only while the table is connected
+   * to it (D-432). A local table (no service, status "disabled") starts them as it likes.
+   */
+  usesService = false;
   /** The git checkouts the games run from (D-251), found once at start (host.ts). */
   checkouts: LobbyState["checkouts"] = [];
   /** A table of scripts/local-table.sh (D-251): the board tells it is local, once. */
@@ -477,9 +483,13 @@ export class Table extends EventEmitter {
     return this.players.get(id);
   }
 
-  /** Online, or running without the cloud at all. */
-  get cloudOnline() {
-    return this.cloud.status === "online" || this.cloud.status === "disabled";
+  /**
+   * A new game waits for the game service (D-432): on a table set up with it, while it is not connected (offline,
+   * disconnected by an admin, or not heard from yet since the start). Waiting for an admin's approval (pending) is not
+   * waiting for the connection; a local table never waits; a running game goes on regardless (D-431).
+   */
+  get newGamesWait() {
+    return this.usesService && this.cloud.status !== "online" && this.cloud.status !== "pending";
   }
 
   setCloud(c: CloudStatus) {
@@ -1612,7 +1622,7 @@ export class Table extends EventEmitter {
       this.gamesRev,
       this.newAiRev,
       this.playing ? "p" : "",
-      this.config.requireCloud && !this.cloudOnline ? "o" : "",
+      this.newGamesWait ? "o" : "",
       this.layout,
       seated.length,
       seated.some((p) => p.kind === "ai") ? "a" : "",
@@ -1738,7 +1748,6 @@ export class Table extends EventEmitter {
   private blockersFor(m: Manifest): string[] {
     const reasons: string[] = [];
     if (this.playing) reasons.push("a game is running");
-    if (this.config.requireCloud && !this.cloudOnline) reasons.push("the table is offline");
     const seated = this.seated();
     const max = maxPlayers(m);
     if (seated.length > max) reasons.push(`${takesText(m)} (${seated.length} seated)`);
@@ -1749,11 +1758,11 @@ export class Table extends EventEmitter {
 
   /**
    * What the table must give up before the game can be chosen (D-282): seats beyond the game's maximum, and AI players
-   * in a game without them. Only when nothing else blocks it (a running game, the table offline, no seat layout), so
+   * in a game without them. Only when nothing else blocks it (a running game, no seat layout), so
    * the board can offer to free the seats and then choose the game. Null when the players already fit.
    */
   private roomFor(m: Manifest): { remove: number; ai: boolean; max: number } | null {
-    if (this.playing || (this.config.requireCloud && !this.cloudOnline)) return null;
+    if (this.playing) return null;
     const seated = this.seated();
     const max = maxPlayers(m);
     const ai = !m.ai.supported && seated.some((p) => p.kind === "ai");
@@ -1764,7 +1773,9 @@ export class Table extends EventEmitter {
   /** What a game still needs before it can start (other than everyone tapping Ready), in plain words. */
   private needsFor(m: Manifest): string[] {
     const seated = this.seated();
-    const needs: string[] = [];
+    // A table set up with the game service starts new games only while connected to it (D-432): the game can still be
+    // chosen and the players gathered, and it starts once the connection is back.
+    const needs: string[] = this.newGamesWait ? [SERVICE_NEED] : [];
     const counts = allowedPlayerCounts(m);
     if (!counts.includes(seated.length)) {
       const next = counts.find((c) => c > seated.length);

@@ -41,6 +41,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-175, D-288 | D-397 | *Play from the board* can't be switched on while someone is at the table with a phone (it no longer takes over that phone's seat); a phone is told before it types a name |
 | D-015, D-049, D-405 | D-431 | A running game no longer pauses when the service connection is lost (or the table is disconnected); no pause window, no *Continue*; the board's note during a game replaces the pause window's line; the table logs each change of the connection |
 | D-405 | D-408 | A table that is offline for a moment answers its QR code's phones "try again", not "no longer current"; the QR code is the table's own address again when the service stops taking it; the deck frame gets the key in its fragment; joining has limits of its own (reconnects with a session uncounted); a full table drops a never-answered session first |
+| D-015, D-347, D-431 | D-432 | A table set up with the game service starts a new game only while connected to it (not while offline or revoked), always, not only with `REQUIRE_CLOUD`, which is gone; waiting for approval no longer blocks new games on the mini PC; a game can be chosen while the service is gone, only its start waits |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -6073,3 +6074,45 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   (old `cloud` pauses still read), `scripts/e2e/service_lost.py` (the service stops during a game: the game goes on,
   the phone stays in and its pick counts; the note inside the board and clear of the buttons with the game facing
   south and north; it goes when the service is back).
+- **D-432 · 2026-12-19 · Klaus** — **A new game needs the game service on a table set up with it; a local table plays
+  without it.** Klaus, after D-431: "Yes, games should finish. New games may not be started without the connection to
+  the game service. Local games without game service will work." Until now a table blocked new games while offline
+  only when it was started with `REQUIRE_CLOUD=1`, which only the mini PC's `env.example` set: the packages (Windows,
+  macOS, Linux), Docker, `scripts/local-table.sh` and a table without the switch started new games with the service
+  gone, and a table with it also refused them while it waited for an admin's approval.
+  - **Who waits.** A table started with the service (`CLOUD_URL`, `--service`) starts a new game only while it is
+    connected to it: while it is **offline** (two missed heartbeats, D-405), **disconnected by an admin** (revoked) or
+    not heard from yet since its start, a new game waits. **A local table** (no service; the board's status
+    `disabled`) is not affected. **A running game** goes on to its end either way (D-431), and so does everything in
+    it (an away phone coming back on the table's network, an exchange).
+  - **Waiting for an admin's approval (pending) does not stop new games** *(Claude's choice, for Klaus to
+    overrule)*: as on the packages until now. A new table is played with before an admin gets to it, and its pairing
+    code is on the board meanwhile; the table is not cut off, only not approved yet. (The mini PC refused games then,
+    with `REQUIRE_CLOUD`; it no longer does.)
+  - **What waits is the start, not the choice.** The lobby's games stay choosable, players join on the table's network,
+    AI players sit down and everyone taps Ready; only **Start game** waits, so a short loss doesn't drop a chosen
+    game, and the game starts as soon as the connection is back. The table says it as one more of the game's needs
+    (the same list as "needs one more player"): **"needs the connection to the game service"**, first in the list.
+    The board shows it as every need: on each tile of the lobby ("Needs the connection to the game service", where
+    "Ready to play" stood), and on the Up next screen with *Start game* greyed out: **"Needs the connection to the
+    game service. *Start game* works once it returns."** (with other needs: "… · needs one more player. Scan the code
+    to join …"). `POST /game/start` refuses with "Coin Flip needs the connection to the game service" (409).
+  - **The lobby's line** keeps D-405's "No connection to the game service · new games start when it returns"; a
+    disconnected table's two lines add "new games start then" ("This table was disconnected by an admin. It reconnects
+    by itself once an admin presses Reconnect in the console; new games start then."). The hint beside the QR code
+    stays as it is ("… Restart as a local table to play on this Wi-Fi only.", D-405): it is the way to new games
+    without the service. The table's console lines (D-431) add that new games wait.
+  - **`REQUIRE_CLOUD` is gone** (`TableConfig.requireCloud`, `main.ts`, the README's table, the mini PC's
+    `env.example`): the rule follows from the table's own setup now, with no case left for a table that has the
+    service and starts games without it. A `REQUIRE_CLOUD` left in an old `.env` is ignored.
+  - Simulations (*Advanced*, AI players only, D-007) are not table games and run as before.
+  *Implementation (Claude):* `apps/table-host/src/table.ts` (`usesService`, `newGamesWait`, `SERVICE_NEED` first in
+  `needsFor`, `gamesKey`; no service check in `blockersFor`/`roomFor`), `host.ts` (`usesService` from `cloudUrl`),
+  `main.ts`, `cloud.ts` (the console's lines), `public/board/board.js` (`renderReady`, `cloudNotice`); `README.md`,
+  `deploy/table-pc/env.example`, `deploy/table-pc/README.md`, `docs/developers/game-development.md`, the install
+  guides, `docs/runbooks/local-docker.md`. Checks: `tests/new-games-service.test.ts` (a local table starts; offline,
+  revoked and not yet connected: choosable, the need first, start refused, the selection kept, and it starts once
+  online; pending starts; the games list's key changes; a running game finishes offline and the next one waits),
+  `cloud.test.ts` (with the real service: pending, online, revoked and reconnected; a service that can't be reached),
+  `scripts/e2e/service_lost.py` (the game finishes without the service; Up next's words and the greyed-out *Start
+  game*, the refusal, the lobby's tiles and line; the next game starts once the service is back).

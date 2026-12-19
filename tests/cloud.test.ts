@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
 import { pairTable, testHost, until } from "./helpers.ts";
+import { SERVICE_NEED } from "../apps/table-host/src/table.ts";
 
 const ADMIN = "admin-token-for-tests-123";
 let cloud: Awaited<ReturnType<typeof startCloud>>;
@@ -180,25 +181,42 @@ describe("cloud service", () => {
     }
   });
 
-  it("drops a revoked table back to pairing and blocks new games when the cloud is required", async () => {
-    const t = await testHost({ cloudUrl: base, cloudPollMs: 30, cloudHeartbeatMs: 50, requireCloud: true });
+  it("drops a revoked table back to pairing; new games wait for the service while it is revoked or offline (D-432)", async () => {
+    const t = await testHost({ cloudUrl: base, cloudPollMs: 30, cloudHeartbeatMs: 50 });
     try {
+      const needs = async () => (await t.ok("GET", "/games")).find((g: any) => g.id === "coin-flip").needs;
       const pending = await until(() => (t.host.table.cloud.status === "pending" ? t.host.table.cloud : null));
       await t.joinDeck("A");
-      expect((await t.ok("GET", "/games")).find((g: any) => g.id === "coin-flip").reasons).toContain("the table is offline");
+      expect(await needs()).not.toContain(SERVICE_NEED); // waiting for approval is not waiting for the connection
       const { body } = await admin("POST", `/admin/api/tables/pair/${pending.pairingCode}`);
       await until(() => t.host.table.cloud.status === "online");
-      expect((await t.ok("GET", "/games")).find((g: any) => g.id === "coin-flip").selectable).toBe(true);
+      expect(await needs()).not.toContain(SERVICE_NEED);
       await admin("POST", `/admin/api/tables/${body.tableId}/revoke`);
       await until(() => t.host.table.cloud.status === "revoked");
-      expect((await t.ok("GET", "/games")).find((g: any) => g.id === "coin-flip").selectable).toBe(false);
+      const g = (await t.ok("GET", "/games")).find((x: any) => x.id === "coin-flip");
+      expect(g.selectable).toBe(true);
+      expect(g.needs[0]).toBe(SERVICE_NEED);
+      await admin("POST", `/admin/api/tables/${body.tableId}/reconnect`);
+      await until(() => t.host.table.cloud.status === "online");
+      expect(await needs()).not.toContain(SERVICE_NEED);
+    } finally {
+      await t.close();
+    }
+  });
+
+  it("a table set up with the service waits for it before a new game when it can't reach it (D-432)", async () => {
+    const t = await testHost({ cloudUrl: "http://127.0.0.1:9", cloudPollMs: 30, cloudHeartbeatMs: 50 });
+    try {
+      await until(() => t.host.table.cloud.status === "offline");
+      await t.joinDeck("A");
+      expect((await t.ok("GET", "/games")).find((g: any) => g.id === "coin-flip").needs[0]).toBe(SERVICE_NEED);
     } finally {
       await t.close();
     }
   });
 
   it("reconnects a disconnected table without pairing again (D-085)", async () => {
-    const t = await testHost({ cloudUrl: base, cloudPollMs: 30, cloudHeartbeatMs: 50, requireCloud: true });
+    const t = await testHost({ cloudUrl: base, cloudPollMs: 30, cloudHeartbeatMs: 50 });
     try {
       const pending = await until(() => (t.host.table.cloud.status === "pending" ? t.host.table.cloud : null));
       const { body } = await admin("POST", `/admin/api/tables/pair/${pending.pairingCode}`);

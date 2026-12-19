@@ -277,8 +277,9 @@ service: a phone scans it on this network or from outside (mobile data, another 
 table, with its phone only. The table's own address and its 4 digits stay under the QR code for phones on this
 network (typing the code, or *Request to join*, works there only); tapping that address shows it as a QR code for a
 minute, over the service's one. `--no-join-anywhere` keeps the QR code local on a connected table. If the connection to the service is lost, the board says so beside the QR code ("No connection to
-the game service: phones can't join from outside…"); a running game goes on, and phones that are in stay in (D-431). **If the internet is
-down, start the table without `--service` and `--code`:** it is then a local table, and phones join on this network.
+the game service: phones can't join from outside…"); a running game goes on, and phones that are in stay in (D-431), but a new game waits for the connection (D-432;
+the board says so). **If the internet is down, start the table without `--service` and `--code`:** it is then a local
+table, phones join on this network, and new games start without the service.
 Every game's log is kept on the table, also without the service, and sent to the service once the table is
 connected: the first start with `--service` also sends the logs of games played before. Delete the folder
 `logs` in the table's `data` folder first if you don't want that.
