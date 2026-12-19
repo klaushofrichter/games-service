@@ -172,9 +172,9 @@ export class CloudLink {
       const why = [...new Set(this.missReasons)].join("; ") || "no answer";
       const n = this.missed;
       console.warn(from === "online"
-        ? `[table-host] lost the connection to the game service: ${n} heartbeat${n === 1 ? "" : "s"} missed (${why}); running games go on, phones can't join or come back from outside until it returns`
-        : `[table-host] can't reach the game service (${why}); trying again`);
-    } else if (to === "revoked") console.warn(`[table-host] the game service disconnected this table (revoked); running games go on, and an admin can reconnect it in the console`);
+        ? `[table-host] lost the connection to the game service: ${n} heartbeat${n === 1 ? "" : "s"} missed (${why}); running games go on; new games, and phones joining or coming back from outside, wait until it returns`
+        : `[table-host] can't reach the game service (${why}); trying again, new games wait for it`);
+    } else if (to === "revoked") console.warn(`[table-host] the game service disconnected this table (revoked); running games go on, new games wait until an admin reconnects it in the console`);
     else if (to === "pending") console.log(`[table-host] waiting for an admin to approve this table at the game service (the board shows its pairing code)`);
   }
 
