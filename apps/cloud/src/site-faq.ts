@@ -51,7 +51,7 @@ export const NEBULA_EXPRESS_FAQ: GameFaq = {
           id: "no-route-yet",
           q: "My passenger says \"No route yet: neither end on your network\". Why?",
           a: "A route may use anyone's lanes, but it must start or end at a star you serve: your home star, or an end of one of your own lanes. Build a lane toward the passenger's start or end, and a route appears.",
-          picture: { src: `${NX}no-route.webp`, width: 360, height: 185, kind: "phone", alt: "A passenger card on the phone: Glimmerine, from Butter to Biscuit, with the line \"No route yet: neither end on your network\"." },
+          picture: { src: `${NX}no-route.webp`, width: 360, height: 180, kind: "phone", alt: "A passenger card on the phone: Glowbert, from Taffy to Shaula, with the line \"No route yet: neither end on your network\"." },
         },
         {
           id: "fly-ready",
@@ -72,13 +72,13 @@ export const NEBULA_EXPRESS_FAQ: GameFaq = {
           id: "warp-in-use",
           q: "A passenger's button says \"Warp drive in use\".",
           a: "With the Warp drive, one passenger per Fly may jump one unclaimed lane. If another passenger already uses the jump, this one can't. Pick a route without the jump (\"Other route\"), or fly it next time.",
-          picture: { src: `${NX}warp-in-use.webp`, width: 360, height: 514, kind: "phone", alt: "Fly on the phone: The Blorbs' button says \"Warp drive in use\", because Zippa below, marked Flying, already uses the jump; Zippa's \"Other route (1/2)\" button offers another way." },
+          picture: { src: `${NX}warp-in-use.webp`, width: 360, height: 543, kind: "phone", alt: "Fly on the phone: The Blorbs' button says \"Warp drive in use\", because Zippa below, marked Flying, already uses the jump; Zippa's \"Other route (1/2)\" button offers another way." },
         },
         {
           id: "booked-out",
           q: "\"Booked out (5 of 5)\": what now?",
           a: "You hold at most five passengers. Recruit then becomes <b>Pass</b>: you take 1¢ and nothing else. You can also send passengers you can't fly back to the deck. Sending back is a Recruit of its own, even if you take nobody new.",
-          picture: { src: `${NX}send-back.webp`, width: 360, height: 386, kind: "phone", alt: "Recruit on the phone: \"Send back first? (1 of 3)\", and a passenger without a route marked \"Sending back\"." },
+          picture: { src: `${NX}send-back.webp`, width: 360, height: 350, kind: "phone", alt: "Recruit on the phone: \"Send back first? (1 of 3)\", and a passenger without a route, Snoozle, marked \"Sending back\" across its card." },
         },
         {
           id: "three-modules",
