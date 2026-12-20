@@ -1,7 +1,9 @@
 """Browser check of the sling (D-189) with the test game Card Sling: a phone drags a card a third off its top (the board
 shows the back of it at the player's edge, with the same tilt), flings it onto the pile, then draws one. Screenshots
 of the board and the phone at each stage. The phone's game gets each message's events once: redraws for the lobby
-pass none, as on the board.
+pass none, as on the board. Then (D-439) a card pushed out on the left of the phone lands left of one pushed out on
+the right, and a card dragged from the pile onto the player's seat plate on the board flies there and comes in on the
+phone, in place of one that leaves for the pile.
   python3 scripts/e2e/card_sling.py out/
 """
 import os, sys, time
@@ -131,6 +133,110 @@ export function mount(root, ctx) {
         board.wait_for_selector(".sling-flight", timeout=20000)
         time.sleep(0.15)
         board.screenshot(path=os.path.join(OUT, "sling-6-board-ai.png"))
+
+        # 5. Aim (D-439): a card pushed out on the left lands left of the pile, one on the right lands right.
+        def push(side):
+            c = phone.locator(".csd-card").nth(0 if side < 0 else -1)
+            b = c.bounding_box()
+            # (the cards overlap: press the part of the first one that shows, and read which card is under the press)
+            x0, y0 = b["x"] + (16 if side < 0 else b["width"] / 2), b["y"] + b["height"] / 2
+            cid = phone.evaluate(f"document.elementFromPoint({x0}, {y0}).closest('[data-sling]').dataset.sling")
+            area = phone.evaluate("(() => { const r = document.querySelector('.csd').getBoundingClientRect(); return { l: r.left, w: r.width, t: r.top }; })()")
+            tx = area["l"] + area["w"] / 2 + side * area["w"] * 0.36
+            phone.mouse.move(x0, y0)
+            phone.mouse.down()
+            for i in range(1, 16):  # sideways first, at the hand's height
+                phone.mouse.move(x0 + (tx - x0) * i / 15, y0)
+                time.sleep(0.016)
+            ty = area["t"] - b["height"] * 0.1  # then straight up until more than half is out
+            for i in range(1, 31):
+                phone.mouse.move(tx, y0 + (ty - y0) * i / 30)
+                time.sleep(0.016)
+            phone.mouse.up()
+            return int(cid)
+
+        def landed_at(cid):
+            board.wait_for_selector(f'.cs-pile [data-card="{cid}"]', timeout=5000)
+            return board.evaluate(f"""(() => {{ const r = document.querySelector('.cs-pile [data-card="{cid}"]').getBoundingClientRect(), s = innerWidth / 1920;
+              return {{ x: (r.left + r.width / 2) / s, y: (r.top + r.height / 2) / s }}; }})()""")
+
+        left_id = push(-1)
+        time.sleep(1.6)
+        right_id = push(1)
+        time.sleep(1.6)
+        left, right = landed_at(left_id), landed_at(right_id)
+        # Klaus's left is the board's left when his plate faces up from the south edge, its right from the north.
+        rot = board.evaluate("""(() => { const p = [...document.querySelectorAll('.kit-plate')].find(e => e.textContent.includes('Klaus'));
+          const m = /rotate\\((-?[\\d.]+)deg\\)/.exec(p.style.transform); return m ? Number(m[1]) : 0; })()""")
+        print("pushed left landed at", left, "pushed right at", right, "seat turned", rot)
+        assert rot in (0, 180), f"expected Klaus at the south or north edge, turned {rot}"
+        gap = (right["x"] - left["x"]) * (1 if rot == 0 else -1)
+        assert gap > 250, f"a card pushed out on the right does not land right of one pushed out on the left: {left} {right}"
+        board.screenshot(path=os.path.join(OUT, "sling-7-board-left-right.png"))
+
+        # 6. Drag back (D-439): the right-hand card, dragged from the pile onto Klaus's plate, flies there and comes in
+        # on his phone in place of one that leaves for the pile.
+        assert board.locator(".cs-root.cs-can-take").count() == 1, "the board may not take cards back for Klaus"
+        board.evaluate("""window.__took = new Set(); new MutationObserver(() => { if (document.querySelector('.cs-root.cs-taking')) window.__took.add('cs-taking');
+            if (document.querySelector('.sling-flight')) window.__took.add('flight'); })
+          .observe(document.querySelector('.cs-root'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });""")
+        phone.evaluate("""window.__seen = new Set(); new MutationObserver((ms) => { for (const m of ms) for (const n of [m.target, ...m.addedNodes])
+            for (const k of ['csd-leaving', 'csd-arrive']) if (n.classList?.contains(k)) window.__seen.add(k); })
+          .observe(document.querySelector('.csd'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });""")
+        hand_before = phone.evaluate("[...document.querySelectorAll('[data-sling]')].map(e => Number(e.dataset.sling))")
+        r = board.locator(f'.cs-pile [data-card="{right_id}"]').bounding_box()
+        gx, gy = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+        grabbed = board.evaluate(f"Number(document.elementFromPoint({gx}, {gy}).closest('[data-card]').dataset.card)")
+        plate = board.evaluate("""(() => { const r = [...document.querySelectorAll('.kit-plate')].find(e => e.textContent.includes('Klaus')).getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()""")
+        board.mouse.move(gx, gy)
+        board.mouse.down()
+        for i in range(1, 26):
+            board.mouse.move(gx + (plate["x"] - gx) * i / 25, gy + (plate["y"] - gy) * i / 25)
+            time.sleep(0.016)
+        time.sleep(0.2)
+        assert board.locator(".cs-pile .cs-dragging").count() == 1, "the pile card does not follow the finger"
+        assert board.locator(".cs-catch:not([hidden])").count() == 1, "the plate does not show it will catch the card"
+        board.screenshot(path=os.path.join(OUT, "sling-8-board-drag-over-plate.png"))
+        board.mouse.up()
+        board.wait_for_selector(".cs-root.cs-taking", timeout=3000)
+        time.sleep(0.3)
+        board.screenshot(path=os.path.join(OUT, "sling-9-board-take-back.png"))
+        phone.wait_for_selector(".csd-card.csd-arrive", timeout=4000)
+        phone.evaluate("window.__arriving = document.querySelector('.csd-arrive')")
+        time.sleep(0.25)
+        phone.screenshot(path=os.path.join(OUT, "sling-10-phone-receiving.png"))  # the taken card coming in at the top
+        time.sleep(0.75)
+        phone.screenshot(path=os.path.join(OUT, "sling-11-phone-received.png"))  # in the place of the card it replaced
+        assert phone.evaluate("window.__arriving.isConnected"), "a redraw cut the card's arrival short"
+        time.sleep(1.2)
+        hand_after = phone.evaluate("[...document.querySelectorAll('[data-sling]')].map(e => Number(e.dataset.sling))")
+        print("took back", grabbed, "hand before", hand_before, "after", hand_after)
+        assert grabbed in hand_after, "the card taken back is not on the phone"
+        assert len(hand_after) == len(hand_before), "the card taken back did not replace one"
+        gone = [c for c in hand_before if c not in hand_after]
+        assert len(gone) == 1 and hand_after.index(grabbed) == hand_before.index(gone[0]), f"not in the place of the card it replaced: {gone}"
+        assert board.locator(f'.cs-pile [data-card="{grabbed}"]').count() == 0, "the card taken back is still on the pile"
+        assert board.locator(f'.cs-pile [data-card="{gone[0]}"]').count() == 1, "the replaced card is not on the pile"
+        assert board.locator(".cs-root.cs-taking").count() == 0, "the board's take-back animation never ended"
+        took, seen = board.evaluate("[...window.__took]"), phone.evaluate("[...window.__seen]")
+        print("board saw", took, "phone saw", seen)
+        assert {"cs-taking", "flight"} <= set(took), took
+        assert {"csd-leaving", "csd-arrive"} <= set(seen), seen
+        # Let go away from any plate: the card slides back onto the pile, nothing taken.
+        top = board.evaluate("Number([...document.querySelectorAll('.cs-pile [data-card]')].at(-1).dataset.card)")
+        r = board.locator(f'.cs-pile [data-card="{top}"]').bounding_box()
+        gx, gy = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+        top = board.evaluate(f"Number(document.elementFromPoint({gx}, {gy}).closest('[data-card]').dataset.card)")
+        board.mouse.move(gx, gy)
+        board.mouse.down()
+        for i in range(1, 11):
+            board.mouse.move(gx + 30 * i, gy - 15 * i)
+            time.sleep(0.016)
+        board.mouse.up()
+        time.sleep(0.6)
+        assert board.locator(f'.cs-pile [data-card="{top}"]').count() == 1, "a card let go away from the plates left the pile"
+        assert top not in phone.evaluate("[...document.querySelectorAll('[data-sling]')].map(e => Number(e.dataset.sling))")
         br.close()
 finally:
     proc.terminate()

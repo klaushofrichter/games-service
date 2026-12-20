@@ -1,4 +1,13 @@
 /* Card Sling board (test game). */
 .cs-root { position: absolute; inset: 0; background: radial-gradient(60% 60% at 50% 48%, #1d5b45, #0c2a21 75%); overflow: hidden; }
 .cs-pile > div { position: absolute; left: 0; top: 0; width: 120px; height: 180px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.5)); }
-.cs-count { position: absolute; left: 50%; top: 760px; transform: translateX(-50%); color: rgba(255,255,255,.7); font: 600 22px system-ui, sans-serif; }
+/* In the upper left: cards aimed far along an east or west player's edge lie where it used to be (D-439). */
+.cs-count { position: absolute; left: 32px; top: 28px; color: rgba(255,255,255,.7); font: 600 22px system-ui, sans-serif; }
+/* Drag back (D-439): a person at the table drags a pile card onto their seat plate. */
+.cs-pile, .cs-pile * { user-select: none; -webkit-user-select: none; }
+.cs-can-take .cs-pile { touch-action: none; }
+.cs-can-take .cs-pile > div { cursor: grab; }
+.cs-pile > div.cs-dragging { z-index: 40; cursor: grabbing; filter: drop-shadow(0 18px 24px rgba(0,0,0,.55)); }
+.cs-pile > div.cs-return { transition: transform .25s cubic-bezier(.2,.8,.3,1); }
+.cs-catch { position: absolute; left: 0; top: 0; width: 340px; height: 120px; border-radius: 22px; z-index: 6; pointer-events: none;
+  border: 4px dashed rgba(255,255,255,.85); box-shadow: 0 0 40px rgba(255,255,255,.35); }

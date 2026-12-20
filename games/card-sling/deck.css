@@ -11,3 +11,6 @@
 .csd-card { position: absolute; bottom: 8px; width: 88px; height: 132px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4)); touch-action: none; cursor: grab; }
 .csd-card.sling-drag { z-index: 50 !important; cursor: grabbing; filter: drop-shadow(0 14px 20px rgba(0,0,0,.5)); }
 .csd-card svg { display: block; pointer-events: none; }
+/* A card taken back from the pile (D-439) comes in at the top; the one it replaces leaves there. */
+.csd-card.csd-leaving { z-index: 60 !important; pointer-events: none; }
+.csd-card.csd-arrive { z-index: 55 !important; }
