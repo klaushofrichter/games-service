@@ -390,6 +390,11 @@ try:
                 hrefs = page.eval_on_selector_all("#games-grid .game", "(cs) => cs.map((c) => c.getAttribute('href'))")
                 assert all(h and h.startswith("/games/") for h in hrefs) and len(set(hrefs)) == len(hrefs), hrefs
                 assert page.locator("#lightbox").count() == 0, "no close-up window"
+                # A card under the pointer: no underline on its text, only on its "rules and more" line.
+                page.hover(".game[data-i='0'] h3")
+                deco = page.eval_on_selector(".game[data-i='0']", "(c) => ['h3', 'p', '.players', '.page-link'].map((s) => getComputedStyle(c.querySelector(s)).textDecorationLine)")
+                assert deco == ["none", "none", "none", "underline"], deco
+                page.screenshot(path=os.path.join(OUT, "website-card-hover.png"))
                 page.click(".game[data-i='0']")
                 page.wait_for_url("**/games/holdem")
                 page.screenshot(path=os.path.join(OUT, "website-game.png"))

@@ -147,7 +147,8 @@ description: An open platform for board and card games around a touchscreen lyin
 .game { position: relative; display: grid; color: inherit; text-decoration: none; grid-template-rows: auto 1fr; border-radius: 20px; overflow: hidden; background: var(--felt); border: 1px solid var(--line); cursor: pointer; transition: transform .35s, border-color .35s, box-shadow .35s, opacity .35s; text-align: left; }
 /* The picture opens the close-up; the link at the end leads to the game's own page (D-344). */
 .game .page-link { justify-self: start; margin-top: 6px; color: var(--brass-hi); font-weight: 600; font-size: 15px; }
-.game:hover { transform: translateY(-6px); border-color: var(--brass-deep); box-shadow: 0 30px 60px rgba(0,0,0,.45); }
+.game:hover { transform: translateY(-6px); border-color: var(--brass-deep); box-shadow: 0 30px 60px rgba(0,0,0,.45); text-decoration: none; }
+.game:hover .page-link { text-decoration: underline; }
 .game.wide { grid-column: span 2; }
 .game .pic { height: 240px; overflow: hidden; }
 .game .pic img { width: 100%; height: 100%; object-fit: cover; object-position: center; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
