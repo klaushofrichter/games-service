@@ -238,19 +238,25 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     !c.remote ? "local" : c.session === undefined ? "remote" : table.hasRemotePlayer(c.session) ? `board:p${table.mayJoin(c.session) ? "j" : ""}` : `board:w${table.mayJoin(c.session) ? "j" : ""}:${table.watcherIdOf(c.session) ?? ""}`; // a watcher's carries their id (D-221)
 
   /**
-   * A phone at the table opened the join page or joined (D-420): the table's own boards leave their screensaver as if
-   * touched, and the phone's time zone goes to the table (the only thing taken from a phone; host.ts passes it on).
-   * Only these: never a phone's heartbeat, a reconnect, or the join page asking again for a free seat. At most one
-   * wake a second (two phones scanning together need one).
+   * The table's own boards leave their screensaver as if touched (D-420, D-443); never remote boards, someone's own
+   * screen. At most one wake a second (two phones scanning together need one).
    */
   let lastWake = 0;
-  const phoneAtTable = (timeZone: unknown) => {
-    if (timeZone !== undefined && timeZone !== null) table.emit("phone-time-zone", timeZone);
+  const wakeBoards = () => {
     const now = Date.now();
     if (now - lastWake < 1000) return;
     lastWake = now;
     const text = JSON.stringify(envelope("system", "wake", {}));
     for (const c of clients) if (c.role === "board" && !c.remote) sendText(c.ws, text);
+  };
+  /**
+   * A phone at the table opened the join page or joined (D-420): the boards wake, and the phone's time zone goes to the
+   * table (the only thing taken from a phone; host.ts passes it on). Only these: never a phone's heartbeat, a
+   * reconnect, or the join page asking again for a free seat.
+   */
+  const phoneAtTable = (timeZone: unknown) => {
+    if (timeZone !== undefined && timeZone !== null) table.emit("phone-time-zone", timeZone);
+    wakeBoards();
   };
 
   table.on("state", (state) => {
@@ -981,6 +987,12 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
           send(ws, envelope("system", "handedback", { waiting: Date.now() - homeAsked < HOME_WAITS_MS }, { seq: msg.seq }));
           ws.close(4011, "handed back to the table's computer");
           return;
+        }
+        if (c.role === "deck" && msg.ch === "system" && msg.type === "woke") {
+          // A touch woke a phone resting with the board (D-443): the board wakes too, as on a phone opening the join
+          // page (D-420). Only a person's phone at the table while the board rests; not a move, nothing else changes.
+          if (table.phoneWakesBoard(c.playerId)) wakeBoards();
+          return reply("ack", {}, msg.seq);
         }
         if (c.role === "deck" && msg.ch === "lobby" && msg.type === "rename") {
           // A player changes their own name (D-148).

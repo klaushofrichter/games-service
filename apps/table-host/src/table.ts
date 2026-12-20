@@ -2713,6 +2713,15 @@ export class Table extends EventEmitter {
     this.boardResting = on;
     this.changed();
   }
+  /**
+   * A touch woke this player's resting phone (D-443): whether it wakes the table's own board too. Only while the board
+   * rests, and only a person at the table with a phone: not a remote player (their phone doesn't rest), not an AI
+   * player, not the deck beside the board (it doesn't rest either).
+   */
+  phoneWakesBoard(playerId: string) {
+    const p = this.players.get(playerId);
+    return this.boardResting && p?.kind === "human" && p.location === "local" && !p.onBoard;
+  }
   /** Whether a local board is connected. */
   setLocalBoard(connected: boolean) {
     this.localBoard = connected;

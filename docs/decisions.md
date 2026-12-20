@@ -43,6 +43,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-405 | D-408 | A table that is offline for a moment answers its QR code's phones "try again", not "no longer current"; the QR code is the table's own address again when the service stops taking it; the deck frame gets the key in its fragment; joining has limits of its own (reconnects with a session uncounted); a full table drops a never-answered session first |
 | D-015, D-347, D-431 | D-432 | A table set up with the game service starts a new game only while connected to it (not while offline or revoked), always, not only with `REQUIRE_CLOUD`, which is gone; waiting for approval no longer blocks new games on the mini PC; a game can be chosen while the service is gone, only its start waits |
 | D-416 | D-442 | The stick's starting page is a file of the stick and shows the start's steps; X and Chromium are dark until it draws |
+| D-328 | D-443 | A touch on a phone resting with the board wakes the board too, not the phone only |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -6311,3 +6312,28 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   (start B looks at the screen every few seconds: never white, the felt colour before the table answers, and the page
   asked for the progress), `docs/install/usb-stick.md`. Checks: `tests/usb-stick.test.ts`,
   `scripts/e2e/stick_starting.py` (the page at 1920 × 1080 through a sequence of progress files, then the board).
+- **D-443 · 2026-12-20 · Klaus** — **A touch on a resting phone wakes the board too.** Klaus: "when the game goes into
+  screensaver and sets the phone also into screensaver: different than before, when the phone leaves the screensaver
+  because I touch it, the board should also come out of screensaver." This changes D-328, where a touch woke the phone
+  only and the board stayed dark.
+  - *How:* the touch that ends a phone's rest (D-328) is still only that (it presses nothing under it), and the phone
+    tells the table so (`system/woke` on its connection). The table host sends its own boards the wake of D-420, as when
+    a phone opens the join page: the board takes it as a touch, its screensaver ends, it says it rests no more
+    (`POST /board/resting`), and with that every phone at the table wakes. The board's usual time without input (an
+    hour, or the start's `--screensaver N`) starts again from the touch; at most one wake a second, as in D-420.
+  - *Only a phone that rests with the board:* the table wakes its board only while the board rests, and only for a
+    person's phone at the table (seated or not, on the table's network or through the service's QR code, D-405): not a
+    remote player's phone (it doesn't rest, D-328), not an AI player, not the deck beside the board, and never anyone
+    without a seat's connection (a watcher has a remote board, a visitor on the join page has no connection yet; the
+    join page's own wake, D-420, is as before).
+  - *Not a move:* nothing in the game or the lobby changes but the board's resting. A game played on the phones goes
+    on as before (D-298: a move counts as input anyway).
+  - *Remote boards are not woken:* a remote board is someone's own screen elsewhere; its screensaver is its own, and it
+    never put the phones to rest (D-328). The wake goes to the table's own boards only, as D-420's.
+  - The phone's line now reads "The board is resting. Touch this phone or the board to wake them." If the board doesn't
+    hear (it went away), the phone rests again after a minute without a touch, as before.
+  *Implementation (Claude):* `phoneInput()` in `apps/table-host/public/deck/deck.js`, `wakeBoards()` and the `woke`
+  message in `apps/table-host/src/server.ts`, `phoneWakesBoard()` in `table.ts`; `docs/install/` (the `--screensaver`
+  rows, the USB stick's screensaver). Checks: `tests/board-resting.test.ts`, `scripts/e2e/screensaver.py` (a touch on
+  the resting phone wakes both, presses nothing, the phone doesn't rest again while the board is awake, the board's
+  hour starts again from the touch, then both rest).
