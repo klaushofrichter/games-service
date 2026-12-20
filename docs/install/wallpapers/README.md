@@ -27,6 +27,11 @@ random (it finds the pictures anew each time, so adding a file is enough): a use
 a night between midnight and 1 AM, and a "New Background" desktop icon runs it on demand. Script,
 timer and icon are kept with the cluster's host setup, not in this repository.
 
+The board's screensaver can show them too (Settings › Display › *The screensaver shows* **Pictures**, D-435). A table
+runs offline, so the table host carries WebP copies of them, in `apps/table-host/public/board/wallpapers/`: after adding
+or changing a picture here, run `scripts/wallpapers-webp.sh` and add its name to `WALLPAPERS` in
+`apps/table-host/public/board/saver.js` (`tests/screensaver-pictures.test.ts` checks that the three agree).
+
 The website shows them at [games.skylar.technology/desktop-images](https://games.skylar.technology/desktop-images)
 (D-390), from this folder: its pictures and captions come from the table above, so a new picture is a file here and a
 row in the table.
