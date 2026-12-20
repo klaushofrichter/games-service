@@ -1,4 +1,4 @@
-// A game's setting groups (D-435) as the board draws them: a heading where the group changes. The table gives every
+// A game's setting groups (D-436) as the board draws them: a heading where the group changes. The table gives every
 // setting of a group the whole group (the manifest's `group`, resolved when the manifest is read).
 
 /**

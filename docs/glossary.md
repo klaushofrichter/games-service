@@ -94,7 +94,7 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 | **Board control** | What a board may do for players: moves by touching the board (`boardIntents`) for the seats in `info.controlSeats`, and skipping a wait. A remote board controls only its own player's seat. | `boardControl`, `controlSeats`, `remoteControl` | — |
 | **Play from the board** | A developer setting: one player's deck shown beside the board, to test without a phone (D-175). The board's player is then the only person at the table: no phone joins, and it can't go on while one is at the table (D-397). | `boardDeck` | — |
 | **Settings** | The table's choices for a game (rounds, timers, house rules), set in the lobby before it starts. | `settings` (manifest) | options (that's an AI player's), config |
-| **Setting group** | Settings of a game under one heading, such as *Solo* and *Multiplayer*, with a line between groups, wherever the settings are listed (D-435). | `group` (manifest setting) | section, category |
+| **Setting group** | Settings of a game under one heading, such as *Solo* and *Multiplayer*, with a line between groups, wherever the settings are listed (D-436). | `group` (manifest setting) | section, category |
 | **Table rules** | The table's own choices for games with AI players, in the board's settings outside a game: whether an away player is replaced by an AI player after 3 or 5 minutes (D-236), and whether AI players get different play styles (D-237). | `rules`, `POST /rules` | — |
 | **Preferences** | How the board looks and sounds for a game (a background, card speed, sound), changeable any time. | `prefs` | settings |
 

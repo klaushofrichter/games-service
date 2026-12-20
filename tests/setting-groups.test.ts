@@ -1,4 +1,4 @@
-// Setting groups (D-435): a manifest's settings in groups with a heading each. The manifest is checked (a group starts
+// Setting groups (D-436): a manifest's settings in groups with a heading each. The manifest is checked (a group starts
 // once, its settings stay together, titles differ), every setting of a group gets the whole group, the board finds
 // where headings go, and the phone's Rules sheet gets each setting's group title.
 import { join } from "node:path";
@@ -26,7 +26,7 @@ const messages = (settings: unknown[]) => {
   return r.success ? [] : r.error.issues.map((i) => i.message);
 };
 
-describe("setting groups in the manifest (D-435)", () => {
+describe("setting groups in the manifest (D-436)", () => {
   it("gives every setting of a group the whole group; settings before the first group have none", () => {
     const m = manifestSchema.parse({
       ...base,
@@ -80,7 +80,7 @@ describe("setting groups in the manifest (D-435)", () => {
   });
 });
 
-describe("where the board draws headings (D-435)", () => {
+describe("where the board draws headings (D-436)", () => {
   const solo = SOLO;
   const multi = MULTI;
   it("puts one above the first setting of each group, none for settings without one", () => {
@@ -98,7 +98,7 @@ describe("where the board draws headings (D-435)", () => {
   });
 });
 
-describe("the phone's Rules sheet (D-435)", () => {
+describe("the phone's Rules sheet (D-436)", () => {
   let t: Awaited<ReturnType<typeof testHost>> | null = null;
   afterEach(async () => {
     await t?.close();

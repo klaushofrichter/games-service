@@ -501,7 +501,7 @@ The gear on the board opens one window. What is in it comes from three places, a
       "Rose Court": { "image": "assets/gardens/rose-court.svg", "detail": "1 bed · 8 × 8" },
       "Long Walk": { "image": "assets/gardens/long-walk.svg", "detail": "2 beds · 16 × 8" } } }
   ```
-- **Groups of settings** (D-435). A game with settings for different ways of playing, such as one player alone and a
+- **Groups of settings** (D-436). A game with settings for different ways of playing, such as one player alone and a
   table of four, can put them in groups: `group: { "id", "title", "note"? }` on the first setting of a group starts it,
   and it runs to the next group, in the manifest's order. A later setting may name its group again by its `id` (or the
   same object), which the table checks; settings before the first group stay at the top without a heading. The window

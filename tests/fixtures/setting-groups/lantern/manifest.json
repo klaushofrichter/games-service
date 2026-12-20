@@ -3,7 +3,7 @@
   "name": "Lantern",
   "version": "1.0.0",
   "sdk": "^0.1",
-  "description": "Test game for setting groups (D-435): its settings in the groups Solo, Multiplayer, Festival (only for the little pagoda) and General, after one setting without a group.",
+  "description": "Test game for setting groups (D-436): its settings in the groups Solo, Multiplayer, Festival (only for the little pagoda) and General, after one setting without a group.",
   "players": {
     "min": 1,
     "max": 4

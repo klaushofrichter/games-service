@@ -111,7 +111,7 @@ export function rotateEdge(edge: Edge, degrees: 90 | 180): Edge {
 
 // ---------- Manifest ----------
 
-/** A group of settings (D-435): a heading in every list of the game's settings, with a line between groups. */
+/** A group of settings (D-436): a heading in every list of the game's settings, with a line between groups. */
 export interface SettingGroup {
   /** Names the group; later settings may repeat it as a plain string. */
   id: string;
@@ -164,7 +164,7 @@ const settingSchema = z.object({
     )
     .optional(),
   /**
-   * The group the setting belongs to (D-435): `{ id, title, note? }` on the first setting of a group starts it, and the
+   * The group the setting belongs to (D-436): `{ id, title, note? }` on the first setting of a group starts it, and the
    * group runs to the next one, in the manifest's order. A later setting may name it again, by its id or the same
    * object. Settings before the first group stay ungrouped at the top. After parsing, every setting of a group carries
    * the whole group object.
@@ -183,7 +183,7 @@ const checkPictures = (fields: z.infer<typeof settingSchema>[], ctx: z.Refinemen
 };
 
 /**
- * Setting groups (D-435): a group starts once, with a title no other group has; a setting naming a group names the one
+ * Setting groups (D-436): a group starts once, with a title no other group has; a setting naming a group names the one
  * running at that point, so a group's settings stay together.
  */
 const checkGroups = (fields: z.infer<typeof settingSchema>[], ctx: z.RefinementCtx) => {
@@ -217,7 +217,7 @@ const checkGroups = (fields: z.infer<typeof settingSchema>[], ctx: z.RefinementC
 };
 
 /**
- * Every setting of a group with the whole group (D-435): the boards and phones draw a heading where the group changes.
+ * Every setting of a group with the whole group (D-436): the boards and phones draw a heading where the group changes.
  * Assumes `checkGroups` passed.
  */
 export function resolveSettingGroups<T extends { group?: string | SettingGroup }>(fields: T[]): (Omit<T, "group"> & { group?: SettingGroup })[] {
@@ -468,7 +468,7 @@ export interface LobbyState {
     howToPlay: string | null;
     /**
      * The chosen settings as the rules page lists them: label and value, in the manifest's order; for a choice also
-     * `text`, its value as it reads (the manifest's `labels`, D-435); and the title of the setting's group (D-435), if
+     * `text`, its value as it reads (the manifest's `labels`, D-436); and the title of the setting's group (D-436), if
      * it has one.
      */
     settingsShown: { label: string; value: unknown; text?: string; group?: string }[];

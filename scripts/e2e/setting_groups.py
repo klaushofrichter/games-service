@@ -1,4 +1,4 @@
-"""Browser check of setting groups (D-435), with the test games Lantern and Plain Lantern (tests/fixtures/setting-groups):
+"""Browser check of setting groups (D-436), with the test games Lantern and Plain Lantern (tests/fixtures/setting-groups):
 a game's settings under headings (Solo, Multiplayer, General), with a line between groups, wherever they are listed.
   python3 scripts/e2e/setting_groups.py out/
 
@@ -75,7 +75,7 @@ try:
         assert first_field_after(board, "General") == "seed"
         assert first_field_after(board, "New AI players") == "newAi:level"
         assert "One player alone at the board." in form.locator(".fields-group[data-group=solo]").inner_text()
-        # A setting that doesn't apply yet keeps its kind (D-435): a switch and a pulldown, disabled and hidden, never a
+        # A setting that doesn't apply yet keeps its kind (D-436): a switch and a pulldown, disabled and hidden, never a
         # text box; once it applies it is the switch or pulldown at its default.
         def kind(name):
             return form.locator(f"[name={name}]").evaluate("e => [e.tagName, e.type, e.disabled, e.closest('label').hidden, e.type === 'checkbox' ? e.checked : e.value]")
@@ -130,7 +130,7 @@ try:
         rows = phone.evaluate("() => [...document.querySelectorAll('.rules-settings tr')].map((r) => r.classList.contains('group-head') ? '# ' + r.textContent.trim() : r.cells[0].textContent)")
         assert rows[:3] == ["Rules", "# Solo", "Layout"], rows
         assert rows[-2:] == ["# General", "Deal number"], rows
-        # Values as they read (D-435): a choice's label, On/Off for a switch, a number as it is.
+        # Values as they read (D-436): a choice's label, On/Off for a switch, a number as it is.
         values = dict(phone.evaluate("() => [...document.querySelectorAll('.rules-settings tr:not(.group-head)')].map((r) => [r.cells[0].textContent, r.cells[1].textContent])"))
         assert values["Rules"] == "Hong Kong" and values["Layout"] == "Little pagoda", values
         assert values["Time to claim a discard"] == "5 seconds" and values["Time per turn"] == "No limit", values

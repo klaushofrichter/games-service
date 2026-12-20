@@ -751,7 +751,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
     d.className = "dialog-backdrop";
     const now = { ...values };
     const inIntro = hintsInText(intro);
-    // A heading where the fields change group (D-435): the game's setting groups, then "New AI players" (D-392).
+    // A heading where the fields change group (D-436): the game's setting groups, then "New AI players" (D-392).
     const heads = groupHeads(fields);
     const input = (f) => {
       let v = values[f.key] ?? f.default;
@@ -761,7 +761,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
         return `<input type="hidden" name="${esc(f.key)}" value="${on ? esc(v ?? "") : ""}" ${on ? "" : "disabled"}>${pictureButton(f, v, pictureGame, `data-pictures="${esc(f.key)}"`)}`;
       }
       // A setting that doesn't apply now (D-245): disabled, at its default (a number blank), and hidden; it keeps its
-      // kind (a pulldown, a switch), so that it is the right field once it applies (D-435). A random one that does
+      // kind (a pulldown, a switch), so that it is the right field once it applies (D-436). A random one that does
       // apply gets a fresh value.
       const off = !settingActive(f, now, fields);
       const dis = off ? "disabled" : "";
@@ -802,7 +802,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
         if (on === !el.disabled) continue;
         el.disabled = !on;
         el.closest("label").hidden = !on;
-        // Back to its default either way (a switch by `checked`, D-435); a number is blank while it doesn't apply, and a
+        // Back to its default either way (a switch by `checked`, D-436); a number is blank while it doesn't apply, and a
         // random one gets a fresh value when it comes to.
         if (f.type === "bool") el.checked = !!f.default;
         else if (f.type === "enum") el.value = String(f.default ?? "");
@@ -825,7 +825,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
         b.setAttribute("aria-label", `${f.label ?? f.key}: ${labelFor(f, v)}. Tap to choose`);
       }
     };
-    // A group's heading goes with its last field shown (D-435): a group whose settings all don't apply now has none.
+    // A group's heading goes with its last field shown (D-436): a group whose settings all don't apply now has none.
     const headsShown = () => {
       for (const h of d.querySelectorAll(".fields-group")) {
         let shown = false;
@@ -1591,7 +1591,7 @@ function openSettings() {
             // What the choice means (D-246); during a game the game's own items say what it means now (D-249), so the
             // locked row doesn't repeat it.
             const hint = editable ? hintFor(f, cur[f.key] ?? f.default) : "";
-            // The game's setting groups (D-435): a heading where the group changes, a line above all but the first.
+            // The game's setting groups (D-436): a heading where the group changes, a line above all but the first.
             const head = heads[i]
               ? `<div class="setting-group ${i ? "" : "first"}" data-group="${esc(heads[i].id)}"><div class="eyebrow">${esc(heads[i].title)}</div>${heads[i].note && editable ? `<div class="faint">${esc(heads[i].note)}</div>` : ""}</div>`
               : "";

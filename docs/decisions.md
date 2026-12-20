@@ -6163,7 +6163,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/e2e/screensaver_pictures.py` (the choice and its default, the picture and the board not painted under it,
   the clock's place, size and outline, its drift, the next picture fading in over the first after half an hour, a tap
   ending it, no drift with reduced motion), `scripts/e2e/screensaver.py`.
-- **D-435 · 2026-12-20 · Klaus** — **A game's settings can be put in groups, each with a heading and a line between
+- **D-436 · 2026-12-20 · Klaus** — **A game's settings can be put in groups, each with a heading and a line between
   them.** Klaus, for Mahjong: "On the settings, we should separate the Solo from the multi-player game … have a line
   separating the solo, multiplayer, and general". Generic: a manifest setting may carry `group: { id, title, note? }`,
   which starts a group; the group runs to the next one, in the manifest's order (settings keep that order), and a later

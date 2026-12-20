@@ -237,7 +237,7 @@ pre.raw { font-family: var(--mono); font-size: 0.7em; color: var(--ink-soft); ba
 .dialog .fields .fields-group { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--felt-line); }
 .dialog .fields .fields-group .faint { font-size: 0.75em; line-height: 1.4; }
 .dialog .fields .fields-group[hidden] { display: none; }
-/* A game's setting group in the board's settings (D-435): its heading, with a brass line above it after the first,
+/* A game's setting group in the board's settings (D-436): its heading, with a brass line above it after the first,
    firmer than the lines between rows. */
 .overlay .setting-group { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; padding: 14px 0 0; border-top: 1px solid color-mix(in srgb, var(--brass) 45%, transparent); }
 .overlay .row:has(+ .setting-group) { border-bottom: 0; }
