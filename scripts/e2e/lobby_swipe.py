@@ -247,6 +247,18 @@ try:
         board.wait_for_timeout(150)
         board.mouse.up()
         assert board.evaluate(DOT) == "2" and at_rest(board), "with reduce motion a let-go swipe slid"
+        # Nothing on the board selects as text (D-438).
+        assert board.evaluate("() => getComputedStyle(document.querySelector('.games .tile .title')).userSelect") == "none"
+        assert board.evaluate("() => String(getSelection())") == "", "a drag selected text on the board"
+        # The test games come last, each tile marked "Test game" (D-437); Coin Flip keeps "Developer example".
+        last = board.locator(".pager .dot").count() - 1
+        board.click(f".pager .dot[data-page-to='{last}']")
+        board.locator(':is(.games .tile[data-game="quartet"], .games .tile[data-room="quartet"])').wait_for(timeout=5000)
+        mark = board.inner_text(':is(.games .tile[data-game="quartet"], .games .tile[data-room="quartet"]) .place').strip().lower()
+        assert mark == "test game", f"quartet's tile is marked {mark!r}"
+        marks = board.evaluate("""() => [...document.querySelectorAll('.games .tile')].map(t => [t.dataset.game ?? t.dataset.room, t.querySelector('.place')?.textContent ?? ''])""")
+        assert all(m.lower() == "test game" for g, m in marks if g in ("quartet", "lamps", "card-sling")), marks
+        assert not any(m.lower() == "test game" for g, m in marks if g not in ("quartet", "lamps", "card-sling")), marks
         ctx.close()
         br.close()
 finally:

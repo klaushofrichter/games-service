@@ -6191,3 +6191,16 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `labels` entry ("Hong Kong", "5 seconds", "No limit"), which the phone shows in the text's own font; switches stay
   On/Off and numbers as they are. The board's settings already showed labels. Checks: the same unit test and browser
   check (the kinds of fields that don't apply yet; the sheet's values).
+- **D-437 · 2026-12-20 · Klaus** — **A test game's lobby tile says *Test game*.** Klaus: "In the lobby, when we include
+  "test" games such as "quartet", we want to show a text like "Developer Example" but reading "Test Game", or
+  "Prerelease" or whatever is the right characteristic." The manifest's word is `test` (a game for checking the
+  platform or a game before its release, listed only on tables that show test games, `SHOW_TEST_GAMES=1`), so the mark
+  is *Test game*, in the small faint eyebrow of *Developer example* (D-425); it takes the place of any other mark. The
+  games list carries `test: true` for such a game. Changes: `table.ts` (the games list), `packages/protocol` (the
+  type), `public/board/board.js` (`placeMark`), `board.css`, the developer guide. Checks: `tests/lobby.test.ts` (the
+  three built-in test games, and only they, carry the flag), `scripts/e2e/lobby_swipe.py` (the last page: the test games marked *Test game*, no other tile).
+- **D-438 · 2026-12-20 · Klaus** — **Nothing on the board selects as text.** Klaus: "cards on the board should not allow
+  text selection." The board is a touch screen: a long press or a drag on a card, a name or a game's own drawing
+  should never start a text selection or its loupe. `board.css` turns selection off for the whole board page (local
+  and remote boards, every game's layer) and keeps it for fields that take typing. Checks:
+  `scripts/e2e/lobby_swipe.py` (a drag across the lobby's tiles leaves no selection; `user-select` is `none` on a tile).

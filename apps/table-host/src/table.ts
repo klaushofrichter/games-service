@@ -1736,6 +1736,8 @@ export class Table extends EventEmitter {
         ...(m.ai.notice ? { aiNotice: m.ai.notice } : {}),
         howToPlay: howToPlayUrl(g),
         lobby: lobbyPlace(m),
+        // A test game (manifest `test`), listed only where the table shows them: marked so in the lobby (D-437).
+        ...(m.test ? { test: true } : {}),
         ...(source || g.from ? { extra: true } : {}),
         // The repository it comes from, for the lobby (D-287): its name, and whether it is private.
         ...(g.from ? { repo: g.from.repo.replace(/^.*\//, ""), ...(g.from.private ? { private: true } : {}) } : {}),

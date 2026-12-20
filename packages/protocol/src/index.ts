@@ -679,4 +679,6 @@ export interface GameAvailability {
    * previews (D-426, only on local-table.sh tables), by name in each.
    */
   lobby: LobbyPlace;
+  /** A test game (manifest `test`, D-437): only on tables that show test games, marked *Test game* in the lobby. */
+  test?: boolean;
 }
