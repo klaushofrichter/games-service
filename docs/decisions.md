@@ -6116,3 +6116,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `cloud.test.ts` (with the real service: pending, online, revoked and reconnected; a service that can't be reached),
   `scripts/e2e/service_lost.py` (the game finishes without the service; Up next's words and the greyed-out *Start
   game*, the refusal, the lobby's tiles and line; the next game starts once the service is back).
+- **D-433 · 2026-12-20 · Klaus** — **The landing page's game cards open the game's own page; the close-up window is
+  gone.** Klaus: "when clicking on a game, we go to a pop-up window with some info. In the meantime we have the
+  dedicated game pages. We should go to that page for the game directly, and eliminate the windows that pop up."
+  Each card in *… games, and room for yours* (`/#games`) is a link to `/games/<id>` (D-344); the close-up (D-179: the
+  board's picture, the phone's, the description and links) and its styles and script are removed. The filters stay.

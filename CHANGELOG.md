@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Website: a game's card on the landing page opens the game's own page; the close-up window is gone (D-433).
 - A table set up with the game service starts a new game only while it is connected to it: while the service is gone (or an admin disconnected the table) a game can still be chosen and everyone can tap Ready, but *Start game* waits, and the board says why ("Needs the connection to the game service"); a running game still finishes, a local table without the service plays as before, and a table waiting for an admin's approval starts games. `REQUIRE_CLOUD` is gone: the rule follows from `CLOUD_URL` (D-432).
 - A running game goes on when the table loses the game service (or an admin disconnects it): no pause window any more, timers and AI players go on, and an away player who comes back resumes the game also offline. During a game the board shows a small note beside its buttons: "No connection to the game service: phones can't join or come back from outside until it returns." The table's console logs each change of the connection (lost, with why the heartbeats failed; back, with how long it was gone; disconnected; waiting for approval), and a single missed heartbeat quietly (D-431).
 - Website: the download section's USB stick says that the stick keeps the games it brings up to date for the next start, online or not, that only the games update this way (a newer table needs a new download), and that a stick without its storage area forgets them at power off.

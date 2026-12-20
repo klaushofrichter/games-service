@@ -144,9 +144,8 @@ description: An open platform for board and card games around a touchscreen lyin
 .chipbtn:hover { border-color: var(--line-2); color: var(--ink); }
 .chipbtn.on { background: var(--ink); color: var(--felt-deep); border-color: var(--ink); }
 .games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-.game { position: relative; display: grid; grid-template-rows: auto 1fr; border-radius: 20px; overflow: hidden; background: var(--felt); border: 1px solid var(--line); cursor: pointer; transition: transform .35s, border-color .35s, box-shadow .35s, opacity .35s; text-align: left; }
+.game { position: relative; display: grid; color: inherit; text-decoration: none; grid-template-rows: auto 1fr; border-radius: 20px; overflow: hidden; background: var(--felt); border: 1px solid var(--line); cursor: pointer; transition: transform .35s, border-color .35s, box-shadow .35s, opacity .35s; text-align: left; }
 /* The picture opens the close-up; the link at the end leads to the game's own page (D-344). */
-.game .open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
 .game .page-link { justify-self: start; margin-top: 6px; color: var(--brass-hi); font-weight: 600; font-size: 15px; }
 .game:hover { transform: translateY(-6px); border-color: var(--brass-deep); box-shadow: 0 30px 60px rgba(0,0,0,.45); }
 .game.wide { grid-column: span 2; }
@@ -168,20 +167,8 @@ description: An open platform for board and card games around a touchscreen lyin
 .aw-more { grid-column: 1 / -1; font-size: 15px; font-weight: 600; }
 .repo .gl a { font-size: 13.5px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--soft); }
 .repo .gl a:hover { color: var(--ink); border-color: var(--brass-deep); text-decoration: none; }
-/* lightbox */
 /* The close-up scrolls by itself when it is taller than the screen (phones), and the page behind it stays put (D-179). */
-.lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(5,12,10,.86); backdrop-filter: blur(10px); display: none; justify-items: center; align-content: start; align-content: safe center; padding: 40px; overflow-y: auto; overscroll-behavior: contain; }
-html.lb-open, html.lb-open body { overflow: hidden; }
-.lightbox.open { display: grid; animation: fade .3s; }
 @keyframes fade { from { opacity: 0; } }
-.lb-card { width: min(1240px, 100%); display: grid; grid-template-columns: 1fr auto; gap: 26px; align-items: center; }
-.lb-card .main { border-radius: 14px; border: 1px solid var(--line-2); box-shadow: 0 40px 100px rgba(0,0,0,.6); }
-.lb-card .side { width: 230px; display: grid; gap: 16px; }
-.lb-card .side img { border-radius: 20px; border: 5px solid #0b0b0b; }
-.lb-card h3 { font-size: 32px; }
-.lb-card .side p { color: var(--soft); font-size: 15px; }
-.lb-card .side .btn { justify-self: start; padding: 10px 18px; font-size: 15px; }
-.lb-close { position: sticky; z-index: 2; top: 0; justify-self: end; margin: -18px -14px 14px 0; font: inherit; font-size: 15px; background: var(--felt-deep); border: 1px solid var(--line-2); color: var(--soft); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
 
 /* ---------- statistics and awards (D-178) ---------- */
 .awards-sec { background: radial-gradient(60% 70% at 85% 45%, rgba(214,169,74,.07), transparent 70%); }
@@ -362,10 +349,6 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
   .scene { height: 380px; transform: scale(.52); margin: -60px -120px; }
   .paths .grid, .games, .features, .specs, .opengrid, .story-cols { grid-template-columns: 1fr; }
   .game.wide { grid-column: auto; }
-  .lb-card { grid-template-columns: 1fr; }
-  .lb-card .side { width: auto; }
-  .lightbox { padding: max(16px, env(safe-area-inset-top, 0px)) 16px 32px; }
-  .lb-close { margin: 0 0 14px; }
   .room .shots .small { right: 0; }
   .filters { flex-wrap: wrap; }
   .aw-list { grid-template-columns: 1fr; }
@@ -526,7 +509,7 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
       <button class="chipbtn" data-f="solo">Solo</button>
     </div>
     <div class="games" id="games-grid"></div>
-    <p class="games-foot rv">Click a game for a closer look, or open its page for the rules, more pictures and what it offers. Every screenshot is the real board, taken by the platform's own scripts. <a class="btn" href="/games">All the games →</a></p>
+    <p class="games-foot rv">Click a game for its page: the rules, more pictures and what it offers. Every screenshot is the real board, taken by the platform's own scripts. <a class="btn" href="/games">All the games →</a></p>
   </div>
 </section>
 
@@ -819,10 +802,6 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
   </div>
 </section>
 </main>
-<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Game">
-  <button class="lb-close" id="lb-close">Close ✕</button>
-  <div class="lb-card"><img class="main" id="lb-img" alt=""><div class="side"><h3 id="lb-name"></h3><p id="lb-desc"></p><img id="lb-phone" alt=""><a class="btn primary" id="lb-page">Rules, pictures and more →</a><a id="lb-link" target="_blank" rel="noopener noreferrer">Code on GitHub →</a></div></div>
-</div>
 <script>
 (() => {
   "use strict";
@@ -891,50 +870,46 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
 
   // Games.
   {
-  const GS = "https://github.com/klaushofrichter/games-service/tree/main/games/";
-  const EX = "https://github.com/klaushofrichter/extra-games/tree/main/games/";
-  const SY = "https://github.com/klaushofrichter/synth-game/tree/main/games/";
-  const GE = "https://github.com/klaushofrichter/ge150pro-game/tree/main/games/";
   const SRC_LABEL = { "built-in": "Built in", extra: "extra-games", synth: "synth-game", ge150: "ge150pro-game" };
   const GAMES = [
-    { id: "holdem", name: "Hold'em", players: "2–8 players", src: "built-in", wide: true, phone: "holdem-phone",
+    { id: "holdem", name: "Hold'em", players: "2–8 players", src: "built-in", wide: true,
       text: "Fixed-limit Texas Hold'em. Your two cards stay on your phone; the board shows the shared cards and the pot. AI players in two styles, side pots, awards." },
-    { id: "backgammon", name: "Backgammon", players: "2 players", src: "extra", phone: "backgammon-phone",
+    { id: "backgammon", name: "Backgammon", players: "2 players", src: "extra",
       text: "Roll, then tap or drag your checkers on the board, hit blots and bear off first. Matches of up to 100 points with the doubling cube; AI at six strengths, the strongest from wildbg, a neural-network engine." },
-    { id: "roulette", name: "Roulette", players: "1–6 players", src: "built-in", phone: "roulette-phone",
+    { id: "roulette", name: "Roulette", players: "1–6 players", src: "built-in",
       text: "European single-zero roulette. Everyone bets at once from their phone, then the wheel spins. Three AI styles." },
-    { id: "liars-dice", name: "Liar's Dice", players: "2–6 players", src: "extra", phone: "liars-dice-phone",
+    { id: "liars-dice", name: "Liar's Dice", players: "2–6 players", src: "extra",
       text: "Everyone rolls in secret under their phone. Bid how many dice show a face, or call the last bid a lie." },
-    { id: "chess", name: "Chess", players: "2 players", src: "extra", phone: "chess-phone",
+    { id: "chess", name: "Chess", players: "2 players", src: "extra",
       text: "Tap a piece on the board, then its square, or drag it there. Clocks from bullet to 30 minutes, or none. AI players use the game's own engine at an Elo from 400 to 2200, or Stockfish (via stockfish.online) or the Lichess cloud over the internet, with the own engine stepping in when they don't answer in time; the board says which engine made each move." },
-    { id: "pachisi", name: "Pachisi", players: "2–4 players", src: "built-in", phone: "pachisi-phone",
+    { id: "pachisi", name: "Pachisi", players: "2–4 players", src: "built-in",
       text: "Race your tokens around the board and home. Roll a 6 to leave the start, touch a token to move it, land on someone to send them back." },
-    { id: "mexican-train", name: "Mexican Train", players: "2–8 players", src: "extra", phone: "mexican-train-phone",
+    { id: "mexican-train", name: "Mexican Train", players: "2–8 players", src: "extra",
       text: "Dominoes up to double twelve: grow your own train from the hub, or the Mexican train everyone shares. Your tiles stay on your phone. A demo game for developers that customises nearly everything." },
-    { id: "last-card", name: "Last Card", players: "2–8 players", src: "extra", phone: "last-card-phone",
+    { id: "last-card", name: "Last Card", players: "2–8 players", src: "extra",
       text: "Match the colour or the number, and push your card off the top of your phone: it lands on the pile in the middle. Skips, reverses, draw cards and wilds; shout your last card and be first to 200 points." },
-    { id: "skat", name: "Skat", players: "3–4 players", src: "extra", phone: "skat-phone",
+    { id: "skat", name: "Skat", players: "3–4 players", src: "extra",
       text: "Germany's classic card game by the international rules: bid, take the skat, announce your game, ten tricks. Large playing cards on the board and in up to four rows on your phone, in French or German pattern. Fling a card off the top of your phone and it flies across the board into the trick in one smooth motion, landing where it stops. AI players in three styles, the strongest solving the possible deals with a double-dummy solver." },
-    { id: "copper-pipes", name: "Copper Pipes", players: "1–8 players", src: "extra", phone: "copper-pipes-phone",
+    { id: "copper-pipes", name: "Copper Pipes", players: "1–8 players", src: "extra",
       text: "A game of its own, in steampunk copper and brass. Lay fittings on a hex board to lead your steam front from its valve on the rim: your fittings stay hidden on your phone, where you turn one before you place it. Every front at that cell follows the pipes; dodge the rim and the other fronts. Play for the longest pipe or to be the last front running, alone or in teams; a Boiler in the middle can double a pipe, and brass scales beside the board show everyone's points. AI players with four characters at three levels; the art and sounds are AI generated." },
-    { id: "nebula-express", name: "Nebula Express", players: "2–8 players", src: "extra", phone: "nebula-express-phone",
+    { id: "nebula-express", name: "Nebula Express", players: "2–8 players", src: "extra",
       text: "A game of its own, in a cheerful pastel galaxy. Run a passenger liner: every round everyone picks an order on their phone at the same time, Build, Fly, Recruit or Refit, and the board carries them out by kind, the first company first. Claim space lanes others pay a toll to fly, and fly alien passengers with wishes where they want to go; space events are announced a round ahead. Fling a passenger's card from your phone onto the board. AI players with five characters at three levels; the art and sounds are AI generated." },
     { id: "freecell", name: "FreeCell", players: "1 player", src: "built-in", solo: true,
       text: "A solitaire for one, played on the board itself: drag the cards with a finger, or tap them. Every deal can be solved, a hint shows the way, and undo takes anything back. The example of a single-player game for the board; the phone only joins." },
-    { id: "fm1-synth", name: "FM-1 Synth", players: "1 player", src: "synth", solo: true, phone: "fm1-synth-phone",
+    { id: "fm1-synth", name: "FM-1 Synth", players: "1 player", src: "synth", solo: true,
       text: "Not quite a game: a pocket synthesizer, the M-VAVE FM-1 or its big sibling the SMK-37, emulated on the board. One player plays its keys, knobs and pads by touch, with as many fingers as they like, and picks one of the community's firmwares on their phone. Built on fm1-emu by Joakim Eriksson." },
-    { id: "ge150-pro", name: "GE150 Pro", players: "1 player", src: "ge150", solo: true, phone: "ge150-pro-phone",
+    { id: "ge150-pro", name: "GE150 Pro", players: "1 player", src: "ge150", solo: true,
       text: "Not a game either: remote control for a Mooer GE150 Pro multi-effects pedal, for electric guitar players. It needs the pedal, connected to the table's computer by USB. The board shows the signal chain, every module's settings and the presets; the phone is a second screen on the music stand that switches sounds and runs a click while you play." },
-    { id: "coin-flip", name: "Coin Flip", players: "1–8 players", src: "built-in", phone: "coin-flip-phone",
+    { id: "coin-flip", name: "Coin Flip", players: "1–8 players", src: "built-in",
       text: "Everyone guesses heads or tails, then the coin flips. The smallest complete game, and the one to copy when you start your own." },
   ];
   const grid = $("#games-grid");
   grid.innerHTML = GAMES.map((g, i) => `
-    <div class="game rv spot${g.wide ? " wide" : ""}" style="--d:${(i % 3) * 0.06}s" data-src="${g.src}"${g.solo ? " data-solo" : ""} data-i="${i}">
+    <a class="game rv spot${g.wide ? " wide" : ""}" href="/games/${g.id}" style="--d:${(i % 3) * 0.06}s" data-src="${g.src}"${g.solo ? " data-solo" : ""} data-i="${i}">
       <span class="src${g.src === "built-in" ? "" : " extra"}">${SRC_LABEL[g.src]}</span>
-      <button type="button" class="open" aria-label="A closer look at ${g.name}"><div class="pic"><img src="/site/${g.id}.webp" alt="${g.name} on the board" loading="lazy" width="1600" height="900"></div></button>
-      <div class="info"><div class="row"><h3>${g.name}</h3><span class="players">${g.players}</span></div><p>${g.text}</p><a class="page-link" href="/games/${g.id}">${g.name}: rules and more →</a></div>
-    </div>`).join("");
+      <div class="pic"><img src="/site/${g.id}.webp" alt="${g.name} on the board" loading="lazy" width="1600" height="900"></div>
+      <div class="info"><div class="row"><h3>${g.name}</h3><span class="players">${g.players}</span></div><p>${g.text}</p><span class="page-link">${g.name}: rules and more →</span></div>
+    </a>`).join("");
   $$("#games-grid .rv").forEach((el) => io.observe(el));
   // Statistics and awards (D-178): one game's awards at a time.
   $$("[data-aw]").forEach((b) => b.addEventListener("click", () => {
@@ -946,23 +921,6 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
     const f = b.dataset.f;
     $$(".game").forEach((g) => { g.classList.toggle("hide", f !== "all" && (f === "solo" ? g.dataset.solo === undefined : g.dataset.src !== f)); g.classList.toggle("wide", f === "all" && !!GAMES[g.dataset.i].wide); });
   }));
-  const lb = $("#lightbox");
-  grid.addEventListener("click", (e) => {
-    const card = e.target.closest(".game"); if (!card || e.target.closest("a")) return; // (the link goes to the game's page)
-    const g = GAMES[card.dataset.i];
-    $("#lb-img").src = `/site/${g.id}.webp`; $("#lb-img").alt = `${g.name} on the board`;
-    $("#lb-name").textContent = g.name; $("#lb-desc").textContent = `${g.players}. ${g.text}`;
-    const ph = $("#lb-phone"); ph.hidden = !g.phone; if (g.phone) { ph.src = `/site/${g.phone}.webp`; ph.alt = `${g.name} on a phone`; }
-    $("#lb-link").href = ({ extra: EX, synth: SY, ge150: GE }[g.src] ?? GS) + g.id;
-    $("#lb-page").href = `/games/${g.id}`; // the game's own page (D-344)
-    lb.scrollTop = 0;
-    lb.classList.add("open");
-    document.documentElement.classList.add("lb-open");
-  });
-  const close = () => { lb.classList.remove("open"); document.documentElement.classList.remove("lb-open"); };
-  $("#lb-close").addEventListener("click", close);
-  lb.addEventListener("click", (e) => { if (e.target === lb) close(); });
-  addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   }
 
   // The lobby demo: a little table that acts out what the platform handles.
