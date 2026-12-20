@@ -6163,3 +6163,24 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   `scripts/e2e/screensaver_pictures.py` (the choice and its default, the picture and the board not painted under it,
   the clock's place, size and outline, its drift, the next picture fading in over the first after half an hour, a tap
   ending it, no drift with reduced motion), `scripts/e2e/screensaver.py`.
+- **D-435 · 2026-12-20 · Klaus** — **A game's settings can be put in groups, each with a heading and a line between
+  them.** Klaus, for Mahjong: "On the settings, we should separate the Solo from the multi-player game … have a line
+  separating the solo, multiplayer, and general". Generic: a manifest setting may carry `group: { id, title, note? }`,
+  which starts a group; the group runs to the next one, in the manifest's order (settings keep that order), and a later
+  setting may name it again by its `id` or the same object. Settings before the first group stay at the top without a
+  heading. The manifest is refused when a group starts twice, its settings don't stay together, a setting names a group
+  that isn't running there, or two groups share a title. Parsing gives every setting of a group the whole group, so
+  boards and phones draw a heading where the group changes: the window that chooses the game (the look of its *New AI
+  players* group, D-392, which follows the game's groups; a heading goes while none of its settings applies, D-245),
+  the board's settings (*<Game> · game settings*: the title, the note while the settings can change, a line above every
+  group but the first) and the phone's Rules sheet (*At this table*, D-099: a short heading row; `settingsShown` gets
+  the group's `title`). Remote boards draw the same. AI options take no groups. A table with an older platform ignores
+  the field (the schema drops unknown keys), so a game can use it before every table has it; games without groups look
+  as before. The website's game pages list no settings by group (their score card names only the remembered ones).
+  Changes: `packages/protocol` (`group`, `checkGroups`, `resolveSettingGroups`, `settingsShown.group`),
+  `apps/table-host/src/table.ts`, `public/board/board.js` (`formDialog`, `openSettings`), `board.css`,
+  `public/board/setting-groups.js` (`groupHeads`), `public/deck/deck.js` (`openRules`), `deck.css`; the developer
+  guide (section 9, *Groups of settings*) and the glossary. Checks: `tests/setting-groups.test.ts` (validation,
+  resolving, where headings go, the phone's list), `scripts/e2e/setting_groups.py` with the test games Lantern and
+  Plain Lantern (`tests/fixtures/setting-groups`: the headings in the window, the settings and the phone's sheet; a
+  game without groups unchanged); `scripts/e2e/play.py rules` counts the sheet's settings without heading rows.

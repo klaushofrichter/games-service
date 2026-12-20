@@ -73,6 +73,7 @@ CHECKS=(
   "3   20  quiet.py"
   "3   62  join_anywhere.py"
   "2   15  service_lost.py"
+  "4    8  setting_groups.py"
 )
 SHARDS=4
 

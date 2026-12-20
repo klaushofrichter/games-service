@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- A game's settings can be put in groups (`group: { id, title, note? }` on a manifest setting): the window that chooses the game, the board's settings and the phone's *At this table* show each group's title as a heading, with a line between groups; for Mahjong's Solo, Multiplayer and General. Games without groups look as before (D-435).
 - A second screensaver to try: Settings › Display › *The screensaver shows* **Pictures** shows the desktop backgrounds, a new one at random every half hour fading in over the last in five seconds, with a smaller white, outlined clock and the join QR code drifting slowly in the upper left. They come with the table host (WebP, 1.5 MB), so they show offline too; **Clock**, the dark screensaver, stays the default (D-435).
 - Website: a game's card on the landing page opens the game's own page; the close-up window is gone (D-433).
 - A table set up with the game service starts a new game only while it is connected to it: while the service is gone (or an admin disconnected the table) a game can still be chosen and everyone can tap Ready, but *Start game* waits, and the board says why ("Needs the connection to the game service"); a running game still finishes, a local table without the service plays as before, and a table waiting for an admin's approval starts games. `REQUIRE_CLOUD` is gone: the rule follows from `CLOUD_URL` (D-432).
