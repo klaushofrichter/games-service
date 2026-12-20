@@ -42,6 +42,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-015, D-049, D-405 | D-431 | A running game no longer pauses when the service connection is lost (or the table is disconnected); no pause window, no *Continue*; the board's note during a game replaces the pause window's line; the table logs each change of the connection |
 | D-405 | D-408 | A table that is offline for a moment answers its QR code's phones "try again", not "no longer current"; the QR code is the table's own address again when the service stops taking it; the deck frame gets the key in its fragment; joining has limits of its own (reconnects with a session uncounted); a full table drops a never-answered session first |
 | D-015, D-347, D-431 | D-432 | A table set up with the game service starts a new game only while connected to it (not while offline or revoked), always, not only with `REQUIRE_CLOUD`, which is gone; waiting for approval no longer blocks new games on the mini PC; a game can be chosen while the service is gone, only its start waits |
+| D-416 | D-442 | The stick's starting page is a file of the stick and shows the start's steps; X and Chromium are dark until it draws |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -6273,3 +6274,39 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     (https://youtu.be/vhQdmEQTrg8) in two video boxes (D-428), and the news entry links to both. A video's title is
     the page's name and "on the Game Table", or, for a game with two kinds of play, the page's name, the kind shown and
     "on the Game Table" (`tests/site-games.test.ts`).
+
+- **D-442 · 2026-12-20 · Klaus** — **The USB stick starts on a dark screen that says what it is doing.** Klaus: "when
+  booting from the stick I see a white screen for a long time. I think this is when it downloads game updates. Can we
+  show a message like 'stay tuned' or some updates like 'downloading xxx'?"
+  - *The white screen* was Chromium's own window before its first page drew. Since D-416 the session opens the kiosk
+    browser at once, while the starter downloads the three public repositories and writes them to the stick's memory
+    partition; on a slow stick Chromium loads from the same stick, so its window stood white (Chromium's colour for a
+    page that hasn't drawn) for as long as that took. Klaus's measurement in D-416 already had "Chromium's white
+    window" for 15 s; in QEMU's fast disk it is too short to see. A second way to white: the starting page was served by
+    the computer page, and when that wasn't answering yet (it waits for nothing longer than 5 s) Chromium showed its
+    white error page. The updates themselves are unchanged: what is downloaded, and when, stays as it was.
+  - *Dark from the first frame:* the session paints X's background in the board's felt (`xsetroot -solid '#0a1d19'`)
+    before anything else, Chromium starts with `--force-dark-mode` (its window is dark grey until a page draws;
+    measured with Chrome under Xvfb: white without it, dark with it; the board and every game set their own colours,
+    none asks for the system's), and the first page is `starting.html`, a file of the stick (`file://`) with its
+    background in its first line, so it shows without waiting for any server.
+  - *What it says:* *Game Table is starting…* and "Stay tuned: the board appears by itself", a brass spinner, the line
+    of what happens now (*Connecting to the network…*, *Connected. Setting the clock…*, *Looking for new versions of
+    the private games…*, *Downloading extra-games (1 of 3)…* with a bar, *Starting the table…*, *Almost there: opening
+    the board…*), three steps (network, games, table) with ticks, and a note: *No internet: starting with the games on
+    the stick.*, or that GitHub did not answer for a repository. It names only the stick's public repositories
+    (`GAME_TABLE_PUBLIC_REPOS`); anything else is "private games". The seconds since the page opened, small, in a
+    corner. Nothing from anywhere else (no fonts, no pictures).
+  - *How:* the session writes its steps (`## network 20`, `## online`, `## offline`, `## starter`, `## attempt 2`) and
+    the first 400 lines of the starter's output of each start into `$XDG_RUNTIME_DIR/game-table-iso-progress` (memory,
+    not the stick); the starter prints `Downloading owner/repo (i of n) ...` before each download (every package's
+    terminal shows it too). The computer page reads the file (`boot-progress.mjs` `bootStatus`) and answers
+    `/boot-status.js`, which the page loads every 0.7 s as a script (a `file://` page can't read JSON from it); the
+    page asks the table's `/health` every 0.5 s and replaces itself with the board when it answers.
+  - *The packages:* not changed. Their starter opens the kiosk browser only after the table answers, and the updates
+    show in its terminal window, so there is no long wait in a white window there.
+  *Implementation (Claude):* `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{session,starting.html,
+  boot-progress.mjs,computer-page.mjs}`, `scripts/package/launch.ts` (`downloadingLine`), `scripts/iso/boot-test.py`
+  (start B looks at the screen every few seconds: never white, the felt colour before the table answers, and the page
+  asked for the progress), `docs/install/usb-stick.md`. Checks: `tests/usb-stick.test.ts`,
+  `scripts/e2e/stick_starting.py` (the page at 1920 × 1080 through a sequence of progress files, then the board).

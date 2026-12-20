@@ -1,13 +1,16 @@
 // Game Table on a USB stick (D-414): what the image may carry and how it starts, checked from its sources (the image
 // itself is built and started in QEMU with the installers by .github/workflows/local-table-packages.yml), the starter's narrowed public repositories,
 // the table's link to a page of its computer, and that page's parsing and request checks.
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { computerPageOf } from "../apps/table-host/src/table.ts";
-import { publicRepos } from "../scripts/package/launch.ts";
+import { downloadingLine, publicRepos } from "../scripts/package/launch.ts";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
-import { allowed, parseSavedWifi, parseWifiList, splitTerse, startingPage } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
+import { allowed, bootStatusScript, parseSavedWifi, parseWifiList, splitTerse } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
+// @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
+import { bootStatus, plainLine, statusScript } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/boot-progress.mjs";
 import { testHost } from "./helpers.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -128,14 +131,27 @@ describe("the stick's computer page", () => {
     expect(parseSavedWifi("Wired connection 1:802-3-ethernet\nHome:802-11-wireless\n")).toEqual(["Home"]);
   });
 
-  it("shows a starting page that goes to the board once the table answers", () => {
-    const html = startingPage("http://localhost:8080/board/");
+  it("opens the browser on the starting page, a file of the stick, dark from its first frame (D-442)", () => {
+    const html = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/starting.html");
     expect(html).toContain("Game Table is starting");
-    expect(html).toContain('"http://localhost:8080/health"');
-    expect(html).toContain('location.href = "http://localhost:8080/board/"');
+    expect(html).toContain("Stay tuned");
+    // The felt colour before any style sheet or script, and nothing from anywhere else (it shows offline).
+    expect(html).toMatch(/^<!doctype html>\n<html lang="en" style="background:#0a1d19">/);
+    expect(html.match(/https?:\/\/[^"'\s)]+/g) ?? []).toEqual(["http://localhost:8080/board/", "http://127.0.0.1:8090/boot-status.js"]);
+    expect(html).toContain('new URL("/health", BOARD)');
+    expect(html).toContain("location.replace(BOARD)");
     const session = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/session");
-    expect(session).toContain("http://127.0.0.1:8090/starting");
-    expect(session).toMatch(/game-table --kiosk --no-open --repos none/);
+    expect(session).toContain("file:///usr/lib/game-table-iso/starting.html");
+    expect(session).toContain("--force-dark-mode");
+    expect(session).toMatch(/xsetroot -solid '#0a1d19'/);
+    // X's background is set before anything else draws; the progress file is new at every start and lives in /run.
+    expect(session.indexOf("xsetroot")).toBeLessThan(session.indexOf("matchbox-window-manager"));
+    expect(session).toContain('PROGRESS="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-progress"');
+    expect(session).toContain('--progress "$PROGRESS"');
+    expect(session).toMatch(/game-table --kiosk --no-open --repos none \$update 2>&1 \| stamp \| progress_lines \| tee -a "\$LOGDIR\/starter.log"/);
+    for (const step of ['progress "network $wait"', "progress online", "progress offline", "progress starter", 'progress "attempt $attempt"']) expect(session).toContain(step);
+    // The public repositories are known to the computer page, which starts before the browser.
+    expect(session.indexOf("export GAME_TABLE_PUBLIC_REPOS")).toBeLessThan(session.indexOf("computer-page.mjs --port"));
   });
 
   it("answers only its own page: the Host is the page, and a form comes from it", () => {
@@ -144,5 +160,93 @@ describe("the stick's computer page", () => {
     expect(allowed({ method: "POST", host: "127.0.0.1:8090", origin: "http://127.0.0.1:8090" }, 8090)).toBe(true);
     expect(allowed({ method: "POST", host: "127.0.0.1:8090", origin: "http://localhost:8080" }, 8090)).toBe(false);
     expect(allowed({ method: "POST", host: "127.0.0.1:8090" }, 8090)).toBe(false);
+  });
+});
+
+describe("the stick's starting page: the start's progress (D-442)", () => {
+  const stamp = (t: number, l: string) => `[${t.toFixed(2).padStart(7)}s] ${l}`;
+  const states = (s: { steps: { id: string; state: string }[] }) => Object.fromEntries(s.steps.map((x) => [x.id, x.state]));
+
+  it("starts with nothing to say but that it is starting", () => {
+    for (const text of ["", "## session\n", undefined]) {
+      const s = bootStatus(text, ON_STICK);
+      expect(s.title).toBe("Game Table is starting");
+      expect(s.now).toBe("Getting ready…");
+      expect(states(s)).toEqual({ network: "todo", games: "todo", table: "todo" });
+    }
+  });
+
+  it("follows a start with the internet: network, clock, each download with its number, the table", () => {
+    let text = "## session\n## network 20\n";
+    expect(bootStatus(text, ON_STICK)).toMatchObject({ now: "Connecting to the network…" });
+    expect(states(bootStatus(text, ON_STICK))).toMatchObject({ network: "now" });
+    text += "## online\n";
+    expect(bootStatus(text, ON_STICK)).toMatchObject({ now: "Connected. Setting the clock…" });
+    expect(states(bootStatus(text, ON_STICK))).toMatchObject({ network: "done", games: "todo" });
+    text += "## starter\n";
+    expect(bootStatus(text, ON_STICK).now).toBe("Updating the games…");
+    text += stamp(23.9, "Game key gtk_AbCdE… (saved key): asking games.skylar.technology for new versions of the private games ...") + "\n";
+    expect(bootStatus(text, ON_STICK).now).toBe("Looking for new versions of the private games…");
+    text += stamp(24.3, "  someone/secret-game: downloaded abc1234") + "\n";
+    text += stamp(24.4, downloadingLine("klaushofrichter/extra-games", 0, 3)) + "\n";
+    expect(bootStatus(text, ON_STICK)).toMatchObject({ now: "Downloading extra-games (1 of 3)…", count: 1, of: 3 });
+    text += stamp(26.9, "klaushofrichter/extra-games (production): backgammon 2026.11.30.3, chess 2026.11.30.3") + "\n";
+    text += stamp(27.0, downloadingLine("klaushofrichter/synth-game", 1, 3)) + "\n";
+    expect(bootStatus(text, ON_STICK)).toMatchObject({ now: "Downloading synth-game (2 of 3)…", count: 2, of: 3 });
+    text += stamp(28.8, "klaushofrichter/synth-game (production): fm1-synth 2026.12.14.1") + "\n" + stamp(28.9, downloadingLine("klaushofrichter/ge150pro-game", 2, 3)) + "\n";
+    expect(bootStatus(text, ON_STICK).now).toBe("Downloading ge150pro-game (3 of 3)…");
+    text += stamp(29.3, "Games from games-service: coin-flip, freecell") + "\n" + stamp(29.4, "Game Table v2026.12.20.6 (177f85f) on this computer") + "\n";
+    expect(bootStatus(text, ON_STICK).now).toBe("Starting the table…");
+    expect(states(bootStatus(text, ON_STICK))).toEqual({ network: "done", games: "done", table: "now" });
+    text += stamp(30.6, "[table-host] Game Table on port 8080") + "\n";
+    expect(bootStatus(text, ON_STICK).now).toBe("Almost there: opening the board…");
+    expect(bootStatus(text, ON_STICK).note).toBe("");
+  });
+
+  it("never names a repository the stick doesn't name as public", () => {
+    const text = ["## session", "## online", "## starter", downloadingLine("someone/secret-game", 3, 4), "someone/secret-game could not be downloaded (HTTP 404); using the copy from last time."].join("\n");
+    const s = bootStatus(text, ON_STICK);
+    expect(s.now).toBe("Downloading private games (4 of 4)…");
+    expect(s.note).toBe("GitHub did not answer, so some games come from the stick.");
+    expect(JSON.stringify(s)).not.toMatch(/secret|someone/);
+    // and the stick's own, by name, when GitHub doesn't answer
+    const t = bootStatus(["## online", "## starter", "\x1b[33mklaushofrichter/synth-game could not be downloaded (timeout); using the copy from last time.\x1b[0m"].join("\n"), ON_STICK);
+    expect(t.note).toBe("synth-game: GitHub did not answer, so its games come from the stick.");
+    // without the list, nothing has a name
+    expect(bootStatus(downloadingLine("klaushofrichter/extra-games", 0, 3)).now).toBe("Downloading private games (1 of 3)…");
+  });
+
+  it("says so without the internet, and starts with the stick's games", () => {
+    const text = "## session\n## network 1\n";
+    expect(bootStatus(text, ON_STICK).now).toBe("Looking for a network…");
+    const s = bootStatus(text + "## offline\n## starter\n" + stamp(19.5, "Games from games-service: coin-flip") + "\n", ON_STICK);
+    expect(s.note).toBe("No internet: starting with the games on the stick.");
+    expect(s.offline).toBe(true);
+    expect(states(s)).toEqual({ network: "skipped", games: "skipped", table: "now" });
+    expect(s.steps.find((x: { id: string }) => x.id === "games").label).toBe("Updating the games: not now");
+    expect(s.now).toBe("Starting the table…");
+  });
+
+  it("reads only the last start of the file, and a second attempt says so", () => {
+    const s = bootStatus("## session\n## offline\n## session\n## network 20\n", ON_STICK);
+    expect(s.offline).toBe(false);
+    expect(s.note).toBe("");
+    expect(bootStatus("## session\n## online\n## starter\n## attempt 2\n", ON_STICK).note).toBe("The table is starting again.");
+    expect(plainLine("[  23.16s] \x1b[33mhello\x1b[0m  ")).toBe("hello");
+  });
+
+  it("answers the page with a script that can't end a script element, and from the session's file", async () => {
+    const js = statusScript({ now: "</script><b>", steps: [] });
+    expect(js).toMatch(/^window\.gtBoot && window\.gtBoot\(/);
+    expect(js).not.toContain("</script>");
+    const dir = mkdtempSync(join(tmpdir(), "boot-progress-"));
+    const file = join(dir, "progress");
+    writeFileSync(file, "## session\n## network 20\n## online\n## starter\n" + stamp(24.4, downloadingLine("klaushofrichter/extra-games", 0, 3)) + "\n");
+    let got: { now?: string } = {};
+    new Function("window", await bootStatusScript(file, ON_STICK))({ gtBoot: (s: { now: string }) => (got = s) });
+    expect(got.now).toBe("Downloading extra-games (1 of 3)…");
+    new Function("window", await bootStatusScript(join(dir, "missing"), ON_STICK))({ gtBoot: (s: { now: string }) => (got = s) });
+    expect(got.now).toBe("Getting ready…");
+    rmSync(dir, { recursive: true, force: true });
   });
 });

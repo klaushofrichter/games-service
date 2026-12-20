@@ -74,6 +74,7 @@ CHECKS=(
   "3   62  join_anywhere.py"
   "2   15  service_lost.py"
   "4    8  setting_groups.py"
+  "4    6  stick_starting.py"
 )
 SHARDS=4
 

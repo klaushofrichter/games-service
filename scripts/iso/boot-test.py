@@ -14,6 +14,8 @@ never mounted, changed or used the computer's disk.
   B  The same stick again, with the internet: the table answers; its starter updated the games from GitHub; the
      table's key from start A is still there (the memory works).
      A phone at the table (a request like the join page's, D-420) says its time zone: the stick takes it.
+     While it starts, the screen is looked at every few seconds: never white, the felt colour of the starting page
+     before the table answers, and the page asked the computer page for the start's progress (D-442).
   D  The same stick again, offline: the time zone from B is kept (the memory), and the hardware clock is still in UTC.
   C  Legacy BIOS, the image as a CD (not a USB stick): the table answers; no memory partition is made.
 Screenshots: OUT_DIR/screen-*.png. Logs: OUT_DIR/*.log.
@@ -79,6 +81,30 @@ def ppm_to_png(ppm, png):
     open(png, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
+def ppm_stats(ppm):
+    """How much of a screendump is white, and how much the board's felt (the starting page, D-442): fractions 0..1."""
+    data = open(ppm, "rb").read()
+    parts, i = [], 0
+    while len(parts) < 4:
+        while data[i:i + 1].isspace():
+            i += 1
+        j = i
+        while not data[j:j + 1].isspace():
+            j += 1
+        parts.append(data[i:j])
+        i = j
+    i += 1
+    w, h = int(parts[1]), int(parts[2])
+    px = data[i:i + w * h * 3]
+    white = felt = n = 0
+    for k in range(0, len(px) - 2, 3 * 211):  # a sample of the pixels
+        r, g, b = px[k], px[k + 1], px[k + 2]
+        n += 1
+        white += r > 225 and g > 225 and b > 225
+        felt += r < 40 and 15 < g < 70 and 10 < b < 60 and g > r
+    return (white / n, felt / n, w, h) if n else (0.0, 0.0, w, h)
+
+
 class Vm:
     def __init__(self, name, args):
         self.name = name
@@ -137,10 +163,43 @@ class Vm:
         except Exception as e:  # a picture is a help, not a check
             print(f"no screenshot {label}: {e}", flush=True)
 
-    def wait_table(self, minutes):
+    def frame(self, label):
+        """A screendump now: (seconds since power on, white fraction, felt fraction), the PPM kept as label.ppm."""
+        ppm = os.path.join(WORK, f"{label}.ppm")
+        try:
+            os.path.exists(ppm) and os.remove(ppm)
+            self.monitor(f"screendump {ppm}")
+            for _ in range(10):
+                if os.path.exists(ppm) and os.path.getsize(ppm) > 0:
+                    break
+                time.sleep(0.2)
+            white, felt, w, h = ppm_stats(ppm)
+            return (time.time() - self.t0, white, felt, w, h, ppm)
+        except Exception as e:  # no display yet (firmware), or the dump not finished
+            print(f"no frame {label}: {e}", flush=True)
+            return None
+
+    def wait_table(self, minutes, frames=None):
+        """Until the table answers /health. With a list for `frames`, the screen is looked at every few seconds (D-442)."""
         end = time.time() + minutes * 60
         n = 0
         while time.time() < end and self.proc.poll() is None:
+            if frames is not None:
+                f = self.frame(f"{self.name}-frame-{len(frames)}")
+                if f:
+                    # Only the first felt frame and the last one are kept as files (a slow start takes many).
+                    if frames and frames[-1][2] <= 0.5 or len([x for x in frames if x[2] > 0.5]) > 1:
+                        frames[-1][5] and os.path.exists(frames[-1][5]) and os.remove(frames[-1][5])
+                    frames.append(f)
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health", timeout=2) as r:
+                        if r.status == 200 and '"ok"' in r.read().decode():
+                            print(f"{self.name}: the table answers after {time.time() - self.t0:.0f} s from power on", flush=True)
+                            return True
+                except Exception:
+                    pass
+                time.sleep(1)
+                continue
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health", timeout=5) as r:
                     body = r.read().decode()
@@ -291,8 +350,20 @@ rtc_base = datetime.datetime.now(datetime.timezone.utc) - BEHIND
 # A sound card (Intel HD Audio, no output on the runner), so the board has a sound output and the keys can turn it.
 SOUND = ["-audiodev", "none,id=snd0", "-device", "intel-hda", "-device", "hda-output,audiodev=snd0"]
 vm = Vm("B-uefi-secureboot-online", [*UEFI_SB, *STICK, *DISK, *ONLINE, *SOUND, "-rtc", f"base={rtc_base.strftime('%Y-%m-%dT%H:%M:%S')},clock=host", "-no-shutdown"])
-up = vm.wait_table(10)
+frames = []
+up = vm.wait_table(10, frames)
 expect(up, "B: the table answers on /health (with the internet, the hardware clock 6 hours behind)")
+# The screen while the stick starts (D-442): never white, and the board's felt colour (X's background, then the
+# starting page) before the table answers. The frames as pictures: the first felt one and the last one.
+for t, white, felt, w, h, _ in frames:
+    print(f"B: frame at {t:5.1f} s ({w}x{h}): white {white:.2f}, felt {felt:.2f}", flush=True)
+expect(bool(frames), "B: the screen could be looked at while the stick starts")
+expect(all(white < 0.5 for _, white, *_ in frames), "B: the screen is never white while the stick starts (D-442)")
+felt_frames = [f for f in frames if f[2] > 0.5]
+expect(bool(felt_frames), "B: the screen shows the felt colour (the starting page) before the table answers (D-442)")
+for label, f in (("B-starting", felt_frames[0] if felt_frames else None), ("B-starting-last", frames[-1] if frames else None)):
+    if f:
+        ppm_to_png(f[5], os.path.join(OUT, f"screen-{label}.png"))
 t_up = datetime.datetime.now(datetime.timezone.utc)
 PHONE_ZONE = "America/Chicago"
 if up:
@@ -360,6 +431,7 @@ if b and a:
         if "about:" in line or "--- sound" in line:
             print("  " + line, flush=True)
     page = b.get("home/rw/table/.local/share/game-table-iso/computer-page.log", "")
+    expect("starting page: on the screen" in page, "B: the starting page was on the screen and asked for the start's progress (D-442)")
     expect("QR codes for the phone's game key page: ok" in page, "B: the computer page runs, with QR codes for the phone's game key page (D-417)")
     # The time zone (D-420): the phone's taken, the system's set (the session's timedatectl), the RTC untouched (above).
     expect(f"time zone: {PHONE_ZONE}, from a phone at the table" in page, "B: the stick took the first phone's time zone")

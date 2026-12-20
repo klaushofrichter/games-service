@@ -1,7 +1,8 @@
 // Game Table's USB stick (D-414): the page of this computer that the board links to (Advanced › This computer,
 // TABLE_COMPUTER_PAGE): choose a Wi-Fi network and type its password once (NetworkManager keeps it on the stick's memory
 // partition), the keyboard's layout, power off and restart, and back to the board.
-//   node computer-page.mjs --port 8090 --board http://localhost:8080/board/
+//   node computer-page.mjs --port 8090 --board http://localhost:8080/board/ [--progress FILE]
+// (--progress: the session's progress file of this start, for the starting page, D-442.)
 // Only on 127.0.0.1, for the board's own browser: requests must name this page as their host, and a form sent to it
 // must come from it (Origin), so no other page, in this browser or on the network, can use it. No dependencies: the
 // Node.js of the table's package runs it; NetworkManager does the work through nmcli (its polkit rule allows the
@@ -14,6 +15,7 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { bootStatus, statusScript } from "./boot-progress.mjs";
 import { downloads, waitForClock, clockState, lanAddress, phoneServer, phoneTokens, runStarter, parseStarterJson, GAME_KEY_RE, cleanKey } from "./game-key-page.mjs";
 
 /** The table's starter (the Linux package), for the private games (D-417). */
@@ -520,31 +522,15 @@ ${s.brightness ? `<h2>Screen brightness</h2><form method="post" action="/brightn
 }
 
 /**
- * The kiosk browser's first page while the table starts (the session opens it at once): it asks the table every half
- * second and goes to the board as soon as the table answers. Nothing to load but itself.
+ * The kiosk browser's first page while the table starts (D-442): `starting.html` beside this file, which the session
+ * opens from the stick itself (file://), so it shows before this page answers; here too, at /starting.
  */
-export function startingPage(board) {
-  const health = new URL("/health", board).toString();
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Game Table is starting</title>
-<style>html,body{margin:0;height:100%;background:#0f1a15;color:#f3ead8;font:26px/1.4 system-ui,sans-serif}
-body{display:grid;place-items:center;text-align:center}h1{font-size:46px;margin:0 0 10px;font-weight:600}
-.faint{color:#c9bfa9;font-size:.8em}.dots::after{content:"";animation:d 1.5s steps(4) infinite}
-@keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}</style></head>
-<body><div><h1>Game Table is starting<span class="dots"></span></h1>
-<div class="faint">The board appears by itself in a moment. <span id="s"></span></div></div>
-<script>
-const t0 = Date.now();
-const go = () => (location.href = ${JSON.stringify(board)});
-async function look() {
-  try {
-    await fetch(${JSON.stringify(health)}, { mode: "no-cors", cache: "no-store" }); // any answer: the table is up
-    return go();
-  } catch {}
-  document.getElementById("s").textContent = Math.round((Date.now() - t0) / 1000) + " s";
-  setTimeout(look, 500);
-}
-look();
-</script></body></html>`;
+export const STARTING_FILE = join(dirname(fileURLToPath(import.meta.url)), "starting.html");
+
+/** The session's progress file of this start (D-442), as the starting page shows it: a script for its `gtBoot`. */
+export async function bootStatusScript(progressFile, publicRepos) {
+  const text = progressFile ? await readFile(progressFile, "utf8").catch(() => "") : "";
+  return statusScript(bootStatus(text, publicRepos));
 }
 
 async function body(req) {
@@ -563,7 +549,8 @@ async function restartTableDefault(file) {
   await run("pkill", ["-TERM", "-f", "launch.ts --kiosk"]);
 }
 
-export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile), zones = timeZones() } = {}) {
+export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile), zones = timeZones(), progress = null, publicRepos = String(env.GAME_TABLE_PUBLIC_REPOS ?? "").split(/[\s,]+/).filter(Boolean) } = {}) {
+  let statusAsked = false;
   const tokens = phoneTokens();
   // Before a key's download, the clock set from the network (D-417), for at most 20 s.
   const dl = downloads(starter, { env, prepare: () => waitForClock(20_000) });
@@ -587,7 +574,12 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
         await zones.report((await jsonBody(req))?.timeZone);
         return send(200, "application/json", JSON.stringify(await zones.state()));
       }
-      if (req.method === "GET" && url.pathname === "/starting") return send(200, "text/html; charset=utf-8", startingPage(board));
+      if (req.method === "GET" && url.pathname === "/starting") return send(200, "text/html; charset=utf-8", await readFile(STARTING_FILE, "utf8"));
+      // The start's progress for the starting page (D-442); its first request is logged: the page is on the screen.
+      if (req.method === "GET" && url.pathname === "/boot-status.js") {
+        if (!statusAsked) (statusAsked = true), console.log("starting page: on the screen, asking for the start's progress");
+        return send(200, "text/javascript; charset=utf-8", await bootStatusScript(progress, publicRepos));
+      }
       if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? "", url.searchParams.get("confirm") ?? ""));
       // What the page watches while a download runs or the phone's code is shown (never the key).
       if (req.method === "GET" && url.pathname === "/status") {
@@ -704,7 +696,7 @@ if (import.meta.main) {
     const i = process.argv.indexOf(`--${n}`);
     return i > 0 ? process.argv[i + 1] : d;
   };
-  start(Number(arg("port", "8090")), arg("board", "http://localhost:8080/board/"), { starter: arg("starter", STARTER_DEFAULT), phonePort: Number(arg("phone-port", String(PHONE_PORT_DEFAULT))) });
+  start(Number(arg("port", "8090")), arg("board", "http://localhost:8080/board/"), { starter: arg("starter", STARTER_DEFAULT), phonePort: Number(arg("phone-port", String(PHONE_PORT_DEFAULT))), progress: arg("progress", null) });
   console.log(`computer page on http://127.0.0.1:${arg("port", "8090")}/`);
   try {
     qrcode();
