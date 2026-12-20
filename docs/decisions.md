@@ -6121,3 +6121,10 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   dedicated game pages. We should go to that page for the game directly, and eliminate the windows that pop up."
   Each card in *… games, and room for yours* (`/#games`) is a link to `/games/<id>` (D-344); the close-up (D-179: the
   board's picture, the phone's, the description and links) and its styles and script are removed. The filters stay.
+- **D-434 · 2026-12-20 · Klaus** — **The phone's sheets have no Close button at the bottom; ✕ top right closes them.**
+  Klaus: "on the phone, when looking at the Rules, there is a (X) on top and a (close) at the bottom. I think we can
+  remove the (close) and still be able to close the rules display … we can do that for all games and gain more phone
+  space for the rules." The sheet of D-099 and D-108 (the rules, the terms, Change name) keeps ✕, the backdrop and
+  Escape; its body takes the button's room. The yes/no question of D-158 keeps its two buttons (*Stay* and the
+  confirming one), now added by that question itself. Changes: `public/deck/deck.js` (`openSheet`, `confirmSheet`).
+  Checks: `scripts/e2e/play.py rules` (no button below the rules; ✕, the backdrop and Escape close them).
