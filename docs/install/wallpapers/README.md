@@ -1,6 +1,6 @@
 # Desktop backgrounds for a Game Table PC
 
-Ten 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
+Eleven 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
 2026-12-11). Generated with Higgsfield (gpt_image_2_6) and cropped to Full HD.
 
 | File | Theme |
@@ -15,10 +15,11 @@ Ten 1920×1080 desktop backgrounds that show the game table, made for the Game T
 | `game-table-backgammon.jpg` | backgammon seen from the board itself: towering checkers, two big dice and the doubling cube |
 | `game-table-chess.jpg` | chess seen from the board: black king and knight square off against the white queen and rook, cold and tense |
 | `game-table-copper-pipes.jpg` | Copper Pipes: copper pipes, valves, gauges and a geared crank machine in a dark brick room with steam and an oily floor |
+| `game-table-mahjong.jpg` | Mahjong in the manner of a Hokusai woodblock print: Mount Fuji above a lake with fishing boats and cranes, and on a hill a row of banners with the wind and dragon tiles (東 南 西 北 中 發) and the bird of the one of bamboo |
 
 **Layout:** the subject sits centre-right. The left part, where a desktop's icon column usually is
 (about the left 430 px and the top half), and the far right edge are kept dark and empty, so icons
-there stay readable (the GE150 and Skat pictures reach into the top-right corner). No text in the pictures.
+there stay readable (the GE150 and Skat pictures reach into the top-right corner). No text in the pictures, apart from the tile characters on the Mahjong banners.
 The Copper Pipes title picture is the exception to both: its board fills the screen, and its title arches over the Boiler.
 
 On Klaus's table PC they live in `~/Pictures/game-table-wallpapers/`. A script there picks one at
