@@ -121,6 +121,10 @@ describe("the phone's Rules sheet (D-435)", () => {
       ["Deal number", "General"],
     ]);
     expect(shown[0]).not.toHaveProperty("group");
+    // Choices read as their labels; a switch and a number keep their value (the phone shows On/Off and the number).
+    expect(shown.map((s: { text?: string }) => s.text)).toEqual(["Hong Kong", "Dragon", undefined, "5 seconds", "No limit", undefined, "None", undefined]);
+    expect(shown[3].value).toBe("5");
+    expect(shown[5]).toEqual({ label: "Draw automatically", value: false, group: "Multiplayer" });
     // The games list carries the groups to the board.
     const lantern = (await t.ok("GET", "/games")).find((g: { id: string }) => g.id === "lantern");
     expect(lantern.settings[1].group).toEqual({ id: "solo", title: "Solo", note: "One player alone at the board." });

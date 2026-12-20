@@ -6184,3 +6184,10 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   resolving, where headings go, the phone's list), `scripts/e2e/setting_groups.py` with the test games Lantern and
   Plain Lantern (`tests/fixtures/setting-groups`: the headings in the window, the settings and the phone's sheet; a
   game without groups unchanged); `scripts/e2e/play.py rules` counts the sheet's settings without heading rows.
+  Two display fixes with it, Klaus's for the release: the window that chooses the game drew a setting with `when` that
+  didn't apply when it opened as a text box (a choice or switch stayed one once it applied, a switch reading "true");
+  it now keeps its kind, disabled, hidden and at its default, and goes back to its default when it stops applying.
+  And *At this table* showed a choice's stored value ("hk", "5", "0"): `settingsShown` adds `text`, the value's
+  `labels` entry ("Hong Kong", "5 seconds", "No limit"), which the phone shows in the text's own font; switches stay
+  On/Off and numbers as they are. The board's settings already showed labels. Checks: the same unit test and browser
+  check (the kinds of fields that don't apply yet; the sheet's values).

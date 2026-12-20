@@ -56,21 +56,13 @@
     },
     {
       "key": "pearl",
-      "type": "enum",
-      "default": "small",
+      "type": "bool",
+      "default": true,
       "label": "The dragon's pearl",
       "when": {
         "layout": "dragon"
       },
-      "group": "solo",
-      "values": [
-        "small",
-        "large"
-      ],
-      "labels": {
-        "small": "Small",
-        "large": "Large"
-      }
+      "group": "solo"
     },
     {
       "key": "claimSeconds",

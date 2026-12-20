@@ -760,15 +760,19 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
         const on = settingActive(f, now, fields);
         return `<input type="hidden" name="${esc(f.key)}" value="${on ? esc(v ?? "") : ""}" ${on ? "" : "disabled"}>${pictureButton(f, v, pictureGame, `data-pictures="${esc(f.key)}"`)}`;
       }
-      // A setting that doesn't apply now (D-245): disabled and blank; a random one that does, with a fresh value.
-      if (!settingActive(f, now, fields)) return padInput(f, "", true);
+      // A setting that doesn't apply now (D-245): disabled, at its default (a number blank), and hidden; it keeps its
+      // kind (a pulldown, a switch), so that it is the right field once it applies (D-435). A random one that does
+      // apply gets a fresh value.
+      const off = !settingActive(f, now, fields);
+      const dis = off ? "disabled" : "";
+      if (off) v = f.default;
       // (A number: an AI option's `random` value, D-226, is drawn by the table or the exchange window, D-352.)
-      if (f.random && f.type !== "enum" && (v === undefined || v === f.default)) v = now[f.key] = randomFor(f);
+      else if (f.random && f.type !== "enum" && (v === undefined || v === f.default)) v = now[f.key] = randomFor(f);
       // Numbers on the number pad, text on the board's keyboard (D-250, D-252): the board has no keyboard of its own.
-      if (f.type === "int" || f.type === "number" || f.type === "string") return padInput(f, v);
-      if (f.type === "enum") return pickWrap(`<select name="${f.key}">${f.values.map((x) => `<option value="${esc(x)}" ${String(v) === x ? "selected" : ""}>${esc(labelFor(f, x))}</option>`).join("")}</select>`);
-      if (f.type === "bool") return `<input type="checkbox" name="${f.key}" ${v ? "checked" : ""}>`;
-      return `<input type="text" name="${f.key}" value="${esc(v ?? "")}">`;
+      if (f.type === "int" || f.type === "number" || f.type === "string") return padInput(f, v, off);
+      if (f.type === "enum") return pickWrap(`<select name="${f.key}" ${dis}>${f.values.map((x) => `<option value="${esc(x)}" ${String(v) === x ? "selected" : ""}>${esc(labelFor(f, x))}</option>`).join("")}</select>`);
+      if (f.type === "bool") return `<input type="checkbox" name="${f.key}" ${v ? "checked" : ""} ${dis}>`;
+      return `<input type="text" name="${f.key}" value="${esc(v ?? "")}" ${dis}>`;
     };
     d.innerHTML = `<div class="dialog form"><h2>${esc(title)}</h2>${intro ? `<div class="muted form-intro">${esc(withSettings(intro, fields, values))}</div>` : ""}
       <div class="fields">${fields.map((f, i) => `${heads[i] ? `<div class="fields-group" data-group="${esc(heads[i].id)}"><div class="eyebrow">${esc(heads[i].title)}</div>${heads[i].note ? `<div class="faint">${esc(heads[i].note)}</div>` : ""}</div>` : ""}<label ${settingActive(f, now, fields) ? "" : "hidden"}><span>${esc(f.label ?? f.key)}</span>${input(f)}${f.hints && !inIntro.has(f.key) ? `<small class="field-hint" data-hint="${f.key}">${esc(hintFor(f, now[f.key] ?? f.default))}</small>` : ""}</label>`).join("") || `<div class="faint">${state?.game ? "Nothing to set for this game." : "Pick a game to choose how it plays."}</div>`}</div>
@@ -798,10 +802,12 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
         if (on === !el.disabled) continue;
         el.disabled = !on;
         el.closest("label").hidden = !on;
-        if (!on) el.value = "";
-        else {
-          el.value = String(f.random ? randomFor(f) : f.default ?? "");
-        }
+        // Back to its default either way (a switch by `checked`, D-435); a number is blank while it doesn't apply, and a
+        // random one gets a fresh value when it comes to.
+        if (f.type === "bool") el.checked = !!f.default;
+        else if (f.type === "enum") el.value = String(f.default ?? "");
+        else if (!on) el.value = "";
+        else el.value = String(f.random ? randomFor(f) : f.default ?? "");
       }
     };
     // A choice's description follows the choice (D-246).

@@ -75,6 +75,17 @@ try:
         assert first_field_after(board, "General") == "seed"
         assert first_field_after(board, "New AI players") == "newAi:level"
         assert "One player alone at the board." in form.locator(".fields-group[data-group=solo]").inner_text()
+        # A setting that doesn't apply yet keeps its kind (D-435): a switch and a pulldown, disabled and hidden, never a
+        # text box; once it applies it is the switch or pulldown at its default.
+        def kind(name):
+            return form.locator(f"[name={name}]").evaluate("e => [e.tagName, e.type, e.disabled, e.closest('label').hidden, e.type === 'checkbox' ? e.checked : e.value]")
+        assert kind("pearl") == ["INPUT", "checkbox", True, True, True], kind("pearl")
+        assert kind("festival") == ["SELECT", "select-one", True, True, "none"], kind("festival")
+        board.select_option(".dialog.form select[name=layout]", "dragon")
+        assert kind("pearl") == ["INPUT", "checkbox", False, False, True], kind("pearl")
+        form.locator("input[name=pearl]").uncheck()
+        board.select_option(".dialog.form select[name=layout]", "turtle")
+        assert kind("pearl") == ["INPUT", "checkbox", True, True, True], kind("pearl")
         # A line above each heading (the look of New AI players, D-392).
         assert form.locator(".fields-group[data-group=multi]").evaluate("e => getComputedStyle(e).borderTopStyle") == "solid"
         # Festival's one setting applies only to the little pagoda: its heading follows it.
@@ -119,6 +130,12 @@ try:
         rows = phone.evaluate("() => [...document.querySelectorAll('.rules-settings tr')].map((r) => r.classList.contains('group-head') ? '# ' + r.textContent.trim() : r.cells[0].textContent)")
         assert rows[:3] == ["Rules", "# Solo", "Layout"], rows
         assert rows[-2:] == ["# General", "Deal number"], rows
+        # Values as they read (D-435): a choice's label, On/Off for a switch, a number as it is.
+        values = dict(phone.evaluate("() => [...document.querySelectorAll('.rules-settings tr:not(.group-head)')].map((r) => [r.cells[0].textContent, r.cells[1].textContent])"))
+        assert values["Rules"] == "Hong Kong" and values["Layout"] == "Little pagoda", values
+        assert values["Time to claim a discard"] == "5 seconds" and values["Time per turn"] == "No limit", values
+        assert values["Draw automatically"] == "Off" and values["Lantern festival tiles"] == "None", values
+        assert values["Deal number"].isdigit(), values
         wide = phone.evaluate("() => [...document.querySelectorAll('.rules-settings *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length")
         assert wide == 0, "the settings stick out of the phone"
         phone.screenshot(path=os.path.join(OUT, "setting-groups-phone.png"))

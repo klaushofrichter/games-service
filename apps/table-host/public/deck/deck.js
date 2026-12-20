@@ -514,8 +514,9 @@ async function openRules() {
   const shown = (g.settingsShown ?? []).filter((s) => s.value !== undefined);
   const settings = shown.length
     ? `<div class="rules-settings"><div class="eyebrow">At this table</div><table>${shown
-        // The game's setting groups (D-435): a short heading row where the group changes.
-        .map((s, i) => `${s.group && s.group !== shown[i - 1]?.group ? `<tr class="group-head ${i ? "" : "first"}"><th colspan="2">${esc(s.group)}</th></tr>` : ""}<tr><td>${esc(s.label)}</td><td>${esc(typeof s.value === "boolean" ? (s.value ? "On" : "Off") : s.value)}</td></tr>`)
+        // The game's setting groups (D-435): a short heading row where the group changes. A choice reads as its label,
+        // a switch On or Off, in the text's own font; numbers stay in the mono font.
+        .map((s, i) => `${s.group && s.group !== shown[i - 1]?.group ? `<tr class="group-head ${i ? "" : "first"}"><th colspan="2">${esc(s.group)}</th></tr>` : ""}<tr><td>${esc(s.label)}</td>${s.text !== undefined || typeof s.value === "boolean" ? `<td class="word">` : "<td>"}${esc(s.text ?? (typeof s.value === "boolean" ? (s.value ? "On" : "Off") : s.value))}</td></tr>`)
         .join("")}</table></div>`
     : "";
   try {

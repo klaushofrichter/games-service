@@ -467,10 +467,11 @@ export interface LobbyState {
     /** Where the game's rules for players are (`/games/<id>/how-to-play.md`), or null if it ships none (D-099). */
     howToPlay: string | null;
     /**
-     * The chosen settings as the rules page lists them: label and value, in the manifest's order, with the title of the
-     * setting's group (D-435), if it has one.
+     * The chosen settings as the rules page lists them: label and value, in the manifest's order; for a choice also
+     * `text`, its value as it reads (the manifest's `labels`, D-435); and the title of the setting's group (D-435), if
+     * it has one.
      */
-    settingsShown: { label: string; value: unknown; group?: string }[];
+    settingsShown: { label: string; value: unknown; text?: string; group?: string }[];
   } | null;
   /** Seat layouts that may be chosen now: the selected game's, or, with none selected, any visible game's. */
   layouts: SeatLayout[];

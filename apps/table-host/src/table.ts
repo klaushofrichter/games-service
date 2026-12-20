@@ -436,7 +436,12 @@ export class Table extends EventEmitter {
             storage: this.selected.game.manifest.storage,
             quietIntents: this.selected.game.manifest.quietIntents ?? [],
             howToPlay: howToPlayUrl(this.selected.game),
-            settingsShown: this.selected.game.manifest.settings.map((s) => ({ label: s.label ?? s.key, value: this.selected!.settings[s.key], ...(s.group ? { group: s.group.title } : {}) })),
+            settingsShown: this.selected.game.manifest.settings.map((s) => {
+              const value = this.selected!.settings[s.key];
+              // A choice reads as the board shows it, its `labels` (D-435): "Hong Kong", not "hk".
+              const text = s.type === "enum" && value !== undefined ? s.labels?.[String(value)] ?? String(value) : undefined;
+              return { label: s.label ?? s.key, value, ...(text !== undefined ? { text } : {}), ...(s.group ? { group: s.group.title } : {}) };
+            }),
           }
         : null,
       layouts: this.allowedLayouts(),
