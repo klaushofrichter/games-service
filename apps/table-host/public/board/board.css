@@ -1,4 +1,8 @@
 html, body { overflow: hidden; }
+/* A touch screen at a table (D-438): a long press or a drag never selects text, not on a card, a title or a game's
+   own board; fields that take typing keep it. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
 
 #stage { position: fixed; inset: 0; }
 /* Centred by position, not by grid: a grid start-aligns an item wider than the window (any screen under 1920 px). */
@@ -100,6 +104,7 @@ html, body { overflow: hidden; }
 .tile.featured .place { color: var(--brass); }
 .tile.example .place { color: var(--ink-faint); font-weight: 500; }
 .tile.example .title { color: var(--ink-soft); }
+.tile.test-game .place { color: var(--ink-faint); font-weight: 500; }
 /* An experiment (D-426): a dashed outline and no fill, so nobody takes it for a finished game. */
 .tile.preview { border: 2px dashed var(--ink-faint); background: transparent; }
 .tile.preview .place { color: var(--ink-soft); font-weight: 600; letter-spacing: 0.08em; }

@@ -266,6 +266,12 @@ describe("game selection gating", () => {
     expect(games.map((g: any) => g.lobby)).toEqual(["standard", "standard", "standard", "standard", "example", "standard", "standard", "standard"]);
   });
 
+  it("marks test games as such and no other game (D-437)", async () => {
+    const games = await t.ok("GET", "/games");
+    expect(games.filter((g: any) => g.test).map((g: any) => g.id)).toEqual(["card-sling", "lamps", "quartet"]);
+    expect(games.filter((g: any) => "test" in g && !g.test)).toEqual([]);
+  });
+
   it("a local preview is listed last, after test games, only on a table that shows previews; elsewhere it can't be chosen (D-426)", async () => {
     // Copies of Coin Flip beside games/ (its rules import the SDK by relative path): an experiment and a standard game.
     const dir = await mkdtemp(join(GAMES, "../.test-games-"));
