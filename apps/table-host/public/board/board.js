@@ -8,6 +8,7 @@ import { isPictureChoice, labelFor, pictureCards, pictureFace, sideways, turnBut
 import { PAGE_SIZE, dragOffset, jumpStep, neighbours, pageCount, pageStride, releaseSpeed, settle, snapMs, wrapPage } from "/board/games-pager.js";
 import { localQrOffered, localQrSrc, localQrWindow } from "/board/local-qr.js";
 import { PICTURE_EVERY_MS, PICTURE_FADE_MS, SAVER_STYLES, WALLPAPERS, clockText, clockZone, driftStep, nextWallpaper, saverQr, saverStyle, screenPoint, wallpaperUrl } from "/board/saver.js";
+import { groupHeads } from "/board/setting-groups.js";
 
 const KEY = window.TABLE_KEY;
 /** The local address's QR code over the lobby's QR code (D-409), open or not; drawn by joinPanel(). */
@@ -750,6 +751,8 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
     d.className = "dialog-backdrop";
     const now = { ...values };
     const inIntro = hintsInText(intro);
+    // A heading where the fields change group (D-436): the game's setting groups, then "New AI players" (D-392).
+    const heads = groupHeads(fields);
     const input = (f) => {
       let v = values[f.key] ?? f.default;
       // A picture choice (D-373): its value in a hidden field, and a button showing it that opens the window of cards.
@@ -757,18 +760,22 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
         const on = settingActive(f, now, fields);
         return `<input type="hidden" name="${esc(f.key)}" value="${on ? esc(v ?? "") : ""}" ${on ? "" : "disabled"}>${pictureButton(f, v, pictureGame, `data-pictures="${esc(f.key)}"`)}`;
       }
-      // A setting that doesn't apply now (D-245): disabled and blank; a random one that does, with a fresh value.
-      if (!settingActive(f, now, fields)) return padInput(f, "", true);
+      // A setting that doesn't apply now (D-245): disabled, at its default (a number blank), and hidden; it keeps its
+      // kind (a pulldown, a switch), so that it is the right field once it applies (D-436). A random one that does
+      // apply gets a fresh value.
+      const off = !settingActive(f, now, fields);
+      const dis = off ? "disabled" : "";
+      if (off) v = f.default;
       // (A number: an AI option's `random` value, D-226, is drawn by the table or the exchange window, D-352.)
-      if (f.random && f.type !== "enum" && (v === undefined || v === f.default)) v = now[f.key] = randomFor(f);
+      else if (f.random && f.type !== "enum" && (v === undefined || v === f.default)) v = now[f.key] = randomFor(f);
       // Numbers on the number pad, text on the board's keyboard (D-250, D-252): the board has no keyboard of its own.
-      if (f.type === "int" || f.type === "number" || f.type === "string") return padInput(f, v);
-      if (f.type === "enum") return pickWrap(`<select name="${f.key}">${f.values.map((x) => `<option value="${esc(x)}" ${String(v) === x ? "selected" : ""}>${esc(labelFor(f, x))}</option>`).join("")}</select>`);
-      if (f.type === "bool") return `<input type="checkbox" name="${f.key}" ${v ? "checked" : ""}>`;
-      return `<input type="text" name="${f.key}" value="${esc(v ?? "")}">`;
+      if (f.type === "int" || f.type === "number" || f.type === "string") return padInput(f, v, off);
+      if (f.type === "enum") return pickWrap(`<select name="${f.key}" ${dis}>${f.values.map((x) => `<option value="${esc(x)}" ${String(v) === x ? "selected" : ""}>${esc(labelFor(f, x))}</option>`).join("")}</select>`);
+      if (f.type === "bool") return `<input type="checkbox" name="${f.key}" ${v ? "checked" : ""} ${dis}>`;
+      return `<input type="text" name="${f.key}" value="${esc(v ?? "")}" ${dis}>`;
     };
     d.innerHTML = `<div class="dialog form"><h2>${esc(title)}</h2>${intro ? `<div class="muted form-intro">${esc(withSettings(intro, fields, values))}</div>` : ""}
-      <div class="fields">${fields.map((f) => `${f.group ? `<div class="fields-group" data-group="${esc(f.group.id)}"><div class="eyebrow">${esc(f.group.title)}</div>${f.group.note ? `<div class="faint">${esc(f.group.note)}</div>` : ""}</div>` : ""}<label ${settingActive(f, now, fields) ? "" : "hidden"}><span>${esc(f.label ?? f.key)}</span>${input(f)}${f.hints && !inIntro.has(f.key) ? `<small class="field-hint" data-hint="${f.key}">${esc(hintFor(f, now[f.key] ?? f.default))}</small>` : ""}</label>`).join("") || `<div class="faint">${state?.game ? "Nothing to set for this game." : "Pick a game to choose how it plays."}</div>`}</div>
+      <div class="fields">${fields.map((f, i) => `${heads[i] ? `<div class="fields-group" data-group="${esc(heads[i].id)}"><div class="eyebrow">${esc(heads[i].title)}</div>${heads[i].note ? `<div class="faint">${esc(heads[i].note)}</div>` : ""}</div>` : ""}<label ${settingActive(f, now, fields) ? "" : "hidden"}><span>${esc(f.label ?? f.key)}</span>${input(f)}${f.hints && !inIntro.has(f.key) ? `<small class="field-hint" data-hint="${f.key}">${esc(hintFor(f, now[f.key] ?? f.default))}</small>` : ""}</label>`).join("") || `<div class="faint">${state?.game ? "Nothing to set for this game." : "Pick a game to choose how it plays."}</div>`}</div>
       ${note ? `<div class="faint form-note">${linkified(note)}</div>` : ""}
       <div class="actions">${removeLabel ? `<button class="danger" data-x="remove" style="margin-right:auto">${esc(removeLabel)}</button>` : ""}<button data-x="no">Cancel</button><button class="primary" data-x="yes">${esc(okLabel)}</button></div></div>`;
     // The description follows the settings while they change (D-238): "first to 8 points" as 8 is typed.
@@ -795,10 +802,12 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
         if (on === !el.disabled) continue;
         el.disabled = !on;
         el.closest("label").hidden = !on;
-        if (!on) el.value = "";
-        else {
-          el.value = String(f.random ? randomFor(f) : f.default ?? "");
-        }
+        // Back to its default either way (a switch by `checked`, D-436); a number is blank while it doesn't apply, and a
+        // random one gets a fresh value when it comes to.
+        if (f.type === "bool") el.checked = !!f.default;
+        else if (f.type === "enum") el.value = String(f.default ?? "");
+        else if (!on) el.value = "";
+        else el.value = String(f.random ? randomFor(f) : f.default ?? "");
       }
     };
     // A choice's description follows the choice (D-246).
@@ -816,7 +825,16 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
         b.setAttribute("aria-label", `${f.label ?? f.key}: ${labelFor(f, v)}. Tap to choose`);
       }
     };
-    const follow = (e) => (e && digitsOnly(e), whens(), hints(), faces(), introEl() && (introEl().textContent = withSettings(intro, fields, current())));
+    // A group's heading goes with its last field shown (D-436): a group whose settings all don't apply now has none.
+    const headsShown = () => {
+      for (const h of d.querySelectorAll(".fields-group")) {
+        let shown = false;
+        for (let el = h.nextElementSibling; el && !el.classList.contains("fields-group"); el = el.nextElementSibling) if (el.tagName === "LABEL" && !el.hidden) shown = true;
+        h.hidden = !shown;
+      }
+    };
+    headsShown();
+    const follow = (e) => (e && digitsOnly(e), whens(), headsShown(), hints(), faces(), introEl() && (introEl().textContent = withSettings(intro, fields, current())));
     d.addEventListener("click", (e) => {
       const b = e.target.closest?.("[data-pictures]");
       if (!b) return;
@@ -1566,13 +1584,18 @@ function openSettings() {
     };
     // (during a game, a setting the game itself lets change is the game's own item, not a locked row as well)
     const rows = fields.filter((f) => settingActive(f, cur, fields) && (editable || !items.some((it) => it.setting === f.key)));
+    const heads = groupHeads(rows);
     const gameSettings = rows.length
       ? `<div class="group game-rules ${editable ? "" : "locked"}"><div class="eyebrow">${esc(state.game.name)} · game settings${editable ? "" : ` <span class="lock" aria-label="locked">🔒 locked during the game</span>`}</div>
-          ${rows.map((f) => {
+          ${rows.map((f, i) => {
             // What the choice means (D-246); during a game the game's own items say what it means now (D-249), so the
             // locked row doesn't repeat it.
             const hint = editable ? hintFor(f, cur[f.key] ?? f.default) : "";
-            return `<div class="row ${hint ? "with-hint" : ""}"><span>${esc(f.label ?? f.key)}${hint ? `<small class="row-hint">${esc(hint)}</small>` : ""}</span>${setting(f)}</div>`;
+            // The game's setting groups (D-436): a heading where the group changes, a line above all but the first.
+            const head = heads[i]
+              ? `<div class="setting-group ${i ? "" : "first"}" data-group="${esc(heads[i].id)}"><div class="eyebrow">${esc(heads[i].title)}</div>${heads[i].note && editable ? `<div class="faint">${esc(heads[i].note)}</div>` : ""}</div>`
+              : "";
+            return `${head}<div class="row ${hint ? "with-hint" : ""}"><span>${esc(f.label ?? f.key)}${hint ? `<small class="row-hint">${esc(hint)}</small>` : ""}</span>${setting(f)}</div>`;
           }).join("")}
           ${editable ? "" : `<div class="faint" style="font-size:.7em;margin-top:6px">These can be changed before the game starts.</div>`}</div>`
       : "";
