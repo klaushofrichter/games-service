@@ -3,8 +3,9 @@
   python3 scripts/site-screenshots.py ../extra-games pages skat chess         # only some
   python3 scripts/site-screenshots.py ../extra-games pages copper-pipes       # Copper Pipes alone
   python3 scripts/site-screenshots.py ../extra-games pages nebula-express     # Nebula Express alone
+  python3 scripts/site-screenshots.py ../extra-games pages mahjong            # Mahjong alone (solo, then four players)
   python3 scripts/site-screenshots.py ../extra-games pages --synth=../synth-game --ge150=../ge150pro-game
-A Table Host with the fifteen public games (built in, extra-games, synth-game, ge150pro-game) plays each game with
+A Table Host with the sixteen public games (built in, extra-games, synth-game, ge150pro-game) plays each game with
 AI players, and a phone where it has one, and saves 3 to 12 pictures per game for the carousel on its page: the
 settings window, the lobby, boards at several moments and player counts, phones, AI players' windows, the end. They go
 to apps/cloud/public/site/games/<id>/ as WebP (boards 1600 x 900, phones 500 px wide), and their order and captions to
@@ -740,9 +741,267 @@ def nebula_express(g):
     time.sleep(0.8)
     g.stats("results", "Awards and Results: awards such as Space Tycoon, Toll Baron and Grand Tour.")
 
+def mj_ask(ph, button):
+    """Mahjong (extra-games): a solo button on the phone that asks first (Hint, Undo, Reset, Give up): tap it, then yes."""
+    ph.locator(f'.mjd-solo-buttons [data-do="{button}"]').click()
+    ph.locator(".mjd-ask:not([hidden]) .mjd-yes").click()
+    ph.wait_for_selector(".mjd-ask", state="hidden")
+
+
+def mj_tap(page, sel):
+    """A tap where a finger would land: the middle of the element, through whatever lies on top."""
+    b = page.locator(sel).first.bounding_box()
+    page.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+
+
+def mj_left(board):
+    return board.locator(".mjs-tile:not(.gone)").count()
+
+
+def mj_hint_pair(board, ph):
+    """Hint, then take the two tiles it lights. False when the deal is over or no hint came."""
+    if phase() != "active":
+        return False
+    n = mj_left(board)
+    mj_ask(ph, "hint")
+    wait(lambda: board.locator(".mjs-tile.hint").count() == 2, 5, "the hint's two tiles")
+    for el in board.locator(".mjs-tile.hint").all():
+        mj_tap(board, f'.mjs-tile[data-i="{el.get_attribute("data-i")}"]')
+        time.sleep(0.25)
+    wait(lambda: mj_left(board) == n - 2 or phase() != "active", 5, "the pair taken")
+    return True
+
+
+def mj_deal(board, ph, n, layout, count):
+    """New deal… on the phone: another deal number and layout."""
+    ph.locator('.mjd-solo-buttons [data-do="deal"]').click()
+    ph.locator(".mjd-ask-extra input").fill(str(n))
+    ph.locator(".mjd-ask-extra select").select_option(layout)
+    ph.locator(".mjd-ask:not([hidden]) .mjd-yes").click()
+    wait(lambda: board.locator(".mjs-tile").count() == count and f"Deal #{n}" in board.text_content(".mjs-status"), 10, f"deal #{n} on the {layout}")
+    time.sleep(1.2)
+
+
+def mj_looks(board, ph, design, background):
+    """The tiles' design and the background, chosen on the phone (solo): the board follows at once."""
+    ph.locator(".mjd-design-pick").select_option(design)
+    ph.locator(".mjd-bg-pick").select_option(background)
+    wait(lambda: board.locator(f".mj-root[data-design={design}][data-background={background}]").count() == 1, 5, f"{design} tiles on {background}")
+    time.sleep(1.2)
+
+
+def mj_turn(board, ph, seen, g):
+    """Klaus's next action in the four-player game, if he has one: answer a claim window (the first claim he can make is
+    taken, once, the others declined), draw (the first time by pulling the wall's live end into his box on the board),
+    or discard the tile he drew by tapping it twice. True if he acted."""
+    if ph.locator(".mjd-claim").count():
+        if ph.locator(".mjd-claim-buttons button.on").count():
+            return False
+        go = ph.locator(".mjd-claim-buttons [data-claim-go]")
+        if go.count() and not seen.get("claim"):
+            if "Mahjong" not in go.inner_text():
+                time.sleep(0.4)
+                g.shot("claim", "A discard you can use: Claim, with the tile, or Decline, while the bar runs down.", ph, "phone")
+                g.landing("mahjong-phone.webp", ph, "phone")
+                seen["claim"] = True
+            go.click()
+            wait(lambda: ph.locator(".mjd-claim-buttons button.on, .mjd-claim.pulled").count() > 0 or not ph.locator(".mjd-claim").count(), 5, "the claim answered")
+            if ph.locator(".mjd-claim.pulled").count():
+                for sel in ['[data-claim="win"]', '[data-claim="kong"]', '[data-claim="pung"]', '[data-claim="chow"]']:
+                    if ph.locator(f".mjd-claim-buttons {sel}").count():
+                        ph.locator(f".mjd-claim-buttons {sel}").first.click()
+                        break
+            seen["claimed"] = True
+            return True
+        if go.count() and "Mahjong" in go.inner_text():
+            go.click()
+            return True
+        ph.locator(".mjd-claim-buttons [data-pass]").click()
+        return True
+    if ph.locator('.mjd-actions [data-do="win"]').count():
+        ph.locator('.mjd-actions [data-do="win"]').click()
+        return True
+    if ph.locator('.mjd-actions [data-do="draw"]').count():
+        live = board.locator(".mjb-stack.pull")
+        if not seen.get("pull") and live.count():
+            # At the table: pull the lit end of the wall toward your seat plate and let go in your box.
+            a_, b_ = live.first.bounding_box(), board.locator(".mj-root .kit-plate", has_text="Klaus").first.bounding_box()
+            x0, y0 = a_["x"] + a_["width"] / 2, a_["y"] + a_["height"] / 2
+            x1, y1 = b_["x"] + b_["width"] / 2, b_["y"] + b_["height"] / 2
+            board.mouse.move(x0, y0)
+            board.mouse.down()
+            for i in range(1, 17):
+                board.mouse.move(x0 + (x1 - x0) * i / 16, y0 + (y1 - y0) * i / 16)
+                time.sleep(0.015)
+                if i == 13:
+                    g.shot("pull", "At the table, pull the lit end of the wall into your box to draw; a discard you can claim is pulled the same way.")
+            board.mouse.up()
+            seen["pull"] = True
+            time.sleep(0.8)
+            return True
+        ph.locator('.mjd-actions [data-do="draw"]').click()
+        return True
+    if ph.locator(".mjd-hand.can").count():
+        t = ph.locator(".mjd-tile.drawn") if ph.locator(".mjd-tile.drawn").count() else ph.locator(".mjd-tile").last
+        tid = t.get_attribute("data-tile")
+        t.click()
+        ph.locator(f'.mjd-tile.sel[data-tile="{tid}"]').wait_for(timeout=3000)
+        ph.locator(f'.mjd-tile[data-tile="{tid}"]').click()
+        time.sleep(0.5)
+        return True
+    return False
+
+
+def mahjong(g):
+    # Mahjong (extra-games E-163): two games in one, chosen by the number of players. Alone, solitaire on the board;
+    # with four, the Hong Kong game with the hands on the phones.
+    # Twelve pictures at most (D-344): the settings window, the Hint, the cleared deal, the AI player's window, the
+    # hand at the start and the table mid-hand are played through without a picture.
+    g.setup(1, ["Klaus"], 0, {"layout": "turtle", "seed": 2026})
+    g.start(0)
+    board, ph = g.board, g.phones[0]
+    board.wait_for_selector(".mjs-tile", timeout=20000)
+    ph.wait_for_selector(".mjd-solo", timeout=20000)
+    time.sleep(1)
+    mj_looks(board, ph, "ivory", "jade")
+    # Music on the phone: Zither at 2, made on the board as it plays.
+    ph.locator(".mjd-music-pick").select_option("guzheng")
+    ph.locator(".mjd-volume-pick").select_option("2")
+    time.sleep(0.5)
+    if board.locator(".mjs-music-hint").is_visible():
+        board.locator(".mjs-music-hint").click()
+    # The status in the middle of the top, shown by a tap on the phone's status box.
+    ph.locator("[data-status-toggle]").click()
+    board.wait_for_selector(".mjs-status", state="visible", timeout=5000)
+    for _ in range(6):
+        mj_hint_pair(board, ph)
+    time.sleep(1)
+    g.landing("mahjong.webp")
+    g.reuse("mahjong.webp", "Solitaire alone: the Turtle, 144 tiles in five layers, on Jade felt in the Ivory tiles; the free tiles a little lighter.")
+    mj_ask(ph, "hint")
+    wait(lambda: board.locator(".mjs-tile.hint").count() == 2, 5, "the hint's two tiles")
+    time.sleep(0.6)
+    # Peek, switched on from the phone: the top tile dragged aside shows the tile beneath; it glides back on release.
+    ph.locator(".mjd-peek").click()
+    ph.wait_for_selector(".mjd-peek.on", timeout=5000)
+    board.wait_for_selector(".mjs-tile.lift", timeout=5000)
+    i = board.locator(".mjs-tile.lift").last.get_attribute("data-i")
+    b = board.locator(f'.mjs-tile[data-i="{i}"]').bounding_box()
+    x0, y0 = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    board.mouse.move(x0, y0)
+    board.mouse.down()
+    for k in range(1, 13):
+        board.mouse.move(x0 + 150 * k / 12, y0 + 40 * k / 12)
+        time.sleep(0.02)
+    time.sleep(0.3)
+    g.shot("peek", "Peek, a little cheat: drag a top tile aside to see the one beneath; let go and it glides back.")
+    board.mouse.up()
+    time.sleep(1)
+    g.shot("phone", "The phone in a solo game: the counts, Hint, Undo, Reset, a new deal, Peek, and the tiles, background and music.", ph, "phone")
+    ph.locator(".mjd-peek").click()
+    ph.wait_for_selector(".mjd-peek:not(.on)", timeout=5000)
+    # More layouts, each in other looks, chosen on the phone.
+    mj_deal(board, ph, 314, "pyramid", 138)
+    mj_looks(board, ph, "jade", "lantern")
+    for _ in range(4):
+        mj_hint_pair(board, ph)
+    time.sleep(1)
+    g.shot("pyramid", "The Pyramid on Lantern night, in the Jade tiles.")
+    mj_deal(board, ph, 88, "dragon", 102)
+    mj_looks(board, ph, "lacquer", "ink")
+    time.sleep(0.5)
+    g.shot("dragon", "The Dragon on Ink mountains, in the Lacquer tiles: a body with two humps, a tail and a horned head.")
+    mj_deal(board, ph, 4321, "bridges", 134)
+    mj_looks(board, ph, "clear", "bamboo")
+    g.shot("bridges", "Bridges on the Bamboo mat, in the Clear tiles with large marks for reading from far away.")
+    # No way through: pairs taken off the way, until the phone says at once that the deal can no longer be cleared.
+    mj_deal(board, ph, 7, "pagoda", 72)
+    mj_looks(board, ph, "ivory", "lacquer")
+    for k in range(36):
+        if ph.locator(".mjd-offway").count():
+            break
+        pairs = board.evaluate("""() => { const t = [...document.querySelectorAll('.mjs-tile.free:not(.gone)')].map(e => [+e.dataset.i, +e.dataset.t]);
+          const cls = (x) => { const k = x < 136 ? x >> 2 : 34 + (x - 136); return k >= 38 ? 38 : k >= 34 ? 34 : k; }; const out = [];
+          for (let a = 0; a < t.length; a++) for (let b = a + 1; b < t.length; b++) if (cls(t[a][1]) === cls(t[b][1])) out.push([t[a][0], t[b][0]]);
+          return out; }""")
+        if not pairs:
+            break
+        a_, b_ = pairs[(7 * k) % len(pairs)]
+        n = mj_left(board)
+        mj_tap(board, f'.mjs-tile[data-i="{a_}"]')
+        time.sleep(0.2)
+        mj_tap(board, f'.mjs-tile[data-i="{b_}"]')
+        wait(lambda: mj_left(board) == n - 2 or ph.locator(".mjd-offway").count() > 0, 5, "the pair taken")
+        time.sleep(0.3)
+    if ph.locator(".mjd-offway").count():
+        time.sleep(0.6)
+        g.shot("no-way", "No way through: the phone says at once when a pair leaves no way to clear the deal, and undoes just enough.", ph, "phone")
+        ph.locator(".mjd-offway button").click()
+        ph.wait_for_selector(".mjd-offway", state="detached", timeout=5000)
+    # The Little pagoda cleared, following the hints.
+    if ph.locator('.mjd-solo-buttons [data-do="reset"]:not([disabled])').count():
+        mj_ask(ph, "reset")
+        time.sleep(0.8)
+    for _ in range(40):
+        if not mj_hint_pair(board, ph):
+            break
+    g.finish(30)
+    time.sleep(2)
+
+    # Four players: Klaus by phone and three Hard AI players, one hand of the Hong Kong game.
+    for attempt, seed in enumerate((2024, 77, 1234)):
+        g.setup(4, ["Klaus"], 3, {"length": "hand", "claimSeconds": "8", "seed": seed},
+                      dialog=None, ai_options=[{"level": "hard"}, {"level": "hard"}, {"level": "normal"}])
+        board, ph = g.board, g.phones[0]
+        g.start(0)
+        board.wait_for_selector(".mj-root.mjb-dealing", timeout=20000)
+        time.sleep(2.6)
+        if attempt == 0:
+            g.shot("deal", "Four players: the deal. The dice break the wall, and everyone takes four tiles at a time.")
+        wait(lambda: board.locator(".mj-root.mjb-dealing").count() == 0, 20, "the deal to end")
+        ph.wait_for_selector(".mjd-tile", timeout=10000)
+        time.sleep(1)
+        if attempt == 0:
+            gear_bg = board
+            gear_bg.click("#settings-button")
+            row = gear_bg.locator(".overlay.settings .game-settings .row", has_text=re.compile(r"^\s*Background"))
+            row.wait_for()
+            row.locator("select").select_option(label="Lantern night")
+            gear_bg.click(".overlay.settings [data-close-overlay]")
+        seen, end = {}, time.time() + 420
+        while time.time() < end and phase() == "active":
+            if board.locator(".mjb-panel:not([hidden])").count():
+                if not seen.get("panel"):
+                    time.sleep(1.2)
+                    if "hand-over" not in [s.get("name") for s in g.list]:
+                        g.shot("hand-over", "The hand is over: the winning hand laid out, its faan line by line, and every seat's payment.")
+                    seen["panel"] = True
+                time.sleep(0.5)
+                continue
+            try:
+                acted = mj_turn(board, ph, seen, g)
+            except Exception as e:  # the view moved on under a tap: look again
+                if "Timeout" not in type(e).__name__ and "detached" not in str(e):
+                    raise
+                acted = False
+            if seen.get("claimed") and not seen.get("claimedShot"):
+                time.sleep(1.5)
+                if board.locator(".mjb-seat .mjb-t.claimed").count():
+                    g.shot("claimed", "A claimed set laid down left of the seat plate, the claimed tile rimmed in gold; the discards in rows in front of each seat.")
+                    seen["claimedShot"] = True
+            time.sleep(0.2 if acted else 0.15)
+        g.finish(120)
+        if attempt == 0:
+            g.stats("results", "Awards and Results after a hand: awards such as Biggest Hand, Iron Wall and Flower Garden.")
+        have = {s.get("name") for s in g.list}
+        if "claim" in have and "claimed" in have:
+            break
+        g.new_board()
+
+
 RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "coin-flip": coin_flip,
            "backgammon": backgammon, "liars-dice": liars_dice, "chess": chess, "mexican-train": mexican_train,
-           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
+           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "mahjong": mahjong, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
 
 
 def save(g):

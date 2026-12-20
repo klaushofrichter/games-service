@@ -697,6 +697,92 @@
    "caption": "Awards and Results: awards such as Space Tycoon, Toll Baron and Grand Tour."
   }
  ],
+ "mahjong": [
+  {
+   "src": "/site/mahjong.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Solitaire alone: the Turtle, 144 tiles in five layers, on Jade felt in the Ivory tiles; the free tiles a little lighter."
+  },
+  {
+   "src": "/site/games/mahjong/peek.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Peek, a little cheat: drag a top tile aside to see the one beneath; let go and it glides back."
+  },
+  {
+   "src": "/site/games/mahjong/phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "The phone in a solo game: the counts, Hint, Undo, Reset, a new deal, Peek, and the tiles, background and music."
+  },
+  {
+   "src": "/site/games/mahjong/pyramid.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The Pyramid on Lantern night, in the Jade tiles."
+  },
+  {
+   "src": "/site/games/mahjong/dragon.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The Dragon on Ink mountains, in the Lacquer tiles: a body with two humps, a tail and a horned head."
+  },
+  {
+   "src": "/site/games/mahjong/bridges.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Bridges on the Bamboo mat, in the Clear tiles with large marks for reading from far away."
+  },
+  {
+   "src": "/site/games/mahjong/no-way.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "No way through: the phone says at once when a pair leaves no way to clear the deal, and undoes just enough."
+  },
+  {
+   "src": "/site/games/mahjong/deal.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Four players: the deal. The dice break the wall, and everyone takes four tiles at a time."
+  },
+  {
+   "src": "/site/games/mahjong/pull.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "At the table, pull the lit end of the wall into your box to draw; a discard you can claim is pulled the same way."
+  },
+  {
+   "src": "/site/games/mahjong/claim.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "A discard you can use: Claim, with the tile, or Decline, while the bar runs down."
+  },
+  {
+   "src": "/site/games/mahjong/claimed.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A claimed set laid down left of the seat plate, the claimed tile rimmed in gold; the discards in rows in front of each seat."
+  },
+  {
+   "src": "/site/games/mahjong/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results after a hand: awards such as Biggest Hand, Iron Wall and Flower Garden."
+  }
+ ],
  "fm1-synth": [
   {
    "src": "/site/fm1-synth.webp",

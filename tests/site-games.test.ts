@@ -38,6 +38,10 @@ const EXTERNAL = new Set([
   "https://en.wikipedia.org/wiki/FreeCell",
   "https://en.wikipedia.org/wiki/Skat_(card_game)",
   "https://en.wikipedia.org/wiki/Coin_flipping",
+  // Mahjong (checked live 2026-12-20).
+  "https://en.wikipedia.org/wiki/Mahjong_solitaire",
+  "https://en.wikipedia.org/wiki/Mahjong",
+  "https://en.wikipedia.org/wiki/Hong_Kong_mahjong_scoring_rules",
   "https://www.thebluerings.com/skat-cheat-sheet-standard-deck/",
   "https://skatgame.net/intro/Reference2.pdf",
   // Two videos on Skat's rules, as links (D-412, Klaus, 2026-12-15).
@@ -59,14 +63,16 @@ const EXTERNAL = new Set([
   "https://youtu.be/SheDK7SQtLQ", // Copper Pipes (D-401; replaced by Klaus's new cut, D-412)
   "https://youtu.be/pH4uM5NaCMs", // Nebula Express, a minute of play (D-428; Klaus's narrated cut, D-429)
   "https://youtu.be/tRYmU8O3peA", // Nebula Express, how to play (D-428)
+  "https://youtu.be/IyGeMJ0ZEXk", // Mahjong solitaire, a minute (D-440)
+  "https://youtu.be/vhQdmEQTrg8", // Mahjong for four, a minute (D-440)
 ]);
 
 describe("the games' pages (D-344)", () => {
-  it("has the landing page's cards in step with GAME_PAGES: the fifteen public games, their names, players and sources", async () => {
+  it("has the landing page's cards in step with GAME_PAGES: the sixteen public games, their names, players and sources", async () => {
     const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
     const cards = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)", name: "([^"]+)", players: "([^"]+)", src: "([a-z0-9-]+)"/g)];
     expect(cards.map((m) => m[1])).toEqual(GAME_PAGES.map((g) => g.id));
-    expect(cards).toHaveLength(15);
+    expect(cards).toHaveLength(16);
     for (const [, id, name, players, src] of cards) {
       const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
       const page = GAME_PAGES.find((g) => g.id === id)!;
@@ -128,7 +134,7 @@ describe("the games' pages (D-344)", () => {
     const dir = await (await get("/games")).text();
     expect(dir).toContain("<title>Games · Game Table</title>");
     for (const { id } of GAME_PAGES) expect(dir, id).toContain(`href="/games/${id}"`);
-    expect(dir.match(/class="gcard /g)).toHaveLength(15);
+    expect(dir.match(/class="gcard /g)).toHaveLength(16);
     expect((await get("/games/no-such-game")).status).toBe(404);
     expect((await get("/games/")).status).toBe(404);
     const all = await shots();
@@ -228,7 +234,7 @@ describe("the games' pages (D-344)", () => {
 
   it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "nebula-express", "skat"]);
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "mahjong", "nebula-express", "skat"]);
     expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
@@ -261,8 +267,11 @@ describe("the games' pages (D-344)", () => {
       expect(html).not.toMatch(/<iframe|youtube\.com\/embed|youtube-nocookie/);
       // No length: the video may be edited without a change here (D-358).
       expect(a).not.toMatch(/\d:\d\d/);
-      const title = `${html.match(/<h1[^>]*>([^<]+)<\/h1>/)![1]!.trim()} on the Game Table`; // the page's own name
-      expect(video.title, page.id).toBe(title);
+      // The page's own name and "on the Game Table"; a game with two kinds of play may name the one shown (D-440:
+      // "Mahjong solitaire on the Game Table").
+      const name = html.match(/<h1[^>]*>([^<]+)<\/h1>/)![1]!.trim();
+      const title = video.title;
+      expect(title.startsWith(`${name} `) && title.endsWith(" on the Game Table"), `${page.id}: ${title}`).toBe(true);
       expect(a).toContain(`aria-label="Watch ${title} on YouTube"`);
       expect(a).toContain(`>${title}</span>`);
       // Only the title under the picture (D-361): no line with the channel, a note or "Watch on YouTube".
@@ -274,7 +283,7 @@ describe("the games' pages (D-344)", () => {
   it("shows a second video box after the first where a game has two videos (D-428)", async () => {
     await start();
     const two = GAME_PAGES.filter((g) => Array.isArray(g.video) && g.video.length > 1);
-    expect(two.map((g) => g.id)).toEqual(["nebula-express"]);
+    expect(two.map((g) => g.id)).toEqual(["nebula-express", "mahjong"]);
     for (const page of two) {
       const videos = page.video as { youtubeId: string; title: string }[];
       const html = await (await get(`/games/${page.id}`)).text();
@@ -357,9 +366,9 @@ describe("the counts and lists of games (D-393)", () => {
   it("says how many games there are, counted from GAME_PAGES", async () => {
     const c = gameCounts();
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
-    expect(c.GameCountWord).toBe("Fifteen");
+    expect(c.GameCountWord).toBe("Sixteen");
     expect(c.builtInWord).toBe("five");
-    expect(c.extraWord).toBe("eight");
+    expect(c.extraWord).toBe("nine");
     await start();
     const home = await (await get("/")).text();
     const dir = await (await get("/games")).text();
