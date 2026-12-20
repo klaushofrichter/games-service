@@ -33,9 +33,10 @@ describe("the screensaver's pictures (D-435)", () => {
     expect(PICTURE_FADE_MS).toBe(5000);
   });
 
-  it("keeps the clock as the default kind", () => {
-    expect(saverStyle(null)).toBe("clock");
-    expect(saverStyle("something")).toBe("clock");
+  it("has the pictures as the default kind; a kept choice stays (D-441)", () => {
+    expect(saverStyle(null)).toBe("pictures");
+    expect(saverStyle("something")).toBe("pictures");
+    expect(saverStyle("clock")).toBe("clock");
     expect(saverStyle("pictures")).toBe("pictures");
   });
 });
