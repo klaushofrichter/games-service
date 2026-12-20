@@ -84,7 +84,12 @@ body.modal-open { overflow: hidden; }
 .rules-settings { border: 1px solid var(--felt-line); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; }
 .rules-settings table { width: 100%; border-collapse: collapse; font-size: 0.85em; margin-top: 4px; }
 .rules-settings td { padding: 5px 0; border-top: 1px solid var(--felt-line); color: var(--ink-soft); }
+/* A game's setting group (D-436): its title, with a firmer line above it than between rows. */
+.rules-settings th { padding: 10px 0 2px; border-top: 1px solid color-mix(in srgb, var(--brass) 45%, transparent); text-align: left; font-weight: normal; font-size: 0.85em; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); }
+.rules-settings tr.group-head.first th { padding-top: 4px; border-top: 0; }
+.rules-settings tr.group-head + tr td { border-top: 0; }
 .rules-settings td:last-child { text-align: right; color: var(--ink); font-family: var(--mono); padding-left: 10px; }
+.rules-settings td.word { font-family: inherit; }
 .md { font-size: 0.95em; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .md h2 { font-family: var(--display); font-weight: 600; font-size: 1.25em; margin: 1.2em 0 0.3em; }
 .md h3 { font-size: 1em; margin: 1em 0 0.2em; color: var(--brass); }

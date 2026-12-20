@@ -1,0 +1,165 @@
+{
+  "id": "lantern",
+  "name": "Lantern",
+  "version": "1.0.0",
+  "sdk": "^0.1",
+  "description": "Test game for setting groups (D-436): its settings in the groups Solo, Multiplayer, Festival (only for the little pagoda) and General, after one setting without a group.",
+  "players": {
+    "min": 1,
+    "max": 4
+  },
+  "turnModel": "simultaneous",
+  "seatLayouts": [
+    2,
+    4
+  ],
+  "edges": [
+    "north",
+    "south",
+    "east",
+    "west"
+  ],
+  "test": true,
+  "settings": [
+    {
+      "key": "rules",
+      "type": "enum",
+      "values": [
+        "hk"
+      ],
+      "default": "hk",
+      "label": "Rules",
+      "labels": {
+        "hk": "Hong Kong"
+      }
+    },
+    {
+      "key": "layout",
+      "type": "enum",
+      "values": [
+        "turtle",
+        "dragon",
+        "pagoda"
+      ],
+      "default": "turtle",
+      "label": "Layout",
+      "labels": {
+        "turtle": "Turtle",
+        "dragon": "Dragon",
+        "pagoda": "Little pagoda"
+      },
+      "group": {
+        "id": "solo",
+        "title": "Solo",
+        "note": "One player alone at the board."
+      }
+    },
+    {
+      "key": "pearl",
+      "type": "bool",
+      "default": true,
+      "label": "The dragon's pearl",
+      "when": {
+        "layout": "dragon"
+      },
+      "group": "solo"
+    },
+    {
+      "key": "claimSeconds",
+      "type": "enum",
+      "values": [
+        "3",
+        "5",
+        "8"
+      ],
+      "default": "5",
+      "label": "Time to claim a discard",
+      "labels": {
+        "3": "3 seconds",
+        "5": "5 seconds",
+        "8": "8 seconds"
+      },
+      "group": {
+        "id": "multi",
+        "title": "Multiplayer",
+        "note": "Two to four players, at the table or remote."
+      }
+    },
+    {
+      "key": "turnSeconds",
+      "type": "enum",
+      "values": [
+        "0",
+        "15",
+        "30"
+      ],
+      "default": "0",
+      "label": "Time per turn",
+      "labels": {
+        "0": "No limit",
+        "15": "15 seconds",
+        "30": "30 seconds"
+      },
+      "group": "multi"
+    },
+    {
+      "key": "autoDraw",
+      "type": "bool",
+      "default": false,
+      "label": "Draw automatically"
+    },
+    {
+      "key": "festival",
+      "type": "enum",
+      "default": "none",
+      "label": "Lantern festival tiles",
+      "when": {
+        "layout": "pagoda"
+      },
+      "group": {
+        "id": "festival",
+        "title": "Festival"
+      },
+      "values": [
+        "none",
+        "red"
+      ],
+      "labels": {
+        "none": "None",
+        "red": "Red lanterns"
+      }
+    },
+    {
+      "key": "seed",
+      "type": "int",
+      "min": 0,
+      "max": 999999,
+      "default": 0,
+      "random": true,
+      "label": "Deal number",
+      "group": {
+        "id": "general",
+        "title": "General"
+      }
+    }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [
+      {
+        "key": "level",
+        "type": "enum",
+        "values": [
+          "easy",
+          "hard"
+        ],
+        "default": "hard",
+        "label": "Level",
+        "labels": {
+          "easy": "Easy",
+          "hard": "Hard"
+        }
+      }
+    ]
+  }
+}

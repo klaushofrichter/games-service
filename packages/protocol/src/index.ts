@@ -111,6 +111,22 @@ export function rotateEdge(edge: Edge, degrees: 90 | 180): Edge {
 
 // ---------- Manifest ----------
 
+/** A group of settings (D-436): a heading in every list of the game's settings, with a line between groups. */
+export interface SettingGroup {
+  /** Names the group; later settings may repeat it as a plain string. */
+  id: string;
+  /** The heading, e.g. "Solo". */
+  title: string;
+  /** A short line under the heading, in the windows that set the settings. */
+  note?: string;
+}
+
+const groupId = z.string().regex(/^[A-Za-z][\w-]{0,39}$/, "a group's id is a word: letters, digits, - and _");
+const settingGroupSchema = z.union([
+  groupId,
+  z.object({ id: groupId, title: z.string().min(1).max(60), note: z.string().max(300).optional() }),
+]);
+
 const settingSchema = z.object({
   key: z.string(),
   type: z.enum(["int", "number", "string", "bool", "enum"]),
@@ -147,6 +163,13 @@ const settingSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The group the setting belongs to (D-436): `{ id, title, note? }` on the first setting of a group starts it, and the
+   * group runs to the next one, in the manifest's order. A later setting may name it again, by its id or the same
+   * object. Settings before the first group stay ungrouped at the top. After parsing, every setting of a group carries
+   * the whole group object.
+   */
+  group: settingGroupSchema.optional(),
 });
 
 /** A picture choice (D-373) is an enum, and its pictures name its own values. */
@@ -159,8 +182,55 @@ const checkPictures = (fields: z.infer<typeof settingSchema>[], ctx: z.Refinemen
   });
 };
 
+/**
+ * Setting groups (D-436): a group starts once, with a title no other group has; a setting naming a group names the one
+ * running at that point, so a group's settings stay together.
+ */
+const checkGroups = (fields: z.infer<typeof settingSchema>[], ctx: z.RefinementCtx) => {
+  const started = new Map<string, SettingGroup>();
+  const titles = new Map<string, string>();
+  let open: SettingGroup | null = null;
+  fields.forEach((f, i) => {
+    const g = f.group;
+    if (g === undefined) return;
+    const id = typeof g === "string" ? g : g.id;
+    if (open?.id === id) {
+      // Joining the running group: an object again must be the same group.
+      if (typeof g !== "string" && (g.title !== open.title || (g.note ?? "") !== (open.note ?? "")))
+        ctx.addIssue({ code: "custom", path: [i, "group"], message: `${f.key}: group "${id}" is started once; later settings name it by its id` });
+      return;
+    }
+    if (started.has(id)) {
+      ctx.addIssue({ code: "custom", path: [i, "group"], message: `${f.key}: the settings of group "${id}" must stay together` });
+      return;
+    }
+    if (typeof g === "string") {
+      ctx.addIssue({ code: "custom", path: [i, "group"], message: `${f.key}: group "${id}" is not started here; start it with { "id", "title" }` });
+      return;
+    }
+    const other = titles.get(g.title);
+    if (other !== undefined) ctx.addIssue({ code: "custom", path: [i, "group", "title"], message: `${f.key}: the title "${g.title}" is group "${other}"'s already` });
+    titles.set(g.title, id);
+    started.set(id, g);
+    open = g;
+  });
+};
+
+/**
+ * Every setting of a group with the whole group (D-436): the boards and phones draw a heading where the group changes.
+ * Assumes `checkGroups` passed.
+ */
+export function resolveSettingGroups<T extends { group?: string | SettingGroup }>(fields: T[]): (Omit<T, "group"> & { group?: SettingGroup })[] {
+  let open: SettingGroup | undefined;
+  return fields.map((f) => {
+    const { group, ...rest } = f;
+    if (group && typeof group !== "string" && group.id !== open?.id) open = { id: group.id, title: group.title, ...(group.note ? { note: group.note } : {}) };
+    return open ? { ...rest, group: open } : rest;
+  });
+}
+
 /** An AI player's option (play style, level): a setting that may also be picked at random (D-226). */
-const aiOptionSchema = settingSchema.extend({
+const aiOptionSchema = settingSchema.omit({ group: true }).extend({
   /**
    * A new AI player gets one of `values` at random instead of `default` (D-226): the table picks it when the AI player
    * joins a table with the game chosen (or the game is chosen), keeps it, and shows it; it can be changed as any option.
@@ -198,7 +268,7 @@ export const manifestSchema = z.object({
   localSeat: z.enum(["north", "east", "south", "west"]).optional(),
   dynamicPlayers: z.boolean().default(false),
   saveGame: z.boolean().default(false),
-  settings: z.array(settingSchema).superRefine(checkPictures).default([]),
+  settings: z.array(settingSchema).superRefine(checkPictures).superRefine(checkGroups).transform(resolveSettingGroups).default([]),
   ai: z
     .object({
       supported: z.boolean(),
@@ -396,8 +466,12 @@ export interface LobbyState {
     quietIntents: string[];
     /** Where the game's rules for players are (`/games/<id>/how-to-play.md`), or null if it ships none (D-099). */
     howToPlay: string | null;
-    /** The chosen settings as the rules page lists them: label and value, in the manifest's order. */
-    settingsShown: { label: string; value: unknown }[];
+    /**
+     * The chosen settings as the rules page lists them: label and value, in the manifest's order; for a choice also
+     * `text`, its value as it reads (the manifest's `labels`, D-436); and the title of the setting's group (D-436), if
+     * it has one.
+     */
+    settingsShown: { label: string; value: unknown; text?: string; group?: string }[];
   } | null;
   /** Seat layouts that may be chosen now: the selected game's, or, with none selected, any visible game's. */
   layouts: SeatLayout[];

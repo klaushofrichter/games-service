@@ -157,7 +157,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `edges` | Edges seats may be on; must include `north` and `south`. |
 | `localSeat` | Optional edge for a single person at the table when everyone else is remote or AI (they are moved there at the start). For games whose board has a front, like chess. |
 | `dynamicPlayers` | `true`: people who join during a game get a free seat and `onSeatJoined` is called. Default `false`: newcomers wait for the next game. |
-| `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default?, label?, when?, random?, hints?, labels?, pictures? }`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. `pictures: { value: { image?, detail? } }` makes a choice a picture choice: a window of cards instead of a pulldown (section 9, *Settings: the table's and the game's*). On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
+| `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default?, label?, when?, random?, hints?, labels?, pictures?, group? }`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. `pictures: { value: { image?, detail? } }` makes a choice a picture choice: a window of cards instead of a pulldown (section 9, *Settings: the table's and the game's*). `group: { id, title, note? }` on a setting starts a group of settings, with a heading and a line between groups; the group runs to the next one, and later settings may name it again by its `id` (section 9, *Groups of settings*). On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
 | `ai` | `{ supported, options, timeoutSeconds = 20 (1–600), worker = false, hostConfig = [], notice? }`. `options` uses the settings format (e.g. a play style), plus `random: true` on an enum to give each new AI player a random value (D-226); each AI player has its own values, shown beside its name in the board's settings. `notice` (up to 600 characters, plain text, `https://` links become links) shows under the AI player's options on the board: credit and licence for an engine the AI uses (D-224). Section 7. |
 | `simulation` | `{ supported, headless }`: AI-only games for testing, without a board. |
 | `boardIntents` | Intent names players may also send by touching the board (section 9). |
@@ -501,6 +501,29 @@ The gear on the board opens one window. What is in it comes from three places, a
       "Rose Court": { "image": "assets/gardens/rose-court.svg", "detail": "1 bed · 8 × 8" },
       "Long Walk": { "image": "assets/gardens/long-walk.svg", "detail": "2 beds · 16 × 8" } } }
   ```
+- **Groups of settings** (D-436). A game with settings for different ways of playing, such as one player alone and a
+  table of four, can put them in groups: `group: { "id", "title", "note"? }` on the first setting of a group starts it,
+  and it runs to the next group, in the manifest's order. A later setting may name its group again by its `id` (or the
+  same object), which the table checks; settings before the first group stay at the top without a heading. The window
+  that chooses the game, the board's settings and the phone's Rules sheet (*At this table*) show each group's `title`
+  as a heading where it starts, with a line between groups; the `note` (up to 300 characters) shows under the heading
+  where the settings are set. A group's `id` (a word) and `title` (up to 60 characters) each belong to one group, and
+  its settings stay together. A heading goes when none of its settings applies (`when`). AI options have no groups:
+  the window's own *New AI players* group follows the game's.
+
+  ```json
+  "settings": [
+    { "key": "layout", "type": "enum", "values": ["turtle", "pyramid"], "default": "turtle", "label": "Layout",
+      "group": { "id": "solo", "title": "Solo", "note": "One player alone at the board." } },
+    { "key": "claimSeconds", "type": "int", "min": 3, "max": 20, "default": 5, "label": "Time to claim a discard",
+      "group": { "id": "multi", "title": "Multiplayer" } },
+    { "key": "turnSeconds", "type": "int", "min": 0, "max": 60, "default": 0, "label": "Time per turn", "group": "multi" },
+    { "key": "seed", "type": "int", "min": 0, "max": 999999, "default": 0, "random": true, "label": "Deal number",
+      "group": { "id": "general", "title": "General" } }
+  ]
+  ```
+
+  A table with an older platform ignores `group` and lists the settings as before.
 - **The developer settings** (the tools button › Advanced) are the platform's alone: games without a player at the
   table, play from the board, the Game Viewer, simulations. A game adds nothing there and need not know them.
 
