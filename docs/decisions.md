@@ -6128,3 +6128,38 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   Escape; its body takes the button's room. The yes/no question of D-158 keeps its two buttons (*Stay* and the
   confirming one), now added by that question itself. Changes: `public/deck/deck.js` (`openSheet`, `confirmSheet`).
   Checks: `scripts/e2e/play.py rules` (no button below the rules; ✕, the backdrop and Escape close them).
+- **D-435 · 2026-12-20 · Klaus** — **A second screensaver: the desktop pictures, with a small clock in the upper left.**
+  Klaus: "Not specific to a game: I would like to try another screensaver: it should show the desktop backgrounds,
+  changing every 30 minutes randomly, with a soft transition using fade-in/fade out over 5 seconds. The time and date
+  should be smaller, in the upper left, perhaps 20% of the screen size, with some motion to avoid burnin. The clock
+  should be readable regardless of the background, so perhaps use white font with a dark border."
+  - *Chosen beside the first:* Settings › Display › *The screensaver shows* **Clock** | **Pictures**, under the
+    *Screensaver* switch (D-298) while it is on; kept per screen in its browser (`gametable.screensaverStyle`) like
+    the switch, also in a watcher's window. **Clock**, the dark screensaver of D-298, stays the default: Klaus wants to
+    try the other. When it comes, how it ends, the start's `--screensaver N` (D-319), the join QR code and a phone
+    waking the board (D-420), the phones resting with the board (D-328): all as before, for both.
+  - *The pictures:* the eleven desktop backgrounds of `docs/install/wallpapers/` (D-390). The board's window fades into
+    a picture over five seconds (it waits for the picture to be decoded, so the board turns into it, not into black);
+    every half hour another one, at random, fades in over the last in five seconds, and the last goes once covered:
+    never black between. The next is never the one showing nor one of the last half shown. The board's own look, not a
+    game's rules: the browser's randomness. The pictures stand still (no slow zoom), so the screen does no work
+    between the changes, as D-298 asked ("It should not increase power draw").
+  - *The clock:* the time and the date (with the zone, D-420) and under them the join QR code, in the upper left of
+    the player the board faces (another corner when it faces north, east or west), the time about a fifth of the
+    screen wide. White, with a dark outline (text stroke painted under the letters) and a dark shadow, so it reads on
+    the light castle sky as on the black-and-white club. Against burn-in it wanders slowly in a small box there (a few
+    percent of the screen, half a pixel a second, turning back at the box's edges); with *reduce motion* set on the
+    computer it doesn't drift but jumps to another place in that box as the minute turns.
+  - *The pictures come with the table host:* a table runs offline, so they can't come from the website. The table
+    host serves WebP copies at `/board/wallpapers/` (`apps/table-host/public/board/wallpapers/`, made from the JPEGs by
+    `scripts/wallpapers-webp.sh`, ffmpeg's libwebp at quality 80): 1.5 MB for all eleven at 1920×1080, against 3.9 MB
+    for the JPEGs, in every package, image and USB stick, since they all carry `apps/table-host`. Serving
+    `docs/install/wallpapers/` itself would have meant adding that folder (and its README) to every package and the
+    Docker image, at two and a half times the size. The JPEGs and the README stay the one source: a new picture is a
+    file and a row there (D-390), then the script and its name in `WALLPAPERS` (`board/saver.js`);
+    `tests/screensaver-pictures.test.ts` fails until the three agree.
+  *Implementation (Claude):* `apps/table-host/public/board/{saver.js,board.js,board.css}` (`showPictureSaver()`,
+  `nextWallpaper()`, `screenPoint()`, `driftStep()`). Checks: `tests/screensaver-pictures.test.ts`,
+  `scripts/e2e/screensaver_pictures.py` (the choice and its default, the picture and the board not painted under it,
+  the clock's place, size and outline, its drift, the next picture fading in over the first after half an hour, a tap
+  ending it, no drift with reduced motion), `scripts/e2e/screensaver.py`.

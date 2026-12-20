@@ -113,7 +113,10 @@ A game's own volume comes on top of the computer's.
 
 **The screensaver** (after an hour without input, as on every table) shows a dim clock and, under it, the table's
 join QR code with *Scan to join*, both drifting slowly so that nothing burns into the screen. A phone that scans it
-(opens the join page) or joins wakes the board, as a touch does; it goes dark again after the usual time.
+(opens the join page) or joins wakes the board, as a touch does; it goes dark again after the usual time. Settings ›
+Display › *The screensaver shows* **Pictures** has the desktop backgrounds instead (D-435): a new one every half hour,
+fading in over the last, with a smaller white clock and the QR code in the upper left. They come with the table, so
+they show offline too.
 
 **The time zone.** The stick starts in UTC (it can't know where it is), so its clock first shows UTC. The first phone
 at the table that opens the join page or joins says its time zone, and the stick takes it: the board's clock and
