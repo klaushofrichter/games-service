@@ -407,8 +407,8 @@ for (const el of [top, tablePanel]) {
 }
 
 /**
- * A sheet over the phone (D-099, D-108): a title, ✕ top right, a scrolling body and a Close button. Closed by ✕, Close,
- * the backdrop or Escape. Returns the body element, or null if a sheet is already open.
+ * A sheet over the phone (D-099, D-108): a title, ✕ top right and a scrolling body; no Close button at the bottom (D-434),
+ * the body has the room. Closed by ✕, the backdrop or Escape. Returns the body element, or null if a sheet is already open.
  */
 function openSheet(eyebrow, title, label, back) {
   if (rulesOpen) return null;
@@ -419,8 +419,7 @@ function openSheet(eyebrow, title, label, back) {
   modal.setAttribute("aria-label", label);
   modal.innerHTML = `<div class="rules-sheet"><div class="rules-head"><div><div class="eyebrow">${esc(eyebrow)}</div><h2>${esc(title)}</h2></div>
       <button type="button" class="rules-close" data-close aria-label="Close">✕</button></div>
-    <div class="rules-body"><p class="muted">Loading…</p></div>
-    <button type="button" class="big" data-close>Close</button></div>`;
+    <div class="rules-body"><p class="muted">Loading…</p></div></div>`;
   document.body.appendChild(modal);
   document.body.classList.add("modal-open");
   rulesOpen = modal;
@@ -951,8 +950,12 @@ function confirmSheet(title, text, yes) {
     const modal = openSheet(state.tableName, title, title);
     if (!modal) return resolve(false);
     modal.querySelector(".rules-body").innerHTML = `<p>${esc(text)}</p>`;
-    const closeBtn = modal.querySelector(".rules-sheet > button[data-close]");
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "big";
+    closeBtn.dataset.close = "";
     closeBtn.textContent = "Stay";
+    modal.querySelector(".rules-sheet").append(closeBtn);
     const ok = document.createElement("button");
     ok.type = "button";
     ok.className = "big leave-confirm";
