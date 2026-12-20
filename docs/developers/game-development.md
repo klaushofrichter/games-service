@@ -612,8 +612,12 @@ the move means. The test game `games/card-sling` is the smallest example; Last C
   than one per 8 ms from a phone. The move itself is still an intent.
 - **On the phone,** `slingDeck(area, ctx, opts)` from `/shared/sling.js` makes every element with `data-sling="<id>"`
   in `area` draggable. `area` clips its content; its top edge is where things leave the phone. Letting go with half
-  of it out (`threshold`), or a flick (`flick`, an upward speed, 0.8 px/ms by default), calls `onSling(id, { direction })`, where the game sends its intent and returns
-  whether it was accepted; `direction` (`"left"`, `"middle"`, `"right"`) says where the flick went. `canSling(id)`
+  of it out (`threshold`), or a flick (`flick`, an upward speed, 0.8 px/ms by default), calls `onSling(id, { direction, x, aim })`, where the game sends its intent and returns
+  whether it was accepted; `direction` (`"left"`, `"middle"`, `"right"`) says where the flick went; `x` (−1 at the
+  left corner … 1 at the right) is where the thing's middle left the top edge, and `aim` the same with the flick's
+  sideways speed added, both clamped and rounded to hundredths (D-439). A game that lands things more left or right
+  sends `aim` in its intent and checks it in the rules like any payload (Card Sling lands a card `aim` × 300 px along
+  the player's edge from the pile's middle, so their left is their left whichever edge they sit at). `canSling(id)`
   returning false or a reason lets the thing peek out and bounce back (a reason shows as a toast). `line()` (a page height, e.g. the bottom of
   a status box) lets players play a thing by letting go above it, toward the middle, without pushing it all the way
   off; above the line, the thing and `area` have the class `sling-armed`. The thing leans with sideways movement

@@ -28,8 +28,11 @@ export const SLING_MS = { flyMin: 390, flyPerPx: 0.68, flyMax: 840, toSeat: 630,
  * - `item(id)`: what the board needs to draw the thing face up (game data, small). Sent only with `reveal: "drag"`.
  * - `reveal`: `"move"` (default) shows the board only the back until the move is made; `"drag"` shows the face at once.
  * - `canSling(id)`: true to allow; false or a reason (string) and the thing bounces back from the top edge.
- * - `onSling(id, { direction })`: make the move (send the intent); resolve true if it was accepted. `direction` is
- *   `"left"`, `"middle"` or `"right"`: where the flick went, for games that care (most don't).
+ * - `onSling(id, { direction, x, aim })`: make the move (send the intent); resolve true if it was accepted. `direction`
+ *   is `"left"`, `"middle"` or `"right"`: where the flick went, for games that care (most don't). `x` is where the
+ *   thing's middle left the top edge, from −1 (the left corner) to 1 (the right corner); `aim` is the same with the
+ *   sideways speed of the flick added (−1…1): a card pushed out on the right, or flicked to the right, aims right
+ *   (D-439). Both are rounded to hundredths; send them in the intent for a game that lands things left or right.
  * - `threshold` (0.5): the share that must be out when letting go; `flick` (0.8 px/ms upward) also counts.
  * - `line()`: optional, a height on the page (clientY, e.g. the bottom of a status box): let go with the thing's
  *   middle above it and it is played toward the middle, without pushing it all the way off (D-193). While it is above
@@ -141,16 +144,20 @@ export function slingDeck(area, ctx, opts = {}) {
     const { x } = measure(d);
     const lean = x + vx * 0.6;
     const direction = !pushed ? "middle" : lean < -0.35 ? "left" : lean > 0.35 ? "right" : "middle";
+    const round = (v) => Math.round(clamp(v, -1, 1) * 100) / 100;
     // Out it goes: off the top while its last poses reach the board, then the move.
     const box = area.getBoundingClientRect(), r = d.el.getBoundingClientRect();
     // From above the line it goes straight up and off; pushed out, it keeps its sideways drift.
     glide(d, pushed ? d.dx + vx * 40 : d.dx * 0.5, d.dy - (r.bottom - box.top) - 6, pushed ? Math.max(70, 160 * (1 - d.f)) : 220, async () => {
-      send(gesture(d, 1, measure(d).x), true);
+      const exit = measure(d).x;
+      send(gesture(d, 1, exit), true);
       d.el.style.visibility = "hidden";
       ctx.vibrate?.(20);
+      // Where it left the top edge, and where it was going (D-439); from above the line, straight up from where it was.
+      const aim = pushed ? round(exit + vx * 0.6) : round(exit);
       let ok = false;
       try {
-        ok = !!(await o.onSling?.(d.id, { direction }));
+        ok = !!(await o.onSling?.(d.id, { direction, x: round(exit), aim }));
       } catch {}
       if (gone) return;
       if (ok) {
