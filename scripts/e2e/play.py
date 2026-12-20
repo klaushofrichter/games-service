@@ -749,6 +749,7 @@ def rules(browser, board):
         d.locator("[data-rules]").click()
         d.locator(".rules-modal .md h3").first.wait_for()
         title = d.inner_text(".rules-modal .rules-head h2")
+        assert d.locator(".rules-modal .rules-sheet > button").count() == 0, "D-434: no Close button below the rules"
         assert title.strip(), f"{g['id']}: no title"
         imgs = d.locator(".rules-modal .md img")
         for k in range(imgs.count()):
