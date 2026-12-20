@@ -6337,3 +6337,9 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   rows, the USB stick's screensaver). Checks: `tests/board-resting.test.ts`, `scripts/e2e/screensaver.py` (a touch on
   the resting phone wakes both, presses nothing, the phone doesn't rest again while the board is awake, the board's
   hour starts again from the touch, then both rest).
+- **D-444 · 2026-12-20 · Klaus** — **The board page is dark from its first paint.** Following D-442 (Klaus: "when booting
+  from the stick I see a white screen for a long time"): the stick's boot test still caught one frame 80 % white at
+  the moment the starting page handed over to the board, before the board's style sheets had arrived. The board's
+  page now has the felt colour and `color-scheme: dark` on its `<html>` tag and a `color-scheme` meta, so the browser
+  paints it dark from the first frame, on the stick and on every table. Changes: `public/board/index.html`. Checks:
+  `tests/board-first-paint.test.ts`; the stick's boot test (`scripts/iso/boot-test.py`, no white frame).
