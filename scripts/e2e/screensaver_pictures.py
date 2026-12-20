@@ -49,18 +49,20 @@ try:
         page.goto(HOME + "/board/")
         page.wait_for_selector("button.tile")
 
-        # The choice: Clock to begin with; Pictures, kept after a reload.
+        # The choice: Pictures to begin with (D-441); Clock, kept after a reload; then Pictures again.
         page.click("#settings-button")
         st = ".overlay.settings button[data-saver-style]"
         page.wait_for_selector(st)
-        assert page.locator(f"{st}.on").get_attribute("data-saver-style") == "clock", "the clock is not the default"
-        page.click(f"{st}[data-saver-style=pictures]")
-        assert page.locator(f"{st}.on").get_attribute("data-saver-style") == "pictures"
+        assert page.locator(f"{st}.on").get_attribute("data-saver-style") == "pictures", "Pictures is not the default"
+        page.click(f"{st}[data-saver-style=clock]")
+        assert page.locator(f"{st}.on").get_attribute("data-saver-style") == "clock"
         page.click(".overlay.settings button[data-close-overlay]")
         page.reload()
         page.wait_for_selector("button.tile")
         page.click("#settings-button")
-        assert page.locator(f"{st}.on").get_attribute("data-saver-style") == "pictures", "Pictures was not kept"
+        assert page.locator(f"{st}.on").get_attribute("data-saver-style") == "clock", "Clock was not kept"
+        page.click(f"{st}[data-saver-style=pictures]")
+        assert page.locator(f"{st}.on").get_attribute("data-saver-style") == "pictures"
         page.click(".overlay.settings button[data-close-overlay]")
 
         # After the hour: a picture, the board not painted underneath.

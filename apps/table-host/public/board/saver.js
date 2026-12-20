@@ -50,10 +50,10 @@ export function clockText(now, timeZone, locales = []) {
 
 // ---------- the screensaver with pictures (D-435) ----------
 
-/** The screensaver's kinds: the dark clock of D-298 (the default), or the desktop pictures with a clock (D-435). */
+/** The screensaver's kinds: the dark clock of D-298, or the desktop pictures with a clock (D-435, the default since D-441). */
 export const SAVER_STYLES = ["clock", "pictures"];
-/** The kind this browser keeps (`gametable.screensaverStyle`), the dark clock where it keeps none or something else. */
-export const saverStyle = (kept) => (SAVER_STYLES.includes(kept) ? kept : "clock");
+/** The kind this browser keeps (`gametable.screensaverStyle`), the pictures where it keeps none or something else (D-441). */
+export const saverStyle = (kept) => (SAVER_STYLES.includes(kept) ? kept : "pictures");
 
 /**
  * The desktop backgrounds of docs/install/wallpapers/ (D-390), as the table host serves them: WebP copies in
