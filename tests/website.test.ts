@@ -20,10 +20,17 @@ async function start(extra: { previewBanner?: boolean } = {}) {
 const get = (path: string) => fetch(base + path, { redirect: "manual" });
 
 describe("the public website (D-176)", () => {
-  it("hides the close-up's phone image for a game without one (img[hidden] must stay display: none)", async () => {
+  it("keeps hidden pictures hidden (img[hidden] must stay display: none)", async () => {
     await start();
     const html = await (await get("/")).text();
-    expect(html).toMatch(/img\[hidden\]\s*\{\s*display:\s*none;?\s*\}/); // a global img { display: block } would keep the last game's phone
+    expect(html).toMatch(/img\[hidden\]\s*\{\s*display:\s*none;?\s*\}/); // a global img { display: block } would show them
+  });
+
+  it("links every game card of the landing page to the game's own page, with no close-up window (D-433)", async () => {
+    await start();
+    const html = await (await get("/")).text();
+    expect(html).toContain('<a class="game rv spot${g.wide ? " wide" : ""}" href="/games/${g.id}"');
+    for (const not of ['id="lightbox"', ".lightbox", "lb-open", "#lb-"]) expect(html, not).not.toContain(not);
   });
 
   it("labels the gamers' card Install and gives Build the table a yellow button (D-371)", async () => {
@@ -215,7 +222,6 @@ describe("the public website (D-176)", () => {
     for (const path of ["/", "/faq"]) for (const not of [".cards-stage", ".slx-", "LINES", "#cards-pick"]) expect(pages[path], `${path}: ${not}`).not.toContain(not);
     for (const path of ["/", "/build"]) expect(pages[path], path).not.toContain(".faq-group");
     expect(pages["/faq"]!.split("<script>").length - 1, "the questions need no script of their own").toBe(1); // (counted, not matched: a pattern for script tags reads as a filter to the code scan)
-    expect(pages["/"]).toContain('id="lightbox"'); // the close-up is where the games are
     expect(pages["/"]).toContain('location.replace("/build" + location.hash)'); // old links to parts that moved (D-312)
   });
 

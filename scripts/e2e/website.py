@@ -381,28 +381,20 @@ try:
                 assert card.locator(".src").evaluate("e => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === t || e.contains(t); }"), "the badge is hidden under the hovered picture"
                 page.click(".filters [data-f=built-in]")
                 assert page.locator(".game:not(.hide)").count() == 5, "five built-in games"
-                # Solo (D-292): FreeCell, FM-1 Synth and GE150 Pro, each linking to its own repository in the close-up.
+                # Solo (D-292): FreeCell, FM-1 Synth and GE150 Pro.
                 page.click(".filters [data-f=solo]")
                 solo = page.locator(".game:not(.hide) h3").all_inner_texts()
                 assert solo == ["FreeCell", "FM-1 Synth", "GE150 Pro"], solo
-                page.click(".game:not(.hide) >> nth=2")
-                page.wait_for_selector("#lightbox.open")
-                assert page.get_attribute("#lb-link", "href").endswith("/ge150pro-game/tree/main/games/ge150-pro"), page.get_attribute("#lb-link", "href")
-                assert page.get_attribute("#lb-page", "href") == "/games/ge150-pro", "the close-up leads to the game's page (D-344)"
-                page.keyboard.press("Escape")
-                # FreeCell (D-308), the built-in game for one: its close-up has no phone (the phone shows nothing of it).
-                page.click(".game:not(.hide) >> nth=0")
-                page.wait_for_selector("#lightbox.open")
-                assert page.inner_text("#lb-name") == "FreeCell" and page.get_attribute("#lb-link", "href").endswith("/games-service/tree/main/games/freecell")
-                assert not page.locator("#lb-phone").is_visible(), "FreeCell shows a phone picture"
-                page.keyboard.press("Escape")
                 page.click(".filters [data-f=all]")
+                # A game's card opens its own page (D-433, no close-up window any more).
+                hrefs = page.eval_on_selector_all("#games-grid .game", "(cs) => cs.map((c) => c.getAttribute('href'))")
+                assert all(h and h.startswith("/games/") for h in hrefs) and len(set(hrefs)) == len(hrefs), hrefs
+                assert page.locator("#lightbox").count() == 0, "no close-up window"
                 page.click(".game[data-i='0']")
-                page.wait_for_selector("#lightbox.open")
-                assert page.inner_text("#lb-name") == "Hold'em"
+                page.wait_for_url("**/games/holdem")
                 page.screenshot(path=os.path.join(OUT, "website-game.png"))
-                page.keyboard.press("Escape")
-                page.wait_for_selector("#lightbox.open", state="detached")
+                page.go_back()
+                page.wait_for_selector("#games-grid .game")
                 # Statistics and awards (D-178): the real window's screenshot, and one game's awards at a time.
                 page.locator("#awards").scroll_into_view_if_needed()
                 assert page.locator("#awards [data-aw-list]:visible").count() == 1, "one game's awards"
@@ -519,28 +511,12 @@ try:
                 page.evaluate("window.scrollTo(0, 0)")
                 page.wait_for_timeout(300)
                 page.screenshot(path=os.path.join(OUT, "website-phone.png"))
-                # A game's close-up on a phone (D-179): taller than the screen, it scrolls by itself, the page behind
-                # it stays put, Close stays in view, and closing gives the page its scrolling back.
-                page.locator(".game[data-i='3']").scroll_into_view_if_needed()  # Liar's Dice, with its phone
+                # A game's card on a phone opens its page (D-433).
+                page.locator(".game[data-i='3']").scroll_into_view_if_needed()
                 page.wait_for_timeout(600)
                 page.click(".game[data-i='3']")
-                page.wait_for_selector("#lightbox.open")
-                page.wait_for_function("document.querySelector('#lb-phone').complete && document.querySelector('#lb-img').complete")
-                y = page.evaluate("scrollY")
-                assert page.evaluate("lightbox.scrollHeight > lightbox.clientHeight"), "the close-up fits the phone; nothing to check"
-                page.mouse.move(195, 500)
-                for _ in range(8):
-                    page.mouse.wheel(0, 400)
-                    page.wait_for_timeout(120)
-                assert page.evaluate("scrollY") == y, "the page behind the close-up scrolled"
-                assert page.evaluate("lightbox.scrollTop") > 0, "the close-up did not scroll"
-                top = page.locator("#lb-close").bounding_box()["y"]
-                assert 0 <= top < 60, f"Close scrolled out of view: {top}"
-                assert page.locator("#lb-link").is_visible(), "the GitHub link at the end of the close-up"
+                page.wait_for_url("**/games/**")
                 page.screenshot(path=os.path.join(OUT, "website-phone-game.png"))
-                page.click("#lb-close")
-                page.wait_for_selector("#lightbox.open", state="detached")
-                assert not page.evaluate("document.documentElement.classList.contains('lb-open')"), "the page stays locked"
             page.close()
         # The game directory and the games' pages (D-344), at both widths: every picture loads, nothing sticks out
         # sideways, every link has a place to go, each game has 3 to 12 screenshots, and the carousel moves by keys,
