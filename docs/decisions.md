@@ -6240,3 +6240,36 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   it, since the choice is kept per screen. Changes: `public/board/saver.js` (`saverStyle`). Checks:
   `tests/screensaver-pictures.test.ts`, `scripts/e2e/screensaver_pictures.py` (Pictures at first, Clock kept after a
   reload), `scripts/e2e/screensaver.py`.
+- **D-440 · 2026-12-20 · Klaus** — **Mahjong on the website, and its news: a draft for Klaus.** Klaus, through the
+  coordinating session: "We are getting ready for Mahjong: … Prepare a game page and make screenshots of both the solo
+  and the group game. Developer highlights: music, 'drag back' from the table, two games in one selected by player
+  number. Prepare a news article for Tuesday". Mahjong (extra-games `games/mahjong`, E-163 to E-196; on every table
+  since E-190, featured in the lobby since E-196) is added everywhere the other public games appear, the way Nebula
+  Express was (D-427).
+  - **Where:** the sixteenth game of `GAME_PAGES`, after Nebula Express with the other extra-games games: its page
+    `/games/mahjong`, the game directory's card, the landing page's card (1–4 players, as the platform counts a game
+    for one or four; the words say alone or four), both marquee lines, an awards tab (Biggest Hand, Iron Wall,
+    Purist, Cheater; the game has twenty-six), the extra-games repository card, the build page's example repository,
+    the games page's AI players sentence, the README, `llms.txt` ("nine games") and one question in the FAQ. The
+    counts follow `GAME_PAGES` (D-393): "Sixteen games", nine from extra-games. The website has no sitemap; nothing
+    else lists the pages.
+  - **The words** come from the game's rules for players, manifest and the extra-games records; three Wikipedia links
+    (Mahjong solitaire, Mahjong, Hong Kong mahjong scoring rules). The points for developers, Klaus's three first: two
+    games in one chosen by the number of players (`seatLayouts: [1, 4]`); the music made live on the board with Web
+    Audio, no audio files, never repeating; *drag back from the table*, read as pulling on the board (E-170): the lit
+    end of the wall or a claimable discard dragged into your box sends `draw` or `claim` for your seat, the opposite way
+    of a tile slung from the phone; then the fair claim window, and solitaire deals built backwards so they can always
+    be cleared (at most five points, D-351).
+  - **Screenshots** of the real game (2026.12.20.10) by `scripts/site_game_pages.py`'s new recipe, which also takes
+    the landing pictures (`mahjong.webp`, `mahjong-phone.webp`): the Turtle on Jade felt, the solo phone, Peek, the
+    Pyramid, the Dragon and Bridges in other tiles and backgrounds, *No way through* on the phone; with four, the deal,
+    a pull from the wall, Claim on the phone, a claimed set, Awards and Results (twelve, the most a carousel takes).
+    Taken again alone with `python3 scripts/site-screenshots.py ../extra-games pages mahjong`, then
+    `node scripts/site-games.ts --extra ../extra-games mahjong`.
+  - **News:** an entry dated 2026-12-22, "Mahjong: two games with one set of tiles", with a picture of both games side
+    by side (`/site/news/mahjong.webp`). Like every change to the news, it waits for Klaus's OK before it is merged.
+  - **Videos** (Klaus, after publishing them: "include the links with the game page on the web site"): the page shows
+    *Mahjong solitaire on the Game Table* (https://youtu.be/IyGeMJ0ZEXk) and *Mahjong for four on the Game Table*
+    (https://youtu.be/vhQdmEQTrg8) in two video boxes (D-428), and the news entry links to both. A video's title is
+    the page's name and "on the Game Table", or, for a game with two kinds of play, the page's name, the kind shown and
+    "on the Game Table" (`tests/site-games.test.ts`).
