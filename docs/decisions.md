@@ -6234,3 +6234,9 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   how to play), the developer guide. Checks: `tests/card-sling.test.ts` (the aim's reading, clamping and refusal; the
   swap; refusals leave the state; replay), `scripts/e2e/card_sling.py` (a push from the left lands left of one from
   the right, x compared; a drag back: the ring, the flight into the plate, the card coming in on the phone).
+- **D-441 · 2026-12-20 · Klaus** — **The screensaver shows the desktop pictures by default.** Klaus: "the default
+  screensaver should now be the clock + images". A board that keeps no choice of its own now shows *Pictures* (D-435):
+  the desktop pictures with the small clock and QR code in the upper left. A board where someone picked *Clock* keeps
+  it, since the choice is kept per screen. Changes: `public/board/saver.js` (`saverStyle`). Checks:
+  `tests/screensaver-pictures.test.ts`, `scripts/e2e/screensaver_pictures.py` (Pictures at first, Clock kept after a
+  reload), `scripts/e2e/screensaver.py`.
