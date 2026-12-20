@@ -2286,8 +2286,10 @@ const roomTile = (g) => !g.selectable && g.room && !REMOTE;
 // The lobby's order (D-425) comes with the list: featured games first, with a brass mark, developer examples last.
 // D-425; "preview" (D-426): an experiment, shown only on tables started with scripts/local-table.sh.
 const PLACE_MARK = { featured: "Featured", example: "Developer example", preview: "Local Preview" };
-const tileHtml = (g) => `<button class="tile ${g.lobby && g.lobby !== "standard" ? g.lobby : ""} ${g.selectable ? "selectable" : ""} ${roomTile(g) ? "room" : ""} ${g.private ? "private" : ""} ${viewOnly() ? "view-only" : ""}" ${roomTile(g) ? "data-room" : "data-game"}="${g.id}" ${g.selectable || roomTile(g) ? (viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "") : viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "disabled"}>
-          ${PLACE_MARK[g.lobby] ? `<span class="place eyebrow">${PLACE_MARK[g.lobby]}</span>` : ""}<span class="title">${esc(g.name)}</span><span class="desc">${esc(withSettings(g.description, g.settings, {}, { hints: false }))}</span>
+// A test game (D-437) says so, whatever its place: a game for checking the platform, not for playing.
+const placeMark = (g) => (g.test ? "Test game" : PLACE_MARK[g.lobby]);
+const tileHtml = (g) => `<button class="tile ${g.lobby && g.lobby !== "standard" ? g.lobby : ""} ${g.test ? "test-game" : ""} ${g.selectable ? "selectable" : ""} ${roomTile(g) ? "room" : ""} ${g.private ? "private" : ""} ${viewOnly() ? "view-only" : ""}" ${roomTile(g) ? "data-room" : "data-game"}="${g.id}" ${g.selectable || roomTile(g) ? (viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "") : viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "disabled"}>
+          ${placeMark(g) ? `<span class="place eyebrow">${placeMark(g)}</span>` : ""}<span class="title">${esc(g.name)}</span><span class="desc">${esc(withSettings(g.description, g.settings, {}, { hints: false }))}</span>
           <span class="faint" style="font-size:.66em">${playersLabel(g.players)}${g.ai ? " · AI" : ""}</span>${g.extra ? `<span class="repo" style="font-size:.66em">${esc(g.repo ?? "added")}${g.private ? " · private" : ""}</span>` : ""}
           ${g.selectable ? `<span class="hint">${esc(tileHint(g))}</span>` : `<span class="why">${esc(g.reasons[0][0].toUpperCase() + g.reasons[0].slice(1))}${roomTile(g) ? " · tap to make room" : ""}</span>`}</button>`;
 function gameTiles() {
