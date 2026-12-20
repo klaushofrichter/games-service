@@ -1,7 +1,7 @@
 // Game Table's USB stick (D-442): what the "Game Table is starting…" page shows while the stick starts. The session
 // writes its own steps ("## network 20", "## online", "## offline", "## clock", "## starter", "## attempt 2") and the
 // first lines of the table's starter into a progress file in /run; the computer page reads it and answers the
-// starting page with what to show (`bootStatus`), as a script (`statusScript`), since that page is a file of the stick.
+// starting page with what to show (`bootStatus`), as JSON (`statusJson`), which that page (a file of the stick) fetches from the computer page.
 // Only the public repositories the stick names are shown by name; anything else is "private games" (never a name).
 // No dependencies: the Node.js of the table's package runs it, and the tests import it.
 
@@ -100,8 +100,7 @@ export function bootStatus(text, publicRepos = []) {
   return { title: "Game Table is starting", now: s.now || "Getting ready…", steps, note: s.note, count: s.count, of: s.of, offline: s.offline };
 }
 
-/** The answer to the starting page's request: a script that hands the status to the page's `gtBoot`. */
-export function statusScript(status) {
-  // JSON in a script: "<" escaped too, so no text of it can end a script element.
-  return `window.gtBoot && window.gtBoot(${JSON.stringify(status).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")});\n`;
+/** The answer to the starting page's request: the status as JSON, which the page reads with fetch (never runs it). */
+export function statusJson(status) {
+  return JSON.stringify(status);
 }

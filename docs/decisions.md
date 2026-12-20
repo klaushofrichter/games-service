@@ -6301,7 +6301,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     the first 400 lines of the starter's output of each start into `$XDG_RUNTIME_DIR/game-table-iso-progress` (memory,
     not the stick); the starter prints `Downloading owner/repo (i of n) ...` before each download (every package's
     terminal shows it too). The computer page reads the file (`boot-progress.mjs` `bootStatus`) and answers
-    `/boot-status.js`, which the page loads every 0.7 s as a script (a `file://` page can't read JSON from it); the
+    `/boot-status.json` (allowed to any origin, since a `file://` page's origin is "null"), which the page fetches
+    every 0.7 s and reads as data, never running it as code (CodeQL js/functionality-from-untrusted-source); the
     page asks the table's `/health` every 0.5 s and replaces itself with the board when it answers.
   - *The packages:* not changed. Their starter opens the kiosk browser only after the table answers, and the updates
     show in its terminal window, so there is no long wait in a white window there.

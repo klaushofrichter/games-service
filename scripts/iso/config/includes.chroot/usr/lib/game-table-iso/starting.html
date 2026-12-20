@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Game Table is starting</title>
 <!-- Game Table's USB stick (D-442): the kiosk browser's first page, a file of the stick, so it shows at once, before
-     any server of the stick answers. It shows the start's steps (the computer page's /boot-status.js, from the session's
+     any server of the stick answers. It shows the start's steps (the computer page's /boot-status.json, from the session's
      progress file) and goes to the board as soon as the table answers. Nothing to load from anywhere else. -->
 <style>
 :root{--felt:#0f2a24;--felt-deep:#0a1d19;--felt-line:#1f4a40;--ink:#f3eee2;--ink-soft:#b9b3a3;--ink-faint:#7d8a83;--brass:#d6a94a;--jade:#5fbf8f}
@@ -61,14 +61,14 @@ const local = (u, d) => {
   }
 };
 const BOARD = local(q.get("board"), "http://localhost:8080/board/");
-const STATUS = local(q.get("status"), "http://127.0.0.1:8090/boot-status.js");
+const STATUS = local(q.get("status"), "http://127.0.0.1:8090/boot-status.json");
 const HEALTH = new URL("/health", BOARD).href;
 const t0 = Date.now();
 const $ = (id) => document.getElementById(id);
 let leaving = false;
 
 // What the computer page says (boot-progress.mjs bootStatus): the line of what happens now, the steps, a note.
-window.gtBoot = (s) => {
+const show = (s) => {
   if (leaving || !s) return;
   $("now").textContent = s.now || "";
   for (const st of s.steps || []) {
@@ -86,14 +86,14 @@ window.gtBoot = (s) => {
   document.body.dataset.state = (s.steps || []).map((x) => x.state).join(",");
 };
 
-function askStatus() {
+// The start's progress as JSON from the computer page (read, never run as code).
+async function askStatus() {
   if (leaving) return;
-  const el = document.createElement("script");
-  el.src = STATUS + (STATUS.includes("?") ? "&" : "?") + "t=" + Date.now();
-  const next = () => (el.remove(), setTimeout(askStatus, 700));
-  el.onload = next;
-  el.onerror = next;
-  document.head.append(el);
+  try {
+    const r = await fetch(STATUS, { cache: "no-store" });
+    if (r.ok && !leaving) show(await r.json());
+  } catch {}
+  setTimeout(askStatus, 700);
 }
 
 // The board as soon as the table answers (any answer: the table is up).

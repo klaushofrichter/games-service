@@ -15,7 +15,7 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { bootStatus, statusScript } from "./boot-progress.mjs";
+import { bootStatus, statusJson } from "./boot-progress.mjs";
 import { downloads, waitForClock, clockState, lanAddress, phoneServer, phoneTokens, runStarter, parseStarterJson, GAME_KEY_RE, cleanKey } from "./game-key-page.mjs";
 
 /** The table's starter (the Linux package), for the private games (D-417). */
@@ -527,10 +527,10 @@ ${s.brightness ? `<h2>Screen brightness</h2><form method="post" action="/brightn
  */
 export const STARTING_FILE = join(dirname(fileURLToPath(import.meta.url)), "starting.html");
 
-/** The session's progress file of this start (D-442), as the starting page shows it: a script for its `gtBoot`. */
-export async function bootStatusScript(progressFile, publicRepos) {
+/** The session's progress file of this start (D-442), as the starting page shows it: JSON for its fetch. */
+export async function bootStatusJson(progressFile, publicRepos) {
   const text = progressFile ? await readFile(progressFile, "utf8").catch(() => "") : "";
-  return statusScript(bootStatus(text, publicRepos));
+  return statusJson(bootStatus(text, publicRepos));
 }
 
 async function body(req) {
@@ -576,9 +576,10 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
       }
       if (req.method === "GET" && url.pathname === "/starting") return send(200, "text/html; charset=utf-8", await readFile(STARTING_FILE, "utf8"));
       // The start's progress for the starting page (D-442); its first request is logged: the page is on the screen.
-      if (req.method === "GET" && url.pathname === "/boot-status.js") {
+      // The page is a file (its origin "null"), so this one answer allows any origin: it holds only the start's steps.
+      if (req.method === "GET" && url.pathname === "/boot-status.json") {
         if (!statusAsked) (statusAsked = true), console.log("starting page: on the screen, asking for the start's progress");
-        return send(200, "text/javascript; charset=utf-8", await bootStatusScript(progress, publicRepos));
+        return send(200, "application/json", await bootStatusJson(progress, publicRepos), { "access-control-allow-origin": "*" });
       }
       if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? "", url.searchParams.get("confirm") ?? ""));
       // What the page watches while a download runs or the phone's code is shown (never the key).

@@ -315,7 +315,7 @@ with `--force-dark-mode` (its window is dark until a page draws, not white) on `
 so it shows before any server answers. The session writes its steps (`## network 20`, `## online`, `## offline`,
 `## starter`) and the starter's first lines (`Downloading owner/repo (1 of 3) ...`) into
 `$XDG_RUNTIME_DIR/game-table-iso-progress`; the computer page turns them into what the page shows
-(`boot-progress.mjs`, served as `/boot-status.js`), naming only the public repositories of `GAME_TABLE_PUBLIC_REPOS`.
+(`boot-progress.mjs`, served as JSON at `/boot-status.json`), naming only the public repositories of `GAME_TABLE_PUBLIC_REPOS`.
 The page goes to the board as soon as the table answers `/health`. Browser check: `scripts/e2e/stick_starting.py`;
 `boot-test.py` looks at the screen while start B runs (never white, the felt colour before the table answers).
 `tests/usb-stick.test.ts` checks the sources: only these public repositories, the boot options, no forbidden

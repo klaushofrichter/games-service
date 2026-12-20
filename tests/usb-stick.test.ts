@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { computerPageOf } from "../apps/table-host/src/table.ts";
 import { downloadingLine, publicRepos } from "../scripts/package/launch.ts";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
-import { allowed, bootStatusScript, parseSavedWifi, parseWifiList, splitTerse } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
+import { allowed, bootStatusJson, parseSavedWifi, parseWifiList, splitTerse } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
-import { bootStatus, plainLine, statusScript } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/boot-progress.mjs";
+import { bootStatus, plainLine, statusJson } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/boot-progress.mjs";
 import { testHost } from "./helpers.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -137,7 +137,7 @@ describe("the stick's computer page", () => {
     expect(html).toContain("Stay tuned");
     // The felt colour before any style sheet or script, and nothing from anywhere else (it shows offline).
     expect(html).toMatch(/^<!doctype html>\n<html lang="en" style="background:#0a1d19">/);
-    expect(html.match(/https?:\/\/[^"'\s)]+/g) ?? []).toEqual(["http://localhost:8080/board/", "http://127.0.0.1:8090/boot-status.js"]);
+    expect(html.match(/https?:\/\/[^"'\s)]+/g) ?? []).toEqual(["http://localhost:8080/board/", "http://127.0.0.1:8090/boot-status.json"]);
     expect(html).toContain('new URL("/health", BOARD)');
     expect(html).toContain("location.replace(BOARD)");
     const session = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/session");
@@ -235,17 +235,15 @@ describe("the stick's starting page: the start's progress (D-442)", () => {
     expect(plainLine("[  23.16s] \x1b[33mhello\x1b[0m  ")).toBe("hello");
   });
 
-  it("answers the page with a script that can't end a script element, and from the session's file", async () => {
-    const js = statusScript({ now: "</script><b>", steps: [] });
-    expect(js).toMatch(/^window\.gtBoot && window\.gtBoot\(/);
-    expect(js).not.toContain("</script>");
+  it("answers the page with JSON, which the page reads and never runs, from the session's file", async () => {
+    expect(JSON.parse(statusJson({ now: "</script><b>", steps: [] })).now).toBe("</script><b>");
     const dir = mkdtempSync(join(tmpdir(), "boot-progress-"));
     const file = join(dir, "progress");
     writeFileSync(file, "## session\n## network 20\n## online\n## starter\n" + stamp(24.4, downloadingLine("klaushofrichter/extra-games", 0, 3)) + "\n");
     let got: { now?: string } = {};
-    new Function("window", await bootStatusScript(file, ON_STICK))({ gtBoot: (s: { now: string }) => (got = s) });
+    got = JSON.parse(await bootStatusJson(file, ON_STICK));
     expect(got.now).toBe("Downloading extra-games (1 of 3)…");
-    new Function("window", await bootStatusScript(join(dir, "missing"), ON_STICK))({ gtBoot: (s: { now: string }) => (got = s) });
+    got = JSON.parse(await bootStatusJson(join(dir, "missing"), ON_STICK));
     expect(got.now).toBe("Getting ready…");
     rmSync(dir, { recursive: true, force: true });
   });

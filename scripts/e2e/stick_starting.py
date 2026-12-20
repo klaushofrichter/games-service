@@ -58,11 +58,11 @@ class Table(http.server.BaseHTTPRequestHandler):
 
 table = None
 try:
-    wait_http(f"http://127.0.0.1:{PAGE_PORT}/boot-status.js")
+    wait_http(f"http://127.0.0.1:{PAGE_PORT}/boot-status.json")
     # The same page at /starting of the computer page (the stick opens the file).
     import urllib.request
     assert "Game Table is starting" in urllib.request.urlopen(f"http://127.0.0.1:{PAGE_PORT}/starting").read().decode()
-    url = "file://" + os.path.join(ISO, "starting.html") + f"?status=http://127.0.0.1:{PAGE_PORT}/boot-status.js&board=http://127.0.0.1:{TABLE_PORT}/board/"
+    url = "file://" + os.path.join(ISO, "starting.html") + f"?status=http://127.0.0.1:{PAGE_PORT}/boot-status.json&board=http://127.0.0.1:{TABLE_PORT}/board/"
     with sync_playwright() as p:
         br = p.chromium.launch()
         page = br.new_page(viewport={"width": 1920, "height": 1080})
