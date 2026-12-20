@@ -8,6 +8,8 @@
   - D-420: under the clock the lobby's join QR code (the same picture) with "Scan to join", and the time zone's short
     name; a phone opening the join page wakes the board (as a touch: it comes back after the hour), the page asking
     again for a seat doesn't.
+  - D-328, D-443: the phones at the table rest with the board; a touch on a resting phone wakes the board too (the
+    touch presses nothing), both come out, and the board's hour starts again.
 
   python3 scripts/e2e/screensaver.py out/
 """
@@ -88,8 +90,8 @@ try:
         page.wait_for_timeout(800)
 
         # The phones at the table rest with the board (D-328): a clock and a line saying the board rests. A touch on
-        # the phone wakes the phone only (the touch presses nothing); a minute later it rests again; the board waking
-        # wakes every phone. A remote player's phone does not rest.
+        # the phone wakes the phone and the board (D-443; the touch presses nothing); the board's hour starts again,
+        # and the phone rests again with it. The board waking wakes every phone.
         phone = br.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
         watch(phone, "phone")
         phone.clock.install()
@@ -109,13 +111,21 @@ try:
         box = ready.bounding_box() if ready.count() else None
         phone.mouse.click(box["x"] + 10, box["y"] + 10) if box else phone.mouse.click(195, 420)
         assert rest.count() == 0, "a touch did not wake the phone"
-        assert page.locator("#gt-saver").count() == 1, "a touch on the phone woke the board"
-        phone.wait_for_timeout(300)
+        page.wait_for_selector("#gt-saver", state="detached", timeout=5000)  # a touch on the phone woke the board
+        assert not page.evaluate("() => document.documentElement.classList.contains('gt-saver-dark')")
+        phone.wait_for_timeout(500)
         assert not any(p.get("ready") for p in A("GET", "/state")["players"]), "the waking touch also pressed Ready"
-        phone.clock.run_for("00:50")
-        assert rest.count() == 0, "the phone rested again before a minute"
-        phone.clock.run_for("00:15")
-        phone.wait_for_selector("#phone-rest.on")
+        assert not A("GET", "/state").get("boardResting"), "the board still says it rests"
+        # The phone doesn't rest again while the board is awake, also after a minute.
+        phone.clock.run_for("01:05")
+        phone.wait_for_timeout(300)
+        assert rest.count() == 0, "the phone rested again while the board is awake"
+        # The board's usual hour starts again from the phone's touch: not before it, then board and phone rest.
+        page.clock.run_for("59:00")
+        assert page.locator("#gt-saver").count() == 0, "the screensaver came back before an hour after the phone's touch"
+        page.clock.run_for("02:00")
+        page.wait_for_selector("#gt-saver.on")
+        phone.wait_for_selector("#phone-rest.on", timeout=10000)
         # The board wakes: so does the phone.
         page.keyboard.press("Shift")
         phone.wait_for_selector("#phone-rest", state="detached", timeout=10000)
