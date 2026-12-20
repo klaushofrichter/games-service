@@ -6204,3 +6204,33 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   should never start a text selection or its loupe. `board.css` turns selection off for the whole board page (local
   and remote boards, every game's layer) and keeps it for fields that take typing. Checks:
   `scripts/e2e/lobby_swipe.py` (a drag across the lobby's tiles leaves no selection; `user-select` is `none` on a tile).
+- **D-439 · 2026-12-20 · Klaus** — **The sling tells the game where a card left the phone; Card Sling lands it left or
+  right, and a card can be dragged back from the pile.** Klaus: "There is a test game 'Card Sling'. The test should
+  include placement of a card on the board depending on the angle that it is pushed. With Angle I mean if the card is
+  more on the left or the right when leaving the phone, it should then land more to the left or right on the board.
+  You could also add 'drag back' from the board into the players box, and then the card replaces one on the phone,
+  perhaps also with animation?"
+  - *The platform:* `slingDeck`'s `onSling(id, { direction, x, aim })` gets, besides `direction`, `x`: where the
+    thing's middle left the top edge (−1 the left corner … 1 the right), and `aim`: the same with the flick's sideways
+    speed added (×0.6, as `direction` reads it), both clamped and rounded to hundredths; let go above the release line
+    (D-193), `aim` is `x`. A game sends what it needs in its own intent, so the rules check it like any payload and
+    replay stays exact. Nothing changes for games that ignore it; the gestures to the boards are as before.
+  - *Card Sling, landing:* `play` takes `{ id, aim? }`: absent is the middle, a number is clamped to −1…1 and rounded,
+    anything else is refused (state unchanged). The pile card keeps its `aim`; the board puts it `aim` × 300 px from
+    the pile's middle along the player's edge (their seat's turn), plus the small thrown offset as before, so left is
+    the player's own left at any edge, and the flight goes there. AI players aim at random (`ctx.randomInt` in `ai()`).
+  - *Card Sling, drag back:* on the board, a person the board may act for (`info.controlSeats`: everyone at the table
+    on the table's board, a remote player on theirs) drags any card shown on the pile onto their own seat plate (its
+    middle within 200 px of the plate's; a dashed ring shows the plate that will catch it); let go elsewhere and it
+    slides back. A board intent `take { id }`: the card goes back to the hand **in place of a card picked at random**
+    (`ctx.randomInt`), which goes to the pile where the taken card lay (same aim and offset, a fresh angle). *Why a
+    swap:* Klaus said the card "replaces one on the phone"; the hand keeps its size (no 12-card limit to run into, no
+    refusal while full), and a random card, not the oldest, keeps it from always being the leftmost. Not a play:
+    `played` stays. On the board the taken card flies from where it was let go into the plate and slips off the edge
+    (`sling.toSeat` with its face), and the replaced card flies from the seat to the pile (`sling.fly`); the root has
+    `cs-taking` meanwhile, and `whenIdle` waits for both. On the phone the replaced card leaves through the top
+    (`csd-leaving`) and the taken one comes in there, in its place (`sling.receive`, `csd-arrive`).
+  *Implementation (Claude):* `apps/table-host/public/shared/sling.js`, `games/card-sling/` (rules, board, phone,
+  how to play), the developer guide. Checks: `tests/card-sling.test.ts` (the aim's reading, clamping and refusal; the
+  swap; refusals leave the state; replay), `scripts/e2e/card_sling.py` (a push from the left lands left of one from
+  the right, x compared; a drag back: the ring, the flight into the plate, the card coming in on the phone).
