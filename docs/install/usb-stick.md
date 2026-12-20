@@ -97,7 +97,9 @@ below).
   the board appears. Later starts take 30 to 90 seconds, depending on the stick and the computer: most of it is
   reading the system from the stick, so a fast USB 3 stick (in a USB 3 port, often blue) starts much faster than a
   slow or USB 2 one. While the table starts (and brings its games up to date when the internet is there), the screen
-  says *Game Table is starting…*; the board replaces it by itself.
+  stays in the board's dark green and says *Game Table is starting…* with what happens now: *Connecting to the
+  network…*, *Downloading extra-games (1 of 3)…*, *Starting the table…*, or *No internet: starting with the games on
+  the stick*. Private games are never named there. The board replaces it by itself (D-442).
 
 ## Playing
 
@@ -305,6 +307,16 @@ stick out. The next start is the computer's own system.
 The image is built with the installers by `.github/workflows/local-table-packages.yml` (jobs *stick* and *stick-test*;
 os *usb-stick* builds and tests it alone) from `scripts/iso/`: `prefill.sh` (the starter's home with
 the games, made by the package's own starter), `build-iso.sh` (live-build in a Debian container), `config/` (package
-lists, the chroot hook, the session, the memory partition's script, the computer page) and `boot-test.py` (QEMU).
+lists, the chroot hook, the session, the memory partition's script, the computer page, the starting page) and
+`boot-test.py` (QEMU).
+
+The start's screen (D-442): the session paints X's background in the felt colour (`xsetroot`) and opens Chromium
+with `--force-dark-mode` (its window is dark until a page draws, not white) on `starting.html`, a file of the stick,
+so it shows before any server answers. The session writes its steps (`## network 20`, `## online`, `## offline`,
+`## starter`) and the starter's first lines (`Downloading owner/repo (1 of 3) ...`) into
+`$XDG_RUNTIME_DIR/game-table-iso-progress`; the computer page turns them into what the page shows
+(`boot-progress.mjs`, served as JSON at `/boot-status.json`), naming only the public repositories of `GAME_TABLE_PUBLIC_REPOS`.
+The page goes to the board as soon as the table answers `/health`. Browser check: `scripts/e2e/stick_starting.py`;
+`boot-test.py` looks at the screen while start B runs (never white, the felt colour before the table answers).
 `tests/usb-stick.test.ts` checks the sources: only these public repositories, the boot options, no forbidden
 packages. Decision: D-414.

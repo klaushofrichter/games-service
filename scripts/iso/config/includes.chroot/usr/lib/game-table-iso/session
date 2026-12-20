@@ -1,7 +1,8 @@
 #!/bin/bash
 # Game Table's USB stick (D-414): the board's session, started by LightDM as the user "table" without a login.
-# The board's kiosk browser opens at once on a "Game Table is starting…" page of this computer and goes to the board
-# as soon as the table answers, while the table's own starter (games-service scripts/package/, the Linux package in
+# The board's kiosk browser opens at once on a "Game Table is starting…" page of the stick (starting.html, D-442),
+# which shows the start's steps from this session's progress file and goes to the board as soon as the table answers,
+# while the table's own starter (games-service scripts/package/, the Linux package in
 # /opt/game-table) brings the games up to date and starts the table: the two load from the stick at the same time.
 # The page of this computer (Wi-Fi, keyboard, power) is linked from the board's Advanced › This computer. Nothing is
 # needed from the internet: the games are in the image, and updated from GitHub only when the internet is there.
@@ -16,6 +17,8 @@ mark() { printf '[%7ss] --- %s\n' "$(up)" "$*"; }
 echo "=== $(date -u +%FT%TZ) session starts"
 mark "session starts (X is up)"
 
+# The screen in the board's felt colour at once (D-442): X's own background until the browser draws its first page.
+xsetroot -solid '#0a1d19' 2>/dev/null
 # The screen never blanks (a laptop on battery too); the keyboard as chosen on the computer page.
 xset s off s noblank -dpms 2>/dev/null
 layout="$(cat "$HOME/.config/game-table-iso/keyboard" 2>/dev/null)"
@@ -43,20 +46,35 @@ layout="$(cat "$HOME/.config/game-table-iso/keyboard" 2>/dev/null)"
 # A window manager for kiosks: every window fills the screen (Chromium's kiosk window alone doesn't, without one).
 matchbox-window-manager -use_titlebar no -use_cursor yes &
 
+# The start's progress for the starting page (D-442): this session's steps ("## …") and the first lines of the
+# starter's output, in a file in /run (never on the stick), new at every start. The computer page reads it.
+PROGRESS="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-progress"
+printf '## session\n' >"$PROGRESS"
+progress() { printf '## %s\n' "$*" >>"$PROGRESS"; }
+# The starter's lines into the progress file too, the first 400 of each start (what the table host says later, for
+# hours, stays in the starter's log only).
+progress_lines() { local n=0; while IFS= read -r line; do printf '%s\n' "$line"; n=$((n + 1)); [ "$n" -le 400 ] && printf '%s\n' "$line" >>"$PROGRESS"; done; }
+
+# Only the public game repositories the stick carries; never a sign-in, never private repositories. (The starting
+# page names these; any other repository is "private games" there.)
+export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
+
 NODE=/opt/game-table/node/linux-x64/node
-"$NODE" /usr/lib/game-table-iso/computer-page.mjs --port 8090 --board http://localhost:8080/board/ >>"$LOGDIR/computer-page.log" 2>&1 &
+"$NODE" /usr/lib/game-table-iso/computer-page.mjs --port 8090 --board http://localhost:8080/board/ --progress "$PROGRESS" >>"$LOGDIR/computer-page.log" 2>&1 &
 page=$!
 
 # The kiosk browser, as the starter would open it (scripts/package/launch.ts kioskArgs, its profile), but at once, on
-# the "starting" page, which goes to the board when the table answers.
+# the "starting" page, which goes to the board when the table answers. The page is a file of the stick (D-442): it
+# shows without waiting for any server. --force-dark-mode: until a page draws, Chromium's window is dark, not white
+# (the board and the games set their own colours; none asks for the system's).
 PROFILE="$HOME/.local/share/game-table/kiosk-browser"
 pkill -f -- "--user-data-dir=$PROFILE" 2>/dev/null
 for i in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/8090) 2>/dev/null && break; sleep 0.25; done
 # The page has set the time zone kept on the stick (D-420) before it answers: the browser starts in it.
 mark "time zone: $(timedatectl show -p Timezone --value 2>&1) ($(cat "$HOME/.config/game-table-iso/time-zone" 2>/dev/null || echo 'none kept'))"
 /usr/bin/chromium --kiosk "--user-data-dir=$PROFILE" --no-first-run --noerrdialogs --password-store=basic \
-  --autoplay-policy=no-user-gesture-required --disable-pinch --overscroll-history-navigation=0 \
-  http://127.0.0.1:8090/starting >/dev/null 2>&1 &
+  --autoplay-policy=no-user-gesture-required --disable-pinch --overscroll-history-navigation=0 --force-dark-mode \
+  file:///usr/lib/game-table-iso/starting.html >/dev/null 2>&1 &
 browser=$!
 mark "kiosk browser started (the starting page)"
 
@@ -65,8 +83,6 @@ export TABLE_COMPUTER_PAGE_LABEL="Wi-Fi, private games (game key), keyboard and 
 # The phones' time zone (D-420): the table host hands a phone's zone to the computer page, which sets the stick's
 # (the first phone's, unless one was chosen there) and says which one the board's clock uses.
 export TABLE_TIME_ZONE_URL=http://127.0.0.1:8090/time-zone
-# Only the public game repositories the stick carries; never a sign-in, never private repositories.
-export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 export TABLE_NAME="${TABLE_NAME:-Game Table}"
 
 # When the table answers, and how the system's start was spent (systemd-analyze), for measuring.
@@ -83,6 +99,7 @@ export TABLE_NAME="${TABLE_NAME:-Game Table}"
 attempt=0
 while [ "$attempt" -lt 3 ]; do
   attempt=$((attempt + 1))
+  [ "$attempt" -gt 1 ] && progress "attempt $attempt"
   # With the internet the games are brought up to date from GitHub; without it the table starts at once with the
   # games in the image (or those downloaded at an earlier start, kept on the stick's memory partition).
   # A remembered Wi-Fi or a plugged-in cable is given up to 20 s to connect, so the first board already has the
@@ -92,16 +109,20 @@ while [ "$attempt" -lt 3 ]; do
   nmcli -t -f TYPE connection show 2>/dev/null | grep -q 802-11-wireless && wait=20
   for c in /sys/class/net/e*/carrier; do [ "$(cat "$c" 2>/dev/null)" = 1 ] && wait=20; done
   update=--no-update
+  progress "network $wait"
   if nm-online -q -t "$wait" && getent hosts codeload.github.com >/dev/null; then
     update=
+    progress online
     # Online: the clock set from the network first (D-417), at most 30 s: with the hardware clock in local time
     # (Windows) the stick's clock can be hours off, and GitHub's and the service's certificates would look not valid.
     for i in $(seq 1 60); do grep -qE '^(synced|set)' /run/game-table-clock 2>/dev/null && break; sleep 0.5; done
     mark "the clock: $(cat /run/game-table-clock 2>/dev/null) (now $(date -u +%FT%TZ))"
   fi
+  [ -n "$update" ] && progress offline
   mark "starting the table ${update:-(with updates from GitHub)} (network wait up to ${wait} s)"
+  progress starter
   # --kiosk: the board is the screen's only content (TABLE_KIOSK); --no-open: this session has opened the browser.
-  /opt/game-table/game-table --kiosk --no-open --repos none $update 2>&1 | stamp | tee -a "$LOGDIR/starter.log"
+  /opt/game-table/game-table --kiosk --no-open --repos none $update 2>&1 | stamp | progress_lines | tee -a "$LOGDIR/starter.log"
   rc=${PIPESTATUS[0]}
   mark "the table ended ($rc)"
   # The computer page asked for a restart (new private games, D-417): start the table again.
