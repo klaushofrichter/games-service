@@ -7,7 +7,7 @@ import { hasStatistics, openStatistics, seatsByName, table as statsTable } from 
 import { isPictureChoice, labelFor, pictureCards, pictureFace, sideways, turnButtons } from "/board/picture-choice.js";
 import { PAGE_SIZE, dragOffset, jumpStep, neighbours, pageCount, pageStride, releaseSpeed, settle, snapMs, wrapPage } from "/board/games-pager.js";
 import { localQrOffered, localQrSrc, localQrWindow } from "/board/local-qr.js";
-import { clockText, clockZone, saverQr } from "/board/saver.js";
+import { PICTURE_EVERY_MS, PICTURE_FADE_MS, SAVER_STYLES, WALLPAPERS, clockText, clockZone, driftStep, nextWallpaper, saverQr, saverStyle, screenPoint, wallpaperUrl } from "/board/saver.js";
 
 const KEY = window.TABLE_KEY;
 /** The local address's QR code over the lobby's QR code (D-409), open or not; drawn by joinPanel(). */
@@ -1384,7 +1384,8 @@ async function watcherAction(b) {
 function fullscreenRow() {
   // A kiosk browser is full screen by itself and has no way out of it for a page (D-317): said, not offered.
   return `<div class="row"><span>Fullscreen</span>${browserFull() ? `<span class="faint" data-fs-kiosk>on: this browser shows nothing but the board</span>` : fsDoc.fullscreenEnabled ? `<button data-fs class="${fsDoc.fullscreenElement ? "on" : ""}">${fsDoc.fullscreenElement ? "Leave fullscreen" : "Fullscreen"}</button>` : `<span class="faint">not available in this browser</span>`}</div>
-    ${IN_PLAY ? "" : `<div class="row"><span>Screensaver <span class="faint">· after ${saverAfterText()} without input this window goes dark with a clock and the join QR code; a touch, or a phone opening the join page, brings it back</span></span><button data-screensaver class="${saverOn ? "on" : ""}" role="switch" aria-checked="${saverOn}">${saverOn ? "On" : "Off"}</button></div>`}
+    ${IN_PLAY ? "" : `<div class="row"><span>Screensaver <span class="faint">· after ${saverAfterText()} without input this window ${saverKind === "pictures" ? "shows the desktop pictures" : "goes dark"} with a clock and the join QR code; a touch, or a phone opening the join page, brings it back</span></span><button data-screensaver class="${saverOn ? "on" : ""}" role="switch" aria-checked="${saverOn}">${saverOn ? "On" : "Off"}</button></div>
+      ${saverOn ? `<div class="row"><span>The screensaver shows <span class="faint">· ${saverKind === "pictures" ? "the desktop pictures, a new one every half hour, with the clock in the upper left" : "a dim clock on black"}</span></span><span class="seg saver-style">${SAVER_STYLES.map((k) => `<button data-saver-style="${k}" class="${saverKind === k ? "on" : ""}">${k === "pictures" ? "Pictures" : "Clock"}</button>`).join("")}</span></div>` : ""}`}
     ${fsDoc.fullscreenEnabled ? `<div class="row"><span>Hide the mouse pointer in fullscreen <span class="faint">· for a touchscreen${browserFull() ? "" : "; Esc leaves fullscreen and shows it again"}</span></span><button data-hide-pointer class="${hidePointer ? "on" : ""}" role="switch" aria-checked="${hidePointer}">${hidePointer ? "On" : "Off"}</button></div>` : ""}`;
 }
 function toggleFullscreen() {
@@ -1421,6 +1422,7 @@ function openWatchers() {
     if (b?.dataset.fs !== undefined) return toggleFullscreen();
     if (b?.dataset.hidePointer !== undefined) return (setHidePointer(!hidePointer), draw());
     if (b?.dataset.screensaver !== undefined) return (setScreensaver(!saverOn), draw());
+    if (b?.dataset.saverStyle) return (setSaverStyle(b.dataset.saverStyle), draw());
     if (b?.dataset.watcherName !== undefined) {
       const me = watcherSelf();
       return openNamePad(me?.name === "Guest" ? "" : (me?.name ?? ""), (n) => n && act("POST", "/watching/name", { name: n }), "Your name");
@@ -1650,6 +1652,7 @@ function openSettings() {
     if (b.dataset.fs !== undefined) toggleFullscreen();
     if (b.dataset.hidePointer !== undefined) (setHidePointer(!hidePointer), draw());
     if (b.dataset.screensaver !== undefined) (setScreensaver(!saverOn), draw());
+    if (b.dataset.saverStyle) (setSaverStyle(b.dataset.saverStyle), draw());
     if (b.dataset.sound !== undefined) return void act("POST", "/display", { sound: state.display?.sound === false });
     if (b.dataset.ruleAway !== undefined) return void act("POST", "/rules", { awayToAi: Number(b.dataset.ruleAway) });
     if (b.dataset.ruleDistinct !== undefined) return void act("POST", "/rules", { distinctAiStyles: !(state.rules?.distinctAiStyles ?? true) });
@@ -3632,8 +3635,16 @@ function onGameView(fn) {
  * network), drifting with the clock; a phone that opens the join page or joins wakes the board as a touch would (the
  * table sends "wake"), and the screensaver comes back after the usual time. The date line ends with the time zone's
  * short name: the computer's zone where its page says one (the USB stick), else this browser's.
+ *
+ * D-435: or the desktop pictures (Settings › Display › The screensaver shows: Clock | Pictures, kept per screen in
+ * this browser, the clock to begin with): a picture at random, a new one every half hour that fades in over five
+ * seconds on top of the last (never black between), and a smaller clock, white with a dark outline, in the facing
+ * player's upper left, wandering a little there (with reduced motion: a small jump once a minute instead). The QR
+ * code goes with it. Still light on power: nothing moves but the clock's few pixels a second and the fade.
  */
 const SAVER_KEY = "gametable.screensaver";
+const SAVER_STYLE_KEY = "gametable.screensaverStyle";
+let saverKind = saverStyle(stored(SAVER_STYLE_KEY));
 const SAVER_HOUR_MS = 60 * 60 * 1000;
 let SAVER_AFTER_MS = SAVER_HOUR_MS; // an hour, or what the table was started with (--screensaver, D-319)
 const keptSaver = () => stored(SAVER_KEY) !== "0";
@@ -3642,6 +3653,8 @@ let lastInput = Date.now();
 let saverTimer = null;
 let saverEl = null; // the black layer while it shows
 let saverTick = null;
+let pictureTimer = null; // the next picture (D-435)
+const shownPictures = []; // the pictures shown last, newest last: the next is another (nextWallpaper)
 let swallowUntil = 0; // the rest of the input that woke the board: its pointerup and click
 function scheduleSaver() {
   clearTimeout(saverTimer);
@@ -3656,32 +3669,16 @@ function scheduleSaver() {
 function showSaver() {
   saverEl = document.createElement("div");
   saverEl.id = "gt-saver";
+  if (saverKind === "pictures") return showPictureSaver();
   saverEl.innerHTML = `<div class="clock"><div class="time"></div><div class="date"><span class="day"></span> <span class="zone"></span></div>
     <div class="saver-join" hidden><img alt="QR code to join this table"><div class="scan">Scan to join</div></div></div>`;
   document.body.appendChild(saverEl);
   const clock = saverEl.firstElementChild;
-  const join = clock.querySelector(".saver-join");
+  const fill = saverClockFiller(clock);
   const rot = state ? ROT[overlayEdge()] : 0;
   const pos = { x: window.innerWidth / 2, y: window.innerHeight / 2, vx: 2, vy: 1.5 };
-  let shown = "";
-  let qrShown = "";
   const tick = () => {
-    const now = new Date();
-    const c = clockText(now, clockZone(state));
-    const text = `${c.time}|${c.date}|${c.zone}`;
-    if (text !== shown) {
-      shown = text;
-      clock.querySelector(".time").textContent = c.time;
-      clock.querySelector(".day").textContent = c.date;
-      clock.querySelector(".zone").textContent = c.zone ? `· ${c.zone}` : "";
-    }
-    // The lobby's QR code as it is now (a new code, a network that came or went), drawn only when it changes.
-    const qr = saverQr(state, { remote: REMOTE });
-    if ((qr?.src ?? "") !== qrShown) {
-      qrShown = qr?.src ?? "";
-      join.hidden = !qr;
-      if (qr) join.firstElementChild.src = qr.src;
-    }
+    fill();
     // Drift, turning back at the window's edges; a quarter turn swaps the clock's width and height.
     const side = Math.abs(rot) === 90;
     const hw = (side ? clock.offsetHeight : clock.offsetWidth) / 2;
@@ -3704,6 +3701,130 @@ function showSaver() {
   // Once black, stop painting the board underneath (its animations, a game's canvas).
   saverEl.addEventListener("transitionend", () => saverEl && document.documentElement.classList.add("gt-saver-dark"), { once: true });
 }
+/**
+ * The clock's words and the QR code (D-420), as both screensavers show them, drawn only when they change (the lobby's
+ * QR code as it is now: a new code, a network that came or went). The filler returns whether the words changed.
+ */
+function saverClockFiller(clock) {
+  const join = clock.querySelector(".saver-join");
+  let shown = "";
+  let qrShown = "";
+  return () => {
+    const c = clockText(new Date(), clockZone(state));
+    const text = `${c.time}|${c.date}|${c.zone}`;
+    const changed = text !== shown;
+    if (changed) {
+      shown = text;
+      clock.querySelector(".time").textContent = c.time;
+      clock.querySelector(".day").textContent = c.date;
+      clock.querySelector(".zone").textContent = c.zone ? `· ${c.zone}` : "";
+    }
+    const qr = saverQr(state, { remote: REMOTE });
+    if ((qr?.src ?? "") !== qrShown) {
+      qrShown = qr?.src ?? "";
+      join.hidden = !qr;
+      if (qr) join.firstElementChild.src = qr.src;
+    }
+    return changed;
+  };
+}
+/**
+ * The screensaver with the desktop pictures (D-435). Two pictures on top of each other: the new one is loaded and
+ * decoded behind the scenes, then fades in over the one showing, which goes only once it is covered. The window fades
+ * in once the first picture is ready, so the board turns into the picture, not into black first.
+ */
+function showPictureSaver() {
+  const el = saverEl;
+  el.className = "pictures";
+  el.innerHTML = `<img class="wp" alt="" decoding="async"><img class="wp" alt="" decoding="async">
+    <div class="clock"><div class="time"></div><div class="date"><span class="day"></span> <span class="zone"></span></div>
+    <div class="saver-join" hidden><img alt="QR code to join this table"><div class="scan">Scan to join</div></div></div>`;
+  document.body.appendChild(el);
+  const clock = el.querySelector(".clock");
+  const layers = [...el.querySelectorAll("img.wp")];
+  const fill = saverClockFiller(clock);
+  const rot = state ? ROT[overlayEdge()] : 0;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let pos = null;
+  // The clock's centre may wander in a box in the facing player's upper left: a few percent of the screen.
+  const box = () => {
+    const side = Math.abs(rot) === 90;
+    const w = side ? window.innerHeight : window.innerWidth;
+    const h = side ? window.innerWidth : window.innerHeight;
+    const m = 0.03 * Math.min(w, h);
+    const x0 = m + clock.offsetWidth / 2;
+    const y0 = m + clock.offsetHeight / 2;
+    return { x0, y0, x1: x0 + 0.06 * w, y1: y0 + 0.08 * h };
+  };
+  const anywhere = (b) => ({ x: b.x0 + Math.random() * (b.x1 - b.x0), y: b.y0 + Math.random() * (b.y1 - b.y0) });
+  const tick = () => {
+    const changed = fill();
+    const b = box();
+    if (!pos) pos = { ...anywhere(b), vx: Math.random() < 0.5 ? 0.5 : -0.5, vy: Math.random() < 0.5 ? 0.35 : -0.35 };
+    else if (!still) pos = driftStep(pos, b);
+    else if (changed) pos = { ...pos, ...anywhere(b) }; // reduced motion: a small jump as the minute turns
+    pos.x = Math.min(b.x1, Math.max(b.x0, pos.x));
+    pos.y = Math.min(b.y1, Math.max(b.y0, pos.y));
+    const p = screenPoint(pos.x, pos.y, rot, window.innerWidth, window.innerHeight);
+    clock.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -50%) rotate(${rot}deg)`;
+  };
+  // Shows `name` on the layer underneath, on top of the other once it is decoded; a picture that can't be loaded is
+  // skipped (the one showing stays, or black).
+  let front = -1;
+  const show = (name, done) => {
+    const next = layers[front === 0 ? 1 : 0];
+    next.src = wallpaperUrl(name);
+    next.dataset.name = name;
+    next.decode().catch(() => {}).finally(() => {
+      if (saverEl !== el) return;
+      if (next.naturalWidth) {
+        const old = front >= 0 ? layers[front] : null;
+        // The first picture comes with the window's own fade; each later one fades in over the last.
+        next.style.transition = old ? "" : "none";
+        next.classList.add("top", "shown");
+        old?.classList.remove("top");
+        front = layers.indexOf(next);
+        // Once covered, the old one goes (unseen, under the new one).
+        if (old) next.addEventListener("transitionend", function gone(e) {
+          if (e.target !== next || e.propertyName !== "opacity") return;
+          next.removeEventListener("transitionend", gone);
+          if (next.classList.contains("top")) old.classList.remove("shown");
+        });
+        el.dataset.picture = name;
+      }
+      done?.();
+    });
+  };
+  const pick = () => {
+    const name = nextWallpaper(WALLPAPERS, shownPictures);
+    shownPictures.push(name);
+    if (shownPictures.length > WALLPAPERS.length) shownPictures.shift();
+    return name;
+  };
+  const again = () => {
+    pictureTimer = setTimeout(() => {
+      if (saverEl !== el) return;
+      show(pick());
+      again();
+    }, PICTURE_EVERY_MS);
+  };
+  el.style.setProperty("--gt-fade", `${PICTURE_FADE_MS}ms`);
+  tick();
+  saverTick = setInterval(tick, 1000);
+  show(pick(), () => {
+    if (saverEl !== el) return;
+    el.getBoundingClientRect(); // start the fade from transparent
+    el.classList.add("on");
+    // Once covered, stop painting the board underneath (its animations, a game's canvas).
+    el.addEventListener("transitionend", function dark(e) {
+      if (e.target !== el) return;
+      el.removeEventListener("transitionend", dark);
+      if (saverEl === el) document.documentElement.classList.add("gt-saver-dark");
+    });
+  });
+  again();
+  tellResting(true);
+}
 /** The phones at the table rest with the board (D-328); a remote board is someone's own screen and says nothing. */
 function tellResting(on) {
   if (!REMOTE) act("POST", "/board/resting", { on }).catch(() => {});
@@ -3711,6 +3832,7 @@ function tellResting(on) {
 function hideSaver() {
   if (saverEl) tellResting(false);
   clearInterval(saverTick);
+  clearTimeout(pictureTimer);
   saverEl?.remove();
   saverEl = null;
   document.documentElement.classList.remove("gt-saver-dark");
@@ -3736,6 +3858,10 @@ function noteInput(e) {
 function saverAfterText() {
   const min = Math.round(SAVER_AFTER_MS / 60000);
   return min === 60 ? "an hour" : min === 1 ? "a minute" : min % 60 === 0 ? `${min / 60} hours` : `${min} minutes`;
+}
+function setSaverStyle(kind) {
+  saverKind = saverStyle(kind);
+  keep(SAVER_STYLE_KEY, saverKind);
 }
 function setScreensaver(on) {
   saverOn = on;
