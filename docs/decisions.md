@@ -6380,3 +6380,13 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   step *Write it to the stick* says balenaEtcher doesn't work on a Mac, names the Raspberry Pi Imager and the Terminal,
   and links the page on GitHub. `docs/install/usb-stick.md`'s *Write the stick* now summarises and links the page.
   balenaEtcher is no longer recommended anywhere.
+- **D-447 · 2026-12-21 · Klaus** — **The picture screensaver's clock moves by a whole QR code.** Klaus: "for the
+  screensaver, where we move the clock and date: I would like to move to so that black and white pixels are actually
+  consistently altering. do we move it enough? I think we should have a movement space of the width and height of the
+  QR code."
+  *Implementation (Claude):* it didn't: the clock's centre (with the date and the QR code under it) wandered in a box of
+  6 % of the screen's width and 8 % of its height (D-435), about 115 × 86 px on a 1080p screen, smaller than the QR code
+  (11 % of the height, 72–130 px, about 119 px there). The box is now exactly as wide and as high as the QR code as
+  shown (`driftBox`, `saverQrSize` in `saver.js`; the image's own width, or the CSS size when no code shows). The speed
+  stays (half a pixel a second across, a third down), so it crosses the box in about four minutes. Test:
+  `tests/screensaver-pictures.test.ts`; `scripts/e2e/screensaver_pictures.py` still finds the clock in the upper left.
