@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Website and docs: writing the USB stick on a Mac uses the Raspberry Pi Imager or the Terminal (balenaEtcher fails there); a new page, *Write the Game Table USB stick*, gives the steps for Mac, Windows and Linux and is linked from the website's USB stick section (D-446).
 - Website: Nebula Express's page shows the AI study's picture under *AI players compared* (extra-games E-205: 154,120 games on all seven maps, on the AI players with habits), as Copper Pipes' does (D-413), and the news has an entry about the study.
 - A touch on a phone resting with the board's screensaver now wakes the board too: the board and every phone at the table come back, and the board's usual time without input starts again. Before, the touch woke that phone only. Remote boards keep their own screensaver (D-443).
 - USB stick: no more white screen while it starts. The screen is the board's dark green from the start and says *Game Table is starting…* with what happens now (connecting to the network, *Downloading extra-games (1 of 3)…*, starting the table, or *No internet: starting with the games on the stick*), then the board replaces it. The starter prints `Downloading owner/repo (1 of 3) ...` before each download (D-442).

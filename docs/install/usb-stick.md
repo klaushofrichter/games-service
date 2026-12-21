@@ -37,38 +37,11 @@ computer is as it was (D-414).
 
 ## Write the stick
 
-Check the download first, then write the image to the whole stick (not to a partition, not as a file on it).
-
-**Windows:** check with PowerShell, `Get-FileHash .\game-table-usb-stick.iso` (the hash must be the one for
-`game-table-usb-stick.iso` in `game-table-SHA256SUMS.txt`). Write with [Rufus](https://rufus.ie): choose the stick and the image; when Rufus asks how to write an
-*ISOHybrid* image, choose **DD Image mode**. Or with [balenaEtcher](https://etcher.balena.io): *Flash from file*, the
-stick, *Flash!*.
-
-**macOS:** check with `shasum -a 256 game-table-usb-stick.iso` (compare with `game-table-SHA256SUMS.txt`), then write in Terminal. `diskutil list external`
-lists the USB disks: pick the stick **by its size** (and name), `/dev/diskN`. The disk you name is erased completely,
-so never take one whose size you don't recognise.
-
-```sh
-diskutil list external
-diskutil unmountDisk /dev/diskN
-sudo dd if=game-table-usb-stick.iso of=/dev/rdiskN bs=4m status=progress
-diskutil eject /dev/diskN
-```
-
-`rdiskN` (with the r) writes much faster than `diskN`. When it is done, macOS may say *The disk you inserted was not
-readable by this computer*: that is expected (a Linux stick), click **Eject**. Alternatives:
-[Raspberry Pi Imager](https://www.raspberrypi.com/software/) (*Choose OS › Use custom*, the `.iso`, then the stick),
-or an older balenaEtcher. Recent balenaEtcher versions on macOS can fail with *Error opening source … requestMetadata
-is not a function*: a fault of Etcher, not of the image.
-
-**Linux:** `grep ' game-table-usb-stick.iso$' game-table-SHA256SUMS.txt | sha256sum -c -` (it must say OK). `lsblk` shows the stick as `/dev/sdX` (check the size and
-the model: the wrong disk is erased), then
-
-```sh
-sudo dd if=game-table-usb-stick.iso of=/dev/sdX bs=4M conv=fsync status=progress
-```
-
-or use GNOME Disks (*Restore Disk Image*) or balenaEtcher.
+Check the download, then write the image to the whole stick (not to a partition, not as a file on it). Step by step for
+a Mac, Windows and Linux: **[Write the Game Table USB stick](write-usb-stick.md)**. In short: on a Mac with the
+[Raspberry Pi Imager](https://www.raspberrypi.com/software/) or `dd` in the Terminal (recent balenaEtcher fails there
+with *requestMetadata is not a function*); on Windows with [Rufus](https://rufus.ie) in **DD Image mode** or the
+Raspberry Pi Imager; on Linux with `dd`, GNOME Disks or the Raspberry Pi Imager.
 
 ## Start the computer from the stick
 
