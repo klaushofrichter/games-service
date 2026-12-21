@@ -108,6 +108,23 @@ export function screenPoint(x, y, rot, width, height) {
 }
 
 /**
+ * The box the clock's centre wanders in (D-435, D-447), in the facing player's frame (`w` × `h`, the screen's size
+ * turned with it): from the upper left, a margin of 3 % of the shorter side plus half the clock, and as wide and as
+ * high as the QR code (`qr`, its size in pixels), so that every light and dark pixel of the clock and the code moves
+ * by at least a whole QR code's width and height and no outline burns in.
+ */
+export function driftBox(w, h, clockWidth, clockHeight, qr) {
+  const m = 0.03 * Math.min(w, h);
+  const x0 = m + clockWidth / 2;
+  const y0 = m + clockHeight / 2;
+  return { x0, y0, x1: x0 + qr, y1: y0 + qr };
+}
+
+/** The picture screensaver's QR code size in pixels (board.css `#gt-saver.pictures .saver-join img`), for a screen
+ * `height` high: 11 % of it, between 72 and 130 px. */
+export const saverQrSize = (height) => Math.min(130, Math.max(72, 0.11 * height));
+
+/**
  * The clock's drift in the upper left (D-435): its centre wanders inside `box` ({x0, y0, x1, y1}, in the facing
  * player's frame), a little each second, turning back at the box's edges, so no outline stays in one place for long.
  * Returns the new place and speed.

@@ -6368,3 +6368,25 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     games.
   - Test: `boot-test.py`'s new start E wipes the memory partition's file system after A, B and D, as a first start cut
     short; the start makes it again, the table answers, and the memory is there. `docs/install/usb-stick.md`.
+- **D-446 · 2026-12-21 · Klaus** — **Writing the USB stick: the Raspberry Pi Imager or the Terminal on a Mac, step by
+  step on its own page.** Klaus: "The etcher seems not to work. Add a text to https://games.skylar.technology/#usb-stick
+  about how to do it on mac. Say that the alternative to the Etcher is in fact the RaspberryPi imager or the terminal.
+  Explain what needs to be done on a Github page that is linked from and to the web page. Show the link to the Github
+  page in the "Write it to disk" section. Explain it in github for Mac, Windows and Linux."
+  *Implementation (Claude):* `docs/install/write-usb-stick.md` (new): download and check, then writing on a Mac
+  (Raspberry Pi Imager: *Use custom*, no OS customisation; or `dd` to `/dev/rdiskN`, with the forced unmount when
+  Spotlight holds the stick), on Windows (Rufus in DD Image mode, or the Raspberry Pi Imager) and on Linux (`dd`, GNOME
+  Disks, or the Raspberry Pi Imager); it links back to the website's `#usb-stick` and to the stick's guide. The website's
+  step *Write it to the stick* says balenaEtcher doesn't work on a Mac, names the Raspberry Pi Imager and the Terminal,
+  and links the page on GitHub. `docs/install/usb-stick.md`'s *Write the stick* now summarises and links the page.
+  balenaEtcher is no longer recommended anywhere.
+- **D-447 · 2026-12-21 · Klaus** — **The picture screensaver's clock moves by a whole QR code.** Klaus: "for the
+  screensaver, where we move the clock and date: I would like to move to so that black and white pixels are actually
+  consistently altering. do we move it enough? I think we should have a movement space of the width and height of the
+  QR code."
+  *Implementation (Claude):* it didn't: the clock's centre (with the date and the QR code under it) wandered in a box of
+  6 % of the screen's width and 8 % of its height (D-435), about 115 × 86 px on a 1080p screen, smaller than the QR code
+  (11 % of the height, 72–130 px, about 119 px there). The box is now exactly as wide and as high as the QR code as
+  shown (`driftBox`, `saverQrSize` in `saver.js`; the image's own width, or the CSS size when no code shows). The speed
+  stays (half a pixel a second across, a third down), so it crosses the box in about four minutes. Test:
+  `tests/screensaver-pictures.test.ts`; `scripts/e2e/screensaver_pictures.py` still finds the clock in the upper left.

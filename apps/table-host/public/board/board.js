@@ -7,7 +7,7 @@ import { hasStatistics, openStatistics, seatsByName, table as statsTable } from 
 import { isPictureChoice, labelFor, pictureCards, pictureFace, sideways, turnButtons } from "/board/picture-choice.js";
 import { PAGE_SIZE, dragOffset, jumpStep, neighbours, pageCount, pageStride, releaseSpeed, settle, snapMs, wrapPage } from "/board/games-pager.js";
 import { localQrOffered, localQrSrc, localQrWindow } from "/board/local-qr.js";
-import { PICTURE_EVERY_MS, PICTURE_FADE_MS, SAVER_STYLES, WALLPAPERS, clockText, clockZone, driftStep, nextWallpaper, saverQr, saverStyle, screenPoint, wallpaperUrl } from "/board/saver.js";
+import { PICTURE_EVERY_MS, PICTURE_FADE_MS, SAVER_STYLES, WALLPAPERS, clockText, clockZone, driftBox, driftStep, nextWallpaper, saverQr, saverQrSize, saverStyle, screenPoint, wallpaperUrl } from "/board/saver.js";
 import { groupHeads } from "/board/setting-groups.js";
 
 const KEY = window.TABLE_KEY;
@@ -3771,15 +3771,13 @@ function showPictureSaver() {
   const rot = state ? ROT[overlayEdge()] : 0;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let pos = null;
-  // The clock's centre may wander in a box in the facing player's upper left: a few percent of the screen.
+  // The clock's centre wanders in a box in the facing player's upper left, as wide and high as the QR code (D-447).
+  const qrImg = el.querySelector(".saver-join img");
   const box = () => {
     const side = Math.abs(rot) === 90;
     const w = side ? window.innerHeight : window.innerWidth;
     const h = side ? window.innerWidth : window.innerHeight;
-    const m = 0.03 * Math.min(w, h);
-    const x0 = m + clock.offsetWidth / 2;
-    const y0 = m + clock.offsetHeight / 2;
-    return { x0, y0, x1: x0 + 0.06 * w, y1: y0 + 0.08 * h };
+    return driftBox(w, h, clock.offsetWidth, clock.offsetHeight, qrImg?.offsetWidth || saverQrSize(window.innerHeight));
   };
   const anywhere = (b) => ({ x: b.x0 + Math.random() * (b.x1 - b.x0), y: b.y0 + Math.random() * (b.y1 - b.y0) });
   const tick = () => {
