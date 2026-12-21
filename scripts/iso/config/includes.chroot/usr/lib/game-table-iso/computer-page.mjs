@@ -452,6 +452,7 @@ ${s.brightness ? `<h2>Screen brightness</h2><form method="post" action="/brightn
 <h2>Power</h2><p class="faint">Power off, then take the stick out: the computer is as it was. Its own disks were never used.</p>
 <div class="row"><form method="post" action="/power"><input type="hidden" name="do" value="off"><button>Power off</button></form>
 <form method="post" action="/power"><input type="hidden" name="do" value="restart"><button class="quiet">Restart</button></form></div>
+${s.memory.on ? "" : `<p class="msg"><b>This stick has no memory</b>: a restart or power off forgets the Wi-Fi, the game key and the games (see Memory above).</p>`}
 </main>
 <div id="osk" aria-hidden="true"></div>
 <script>

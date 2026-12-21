@@ -60,14 +60,18 @@ describe("the USB stick's sources (D-414)", () => {
     expect(read("scripts/iso/config/includes.chroot/etc/polkit-1/rules.d/50-game-table.rules")).toContain('"org.freedesktop.udisks2."');
   });
 
-  it("make the memory partition only on the boot stick, after checks, and keep only /home and the Wi-Fi networks", () => {
+  it("make the memory partition only on the boot stick, after checks, and keep only /home, the Wi-Fi networks and the journal", () => {
     const s = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/make-persistence");
     for (const check of ["/run/live/medium", "/sys/block/$disk/removable", "lsblk -dno TRAN", "CD001", "EFI PART", '"$type" != ee', '"$VOLID"', "free_slot", "MIN_MB"]) expect(s).toContain(check);
     // It writes to one device only, the one found from the live medium: every write goes to "$dev" or its new partition.
     const writes = s.split("\n").filter((l) => /\bof=|mkfs|partx --add/.test(l));
     expect(writes.length).toBe(3);
     for (const w of writes) expect(w).toMatch(/of="\$dev"|"\$part"|"\$dev"/);
-    expect(s).toContain("printf '/home union\\n/etc/NetworkManager/system-connections union\\n'");
+    expect(s).toContain("printf '/home union\\n/etc/NetworkManager/system-connections union\\n/var/log/journal union\\n' > \"$mnt/persistence.conf.new\"");
+    // Quick (D-445): no discard, a small journal and inode table, written now.
+    expect(s).toContain("-N 262144 -J size=64 -E nodiscard,lazy_itable_init=0");
+    // Cut short (D-445): remade only when it is the script's own entry, holding no file system or the script's.
+    for (const check of ['"$ours_start" = "$first"', '[ -z "$fs" ] || { [ "$fs" = ext4 ] && [ "$fl" = "$LABEL" ]; }', "has persistence.conf but live-boot did not use it"]) expect(s).toContain(check);
   });
 });
 
