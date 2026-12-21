@@ -94,7 +94,8 @@ below).
   changing Secure Boot makes Windows ask for the BitLocker recovery key at its next start. Starting once from the
   boot menu changes nothing that BitLocker checks.
 - **The first start** takes a minute longer: the stick makes its memory partition and starts again by itself. Then
-  the board appears. Later starts take 30 to 90 seconds, depending on the stick and the computer: most of it is
+  the board appears. Meanwhile the screen shows *preparing the stick's memory: do not switch off or unplug*; let it
+  finish. A first start that was switched off anyway makes the memory again at the next start. Later starts take 30 to 90 seconds, depending on the stick and the computer: most of it is
   reading the system from the stick, so a fast USB 3 stick (in a USB 3 port, often blue) starts much faster than a
   slow or USB 2 one. While the table starts (and brings its games up to date when the internet is there), the screen
   stays in the board's dark green and says *Game Table is starting…* with what happens now: *Connecting to the
@@ -193,7 +194,10 @@ At the first start, the stick makes a second partition, labelled `persistence`, 
 | Wi-Fi networks and their passwords | `/etc/NetworkManager/system-connections` |
 | A game key, and the private games it downloaded | `/home/table/.local/share/game-table` (`game-key`, `repos/`) |
 
-That is all (`persistence.conf`: `/home union` and `/etc/NetworkManager/system-connections union`). Everything else
+| The system's journal (at most 64 MB), to find out what went wrong at a start | `/var/log/journal` |
+
+That is all (`persistence.conf`: `/home union`, `/etc/NetworkManager/system-connections union` and
+`/var/log/journal union`; sticks made before D-445 keep only the first two). Everything else
 is the image as it was built, fresh at every start. The Wi-Fi passwords are on the stick unencrypted: whoever has the
 stick can read them.
 
@@ -248,15 +252,19 @@ own disks or settings. It is enforced in several layers:
    (an MBR that doesn't protect a GPT, only partitions inside the image, a free entry; the image's hybrid GPT, which
    Linux doesn't use, stays as it is), and at least 256 MB free after the image. Then it
    writes one 16-byte partition entry and formats the new partition; it never touches another disk. Otherwise it
-   says why in the journal (`journalctl -u game-table-persistence`) and the table runs without memory. A stick with a
-   `persistence` partition is left as it is.
+   says why in the journal (`journalctl -u game-table-persistence`) and the table runs without memory. A stick whose
+   memory partition live-boot uses is left as it is. A partition cut short at an earlier first start (its entry without
+   a file system, or a file system without `persistence.conf`) is made again, only when it is the entry the script
+   adds (the last, right after the image) and holds no file system or the script's own (D-445). The computer page
+   warns under *Power* when the stick has no memory.
 
-**Tested:** the installers' workflow (*local-table-packages*) builds the image with the packages and starts the image in QEMU four times with a virtual internal disk (GPT with a
+**Tested:** the installers' workflow (*local-table-packages*) builds the image with the packages and starts the image in QEMU five times with a virtual internal disk (GPT with a
 Linux file system flagged as needing journal recovery, so that even a read-only mount would write to it, a swap
 partition and an EFI system partition): UEFI with Secure Boot and Microsoft's keys from a USB stick without the
 internet (the memory partition is made, the table answers), the same stick with the internet (the games are updated,
 the memory is kept, a phone-like request with a time zone sets the stick's zone), the same stick again offline (the
-zone is kept, the hardware clock is still in UTC), and legacy BIOS from a CD. The internal disk's sha256 is the same
+zone is kept, the hardware clock is still in UTC), the same stick with its memory partition's file system wiped (as a
+first start switched off half way: the memory is made again), and legacy BIOS from a CD. The internal disk's sha256 is the same
 before and after.
 
 ## Leave

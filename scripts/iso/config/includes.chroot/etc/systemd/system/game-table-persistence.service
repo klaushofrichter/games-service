@@ -9,7 +9,8 @@ ConditionKernelCommandLine=persistence
 Type=oneshot
 ExecStart=/usr/lib/game-table-iso/make-persistence
 StandardOutput=journal+console
-TimeoutStartSec=600
+# Time enough even for a slow stick (D-445); one cut off half way is made again at the next start.
+TimeoutStartSec=1800
 
 [Install]
 WantedBy=multi-user.target

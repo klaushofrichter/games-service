@@ -17,6 +17,8 @@ never mounted, changed or used the computer's disk.
      While it starts, the screen is looked at every few seconds: never white, the felt colour of the starting page
      before the table answers, and the page asked the computer page for the start's progress (D-442).
   D  The same stick again, offline: the time zone from B is kept (the memory), and the hardware clock is still in UTC.
+  E  The same stick, its memory partition's file system wiped (a first start switched off half way, D-445): the start
+     makes it again and restarts once; the table answers; the memory is there.
   C  Legacy BIOS, the image as a CD (not a USB stick): the table answers; no memory partition is made.
 Screenshots: OUT_DIR/screen-*.png. Logs: OUT_DIR/*.log.
 """
@@ -325,7 +327,7 @@ vm.serial_log()
 a = stick_files("A")
 expect(a is not None, "A: the stick has its memory partition (label persistence)")
 if a:
-    expect(a.get("persistence.conf", "").split() == ["/home", "union", "/etc/NetworkManager/system-connections", "union"], "A: persistence.conf keeps /home and the Wi-Fi networks")
+    expect(a.get("persistence.conf", "").split() == ["/home", "union", "/etc/NetworkManager/system-connections", "union", "/var/log/journal", "union"], "A: persistence.conf keeps /home, the Wi-Fi networks and the system's journal")
     expect("home/rw/table/.local/share/game-table/data/table-key" in a, "A: the table's data is on the memory partition")
     print(a.get("game-table-persistence.log", ""), flush=True)
 
@@ -466,6 +468,24 @@ if d:
             print("  " + line, flush=True)
 else:
     expect(False, "D: the stick's memory partition could be read")
+
+# --- E: the same stick, its memory lost half way (D-445) -----------------------------------------------------------
+# A first start switched off while the memory partition was being made: the partition entry is there, its file system
+# not. The next start makes it again, and restarts once; then the table answers and the memory is there.
+loop = sh(f"losetup -P --show -f {stick}").stdout.strip()
+try:
+    sh(f"wipefs -a {loop}p3")
+    sh(f"dd if=/dev/zero of={loop}p3 bs=1M count=16 conv=fsync status=none")
+finally:
+    sh(f"losetup -d {loop}")
+vm = Vm("E-memory-cut-short", [*UEFI_SB, *STICK, *DISK, *OFFLINE])
+up = vm.wait_table(15)
+expect(up, "E: the table answers after a start that remakes a memory partition cut short")
+vm.power_off()
+e = stick_files("E")
+expect(e is not None and "/var/log/journal" in e.get("persistence.conf", ""), "E: the memory partition was made again, with persistence.conf (D-445)")
+expect("cut short" in vm.serial_log(), "E: the memory script says it remade a partition cut short")
+expect(e is not None and "home/rw/table/.local/share/game-table/data/table-key" in e, "E: the table's data is on the remade memory partition")
 
 # --- C: legacy BIOS, the image as a CD ------------------------------------------------------------------------------
 vm = Vm("C-bios-cd-offline", ["-machine", "pc,accel=kvm", "-cdrom", ISO, "-boot", "d", *DISK, *OFFLINE])
