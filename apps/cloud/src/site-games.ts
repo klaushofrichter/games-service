@@ -244,6 +244,15 @@ export const GAME_PAGES: GamePage[] = [
       { youtubeId: "pH4uM5NaCMs", title: "Nebula Express on the Game Table" },
       { youtubeId: "tRYmU8O3peA", title: "How to play Nebula Express" },
     ],
+    // The AI study's infographic (extra-games E-205, the study of 21 Dec 2026), like Copper Pipes' (D-413).
+    picture: {
+      src: "/site/games/nebula-express/ai-study-small.webp", width: 720, height: 1380,
+      full: "/site/games/nebula-express/ai-study.webp",
+      head: "AI players compared",
+      title: "Which AI player wins?",
+      alt: "Nebula Express: which AI player wins? Win rates of the five AI characters at each level on all seven maps and table sizes, how often each level beats the others, and how fair each seat is; from 154,120 simulated games.",
+      note: "About 150,000 simulated games on all seven maps: the level decides far more than the character. A click or tap opens the whole picture.",
+    },
     // Klaus's questions and answers (D-430), at /games/nebula-express/faq.
     faq: NEBULA_EXPRESS_FAQ,
     links: [],
