@@ -6343,3 +6343,28 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   page now has the felt colour and `color-scheme: dark` on its `<html>` tag and a `color-scheme` meta, so the browser
   paints it dark from the first frame, on the stick and on every table. Changes: `public/board/index.html`. Checks:
   `tests/board-first-paint.test.ts`; the stick's boot test (`scripts/iso/boot-test.py`, no white frame).
+- **D-445 · 2026-12-21 · Klaus** — **The USB stick's first start: quick, said on the screen, and mended when it was cut
+  short.** Klaus, after two sticks: one "crashed after login, and on the second start it stuck on a grey screen"; the
+  other "ended on the login, and did not proceed. I restarted manually … It also lost the network config … Do we create
+  any partition at first boot?" Klaus: "fix stick".
+  *What happened (Claude):* the first start makes the memory partition (D-414). `mkfs.ext4` with its defaults discards
+  the whole partition and writes a journal of up to 1 GB, minutes on a large or slow stick, while tty1 shows a
+  `login:` prompt; then the computer restarts, which looks like a crash. A start switched off meanwhile left the
+  partition entry without a file system (every later start refused: "already has a Linux partition") or a file system
+  without `persistence.conf`, so the stick ran without memory from then on and a restart forgot the Wi-Fi, the game
+  key and the games.
+  *Implementation (Claude):*
+  - `make-persistence`: `mkfs.ext4 -N 262144 -J size=64 -E nodiscard,lazy_itable_init=0` (about 130 MB written, no
+    discard, no inode tables zeroed in the background at the next starts); `persistence.conf` written last, by a
+    rename. A partition cut short is made again at the next start, only when it is the Linux entry the script adds
+    (the last, at the 1 MiB-aligned start right after the image) and holds no file system, or an ext4 one labelled
+    `persistence` without `persistence.conf`; anything else is refused as before. A labelled partition with
+    `persistence.conf` that live-boot did not use is left alone (no restart loop). The unit's timeout is 30 minutes.
+  - The screen: `getty@tty1` starts after the memory script, so the console shows its lines ("preparing the stick's
+    memory: do not switch off or unplug; the computer restarts by itself when it is done") instead of `login:`.
+  - The journal is kept (`/var/log/journal union` in `persistence.conf`, at most 64 MB, `journald.conf.d`), so the
+    next failure can be read from the stick. Sticks made before keep their two lines.
+  - The computer page warns under *Power* when the stick has no memory: a restart forgets the Wi-Fi, the key and the
+    games.
+  - Test: `boot-test.py`'s new start E wipes the memory partition's file system after A, B and D, as a first start cut
+    short; the start makes it again, the table answers, and the memory is there. `docs/install/usb-stick.md`.
