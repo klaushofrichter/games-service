@@ -11,6 +11,8 @@ Needs Pillow and a checkout of extra-games.
   python3 scripts/site-screenshots.py ../extra-games nebula-express && \
     python3 scripts/site-screenshots.py ../extra-games pages nebula-express && \
     node scripts/site-games.ts --extra ../extra-games nebula-express # Nebula Express alone, the same way
+  python3 scripts/site-screenshots.py ../extra-games pages mahjong && \
+    node scripts/site-games.ts --extra ../extra-games mahjong        # Mahjong alone: its page's recipe also takes the landing pictures
   python3 scripts/site-screenshots.py ../extra-games lobby      # the landing page's lobby, board and phone
   python3 scripts/site-screenshots.py ../extra-games statistics # the statistics window after a game of Hold'em
   python3 scripts/site-screenshots.py ../extra-games viewer     # the Game Viewer with a Hold'em simulation

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error: a plain ES module without types (the board's)
-import { PICTURE_EVERY_MS, PICTURE_FADE_MS, WALLPAPERS, driftStep, nextWallpaper, saverStyle, screenPoint, wallpaperUrl } from "../apps/table-host/public/board/saver.js";
+import { PICTURE_EVERY_MS, PICTURE_FADE_MS, WALLPAPERS, driftBox, driftStep, saverQrSize, nextWallpaper, saverStyle, screenPoint, wallpaperUrl } from "../apps/table-host/public/board/saver.js";
 import { parseWallpapers } from "../apps/cloud/src/site-wallpapers.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -33,9 +33,10 @@ describe("the screensaver's pictures (D-435)", () => {
     expect(PICTURE_FADE_MS).toBe(5000);
   });
 
-  it("keeps the clock as the default kind", () => {
-    expect(saverStyle(null)).toBe("clock");
-    expect(saverStyle("something")).toBe("clock");
+  it("has the pictures as the default kind; a kept choice stays (D-441)", () => {
+    expect(saverStyle(null)).toBe("pictures");
+    expect(saverStyle("something")).toBe("pictures");
+    expect(saverStyle("clock")).toBe("clock");
     expect(saverStyle("pictures")).toBe("pictures");
   });
 });
@@ -98,5 +99,19 @@ describe("the clock in the upper left (D-435)", () => {
       xs.add(Math.round(p.x));
     }
     expect(xs.has(box.x0) && xs.has(box.x1)).toBe(true); // it reached both sides
+  });
+
+  it("moves as far as the QR code is wide and high, on every screen and facing (D-447)", () => {
+    for (const [w, h] of [[1920, 1080], [1080, 1920], [3840, 2160], [1280, 800]]) {
+      const qr = saverQrSize(h);
+      const b = driftBox(w, h, 300, 220, qr);
+      expect(b.x1 - b.x0).toBeCloseTo(qr);
+      expect(b.y1 - b.y0).toBeCloseTo(qr);
+      expect(b.x0).toBeCloseTo(0.03 * Math.min(w, h) + 150);
+      expect(b.y0).toBeCloseTo(0.03 * Math.min(w, h) + 110);
+    }
+    expect(saverQrSize(1080)).toBeCloseTo(118.8);
+    expect(saverQrSize(2160)).toBe(130);
+    expect(saverQrSize(400)).toBe(72);
   });
 });

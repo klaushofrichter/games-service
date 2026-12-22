@@ -1157,9 +1157,11 @@ function fetchSuggested() {
 // ---------- resting with the board (D-328) ----------
 /**
  * While the table's own board shows its screensaver, a phone at the table rests too: black, with a dim clock drifting
- * slowly across it and a line saying that the board rests. A touch brings this phone back (and does nothing else); the
- * board stays dark, and after a minute without a touch here the phone rests again. When the board wakes, every phone
- * does. A remote player's phone and the deck beside the board (it is on the board's own screen) don't rest.
+ * slowly across it and a line saying that the board rests. A touch brings this phone back (and does nothing else) and
+ * wakes the board too (D-443: the phone says "woke", the table tells its own board, which wakes as if touched); when
+ * the board wakes, every phone does. Should the board stay dark (it didn't hear), this phone rests again after a minute
+ * without a touch here. A remote player's phone and the deck beside the board (it is on the board's own screen) don't
+ * rest.
  */
 const PHONE_REST_AFTER_MS = 60 * 1000;
 let boardResting = false;
@@ -1179,7 +1181,7 @@ function showRest() {
   if (restEl) return;
   restEl = document.createElement("div");
   restEl.id = "phone-rest";
-  restEl.innerHTML = `<div class="clock"><div class="time"></div><div class="date"></div><div class="why">The board is resting. Touch the board to wake it, or this phone to use it.</div></div>`;
+  restEl.innerHTML = `<div class="clock"><div class="time"></div><div class="date"></div><div class="why">The board is resting. Touch this phone or the board to wake them.</div></div>`;
   document.body.appendChild(restEl);
   const clock = restEl.firstElementChild;
   const pos = { x: innerWidth / 2, y: innerHeight / 2, vx: 1.2, vy: 1.6 };
@@ -1218,6 +1220,7 @@ function phoneInput(e) {
   if (!boardResting) return;
   if (restEl) {
     hideRest();
+    send("system", "woke", {}); // the board wakes too (D-443)
     // The touch that wakes the phone is only that: it presses nothing under it.
     restSwallowUntil = Date.now() + 700;
     e.preventDefault();

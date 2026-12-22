@@ -10,8 +10,12 @@
 #     all inside the image, a free entry left,
 #   - there is at least MIN_MB of free space after the image.
 # Otherwise it says why in the journal and the table starts without memory. It never touches another block device.
-# Idempotent: a stick that has a partition labelled "persistence" is left as it is. After creating one, the computer
-# restarts once, so that live-boot uses it from then on.
+# Idempotent: a stick whose memory partition live-boot uses is left as it is. After creating one, the computer restarts
+# once, so that live-boot uses it from then on.
+# Cut short (D-445): a first start switched off while this ran leaves the partition entry without a file system, or a
+# file system without persistence.conf. The next start makes that partition again, only when it is the entry this script
+# adds (the last one, right after the image, 1 MiB aligned) and holds nothing else (no file system, or this script's).
+# Quick (D-445): a small journal and inode table, written now, no discard, so that even a slow stick takes seconds.
 set -u
 : > /run/game-table-persistence.log
 LABEL=persistence
@@ -28,6 +32,28 @@ log() {
   printf '%s\n' "$*" >> "$STATUS"
 }
 refuse() { log "no memory partition: $*. The table runs without memory (nothing is kept after power off)."; exit 0; }
+
+# The memory's file system on partition $1, its persistence.conf written last (live-boot uses the partition only with
+# it), then one restart. Quick on a slow stick (D-445): no discard (some sticks take minutes for it), a 64 MB journal,
+# 262144 inodes (64 MB of tables, written now rather than in the background at the next starts).
+make_memory() {
+  local part=$1 mnt
+  mkfs.ext4 -q -F -m 0 -L "$LABEL" -N 262144 -J size=64 -E nodiscard,lazy_itable_init=0 "$part" || refuse "mkfs.ext4 failed on $part"
+  mnt="$(mktemp -d)"
+  mount -t ext4 "$part" "$mnt" || refuse "the new $part can't be mounted"
+  printf '%s' "$LOG" > "$mnt/game-table-persistence.log"
+  # What is kept: the table's user (its data, games, browser profile, keyboard), the Wi-Fi networks, and the system's
+  # journal (D-445, to find out what went wrong at a start).
+  printf '/home union\n/etc/NetworkManager/system-connections union\n/var/log/journal union\n' > "$mnt/persistence.conf.new"
+  sync
+  mv "$mnt/persistence.conf.new" "$mnt/persistence.conf"
+  log "made $part (label $LABEL) with persistence.conf: /home, /etc/NetworkManager/system-connections, /var/log/journal; restarting once to use it"
+  printf '%s' "$LOG" > "$mnt/game-table-persistence.log"
+  umount "$mnt" && rmdir "$mnt"
+  sync
+  systemctl reboot --no-block
+  exit 0
+}
 
 cmdline=" $(cat /proc/cmdline) "
 case "$cmdline" in *" nopersistence "*) refuse "started with nopersistence" ;; esac
@@ -52,10 +78,26 @@ log "the system was started from $dev ($(lsblk -dno VENDOR,MODEL,SIZE "$dev" | t
 [ "$(lsblk -dno TRAN "$dev")" = usb ] || refuse "$dev is not on USB"
 readlink -f "/sys/block/$disk" | grep -q /usb || refuse "$dev is not on a USB bus"
 
-# Already there (this start or an earlier one): nothing to do.
-if lsblk -nro LABEL "$dev" | grep -qx "$LABEL"; then
+# Already there and in use (live-boot mounted it): nothing to do.
+if grep -q '^/dev/[^ ]* /run/live/persistence/' /proc/mounts && lsblk -nro LABEL "$dev" | grep -qx "$LABEL"; then
   log "$dev already has its memory partition"
   exit 0
+fi
+# Labelled, but not in use: with persistence.conf, live-boot chose not to use it (left alone, so the stick never
+# restarts again and again); without it, an earlier first start was cut short and it is made again below.
+labelled="$(lsblk -nrpo NAME,LABEL "$dev" | awk -v l="$LABEL" '$2 == l { print $1; exit }')"
+if [ -n "$labelled" ]; then
+  mnt="$(mktemp -d)"
+  if mount -o ro -t ext4 "$labelled" "$mnt" 2>/dev/null; then
+    conf=no
+    [ -f "$mnt/persistence.conf" ] && conf=yes
+    umount "$mnt"
+    rmdir "$mnt"
+    [ "$conf" = no ] || refuse "$labelled has persistence.conf but live-boot did not use it"
+  else
+    rmdir "$mnt"
+  fi
+  log "$labelled was made at an earlier start that was cut short"
 fi
 
 # This image at the start of the disk: its ISO 9660 volume descriptor.
@@ -74,6 +116,7 @@ gpt=""
 [ "$(rd 512 8)" = "EFI PART" ] && gpt=yes
 end=$iso_end
 free_slot=""
+ours="" # a Linux entry: the one this script added at an earlier start that was cut short (checked below)
 for i in 0 1 2 3; do
   off=$((446 + 16 * i))
   entry="$(rd "$off" 16 | od -An -tx1 | tr -d ' \n')"
@@ -82,16 +125,20 @@ for i in 0 1 2 3; do
     continue
   fi
   [ -z "$free_slot" ] || refuse "$dev's partition table has an entry after a free one: not this image's"
+  [ -z "$ours" ] || refuse "$dev has a partition after its Linux partition (entry $((i + 1))); it isn't changed"
   start="$(rd $((off + 8)) 4 | od -An -tu4 | tr -d ' ')"
   size="$(rd $((off + 12)) 4 | od -An -tu4 | tr -d ' ')"
   type="${entry:8:2}"
   [ "$type" != ee ] || refuse "$dev has a GPT partition table (a protective MBR), not this image's"
-  [ "$type" != 83 ] || refuse "$dev already has a Linux partition (entry $((i + 1))); it isn't changed"
+  if [ "$type" = 83 ]; then
+    ours=$i ours_start=$start ours_size=$size
+    continue
+  fi
   # (an image's partitions lie in it; some images append their EFI partition right after the ISO volume)
   [ $((start + size)) -le $((iso_end + 65536)) ] || refuse "$dev has a partition beyond the image (entry $((i + 1)))"
   [ $((start + size)) -le "$end" ] || end=$((start + size))
 done
-[ -n "$free_slot" ] || refuse "$dev's partition table has no free entry"
+[ -n "$ours" ] || [ -n "$free_slot" ] || refuse "$dev's partition table has no free entry"
 
 disk_size="$(cat "/sys/block/$disk/size")"
 first=$(( (end + 2047) / 2048 * 2048 ))  # 1 MiB aligned, after the image
@@ -100,9 +147,25 @@ last=$disk_size
 count=$((last - first))
 [ "$count" -ge $((MIN_MB * 2048)) ] || refuse "less than $MIN_MB MB free after the image on $dev"
 
+say_wait() { log "preparing the stick's memory: do not switch off or unplug; the computer restarts by itself when it is done"; }
+if [ -n "$ours" ]; then
+  # The Linux entry is this script's only where it would put it now, and its file system is none or this script's.
+  nr=$((ours + 1))
+  [ "$ours_start" = "$first" ] && [ $((ours_start + ours_size)) -le "$disk_size" ] || refuse "$dev already has a Linux partition (entry $nr) that this script didn't add; it isn't changed"
+  part="$(lsblk -nrpo NAME "$dev" | sed -n "/[^0-9]$nr\$/p" | head -1)"
+  [ -n "$part" ] && [ -b "$part" ] && [ "$(lsblk -dno PKNAME "$part")" = "$disk" ] || refuse "partition $nr of $dev doesn't show up"
+  fs="$(blkid -p -o value -s TYPE "$part" 2>/dev/null)"
+  fl="$(blkid -p -o value -s LABEL "$part" 2>/dev/null)"
+  [ -z "$fs" ] || { [ "$fs" = ext4 ] && [ "$fl" = "$LABEL" ]; } || refuse "$dev's Linux partition $nr holds a file system ($fs${fl:+ $fl}) that this script didn't make; it isn't changed"
+  log "partition $nr of $dev was added at an earlier start that was cut short: making its memory again"
+  say_wait
+  make_memory "$part"
+fi
+
 # The new entry: not active, type 0x83 (Linux), LBA only (CHS "beyond 8 GB").
 le32() { printf '\\x%02x\\x%02x\\x%02x\\x%02x' $(($1 & 255)) $((($1 >> 8) & 255)) $((($1 >> 16) & 255)) $((($1 >> 24) & 255)); }
 nr=$((free_slot + 1))
+say_wait
 log "adding partition $nr to $dev's MBR${gpt:+ (its hybrid GPT stays as it is)}: from sector $first, $((count / 2048)) MB"
 off=$((446 + 16 * free_slot))
 [ "$(rd "$off" 16 | od -An -tx1 | tr -d ' \n')" = 00000000000000000000000000000000 ] || refuse "the free entry changed"
@@ -113,13 +176,4 @@ udevadm settle --timeout=30 || true
 part="$(lsblk -nrpo NAME "$dev" | sed -n "/[^0-9]$nr\$/p" | head -1)"
 [ -n "$part" ] && [ -b "$part" ] || refuse "the new partition $nr of $dev doesn't show up"
 [ "$(lsblk -dno PKNAME "$part")" = "$disk" ] || refuse "$part is not on $dev"
-mkfs.ext4 -q -F -m 0 -L "$LABEL" "$part" || refuse "mkfs.ext4 failed on $part"
-mnt="$(mktemp -d)"
-mount -t ext4 "$part" "$mnt" || refuse "the new $part can't be mounted"
-# What is kept: the table's user (its data, games, browser profile, keyboard) and the Wi-Fi networks.
-printf '/home union\n/etc/NetworkManager/system-connections union\n' > "$mnt/persistence.conf"
-log "made $part (label $LABEL) with persistence.conf: /home, /etc/NetworkManager/system-connections; restarting once to use it"
-printf '%s' "$LOG" > "$mnt/game-table-persistence.log"
-umount "$mnt" && rmdir "$mnt"
-sync
-systemctl reboot --no-block
+make_memory "$part"

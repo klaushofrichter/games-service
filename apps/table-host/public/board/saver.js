@@ -50,10 +50,10 @@ export function clockText(now, timeZone, locales = []) {
 
 // ---------- the screensaver with pictures (D-435) ----------
 
-/** The screensaver's kinds: the dark clock of D-298 (the default), or the desktop pictures with a clock (D-435). */
+/** The screensaver's kinds: the dark clock of D-298, or the desktop pictures with a clock (D-435, the default since D-441). */
 export const SAVER_STYLES = ["clock", "pictures"];
-/** The kind this browser keeps (`gametable.screensaverStyle`), the dark clock where it keeps none or something else. */
-export const saverStyle = (kept) => (SAVER_STYLES.includes(kept) ? kept : "clock");
+/** The kind this browser keeps (`gametable.screensaverStyle`), the pictures where it keeps none or something else (D-441). */
+export const saverStyle = (kept) => (SAVER_STYLES.includes(kept) ? kept : "pictures");
 
 /**
  * The desktop backgrounds of docs/install/wallpapers/ (D-390), as the table host serves them: WebP copies in
@@ -106,6 +106,23 @@ export function screenPoint(x, y, rot, width, height) {
     default: return { x, y };
   }
 }
+
+/**
+ * The box the clock's centre wanders in (D-435, D-447), in the facing player's frame (`w` × `h`, the screen's size
+ * turned with it): from the upper left, a margin of 3 % of the shorter side plus half the clock, and as wide and as
+ * high as the QR code (`qr`, its size in pixels), so that every light and dark pixel of the clock and the code moves
+ * by at least a whole QR code's width and height and no outline burns in.
+ */
+export function driftBox(w, h, clockWidth, clockHeight, qr) {
+  const m = 0.03 * Math.min(w, h);
+  const x0 = m + clockWidth / 2;
+  const y0 = m + clockHeight / 2;
+  return { x0, y0, x1: x0 + qr, y1: y0 + qr };
+}
+
+/** The picture screensaver's QR code size in pixels (board.css `#gt-saver.pictures .saver-join img`), for a screen
+ * `height` high: 11 % of it, between 72 and 130 px. */
+export const saverQrSize = (height) => Math.min(130, Math.max(72, 0.11 * height));
 
 /**
  * The clock's drift in the upper left (D-435): its centre wanders inside `box` ({x0, y0, x1, y1}, in the facing

@@ -37,38 +37,11 @@ computer is as it was (D-414).
 
 ## Write the stick
 
-Check the download first, then write the image to the whole stick (not to a partition, not as a file on it).
-
-**Windows:** check with PowerShell, `Get-FileHash .\game-table-usb-stick.iso` (the hash must be the one for
-`game-table-usb-stick.iso` in `game-table-SHA256SUMS.txt`). Write with [Rufus](https://rufus.ie): choose the stick and the image; when Rufus asks how to write an
-*ISOHybrid* image, choose **DD Image mode**. Or with [balenaEtcher](https://etcher.balena.io): *Flash from file*, the
-stick, *Flash!*.
-
-**macOS:** check with `shasum -a 256 game-table-usb-stick.iso` (compare with `game-table-SHA256SUMS.txt`), then write in Terminal. `diskutil list external`
-lists the USB disks: pick the stick **by its size** (and name), `/dev/diskN`. The disk you name is erased completely,
-so never take one whose size you don't recognise.
-
-```sh
-diskutil list external
-diskutil unmountDisk /dev/diskN
-sudo dd if=game-table-usb-stick.iso of=/dev/rdiskN bs=4m status=progress
-diskutil eject /dev/diskN
-```
-
-`rdiskN` (with the r) writes much faster than `diskN`. When it is done, macOS may say *The disk you inserted was not
-readable by this computer*: that is expected (a Linux stick), click **Eject**. Alternatives:
-[Raspberry Pi Imager](https://www.raspberrypi.com/software/) (*Choose OS › Use custom*, the `.iso`, then the stick),
-or an older balenaEtcher. Recent balenaEtcher versions on macOS can fail with *Error opening source … requestMetadata
-is not a function*: a fault of Etcher, not of the image.
-
-**Linux:** `grep ' game-table-usb-stick.iso$' game-table-SHA256SUMS.txt | sha256sum -c -` (it must say OK). `lsblk` shows the stick as `/dev/sdX` (check the size and
-the model: the wrong disk is erased), then
-
-```sh
-sudo dd if=game-table-usb-stick.iso of=/dev/sdX bs=4M conv=fsync status=progress
-```
-
-or use GNOME Disks (*Restore Disk Image*) or balenaEtcher.
+Check the download, then write the image to the whole stick (not to a partition, not as a file on it). Step by step for
+a Mac, Windows and Linux: **[Write the Game Table USB stick](write-usb-stick.md)**. In short: on a Mac with the
+[Raspberry Pi Imager](https://www.raspberrypi.com/software/) or `dd` in the Terminal (recent balenaEtcher fails there
+with *requestMetadata is not a function*); on Windows with [Rufus](https://rufus.ie) in **DD Image mode** or the
+Raspberry Pi Imager; on Linux with `dd`, GNOME Disks or the Raspberry Pi Imager.
 
 ## Start the computer from the stick
 
@@ -94,10 +67,13 @@ below).
   changing Secure Boot makes Windows ask for the BitLocker recovery key at its next start. Starting once from the
   boot menu changes nothing that BitLocker checks.
 - **The first start** takes a minute longer: the stick makes its memory partition and starts again by itself. Then
-  the board appears. Later starts take 30 to 90 seconds, depending on the stick and the computer: most of it is
+  the board appears. Meanwhile the screen shows *preparing the stick's memory: do not switch off or unplug*; let it
+  finish. A first start that was switched off anyway makes the memory again at the next start. Later starts take 30 to 90 seconds, depending on the stick and the computer: most of it is
   reading the system from the stick, so a fast USB 3 stick (in a USB 3 port, often blue) starts much faster than a
   slow or USB 2 one. While the table starts (and brings its games up to date when the internet is there), the screen
-  says *Game Table is starting…*; the board replaces it by itself.
+  stays in the board's dark green and says *Game Table is starting…* with what happens now: *Connecting to the
+  network…*, *Downloading extra-games (1 of 3)…*, *Starting the table…*, or *No internet: starting with the games on
+  the stick*. Private games are never named there. The board replaces it by itself (D-442).
 
 ## Playing
 
@@ -111,12 +87,13 @@ without a desktop; and on the board, **Advanced › This computer › Wi-Fi, pri
 power** has *Sound* (a volume slider, mute, a test sound) and *Screen brightness* (where the screen has a backlight).
 A game's own volume comes on top of the computer's.
 
-**The screensaver** (after an hour without input, as on every table) shows a dim clock and, under it, the table's
-join QR code with *Scan to join*, both drifting slowly so that nothing burns into the screen. A phone that scans it
-(opens the join page) or joins wakes the board, as a touch does; it goes dark again after the usual time. Settings ›
-Display › *The screensaver shows* **Pictures** has the desktop backgrounds instead (D-435): a new one every half hour,
-fading in over the last, with a smaller white clock and the QR code in the upper left. They come with the table, so
-they show offline too.
+**The screensaver** (after an hour without input, as on every table) shows the desktop backgrounds (D-435, the
+default since D-441): a new one every half hour, fading in over the last, with a small white clock and the table's
+join QR code with *Scan to join* in the upper left, drifting slowly so that nothing burns into the screen. They come
+with the table, so they show offline too. A phone that scans it (opens the join page) or joins wakes the board, as a
+touch does, and so does a touch on a phone at the table that rests with the board (D-443): the board and every phone
+come back; it goes dark again after the usual time. Settings › Display › *The screensaver shows* **Clock** has a dim
+clock on black instead.
 
 **The time zone.** The stick starts in UTC (it can't know where it is), so its clock first shows UTC. The first phone
 at the table that opens the join page or joins says its time zone, and the stick takes it: the board's clock and
@@ -190,7 +167,10 @@ At the first start, the stick makes a second partition, labelled `persistence`, 
 | Wi-Fi networks and their passwords | `/etc/NetworkManager/system-connections` |
 | A game key, and the private games it downloaded | `/home/table/.local/share/game-table` (`game-key`, `repos/`) |
 
-That is all (`persistence.conf`: `/home union` and `/etc/NetworkManager/system-connections union`). Everything else
+| The system's journal (at most 64 MB), to find out what went wrong at a start | `/var/log/journal` |
+
+That is all (`persistence.conf`: `/home union`, `/etc/NetworkManager/system-connections union` and
+`/var/log/journal union`; sticks made before D-445 keep only the first two). Everything else
 is the image as it was built, fresh at every start. The Wi-Fi passwords are on the stick unencrypted: whoever has the
 stick can read them.
 
@@ -245,15 +225,19 @@ own disks or settings. It is enforced in several layers:
    (an MBR that doesn't protect a GPT, only partitions inside the image, a free entry; the image's hybrid GPT, which
    Linux doesn't use, stays as it is), and at least 256 MB free after the image. Then it
    writes one 16-byte partition entry and formats the new partition; it never touches another disk. Otherwise it
-   says why in the journal (`journalctl -u game-table-persistence`) and the table runs without memory. A stick with a
-   `persistence` partition is left as it is.
+   says why in the journal (`journalctl -u game-table-persistence`) and the table runs without memory. A stick whose
+   memory partition live-boot uses is left as it is. A partition cut short at an earlier first start (its entry without
+   a file system, or a file system without `persistence.conf`) is made again, only when it is the entry the script
+   adds (the last, right after the image) and holds no file system or the script's own (D-445). The computer page
+   warns under *Power* when the stick has no memory.
 
-**Tested:** the installers' workflow (*local-table-packages*) builds the image with the packages and starts the image in QEMU four times with a virtual internal disk (GPT with a
+**Tested:** the installers' workflow (*local-table-packages*) builds the image with the packages and starts the image in QEMU five times with a virtual internal disk (GPT with a
 Linux file system flagged as needing journal recovery, so that even a read-only mount would write to it, a swap
 partition and an EFI system partition): UEFI with Secure Boot and Microsoft's keys from a USB stick without the
 internet (the memory partition is made, the table answers), the same stick with the internet (the games are updated,
 the memory is kept, a phone-like request with a time zone sets the stick's zone), the same stick again offline (the
-zone is kept, the hardware clock is still in UTC), and legacy BIOS from a CD. The internal disk's sha256 is the same
+zone is kept, the hardware clock is still in UTC), the same stick with its memory partition's file system wiped (as a
+first start switched off half way: the memory is made again), and legacy BIOS from a CD. The internal disk's sha256 is the same
 before and after.
 
 ## Leave
@@ -305,6 +289,16 @@ stick out. The next start is the computer's own system.
 The image is built with the installers by `.github/workflows/local-table-packages.yml` (jobs *stick* and *stick-test*;
 os *usb-stick* builds and tests it alone) from `scripts/iso/`: `prefill.sh` (the starter's home with
 the games, made by the package's own starter), `build-iso.sh` (live-build in a Debian container), `config/` (package
-lists, the chroot hook, the session, the memory partition's script, the computer page) and `boot-test.py` (QEMU).
+lists, the chroot hook, the session, the memory partition's script, the computer page, the starting page) and
+`boot-test.py` (QEMU).
+
+The start's screen (D-442): the session paints X's background in the felt colour (`xsetroot`) and opens Chromium
+with `--force-dark-mode` (its window is dark until a page draws, not white) on `starting.html`, a file of the stick,
+so it shows before any server answers. The session writes its steps (`## network 20`, `## online`, `## offline`,
+`## starter`) and the starter's first lines (`Downloading owner/repo (1 of 3) ...`) into
+`$XDG_RUNTIME_DIR/game-table-iso-progress`; the computer page turns them into what the page shows
+(`boot-progress.mjs`, served as JSON at `/boot-status.json`), naming only the public repositories of `GAME_TABLE_PUBLIC_REPOS`.
+The page goes to the board as soon as the table answers `/health`. Browser check: `scripts/e2e/stick_starting.py`;
+`boot-test.py` looks at the screen while start B runs (never white, the felt colour before the table answers).
 `tests/usb-stick.test.ts` checks the sources: only these public repositories, the boot options, no forbidden
 packages. Decision: D-414.

@@ -42,6 +42,8 @@ Records are history: an older record is not edited when a newer one changes it. 
 | D-015, D-049, D-405 | D-431 | A running game no longer pauses when the service connection is lost (or the table is disconnected); no pause window, no *Continue*; the board's note during a game replaces the pause window's line; the table logs each change of the connection |
 | D-405 | D-408 | A table that is offline for a moment answers its QR code's phones "try again", not "no longer current"; the QR code is the table's own address again when the service stops taking it; the deck frame gets the key in its fragment; joining has limits of its own (reconnects with a session uncounted); a full table drops a never-answered session first |
 | D-015, D-347, D-431 | D-432 | A table set up with the game service starts a new game only while connected to it (not while offline or revoked), always, not only with `REQUIRE_CLOUD`, which is gone; waiting for approval no longer blocks new games on the mini PC; a game can be chosen while the service is gone, only its start waits |
+| D-416 | D-442 | The stick's starting page is a file of the stick and shows the start's steps; X and Chromium are dark until it draws |
+| D-328 | D-443 | A touch on a phone resting with the board wakes the board too, not the phone only |
 
 ## Product (concept phase, 12 Oct 2026)
 
@@ -6234,3 +6236,165 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   how to play), the developer guide. Checks: `tests/card-sling.test.ts` (the aim's reading, clamping and refusal; the
   swap; refusals leave the state; replay), `scripts/e2e/card_sling.py` (a push from the left lands left of one from
   the right, x compared; a drag back: the ring, the flight into the plate, the card coming in on the phone).
+- **D-441 · 2026-12-20 · Klaus** — **The screensaver shows the desktop pictures by default.** Klaus: "the default
+  screensaver should now be the clock + images". A board that keeps no choice of its own now shows *Pictures* (D-435):
+  the desktop pictures with the small clock and QR code in the upper left. A board where someone picked *Clock* keeps
+  it, since the choice is kept per screen. Changes: `public/board/saver.js` (`saverStyle`). Checks:
+  `tests/screensaver-pictures.test.ts`, `scripts/e2e/screensaver_pictures.py` (Pictures at first, Clock kept after a
+  reload), `scripts/e2e/screensaver.py`.
+- **D-440 · 2026-12-20 · Klaus** — **Mahjong on the website, and its news: a draft for Klaus.** Klaus, through the
+  coordinating session: "We are getting ready for Mahjong: … Prepare a game page and make screenshots of both the solo
+  and the group game. Developer highlights: music, 'drag back' from the table, two games in one selected by player
+  number. Prepare a news article for Tuesday". Mahjong (extra-games `games/mahjong`, E-163 to E-196; on every table
+  since E-190, featured in the lobby since E-196) is added everywhere the other public games appear, the way Nebula
+  Express was (D-427).
+  - **Where:** the sixteenth game of `GAME_PAGES`, after Nebula Express with the other extra-games games: its page
+    `/games/mahjong`, the game directory's card, the landing page's card (1–4 players, as the platform counts a game
+    for one or four; the words say alone or four), both marquee lines, an awards tab (Biggest Hand, Iron Wall,
+    Purist, Cheater; the game has twenty-six), the extra-games repository card, the build page's example repository,
+    the games page's AI players sentence, the README, `llms.txt` ("nine games") and one question in the FAQ. The
+    counts follow `GAME_PAGES` (D-393): "Sixteen games", nine from extra-games. The website has no sitemap; nothing
+    else lists the pages.
+  - **The words** come from the game's rules for players, manifest and the extra-games records; three Wikipedia links
+    (Mahjong solitaire, Mahjong, Hong Kong mahjong scoring rules). The points for developers, Klaus's three first: two
+    games in one chosen by the number of players (`seatLayouts: [1, 4]`); the music made live on the board with Web
+    Audio, no audio files, never repeating; *drag back from the table*, read as pulling on the board (E-170): the lit
+    end of the wall or a claimable discard dragged into your box sends `draw` or `claim` for your seat, the opposite way
+    of a tile slung from the phone; then the fair claim window, and solitaire deals built backwards so they can always
+    be cleared (at most five points, D-351).
+  - **Screenshots** of the real game (2026.12.20.10) by `scripts/site_game_pages.py`'s new recipe, which also takes
+    the landing pictures (`mahjong.webp`, `mahjong-phone.webp`): the Turtle on Jade felt, the solo phone, Peek, the
+    Pyramid, the Dragon and Bridges in other tiles and backgrounds, *No way through* on the phone; with four, the deal,
+    a pull from the wall, Claim on the phone, a claimed set, Awards and Results (twelve, the most a carousel takes).
+    Taken again alone with `python3 scripts/site-screenshots.py ../extra-games pages mahjong`, then
+    `node scripts/site-games.ts --extra ../extra-games mahjong`.
+  - **News:** an entry dated 2026-12-22, "Mahjong: two games with one set of tiles", with a picture of both games side
+    by side (`/site/news/mahjong.webp`). Like every change to the news, it waits for Klaus's OK before it is merged.
+  - **Videos** (Klaus, after publishing them: "include the links with the game page on the web site"): the page shows
+    *Mahjong solitaire on the Game Table* (https://youtu.be/IyGeMJ0ZEXk) and *Mahjong for four on the Game Table*
+    (https://youtu.be/vhQdmEQTrg8) in two video boxes (D-428), and the news entry links to both. A video's title is
+    the page's name and "on the Game Table", or, for a game with two kinds of play, the page's name, the kind shown and
+    "on the Game Table" (`tests/site-games.test.ts`).
+
+- **D-442 · 2026-12-20 · Klaus** — **The USB stick starts on a dark screen that says what it is doing.** Klaus: "when
+  booting from the stick I see a white screen for a long time. I think this is when it downloads game updates. Can we
+  show a message like 'stay tuned' or some updates like 'downloading xxx'?"
+  - *The white screen* was Chromium's own window before its first page drew. Since D-416 the session opens the kiosk
+    browser at once, while the starter downloads the three public repositories and writes them to the stick's memory
+    partition; on a slow stick Chromium loads from the same stick, so its window stood white (Chromium's colour for a
+    page that hasn't drawn) for as long as that took. Klaus's measurement in D-416 already had "Chromium's white
+    window" for 15 s; in QEMU's fast disk it is too short to see. A second way to white: the starting page was served by
+    the computer page, and when that wasn't answering yet (it waits for nothing longer than 5 s) Chromium showed its
+    white error page. The updates themselves are unchanged: what is downloaded, and when, stays as it was.
+  - *Dark from the first frame:* the session paints X's background in the board's felt (`xsetroot -solid '#0a1d19'`)
+    before anything else, Chromium starts with `--force-dark-mode` (its window is dark grey until a page draws;
+    measured with Chrome under Xvfb: white without it, dark with it; the board and every game set their own colours,
+    none asks for the system's), and the first page is `starting.html`, a file of the stick (`file://`) with its
+    background in its first line, so it shows without waiting for any server.
+  - *What it says:* *Game Table is starting…* and "Stay tuned: the board appears by itself", a brass spinner, the line
+    of what happens now (*Connecting to the network…*, *Connected. Setting the clock…*, *Looking for new versions of
+    the private games…*, *Downloading extra-games (1 of 3)…* with a bar, *Starting the table…*, *Almost there: opening
+    the board…*), three steps (network, games, table) with ticks, and a note: *No internet: starting with the games on
+    the stick.*, or that GitHub did not answer for a repository. It names only the stick's public repositories
+    (`GAME_TABLE_PUBLIC_REPOS`); anything else is "private games". The seconds since the page opened, small, in a
+    corner. Nothing from anywhere else (no fonts, no pictures).
+  - *How:* the session writes its steps (`## network 20`, `## online`, `## offline`, `## starter`, `## attempt 2`) and
+    the first 400 lines of the starter's output of each start into `$XDG_RUNTIME_DIR/game-table-iso-progress` (memory,
+    not the stick); the starter prints `Downloading owner/repo (i of n) ...` before each download (every package's
+    terminal shows it too). The computer page reads the file (`boot-progress.mjs` `bootStatus`) and answers
+    `/boot-status.json` (allowed to any origin, since a `file://` page's origin is "null"), which the page fetches
+    every 0.7 s and reads as data, never running it as code (CodeQL js/functionality-from-untrusted-source); the
+    page asks the table's `/health` every 0.5 s and replaces itself with the board when it answers.
+  - *The packages:* not changed. Their starter opens the kiosk browser only after the table answers, and the updates
+    show in its terminal window, so there is no long wait in a white window there.
+  *Implementation (Claude):* `scripts/iso/config/includes.chroot/usr/lib/game-table-iso/{session,starting.html,
+  boot-progress.mjs,computer-page.mjs}`, `scripts/package/launch.ts` (`downloadingLine`), `scripts/iso/boot-test.py`
+  (start B looks at the screen every few seconds: never white, the felt colour before the table answers, and the page
+  asked for the progress), `docs/install/usb-stick.md`. Checks: `tests/usb-stick.test.ts`,
+  `scripts/e2e/stick_starting.py` (the page at 1920 × 1080 through a sequence of progress files, then the board).
+- **D-443 · 2026-12-20 · Klaus** — **A touch on a resting phone wakes the board too.** Klaus: "when the game goes into
+  screensaver and sets the phone also into screensaver: different than before, when the phone leaves the screensaver
+  because I touch it, the board should also come out of screensaver." This changes D-328, where a touch woke the phone
+  only and the board stayed dark.
+  - *How:* the touch that ends a phone's rest (D-328) is still only that (it presses nothing under it), and the phone
+    tells the table so (`system/woke` on its connection). The table host sends its own boards the wake of D-420, as when
+    a phone opens the join page: the board takes it as a touch, its screensaver ends, it says it rests no more
+    (`POST /board/resting`), and with that every phone at the table wakes. The board's usual time without input (an
+    hour, or the start's `--screensaver N`) starts again from the touch; at most one wake a second, as in D-420.
+  - *Only a phone that rests with the board:* the table wakes its board only while the board rests, and only for a
+    person's phone at the table (seated or not, on the table's network or through the service's QR code, D-405): not a
+    remote player's phone (it doesn't rest, D-328), not an AI player, not the deck beside the board, and never anyone
+    without a seat's connection (a watcher has a remote board, a visitor on the join page has no connection yet; the
+    join page's own wake, D-420, is as before).
+  - *Not a move:* nothing in the game or the lobby changes but the board's resting. A game played on the phones goes
+    on as before (D-298: a move counts as input anyway).
+  - *Remote boards are not woken:* a remote board is someone's own screen elsewhere; its screensaver is its own, and it
+    never put the phones to rest (D-328). The wake goes to the table's own boards only, as D-420's.
+  - The phone's line now reads "The board is resting. Touch this phone or the board to wake them." If the board doesn't
+    hear (it went away), the phone rests again after a minute without a touch, as before.
+  *Implementation (Claude):* `phoneInput()` in `apps/table-host/public/deck/deck.js`, `wakeBoards()` and the `woke`
+  message in `apps/table-host/src/server.ts`, `phoneWakesBoard()` in `table.ts`; `docs/install/` (the `--screensaver`
+  rows, the USB stick's screensaver). Checks: `tests/board-resting.test.ts`, `scripts/e2e/screensaver.py` (a touch on
+  the resting phone wakes both, presses nothing, the phone doesn't rest again while the board is awake, the board's
+  hour starts again from the touch, then both rest).
+- **D-444 · 2026-12-20 · Klaus** — **The board page is dark from its first paint.** Following D-442 (Klaus: "when booting
+  from the stick I see a white screen for a long time"): the stick's boot test still caught one frame 80 % white at
+  the moment the starting page handed over to the board, before the board's style sheets had arrived. The board's
+  page now has the felt colour and `color-scheme: dark` on its `<html>` tag and a `color-scheme` meta, so the browser
+  paints it dark from the first frame, on the stick and on every table. Changes: `public/board/index.html`. Checks:
+  `tests/board-first-paint.test.ts`; the stick's boot test (`scripts/iso/boot-test.py`, no white frame).
+- **D-445 · 2026-12-21 · Klaus** — **The USB stick's first start: quick, said on the screen, and mended when it was cut
+  short.** Klaus, after two sticks: one "crashed after login, and on the second start it stuck on a grey screen"; the
+  other "ended on the login, and did not proceed. I restarted manually … It also lost the network config … Do we create
+  any partition at first boot?" Klaus: "fix stick".
+  *What happened (Claude):* the first start makes the memory partition (D-414). `mkfs.ext4` with its defaults discards
+  the whole partition and writes a journal of up to 1 GB, minutes on a large or slow stick, while tty1 shows a
+  `login:` prompt; then the computer restarts, which looks like a crash. A start switched off meanwhile left the
+  partition entry without a file system (every later start refused: "already has a Linux partition") or a file system
+  without `persistence.conf`, so the stick ran without memory from then on and a restart forgot the Wi-Fi, the game
+  key and the games.
+  *Implementation (Claude):*
+  - `make-persistence`: `mkfs.ext4 -N 262144 -J size=64 -E nodiscard,lazy_itable_init=0` (about 130 MB written, no
+    discard, no inode tables zeroed in the background at the next starts); `persistence.conf` written last, by a
+    rename. A partition cut short is made again at the next start, only when it is the Linux entry the script adds
+    (the last, at the 1 MiB-aligned start right after the image) and holds no file system, or an ext4 one labelled
+    `persistence` without `persistence.conf`; anything else is refused as before. A labelled partition with
+    `persistence.conf` that live-boot did not use is left alone (no restart loop). The unit's timeout is 30 minutes.
+  - The screen: `getty@tty1` starts after the memory script, so the console shows its lines ("preparing the stick's
+    memory: do not switch off or unplug; the computer restarts by itself when it is done") instead of `login:`.
+  - The journal is kept (`/var/log/journal union` in `persistence.conf`, at most 64 MB, `journald.conf.d`), so the
+    next failure can be read from the stick. Sticks made before keep their two lines.
+  - The computer page warns under *Power* when the stick has no memory: a restart forgets the Wi-Fi, the key and the
+    games.
+  - Test: `boot-test.py`'s new start E wipes the memory partition's file system after A, B and D, as a first start cut
+    short; the start makes it again, the table answers, and the memory is there. `docs/install/usb-stick.md`.
+- **D-446 · 2026-12-21 · Klaus** — **Writing the USB stick: the Raspberry Pi Imager or the Terminal on a Mac, step by
+  step on its own page.** Klaus: "The etcher seems not to work. Add a text to https://games.skylar.technology/#usb-stick
+  about how to do it on mac. Say that the alternative to the Etcher is in fact the RaspberryPi imager or the terminal.
+  Explain what needs to be done on a Github page that is linked from and to the web page. Show the link to the Github
+  page in the "Write it to disk" section. Explain it in github for Mac, Windows and Linux."
+  *Implementation (Claude):* `docs/install/write-usb-stick.md` (new): download and check, then writing on a Mac
+  (Raspberry Pi Imager: *Use custom*, no OS customisation; or `dd` to `/dev/rdiskN`, with the forced unmount when
+  Spotlight holds the stick), on Windows (Rufus in DD Image mode, or the Raspberry Pi Imager) and on Linux (`dd`, GNOME
+  Disks, or the Raspberry Pi Imager); it links back to the website's `#usb-stick` and to the stick's guide. The website's
+  step *Write it to the stick* says balenaEtcher doesn't work on a Mac, names the Raspberry Pi Imager and the Terminal,
+  and links the page on GitHub. `docs/install/usb-stick.md`'s *Write the stick* now summarises and links the page.
+  balenaEtcher is no longer recommended anywhere.
+- **D-447 · 2026-12-21 · Klaus** — **The picture screensaver's clock moves by a whole QR code.** Klaus: "for the
+  screensaver, where we move the clock and date: I would like to move to so that black and white pixels are actually
+  consistently altering. do we move it enough? I think we should have a movement space of the width and height of the
+  QR code."
+  *Implementation (Claude):* it didn't: the clock's centre (with the date and the QR code under it) wandered in a box of
+  6 % of the screen's width and 8 % of its height (D-435), about 115 × 86 px on a 1080p screen, smaller than the QR code
+  (11 % of the height, 72–130 px, about 119 px there). The box is now exactly as wide and as high as the QR code as
+  shown (`driftBox`, `saverQrSize` in `saver.js`; the image's own width, or the CSS size when no code shows). The speed
+  stays (half a pixel a second across, a third down), so it crosses the box in about four minutes. Test:
+  `tests/screensaver-pictures.test.ts`; `scripts/e2e/screensaver_pictures.py` still finds the clock in the upper left.
+- **D-448 · 2026-12-22 · Klaus** — **A game repository may hold 1,000 game files, up from 500.** Klaus, on whether
+  extra-games can take many more games: "where does the 500 file limit come from?", and to raising it: "ok, with the
+  next release".
+  *Implementation (Claude):* 500 was a round number from D-097, with no calculation behind it. extra-games has 399 files
+  and 12.8 MB of games. `BUNDLE_LIMITS.files` is 1000; the size limits stay (5 MB a file, 20 MB a bundle), and they are
+  what bounds the memory. The service checks the limit when it packs and the table when it unpacks (`bundle.ts`), so a
+  table on an older version refuses a bundle of more than 500 files: every table is updated before a repository grows
+  past 500. Test: `tests/bundle-limits.test.ts`.

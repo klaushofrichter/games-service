@@ -83,7 +83,7 @@ export const GUIDE: Record<string, string> = {
 };
 
 const W = "https://en.wikipedia.org/wiki/";
-/** The fifteen public games, in the order of the landing page's list. */
+/** The sixteen public games, in the order of the landing page's list. */
 export const GAME_PAGES: GamePage[] = [
   {
     id: "holdem", from: "built-in",
@@ -244,6 +244,15 @@ export const GAME_PAGES: GamePage[] = [
       { youtubeId: "pH4uM5NaCMs", title: "Nebula Express on the Game Table" },
       { youtubeId: "tRYmU8O3peA", title: "How to play Nebula Express" },
     ],
+    // The AI study's infographic (extra-games E-205, the study of 21 Dec 2026), like Copper Pipes' (D-413).
+    picture: {
+      src: "/site/games/nebula-express/ai-study-small.webp", width: 720, height: 1380,
+      full: "/site/games/nebula-express/ai-study.webp",
+      head: "AI players compared",
+      title: "Which AI player wins?",
+      alt: "Nebula Express: which AI player wins? Win rates of the five AI characters at each level on all seven maps and table sizes, how often each level beats the others, and how fair each seat is; from 154,120 simulated games.",
+      note: "About 150,000 simulated games on all seven maps: the level decides far more than the character. A click or tap opens the whole picture.",
+    },
     // Klaus's questions and answers (D-430), at /games/nebula-express/faq.
     faq: NEBULA_EXPRESS_FAQ,
     links: [],
@@ -253,6 +262,30 @@ export const GAME_PAGES: GamePage[] = [
       { text: "A board that faces any edge (`facing: \"any\"`): the star map stays where it is, while the star names, the side panels and the company details turn to the reader.", links: ["games/nebula-express/board.js", "games/nebula-express/board.css", "#9-the-board-ui-boardjs"] },
       { text: "A whole passenger card flung from the phone with the phone's own gesture, landing on the board through the platform's sling (`slingBoard`): it glides in, turns the way it was flung, can be dragged about, and the next one puffs it away.", links: ["games/nebula-express/deck.js", "games/nebula-express/board.js", "#slinging-things-from-the-phone-to-the-board"] },
       { text: "Who goes first, chosen on the board without anybody's move (`skipTimers`), with a light show round the seat plates on a random pick, and a gauge for the time per round driven by the platform's timer (`remainingMs`).", links: ["games/nebula-express/board.js", "games/nebula-express/rules.ts", "#9-the-board-ui-boardjs"] },
+    ],
+  },
+  {
+    // Two games in one (extra-games E-163): solitaire alone, the Hong Kong game with four; chosen by the number of
+    // players in the lobby. A draft for Klaus: the words and the pictures may change before it is published.
+    id: "mahjong", from: "extra",
+    line: "Two games with one set of tiles: solitaire on the board alone, the Hong Kong game with four.",
+    lede: "Two games with one set of 144 tiles, chosen by how many play. Alone, Mahjong solitaire on the board: tap two free tiles that match and they go, on six layouts from the classic Turtle to the Little pagoda, and every deal can be cleared. A hint shows the way, undo takes anything back, the phone says at once when a pair leaves no way through, and Peek lets you cheat a little. With four players, the classic Hong Kong game: your tiles on your phone, the wall, the discards and the claimed sets on the board, a fair window to claim every discard, faan and points, and AI players at three levels, Hard by default. Four tile designs, five painted backgrounds and quiet music made live on the board. The art is AI generated, made with Higgsfield",
+    keeps: "The tiles, the background and the music you chose, and your solitaire records per layout.",
+    links: [
+      { href: `${W}Mahjong_solitaire`, label: "Mahjong solitaire on Wikipedia", note: "The solitaire's layouts, its rules and its history." },
+      { href: `${W}Mahjong`, label: "Mahjong on Wikipedia", note: "The four-player game: its tiles, its many rule sets and its history." },
+      { href: `${W}Hong_Kong_mahjong_scoring_rules`, label: "Hong Kong mahjong scoring on Wikipedia", note: "The faan and points the four-player game counts." },
+    ],
+    video: [
+      { youtubeId: "IyGeMJ0ZEXk", title: "Mahjong solitaire on the Game Table" },
+      { youtubeId: "vhQdmEQTrg8", title: "Mahjong for four on the Game Table" },
+    ],
+    dev: [
+      { text: "Two games in one, chosen by the number of players: the manifest offers one or four seats (`seatLayouts: [1, 4]`), and `setup` starts solitaire for one and the Hong Kong game for four; each has its own state, board, phone, settings and awards.", links: ["games/mahjong/manifest.json", "games/mahjong/rules.ts", "games/mahjong/engine/solo.ts", "games/mahjong/engine/hk.ts", "#6-players-and-seats"] },
+      { text: "Music made live in the board's browser, never repeating and without a single audio file: Forest, Water, Zither and Bells, synthesised with Web Audio from a seeded generator, below the tiles' sounds; chosen on the phone and kept on the table.", links: ["games/mahjong/assets/music-gen.js", "games/mahjong/assets/music.js", "games/mahjong/engine/music.ts", "#data-the-game-keeps-on-the-table"] },
+      { text: "Pulling from the table back to your seat: at the board, drag the lit end of the wall into your box to draw, or the discard you want into your box to claim it; letting go in a seat's box sends that seat's `draw` or `claim` (board intents). The phone sends discards the other way, through the platform's sling.", links: ["games/mahjong/assets/board-hk.js", "games/mahjong/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { text: "A fair claim window: every discard opens a timed window in the rules; every answer, people's and AI players', counts only when it closes, by the order of claims, so a quick tap never beats a better claim.", links: ["games/mahjong/engine/hk.ts", "games/mahjong/rules.ts", "#5-the-rules-rulests"] },
+      { text: "Solitaire deals that can always be cleared: each deal number is built by laying pairs back on a way through, so a hint can always show the next pair, and the phone notices at once when a pair taken leaves no way through.", links: ["games/mahjong/engine/solo.ts", "games/mahjong/assets/board-solo.js"] },
     ],
   },
   {
