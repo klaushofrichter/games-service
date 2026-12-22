@@ -7,8 +7,11 @@ import { gunzipSync, gzipSync } from "node:zlib";
 
 export const BUNDLE_FORMAT = "gametable-bundle/1";
 
-/** Limits for one bundle: generous for board games, small enough to hold in memory on the service. */
-export const BUNDLE_LIMITS = { files: 500, fileBytes: 5 * 1024 * 1024, totalBytes: 20 * 1024 * 1024, depth: 6 };
+/**
+ * Limits for one bundle: generous for board games, small enough to hold in memory on the service. `totalBytes` bounds
+ * the memory; `files` only guards against a flood of tiny files (D-448).
+ */
+export const BUNDLE_LIMITS = { files: 1000, fileBytes: 5 * 1024 * 1024, totalBytes: 20 * 1024 * 1024, depth: 6 };
 
 /** Every game a bundle offers, as the console and the table list them. */
 export interface BundleGame {

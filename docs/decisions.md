@@ -6390,3 +6390,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   shown (`driftBox`, `saverQrSize` in `saver.js`; the image's own width, or the CSS size when no code shows). The speed
   stays (half a pixel a second across, a third down), so it crosses the box in about four minutes. Test:
   `tests/screensaver-pictures.test.ts`; `scripts/e2e/screensaver_pictures.py` still finds the clock in the upper left.
+- **D-448 · 2026-12-22 · Klaus** — **A game repository may hold 1,000 game files, up from 500.** Klaus, on whether
+  extra-games can take many more games: "where does the 500 file limit come from?", and to raising it: "ok, with the
+  next release".
+  *Implementation (Claude):* 500 was a round number from D-097, with no calculation behind it. extra-games has 399 files
+  and 12.8 MB of games. `BUNDLE_LIMITS.files` is 1000; the size limits stay (5 MB a file, 20 MB a bundle), and they are
+  what bounds the memory. The service checks the limit when it packs and the table when it unpacks (`bundle.ts`), so a
+  table on an older version refuses a bundle of more than 500 files: every table is updated before a repository grows
+  past 500. Test: `tests/bundle-limits.test.ts`.
