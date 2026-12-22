@@ -23,9 +23,7 @@
  },
  "settings": [
   "Rounds",
-  "Place for the stars",
-  "Latitude (north +, south −)",
-  "Longitude (east +, west −)"
+  "Place for the stars"
  ],
  "storage": true,
  "rules": {

@@ -293,8 +293,8 @@ export const GAME_PAGES: GamePage[] = [
     // with the game's launch, and the words and the pictures may change before that.
     id: "lights-on", from: "extra",
     line: "A storm has blacked out the city: lay power lines before dawn, while some of you want it dark.",
-    lede: "A storm has blacked out the city. Lay power lines from the plant to the districts and switch enough lights on before dawn. But some of you are secretly stargazers, who love the dark sky. On your turn you do one thing: lay a line, play an action card or throw a card away. Your phone keeps your cards, your secret role and your favourite district, which can bring extra points. The power is real: cut a line, and everything behind it goes dark. So are the stars over the dark squares: the night sky of your place and time, computed on the table without the internet. For two to eight, with AI players for empty seats; a round takes about 15 to 25 minutes, and a game has one to seven rounds. The pictures and sounds are AI generated, made with Higgsfield.",
-    keeps: "The portrait each player chose, by name. Forget portraits in the board's settings deletes them.",
+    lede: "A storm has blacked out the city. Together you lay power lines and switch the lights on before dawn. But some of you are secretly stargazers, who love the dark sky. Your phone keeps your cards and your role; the city lies on the board. Cut a line, and everything behind it goes dark. The stars over the dark squares are the real ones, for your place and time. AI players fill empty seats, and a round takes about 15 to 25 minutes. The pictures and sounds are AI generated, made with Higgsfield.",
+    keeps: "The portrait each player chose, until someone taps Forget portraits in the board's settings.",
     links: [
       { href: "https://github.com/ofrohn/d3-celestial", label: "d3-celestial on GitHub", note: "Where the stars' positions and the constellations' lines come from: by Olaf Frohn, BSD 3-Clause licence." },
     ],
