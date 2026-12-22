@@ -776,6 +776,9 @@ async function showVersion(home: string) {
   say(`Details: ${join(home, "games.json")}`);
 }
 
+/** The line before a repository's download (D-442): the USB stick's starting page reads it (boot-progress.mjs). */
+export const downloadingLine = (repo: string, index: number, count: number) => `Downloading ${repo} (${index + 1} of ${count}) ...`;
+
 /**
  * The repositories of this start, downloaded (D-284): the public ones and the private ones asked for (or, with
  * --repos all, every game repository the sign-in can read). `have`: those whose games are here, `missing`: those named
@@ -808,7 +811,7 @@ async function fetchRepos(o: Options, home: string, tools: string, reposDir: str
   const repos = [...PUBLIC_REPOS, ...priv];
   const have: string[] = [];
   const missing: string[] = [];
-  for (const r of repos) {
+  for (const [i, r] of repos.entries()) {
     await moveOldLayout(reposDir, r);
     const present = existsSync(join(repoDir(reposDir, r).dir, "games"));
     if (o.noUpdate) {
@@ -816,6 +819,8 @@ async function fetchRepos(o: Options, home: string, tools: string, reposDir: str
       else (missing.push(r), note(`${r} was never downloaded; start without --no-update.`));
       continue;
     }
+    // Before each download, so a slow one shows which it is (the USB stick's starting page shows it too, D-442).
+    say(downloadingLine(r, i, repos.length));
     try {
       await fetchGames(r, o.branch, reposDir, token);
       say(`${r} (${o.branch}): ${(await gameVersions(repoDir(reposDir, r).dir)) || "no games"}`);

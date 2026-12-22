@@ -76,6 +76,24 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
+    id: "2026-12-21-nebula-express-ai-study",
+    date: "2026-12-21",
+    title: "Nebula Express: which AI player wins?",
+    image: { src: "/site/news/nebula-ai-study.webp", alt: "The top of the study's picture, Nebula Express: which AI player wins? Four findings in boxes, and a table of the five AI characters' win rates at each level on each of the seven maps and table sizes, coloured from below 80 % to 120 % and up of an even share", width: 1200, height: 675 },
+    body: [
+      "How good are Nebula Express's AI players, and does it matter which character you pick? To find out, Claude let the AI players play 154,120 games against each other overnight, on all seven star maps, with two to eight companies. The games ran through the game's real rules, every AI player saw only what a player sees on their phone, and every character sat in every seat equally often.",
+      "<b>The level decides.</b> With half the table at a higher level, the higher level wins clearly more often on every map: Normal against Easy in 79 to 97 games of 100, Hard against Easy in 89 to 98, and Hard against Normal in 60 to 68. On the Trefoil Galaxy a single Hard player against two Normal ones still wins about every second game.",
+      "<b>The character is a style, not a handicap.</b> At the same level every character wins between 84 % and 122 % of an even share, on every map and table size. At Easy the five are even. At Normal the Shuttle, with its many short trips, does best: it wins about an eighth more often than an even share, and comes out on top for 14 of the 15 combinations of map and number of players. At Hard the Shuttle and the Tycoon lead, the Shuttle with two or three players, the Tycoon with four or eight, and the Tour guide trails a little. Switch off the space events and the Toll baron gains; switch off the ship modules and the characters mostly come closer together.",
+      "<b>Seats.</b> The study also checked whether every home on a map is as good as the others. On the Trefoil Galaxy, made for three players, the three homes win equally often at every level, which is why <i>Suited to the players</i> picks it for three. On Pocket Cluster with three or four players, Donut Ring with four or six and Pinwheel Spiral with six or eight some homes win clearly more often than others, and on Star Wheel the homes are less even with eight players than with six. Going first is worth about an even share.",
+      'The whole picture, with every number, is on the game\'s page under <i>AI players compared</i>, and the study\'s full write-up, with how it was done, is in extra-games.',
+    ],
+    links: [
+      { href: "/games/nebula-express", text: "Nebula Express" },
+      { href: "/site/games/nebula-express/ai-study.webp", text: "The whole picture" },
+      { href: `${EXTRA}/blob/main/docs/nebula-express-ai.md`, text: "The study's write-up in extra-games" },
+    ],
+  },
+  {
     id: "2026-12-18-nebula-express",
     date: "2026-12-18",
     title: "Nebula Express, a new game for two to eight",
