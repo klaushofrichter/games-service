@@ -129,7 +129,7 @@ try:
         phone.locator("[data-rules]").click()
         phone.locator(".rules-modal .md h3").first.wait_for()
         heads = phone.locator(".rules-settings tr.group-head th").all_inner_texts()
-        assert [h.strip().lower() for h in heads] == ["solo", "multiplayer", "general"], heads  # the festival doesn't apply (D-449)
+        assert [h.strip().lower() for h in heads] == ["solo", "multiplayer", "festival", "general"], heads
         rows = phone.evaluate("() => [...document.querySelectorAll('.rules-settings tr')].map((r) => r.classList.contains('group-head') ? '# ' + r.textContent.trim() : r.cells[0].textContent)")
         assert rows[:3] == ["Rules", "# Solo", "Layout"], rows
         assert rows[-2:] == ["# General", "Deal number"], rows
@@ -137,7 +137,8 @@ try:
         values = dict(phone.evaluate("() => [...document.querySelectorAll('.rules-settings tr:not(.group-head)')].map((r) => [r.cells[0].textContent, r.cells[1].textContent])"))
         assert values["Rules"] == "Hong Kong" and values["Layout"] == "Little pagoda", values
         assert values["Time to claim a discard"] == "5 seconds" and values["Time per turn"] == "No limit", values
-        assert values["Draw automatically"] == "Off" and "Lantern festival tiles" not in values and "The dragon's pearl" not in values, values
+        assert values["Draw automatically"] == "Off" and values["Lantern festival tiles"] == "None", values
+        assert "The dragon's pearl" not in values, f"a setting that doesn't apply (D-449): {values}"
         assert values["Deal number"].isdigit(), values
         wide = phone.evaluate("() => [...document.querySelectorAll('.rules-settings *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length")
         assert wide == 0, "the settings stick out of the phone"
