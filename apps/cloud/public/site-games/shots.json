@@ -799,6 +799,13 @@
    "caption": "Your phone: your secret role and favourite district, a small map with the squares where the card fits, and your cards."
   },
   {
+   "src": "/site/games/lights-on/begin.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Who begins? Tap a player's box, or press Start and a light runs round the table to pick somebody."
+  },
+  {
    "src": "/site/games/lights-on/flung.webp",
    "width": 1600,
    "height": 900,
@@ -846,6 +853,13 @@
    "height": 900,
    "kind": "board",
    "caption": "The end of a round: who was crew and who a stargazer, their favourite districts, and the points."
+  },
+  {
+   "src": "/site/games/lights-on/winner.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "After the last round: the winner, everybody's points, and how often each was crew or stargazer."
   }
  ],
  "fm1-synth": [
