@@ -4,8 +4,9 @@
   python3 scripts/site-screenshots.py ../extra-games pages copper-pipes       # Copper Pipes alone
   python3 scripts/site-screenshots.py ../extra-games pages nebula-express     # Nebula Express alone
   python3 scripts/site-screenshots.py ../extra-games pages mahjong            # Mahjong alone (solo, then four players)
+  python3 scripts/site-screenshots.py ../extra-games pages lights-on          # Lights On alone (six players, two rounds)
   python3 scripts/site-screenshots.py ../extra-games pages --synth=../synth-game --ge150=../ge150pro-game
-A Table Host with the sixteen public games (built in, extra-games, synth-game, ge150pro-game) plays each game with
+A Table Host with the seventeen public games (built in, extra-games, synth-game, ge150pro-game) plays each game with
 AI players, and a phone where it has one, and saves 3 to 12 pictures per game for the carousel on its page: the
 settings window, the lobby, boards at several moments and player counts, phones, AI players' windows, the end. They go
 to apps/cloud/public/site/games/<id>/ as WebP (boards 1600 x 900, phones 500 px wide), and their order and captions to
@@ -999,9 +1000,301 @@ def mahjong(g):
         g.new_board()
 
 
+# ---------- Lights On (extra-games E-209 on) ----------
+
+# The board's clock, set to an evening with much to see over Greenwich: the game draws the sky of the moment it begins.
+LO_CLOCK = "(() => { const real = Date.now.bind(Date), by = Date.UTC(2026, 11, 22, 22, 0) - real(); Date.now = () => real() + by; })()"
+# Nothing flies through the sky while a picture is taken.
+LO_STILL = ".lo-star, .lo-city .lo-air > *, .lo-heaven .air > * { visibility: hidden !important; }"
+# What lies on the board, from its squares: the lines, how many of them are dark, the districts with light, what a line
+# holds up (the squares that go dark without it).
+LO_STATE = """async () => { const g = await import('/games/lights-on/assets/grid.js');
+  const grid = Array(g.CELLS).fill(null), faulty = document.querySelector('.lo-cell.faulty');
+  for (const e of document.querySelectorAll('.lo-cell.line')) grid[e.dataset.cell] = { kind: e.dataset.kind, rot: Math.round((parseFloat(/rotate\\((-?[\\d.]+)deg/.exec(e.querySelector('.lo-face').style.transform)?.[1] ?? 0)) / 90) };
+  const mask = g.maskOf(grid), live = g.power(mask).live, on = (m) => g.power(m).live.reduce((a, x) => a + x, 0), lines = grid.flatMap((x, i) => (x ? [i] : []));
+  const holds = lines.map((c) => { const m = [...mask]; m[c] = 0; return [on(mask) - on(m) - 1, c]; }).sort((a, b) => b[0] - a[0]);
+  return { mask, faulty: faulty ? Number(faulty.dataset.cell) : -1, lines: lines.length, dark: lines.filter((c) => !live[c]).length,
+    lit: g.DISTRICTS.filter((d) => live[d.cell] && d.cell !== Number(faulty?.dataset.cell ?? -1)).reduce((a, d) => a + d.lights, 0),
+    cut: holds[0] ?? null }; }"""
+# The best line of a hand for the city: every district's lights, less the farther it is from power.
+LO_BEST = """async ({ hand, mask, faulty }) => { const g = await import('/games/lights-on/assets/grid.js');
+  const score = (m) => { const live = g.power(m).live, far = new Uint8Array(g.CELLS), q = [];
+    for (let c = 0; c < g.CELLS; c++) if (live[c] && m[c]) for (const [j, mine] of g.NEXT[c]) if (m[c] & mine && !m[j] && !g.district(j) && !far[j]) (far[j] = 1), q.push(j);
+    for (let h = 0; h < q.length; h++) for (const [j] of g.NEXT[q[h]]) if (!m[j] && !g.district(j) && !far[j]) (far[j] = far[q[h]] + 1), q.push(j);
+    return g.DISTRICTS.reduce((a, d) => a + (d.cell === faulty ? 0 : d.lights * (live[d.cell] ? 1 : 0.8 ** (Math.min(...g.NEXT[d.cell].map(([j]) => far[j] || 99)) + 0.6))), 0); };
+  const live = g.power(mask).live, was = score(mask); let best = null;
+  hand.forEach((kind, i) => { if (!g.isLine(kind)) return;
+    const fits = g.fits(mask, live, kind);
+    for (const rot of g.turnsOf(kind)) for (const cell of fits[rot]) { const m = [...mask]; m[cell] = g.sides(kind, rot); const v = score(m) - was; if (!best || v > best.v) best = { i, cell, rot, v }; } });
+  return best; }"""
+
+
+def lo_middle(page, sel):
+    b = page.locator(sel).first.bounding_box()
+    return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+
+def lo_on(ph):
+    """It is this phone's turn, the round goes on and no card of its is under way."""
+    return ph.locator(".lod.go").count() and ph.locator(".lod-end[hidden]").count()
+
+
+def lo_over(board):
+    return board.locator(".lo-result:not([hidden])").count() > 0
+
+
+def lo_hand(ph):
+    return ph.locator(".lod-card .lo-card").evaluate_all("(l) => l.map((e) => e.dataset.kind)")
+
+
+def lo_put(ph, i, cell, rot=None):
+    """The hand's card `i` onto a square of the phone's map, turned as wanted: it then lies there on the board too."""
+    ph.locator(".lod-card").nth(i).click()
+    time.sleep(0.3)
+    ph.mouse.click(*lo_middle(ph, f".lod-cell[data-cell='{cell}']"))
+    ph.wait_for_selector(".lod.onboard .lod-held:not([hidden])", timeout=5000)
+    kind = ph.locator(".lod-held .lo-card").get_attribute("data-kind")
+    turns = {"straight": 2, "cross": 1}.get(kind, 4)
+    for _ in range(3 if rot is not None else 0):
+        now = int(ph.locator(".lod-held").get_attribute("data-card").split(".")[1])
+        if now % turns == rot % turns:
+            break
+        ph.locator(".lod-act [data-do=hturn]").click()
+        time.sleep(0.4)
+    time.sleep(0.9)
+
+
+def lo_confirm(ph):
+    ph.locator(".lod-act [data-do=hok]:not([disabled])").click(timeout=5000)
+
+
+def lo_toss(ph, hand):
+    """Throw away what the city needs least."""
+    i = min(range(len(hand)), key=lambda k: ["dead", "look", "blow", "fix", "cut"].index(hand[k]) if hand[k] in ("dead", "look", "blow", "fix", "cut") else 9)
+    ph.locator(".lod-card").nth(i).click()
+    ph.locator(".lod-act [data-do=toss]").click()
+    ph.locator(".lod-act [data-do=toss2]").click()
+
+
+def lo_keep(g, seen, name, worth, take):
+    """Take a picture again only when what it shows is better than the last time (`worth` above the one before)."""
+    if worth <= seen.get(name, 0):
+        return
+    g.list[:] = [s for s in g.list if s.get("name", s.get("reuse")) != name]
+    take()
+    seen[name] = worth
+
+
+def lo_close_up(x, y, area=(0, 0, 1920, 1080), w=1120):
+    """A 16:9 part of the board around a point, within `area`, for what is small on the whole board."""
+    h, (x0, y0, x1, y1) = w * 9 // 16, area
+    return {"x": min(max(x - w / 2, x0), x1 - w), "y": min(max(y - h / 2, y0), y1 - h), "width": w, "height": h}
+
+
+def lo_starview(g, seen):
+    """The city goes dark and the real sky comes out; then a tap on something in it."""
+    board = g.board
+    board.locator("[data-sky=watch]").click()
+    board.wait_for_selector(".lo-root.lo-watch", timeout=8000)
+    time.sleep(3.6)
+    if not board.locator("[data-sky=lines].on").count():
+        board.locator("[data-sky=lines]").click()
+        time.sleep(0.6)
+    g.shot("starview", "Starview: the real night sky over the table, here Greenwich on a December evening. The game waits meanwhile.")
+    things = {t["name"]: t for t in board.evaluate("document.querySelector('.lo-heaven').skyThings.map((t) => ({ name: t.name, x: t.x, y: t.y, far: /light.year/.test(t.far ?? '') }))")}
+    # One in the middle of the sky, best a star whose card says how far away it is.
+    for name in sorted(things, key=lambda n: (not things[n]["far"], ["Capella", "Aldebaran", "Rigel", "Betelgeuse", "Pleiades"].index(n) if n in ("Capella", "Aldebaran", "Rigel", "Betelgeuse", "Pleiades") else 9)):
+        t = things[name]
+        if 250 < t["x"] < 1070 and 180 < t["y"] < 660:
+            box = board.locator(".lo-heaven").bounding_box()
+            x, y = box["x"] + t["x"], box["y"] + t["y"]
+            board.mouse.click(x, y)
+            board.wait_for_selector(".lo-info:not([hidden])", timeout=5000)
+            time.sleep(1.2)
+            g.shot("star", "Tap a star, a planet or a galaxy: a card tells what it is, how far away, and its colour and type.", clip=lo_close_up(x, y, (box["x"], box["y"], box["x"] + box["width"], box["y"] + box["height"])), kind="window")
+            break
+    board.locator("[data-sky=watch]").click()
+    board.wait_for_selector(".lo-root:not(.lo-watch)", timeout=8000)
+    time.sleep(3.4)
+    seen["starview"] = True
+
+
+def lo_sling(g, ph, best):
+    """A card pushed up and off the phone, then dragged on the board to a square where it fits."""
+    board = g.board
+    b = ph.locator(".lod-card").nth(best["i"]).bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    top = ph.locator(".lod").bounding_box()["y"]
+    ph.mouse.move(x, y)
+    ph.mouse.down()
+    for i in range(1, 21):
+        ph.mouse.move(x + i / 2, y + (top - b["height"] * 0.6 - y) * i / 20)
+        time.sleep(0.012)
+    ph.mouse.up()
+    board.wait_for_selector(".lo-tools:not([hidden])", timeout=8000)
+    time.sleep(0.6)
+    x0, y0 = lo_middle(board, ".lo-loose")
+    x1, y1 = lo_middle(board, f".lo-cell[data-cell='{best['cell']}']")
+    board.mouse.move(x0, y0)
+    board.mouse.down()
+    for i in range(1, 21):
+        board.mouse.move(x0 + (x1 - x0) * i / 20, y0 + (y1 - y0) * i / 20)
+        time.sleep(0.02)
+    board.mouse.up()
+    board.wait_for_selector(".lo-loose.ok", timeout=5000)
+    time.sleep(1)
+
+
+def lo_dark(g, seen, st):
+    lo_keep(g, seen, "cut", st["dark"], lambda: g.shot("cut", "A line is cut: everything behind the gap goes dark until somebody mends it."))
+
+
+def lo_look(g, seen, st):
+    """The pictures the table offers right now, while it waits for a person's move."""
+    board = g.board
+    if st["lit"] and not st["dark"] and st["lines"] >= 10:
+        def whole():
+            g.landing("lights-on.webp")
+            g.reuse("lights-on.webp", "The city at night: lines lead from the plant to the districts, and the streets with power light up. Dark squares show the stars.")
+        lo_keep(g, seen, "lights-on.webp", st["lit"], whole)
+    if st["dark"] >= 2 and st["lit"]:
+        lo_dark(g, seen, st)
+    blown = board.locator(".kit-plate.lo-dark")
+    if blown.count() and st["lines"] >= 6 and not seen.get("fuse"):
+        b = blown.first.bounding_box()
+        lo_keep(g, seen, "fuse", 1, lambda: g.shot("fuse", "A blown fuse: this player can't lay lines until somebody repairs it.", clip=lo_close_up(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2), kind="window"))
+
+
+def lo_turn(g, seen, ph, klaus):
+    """One turn of a person: the pictures due now, then the best move for the city."""
+    board = g.board
+    time.sleep(1.6)  # the last move's lights
+    st = board.evaluate(LO_STATE)
+    lo_look(g, seen, st)
+    if not seen.get("starview") and st["lines"] >= 12:
+        lo_starview(g, seen)
+    hand = lo_hand(ph)
+    blown = ph.locator(".lod-card.off").count() > 0
+    best = None if blown else board.evaluate(LO_BEST, {"hand": hand, "mask": st["mask"], "faulty": st["faulty"]})
+    if "cut" in hand and st["cut"] and st["cut"][0] >= 3 and st["lines"] >= 9 and seen.get("cut", 0) < 3:
+        lo_put(ph, hand.index("cut"), st["cut"][1])
+        lo_confirm(ph)
+        # The next player may mend it at once: taken as soon as the last square is dark.
+        for _ in range(40):
+            now = board.evaluate(LO_STATE)
+            if now["dark"] >= 2:
+                time.sleep(0.4 + 0.12 * now["dark"])
+                return lo_dark(g, seen, now)
+            time.sleep(0.1)
+        return
+    if blown and "fix" in hand or not klaus and "blow" in hand and st["lines"] >= 6 and not seen.get("fuse"):
+        ph.locator(".lod-card").nth(hand.index("fix" if blown else "blow")).click()
+        ph.locator(".lod-people [data-seat]:not([disabled])").filter(has_text=re.compile("you") if blown else None).first.click()
+        ph.wait_for_selector(".lod.onboard", timeout=5000)
+        time.sleep(1.2)
+        return lo_confirm(ph)
+    if best and best["v"] > 0:
+        if klaus and not seen.get("phone") and st["lines"] >= 8:
+            ph.locator(".lod-card").nth(best["i"]).click()
+            time.sleep(0.5)
+            g.shot("phone", "Your phone: your secret role and favourite district, a small map with the squares where the card fits, and your cards.", ph, "phone")
+            g.landing("lights-on-phone.webp", ph, "phone")
+            seen["phone"] = True
+            ph.locator(".lod-card").nth(best["i"]).click()  # (a second tap turns it; the sling takes it as it is)
+        if klaus and not seen.get("flung") and st["lines"] >= 6:
+            lo_sling(g, ph, best)
+            g.shot("flung", "A card flung from the phone: drag it to a framed square and it snaps in. Tap to turn it, then Lay it.")
+            seen["flung"] = True
+            board.locator(".lo-tools [data-do=ok]").click()
+            return
+        lo_put(ph, best["i"], best["cell"], best["rot"])
+        return lo_confirm(ph)
+    lo_toss(ph, hand)
+
+
+def lo_round(g, seen, deadline=600):
+    """A round to its end: Klaus and Emma play for the city, whatever their roles; the AI players as they like."""
+    end = time.time() + deadline
+    while time.time() < end and not lo_over(g.board):
+        for k, ph in enumerate(g.phones):
+            if not lo_on(ph):
+                continue
+            hand = ph.locator(".lod-card").evaluate_all("(l) => l.map((e) => e.dataset.sling).join()")
+            try:
+                if ph.locator(".lod.onboard").count():
+                    ph.locator(".lod-act [data-do=back]").click()
+                    time.sleep(1)
+                lo_turn(g, seen, ph, k == 0)
+            except Exception as e:  # the view moved on under a tap, or a line was taken: look again
+                if "Timeout" not in type(e).__name__ and "detached" not in str(e):
+                    raise
+                continue
+            t = time.time() + 8
+            while time.time() < t and lo_on(ph) and ph.locator(".lod-card").evaluate_all("(l) => l.map((e) => e.dataset.sling).join()") == hand:
+                time.sleep(0.15)
+        time.sleep(0.2)
+    g.board.wait_for_selector(".lo-result:not([hidden])", timeout=20000)
+
+
+def lights_on(g):
+    # Six players over two rounds: Klaus and Emma by phone, four AI players. What a deal brings can't be chosen, so the
+    # pictures are taken when their moment comes, always while the table waits for Klaus or Emma, and another game is
+    # played (three at most) when one is still missing. The parts found by their selectors only since the game's third
+    # round (E-214) are left out on an older version: who begins, and the winner.
+    manifest = json.load(open(os.path.join(SOURCES["lights-on"], "manifest.json")))
+    rounds = next(s for s in manifest["settings"] if s["key"] == "rounds")
+    settings = {"rounds": "2" if rounds["type"] == "enum" else 2, "skyPlace": "manual", "skyLat": 51.5, "skyLon": 0}
+    seen, want = {}, {"lights-on.webp", "phone", "flung", "cut", "fuse", "starview", "results"}
+    for attempt in range(3):
+        g.new_board(LO_CLOCK)
+        g.board.add_style_tag(content=LO_STILL)
+        # (The table names its AI players itself: again until none is called Klaus or Emma too.)
+        for _ in range(8):
+            g.setup(6, ["Klaus", "Emma"], 4, settings)
+            if len({p["name"].split()[0] for p in a("GET", "/state")["players"]}) == 6:
+                break
+        board, ph = g.board, g.phones[0]
+        g.start(0)
+        ph.wait_for_selector(".lod-card", timeout=20000)
+        board.wait_for_selector(".lo-root .kit-plate", timeout=20000)
+        time.sleep(1.5)
+        if not seen.get("portraits"):
+            ph.locator(".lod-me").click()
+            ph.wait_for_selector(".lod-faces:not([hidden]) [data-face]", timeout=5000)
+            time.sleep(0.6)
+            g.shot("portraits", "Sixteen portraits: choose yours on the phone. It stands beside your name on the board and says nothing about your role.", ph, "phone")
+            ph.locator(".lod-faces [data-face=done]").click()
+            seen["portraits"] = True
+        begin = board.locator(".lo-begin:not([hidden])")
+        if begin.count():
+            if not seen.get("begin"):
+                g.shot("begin", "Who begins? Tap a player's box, or press Start and a light runs round the table to pick somebody.")
+                seen["begin"] = True
+            begin.get_by_role("button", name="Start").click()
+        for r in (1, 2):
+            lo_round(g, seen)
+            time.sleep(4.5)  # the city lights up, or the sky takes over
+            text = board.inner_text(".lo-result")
+            crew, stars = "Lights on!" in text, board.locator(".lo-result li.stars").count()
+            lo_keep(g, seen, "results", 1 + 2 * crew + bool(stars), lambda: g.shot("results", "The end of a round: who was crew and who a stargazer, their favourite districts, and the points."))
+            if r == 1:
+                board.locator(".lo-result [data-next]").click()
+                board.wait_for_selector(".lo-result", state="hidden", timeout=15000)
+        win = board.locator(".lo-result [data-win]")
+        if win.count():
+            win.click()
+            board.wait_for_selector(".lo-win:not([hidden])", timeout=8000)
+            time.sleep(1.8)
+            lo_keep(g, seen, "winner", 1 + (" share the win" not in board.inner_text(".lo-win")), lambda: g.shot("winner", "After the last round: the winner, everybody's points, and how often each was crew or stargazer."))
+        if want <= seen.keys() and seen["results"] >= 3:
+            break
+    order = ["lights-on.webp", "phone", "begin", "flung", "cut", "fuse", "starview", "star", "portraits", "results", "winner"]
+    g.list.sort(key=lambda s: order.index(s.get("name", s.get("reuse"))))
+
+
 RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "coin-flip": coin_flip,
            "backgammon": backgammon, "liars-dice": liars_dice, "chess": chess, "mexican-train": mexican_train,
-           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "mahjong": mahjong, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
+           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "mahjong": mahjong, "lights-on": lights_on, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
 
 
 def save(g):
@@ -1025,7 +1318,8 @@ def save(g):
     return out
 
 
-proc = start_table(PORT, TABLE_KEY="k", PUBLIC_URL="http://192.168.1.20:8080", AI_DELAY_MS="300", GAMES_DIR=GAMES, TABLE_NAME="Game Table")
+proc = start_table(PORT, TABLE_KEY="k", PUBLIC_URL="http://192.168.1.20:8080", AI_DELAY_MS="300", GAMES_DIR=GAMES, TABLE_NAME="Game Table",
+                   SHOW_TEST_GAMES="1")  # (Lights On is a hidden test game until its launch; only public games are linked here)
 try:
     shots = json.load(open(SHOTS)) if os.path.exists(SHOTS) else {}
     with sync_playwright() as p:

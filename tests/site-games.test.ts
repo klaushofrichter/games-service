@@ -42,6 +42,8 @@ const EXTERNAL = new Set([
   "https://en.wikipedia.org/wiki/Mahjong_solitaire",
   "https://en.wikipedia.org/wiki/Mahjong",
   "https://en.wikipedia.org/wiki/Hong_Kong_mahjong_scoring_rules",
+  // Lights On: the star data's source (as in the game's docs/lights-on-sky-licence.md).
+  "https://github.com/ofrohn/d3-celestial",
   "https://www.thebluerings.com/skat-cheat-sheet-standard-deck/",
   "https://skatgame.net/intro/Reference2.pdf",
   // Two videos on Skat's rules, as links (D-412, Klaus, 2026-12-15).
@@ -68,11 +70,11 @@ const EXTERNAL = new Set([
 ]);
 
 describe("the games' pages (D-344)", () => {
-  it("has the landing page's cards in step with GAME_PAGES: the sixteen public games, their names, players and sources", async () => {
+  it("has the landing page's cards in step with GAME_PAGES: the seventeen public games, their names, players and sources", async () => {
     const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
     const cards = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)", name: "([^"]+)", players: "([^"]+)", src: "([a-z0-9-]+)"/g)];
     expect(cards.map((m) => m[1])).toEqual(GAME_PAGES.map((g) => g.id));
-    expect(cards).toHaveLength(16);
+    expect(cards).toHaveLength(17);
     for (const [, id, name, players, src] of cards) {
       const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
       const page = GAME_PAGES.find((g) => g.id === id)!;
@@ -134,7 +136,7 @@ describe("the games' pages (D-344)", () => {
     const dir = await (await get("/games")).text();
     expect(dir).toContain("<title>Games · Game Table</title>");
     for (const { id } of GAME_PAGES) expect(dir, id).toContain(`href="/games/${id}"`);
-    expect(dir.match(/class="gcard /g)).toHaveLength(16);
+    expect(dir.match(/class="gcard /g)).toHaveLength(17);
     expect((await get("/games/no-such-game")).status).toBe(404);
     expect((await get("/games/")).status).toBe(404);
     const all = await shots();
@@ -366,9 +368,9 @@ describe("the counts and lists of games (D-393)", () => {
   it("says how many games there are, counted from GAME_PAGES", async () => {
     const c = gameCounts();
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
-    expect(c.GameCountWord).toBe("Sixteen");
+    expect(c.GameCountWord).toBe("Seventeen");
     expect(c.builtInWord).toBe("five");
-    expect(c.extraWord).toBe("nine");
+    expect(c.extraWord).toBe("ten");
     await start();
     const home = await (await get("/")).text();
     const dir = await (await get("/games")).text();
