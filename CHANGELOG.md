@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Two desktop pictures for Lights On, also in the board's screensaver and on the website's desktop images page: thirteen in all (D-450).
 - A game repository may hold up to 1,000 game files (was 500); the sizes stay (5 MB a file, 20 MB a repository). Tables on an older version still refuse more than 500, so update them before a repository grows past that (D-448).
 - The picture screensaver's clock and QR code now wander by a whole QR code's width and height (about 120 px on a 1080p screen; before about 115 × 86 px), so every light and dark pixel takes turns and nothing burns in (D-447).
 - Website and docs: writing the USB stick on a Mac uses the Raspberry Pi Imager or the Terminal (balenaEtcher fails there); a new page, *Write the Game Table USB stick*, gives the steps for Mac, Windows and Linux and is linked from the website's USB stick section (D-446).

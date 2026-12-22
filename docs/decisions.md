@@ -6398,3 +6398,9 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   what bounds the memory. The service checks the limit when it packs and the table when it unpacks (`bundle.ts`), so a
   table on an older version refuses a bundle of more than 500 files: every table is updated before a repository grows
   past 500. Test: `tests/bundle-limits.test.ts`.
+- **D-450 · 2026-12-22 · Klaus** — **Two desktop pictures for Lights On.** Klaus: "We can prepare a screensaver desktop image
+  by Higgsfield. remember to make sure that there is room for the clock or the icons", and of four: "Use pictures 3 and 4".
+  *Implementation (Claude):* `game-table-lights-on.jpg` (the line worker) and `game-table-lights-on-stargazer.jpg` (the
+  stargazer and the cat) in `docs/install/wallpapers/`, with WebP copies and names for the board's screensaver (D-435). The
+  left 430 px and the upper left stay dark for icons, the clock and the QR code. To be released with the game's public
+  launch, as Lights On is still a hidden test game.
