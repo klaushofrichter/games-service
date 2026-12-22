@@ -27,7 +27,7 @@ import {
 } from "../../../packages/protocol/src/index.ts";
 import { count, createRng, list, type GameEvent, type Intent, type SeatInfo } from "../../../packages/sdk/src/index.ts";
 import { GameData, GameDataError, type GameRef } from "./game-data.ts";
-import { HOW_TO_PLAY, settingsWithDefaults, type InstalledGame } from "./games.ts";
+import { HOW_TO_PLAY, settingApplies, settingsWithDefaults, type InstalledGame } from "./games.ts";
 import { withStatistics } from "./stats.ts";
 import { GameRuntime, isCurrentLog, realClock, type AiMoveMeta, type LogRecord, type PauseReason, type ResumeReason } from "./runtime.ts";
 import { movesFor } from "./moves.ts";
@@ -436,7 +436,8 @@ export class Table extends EventEmitter {
             storage: this.selected.game.manifest.storage,
             quietIntents: this.selected.game.manifest.quietIntents ?? [],
             howToPlay: howToPlayUrl(this.selected.game),
-            settingsShown: this.selected.game.manifest.settings.map((s) => {
+            // Only the settings that apply, as in the board's settings window (D-245, D-449).
+            settingsShown: this.selected.game.manifest.settings.filter((s) => settingApplies(s, this.selected!.settings)).map((s) => {
               const value = this.selected!.settings[s.key];
               // A choice reads as the board shows it, its `labels` (D-436): "Hong Kong", not "hk".
               const text = s.type === "enum" && value !== undefined ? s.labels?.[String(value)] ?? String(value) : undefined;

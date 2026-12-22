@@ -6398,3 +6398,11 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   what bounds the memory. The service checks the limit when it packs and the table when it unpacks (`bundle.ts`), so a
   table on an older version refuses a bundle of more than 500 files: every table is updated before a repository grows
   past 500. Test: `tests/bundle-limits.test.ts`.
+- **D-449 · 2026-12-22 · Klaus** — **Settings: no input from the empty space under a field, and only settings that apply on
+  the phone.** Klaus, on the window before a game: "when I tap underneath the "rounds" … it also shows me the input panel …
+  I think it's too much of space for that"; and on the phone's list: "we want to avoid the linewrap in the left column".
+  *Implementation (Claude):* the field's label filled its whole row, so the space beside a neighbour with a longer hint
+  belonged to it; a label is now as high as its own name, field and hint (`board.css`). The phone's *At this table* list
+  showed settings whose `when` (D-245) doesn't hold, such as a latitude nobody chose; the table now sends only those that
+  apply (`settingApplies` in `games.ts`), as the board's settings window does. The shorter label texts are the game's own.
+  Tests: `tests/setting-groups.test.ts`, `scripts/e2e/setting_groups.py`.
