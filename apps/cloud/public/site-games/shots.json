@@ -783,6 +783,71 @@
    "caption": "Awards and Results after a hand: awards such as Biggest Hand, Iron Wall and Flower Garden."
   }
  ],
+ "lights-on": [
+  {
+   "src": "/site/lights-on.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The city at night: lines lead from the plant to the districts, and the streets with power light up. Dark squares show the stars."
+  },
+  {
+   "src": "/site/games/lights-on/phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Your phone: your secret role and favourite district, a small map with the squares where the card fits, and your cards."
+  },
+  {
+   "src": "/site/games/lights-on/flung.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A card flung from the phone: drag it to a framed square and it snaps in. Tap to turn it, then Lay it."
+  },
+  {
+   "src": "/site/games/lights-on/cut.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A line is cut: everything behind the gap goes dark until somebody mends it."
+  },
+  {
+   "src": "/site/games/lights-on/fuse.webp",
+   "width": 1120,
+   "height": 630,
+   "kind": "window",
+   "caption": "A blown fuse: this player can't lay lines until somebody repairs it."
+  },
+  {
+   "src": "/site/games/lights-on/starview.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Starview: the real night sky over the table, here Greenwich on a December evening. The game waits meanwhile."
+  },
+  {
+   "src": "/site/games/lights-on/star.webp",
+   "width": 1120,
+   "height": 630,
+   "kind": "window",
+   "caption": "Tap a star, a planet or a galaxy: a card tells what it is, how far away, and its colour and type."
+  },
+  {
+   "src": "/site/games/lights-on/portraits.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Sixteen portraits: choose yours on the phone. It stands beside your name on the board and says nothing about your role."
+  },
+  {
+   "src": "/site/games/lights-on/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The end of a round: who was crew and who a stargazer, their favourite districts, and the points."
+  }
+ ],
  "fm1-synth": [
   {
    "src": "/site/fm1-synth.webp",

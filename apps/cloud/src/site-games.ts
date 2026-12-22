@@ -83,7 +83,7 @@ export const GUIDE: Record<string, string> = {
 };
 
 const W = "https://en.wikipedia.org/wiki/";
-/** The sixteen public games, in the order of the landing page's list. */
+/** The seventeen public games, in the order of the landing page's list. */
 export const GAME_PAGES: GamePage[] = [
   {
     id: "holdem", from: "built-in",
@@ -286,6 +286,25 @@ export const GAME_PAGES: GamePage[] = [
       { text: "Pulling from the table back to your seat: at the board, drag the lit end of the wall into your box to draw, or the discard you want into your box to claim it; letting go in a seat's box sends that seat's `draw` or `claim` (board intents). The phone sends discards the other way, through the platform's sling.", links: ["games/mahjong/assets/board-hk.js", "games/mahjong/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
       { text: "A fair claim window: every discard opens a timed window in the rules; every answer, people's and AI players', counts only when it closes, by the order of claims, so a quick tap never beats a better claim.", links: ["games/mahjong/engine/hk.ts", "games/mahjong/rules.ts", "#5-the-rules-rulests"] },
       { text: "Solitaire deals that can always be cleared: each deal number is built by laying pairs back on a way through, so a hint can always show the next pair, and the phone notices at once when a pair taken leaves no way through.", links: ["games/mahjong/engine/solo.ts", "games/mahjong/assets/board-solo.js"] },
+    ],
+  },
+  {
+    // An original game (extra-games E-209 on): no other game is named or linked. A draft for Klaus (D-451): it goes live
+    // with the game's launch, and the words and the pictures may change before that.
+    id: "lights-on", from: "extra",
+    line: "A storm has blacked out the city: lay power lines before dawn, while some of you want it dark.",
+    lede: "A storm has blacked out the city. Lay power lines from the plant to the districts and switch enough lights on before dawn. But some of you are secretly stargazers, who love the dark sky. On your turn you do one thing: lay a line, play an action card or throw a card away. Your phone keeps your cards, your secret role and your favourite district, which can bring extra points. The power is real: cut a line, and everything behind it goes dark. So are the stars over the dark squares: the night sky of your place and time, computed on the table without the internet. For two to eight, with AI players for empty seats; a round takes about 15 to 25 minutes, and a game has one to seven rounds. The pictures and sounds are AI generated, made with Higgsfield.",
+    keeps: "The portrait each player chose, by name. Forget portraits in the board's settings deletes them.",
+    links: [
+      { href: "https://github.com/ofrohn/d3-celestial", label: "d3-celestial on GitHub", note: "Where the stars' positions and the constellations' lines come from: by Olaf Frohn, BSD 3-Clause licence." },
+    ],
+    // (A place for the video: `video: { youtubeId, title: "Lights On on the Game Table" }`, once there is one.)
+    dev: [
+      { text: "The real night sky without a network: some 480 stars and 38 constellations come with the game, the planets and the Moon are computed, and the board draws them for the table's time zone, a city or any latitude and longitude, at the moment the game began.", links: ["games/lights-on/assets/astro.js", "games/lights-on/assets/skyview.js", "scripts/lights-on-sky.py", "docs/lights-on-sky-licence.md"] },
+      { text: "One card on two screens: a card on its way lies on the board and on the phone's map at once, and either side can move, turn, play it or take it back. Its steps are intents that do not count as moves (`quietIntents`).", links: ["games/lights-on/engine/game.ts", "games/lights-on/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { text: "One file decides what fits and what has power: the rules, the AI players, the board and the phones all use the same small functions, so they never disagree.", links: ["games/lights-on/assets/grid.js", "games/lights-on/rules.ts", "#5-the-rules-rulests"] },
+      { text: "AI players with a secret: they see only what their seat sees, stargazers hinder more boldly towards dawn, and the crew remembers who made things worse. Thousands of simulated rounds set the number of lights the crew needs.", links: ["games/lights-on/ai/agent.ts", "scripts/lights-on-game-sim.ts", "#7-ai-players"] },
+      { text: "The table remembers a player's portrait by name for the next game, in the game's own data on the table.", links: ["games/lights-on/assets/portraits.js", "#data-the-game-keeps-on-the-table"] },
     ],
   },
   {

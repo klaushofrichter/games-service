@@ -6406,3 +6406,23 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   showed settings whose `when` (D-245) doesn't hold, such as a latitude nobody chose; the table now sends only those that
   apply (`settingApplies` in `games.ts`), as the board's settings window does. The shorter label texts are the game's own.
   Tests: `tests/setting-groups.test.ts`, `scripts/e2e/setting_groups.py`.
+- **D-451 · 2026-12-22 · Klaus** — **Lights On on the website: a draft, to be merged with the game's launch.** Klaus: "we
+  can start preparing the games page for Lights on. Do a draft with current screenshots."
+  *Implementation (Claude):* Lights On (extra-games `games/lights-on`, E-209 on) is added everywhere the other public
+  games appear, the way Mahjong was (D-440): the seventeenth game of `GAME_PAGES`, after Mahjong, with its page
+  `/games/lights-on`, the landing page's card, both marquee lines, an awards tab (Lamplighter, Blackout, Good Neighbour,
+  Stargazer), the extra-games repository card, the build page's example repository, the games page's AI players
+  sentence, the README, `llms.txt` ("ten games") and one question in the FAQ. "Seventeen games", ten from extra-games.
+  - **Not before the launch.** The game is a hidden test game (`"test": true`). Nothing on the website looks at that
+    flag: a page is live as soon as its entry is in `GAME_PAGES` and released. So this waits in its own pull request.
+    At the launch: the pictures and the rules again from extra-games' main (below), then merge.
+  - **The words** describe the game to people who see it for the first time. Credits: the pictures and sounds (made with
+    Higgsfield) and the star data (d3-celestial, BSD 3-Clause), linked under *More about*. No other game is named. No
+    video yet; its place is marked in `site-games.ts`.
+  - **Screenshots** by `scripts/site_game_pages.py`'s new recipe, which also takes the landing pictures: six players over
+    two rounds, Klaus and Emma by phone. What a deal brings can't be chosen, so each picture is taken when its moment
+    comes while the table waits for one of them, and at most three games are played. The stars are Greenwich's, on
+    22 December 2026 at 22:00 UTC (a fixed clock on the board), so no real table's place shows. The table of the
+    recipes shows test games (`SHOW_TEST_GAMES`); only public games are linked there. Taken again with
+    `python3 scripts/site-screenshots.py ../extra-games pages lights-on`, then
+    `node scripts/site-games.ts --extra ../extra-games lights-on`.
