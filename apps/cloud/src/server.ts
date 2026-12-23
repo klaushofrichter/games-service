@@ -16,7 +16,7 @@ import { createAdminAuth, esc, HTML_HEADERS, randomToken, same, sendPage, type G
 import { GameRepoStore, type GameRepo } from "./game-repos.ts";
 import { directoryCards, faqParts, fillGameCounts, gameParts, gameRoute, siteDataFiles } from "./site-games.ts";
 import { fillWallpapers, wallpaperFile, WALLPAPER_README } from "./site-wallpapers.ts";
-import { FEED_PATH, fillNews, newsFeed } from "./site-news.ts";
+import { FEED_PATH, fillNews, newsDay, newsFeed } from "./site-news.ts";
 import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
 import { RELAY_FREE_GB, RelayUse } from "./relay-use.ts";
@@ -116,19 +116,20 @@ export function assembleSitePage(shell: string, page: string, path: SiteRoute): 
 /**
  * A page as put together, with its compressed copies (one per way a request fills it in: who is signed in, the
  * notes). A release build makes each page once; a development one ("dev") again when one of its files changes, so an
- * edit shows without a restart (D-348).
+ * edit shows without a restart (D-348). The news pages are made anew each day: an entry appears on its date (D-454).
  */
-interface SitePageEntry { stamp: string; html: string; zipped: Map<string, Buffer> }
+interface SitePageEntry { stamp: string; day: string; html: string; zipped: Map<string, Buffer> }
 const sitePages = new Map<SiteRoute, SitePageEntry>();
 const reloadSite = () => appVersion() === "dev";
 async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
   const kept = sitePages.get(path);
-  if (kept && !reloadSite()) return kept;
+  const day = path === "/news" || path === "/news/archive" ? newsDay() : "";
+  if (kept?.day === day && !reloadSite()) return kept;
   const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${sitePageFile(path)}.html`, ...siteDataFiles(path), ...(path === "/desktop-images" ? [WALLPAPER_README] : [])];
   const stamp = (await Promise.all(files.map((f) => stat(f)))).map((s) => `${s.mtimeMs}/${s.size}`).join(" ");
-  if (kept?.stamp === stamp) return kept;
+  if (kept?.stamp === stamp && kept.day === day) return kept;
   const [shell, page] = await Promise.all(files.slice(0, 2).map((f) => readFile(f, "utf8")));
-  const entry = { stamp, html: await fillSitePage(path, assembleSitePage(shell!, page!, path)), zipped: new Map() };
+  const entry = { stamp, day, html: await fillSitePage(path, assembleSitePage(shell!, page!, path)), zipped: new Map() };
   sitePages.set(path, entry);
   return entry;
 }

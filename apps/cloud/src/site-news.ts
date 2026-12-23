@@ -1,6 +1,7 @@
 // The website's news (D-394): a page like a blog, "/news", and its RSS feed, "/news.xml", both made from NEWS below. An
 // entry is written here once; the page and the feed follow. Entries are written by Claude unless an entry names
 // another author. An entry with `draft: true` is on neither the page nor the feed, until it is set to false.
+// An entry whose date is still to come waits too, and appears by itself when that day begins in US Central time (D-454).
 // What goes here (D-398): new features only, not fixes; about one post a week, which may gather the week's features.
 // The page and the feed carry the 15 latest; older entries move to the archive, "/news/archive".
 // An entry about a game names the game in its title (D-399): one that links to the game's page ("/games/<id>") or its
@@ -19,7 +20,7 @@ export interface NewsLink { href: string; text: string }
 export interface NewsEntry {
   /** The entry's place on the page ("/news#<id>"), its permalink and the feed item's guid: never changed once out. */
   id: string;
-  /** The day it went live (the merge to production), YYYY-MM-DD, America/Chicago as the releases' versions. */
+  /** The day it goes live, YYYY-MM-DD, America/Chicago as the releases' versions; not shown before that day (D-454). */
   date: string;
   title: string;
   /** Who wrote it; "Claude" when none is given. */
@@ -423,9 +424,12 @@ export const NEWS: NewsEntry[] = [
   },
 ];
 
-/** The entries on the page and in the feed: not drafts, newest first (the list's order within a day). */
-export function publishedNews(all: NewsEntry[] = NEWS): NewsEntry[] {
-  return all.filter((e) => !e.draft).map((e, i) => [e, i] as const).sort((a, b) => b[0].date.localeCompare(a[0].date) || a[1] - b[1]).map(([e]) => e);
+/** The day it is for the news: YYYY-MM-DD in US Central time (D-454). */
+export const newsDay = (now = new Date()): string => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+
+/** The entries on the page and in the feed: not drafts, their day begun (D-454), newest first (the list's order within a day). */
+export function publishedNews(all: NewsEntry[] = NEWS, today = newsDay()): NewsEntry[] {
+  return all.filter((e) => !e.draft && e.date <= today).map((e, i) => [e, i] as const).sort((a, b) => b[0].date.localeCompare(a[0].date) || a[1] - b[1]).map(([e]) => e);
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

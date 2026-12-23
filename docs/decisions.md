@@ -6436,3 +6436,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   mini site". *Lights On: crew or stargazer? A game for the Game Table*
   (https://youtu.be/xE0yD8Jhhy4) and *Lights On: how it works, on the Game Table*
   (https://youtu.be/ZB4vYdwE3lo), in two video boxes (D-428); each video's description links to the other.
+- **D-454 · 2026-12-22 · Klaus** — **News entries appear by themselves on their date.** Klaus, on the articles for 24 and 25 December:
+  "ok, lets schedule both". *Implementation (Claude):* an entry whose `date` is still to come is on neither the page nor the feed;
+  it appears when that day begins in US Central time, without a release (`publishedNews`, `newsDay`; the server makes the news
+  pages anew each day). So articles can be released ahead. Not a secret: an entry's text is in the public repository from the
+  day it is merged. `draft: true` still holds an entry back altogether.

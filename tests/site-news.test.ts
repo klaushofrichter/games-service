@@ -1,9 +1,9 @@
 // The website's news (D-394): the page "/news" and its RSS feed "/news.xml", both from the entries in site-news.ts.
 // Drafts are on neither; every entry has a date, a title, an author, a link to more and, for its picture, alt text.
 import { existsSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { ARCHIVE_PATH, FEED_PATH, fillNews, NEWS, NEWS_AUTHOR, NEWS_PAGE_SIZE, newsFeed, newsHref, newsPages, publishedNews, rssDate, type NewsEntry } from "../apps/cloud/src/site-news.ts";
+import { ARCHIVE_PATH, FEED_PATH, fillNews, NEWS, NEWS_AUTHOR, NEWS_PAGE_SIZE, newsDay, newsFeed, newsHref, newsPages, publishedNews, rssDate, type NewsEntry } from "../apps/cloud/src/site-news.ts";
 import { readFile } from "node:fs/promises";
 
 let cloud: Awaited<ReturnType<typeof startCloud>> | null = null;
@@ -92,6 +92,22 @@ describe("the news (D-394)", () => {
     expect(publishedNews().map((x) => x.id)).toContain("2026-12-12-copper-pipes");
     expect(rssDate("2026-12-12")).toBe("Sat, 12 Dec 2026 12:00:00 -0600");
     expect(rssDate("2026-11-01")).toBe("Sun, 01 Nov 2026 12:00:00 -0600");
+  });
+
+  it("shows an entry by itself from its day on, US Central time, on a running server (D-454)", async () => {
+    expect(newsDay(new Date("2026-12-24T05:59:00Z"))).toBe("2026-12-23");
+    expect(newsDay(new Date("2026-12-24T06:00:00Z"))).toBe("2026-12-24");
+    const last = NEWS.find((e) => !e.draft)!, day = new Date(`${last.date}T12:00:00Z`).getTime(), DAY = 86_400_000;
+    vi.useFakeTimers({ toFake: ["Date"], now: day - DAY });
+    try {
+      await start();
+      const shown = async () => [(await (await get("/news")).text()).includes(`id="${last.id}"`), (await (await get(FEED_PATH)).text()).includes(last.id)];
+      expect(await shown()).toEqual([false, false]);
+      vi.setSystemTime(day);
+      expect(await shown()).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("serves the feed: RSS 2.0, well-formed, newest first, absolute links, guid, pubDate, author, pictures, no drafts", async () => {
