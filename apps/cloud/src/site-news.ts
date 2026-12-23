@@ -1,7 +1,7 @@
 // The website's news (D-394): a page like a blog, "/news", and its RSS feed, "/news.xml", both made from NEWS below. An
 // entry is written here once; the page and the feed follow. Entries are written by Claude unless an entry names
 // another author. An entry with `draft: true` is on neither the page nor the feed, until it is set to false.
-// An entry whose date is still to come waits too, and appears by itself when that day begins in US Central time (D-454).
+// An entry whose date is still to come waits too, and appears by itself on that day at 9:00 in the morning, US Central time; the console links to a preview (D-454).
 // What goes here (D-398): new features only, not fixes; about one post a week, which may gather the week's features.
 // The page and the feed carry the 15 latest; older entries move to the archive, "/news/archive".
 // An entry about a game names the game in its title (D-399): one that links to the game's page ("/games/<id>") or its
@@ -20,7 +20,7 @@ export interface NewsLink { href: string; text: string }
 export interface NewsEntry {
   /** The entry's place on the page ("/news#<id>"), its permalink and the feed item's guid: never changed once out. */
   id: string;
-  /** The day it goes live, YYYY-MM-DD, America/Chicago as the releases' versions; not shown before that day (D-454). */
+  /** The day it goes live, YYYY-MM-DD, America/Chicago as the releases' versions; not shown before 9:00 that day (D-454). */
   date: string;
   title: string;
   /** Who wrote it; "Claude" when none is given. */
@@ -424,10 +424,15 @@ export const NEWS: NewsEntry[] = [
   },
 ];
 
-/** The day it is for the news: YYYY-MM-DD in US Central time (D-454). */
-export const newsDay = (now = new Date()): string => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+/** The hour at which a day's entries appear, US Central time (D-454). */
+const NEWS_HOUR = 9;
+const centralDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" });
+const centralHour = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", hourCycle: "h23" });
+/** The day it is for the news (D-454): YYYY-MM-DD in US Central time, the day before until NEWS_HOUR in the morning. */
+export const newsDay = (now = new Date()): string =>
+  centralDay.format(Number(centralHour.format(now)) < NEWS_HOUR ? new Date(now.getTime() - (NEWS_HOUR + 1) * 3_600_000) : now);
 
-/** The entries on the page and in the feed: not drafts, their day begun (D-454), newest first (the list's order within a day). */
+/** The entries on the page and in the feed: not drafts, their time come (D-454), newest first (the list's order within a day). */
 export function publishedNews(all: NewsEntry[] = NEWS, today = newsDay()): NewsEntry[] {
   return all.filter((e) => !e.draft && e.date <= today).map((e, i) => [e, i] as const).sort((a, b) => b[0].date.localeCompare(a[0].date) || a[1] - b[1]).map(([e]) => e);
 }
@@ -450,14 +455,14 @@ const linkAttrs = (href: string) => (href.startsWith("/") ? "" : ' target="_blan
 const pageBody = (html: string) => html.replace(/<a href="(https?:[^"]+)">/g, (_, href: string) => `<a href="${href}"${linkAttrs(href)}>`);
 
 /** One entry as the page shows it. The first picture loads with the page, the others when they come near. */
-function entryHtml(e: NewsEntry, first: boolean): string {
+function entryHtml(e: NewsEntry, first: boolean, note = ""): string {
   const author = e.author ?? NEWS_AUTHOR;
   const img = e.image
     ? `\n      <figure class="nw-pic"><img src="${esc(e.image.src)}" alt="${esc(e.image.alt)}" width="${e.image.width}" height="${e.image.height}"${first ? "" : ' loading="lazy"'}></figure>`
     : "";
   const more = e.links.map((l) => `<a href="${esc(l.href)}"${linkAttrs(l.href)}>${esc(l.text)}</a>`).join("");
   return `<article class="nw-entry rv" id="${esc(e.id)}" aria-labelledby="${esc(e.id)}-title">
-      <p class="nw-meta"><time datetime="${e.date}">${newsDate(e.date)}</time> · <span class="nw-author">by ${esc(author)}</span></p>
+      <p class="nw-meta"><time datetime="${e.date}">${newsDate(e.date)}</time> · <span class="nw-author">by ${esc(author)}</span>${note && ` · <b class="nw-wait">${esc(note)}</b>`}</p>
       <h3 id="${esc(e.id)}-title"><a href="#${esc(e.id)}">${esc(e.title)}</a></h3>${img}
       ${e.body.map((p) => `<p>${pageBody(p)}</p>`).join("\n      ")}
       <p class="nw-more"><span>More:</span>${more}</p>
@@ -508,6 +513,21 @@ export function fillNews(html: string, all: NewsEntry[] = NEWS, archive = false)
       .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="The older entries of Game Table's news, newest first: new games, new pages of the website and new features of the platform.">`);
   }
   return out;
+}
+
+/**
+ * The preview of what is not out yet (D-454): the scheduled entries in the order they will appear, then the drafts, each as
+ * the page will show it, with its time. Only on its secret address, which the console links to.
+ */
+export function fillNewsPreview(html: string, all: NewsEntry[] = NEWS, today = newsDay()): string {
+  const waiting = all.filter((e) => !e.draft && e.date > today).sort((a, b) => a.date.localeCompare(b.date)), drafts = all.filter((e) => e.draft);
+  const entries = [...waiting, ...drafts].map((e, i) => entryHtml(e, i === 0, e.draft ? "Draft: not scheduled" : `Appears ${newsDate(e.date)}, ${NEWS_HOUR}:00 AM US Central`)).join("\n    ");
+  const text: Record<string, string> = {
+    eyebrow: "Preview", heading: "News that is not out yet", feed: FEED_PATH, older: "",
+    lede: `Scheduled entries appear on <a href="/news">News</a> and in the feed by themselves. Whoever has this page's address can read them: pass it on with care.`,
+    entries: entries || `<p class="nw-empty" id="nw-empty">Nothing is waiting: every entry is on the <a href="/news">News</a> page.</p>`,
+  };
+  return html.replace(/\{\{(entries|feed|eyebrow|heading|lede|older)\}\}/g, (_, name: string) => text[name]!).replace("<title>News · Game Table</title>", "<title>News preview · Game Table</title>");
 }
 
 /** Links within the website made absolute, for the feed. */
