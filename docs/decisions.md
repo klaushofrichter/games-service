@@ -6449,3 +6449,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   The secret is made from the service's cookie secret (HMAC), so it is in no repository, stays the same, and changes only with that secret;
   signed-in admins get to it by *News preview* in the console's top bar. It is never cached or indexed. An entry's text itself
   is in the public repository from the day it is merged.
+- **D-455 · 2026-12-23 · Klaus** — **Questions and answers for Lights On.** Klaus: "We can start a FAQ for the lights on with this clarification: these
+  places do not pipe through power. Another question: how to discard a "new fuse" tile." `/games/lights-on/faq`, like Nebula Express's (D-430),
+  with these two and a third he asked before: why there are no new cards near the end of a round. The phone has the short way he missed: tap the
+  card, then *Throw away* (extra-games E-228 puts it into the rules, too).

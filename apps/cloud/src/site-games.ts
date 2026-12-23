@@ -7,7 +7,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { esc } from "./auth.ts";
-import { type GameFaq, NEBULA_EXPRESS_FAQ } from "./site-faq.ts";
+import { type GameFaq, LIGHTS_ON_FAQ, NEBULA_EXPRESS_FAQ } from "./site-faq.ts";
 
 const DATA_DIR = fileURLToPath(new URL("../public/site-games/", import.meta.url));
 const SITE_DIR = fileURLToPath(new URL("../public/site/", import.meta.url));
@@ -298,6 +298,8 @@ export const GAME_PAGES: GamePage[] = [
     links: [
       { href: "https://github.com/ofrohn/d3-celestial", label: "d3-celestial on GitHub", note: "Where the stars' positions and the constellations' lines come from: by Olaf Frohn, BSD 3-Clause licence." },
     ],
+    // The first questions and answers (D-455), at /games/lights-on/faq.
+    faq: LIGHTS_ON_FAQ,
     // Klaus's two videos (D-452): the story, then how it works.
     video: [
       { youtubeId: "6BEIutSw_3U", title: "Lights On: crew or stargazer? A game for the Game Table" },
