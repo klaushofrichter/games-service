@@ -373,7 +373,7 @@ try:
                 # The games: filters and the close-up.
                 page.locator("#games").scroll_into_view_if_needed()
                 page.click(".filters [data-f=extra]")
-                assert page.locator(".game:not(.hide)").count() == 10, "extra-games has ten games"
+                assert page.locator(".game:not(.hide)").count() == 7, "extra-games has seven games"
                 # The source badge stays on top while the card is hovered and its picture zooms.
                 card = page.locator(".game:not(.hide)").first
                 card.hover()
