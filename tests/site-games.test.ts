@@ -67,6 +67,8 @@ const EXTERNAL = new Set([
   "https://youtu.be/tRYmU8O3peA", // Nebula Express, how to play (D-428)
   "https://youtu.be/IyGeMJ0ZEXk", // Mahjong solitaire, a minute (D-440)
   "https://youtu.be/vhQdmEQTrg8", // Mahjong for four, a minute (D-440)
+  "https://youtu.be/xE0yD8Jhhy4", // Lights On, the story (D-452)
+  "https://youtu.be/ZB4vYdwE3lo", // Lights On, how it works (D-452)
 ]);
 
 describe("the games' pages (D-344)", () => {
@@ -236,7 +238,7 @@ describe("the games' pages (D-344)", () => {
 
   it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "mahjong", "nebula-express", "skat"]);
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "lights-on", "mahjong", "nebula-express", "skat"]);
     expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
@@ -270,10 +272,10 @@ describe("the games' pages (D-344)", () => {
       // No length: the video may be edited without a change here (D-358).
       expect(a).not.toMatch(/\d:\d\d/);
       // The page's own name and "on the Game Table"; a game with two kinds of play may name the one shown (D-440:
-      // "Mahjong solitaire on the Game Table").
+      // "Mahjong solitaire on the Game Table"), and Lights On's says "A game for the Game Table" (D-452).
       const name = html.match(/<h1[^>]*>([^<]+)<\/h1>/)![1]!.trim();
       const title = video.title;
-      expect(title.startsWith(`${name} `) && title.endsWith(" on the Game Table"), `${page.id}: ${title}`).toBe(true);
+      expect((title.startsWith(`${name} `) || title.startsWith(`${name}: `)) && title.endsWith(" the Game Table"), `${page.id}: ${title}`).toBe(true);
       expect(a).toContain(`aria-label="Watch ${title} on YouTube"`);
       expect(a).toContain(`>${title}</span>`);
       // Only the title under the picture (D-361): no line with the channel, a note or "Watch on YouTube".
@@ -285,7 +287,7 @@ describe("the games' pages (D-344)", () => {
   it("shows a second video box after the first where a game has two videos (D-428)", async () => {
     await start();
     const two = GAME_PAGES.filter((g) => Array.isArray(g.video) && g.video.length > 1);
-    expect(two.map((g) => g.id)).toEqual(["nebula-express", "mahjong"]);
+    expect(two.map((g) => g.id)).toEqual(["nebula-express", "mahjong", "lights-on"]);
     for (const page of two) {
       const videos = page.video as { youtubeId: string; title: string }[];
       const html = await (await get(`/games/${page.id}`)).text();

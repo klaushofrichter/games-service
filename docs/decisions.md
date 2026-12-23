@@ -6406,6 +6406,12 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   showed settings whose `when` (D-245) doesn't hold, such as a latitude nobody chose; the table now sends only those that
   apply (`settingApplies` in `games.ts`), as the board's settings window does. The shorter label texts are the game's own.
   Tests: `tests/setting-groups.test.ts`, `scripts/e2e/setting_groups.py`.
+- **D-450 · 2026-12-22 · Klaus** — **Two desktop pictures for Lights On.** Klaus: "We can prepare a screensaver desktop image
+  by Higgsfield. remember to make sure that there is room for the clock or the icons", and of four: "Use pictures 3 and 4".
+  *Implementation (Claude):* `game-table-lights-on.jpg` (the line worker) and `game-table-lights-on-stargazer.jpg` (the
+  stargazer and the cat) in `docs/install/wallpapers/`, with WebP copies and names for the board's screensaver (D-435). The
+  left 430 px and the upper left stay dark for icons, the clock and the QR code. Released with the game's public
+  launch.
 - **D-451 · 2026-12-22 · Klaus** — **Lights On on the website, ahead of the game's launch.** Klaus: "we
   can start preparing the games page for Lights on. Do a draft with current screenshots."
   *Implementation (Claude):* Lights On (extra-games `games/lights-on`, E-209 on) is added everywhere the other public
@@ -6426,3 +6432,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     recipes shows test games (`SHOW_TEST_GAMES`); only public games are linked there. Taken again with
     `python3 scripts/site-screenshots.py ../extra-games pages lights-on`, then
     `node scripts/site-games.ts --extra ../extra-games lights-on`.
+- **D-452 · 2026-12-22 · Klaus** — **Two videos on the Lights On page.** Klaus: "once you get the URLs insert these to the game
+  mini site". *Lights On: crew or stargazer? A game for the Game Table*
+  (https://youtu.be/xE0yD8Jhhy4) and *Lights On: how it works, on the Game Table*
+  (https://youtu.be/ZB4vYdwE3lo), in two video boxes (D-428); each video's description links to the other.
