@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- The Lights On page links to the new version of its first video (D-453).
 - Two desktop pictures for Lights On, also in the board's screensaver and on the website's desktop images page: thirteen in all (D-450).
 - The Lights On page shows its two videos: the story, and how it works (D-452).
 - The phone's *At this table* list leaves out settings that don't apply with the others chosen, as the board does; and in the window before a game, the empty space under a field no longer opens its input (D-449).

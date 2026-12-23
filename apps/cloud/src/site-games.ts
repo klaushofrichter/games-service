@@ -300,7 +300,7 @@ export const GAME_PAGES: GamePage[] = [
     ],
     // Klaus's two videos (D-452): the story, then how it works.
     video: [
-      { youtubeId: "xE0yD8Jhhy4", title: "Lights On: crew or stargazer? A game for the Game Table" },
+      { youtubeId: "6BEIutSw_3U", title: "Lights On: crew or stargazer? A game for the Game Table" },
       { youtubeId: "ZB4vYdwE3lo", title: "Lights On: how it works, on the Game Table" },
     ],
     dev: [
