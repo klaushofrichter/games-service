@@ -6440,3 +6440,12 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   the end, in the upper right, so the closing card keeps that area free (x 1256–1878, y 140–490 of 1920 × 1080). YouTube can't
   replace a video's file: the page now links to https://youtu.be/6BEIutSw_3U, and the first upload (D-452) goes away. Closing
   cards of later videos leave the same area free.
+- **D-454 · 2026-12-22 · Klaus** — **News entries appear by themselves on their date at 9:00 AM US Central, with a preview.** Klaus, on the
+  articles for 24 and 25 December: "ok, lets schedule both", then "I prefer 9AM Central time release, instead of midnight. Also,
+  ideally I would be able to do a preview, with a secret URL perhaps."
+  *Implementation (Claude):* an entry whose time is still to come is on neither the page nor the feed; it appears without a release
+  (`publishedNews`, `newsDay`; the server makes the news pages anew when the news day changes). `draft: true` still holds an entry back
+  altogether. The preview, `/news/preview/<secret>`, shows the scheduled entries and the drafts as they will look, each with its time.
+  The secret is made from the service's cookie secret (HMAC), so it is in no repository, stays the same, and changes only with that secret;
+  signed-in admins get to it by *News preview* in the console's top bar. It is never cached or indexed. An entry's text itself
+  is in the public repository from the day it is merged.

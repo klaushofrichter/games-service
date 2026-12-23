@@ -1,9 +1,9 @@
 // The website's news (D-394): the page "/news" and its RSS feed "/news.xml", both from the entries in site-news.ts.
 // Drafts are on neither; every entry has a date, a title, an author, a link to more and, for its picture, alt text.
 import { existsSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { ARCHIVE_PATH, FEED_PATH, fillNews, NEWS, NEWS_AUTHOR, NEWS_PAGE_SIZE, newsFeed, newsHref, newsPages, publishedNews, rssDate, type NewsEntry } from "../apps/cloud/src/site-news.ts";
+import { ARCHIVE_PATH, FEED_PATH, fillNews, NEWS, NEWS_AUTHOR, NEWS_PAGE_SIZE, newsDay, newsFeed, newsHref, newsPages, publishedNews, rssDate, type NewsEntry } from "../apps/cloud/src/site-news.ts";
 import { readFile } from "node:fs/promises";
 
 let cloud: Awaited<ReturnType<typeof startCloud>> | null = null;
@@ -92,6 +92,49 @@ describe("the news (D-394)", () => {
     expect(publishedNews().map((x) => x.id)).toContain("2026-12-12-copper-pipes");
     expect(rssDate("2026-12-12")).toBe("Sat, 12 Dec 2026 12:00:00 -0600");
     expect(rssDate("2026-11-01")).toBe("Sun, 01 Nov 2026 12:00:00 -0600");
+  });
+
+  it("shows an entry by itself at 9:00 on its day, US Central time, on a running server (D-454)", async () => {
+    // Winter time (-06:00), summer time (-05:00).
+    for (const [at, day] of [["2026-12-24T14:59:59Z", "2026-12-23"], ["2026-12-24T15:00:00Z", "2026-12-24"], ["2026-12-25T06:30:00Z", "2026-12-24"], ["2026-07-01T13:59:59Z", "2026-06-30"], ["2026-07-01T14:00:00Z", "2026-07-01"]])
+      expect(newsDay(new Date(at!)), at).toBe(day);
+    const last = NEWS.find((e) => !e.draft)!, nine = new Date(`${last.date}T15:00:00Z`).getTime();
+    vi.useFakeTimers({ toFake: ["Date"], now: nine - 1000 });
+    try {
+      await start();
+      const shown = async () => [(await (await get("/news")).text()).includes(`id="${last.id}"`), (await (await get(FEED_PATH)).text()).includes(last.id)];
+      expect(await shown()).toEqual([false, false]);
+      vi.setSystemTime(nine);
+      expect(await shown()).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("previews what is not out yet on a secret address only an admin is led to (D-454)", async () => {
+    const last = NEWS.find((e) => !e.draft)!;
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${last.date}T14:00:00Z`).getTime() });
+    try {
+      await start();
+      const api = "/admin/api/news-preview";
+      expect((await get(api)).status).toBe(401);
+      const r = await fetch(base + api, { redirect: "manual", headers: { authorization: `Bearer ${"t".repeat(20)}` } });
+      expect(r.status).toBe(302);
+      const to = r.headers.get("location")!;
+      expect(to).toMatch(/^https:\/\/games\.example\.org\/news\/preview\/[\w-]{32}$/);
+      const path = new URL(to).pathname, p = await get(path), html = await p.text();
+      expect(p.status).toBe(200);
+      expect([p.headers.get("x-robots-tag"), p.headers.get("cache-control"), p.headers.get("referrer-policy")]).toEqual(["noindex, nofollow", "no-store", "no-referrer"]);
+      expect(html).toContain(`id="${last.id}"`);
+      expect(html).toContain("9:00 AM US Central");
+      expect(html).not.toMatch(/\{\{\w+\}\}/);
+      expect(html).not.toContain('id="2026-12-12-copper-pipes"');
+      // Any other address is an ordinary 404, and the public pages don't give this one away.
+      for (const wrong of ["/news/preview", "/news/preview/", `${path.slice(0, -1)}${path.endsWith("A") ? "B" : "A"}`, `${path}x`]) expect((await get(wrong)).status, wrong).toBe(404);
+      for (const open of ["/news", FEED_PATH, "/"]) expect(await (await get(open)).text(), open).not.toContain("news/preview");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("serves the feed: RSS 2.0, well-formed, newest first, absolute links, guid, pubDate, author, pictures, no drafts", async () => {

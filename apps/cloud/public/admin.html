@@ -27,6 +27,7 @@
   header .brand img { width:30px; height:30px; display:block; }
   header .version { color:var(--faint); font:13px var(--mono); text-decoration:none; }
   header a.version:hover { color:var(--brass); text-decoration:underline; }
+  #news-preview { color:var(--brass); font-size:14px; }
   header .eyebrow { margin-left:auto; }
   main { padding:24px 28px 60px; display:grid; gap:22px; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 22px; }
@@ -93,7 +94,7 @@
 </head>
 <body>
 <!-- The repository link and version placeholders below are filled in by the server (apps/cloud/src/server.ts). -->
-<header><a class="brand" href="{{repo}}" target="_blank" rel="noopener noreferrer" title="Source on GitHub"><img src="/favicon.svg" alt=""><h1>Game Table Console</h1></a>{{version}}<span class="eyebrow" id="who"></span><button id="signout" hidden>Sign out</button></header>
+<header><a class="brand" href="{{repo}}" target="_blank" rel="noopener noreferrer" title="Source on GitHub"><img src="/favicon.svg" alt=""><h1>Game Table Console</h1></a>{{version}}<span class="eyebrow" id="who"></span><a id="news-preview" href="/admin/api/news-preview" target="_blank" rel="noopener noreferrer" title="News entries that are scheduled or drafts" hidden>News preview</a><button id="signout" hidden>Sign out</button></header>
 
 <!-- Only used in local development, where Google sign-in is not configured. In the cluster /admin is for signed-in admins. -->
 <section id="signin" hidden>
@@ -263,7 +264,7 @@ function signOut() {
 }
 const signedIn = () => mode === "google" || (mode === "token" && !!token);
 function show() {
-  $("#signin").hidden = signedIn() || mode !== "token"; $("#app").hidden = !signedIn(); $("#signout").hidden = !signedIn();
+  $("#signin").hidden = signedIn() || mode !== "token"; $("#app").hidden = !signedIn(); $("#signout").hidden = !signedIn(); $("#news-preview").hidden = mode !== "google";
   if (signedIn()) { refresh(); loadSettings(); }
 }
 async function start() {
