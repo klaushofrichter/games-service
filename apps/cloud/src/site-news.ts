@@ -62,10 +62,10 @@ export const NEWS: NewsEntry[] = [
     title: "A screensaver with the desktop pictures",
     image: { src: "/site/news/picture-screensaver.webp", alt: "The board's new screensaver showing the Mahjong desktop picture, Mount Fuji above a lake with fishing boats, cranes and a row of banners with the wind and dragon tiles, and in the upper left the time, the date and the QR code to join", width: 1280, height: 720 },
     body: [
-      "It started with the table PC's desktop. We made eleven desktop backgrounds for it, pictures of the game table and of many of our games: a castle above the clouds for FreeCell, roulette in a smoky 1940s club, chess seen from the board itself, Mahjong in the manner of a Hokusai woodblock print, and more. They are on the website, ready to download.",
+      "It started with the table PC's desktop. We made thirteen desktop backgrounds for it, pictures of the game table and of many of our games: a castle above the clouds for FreeCell, roulette in a smoky 1940s club, chess seen from the board itself, Mahjong in the manner of a Hokusai woodblock print, a line worker above the dark city of Lights On, and more. They are on the website, ready to download.",
       "The pictures were too nice to see only when the board is closed, so the board's screensaver can now show them too. Under <i>Settings › Display</i>, <i>The screensaver shows</i> has a new choice, <b>Pictures</b>, next to the dark clock it always had. When the table has been idle for an hour, a picture fades in; every 30 minutes another one fades in over it, slowly, over five seconds, never the one just shown.",
       "The time, the date and the QR code to join sit small in the upper left, in white with a dark outline, so they read on bright and dark pictures alike, and they drift slowly so nothing burns into the screen. A tap, or a phone joining, wakes the board as before.",
-      "The pictures come with the table, a little over 1.5 MB in all, so they show on a table without the internet too. They are what a board shows unless someone chose the clock; each screen keeps its own choice.",
+      "The pictures come with the table, under 2 MB in all, so they show on a table without the internet too. They are what a board shows unless someone chose the clock; each screen keeps its own choice.",
     ],
     links: [
       { href: "/desktop-images", text: "Desktop pictures" },
