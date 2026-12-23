@@ -1527,7 +1527,7 @@ function openSettings() {
     try {
       // The game that runs on this board answers for itself (D-326); before one is mounted, its module does.
       const own = typeof game?.inst?.settings === "function" ? game.inst : mod;
-      items = (state.game && own?.settings?.({ info: gameInfo(), setPrefs, confirm: confirmDialog, remember })) || [];
+      items = ((state.game && own?.settings?.({ info: gameInfo(), setPrefs, confirm: confirmDialog, remember })) || []).filter((it) => !it.developer); // those are in Advanced
     } catch (err) {
       console.error("game settings failed", err);
       items = [];
@@ -3166,8 +3166,20 @@ function openAdvanced() {
   const o = document.createElement("div");
   o.className = "overlay advanced";
   let platform = null;
+  /** What the running game offers for looking inside it: the items of its `settings()` marked `developer`, switches and buttons (D-459). */
+  let gameTools = [];
+  const readGameTools = () => {
+    try {
+      const all = !REMOTE && state.game ? game?.inst?.settings?.({ info: gameInfo(), setPrefs: (prefs) => act("POST", "/game/prefs", { prefs }), confirm: confirmDialog, remember: (settings) => act("POST", "/game/settings/remember", { settings }) }) : null;
+      gameTools = (all ?? []).filter((it) => it.developer && (it.type === "toggle" || it.type === "button"));
+    } catch (err) {
+      console.error("game settings failed", err);
+      gameTools = [];
+    }
+  };
   const draw = () => {
     if (!state) return;
+    readGameTools();
     const dev = !!state.developer?.allowNoLocalPlayer;
     setPanel(o, `<div class="panel"><h2>Advanced</h2>
       <p class="muted" style="font-size:.8em;margin-top:-6px">For testing and finding problems; not needed to play.</p>
@@ -3182,7 +3194,9 @@ function openAdvanced() {
         <div class="faint" style="font-size:.7em;margin-top:6px">For testing: games with remote and AI players only, or AI players only. Off again when the table restarts.</div>
         <div class="row" style="margin-top:10px"><span>Play from the board: one player's deck beside the board, no phone</span><button data-adv="board-deck" class="${state.developer?.boardDeck ? "on" : ""}" role="switch" aria-checked="${!!state.developer?.boardDeck}">${state.developer?.boardDeck ? "On" : "Off"}</button></div>
         <div class="faint" style="font-size:.7em;margin-top:6px">For developing games without a phone: the board shows one player's deck, like a remote player's page, and nobody else joins at the table (the QR code goes); remote and AI players as usual. Only while nobody is at the table with a phone. Off again when the table restarts; that player stays.</div>
-        <div class="row" style="margin-top:10px"><span>What holds the game up right now: AI players, the board, the phones</span><button data-adv="live">Live status…</button></div></div>`}
+        <div class="row" style="margin-top:10px"><span>What holds the game up right now: AI players, the board, the phones</span><button data-adv="live">Live status…</button></div>
+        ${gameTools.map((it, k) => `<div class="row" style="margin-top:10px"><span>${esc(state.game.name)}: ${esc(it.label)}</span><button data-game-tool="${k}"${it.type === "toggle" ? ` class="${it.value ? "on" : ""}" role="switch" aria-checked="${!!it.value}"` : ""}>${it.type === "toggle" ? (it.value ? "On" : "Off") : esc(it.action ?? it.label)}</button></div>
+        ${it.hint ? `<div class="faint" style="font-size:.7em;margin-top:6px">${esc(it.hint)}</div>` : ""}`).join("")}</div>`}
       ${(state.canQuit || computerPageHere() || state.privateGames) && !REMOTE ? `<div class="group"><div class="eyebrow">${onScreen ? "The table's computer" : "This computer"}</div>
         ${privateGamesRow()}
         ${computerPageHere() ? `<div class="row"><span>${esc(state.computerPage.label)} <span class="faint">· a page of this computer, in this window; it leads back to the board</span></span><button data-adv="computer">Open…</button></div>` : ""}
@@ -3211,6 +3225,8 @@ function openAdvanced() {
   o.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (e.target === o || b?.dataset.closeOverlay !== undefined) return close();
+    const tool = b?.dataset.gameTool !== undefined && gameTools[Number(b.dataset.gameTool)];
+    if (tool) return void (tool.type === "toggle" ? tool.onChange?.(!tool.value) : tool.onChange?.());
     const a = b?.dataset.adv;
     if (a === "sim") return (close(), openSimulation());
     if (a === "logs") return (close(), openGameLogs());

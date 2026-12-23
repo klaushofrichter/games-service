@@ -524,8 +524,11 @@ The gear on the board opens one window. What is in it comes from three places, a
   ```
 
   A table with an older platform ignores `group` and lists the settings as before.
-- **The developer settings** (the tools button › Advanced) are the platform's alone: games without a player at the
-  table, play from the board, the Game Viewer, simulations. A game adds nothing there and need not know them.
+- **The developer settings** (the tools button › Advanced) are the platform's: games without a player at the table,
+  play from the board, the Game Viewer, simulations. A game may add what helps to look inside it (how the spaces of a
+  map are connected): a `toggle` or `button` item of `settings()` with `developer: true` shows there while the game
+  runs on the table's own board, and not behind the gear (D-459). Nothing a player needs belongs there. A table with
+  an older platform shows the item behind the gear.
 
 ### Badges on seat plates
 
