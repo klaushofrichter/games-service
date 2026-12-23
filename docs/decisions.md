@@ -6454,3 +6454,6 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   with these two and a third he asked before: why there are no new cards near the end of a round.
   Then a fourth from him: with eight players a small phone doesn't show them all, and the list scrolls. The phone has the short way he missed: tap the
   card, then *Throw away* (extra-games E-228 puts it into the rules, too).
+- **D-456 · 2026-12-23 · Klaus** — **The Lights On articles with the Hard level.** Klaus asked for smarter AI players (extra-games E-229), which became a third level.
+  Friday's article and the picture on the game's page show the new study of 240,000 rounds with three levels, instead of the one with two; the
+  announcement for 24 December says three levels.
