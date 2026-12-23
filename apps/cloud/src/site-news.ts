@@ -1,6 +1,7 @@
 // The website's news (D-394): a page like a blog, "/news", and its RSS feed, "/news.xml", both made from NEWS below. An
 // entry is written here once; the page and the feed follow. Entries are written by Claude unless an entry names
 // another author. An entry with `draft: true` is on neither the page nor the feed, until it is set to false.
+// An entry whose date is still to come waits too, and appears by itself on that day at 9:00 in the morning, US Central time; the console links to a preview (D-454).
 // What goes here (D-398): new features only, not fixes; about one post a week, which may gather the week's features.
 // The page and the feed carry the 15 latest; older entries move to the archive, "/news/archive".
 // An entry about a game names the game in its title (D-399): one that links to the game's page ("/games/<id>") or its
@@ -19,7 +20,7 @@ export interface NewsLink { href: string; text: string }
 export interface NewsEntry {
   /** The entry's place on the page ("/news#<id>"), its permalink and the feed item's guid: never changed once out. */
   id: string;
-  /** The day it went live (the merge to production), YYYY-MM-DD, America/Chicago as the releases' versions. */
+  /** The day it goes live, YYYY-MM-DD, America/Chicago as the releases' versions; not shown before 9:00 that day (D-454). */
   date: string;
   title: string;
   /** Who wrote it; "Claude" when none is given. */
@@ -56,6 +57,60 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
+  {
+    id: "2026-12-25-lights-on-ai-study",
+    date: "2026-12-25",
+    title: "Lights On: does a better AI player win?",
+    image: { src: "/site/news/lights-on-ai-study.webp", alt: "The top of the study's picture, Lights On: does a better AI player win? Three findings in boxes: Normal is fair at every table, Normal always beats Easy, Easy suits five, seven or eight players; below, the first rows of the table of how often the crew wins", width: 1200, height: 675 },
+    body: [
+      "Lights On has two levels of AI players, Easy and Normal, and seats three to eight. Is a round fair at every one of those tables, and is Normal really better? To find out, Claude let the AI players play 150,000 rounds among themselves. The rounds ran through the game's real rules, and every AI player saw only what a player sees.",
+      "<b>Normal is fair at every table.</b> When everybody plays at Normal, the crew wins between 45 and 52 of 100 rounds, with three players as with eight. That is no accident: how many lights the crew needs, and how many cards the night lasts, are set for each number of players.",
+      "<b>Normal beats Easy, always.</b> With both levels at the table, Normal makes more points at every number of players, as crew and as stargazer. The gap is widest with three players, 3.2 points a round against 1.9, and shrinks to about half a point with seven or eight. An Easy crew against Normal stargazers hardly has a chance: it wins 3 to 8 rounds of 100.",
+      "<b>Easy among themselves depends on the table.</b> With five, seven or eight players the crew wins 46 to 50 of 100 rounds. With three, four or six it wins only 19 to 28: at those tables it needs eight lights instead of five or six, and Easy crews rarely get that far. So if AI players fill most of a small table, Normal gives the better game.",
+      "What a simulation can't show is the talking. AI players judge each other by their moves alone; people promise, accuse and lie. The whole picture is on the game's page under <i>AI players compared</i>, and the write-up, with every number and how to run it again, is in extra-games.",
+    ],
+    links: [
+      { href: "/games/lights-on", text: "Lights On" },
+      { href: "/site/games/lights-on/ai-study.webp", text: "The whole picture" },
+      { href: `${EXTRA}/blob/main/docs/lights-on-ai.md`, text: "The study's write-up in extra-games" },
+    ],
+  },
+  {
+    id: "2026-12-24-lights-on",
+    date: "2026-12-24",
+    title: "Lights On, a new game of cables, lies and stars",
+    image: { src: "/site/lights-on.webp", alt: "Lights On on the board: a painted night city with glowing power lines from the plant in the middle to Museum, Station and Theatre, seven of eight lights on, the real stars over the dark squares, the last moves on the left, and the meter from night to dawn on the right", width: 1600, height: 900 },
+    body: [
+      "Lights On is a new game in extra-games, on every table now. It is a game of our own, made for Game Table, for three to eight players; AI players fill empty seats, at two levels. A round takes about 15 to 25 minutes, and a game has one to seven rounds.",
+      "A storm has taken every light in the city. The <b>crew</b> lays power lines, square by square, from the plant to the districts, and wins when enough lights are on before dawn. But some of you are secretly <b>stargazers</b>, who can see the stars at last and would like to keep it that way. Everybody knows how many there are, and nobody knows who. Talk, promise, accuse: nobody has to tell the truth.",
+      "Your phone keeps your role, your favourite district and your five cards; the city lies on the board. Fling a card from the phone onto the board, drag it to a square, turn it and lay it, or do the same on the phone's own small map. There are dead ends, cable cutters, blown fuses and new ones, and a telescope that shows you, and only you, whether a corner district is the faulty one. The power is real: cut a line, and everything behind it goes dark.",
+      "The stars over the dark squares are the real ones, for your place and time, computed on the table without the internet. <b>Starview</b> darkens the whole city and brings out the constellations, the Moon and the planets, and a tap on a star tells you its name.",
+      'Two short videos show the game: <a href="https://youtu.be/6BEIutSw_3U">Crew or stargazer?</a> tells the story in a minute and a half, and <a href="https://youtu.be/ZB4vYdwE3lo">How it works</a> goes through the moves in two minutes. The pictures and sounds are AI generated, made with Higgsfield.',
+    ],
+    links: [
+      { href: "/games/lights-on", text: "Lights On" },
+      { href: "https://youtu.be/6BEIutSw_3U", text: "Lights On: crew or stargazer? (video)" },
+      { href: "https://youtu.be/ZB4vYdwE3lo", text: "Lights On: how it works (video)" },
+      { href: `${EXTRA}/tree/main/games/lights-on`, text: "The game's folder in extra-games" },
+    ],
+  },
+  {
+    id: "2026-12-23-picture-screensaver",
+    date: "2026-12-23",
+    title: "A screensaver with the desktop pictures",
+    image: { src: "/site/news/picture-screensaver.webp", alt: "The board's new screensaver showing the Mahjong desktop picture, Mount Fuji above a lake with fishing boats, cranes and a row of banners with the wind and dragon tiles, and in the upper left the time, the date and the QR code to join", width: 1280, height: 720 },
+    body: [
+      "It started with the table PC's desktop. We made thirteen desktop backgrounds for it, pictures of the game table and of many of our games: a castle above the clouds for FreeCell, roulette in a smoky 1940s club, chess seen from the board itself, Mahjong in the manner of a Hokusai woodblock print, a line worker above the dark city of Lights On, and more. They are on the website, ready to download.",
+      "The pictures were too nice to see only when the board is closed, so the board's screensaver can now show them too. Under <i>Settings › Display</i>, <i>The screensaver shows</i> has a new choice, <b>Pictures</b>, next to the dark clock it always had. When the table has been idle for an hour, a picture fades in; every 30 minutes another one fades in over it, slowly, over five seconds, never the one just shown.",
+      "The time, the date and the QR code to join sit small in the upper left, in white with a dark outline, so they read on bright and dark pictures alike, and they drift slowly so nothing burns into the screen. A tap, or a phone joining, wakes the board as before.",
+      "The pictures come with the table, under 2 MB in all, so they show on a table without the internet too. They are what a board shows unless someone chose the clock; each screen keeps its own choice.",
+    ],
+    links: [
+      { href: "/desktop-images", text: "Desktop pictures" },
+      { href: `${GS}/blob/main/docs/install/wallpapers/README.md`, text: "The pictures on GitHub" },
+      { href: DECISIONS, text: "Decision D-435" },
+    ],
+  },
   {
     id: "2026-12-22-mahjong",
     date: "2026-12-22",
@@ -369,9 +424,17 @@ export const NEWS: NewsEntry[] = [
   },
 ];
 
-/** The entries on the page and in the feed: not drafts, newest first (the list's order within a day). */
-export function publishedNews(all: NewsEntry[] = NEWS): NewsEntry[] {
-  return all.filter((e) => !e.draft).map((e, i) => [e, i] as const).sort((a, b) => b[0].date.localeCompare(a[0].date) || a[1] - b[1]).map(([e]) => e);
+/** The hour at which a day's entries appear, US Central time (D-454). */
+const NEWS_HOUR = 9;
+const centralDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" });
+const centralHour = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", hourCycle: "h23" });
+/** The day it is for the news (D-454): YYYY-MM-DD in US Central time, the day before until NEWS_HOUR in the morning. */
+export const newsDay = (now = new Date()): string =>
+  centralDay.format(Number(centralHour.format(now)) < NEWS_HOUR ? new Date(now.getTime() - (NEWS_HOUR + 1) * 3_600_000) : now);
+
+/** The entries on the page and in the feed: not drafts, their time come (D-454), newest first (the list's order within a day). */
+export function publishedNews(all: NewsEntry[] = NEWS, today = newsDay()): NewsEntry[] {
+  return all.filter((e) => !e.draft && e.date <= today).map((e, i) => [e, i] as const).sort((a, b) => b[0].date.localeCompare(a[0].date) || a[1] - b[1]).map(([e]) => e);
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -392,14 +455,14 @@ const linkAttrs = (href: string) => (href.startsWith("/") ? "" : ' target="_blan
 const pageBody = (html: string) => html.replace(/<a href="(https?:[^"]+)">/g, (_, href: string) => `<a href="${href}"${linkAttrs(href)}>`);
 
 /** One entry as the page shows it. The first picture loads with the page, the others when they come near. */
-function entryHtml(e: NewsEntry, first: boolean): string {
+function entryHtml(e: NewsEntry, first: boolean, note = ""): string {
   const author = e.author ?? NEWS_AUTHOR;
   const img = e.image
     ? `\n      <figure class="nw-pic"><img src="${esc(e.image.src)}" alt="${esc(e.image.alt)}" width="${e.image.width}" height="${e.image.height}"${first ? "" : ' loading="lazy"'}></figure>`
     : "";
   const more = e.links.map((l) => `<a href="${esc(l.href)}"${linkAttrs(l.href)}>${esc(l.text)}</a>`).join("");
   return `<article class="nw-entry rv" id="${esc(e.id)}" aria-labelledby="${esc(e.id)}-title">
-      <p class="nw-meta"><time datetime="${e.date}">${newsDate(e.date)}</time> · <span class="nw-author">by ${esc(author)}</span></p>
+      <p class="nw-meta"><time datetime="${e.date}">${newsDate(e.date)}</time> · <span class="nw-author">by ${esc(author)}</span>${note && ` · <b class="nw-wait">${esc(note)}</b>`}</p>
       <h3 id="${esc(e.id)}-title"><a href="#${esc(e.id)}">${esc(e.title)}</a></h3>${img}
       ${e.body.map((p) => `<p>${pageBody(p)}</p>`).join("\n      ")}
       <p class="nw-more"><span>More:</span>${more}</p>
@@ -450,6 +513,21 @@ export function fillNews(html: string, all: NewsEntry[] = NEWS, archive = false)
       .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="The older entries of Game Table's news, newest first: new games, new pages of the website and new features of the platform.">`);
   }
   return out;
+}
+
+/**
+ * The preview of what is not out yet (D-454): the scheduled entries in the order they will appear, then the drafts, each as
+ * the page will show it, with its time. Only on its secret address, which the console links to.
+ */
+export function fillNewsPreview(html: string, all: NewsEntry[] = NEWS, today = newsDay()): string {
+  const waiting = all.filter((e) => !e.draft && e.date > today).sort((a, b) => a.date.localeCompare(b.date)), drafts = all.filter((e) => e.draft);
+  const entries = [...waiting, ...drafts].map((e, i) => entryHtml(e, i === 0, e.draft ? "Draft: not scheduled" : `Appears ${newsDate(e.date)}, ${NEWS_HOUR}:00 AM US Central`)).join("\n    ");
+  const text: Record<string, string> = {
+    eyebrow: "Preview", heading: "News that is not out yet", feed: FEED_PATH, older: "",
+    lede: `Scheduled entries appear on <a href="/news">News</a> and in the feed by themselves. Whoever has this page's address can read them: pass it on with care.`,
+    entries: entries || `<p class="nw-empty" id="nw-empty">Nothing is waiting: every entry is on the <a href="/news">News</a> page.</p>`,
+  };
+  return html.replace(/\{\{(entries|feed|eyebrow|heading|lede|older)\}\}/g, (_, name: string) => text[name]!).replace("<title>News · Game Table</title>", "<title>News preview · Game Table</title>");
 }
 
 /** Links within the website made absolute, for the feed. */

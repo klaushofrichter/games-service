@@ -4,7 +4,7 @@
 // repository ticks, logs and invites survive restarts. One process owns the database and the table sockets, so the
 // service still runs as exactly one replica (D-071).
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -16,7 +16,7 @@ import { createAdminAuth, esc, HTML_HEADERS, randomToken, same, sendPage, type G
 import { GameRepoStore, type GameRepo } from "./game-repos.ts";
 import { directoryCards, faqParts, fillGameCounts, gameParts, gameRoute, siteDataFiles } from "./site-games.ts";
 import { fillWallpapers, wallpaperFile, WALLPAPER_README } from "./site-wallpapers.ts";
-import { FEED_PATH, fillNews, newsFeed } from "./site-news.ts";
+import { FEED_PATH, fillNews, fillNewsPreview, newsDay, newsFeed } from "./site-news.ts";
 import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
 import { RELAY_FREE_GB, RelayUse } from "./relay-use.ts";
@@ -116,19 +116,20 @@ export function assembleSitePage(shell: string, page: string, path: SiteRoute): 
 /**
  * A page as put together, with its compressed copies (one per way a request fills it in: who is signed in, the
  * notes). A release build makes each page once; a development one ("dev") again when one of its files changes, so an
- * edit shows without a restart (D-348).
+ * edit shows without a restart (D-348). The news pages are made anew each day: an entry appears at its time (D-454).
  */
-interface SitePageEntry { stamp: string; html: string; zipped: Map<string, Buffer> }
+interface SitePageEntry { stamp: string; day: string; html: string; zipped: Map<string, Buffer> }
 const sitePages = new Map<SiteRoute, SitePageEntry>();
 const reloadSite = () => appVersion() === "dev";
 async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
   const kept = sitePages.get(path);
-  if (kept && !reloadSite()) return kept;
+  const day = path === "/news" || path === "/news/archive" ? newsDay() : "";
+  if (kept?.day === day && !reloadSite()) return kept;
   const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${sitePageFile(path)}.html`, ...siteDataFiles(path), ...(path === "/desktop-images" ? [WALLPAPER_README] : [])];
   const stamp = (await Promise.all(files.map((f) => stat(f)))).map((s) => `${s.mtimeMs}/${s.size}`).join(" ");
-  if (kept?.stamp === stamp) return kept;
+  if (kept?.stamp === stamp && kept.day === day) return kept;
   const [shell, page] = await Promise.all(files.slice(0, 2).map((f) => readFile(f, "utf8")));
-  const entry = { stamp, html: await fillSitePage(path, assembleSitePage(shell!, page!, path)), zipped: new Map() };
+  const entry = { stamp, day, html: await fillSitePage(path, assembleSitePage(shell!, page!, path)), zipped: new Map() };
   sitePages.set(path, entry);
   return entry;
 }
@@ -791,6 +792,9 @@ export function startCloud(o: CloudOptions) {
     if (m !== "GET" && m !== "HEAD" && req.headers.origin !== consoleOrigin) return null;
     return { via: "google", email };
   };
+  /** The news preview's secret address (D-454): made from the service's own secret, so it stays the same and is nowhere else. */
+  const previewSecret = o.google?.cookieSecret ?? o.adminToken;
+  const newsPreviewPath = previewSecret ? `/news/preview/${createHmac("sha256", previewSecret).update("news-preview").digest("base64url").slice(0, 32)}` : null;
   /** A lifetime from a request: positive and finite, else the default; never above the cap. */
   const lifetime = (v: unknown, fallback: number, cap: number) => {
     const n = Number(v);
@@ -1031,6 +1035,13 @@ export function startCloud(o: CloudOptions) {
         const version = versionLabel();
         const html = page.html.replace("{{admin}}", admin).replace("{{note}}", note).replace("{{preview}}", preview).replace("{{version}}", version);
         return sendHtml(req, res, html, page, [admin, note, preview, version].join("\n"));
+      }
+      // What is not out yet, for whoever has the address (D-454): never kept, never indexed.
+      if (m === "GET" && newsPreviewPath && p.startsWith("/news/preview/") && same(p, newsPreviewPath)) {
+        const [shell, page] = await Promise.all(["shell.html", "news.html"].map((f) => readFile(`${SITE_PAGES_DIR}${f}`, "utf8")));
+        const html = fillNewsPreview(assembleSitePage(shell!, page!, "/news")).replace("{{admin}}", "").replace("{{note}}", "").replace("{{preview}}", "").replace("{{version}}", versionLabel());
+        res.writeHead(200, { ...HTML_HEADERS, "x-robots-tag": "noindex, nofollow" });
+        return res.end(html);
       }
       // The news as an RSS 2.0 feed (D-394): the entries of the page "/news", with absolute links from PUBLIC_URL.
       if (m === "GET" && p === FEED_PATH) {
@@ -1318,6 +1329,11 @@ export function startCloud(o: CloudOptions) {
         const who = admin(req);
         if (!who) return json(res, 401, { error: "sign in required", signIn: auth.enabled ? "/auth/google/login" : null });
         if (m === "GET" && p === "/admin/api/me") return json(res, 200, who);
+        if (m === "GET" && p === "/admin/api/news-preview" && newsPreviewPath) {
+          // The console's News preview link (D-454): on to the secret address on the website.
+          res.writeHead(302, { location: `${o.publicUrl.replace(/\/+$/, "")}${newsPreviewPath}`, "cache-control": "no-store", "referrer-policy": "no-referrer" });
+          return res.end();
+        }
         if (m === "GET" && p === "/admin/api/tables") {
           return json(
             res,
