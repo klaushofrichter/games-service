@@ -38,7 +38,7 @@ echo "curl $url" >> "${root}/calls"
 if [ -n "$FAIL_URL" ] && [ "$url" = "$FAIL_URL" ]; then exit 22; fi
 case "$url" in
   */api/v1/simulation) echo '{"endReasons":{"finished":20},"verified":true}';;
-  */api/v1/games) for g in coin-flip holdem pachisi roulette backgammon chess liars-dice; do printf '{"id":"%s"},' "$g"; done;;
+  */api/v1/games) for g in coin-flip holdem pachisi roulette backgammon chess skat; do printf '{"id":"%s"},' "$g"; done;;
   *) echo ok;;
 esac`,
   );

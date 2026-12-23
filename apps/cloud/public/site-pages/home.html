@@ -500,7 +500,7 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
     <div class="section-head">
       <p class="eyebrow rv">Included games</p>
       <h2 class="rv" style="--d:.06s">{{GameCountWord}} games, and room for yours.</h2>
-      <p class="lede rv" style="--d:.12s">{{BuiltInWord}} games come with the platform, one of them a solitaire for one player on the board; {{extraWord}} more come from <a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">extra-games</a>, a separate repository that shows how anyone can add games. And from <a href="https://github.com/klaushofrichter/synth-game" target="_blank" rel="noopener noreferrer">synth-game</a>, something for one: <a href="/games/fm1-synth">a pocket synthesizer</a> to play on the board. Electric guitar players with a Mooer GE150 Pro pedal get <a href="/games/ge150-pro">its remote control</a> from <a href="https://github.com/klaushofrichter/ge150pro-game" target="_blank" rel="noopener noreferrer">ge150pro-game</a>. All of them are free and play for points, never money.</p>
+      <p class="lede rv" style="--d:.12s">{{BuiltInWord}} games come with the platform, one of them a solitaire for one player on the board; {{extraWord}} more come from <a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">extra-games</a>, a repository that shows how anyone can add games, and {{minorWord}} from minor-games. And from <a href="https://github.com/klaushofrichter/synth-game" target="_blank" rel="noopener noreferrer">synth-game</a>, something for one: <a href="/games/fm1-synth">a pocket synthesizer</a> to play on the board. Electric guitar players with a Mooer GE150 Pro pedal get <a href="/games/ge150-pro">its remote control</a> from <a href="https://github.com/klaushofrichter/ge150pro-game" target="_blank" rel="noopener noreferrer">ge150pro-game</a>. All of them are free and play for points, never money.</p>
       <p class="rv" style="--d:.16s"><a class="btn primary" href="/games">Open the game directory →</a></p>
     </div>
     <div class="filters rv" role="tablist">
@@ -670,7 +670,8 @@ awards: [
     </div>
     <div class="repos">
       <div class="repo rv"><div class="name">klaushofrichter/games-service<small>The platform, with its built-in games</small></div><div class="gl"><a href="/games/roulette">Roulette</a><a href="/games/holdem">Hold'em</a><a href="/games/pachisi">Pachisi</a><a href="/games/freecell">FreeCell</a><a href="/games/coin-flip">Coin Flip</a></div><a href="https://github.com/klaushofrichter/games-service" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
-      <div class="repo rv" style="--d:.05s"><div class="name">klaushofrichter/extra-games<small>Example game repository, MIT</small></div><div class="gl"><a href="/games/chess">Chess</a><a href="/games/liars-dice">Liar's Dice</a><a href="/games/backgammon">Backgammon</a><a href="/games/mexican-train">Mexican Train</a><a href="/games/last-card">Last Card</a><a href="/games/skat">Skat</a><a href="/games/copper-pipes">Copper Pipes</a><a href="/games/nebula-express">Nebula Express</a><a href="/games/mahjong">Mahjong</a><a href="/games/lights-on">Lights On</a></div><a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
+      <div class="repo rv" style="--d:.05s"><div class="name">klaushofrichter/extra-games<small>Example game repository, MIT</small></div><div class="gl"><a href="/games/chess">Chess</a><a href="/games/backgammon">Backgammon</a><a href="/games/skat">Skat</a><a href="/games/copper-pipes">Copper Pipes</a><a href="/games/nebula-express">Nebula Express</a><a href="/games/mahjong">Mahjong</a><a href="/games/lights-on">Lights On</a></div><a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
+      <div class="repo rv"><div class="name">klaushofrichter/minor-games<small>Small games</small></div><div class="gl"><a href="/games/liars-dice">Liar's Dice</a><a href="/games/mexican-train">Mexican Train</a><a href="/games/last-card">Last Card</a></div><a href="https://github.com/klaushofrichter/minor-games" target="_blank" rel="noopener noreferrer">GitHub →</a></div>
       <div class="repo add rv" style="--d:.1s"><div class="name">your-name/your-games<small>Built a game? Tell us about it</small></div><div class="gl faint" style="font-size:15px">Open an issue with a link to your repository and we'll list it here.</div><a href="https://github.com/klaushofrichter/games-service/issues/new?title=Game%20repository%3A%20" target="_blank" rel="noopener noreferrer">Add yours →</a></div>
     </div>
   </div>
@@ -887,7 +888,7 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
 
   // Games.
   {
-  const SRC_LABEL = { "built-in": "Built in", extra: "extra-games", synth: "synth-game", ge150: "ge150pro-game" };
+  const SRC_LABEL = { "built-in": "Built in", extra: "extra-games", minor: "minor-games", synth: "synth-game", ge150: "ge150pro-game" };
   const GAMES = [
     { id: "holdem", name: "Hold'em", players: "2–8 players", src: "built-in", wide: true,
       text: "Fixed-limit Texas Hold'em. Your two cards stay on your phone; the board shows the shared cards and the pot. AI players in two styles, side pots, awards." },
@@ -895,15 +896,15 @@ docker compose -f deploy/local/docker-compose.yml up -d --build">Copy</button></
       text: "Roll, then tap or drag your checkers on the board, hit blots and bear off first. Matches of up to 100 points with the doubling cube; AI at six strengths, the strongest from wildbg, a neural-network engine." },
     { id: "roulette", name: "Roulette", players: "1–6 players", src: "built-in",
       text: "European single-zero roulette. Everyone bets at once from their phone, then the wheel spins. Three AI styles." },
-    { id: "liars-dice", name: "Liar's Dice", players: "2–6 players", src: "extra",
+    { id: "liars-dice", name: "Liar's Dice", players: "2–6 players", src: "minor",
       text: "Everyone rolls in secret under their phone. Bid how many dice show a face, or call the last bid a lie." },
     { id: "chess", name: "Chess", players: "2 players", src: "extra",
       text: "Tap a piece on the board, then its square, or drag it there. Clocks from bullet to 30 minutes, or none. AI players use the game's own engine at an Elo from 400 to 2200, or Stockfish (via stockfish.online) or the Lichess cloud over the internet, with the own engine stepping in when they don't answer in time; the board says which engine made each move." },
     { id: "pachisi", name: "Pachisi", players: "2–4 players", src: "built-in",
       text: "Race your tokens around the board and home. Roll a 6 to leave the start, touch a token to move it, land on someone to send them back." },
-    { id: "mexican-train", name: "Mexican Train", players: "2–8 players", src: "extra",
+    { id: "mexican-train", name: "Mexican Train", players: "2–8 players", src: "minor",
       text: "Dominoes up to double twelve: grow your own train from the hub, or the Mexican train everyone shares. Your tiles stay on your phone. A demo game for developers that customises nearly everything." },
-    { id: "last-card", name: "Last Card", players: "2–8 players", src: "extra",
+    { id: "last-card", name: "Last Card", players: "2–8 players", src: "minor",
       text: "Match the colour or the number, and push your card off the top of your phone: it lands on the pile in the middle. Skips, reverses, draw cards and wilds; shout your last card and be first to 200 points." },
     { id: "skat", name: "Skat", players: "3–4 players", src: "extra",
       text: "Germany's classic card game by the international rules: bid, take the skat, announce your game, ten tricks. Large playing cards on the board and in up to four rows on your phone, in French or German pattern. Fling a card off the top of your phone and it flies across the board into the trick in one smooth motion, landing where it stops. AI players in three styles, the strongest solving the possible deals with a double-dummy solver." },

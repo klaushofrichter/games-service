@@ -57,7 +57,7 @@ progress_lines() { local n=0; while IFS= read -r line; do printf '%s\n' "$line";
 
 # Only the public game repositories the stick carries; never a sign-in, never private repositories. (The starting
 # page names these; any other repository is "private games" there.)
-export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
+export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/minor-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 
 NODE=/opt/game-table/node/linux-x64/node
 "$NODE" /usr/lib/game-table-iso/computer-page.mjs --port 8090 --board http://localhost:8080/board/ --progress "$PROGRESS" >>"$LOGDIR/computer-page.log" 2>&1 &

@@ -256,7 +256,7 @@ Behind the hammer-and-wrench button beside the gear on the board (*Advanced*), f
 
 ### Customization options
 
-The platform draws the lobby and the seat plates; a game can make the rest its own. Mexican Train in extra-games is
+The platform draws the lobby and the seat plates; a game can make the rest its own. Mexican Train in minor-games is
 the demo that changes nearly everything; copy from it.
 
 - **The board's look:** its own background (even animated), tiles, cards and pieces, and restyled seat plates.

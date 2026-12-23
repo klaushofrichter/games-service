@@ -1,6 +1,6 @@
 // Starts a Game Table from an installed package (D-256): Windows, macOS and Linux alike. The package brings Node.js and
 // games-service's runtime (the table host, the SDK, the built-in games, the runtime packages); this launcher copies that
-// runtime into the user's own folder, downloads extra-games, synth-game, ge150pro-game, smartbox-game and the private game repositories the user names (with
+// runtime into the user's own folder, downloads extra-games, minor-games, synth-game, ge150pro-game, smartbox-game and the private game repositories the user names (with
 // the GitHub CLI's sign-in), puts all games in one folder and starts the table host without the Game Table service.
 // With --service it joins the service instead (remote players; approval in the console or an access code, D-113).
 // Private games come without GitHub too, as packages from the service with a game key (D-362, game-keys.ts): at a start
@@ -31,9 +31,9 @@ import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, type ScreenOptionsG
 import { downloadExit, EXIT, forgetGameKey, installedPackages, removeKeyPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
 
 const OWNER = "klaushofrichter";
-/** Downloaded at every start, no sign-in (D-284): extra-games, and synth-game (FM-1 Synth, a solo game). */
-/** Public game repositories, downloaded without a sign-in and shown as public; ge150pro-game since D-365, smartbox-game since D-388. */
-const ALL_PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`, `${OWNER}/smartbox-game`];
+/** Downloaded at every start, no sign-in (D-284): extra-games, minor-games, and synth-game (FM-1 Synth, a solo game). */
+/** Public game repositories, downloaded without a sign-in and shown as public; ge150pro-game since D-365, smartbox-game since D-388, minor-games since D-458. */
+const ALL_PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/minor-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`, `${OWNER}/smartbox-game`];
 /**
  * The public repositories a start downloads: all of them, or only those GAME_TABLE_PUBLIC_REPOS names (owner/name,
  * separated by spaces or commas), as a table image with a fixed set of games does (the USB stick, D-414). It can only

@@ -478,7 +478,7 @@ describe("game keys: the package", () => {
     const text = await r.text();
     expect(text).toContain("ask **Klaus Hofrichter**".replace("ask ", "Ask "));
     const listed = JSON.parse(readFileSync(join(import.meta.dirname, "../deploy/game-repos.json"), "utf8")).repos.map((x: { repo: string }) => x.repo.split("/")[1]);
-    for (const name of listed.filter((n: string) => !["extra-games", "synth-game"].includes(n))) {
+    for (const name of listed.filter((n: string) => !["extra-games", "minor-games", "synth-game"].includes(n))) {
       expect(text.toLowerCase()).not.toContain(name.replace(/-games?$/, ""));
     }
   });
