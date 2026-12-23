@@ -130,3 +130,47 @@ export const NEBULA_EXPRESS_FAQ: GameFaq = {
     },
   ],
 };
+
+const LO = "/site/games/lights-on/faq/";
+
+/** Lights On's questions and answers (D-455): the first ones Klaus asked while playing. More follow as they come up. */
+export const LIGHTS_ON_FAQ: GameFaq = {
+  lede: "What players ask while they play: what the phone can do, and how the power runs through the city.",
+  groups: [
+    {
+      id: "phone",
+      title: "On your phone",
+      items: [
+        {
+          id: "throw-away",
+          q: "How do I throw away a card I can't use, such as a New fuse when no fuse is blown?",
+          a: "On your turn, tap the card on your phone, then <b>Throw away</b> and <b>Throw it away</b>. That works for every card. Or fling it onto the board and drop it on the bin. Either way it is your turn, and you draw a new card. From the phone the card goes face down; on the board everybody has seen it.",
+          picture: { src: `${LO}throw-away.webp`, width: 360, height: 360, kind: "phone", alt: "The phone with the New fuse card chosen among five cards; below them the buttons Throw away and, greyed out, Insert it, because no fuse is blown." },
+        },
+        {
+          id: "players-scroll",
+          q: "I play a fuse card, but my phone doesn't show all the players.",
+          a: "The list scrolls. With many players it can be longer than its place on the phone: swipe it up to see the others. Players you can't choose just now are greyed out. Or fling the card onto the board and drop it on the player's box there.",
+          picture: { src: `${LO}players-scroll.webp`, width: 360, height: 287, kind: "phone", alt: "The list of eight players on a small phone, two in a row; the last row is cut off at the bottom, because the list goes on. Two players with a blown fuse can be chosen, the others are greyed out." },
+        },
+        {
+          id: "cards-run-out",
+          q: "Why do I get no new cards near the end of a round?",
+          a: "The cards are the night. Once the pile is empty nobody draws any more, and the hands run out. When all cards are used up it is dawn, and the stargazers win unless enough lights are on. <b>Cards left</b> on the board counts the pile and everybody's hands.",
+        },
+      ],
+    },
+    {
+      id: "board",
+      title: "On the board",
+      items: [
+        {
+          id: "connectors",
+          q: "The Theatre is lit. Can I start a line from its other connectors?",
+          a: "No. The Harbour, Old Town, Market, Theatre, Museum and Station pass no power on; only the power plant in the middle feeds lines. You can still connect the other connectors: each one lights up when a cable brings power to it. A second cable gives no extra lights, but if it reaches the plant by a way of its own, the place stays lit when somebody cuts the first one.",
+          picture: { src: `${LO}connectors.webp`, width: 416, height: 400, kind: "board", alt: "The Theatre on the board with cables at its left and top connectors, which glow; the connector at the bottom has no cable and is a pale socket." },
+        },
+      ],
+    },
+  ],
+};

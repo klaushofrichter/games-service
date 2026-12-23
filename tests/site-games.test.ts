@@ -438,6 +438,7 @@ describe("a game's questions and answers (D-430)", () => {
     const faq = GAME_PAGES.find((g) => g.id === "nebula-express")!.faq!;
     expect(faq.groups.map((g) => g.title)).toEqual(["On your phone", "On the board"]);
     expect(faq.groups.map((g) => g.items.length)).toEqual([9, 6]);
+    expect(withFaq.map((g) => g.id)).toEqual(["nebula-express", "lights-on"]);
     for (const page of withFaq) {
       const ids = [...page.faq!.groups.map((g) => g.id), ...page.faq!.groups.flatMap((g) => g.items.map((i) => i.id))];
       expect(new Set(ids).size, page.id).toBe(ids.length);
@@ -516,6 +517,7 @@ describe("a game's questions and answers (D-430)", () => {
     const faq = await (await get("/faq")).text();
     const q = faq.match(/<div class="qa" id="faq-nebula-express-order">.*?<\/div>/)![0];
     expect(q).toContain('href="/games/nebula-express/faq"');
+    expect(faq.match(/<div class="qa" id="faq-lights-on-lay">.*?<\/div>/)![0]).toContain('href="/games/lights-on/faq"');
   });
 
   it("has no such page for a game without questions, nor under another name", async () => {
