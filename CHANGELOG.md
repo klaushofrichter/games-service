@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- The Lobby window during a game shows each player's colour, and the way it faces comes first (D-457).
 - The Lights On page shows the new study of its AI players, with the level Hard (D-456).
 - Lights On has its own questions and answers on the website, `/games/lights-on/faq` (D-455).
 - News entries appear on the website and in the feed by themselves on their date at 9:00 AM US Central; the console's *News preview* shows them before (D-454).

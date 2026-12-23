@@ -6457,3 +6457,5 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
 - **D-456 · 2026-12-23 · Klaus** — **The Lights On articles with the Hard level.** Klaus asked for smarter AI players (extra-games E-229), which became a third level.
   Friday's article and the picture on the game's page show the new study of 240,000 rounds with three levels, instead of the one with two; the
   announcement for 24 December says three levels.
+- **D-457 · 2026-12-23 · Klaus** — **The Lobby window during a game: players' colours, and the way it faces on top.** Klaus, with a photo of it: "This lobby view doesn't have the player colors on it … Also, the view about the north, east, west might be on top."
+  Each player has a dot in their colour before the name, as in the settings window, and *View* comes before *Players*: whoever can't read the window turns it first.

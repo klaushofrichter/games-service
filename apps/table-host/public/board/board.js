@@ -3008,13 +3008,14 @@ function openLobbyOverlay() {
   const o = document.createElement("div");
   o.className = "overlay";
   const draw = () => {
+    // The way it faces first (D-457): whoever can't read the window turns it before anything else.
     setPanel(o, `<div class="panel"><h2>Lobby</h2>
-      <div class="group"><div class="eyebrow">Players</div>${state.players
-        .map((p) => `<div class="row"><span>${esc(p.name)} <span class="faint">· ${p.seat === null ? "no seat" : `${esc(seatName(state.seatEdges, p.seat))} seat`}${p.connected ? "" : " · reconnecting"}</span></span>
-          ${canExchange(p) ? `<button data-exchange="${p.id}">Exchange…</button>` : REMOTE ? "" : `<button class="danger" data-remove="${p.id}">Remove</button>`}</div>`)
-        .join("") || `<div class="faint">Nobody yet</div>`}</div>
       ${REMOTE ? "" : `<div class="group"><div class="eyebrow">View</div><div class="row"><span>Lobby and menus face</span>
         <span class="seg">${EDGE_ORDER.map((e) => `<button data-face="${e}" class="${state.frontEdge === e ? "on" : ""}">${e[0].toUpperCase() + e.slice(1)}</button>`).join("")}</span></div></div>`}
+      <div class="group player-colors"><div class="eyebrow">Players</div>${state.players
+        .map((p) => `<div class="row"><span>${p.seat === null || !p.color ? "" : `<span class="pdot" aria-hidden="true" style="background:${esc(p.color)}"></span>`}${esc(p.name)} <span class="faint">· ${p.seat === null ? "no seat" : `${esc(seatName(state.seatEdges, p.seat))} seat`}${p.connected ? "" : " · reconnecting"}</span></span>
+          ${canExchange(p) ? `<button data-exchange="${p.id}">Exchange…</button>` : REMOTE ? "" : `<button class="danger" data-remove="${p.id}">Remove</button>`}</div>`)
+        .join("") || `<div class="faint">Nobody yet</div>`}</div>
       <div class="group">${REMOTE ? "" : `<div class="row"><span>Remote players${state.remote?.players ? ` · ${state.remote.players} joined` : ""}${state.watchers?.length ? ` · ${state.watchers.length} watching` : ""}</span>${inviteButton("Invite…")}</div>`}
         <div class="row"><span>Terms of service</span><button data-terms>Open</button></div></div>
       <div class="actions" style="display:flex;justify-content:space-between;margin-top:20px">
