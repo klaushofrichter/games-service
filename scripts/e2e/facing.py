@@ -6,7 +6,7 @@ A Table Host of its own (port 8141). Ann and an AI player start Duel. During the
 corner arrows and has no turn button; the Lobby button sits beside its corner, and no platform button covers another.
 The east arrow faces the game east: the table's facing and the game's `info.frontEdge` follow.
 """
-import os, sys
+import os, sys, re
 from playwright.sync_api import sync_playwright
 from common import REPO, api, errors, join_deck, start_table, wait, watch
 
@@ -56,6 +56,15 @@ try:
         clash = board.evaluate(OVERLAPS)
         assert clash == [], clash
         board.screenshot(path=os.path.join(OUT, "facing-south.png"))
+
+        # The Lobby window (D-457): the way it faces first, then the players with their colours.
+        board.click("#lobby-button")
+        assert board.locator(".overlay .eyebrow").all_inner_texts()[:2] in (["View", "Players"], ["VIEW", "PLAYERS"]), board.locator(".overlay .eyebrow").all_inner_texts()
+        want = sorted(pl["color"].lower() for pl in a("GET", "/state")["players"])
+        got = sorted("#%02x%02x%02x" % tuple(int(n) for n in re.findall(r"\d+", c)[:3]) for c in
+                     board.locator(".overlay .pdot").evaluate_all("els => els.map((e) => getComputedStyle(e).backgroundColor)"))
+        assert got == want, (got, want)
+        board.click(".overlay [data-close-overlay]")
 
         # The east arrow faces the game east, for the table and the game.
         board.click("#corners .corner[data-face=east]")
