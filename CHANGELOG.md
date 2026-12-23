@@ -8,6 +8,8 @@ history.
 
 ## [Unreleased]
 
+- Two desktop pictures for Lights On, also in the board's screensaver and on the website's desktop images page: thirteen in all (D-450).
+- The Lights On page shows its two videos: the story, and how it works (D-452).
 - The phone's *At this table* list leaves out settings that don't apply with the others chosen, as the board does; and in the window before a game, the empty space under a field no longer opens its input (D-449).
 - The website shows Lights On (extra-games): its own page `/games/lights-on` with the rules, the score card, eleven screenshots and its points for developers (the real night sky without a network, one card on two screens, one file for what fits and what has power, AI players with a secret, remembered portraits), a card in the landing page's games, the marquee, an awards tab, the extra-games repository card, the game directory and one question in the FAQ; "Seventeen games" (D-451).
 - A game repository may hold up to 1,000 game files (was 500); the sizes stay (5 MB a file, 20 MB a repository). Tables on an older version still refuse more than 500, so update them before a repository grows past that (D-448).

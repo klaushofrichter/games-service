@@ -289,7 +289,7 @@ export const GAME_PAGES: GamePage[] = [
     ],
   },
   {
-    // An original game (extra-games E-209 on): no other game is named or linked. Its page is public ahead of the
+    // An original game (extra-games E-209 on): no other game is named or linked. Its page was public ahead of the
     // game's launch, for the videos' QR codes (D-451).
     id: "lights-on", from: "extra",
     line: "A storm has blacked out the city: lay power lines before dawn, while some of you want it dark.",
@@ -298,7 +298,11 @@ export const GAME_PAGES: GamePage[] = [
     links: [
       { href: "https://github.com/ofrohn/d3-celestial", label: "d3-celestial on GitHub", note: "Where the stars' positions and the constellations' lines come from: by Olaf Frohn, BSD 3-Clause licence." },
     ],
-    // (A place for the video: `video: { youtubeId, title: "Lights On on the Game Table" }`, once there is one.)
+    // Klaus's two videos (D-452): the story, then how it works.
+    video: [
+      { youtubeId: "xE0yD8Jhhy4", title: "Lights On: crew or stargazer? A game for the Game Table" },
+      { youtubeId: "ZB4vYdwE3lo", title: "Lights On: how it works, on the Game Table" },
+    ],
     dev: [
       { text: "The real night sky without a network: some 480 stars and 38 constellations come with the game, the planets and the Moon are computed, and the board draws them for the table's time zone, a city or any latitude and longitude, at the moment the game began.", links: ["games/lights-on/assets/astro.js", "games/lights-on/assets/skyview.js", "scripts/lights-on-sky.py", "docs/lights-on-sky-licence.md"] },
       { text: "One card on two screens: a card on its way lies on the board and on the phone's map at once, and either side can move, turn, play it or take it back. Its steps are intents that do not count as moves (`quietIntents`).", links: ["games/lights-on/engine/game.ts", "games/lights-on/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
