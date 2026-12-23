@@ -57,6 +57,25 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-24-lights-on",
+    date: "2026-12-24",
+    title: "Lights On, a new game of cables, lies and stars",
+    image: { src: "/site/lights-on.webp", alt: "Lights On on the board: a painted night city with glowing power lines from the plant in the middle to Museum, Station and Theatre, seven of eight lights on, the real stars over the dark squares, the last moves on the left, and the meter from night to dawn on the right", width: 1600, height: 900 },
+    body: [
+      "Lights On is a new game in extra-games, on every table now. It is a game of our own, made for Game Table, for three to eight players; AI players fill empty seats, at two levels. A round takes about 15 to 25 minutes, and a game has one to seven rounds.",
+      "A storm has taken every light in the city. The <b>crew</b> lays power lines, square by square, from the plant to the districts, and wins when enough lights are on before dawn. But some of you are secretly <b>stargazers</b>, who can see the stars at last and would like to keep it that way. Everybody knows how many there are, and nobody knows who. Talk, promise, accuse: nobody has to tell the truth.",
+      "Your phone keeps your role, your favourite district and your five cards; the city lies on the board. Fling a card from the phone onto the board, drag it to a square, turn it and lay it, or do the same on the phone's own small map. There are dead ends, cable cutters, blown fuses and new ones, and a telescope that shows you, and only you, whether a corner district is the faulty one. The power is real: cut a line, and everything behind it goes dark.",
+      "The stars over the dark squares are the real ones, for your place and time, computed on the table without the internet. <b>Starview</b> darkens the whole city and brings out the constellations, the Moon and the planets, and a tap on a star tells you its name.",
+      'Two short videos show the game: <a href="https://youtu.be/6BEIutSw_3U">Crew or stargazer?</a> tells the story in a minute and a half, and <a href="https://youtu.be/ZB4vYdwE3lo">How it works</a> goes through the moves in two minutes. The pictures and sounds are AI generated, made with Higgsfield.',
+    ],
+    links: [
+      { href: "/games/lights-on", text: "Lights On" },
+      { href: "https://youtu.be/6BEIutSw_3U", text: "Lights On: crew or stargazer? (video)" },
+      { href: "https://youtu.be/ZB4vYdwE3lo", text: "Lights On: how it works (video)" },
+      { href: `${EXTRA}/tree/main/games/lights-on`, text: "The game's folder in extra-games" },
+    ],
+  },
+  {
     id: "2026-12-23-picture-screensaver",
     date: "2026-12-23",
     title: "A screensaver with the desktop pictures",
