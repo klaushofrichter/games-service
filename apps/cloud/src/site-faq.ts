@@ -148,6 +148,12 @@ export const LIGHTS_ON_FAQ: GameFaq = {
           picture: { src: `${LO}throw-away.webp`, width: 360, height: 360, kind: "phone", alt: "The phone with the New fuse card chosen among five cards; below them the buttons Throw away and, greyed out, Insert it, because no fuse is blown." },
         },
         {
+          id: "players-scroll",
+          q: "I play a fuse card, but my phone doesn't show all the players.",
+          a: "The list scrolls. With many players it can be longer than its place on the phone: swipe it up to see the others. Players you can't choose just now are greyed out. Or fling the card onto the board and drop it on the player's box there.",
+          picture: { src: `${LO}players-scroll.webp`, width: 360, height: 287, kind: "phone", alt: "The list of eight players on a small phone, two in a row; the last row is cut off at the bottom, because the list goes on. Two players with a blown fuse can be chosen, the others are greyed out." },
+        },
+        {
           id: "cards-run-out",
           q: "Why do I get no new cards near the end of a round?",
           a: "The cards are the night. Once the pile is empty nobody draws any more, and the hands run out. When all cards are used up it is dawn, and the stargazers win unless enough lights are on. <b>Cards left</b> on the board counts the pile and everybody's hands.",
