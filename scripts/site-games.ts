@@ -41,7 +41,7 @@ export async function missingDevLinks(id: string, root: string): Promise<string[
 /** The public games and where each comes from: the website's own list (GAME_PAGES), with each source's repository. */
 export const PUBLIC_GAMES = GAME_PAGES.map(({ id, from }) => ({ id, from, repo: SOURCE[from].repo }));
 
-interface ManifestSetting { key: string; label: string; type: string; random?: boolean }
+interface ManifestSetting { key: string; label: string; type: string; random?: boolean; when?: unknown }
 interface ManifestAiOption { key: string; label: string; type: string; values?: string[]; labels?: Record<string, string>; min?: number; max?: number; step?: number }
 interface Manifest {
   id: string;
@@ -77,7 +77,8 @@ export async function siteGame(dir: string, repo: string, licence: string): Prom
       players,
       ai: { supported: !!m.ai?.supported, options },
       // A setting drawn anew for every game (a seed) is not remembered (developer guide, section 4).
-      settings: (m.settings ?? []).filter((s) => !s.random).map((s) => s.label),
+      // Not a fresh random value, nor one that only refines another choice (a latitude for "by coordinates").
+      settings: (m.settings ?? []).filter((s) => !s.random && !s.when).map((s) => s.label),
       storage: !!m.storage,
       rules: { title: rules.title || m.name, html: rules.html },
     },

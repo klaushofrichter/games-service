@@ -1,7 +1,7 @@
 # Desktop backgrounds for a Game Table PC
 
-Eleven 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
-2026-12-11). Generated with Higgsfield (gpt_image_2_6) and cropped to Full HD.
+Thirteen 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
+2026-12-11). Generated with Higgsfield and cropped to Full HD.
 
 | File | Theme |
 |---|---|
@@ -16,6 +16,8 @@ Eleven 1920×1080 desktop backgrounds that show the game table, made for the Gam
 | `game-table-chess.jpg` | chess seen from the board: black king and knight square off against the white queen and rook, cold and tense |
 | `game-table-copper-pipes.jpg` | Copper Pipes: copper pipes, valves, gauges and a geared crank machine in a dark brick room with steam and an oily floor |
 | `game-table-mahjong.jpg` | Mahjong in the manner of a Hokusai woodblock print: Mount Fuji above a lake with fishing boats and cranes, and on a hill a row of banners with the wind and dragon tiles (東 南 西 北 中 發) and the bird of the one of bamboo |
+| `game-table-lights-on.jpg` | Lights On: a line worker on a wooden pole joins two cables with a golden spark, a street of the dark old city lights up below, and far behind a stargazer looks at the sky |
+| `game-table-lights-on-stargazer.jpg` | Lights On: a stargazer and a cat on a roof under the Milky Way, one lit street in the sleeping city, and a constellation shaped like a lightning bolt |
 
 **Layout:** the subject sits centre-right. The left part, where a desktop's icon column usually is
 (about the left 430 px and the top half), and the far right edge are kept dark and empty, so icons
