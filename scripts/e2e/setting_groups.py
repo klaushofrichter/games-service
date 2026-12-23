@@ -73,6 +73,9 @@ try:
         assert first_field_after(board, "Solo") == "layout"
         assert first_field_after(board, "Multiplayer") == "claimSeconds"
         assert first_field_after(board, "General") == "seed"
+        # A field's label is no taller than its name, field and hint: the space under it opens nothing (D-449).
+        spare = board.evaluate("""() => [...document.querySelectorAll('.dialog.form .fields label:not([hidden])')].map((l) => l.getBoundingClientRect().bottom - Math.max(...[...l.children].map((c) => c.getBoundingClientRect().bottom)))""")
+        assert max(spare) <= 6, f"empty space that belongs to a field: {spare}"
         assert first_field_after(board, "New AI players") == "newAi:level"
         assert "One player alone at the board." in form.locator(".fields-group[data-group=solo]").inner_text()
         # A setting that doesn't apply yet keeps its kind (D-436): a switch and a pulldown, disabled and hidden, never a
@@ -135,6 +138,7 @@ try:
         assert values["Rules"] == "Hong Kong" and values["Layout"] == "Little pagoda", values
         assert values["Time to claim a discard"] == "5 seconds" and values["Time per turn"] == "No limit", values
         assert values["Draw automatically"] == "Off" and values["Lantern festival tiles"] == "None", values
+        assert "The dragon's pearl" not in values, f"a setting that doesn't apply (D-449): {values}"
         assert values["Deal number"].isdigit(), values
         wide = phone.evaluate("() => [...document.querySelectorAll('.rules-settings *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length")
         assert wide == 0, "the settings stick out of the phone"
@@ -159,7 +163,7 @@ try:
         phone.locator("[data-rules]").click()
         phone.locator(".rules-modal .md h3").first.wait_for()
         assert phone.locator(".rules-settings tr.group-head").count() == 0
-        assert phone.locator(".rules-settings tr").count() == 8
+        assert phone.locator(".rules-settings tr").count() == 6  # only the settings that apply, as on the board (D-449)
         br.close()
 finally:
     proc.terminate()

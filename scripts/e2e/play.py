@@ -768,7 +768,7 @@ def rules(browser, board):
             wait(lambda: d.locator(".rules-zoom").count() == 0, 3, f"{g['id']}: the enlarged picture to close")
             assert d.locator(".rules-modal").count() == 1, f"{g['id']}: closing the picture closed the rules"
         if g["settings"]:
-            assert d.locator(".rules-settings tr:not(.group-head)").count() == len(g["settings"]), f"{g['id']}: settings at this table"
+            assert d.locator(".rules-settings tr:not(.group-head)").count() == len(api("GET", "/state")["game"]["settingsShown"]), f"{g['id']}: settings at this table"
         wide = d.evaluate("() => [...document.querySelectorAll('.rules-modal *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.md-table')).map(e => e.tagName + '.' + e.className).slice(0, 3)")
         assert not wide, f"{g['id']}: sticks out of a 320 px phone: {wide}"
         d.locator(".rules-modal .rules-body").evaluate("b => b.scrollTop = 0")

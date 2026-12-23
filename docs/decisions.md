@@ -6398,3 +6398,31 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   what bounds the memory. The service checks the limit when it packs and the table when it unpacks (`bundle.ts`), so a
   table on an older version refuses a bundle of more than 500 files: every table is updated before a repository grows
   past 500. Test: `tests/bundle-limits.test.ts`.
+- **D-449 · 2026-12-22 · Klaus** — **Settings: no input from the empty space under a field, and only settings that apply on
+  the phone.** Klaus, on the window before a game: "when I tap underneath the "rounds" … it also shows me the input panel …
+  I think it's too much of space for that"; and on the phone's list: "we want to avoid the linewrap in the left column".
+  *Implementation (Claude):* the field's label filled its whole row, so the space beside a neighbour with a longer hint
+  belonged to it; a label is now as high as its own name, field and hint (`board.css`). The phone's *At this table* list
+  showed settings whose `when` (D-245) doesn't hold, such as a latitude nobody chose; the table now sends only those that
+  apply (`settingApplies` in `games.ts`), as the board's settings window does. The shorter label texts are the game's own.
+  Tests: `tests/setting-groups.test.ts`, `scripts/e2e/setting_groups.py`.
+- **D-451 · 2026-12-22 · Klaus** — **Lights On on the website, ahead of the game's launch.** Klaus: "we
+  can start preparing the games page for Lights on. Do a draft with current screenshots."
+  *Implementation (Claude):* Lights On (extra-games `games/lights-on`, E-209 on) is added everywhere the other public
+  games appear, the way Mahjong was (D-440): the seventeenth game of `GAME_PAGES`, after Mahjong, with its page
+  `/games/lights-on`, the landing page's card, both marquee lines, an awards tab (Lamplighter, Blackout, Good Neighbour,
+  Stargazer), the extra-games repository card, the build page's example repository, the games page's AI players
+  sentence, the README, `llms.txt` ("ten games") and one question in the FAQ. "Seventeen games", ten from extra-games.
+  - **Public before the game.** The game is still a hidden test game (`"test": true`), and nothing on the website looks at that
+    flag: a page is live as soon as its entry is in `GAME_PAGES` and released. It was to wait for the launch; then Klaus:
+    "You can publish the game mini-site already and show that as a QR code in the videos."
+  - **The words** describe the game to people who see it for the first time. Credits: the pictures and sounds (made with
+    Higgsfield) and the star data (d3-celestial, BSD 3-Clause), linked under *More about*. No other game is named. No
+    video yet; its place is marked in `site-games.ts`.
+  - **Screenshots** by `scripts/site_game_pages.py`'s new recipe, which also takes the landing pictures: six players over
+    two rounds, Klaus and Emma by phone. What a deal brings can't be chosen, so each picture is taken when its moment
+    comes while the table waits for one of them, and at most three games are played. The stars are Greenwich's, on
+    22 December 2026 at 22:00 UTC (a fixed clock on the board), so no real table's place shows. The table of the
+    recipes shows test games (`SHOW_TEST_GAMES`); only public games are linked there. Taken again with
+    `python3 scripts/site-screenshots.py ../extra-games pages lights-on`, then
+    `node scripts/site-games.ts --extra ../extra-games lights-on`.
