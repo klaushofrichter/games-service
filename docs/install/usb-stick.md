@@ -14,7 +14,8 @@ computer is as it was (D-414).
   off) or a legacy BIOS. Not for Apple computers with Apple chips, not for ARM computers (a Raspberry Pi: see
   [Linux](linux.md)).
 - **Inside:** Debian Linux (stable, "trixie"), Chromium, Node.js 26 and the table (the [Linux package](linux.md)),
-  with its built-in games and the games of [extra-games](https://github.com/klaushofrichter/extra-games),
+  with its built-in games and the games of [extra-games](https://github.com/klaushofrichter/extra-games) and
+  [minor-games](https://github.com/klaushofrichter/minor-games),
   FM-1 Synth from [synth-game](https://github.com/klaushofrichter/synth-game) and GE150 Pro from
   [ge150pro-game](https://github.com/klaushofrichter/ge150pro-game), as they were on their `production` branch when
   the stick's image was built. Nothing needs to be downloaded: the table starts without the internet. With the
@@ -72,7 +73,7 @@ below).
   reading the system from the stick, so a fast USB 3 stick (in a USB 3 port, often blue) starts much faster than a
   slow or USB 2 one. While the table starts (and brings its games up to date when the internet is there), the screen
   stays in the board's dark green and says *Game Table is starting…* with what happens now: *Connecting to the
-  network…*, *Downloading extra-games (1 of 3)…*, *Starting the table…*, or *No internet: starting with the games on
+  network…*, *Downloading extra-games (1 of 4)…*, *Starting the table…*, or *No internet: starting with the games on
   the stick*. Private games are never named there. The board replaces it by itself (D-442).
 
 ## Playing
@@ -295,7 +296,7 @@ lists, the chroot hook, the session, the memory partition's script, the computer
 The start's screen (D-442): the session paints X's background in the felt colour (`xsetroot`) and opens Chromium
 with `--force-dark-mode` (its window is dark until a page draws, not white) on `starting.html`, a file of the stick,
 so it shows before any server answers. The session writes its steps (`## network 20`, `## online`, `## offline`,
-`## starter`) and the starter's first lines (`Downloading owner/repo (1 of 3) ...`) into
+`## starter`) and the starter's first lines (`Downloading owner/repo (1 of 4) ...`) into
 `$XDG_RUNTIME_DIR/game-table-iso-progress`; the computer page turns them into what the page shows
 (`boot-progress.mjs`, served as JSON at `/boot-status.json`), naming only the public repositories of `GAME_TABLE_PUBLIC_REPOS`.
 The page goes to the board as soon as the table answers `/health`. Browser check: `scripts/e2e/stick_starting.py`;

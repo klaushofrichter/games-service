@@ -2,6 +2,7 @@
   "$comment": "Extra-game repositories every deploy starts with (D-098). Baked into the cloud image, so a change takes a PR and a deploy. Repositories added in the console and the per-table ticks are kept by the service's store (D-114).",
   "repos": [
     { "repo": "klaushofrichter/extra-games", "ref": "production" },
+    { "repo": "klaushofrichter/minor-games", "ref": "production" },
     { "repo": "klaushofrichter/loopy-game", "ref": "production" },
     { "repo": "klaushofrichter/starforge-game", "ref": "production" },
     { "repo": "klaushofrichter/synth-game", "ref": "production" },

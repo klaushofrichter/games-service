@@ -5,8 +5,8 @@
   python3 scripts/site-screenshots.py ../extra-games pages nebula-express     # Nebula Express alone
   python3 scripts/site-screenshots.py ../extra-games pages mahjong            # Mahjong alone (solo, then four players)
   python3 scripts/site-screenshots.py ../extra-games pages lights-on          # Lights On alone (six players, two rounds)
-  python3 scripts/site-screenshots.py ../extra-games pages --synth=../synth-game --ge150=../ge150pro-game
-A Table Host with the seventeen public games (built in, extra-games, synth-game, ge150pro-game) plays each game with
+  python3 scripts/site-screenshots.py ../extra-games pages --minor=../minor-games --synth=../synth-game --ge150=../ge150pro-game
+A Table Host with the seventeen public games (built in, extra-games, minor-games, synth-game, ge150pro-game) plays each game with
 AI players, and a phone where it has one, and saves 3 to 12 pictures per game for the carousel on its page: the
 settings window, the lobby, boards at several moments and player counts, phones, AI players' windows, the end. They go
 to apps/cloud/public/site/games/<id>/ as WebP (boards 1600 x 900, phones 500 px wide), and their order and captions to
@@ -29,13 +29,14 @@ from common import call, join_phone, pick_game, public_games, reset as reset_tab
 ARGS = [x for x in sys.argv[3:] if not x.startswith("--")]
 OPTS = dict(x[2:].split("=", 1) for x in sys.argv[3:] if x.startswith("--") and "=" in x)
 EXTRA = os.path.abspath(sys.argv[1])
+MINOR = os.path.abspath(OPTS.get("minor", os.path.join(REPO, "..", "minor-games")))
 SYNTH = os.path.abspath(OPTS.get("synth", os.path.join(REPO, "..", "synth-game")))
 GE150 = os.path.abspath(OPTS.get("ge150", os.path.join(REPO, "..", "ge150pro-game")))
 SITE = os.path.join(REPO, "apps", "cloud", "public", "site")
 SHOTS = os.path.join(REPO, "apps", "cloud", "public", "site-games", "shots.json")
 OUT = os.environ.get("SITE_PAGES_OUT") or tempfile.mkdtemp(prefix="site-pages-")
 GAMES = tempfile.mkdtemp(prefix="site-pages-games-")
-ROOTS = {"built-in": REPO, "extra": EXTRA, "synth": SYNTH, "ge150": GE150}
+ROOTS = {"built-in": REPO, "extra": EXTRA, "minor": MINOR, "synth": SYNTH, "ge150": GE150}
 SOURCES = {g["id"]: os.path.join(ROOTS[g["from"]], "games", g["id"]) for g in public_games()}
 for g, path in SOURCES.items():
     os.symlink(path, os.path.join(GAMES, g))

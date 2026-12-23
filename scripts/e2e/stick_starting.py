@@ -18,7 +18,7 @@ os.makedirs(OUT, exist_ok=True)
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ISO = os.path.join(ROOT, "scripts/iso/config/includes.chroot/usr/lib/game-table-iso")
 PAGE_PORT, TABLE_PORT = 8246, 8247
-PUBLIC = "klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
+PUBLIC = "klaushofrichter/extra-games klaushofrichter/minor-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 work = tempfile.mkdtemp(prefix="stick-starting-")
 progress = os.path.join(work, "progress")
 page_log = os.path.join(OUT, "stick-starting-computer-page.log")

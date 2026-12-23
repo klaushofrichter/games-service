@@ -48,7 +48,7 @@ export interface GamePicture {
 export interface GamePage {
   id: string;
   /** Where the game comes from, as the landing page's cards name it. */
-  from: "built-in" | "extra" | "synth" | "ge150";
+  from: "built-in" | "extra" | "minor" | "synth" | "ge150";
   /** One line for the directory's card. */
   line: string;
   /** The page's opening paragraph. */
@@ -123,7 +123,7 @@ export const GAME_PAGES: GamePage[] = [
     ],
   },
   {
-    id: "liars-dice", from: "extra",
+    id: "liars-dice", from: "minor",
     line: "Roll in secret under your phone, bid, or call the last bid a lie.",
     lede: "Everyone rolls in secret under their phone. Bid how many dice of a face are on the table, or call the last bid a lie: the cups lift on the board and the dice are counted. Lose a die when you are wrong; the last player with dice wins. Two to six players, AI players in two styles.",
     links: [{ href: `${W}Liar%27s_dice`, label: "Liar's dice on Wikipedia", note: "The game's variants and where it comes from." }],
@@ -158,7 +158,7 @@ export const GAME_PAGES: GamePage[] = [
     ],
   },
   {
-    id: "mexican-train", from: "extra",
+    id: "mexican-train", from: "minor",
     line: "Dominoes up to double twelve: your own train, and the Mexican train everyone shares.",
     lede: "Dominoes for two to eight, up to double twelve. Build your own train of matching tiles from the hub, help yourself to the Mexican train everyone shares, and get rid of your tiles first; your tiles stay on your phone. It is also the demo game for developers: it customises nearly everything the platform lets a game change, down to the board's background.",
     links: [{ href: `${W}Mexican_Train`, label: "Mexican Train on Wikipedia", note: "The rules of the domino game and its variants." }],
@@ -171,7 +171,7 @@ export const GAME_PAGES: GamePage[] = [
     ],
   },
   {
-    id: "last-card", from: "extra",
+    id: "last-card", from: "minor",
     line: "Match the colour or the number, and push your card off your phone onto the pile.",
     lede: "The card game of colours and numbers for two to eight. Match the colour, the number or the symbol, hit the next player with Skips, Reverses and Draw cards, and push your card off the top of your phone: it lands on the pile in the middle of the board. Be first to the target points.",
     links: [
@@ -396,7 +396,7 @@ export const GAME_PAGES: GamePage[] = [
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
 /**
  * The counts of games the website's pages say (D-393), from GAME_PAGES, so that they never fall behind the directory:
- * `{{gameCount}}` (a number), `{{gameCountWord}}`, `{{builtInWord}}` and `{{extraWord}}` (words), and the same with a
+ * `{{gameCount}}` (a number), `{{gameCountWord}}`, `{{builtInWord}}`, `{{extraWord}}` and `{{minorWord}}` (words), and the same with a
  * capital first letter (`{{GameCountWord}}`, …). Filled into every page of the website but a game's own.
  */
 export function gameCounts(): Record<string, string> {
@@ -405,6 +405,7 @@ export function gameCounts(): Record<string, string> {
     gameCountWord: word(GAME_PAGES.length),
     builtInWord: word(GAME_PAGES.filter((g) => g.from === "built-in").length),
     extraWord: word(GAME_PAGES.filter((g) => g.from === "extra").length),
+    minorWord: word(GAME_PAGES.filter((g) => g.from === "minor").length),
   };
   const out: Record<string, string> = { gameCount: String(GAME_PAGES.length) };
   for (const [k, v] of Object.entries(words)) {
@@ -422,6 +423,7 @@ export function fillGameCounts(html: string): string {
 export const SOURCE: Record<GamePage["from"], { label: string; repo: string }> = {
   "built-in": { label: "Built in", repo: "klaushofrichter/games-service" },
   extra: { label: "extra-games", repo: "klaushofrichter/extra-games" },
+  minor: { label: "minor-games", repo: "klaushofrichter/minor-games" },
   synth: { label: "synth-game", repo: "klaushofrichter/synth-game" },
   ge150: { label: "ge150pro-game", repo: "klaushofrichter/ge150pro-game" },
 };

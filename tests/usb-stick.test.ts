@@ -18,7 +18,7 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 const files = (dir: string): string[] =>
   readdirSync(join(root, dir)).flatMap((n) => (n === "__pycache__" ? [] : statSync(join(root, dir, n)).isDirectory() ? files(join(dir, n)) : [join(dir, n)]));
 
-const ON_STICK = ["klaushofrichter/extra-games", "klaushofrichter/synth-game", "klaushofrichter/ge150pro-game"];
+const ON_STICK = ["klaushofrichter/extra-games", "klaushofrichter/minor-games", "klaushofrichter/synth-game", "klaushofrichter/ge150pro-game"];
 
 describe("the USB stick's sources (D-414)", () => {
   const sources = [...files("scripts/iso"), ".github/workflows/local-table-packages.yml", "docs/install/usb-stick.md"];

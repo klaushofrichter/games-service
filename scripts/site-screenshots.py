@@ -18,7 +18,7 @@ Needs Pillow and a checkout of extra-games.
   python3 scripts/site-screenshots.py ../extra-games lobby      # the landing page's lobby, board and phone
   python3 scripts/site-screenshots.py ../extra-games statistics # the statistics window after a game of Hold'em
   python3 scripts/site-screenshots.py ../extra-games viewer     # the Game Viewer with a Hold'em simulation
-  python3 scripts/site-screenshots.py ../extra-games pages [game ...] [--synth=../synth-game] [--ge150=../ge150pro-game]
+  python3 scripts/site-screenshots.py ../extra-games pages [game ...] [--minor=../minor-games] [--synth=../synth-game] [--ge150=../ge150pro-game]
                                                                  # the carousels of the games' pages (D-344)
 """
 import json, os, re, shutil, sys, tempfile, time
@@ -36,13 +36,14 @@ if len(sys.argv) > 2 and sys.argv[2] == "pages":
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 EXTRA = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(REPO, "..", "extra-games")
-ONLY = sys.argv[2:] or None
+MINOR = os.path.abspath(next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--minor=")), os.path.join(REPO, "..", "minor-games")))
+ONLY = [a for a in sys.argv[2:] if not a.startswith("--minor=")] or None
 SITE = os.path.join(REPO, "apps", "cloud", "public", "site")
 OUT = tempfile.mkdtemp(prefix="site-shots-")
 GAMES = tempfile.mkdtemp(prefix="site-games-")
-# The public games of this repository and extra-games (synth-game's and ge150pro-game's only for their pages).
+# The public games of this repository, extra-games and minor-games (synth-game's and ge150pro-game's only for their pages).
 for g in public_games():
-    root = {"built-in": REPO, "extra": EXTRA}.get(g["from"])
+    root = {"built-in": REPO, "extra": EXTRA, "minor": MINOR}.get(g["from"])
     if root:
         os.symlink(os.path.join(root, "games", g["id"]), os.path.join(GAMES, g["id"]))
 PORT = 8177
