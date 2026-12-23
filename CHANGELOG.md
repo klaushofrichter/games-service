@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- A second public repository of games, minor-games, for Last Card, Liar's Dice and Mexican Train: tables, installers and the USB stick get it like extra-games (D-458).
 - The Lobby window during a game shows each player's colour, and the way it faces comes first (D-457).
 - The Lights On page shows the new study of its AI players, with the level Hard (D-456).
 - Lights On has its own questions and answers on the website, `/games/lights-on/faq` (D-455).

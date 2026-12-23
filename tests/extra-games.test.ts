@@ -708,9 +708,9 @@ import { parseRepoConfig } from "../apps/cloud/src/game-repos.ts";
 import { spawn } from "node:child_process";
 
 describe("the deploy-time repository list", () => {
-  it("deploy/game-repos.json is valid and lists extra-games, loopy-game, starforge-game, synth-game, ge150pro-game and smartbox-game on their production branches", async () => {
+  it("deploy/game-repos.json is valid and lists extra-games, minor-games, loopy-game, starforge-game, synth-game, ge150pro-game and smartbox-game on their production branches", async () => {
     const text = await readFile(new URL("../deploy/game-repos.json", import.meta.url), "utf8");
-    expect(parseRepoConfig(text)).toEqual(["klaushofrichter/extra-games@production", "klaushofrichter/loopy-game@production", "klaushofrichter/starforge-game@production", "klaushofrichter/synth-game@production", "klaushofrichter/ge150pro-game@production", "klaushofrichter/smartbox-game@production"]);
+    expect(parseRepoConfig(text)).toEqual(["klaushofrichter/extra-games@production", "klaushofrichter/minor-games@production", "klaushofrichter/loopy-game@production", "klaushofrichter/starforge-game@production", "klaushofrichter/synth-game@production", "klaushofrichter/ge150pro-game@production", "klaushofrichter/smartbox-game@production"]);
   });
 
   it("parses entries with and without a branch, and refuses anything malformed", () => {
@@ -789,6 +789,7 @@ describe("the deploy-time repository list", () => {
     const r = await runMain({ GAME_REPOS: "someone/more-games" });
     expect(r.repos?.map((x) => [x.repo, x.ref, x.origin])).toEqual([
       ["klaushofrichter/extra-games", "production", "deploy"],
+      ["klaushofrichter/minor-games", "production", "deploy"],
       ["klaushofrichter/loopy-game", "production", "deploy"],
       ["klaushofrichter/starforge-game", "production", "deploy"],
       ["klaushofrichter/synth-game", "production", "deploy"],

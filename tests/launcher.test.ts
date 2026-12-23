@@ -88,7 +88,7 @@ describe("the public game repositories (D-365)", () => {
     // The package's notes list what the starter downloads: the same list, narrowed only by GAME_TABLE_PUBLIC_REPOS (D-414).
     expect(read("scripts", "package", "build.ts")).toMatch(/downloadedAtStart: \[\.\.\.publicRepos\(\)\.map/);
     const notes = publicRepos(undefined).map((r) => r.split("/")[1]);
-    expect(launch).toEqual(["extra-games", "synth-game", "ge150pro-game", "smartbox-game"]);
+    expect(launch).toEqual(["extra-games", "minor-games", "synth-game", "ge150pro-game", "smartbox-game"]);
     expect(ps1).toEqual(launch);
     expect(notes).toEqual(launch);
     for (const os of ["linux", "macos", "windows"]) for (const r of launch) expect(read("docs", "install", `${os}.md`), `${os}: ${r}`).toContain(`https://github.com/klaushofrichter/${r}`);

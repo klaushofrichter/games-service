@@ -6,7 +6,7 @@
 // the settings the table remembers, the data it keeps on the table). Written to apps/cloud/public/site-games/<id>.json;
 // the pictures of the rules to apps/cloud/public/site/rules/<id>/.
 //
-//   node scripts/site-games.ts --extra ../extra-games --synth ../synth-game --ge150 ../ge150pro-game
+//   node scripts/site-games.ts --extra ../extra-games --minor ../minor-games --synth ../synth-game --ge150 ../ge150pro-game
 //   node scripts/site-games.ts --extra ../extra-games skat      # only some games
 //   node scripts/site-games.ts --list                           # the public games as JSON: id, from, repo
 //
@@ -100,7 +100,7 @@ async function main(argv: string[]) {
   const roots: Record<string, string> = { "built-in": REPO };
   const only: string[] = [];
   for (let i = 0; i < argv.length; i++) {
-    const m = argv[i]!.match(/^--(extra|synth|ge150)$/);
+    const m = argv[i]!.match(/^--(extra|minor|synth|ge150)$/);
     if (m) roots[m[1]!] = resolve(argv[++i]!);
     else only.push(argv[i]!);
   }

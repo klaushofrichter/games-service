@@ -399,7 +399,7 @@ b = stick_files("B")
 if b and a:
     expect(b.get("home/rw/table/.local/share/game-table/data/table-key") == a.get("home/rw/table/.local/share/game-table/data/table-key"), "B: the table's key from start A is kept (memory between starts)")
     log = b.get("home/rw/table/.local/share/game-table-iso/starter.log", "")
-    for repo in ["extra-games", "synth-game", "ge150pro-game"]:
+    for repo in ["extra-games", "minor-games", "synth-game", "ge150pro-game"]:
         expect(f"klaushofrichter/{repo} (production):" in log, f"B: {repo} updated from GitHub at the start")
     expect("could not be downloaded" not in log, "B: no repository failed to update")
     # The clock (D-417): set from the network, the RTC left alone.

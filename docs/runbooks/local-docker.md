@@ -194,7 +194,7 @@ docker compose -f deploy/local/docker-compose.yml up -d
 ```
 
 **Check** (in a new shell, load `.env` first as in A4; wait for `/health` as in A3): `curl -s -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/games" | grep -o '"id":"[a-z-]*"'` also lists
-`backgammon`, `chess`, `last-card`, `liars-dice` and `mexican-train` (and the games of every repository you copied).
+`backgammon`, `chess`, `lights-on`, `mahjong` and `skat` (and the games of every repository you copied).
 
 - `GAMES` must be an absolute path; the folder is mounted read-only at `/app/games` (there, the games find the SDK).
 - Game folder names must differ between repositories: a folder copied later replaces one with the same name.
@@ -260,10 +260,10 @@ docker compose -f deploy/local/docker-compose.yml up -d --build
 
 1. The board now shows a 6-character **pairing code**. Open **`http://localhost:8081/admin`**, sign in with the
    `ADMIN_TOKEN` from `deploy/local/.env`, and approve the code. The notice on the board disappears.
-2. The console's game repositories list `klaushofrichter/extra-games` and `klaushofrichter/synth-game`; tick them for the table, and the table installs
+2. The console's game repositories list `klaushofrichter/extra-games`, `klaushofrichter/minor-games` and `klaushofrichter/synth-game`; tick them for the table, and the table installs
    those games within a minute (the cloud service needs to reach `api.github.com`). More repositories: list them in
    `GAME_REPOS` in `deploy/local/.env` (`owner/name@branch`, comma-separated; it replaces the default, so include
-   `klaushofrichter/extra-games@production,klaushofrichter/synth-game@production` to keep them). A private one also needs
+   `klaushofrichter/extra-games@production,klaushofrichter/minor-games@production,klaushofrichter/synth-game@production` to keep them). A private one also needs
    `GAME_REPO_TOKEN` there: a GitHub token that can read it (fine-grained, *Contents: read*). This is only the console
    route; Part B2 needs neither.
 3. *Invite* on the board creates a link for a remote player.

@@ -6459,3 +6459,6 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   announcement for 24 December says three levels.
 - **D-457 · 2026-12-23 · Klaus** — **The Lobby window during a game: players' colours, and the way it faces on top.** Klaus, with a photo of it: "This lobby view doesn't have the player colors on it … Also, the view about the north, east, west might be on top."
   Each player has a dot in their colour before the name, as in the settings window, and *View* comes before *Players*: whoever can't read the window turns it first.
+- **D-458 · 2026-12-23 · Klaus** — **Minor Games: a second public repository of games.** Klaus: Last Card, Liar's Dice and Mexican Train go "into a new repository that is called Minor Games"; "they are not that great and may not be played very often".
+  [`klaushofrichter/minor-games`](https://github.com/klaushofrichter/minor-games) joins the lists: the service's own (`deploy/game-repos.json`), what the installers and the USB stick download without a sign-in, the local Docker setup and the website. The games leave extra-games only
+  after tables and installers have this: until then both repositories have them in the same versions, and a table takes one. An installed table on an older version loses the three games when they leave, until it is updated.

@@ -9,7 +9,7 @@ request.
   the SDK, the cloud service at `https://games.skylar.technology`.
 - **Short index for language models:** [`/llms.txt`](../../llms.txt), also served at
   `https://games.skylar.technology/llms.txt`; this whole page at `https://games.skylar.technology/llms-full.txt`.
-- **Example game repository:** [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) (public): Chess, Liar's Dice, Backgammon, Mexican Train and Last Card in a repository of their own, with
+- **Example game repository:** [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) (public): Chess, Backgammon, Skat and others in a repository of their own, with
   the test setup and CI against this repository (section 15).
 - **Reference games in this repository:** `games/coin-flip` (the smallest complete game: simultaneous turns, timers,
   statistics, players joining mid-game), `games/pachisi` (turns, dice, moves made by touching the board),
@@ -602,7 +602,7 @@ export function mount(root, ctx) {
 
 A player can push a card (a die, a token…) up and off the top of their phone and see it come onto the board at their
 seat (D-189). The platform does the gesture and the animation; the game draws the thing, says where it lands and what
-the move means. The test game `games/card-sling` is the smallest example; Last Card in extra-games a full one.
+the move means. The test game `games/card-sling` is the smallest example; Last Card in minor-games a full one.
 
 - **Live gestures:** `ctx.gesture(data)` on the phone sends a small JSON object (at most 512 characters as JSON) to every board,
   local and remote, where the game's `gesture(seat, data)` hook gets it. No rules run, nothing is logged or replayed,

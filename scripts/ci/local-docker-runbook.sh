@@ -35,7 +35,7 @@ $C up -d
 sleep 3
 ok "$PUBLIC_URL/health"
 games=$(curl -fs -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/games" | grep -o '"id":"[a-z-]*"' | tr '\n' ' ')
-for g in coin-flip holdem pachisi roulette backgammon chess liars-dice; do
+for g in coin-flip holdem pachisi roulette backgammon chess skat; do
   case "$games" in *"\"$g\""*) ;; *) echo "::error::$g missing: $games"; exit 1;; esac
 done
 # Part C: the cloud profile.

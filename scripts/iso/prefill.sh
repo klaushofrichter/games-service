@@ -9,7 +9,7 @@ set -euo pipefail
 pkg="$1"
 home="$2"
 # The public game repositories on the stick, from their production branch. Only these: never a private one.
-PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
+PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/minor-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 # Games that must be on the stick's table (built in, and one or more from each repository).
 EXPECT="holdem,coin-flip,backgammon,chess,fm1-synth,ge150-pro"
 rm -rf "$home"

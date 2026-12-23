@@ -372,11 +372,12 @@ describe("the counts and lists of games (D-393)", () => {
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
     expect(c.GameCountWord).toBe("Seventeen");
     expect(c.builtInWord).toBe("five");
-    expect(c.extraWord).toBe("ten");
+    expect(c.extraWord).toBe("seven");
+    expect(c.minorWord).toBe("three");
     await start();
     const home = await (await get("/")).text();
     const dir = await (await get("/games")).text();
-    for (const html of [home, dir]) expect(html).not.toMatch(/\{\{(gameCount|gameCountWord|builtInWord|extraWord)\}\}/i);
+    for (const html of [home, dir]) expect(html).not.toMatch(/\{\{(gameCount|gameCountWord|builtInWord|extraWord|minorWord)\}\}/i);
     expect(home).toContain(`<b data-count="${GAME_PAGES.length}" data-suffix=" games">0</b><span>playable out of the box</span>`);
     expect(home).toContain(`>${c.GameCountWord} games, and room for yours.</h2>`);
     expect(home).toContain(`${c.BuiltInWord} games come with the platform, one of them a solitaire for one player on the board; ${c.extraWord} more come from`);
@@ -384,7 +385,7 @@ describe("the counts and lists of games (D-393)", () => {
     expect(dir.match(/class="gcard /g)).toHaveLength(GAME_PAGES.length);
     // "…, a synthesizer and a guitar pedal's remote control": the other sources have one game each.
     expect(GAME_PAGES.filter((g) => g.from === "synth" || g.from === "ge150").map((g) => g.id)).toEqual(["fm1-synth", "ge150-pro"]);
-    expect(GAME_PAGES.every((g) => ["built-in", "extra", "synth", "ge150"].includes(g.from))).toBe(true);
+    expect(GAME_PAGES.every((g) => ["built-in", "extra", "minor", "synth", "ge150"].includes(g.from))).toBe(true);
   });
 
   it("names every game wherever the website, the README and llms.txt list them", async () => {
@@ -401,7 +402,7 @@ describe("the counts and lists of games (D-393)", () => {
     expect(ids(lines[1]!)).toEqual(several);
     expect(lines[2]).toBe(lines[1]);
     // The repository cards: each repository's games.
-    for (const [repo, f] of [["games-service", "built-in"], ["extra-games", "extra"]] as const) {
+    for (const [repo, f] of [["games-service", "built-in"], ["extra-games", "extra"], ["minor-games", "minor"]] as const) {
       const card = home.match(new RegExp(`klaushofrichter/${repo}<small>.*?<div class="gl">(.*?)</div>`))![1]!;
       expect(ids(card), repo).toEqual(from(all, f).map(([id]) => id).sort());
     }
@@ -422,7 +423,7 @@ describe("the counts and lists of games (D-393)", () => {
     for (const n of extraNames) expect(extraLine, n).toContain(n);
     const word = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][extraNames.length];
     expect(llms).toContain(`(${word} games, tests against the platform, CI)`);
-    for (const f of ["synth", "ge150"] as const) {
+    for (const f of ["minor", "synth", "ge150"] as const) {
       const line = examples.split("\n").find((l) => l.includes(`(https://github.com/${SOURCE[f].repo})`))!;
       expect(line, f).toBeDefined();
       for (const [, g] of from(all, f)) expect(line, g.name).toContain(g.name);
