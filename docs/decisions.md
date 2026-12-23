@@ -6432,3 +6432,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
     recipes shows test games (`SHOW_TEST_GAMES`); only public games are linked there. Taken again with
     `python3 scripts/site-screenshots.py ../extra-games pages lights-on`, then
     `node scripts/site-games.ts --extra ../extra-games lights-on`.
+- **D-452 · 2026-12-22 · Klaus** — **Two videos on the Lights On page.** Klaus: "once you get the URLs insert these to the game
+  mini site". *Lights On: crew or stargazer? A game for the Game Table*
+  (https://youtu.be/xE0yD8Jhhy4) and *Lights On: how it works, on the Game Table*
+  (https://youtu.be/ZB4vYdwE3lo), in two video boxes (D-428); each video's description links to the other.
