@@ -57,6 +57,24 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-lights-on-ai-study",
+    date: "2026-12-25",
+    title: "Lights On: does a better AI player win?",
+    image: { src: "/site/news/lights-on-ai-study.webp", alt: "The top of the study's picture, Lights On: does a better AI player win? Three findings in boxes: Normal is fair at every table, Normal always beats Easy, Easy suits five, seven or eight players; below, the first rows of the table of how often the crew wins", width: 1200, height: 675 },
+    body: [
+      "Lights On has two levels of AI players, Easy and Normal, and seats three to eight. Is a round fair at every one of those tables, and is Normal really better? To find out, Claude let the AI players play 150,000 rounds among themselves. The rounds ran through the game's real rules, and every AI player saw only what a player sees.",
+      "<b>Normal is fair at every table.</b> When everybody plays at Normal, the crew wins between 45 and 52 of 100 rounds, with three players as with eight. That is no accident: how many lights the crew needs, and how many cards the night lasts, are set for each number of players.",
+      "<b>Normal beats Easy, always.</b> With both levels at the table, Normal makes more points at every number of players, as crew and as stargazer. The gap is widest with three players, 3.2 points a round against 1.9, and shrinks to about half a point with seven or eight. An Easy crew against Normal stargazers hardly has a chance: it wins 3 to 8 rounds of 100.",
+      "<b>Easy among themselves depends on the table.</b> With five, seven or eight players the crew wins 46 to 50 of 100 rounds. With three, four or six it wins only 19 to 28: at those tables it needs eight lights instead of five or six, and Easy crews rarely get that far. So if AI players fill most of a small table, Normal gives the better game.",
+      "What a simulation can't show is the talking. AI players judge each other by their moves alone; people promise, accuse and lie. The whole picture is on the game's page under <i>AI players compared</i>, and the write-up, with every number and how to run it again, is in extra-games.",
+    ],
+    links: [
+      { href: "/games/lights-on", text: "Lights On" },
+      { href: "/site/games/lights-on/ai-study.webp", text: "The whole picture" },
+      { href: `${EXTRA}/blob/main/docs/lights-on-ai.md`, text: "The study's write-up in extra-games" },
+    ],
+  },
+  {
     id: "2026-12-24-lights-on",
     date: "2026-12-24",
     title: "Lights On, a new game of cables, lies and stars",
