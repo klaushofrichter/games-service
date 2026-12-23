@@ -6436,6 +6436,10 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   mini site". *Lights On: crew or stargazer? A game for the Game Table*
   (https://youtu.be/xE0yD8Jhhy4) and *Lights On: how it works, on the Game Table*
   (https://youtu.be/ZB4vYdwE3lo), in two video boxes (D-428); each video's description links to the other.
+- **D-453 · 2026-12-22 · Klaus** — **A new version of Lights On's first video.** Klaus wants YouTube's card for the other video at
+  the end, in the upper right, so the closing card keeps that area free (x 1256–1878, y 140–490 of 1920 × 1080). YouTube can't
+  replace a video's file: the page now links to https://youtu.be/6BEIutSw_3U, and the first upload (D-452) goes away. Closing
+  cards of later videos leave the same area free.
 - **D-454 · 2026-12-22 · Klaus** — **News entries appear by themselves on their date.** Klaus, on the articles for 24 and 25 December:
   "ok, lets schedule both". *Implementation (Claude):* an entry whose `date` is still to come is on neither the page nor the feed;
   it appears when that day begins in US Central time, without a release (`publishedNews`, `newsDay`; the server makes the news

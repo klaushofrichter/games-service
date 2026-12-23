@@ -67,7 +67,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/tRYmU8O3peA", // Nebula Express, how to play (D-428)
   "https://youtu.be/IyGeMJ0ZEXk", // Mahjong solitaire, a minute (D-440)
   "https://youtu.be/vhQdmEQTrg8", // Mahjong for four, a minute (D-440)
-  "https://youtu.be/xE0yD8Jhhy4", // Lights On, the story (D-452)
+  "https://youtu.be/6BEIutSw_3U", // Lights On, the story (D-452)
   "https://youtu.be/ZB4vYdwE3lo", // Lights On, how it works (D-452)
 ]);
 
