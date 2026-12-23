@@ -117,18 +117,20 @@ describe("the phone's Rules sheet (D-436)", () => {
       ["Time to claim a discard", "Multiplayer"],
       ["Time per turn", "Multiplayer"],
       ["Draw automatically", "Multiplayer"],
-      ["Lantern festival tiles", "Festival"],
       ["Deal number", "General"],
     ]);
     expect(shown[0]).not.toHaveProperty("group");
     // Choices read as their labels; a switch and a number keep their value (the phone shows On/Off and the number).
-    expect(shown.map((s: { text?: string }) => s.text)).toEqual(["Hong Kong", "Dragon", undefined, "5 seconds", "No limit", undefined, "None", undefined]);
+    expect(shown.map((s: { text?: string }) => s.text)).toEqual(["Hong Kong", "Dragon", undefined, "5 seconds", "No limit", undefined, undefined]);
     expect(shown[3].value).toBe("5");
     expect(shown[5]).toEqual({ label: "Draw automatically", value: false, group: "Multiplayer" });
     // The games list carries the groups to the board.
     const lantern = (await t.ok("GET", "/games")).find((g: { id: string }) => g.id === "lantern");
     expect(lantern.settings[1].group).toEqual({ id: "solo", title: "Solo", note: "One player alone at the board." });
     await t.ok("POST", "/game/select", { gameId: "plain-lantern" });
-    expect((await t.ok("GET", "/state")).game.settingsShown.some((s: object) => "group" in s)).toBe(false);
+    const plain = (await t.ok("GET", "/state")).game.settingsShown;
+    expect(plain.some((s: object) => "group" in s)).toBe(false);
+    // A setting that doesn't apply is left out, as on the board (D-449): the pearl belongs to the dragon.
+    expect(plain.map((s: { label: string }) => s.label)).not.toContain("The dragon's pearl");
   });
 });

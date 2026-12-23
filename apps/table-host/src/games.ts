@@ -94,6 +94,10 @@ export function sourceMeta(g: InstalledGame): { gameSource?: string } {
   return g.source ? { gameSource: `${g.source.repo} ${g.source.commit} (bundle ${g.source.hash.slice(0, 12)})` } : {};
 }
 
+/** Does a setting apply with the values of the others (D-245, `when`)? */
+export const settingApplies = (s: Manifest["settings"][number], values: Record<string, unknown>) =>
+  !s.when || Object.entries(s.when).every(([k, want]) => ([] as unknown[]).concat(want).map(String).includes(String(values[k])));
+
 export function settingsWithDefaults(manifest: Manifest, given: Record<string, unknown> = {}): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const s of manifest.settings) {
@@ -114,9 +118,7 @@ export function settingsWithDefaults(manifest: Manifest, given: Record<string, u
   }
   // A setting that doesn't apply with the others' values keeps its default (D-245).
   for (const s of manifest.settings) {
-    if (!s.when) continue;
-    const on = Object.entries(s.when).every(([k, want]) => ([] as unknown[]).concat(want).map(String).includes(String(out[k])));
-    if (!on) out[s.key] = s.default;
+    if (!settingApplies(s, out)) out[s.key] = s.default;
   }
   return out;
 }
