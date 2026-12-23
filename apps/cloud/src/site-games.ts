@@ -305,14 +305,14 @@ export const GAME_PAGES: GamePage[] = [
       { youtubeId: "6BEIutSw_3U", title: "Lights On: crew or stargazer? A game for the Game Table" },
       { youtubeId: "ZB4vYdwE3lo", title: "Lights On: how it works, on the Game Table" },
     ],
-    // The AI study's infographic (extra-games E-224), like Copper Pipes' (D-413).
+    // The AI study's infographic (extra-games E-229), like Copper Pipes' (D-413).
     picture: {
-      src: "/site/games/lights-on/ai-study-small.webp", width: 720, height: 844,
+      src: "/site/games/lights-on/ai-study-small.webp", width: 720, height: 847,
       full: "/site/games/lights-on/ai-study.webp",
       head: "AI players compared",
       title: "Does a better AI player win?",
-      alt: "Lights On: does a better AI player win? How often the crew wins with three to eight players when crew and stargazers play at Easy or Normal, and the points each level makes in a round; from 150,000 simulated rounds.",
-      note: "150,000 simulated rounds with three to eight players: Normal is fair at every table and always beats Easy. A click or tap opens the whole picture.",
+      alt: "Lights On: does a better AI player win? How often the crew wins with three to eight players when crew and stargazers play at Easy, Normal or Hard, and the points each level makes in a round; from 240,000 simulated rounds.",
+      note: "240,000 simulated rounds with three to eight players: Normal and Hard are fair at every table, and the better team wins. A click or tap opens the whole picture.",
     },
     dev: [
       { text: "The real night sky without a network: some 480 stars and 38 constellations come with the game, the planets and the Moon are computed, and the board draws them for the table's time zone, a city or any latitude and longitude, at the moment the game began.", links: ["games/lights-on/assets/astro.js", "games/lights-on/assets/skyview.js", "scripts/lights-on-sky.py", "docs/lights-on-sky-licence.md"] },
