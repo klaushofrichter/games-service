@@ -67,6 +67,13 @@ const t0 = Date.now();
 const $ = (id) => document.getElementById(id);
 let leaving = false;
 
+// Drawn (D-467): two frames after the first, the computer page hears it, and the dark cover over the browser goes. Not
+// later than 3 s, whatever the browser says about its frames.
+const drawn = new Promise((done) => {
+  setTimeout(done, 3000);
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150)));
+}).then(() => fetch(`${STATUS}?drawn=${Math.round(performance.now())}`, { cache: "no-store", keepalive: true })).catch(() => {});
+
 // What the computer page says (boot-progress.mjs bootStatus): the line of what happens now, the steps, a note.
 const show = (s) => {
   if (leaving || !s) return;
@@ -106,6 +113,7 @@ async function askTable() {
     $("now").textContent = "Opening the board…";
     document.querySelectorAll("li").forEach((li) => (li.className = "done"));
     document.body.dataset.state = "board";
+    await Promise.race([drawn, new Promise((r) => setTimeout(r, 4000))]);
     return location.replace(BOARD);
   } catch {
   } finally {

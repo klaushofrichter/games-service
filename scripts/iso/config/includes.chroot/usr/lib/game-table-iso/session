@@ -60,13 +60,20 @@ progress_lines() { local n=0; while IFS= read -r line; do printf '%s\n' "$line";
 export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/minor-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 
 NODE=/opt/game-table/node/linux-x64/node
-"$NODE" /usr/lib/game-table-iso/computer-page.mjs --port 8090 --board http://localhost:8080/board/ --progress "$PROGRESS" >>"$LOGDIR/computer-page.log" 2>&1 &
+# A felt-coloured cover over the screen until the browser has drawn the starting page (D-467): Chromium's window can be
+# white for a moment before that. The page tells the computer page, which writes the file.
+DRAWN="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-drawn"
+rm -f "$DRAWN"
+"$NODE" /usr/lib/game-table-iso/cover.mjs --until "$DRAWN" 2>&1 | stamp &
+
+"$NODE" /usr/lib/game-table-iso/computer-page.mjs --port 8090 --board http://localhost:8080/board/ --progress "$PROGRESS" --drawn "$DRAWN" >>"$LOGDIR/computer-page.log" 2>&1 &
 page=$!
 
 # The kiosk browser, as the starter would open it (scripts/package/launch.ts kioskArgs, its profile), but at once, on
 # the "starting" page, which goes to the board when the table answers. The page is a file of the stick (D-442): it
 # shows without waiting for any server. --force-dark-mode: until a page draws, Chromium's window is dark, not white
-# (the board and the games set their own colours; none asks for the system's).
+# (the board and the games set their own colours; none asks for the system's). --disable-backgrounding-occluded-windows:
+# it draws under the cover too (D-467).
 PROFILE="$HOME/.local/share/game-table/kiosk-browser"
 pkill -f -- "--user-data-dir=$PROFILE" 2>/dev/null
 for i in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/8090) 2>/dev/null && break; sleep 0.25; done
@@ -74,6 +81,7 @@ for i in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/8090) 2>/dev/null && break;
 mark "time zone: $(timedatectl show -p Timezone --value 2>&1) ($(cat "$HOME/.config/game-table-iso/time-zone" 2>/dev/null || echo 'none kept'))"
 /usr/bin/chromium --kiosk "--user-data-dir=$PROFILE" --no-first-run --noerrdialogs --password-store=basic \
   --autoplay-policy=no-user-gesture-required --disable-pinch --overscroll-history-navigation=0 --force-dark-mode \
+  --disable-backgrounding-occluded-windows \
   file:///usr/lib/game-table-iso/starting.html >/dev/null 2>&1 &
 browser=$!
 mark "kiosk browser started (the starting page)"

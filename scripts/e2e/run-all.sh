@@ -75,6 +75,7 @@ CHECKS=(
   "2   15  service_lost.py"
   "4    8  setting_groups.py"
   "4    6  stick_starting.py"
+  "2    8  stick_cover.py"
 )
 SHARDS=4
 
