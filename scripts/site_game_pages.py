@@ -1391,7 +1391,7 @@ def orbit_burn(g):
     g.finish(60)
     board.wait_for_selector(".ob-win:not([hidden])", timeout=30000)
     time.sleep(3)
-    g.shot("winner", "After the last race: the winner's ship flies through the finish gate, with everybody's points race by race.")
+    g.shot("winner", "After the last race: whoever won flies through the finish gate, beside everybody's points race by race.")
     board.locator(".ob-win").click()
     g.stats("results", "Awards and Results after three races, in the game's own look.")
     g.setup(8, ["Klaus"], 7, {"map": "grave-of-titans", "laps": "2", "races": "1"})
