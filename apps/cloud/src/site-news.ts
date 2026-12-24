@@ -58,6 +58,25 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-orbit-burn",
+    date: "2026-12-28",
+    title: "Orbit Burn, a space race with no manners",
+    image: { src: "/site/orbit-burn.webp", alt: "Orbit Burn on the board: a race track of broken stone slabs around a dead moon, four ships between the narrows, the red wall and the refuelling station, two screens in the middle with the round and the last moves, and the players' boxes at the edges", width: 1600, height: 900 },
+    body: [
+      "Orbit Burn is a new game in extra-games, on every table now. It is a game of our own, made for Game Table, for two to eight pilots; AI pilots fill empty seats, at two levels.",
+      "Worn-out ships race around a dead world. You hold three movement cards on your phone, from one to six. Every round <b>everybody picks one in secret</b> and pushes it off the phone. Then all are shown, and the ships fly one after another, the leader first, exactly as far as the card says. Nobody flies over another ship: in the narrows there is one lane only, which makes it a good place to be in the way.",
+      "Everybody has to <b>stop once for fuel</b> before the last lap begins, and whoever leads may not fly a six. If your ship can go more than one way, the spaces light up and you drag it to one of them, on the board or on the phone. Whoever crosses the line in the same round shares the place.",
+      "And everybody has <b>one modifier</b>, a trick for the race. There are nine: a Gravity Well takes a space from the leader, a Hyper Jump goes over the ship in front of you, a Sidestep over a wall. Three tracks, each in both directions, two to four laps, and one race or a series of three or five make every evening another one. Claude had the AI pilots fly many thousands of races to find out how big a push the back of the grid needs at the start.",
+      'Two short videos show the game: <a href="https://youtu.be/NcUQeGGW5jk">A space race with no manners</a> tells the story in a minute, and <a href="https://youtu.be/DNGN2SpsXXc">How it flies</a> goes through the moves in two. The pictures and sounds are AI generated, made with Higgsfield.',
+    ],
+    links: [
+      { href: "/games/orbit-burn", text: "Orbit Burn" },
+      { href: "https://youtu.be/NcUQeGGW5jk", text: "Orbit Burn: a space race with no manners (video)" },
+      { href: "https://youtu.be/DNGN2SpsXXc", text: "Orbit Burn: how it flies (video)" },
+      { href: `${EXTRA}/tree/main/games/orbit-burn`, text: "The game's folder in extra-games" },
+    ],
+  },
+  {
     id: "2026-12-25-lights-on-ai-study",
     date: "2026-12-25",
     title: "Lights On: does a better AI player win?",
