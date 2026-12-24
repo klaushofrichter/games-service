@@ -18,10 +18,13 @@ Thirteen 1920×1080 desktop backgrounds that show the game table, made for the G
 | `game-table-mahjong.jpg` | Mahjong in the manner of a Hokusai woodblock print: Mount Fuji above a lake with fishing boats and cranes, and on a hill a row of banners with the wind and dragon tiles (東 南 西 北 中 發) and the bird of the one of bamboo |
 | `game-table-lights-on.jpg` | Lights On: a line worker on a wooden pole joins two cables with a golden spark, a street of the dark old city lights up below, and far behind a stargazer looks at the sky |
 | `game-table-lights-on-stargazer.jpg` | Lights On: a stargazer and a cat on a roof under the Milky Way, one lit street in the sleeping city, and a constellation shaped like a lightning bolt |
+| `game-table-orbit-burn-broken-moon.jpg` | Orbit Burn, a space race: five worn metal racers in bright colours chase each other towards a shattered moon with a glowing core |
+| `game-table-orbit-burn-iron-ring.jpg` | Orbit Burn: a chase through a ring-shaped shipyard in orbit, sparks flying where the orange racer comes close to the steel wall |
+| `game-table-orbit-burn-asteroids.jpg` | Orbit Burn: the whole field bursts out of an asteroid belt straight at you, a yellow racer in front |
 
 **Layout:** the subject sits centre-right. The left part, where a desktop's icon column usually is
 (about the left 430 px and the top half), and the far right edge are kept dark and empty, so icons
-there stay readable (the GE150 and Skat pictures reach into the top-right corner). No text in the pictures, apart from the tile characters on the Mahjong banners.
+there stay readable (the GE150 and Skat pictures reach into the top-right corner, and in the Orbit Burn asteroid belt a racer flies at the upper left). No text in the pictures, apart from the tile characters on the Mahjong banners.
 The Copper Pipes title picture is the exception to both: its board fills the screen, and its title arches over the Boiler.
 
 On Klaus's table PC they live in `~/Pictures/game-table-wallpapers/`. A script there picks one at
