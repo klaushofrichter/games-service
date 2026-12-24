@@ -1014,6 +1014,9 @@ function renderLobby(p) {
       : `<div class="card"><div class="eyebrow">Up next</div><div class="display" style="font-size:1.5em;margin:4px 0 14px">${esc(state.game.name)}</div>
          <div class="ready-status ${p.ready ? "ok" : ""}"><span class="dot"></span>${p.ready ? "You are ready" : "You are not ready yet"}</div>
          <button class="${p.ready ? "" : "primary"} big" id="ready">${p.ready ? "Switch to not ready" : "Switch to ready"}</button></div>`;
+  } else if (state.phase === "finished" && state.resultPending) {
+    // The board still shows the last moves (D-461): the result comes when it has.
+    action = `<div class="card"><div class="eyebrow">The end</div><div class="display" style="font-size:1.3em;margin-top:6px">Watch the last moves on the board</div></div>`;
   } else if (state.phase === "finished" && state.summary) {
     const t = state.summary.table;
     action = `<div class="card"><div class="eyebrow">Result</div><div class="display" style="font-size:1.3em;margin-top:6px">${esc(state.summary.text)}</div>

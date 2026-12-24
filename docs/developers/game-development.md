@@ -430,7 +430,7 @@ export function mount(root, ctx) {
 - **`update(view, events, info)`** is called with every change (and when `info` changes, with `events` empty). Make
   it cheap and idempotent: redraw from `view`, animate only `events` you have not shown yet.
 - **`whenIdle()`** (strongly recommended if you animate): resolve when every event sent so far has been shown. The
-  platform waits for it before an AI player moves, before phones see an AI's move, and before **Awards and Results**; the
+  platform waits for it before an AI player moves, before phones see an AI's move, before the phones say who won (D-461), and before **Awards and Results**; the
   table's own board paces the game (remote boards don't), and after 20 s without an answer the platform goes on. Without
   it the platform assumes the board shows everything at once. Never let it wait forever (resolve when nothing is
   queued).

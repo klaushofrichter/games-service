@@ -120,4 +120,46 @@ describe("AI players at the board's pace", () => {
     expect(Array.isArray(d.ai) && Array.isArray(d.decks) && Array.isArray(d.trace)).toBe(true);
     expect(d.trace.some((x: { what: string }) => /^moves: guess/.test(x.what))).toBe(true);
   });
+
+  it("the phones hear who won once the board has shown the end, and nothing of it before (D-461)", async () => {
+    for (const how of ["shown", "silent", "gone"] as const) {
+      t = await testHost({ boardPacing: true, boardPaceTimeoutMs: how === "silent" ? 300 : 60_000 });
+      const ann = await t.joinDeck("Ann"), ben = await t.joinDeck("Ben");
+      open.push(ann, ben);
+      await t.ok("POST", "/game/select", { gameId: "coin-flip", settings: { rounds: 1, roundSeconds: 0 } });
+      const b = await board(false);
+      let seq = 0;
+      b.ws.on("message", (raw) => { const m = JSON.parse(String(raw)); if (m.ch === "game" && m.type === "board" && m.payload.seq) seq = m.payload.seq; });
+      for (const d of [ann, ben]) await d.request("lobby", "ready", { ready: true });
+      await t.ok("POST", "/game/start");
+      const state = (d: Deck) => d.messages.filter((m) => m.ch === "lobby" && m.type === "state").at(-1)!.payload;
+      await until(() => state(ann).phase === "active");
+      await ann.request("game", "intent", { name: "guess", payload: "heads" });
+      await ben.request("game", "intent", { name: "guess", payload: "tails" });
+      await until(() => state(ann).phase === "finished" && state(ben).phase === "finished" && t!.host.table.runtime!.over !== null);
+      expect(t.host.table.state().summary).not.toBeNull(); // the board has it
+      expect([state(ann).summary, state(ben).summary, state(ann).resultPending]).toEqual([null, null, true]);
+      expect(ann.messages.some((m) => m.ch === "game" && m.type === "view" && m.payload.over)).toBe(false);
+      if (how === "shown") b.send("game", "idle", { seq });
+      if (how === "gone") b.close();
+      await until(() => !!state(ann).summary && !!state(ben).summary, 3000);
+      expect(state(ann).resultPending).toBeUndefined();
+      for (const d of open.splice(0)) d.close();
+      await t.close();
+      t = null;
+    }
+  });
+
+  it("a game ended from the lobby tells the phones at once (D-461)", async () => {
+    t = await testHost({ boardPacing: true, boardPaceTimeoutMs: 60_000 });
+    const ann = await t.joinDeck("Ann");
+    open.push(ann);
+    await t.ok("POST", "/ai", {});
+    await t.ok("POST", "/game/select", { gameId: "coin-flip", settings: { rounds: 3, roundSeconds: 0 } });
+    await board(false);
+    await ann.request("lobby", "ready", { ready: true });
+    await t.ok("POST", "/game/start");
+    await t.ok("POST", "/game/end");
+    await until(() => !!ann.messages.filter((m) => m.ch === "lobby" && m.type === "state").at(-1)!.payload.summary, 3000);
+  });
 });
