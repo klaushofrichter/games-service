@@ -862,6 +862,78 @@
    "caption": "After the last round: the winner, everybody's points, and how often each was crew or stargazer."
   }
  ],
+ "orbit-burn": [
+  {
+   "src": "/site/orbit-burn.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The race around a broken moon: the cards are shown on the players' boxes, and the ships move one after another, the leader first."
+  },
+  {
+   "src": "/site/orbit-burn-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Your phone: your part of the track, your modifier, and three movement cards. Pick one in secret and fly."
+  },
+  {
+   "src": "/site/games/orbit-burn/hangar.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Choose your ship on the phone. All ten fly alike; the phone remembers yours."
+  },
+  {
+   "src": "/site/games/orbit-burn/start.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "On the grid: the board lists the starting conditions, and who gets a push at the start."
+  },
+  {
+   "src": "/site/games/orbit-burn/target.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "More than one way to go: the spaces light up, and you drag your ship to one of them."
+  },
+  {
+   "src": "/site/games/orbit-burn/notice.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Somebody plays a modifier: the board shows its card and what it does."
+  },
+  {
+   "src": "/site/games/orbit-burn/about.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Your modifier, one trick for the race. Tap its picture and the phone explains it."
+  },
+  {
+   "src": "/site/games/orbit-burn/eight.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Eight ships on Grave of Titans, the largest of the three tracks: it gets crowded."
+  },
+  {
+   "src": "/site/games/orbit-burn/winner.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "After the last race: whoever won flies through the finish gate, beside everybody's points race by race."
+  },
+  {
+   "src": "/site/games/orbit-burn/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results after three races, in the game's own look."
+  }
+ ],
  "fm1-synth": [
   {
    "src": "/site/fm1-synth.webp",

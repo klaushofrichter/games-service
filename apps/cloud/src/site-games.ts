@@ -83,7 +83,7 @@ export const GUIDE: Record<string, string> = {
 };
 
 const W = "https://en.wikipedia.org/wiki/";
-/** The seventeen public games, in the order of the landing page's list. */
+/** The eighteen public games, in the order of the landing page's list. */
 export const GAME_PAGES: GamePage[] = [
   {
     id: "holdem", from: "built-in",
@@ -320,6 +320,24 @@ export const GAME_PAGES: GamePage[] = [
       { text: "One file decides what fits and what has power: the rules, the AI players, the board and the phones all use the same small functions, so they never disagree.", links: ["games/lights-on/assets/grid.js", "games/lights-on/rules.ts", "#5-the-rules-rulests"] },
       { text: "AI players with a secret: they see only what their seat sees, stargazers do the city as much harm as they can, and the crew remembers who made things worse. Thousands of simulated rounds balanced the lights to switch on, the cards in a round and the number of stargazers for every table.", links: ["games/lights-on/ai/agent.ts", "scripts/lights-on-game-sim.ts", "#7-ai-players"] },
       { text: "The table remembers a player's portrait by name for the next game, in the game's own data on the table.", links: ["games/lights-on/assets/portraits.js", "#data-the-game-keeps-on-the-table"] },
+    ],
+  },
+  {
+    // An original game (extra-games E-230 on): no other game is named or linked (D-462).
+    id: "orbit-burn", from: "extra",
+    line: "A space race with no manners: secret cards, narrow lanes, one stop for fuel.",
+    lede: "Worn-out ships race around a dead world. Every round everybody picks one of three movement cards on their phone, in secret. Then all are shown, and the ships fly one after another, the leader first, exactly as far as the card says. Nobody flies over another ship: block the narrows, look for a way past, and stop once for fuel before the last lap. Everybody also has one modifier, a trick for the race: borrow the leader's speed, jump over a ship, slip over a wall. Three tracks, for up to four, six and eight ships, each in both directions; one race or a series; AI pilots at two levels for the empty seats. The art and the sounds are AI generated, made with Higgsfield.",
+    links: [],
+    video: [
+      { youtubeId: "NcUQeGGW5jk", title: "Orbit Burn: a space race with no manners, on the Game Table" },
+      { youtubeId: "DNGN2SpsXXc", title: "Orbit Burn: how it flies, on the Game Table" },
+    ],
+    dev: [
+      { text: "Everybody chooses at the same time, then the ships move in order (`turnModel: \"simultaneous\"`): the rules keep each card secret until the last one is in, fix the order of the round, and stop only where a ship has more than one way to go.", links: ["games/orbit-burn/rules.ts", "games/orbit-burn/engine/race.ts", "#5-the-rules-rulests"] },
+      { text: "One ship, two screens: the spaces it can reach light up on the board and on the phone's own map, and it can be dragged on either; both use the same small drag helper and the same track.", links: ["games/orbit-burn/assets/drag.js", "games/orbit-burn/assets/maps.js", "games/orbit-burn/deck.js", "#9-the-board-ui-boardjs"] },
+      { text: "A card pushed off the phone with the platform's sling. While the others still fly, the next card can be chosen already, and waits for the round to begin.", links: ["games/orbit-burn/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { text: "A balance found by simulation: AI-only races through the real rules set the start push for the back of the grid, for every track and number of ships, and showed which modifiers to keep.", links: ["scripts/orbit-burn-sim.ts", "games/orbit-burn/engine/race.ts", "games/orbit-burn/ai/agent.ts", "#7-ai-players"] },
+      { text: "The platform's Awards and Results window in the game's own look: the game's `board.css` styles it only while its last screen is on the board, so no other game changes.", links: ["games/orbit-burn/board.css", "games/orbit-burn/board.js"] },
     ],
   },
   {
