@@ -144,7 +144,7 @@ export const LIGHTS_ON_FAQ: GameFaq = {
         {
           id: "throw-away",
           q: "How do I throw away a card I can't use, such as a New fuse when no fuse is blown?",
-          a: "On your turn, tap the card on your phone, then <b>Throw away</b> and <b>Throw it away</b>. That works for every card. Or fling it onto the board and drop it on the bin. Either way it is your turn, and you draw a new card. From the phone the card goes face down; on the board everybody has seen it.",
+          a: "On your turn, drag the card down, below your hand, and drop it on <b>Throw away</b>; then confirm with <b>Throw it away</b>. Or tap the card, then the same two buttons. That works for every card. Or fling it onto the board and drop it on the bin. Either way it is your turn, and you draw a new card. From the phone the card goes face down; on the board everybody has seen it.",
           picture: { src: `${LO}throw-away.webp`, width: 360, height: 360, kind: "phone", alt: "The phone with the New fuse card chosen among five cards; below them the buttons Throw away and, greyed out, Insert it, because no fuse is blown." },
         },
         {
