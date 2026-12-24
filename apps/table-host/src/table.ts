@@ -276,6 +276,9 @@ function inheritColor(p: Player, color: string | undefined) {
   p.keptColor = color;
 }
 
+/** How many times the board's usual time to answer the phones wait for a game's end on it (D-461). */
+const RESULT_PATIENCE = 3;
+
 export class Table extends EventEmitter {
   private players = new Map<string, Player>();
   layout: SeatLayout = 4;
@@ -2482,7 +2485,9 @@ export class Table extends EventEmitter {
     if (terminated) this.metrics.gamesTerminated++;
     else this.metrics.gamesPlayed++;
     this.metrics.totalGameMs += ms;
+    const sent = this.boardSent, waits = this.endsOnBoard;
     this.emit("game", events);
+    this.awaitResult(waits && this.boardSent > sent ? this.boardSent : 0);
     this.changed();
     const running = this.runningLog;
     this.runningLog = null;
@@ -2691,6 +2696,7 @@ export class Table extends EventEmitter {
     this.boardShown = n;
     if (this.clockHold && n >= this.clockHold.seq) this.releaseClock(); // before the phones get it (D-396)
     this.emit("boardShown", n);
+    this.showResult();
   }
   /** The table's own board starts or ends its screensaver (D-328); the phones at the table hear of it. */
   /**
@@ -2731,7 +2737,34 @@ export class Table extends EventEmitter {
       this.boardShown = this.boardSent;
       this.releaseClock();
       this.emit("boardShown", this.boardShown);
+      this.showResult();
     }
+  }
+  /**
+   * The phones hear how a game ended once the table's board has shown its end (D-461): the number of the game's last
+   * message, 0 when nothing is waited for. A board that never answers is given `RESULT_PATIENCE` times the usual time:
+   * it may have a whole round to replay.
+   */
+  private endSeq = 0;
+  private endTimer?: NodeJS.Timeout;
+  /** A game that ended by itself, on a table whose board paces it: its phones wait for the board. */
+  get endsOnBoard() {
+    return this.pacedByBoard && (this.runtime?.log.at(-1) as { reason?: string } | undefined)?.reason !== "terminated";
+  }
+  /** The game is over, and the board is still showing how. */
+  get resultPending() {
+    return this.phase === "finished" && this.endSeq > this.boardShown;
+  }
+  private awaitResult(seq: number) {
+    clearTimeout(this.endTimer);
+    this.endSeq = seq;
+    if (seq) (this.endTimer = setTimeout(() => this.showResult(true), this.boardPaceTimeoutMs * RESULT_PATIENCE)).unref();
+  }
+  /** The board has shown the end (or takes too long): the phones get the result. */
+  private showResult(late = false) {
+    if (!this.endSeq || (!late && this.boardShown < this.endSeq)) return;
+    this.awaitResult(0);
+    if (this.phase === "finished") this.changed();
   }
   /** The last game message the local board has shown (D-141). */
   get shownOnBoard() {

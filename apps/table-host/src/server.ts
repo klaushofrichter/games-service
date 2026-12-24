@@ -234,6 +234,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     return { ...s, remote: { ...s.remote, boardControl: false, watching: true, mayJoin, watcherId: table.watcherIdOf(session) ?? undefined } };
   };
   /** The serialised state is shared by clients that see the same: the table's, remote decks, remote boards by their rights. */
+  /** A phone hears that the game is over, and how only once the board has shown it (D-461). */
+  const forDeck = (state: ReturnType<typeof forClient>) => (table.resultPending ? { ...state, summary: null, resultPending: true } : state);
   const stateKind = (c: Client) =>
     !c.remote ? "local" : c.session === undefined ? "remote" : table.hasRemotePlayer(c.session) ? `board:p${table.mayJoin(c.session) ? "j" : ""}` : `board:w${table.mayJoin(c.session) ? "j" : ""}:${table.watcherIdOf(c.session) ?? ""}`; // a watcher's carries their id (D-221)
 
@@ -264,9 +266,10 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     const text = new Map<string, string>();
     for (const c of clients) {
       if (c.role === "pending") continue;
-      const kind = stateKind(c);
+      const deck = c.role === "deck" && table.resultPending;
+      const kind = `${stateKind(c)}${deck ? ":deck" : ""}`;
       let t = text.get(kind);
-      if (t === undefined) text.set(kind, (t = JSON.stringify(envelope("lobby", "state", forClient(!!c.remote, state, c.session), { stateRev: state.stateRev }))));
+      if (t === undefined) text.set(kind, (t = JSON.stringify(envelope("lobby", "state", deck ? forDeck(forClient(!!c.remote, state, c.session)) : forClient(!!c.remote, state, c.session), { stateRev: state.stateRev }))));
       sendText(c.ws, t);
     }
   });
@@ -290,9 +293,12 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     // An AI player's move reaches the decks once the local board has shown it (D-143), so a phone says "Waiting for
     // Rosa" while the board shows Rosa's move, not the move before. Everything else goes at once, after what is held.
     const hold = seq > 0 && table.changeByAi && table.pacedByBoard && !rt.over;
+    // The last message of a game: the phones say that the board shows the end, and get the result after it (D-461).
+    const ending = seq > 0 && rt.over && table.endsOnBoard;
     for (const c of list) {
       if (c.role === "board") sendText(c.ws, board);
-      if (c.role === "deck") {
+      if (c.role === "deck" && ending) held.delete(c);
+      else if (c.role === "deck") {
         const v = table.viewFor(c.playerId);
         if (!v) continue;
         // afterBoard: the phone gets this once the board has shown it, so it need not stage the moves again (D-157).
@@ -860,7 +866,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     const reply = (type: string, payload: unknown, seq?: number) => send(ws, envelope("system", type, payload, seq === undefined ? {} : { seq }));
     /** After the welcome: the lobby state as this client sees it, and the running game. */
     const welcomeState = () => {
-      send(ws, envelope("lobby", "state", forClient(remote, table.state(), client.session)));
+      const state = forClient(remote, table.state(), client.session);
+      send(ws, envelope("lobby", "state", (client.role as Client["role"]) === "deck" ? forDeck(state) : state));
       if (table.inGame) sendGame([client], []);
     };
     /** One deck per player (D-133): this window replaces the player's older ones, which are told so. */
