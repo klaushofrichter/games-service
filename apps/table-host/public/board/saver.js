@@ -73,6 +73,9 @@ export const WALLPAPERS = [
   "game-table-mahjong",
   "game-table-lights-on",
   "game-table-lights-on-stargazer",
+  "game-table-orbit-burn-broken-moon",
+  "game-table-orbit-burn-iron-ring",
+  "game-table-orbit-burn-asteroids",
 ];
 export const wallpaperUrl = (name) => `/board/wallpapers/${name}.webp`;
 /** A new picture every half hour, crossfading over five seconds (D-435). */
