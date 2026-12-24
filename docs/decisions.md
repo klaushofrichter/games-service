@@ -6475,3 +6475,4 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - **Screenshots** by a new recipe in `scripts/site_game_pages.py`: Klaus and Emma by phone with two AI pilots over three races, then eight ships on the largest track. Again with `python3 scripts/site-screenshots.py ../extra-games pages orbit-burn`, then `node scripts/site-games.ts --extra ../extra-games orbit-burn`.
   - **Two videos** in two boxes (D-428): *Orbit Burn: a space race with no manners* (https://youtu.be/NcUQeGGW5jk) and *Orbit Burn: how it flies* (https://youtu.be/DNGN2SpsXXc). They become public once the page is live.
   - **An article** announces the game on Monday, 28 December at 9:00 AM Central (D-454); Klaus: "We should schedule it for Monday."
+  - The landing page grows by about 1.6 KB; its size bounds go from 116 000 to 119 000 bytes (31 900 to 32 700 compressed).
