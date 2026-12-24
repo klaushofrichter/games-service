@@ -418,6 +418,8 @@ try:
                 assert page.locator("#awards [data-aw-list=mahjong]:visible >> text=Biggest Hand").count() == 1, "Mahjong's awards"
                 page.click("#awards [data-aw=lights-on]")
                 assert page.locator("#awards [data-aw-list=lights-on]:visible >> text=Lamplighter").count() == 1, "Lights On's awards"
+                page.click("#awards [data-aw=orbit-burn]")
+                assert page.locator("#awards [data-aw-list=orbit-burn]:visible >> text=Ace Pilot").count() == 1, "Orbit Burn's awards"
                 assert page.locator("#awards [data-aw-list]:visible").count() == 1, "one game's awards"
                 # The lobby demo: a click on a step shows its scene.
                 page.locator("#demo").scroll_into_view_if_needed()

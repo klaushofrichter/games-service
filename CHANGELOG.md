@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Orbit Burn, a new game in extra-games, has its page and two videos on the website (D-462).
 - A game may put switches for looking inside it into Advanced › Developer settings (D-459).
 - A second public repository of games, minor-games, for Last Card, Liar's Dice and Mexican Train: tables, installers and the USB stick get it like extra-games (D-458).
 - The Lobby window during a game shows each player's colour, and the way it faces comes first (D-457).

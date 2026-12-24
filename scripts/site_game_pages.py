@@ -5,8 +5,9 @@
   python3 scripts/site-screenshots.py ../extra-games pages nebula-express     # Nebula Express alone
   python3 scripts/site-screenshots.py ../extra-games pages mahjong            # Mahjong alone (solo, then four players)
   python3 scripts/site-screenshots.py ../extra-games pages lights-on          # Lights On alone (six players, two rounds)
+  python3 scripts/site-screenshots.py ../extra-games pages orbit-burn         # Orbit Burn alone (four pilots over three races, then eight)
   python3 scripts/site-screenshots.py ../extra-games pages --minor=../minor-games --synth=../synth-game --ge150=../ge150pro-game
-A Table Host with the seventeen public games (built in, extra-games, minor-games, synth-game, ge150pro-game) plays each game with
+A Table Host with the eighteen public games (built in, extra-games, minor-games, synth-game, ge150pro-game) plays each game with
 AI players, and a phone where it has one, and saves 3 to 12 pictures per game for the carousel on its page: the
 settings window, the lobby, boards at several moments and player counts, phones, AI players' windows, the end. They go
 to apps/cloud/public/site/games/<id>/ as WebP (boards 1600 x 900, phones 500 px wide), and their order and captions to
@@ -1293,9 +1294,125 @@ def lights_on(g):
     g.list.sort(key=lambda s: order.index(s.get("name", s.get("reuse"))))
 
 
+# ---------- Orbit Burn (extra-games E-230 on) ----------
+
+def ob_say(ph):
+    return ph.locator(".obd-say").inner_text(timeout=2000) if ph.locator(".obd-say").count() else ""
+
+
+def ob_act(ph, armed):
+    """One step for the person on this phone, if the table waits for them: a space for the ship, or a card (with the
+    modifier as soon as it can be used, when `armed`)."""
+    if ph.locator(".obd-map .ob-target path").count():
+        b = ph.locator(".obd-map .ob-target path").last.bounding_box()
+        ph.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+        time.sleep(0.4)
+        return
+    cards = ph.locator(".obd-card[data-sling]:not(.off)")
+    if not ob_say(ph).startswith(("Choose", "You lead", "You co-lead", "You were blocked")) or not cards.count():
+        return
+    if ph.locator("[data-keep]:visible").count():
+        ph.locator("[data-keep]").click()
+    if armed and ph.locator("[data-arm]:not(.on)").count():
+        ph.locator("[data-arm]").click()
+    if not ph.locator("[data-fly]").count():
+        cards.last.click()
+    ph.locator("[data-fly]").click(timeout=3000)
+    time.sleep(0.4)
+
+
+def ob_ready(g, about=False):
+    """Ships chosen and modifiers kept on every phone, up to the first choice of a card."""
+    for k, ph in enumerate(g.phones):
+        ph.wait_for_selector(".obd-hangar:not([hidden]) [data-ship] img[src^=data]", timeout=30000)
+        ph.locator("[data-ship]").nth(2 + 4 * k).click()
+        time.sleep(0.6)
+        if about and k == 0:
+            g.shot("hangar", "Choose your ship on the phone. All ten fly alike; the phone remembers yours.", ph, "phone")
+        ph.locator("[data-ship=done]").click()
+    for k, ph in enumerate(g.phones):
+        ph.wait_for_selector(".obd-fit:not([hidden]) [data-fit]", timeout=30000)
+        if about and k == 0:
+            ph.locator(".obd-one").click()
+            ph.wait_for_selector(".obd-about:not([hidden]) p")
+            time.sleep(0.6)
+            g.shot("about", "Your modifier, one trick for the race. Tap its picture and the phone explains it.", ph, "phone")
+            ph.locator(".obd-about .fly").click()
+        ph.locator("[data-fit=keep]").click()
+
+
+def orbit_burn(g):
+    # Klaus and Emma by phone with two AI players, three races of two laps; then eight ships on the largest track.
+    # The pictures are taken when their moment comes.
+    settings = {"map": "broken-moon", "laps": "2", "races": "3"}
+    g.setup(4, ["Klaus", "Emma"], 2, settings)
+    board, seen = g.board, set()
+    g.start(0)
+    ob_ready(g, about=True)
+    wait(lambda: ob_say(g.phones[0]).startswith(("Choose", "You")), 30, "the first round")
+    time.sleep(1.5)
+    g.shot("start", "On the grid: the board lists the starting conditions, and who gets a push at the start.")
+    end = time.time() + 900
+    while time.time() < end and phase() == "active":
+        try:
+            laps = board.locator(".ob-facts").inner_text(timeout=2000)
+            rnd = int((re.search(r"Round\s*(\d+)", laps) or [0, 0])[1])
+            note = board.locator(".ob-notice:not([hidden])")
+            if note.count():
+                if "notice" not in seen and "Early" not in note.inner_text():
+                    time.sleep(0.8)
+                    g.shot("notice", "Somebody plays a modifier: the board shows its card and what it does.")
+                    seen.add("notice")
+                note.click(timeout=2000)
+            if "phone" not in seen and rnd >= 4 and ob_say(g.phones[0]).startswith("Choose"):
+                g.phones[0].locator(".obd-card[data-sling]:not(.off)").last.click()
+                time.sleep(0.8)
+                g.landing("orbit-burn-phone.webp", g.phones[0], "phone")
+                g.reuse("orbit-burn-phone.webp", "Your phone: your part of the track, your modifier, and three movement cards. Pick one in secret and fly.", "phone")
+                seen.add("phone")
+            if "orbit-burn.webp" not in seen and rnd >= 6 and "plays" in board.locator(".ob-say").inner_text(timeout=2000) and not note.count():
+                g.landing("orbit-burn.webp")
+                g.reuse("orbit-burn.webp", "The race around a broken moon: the cards are shown on the players' boxes, and the ships move one after another, the leader first.")
+                seen.add("orbit-burn.webp")
+            if "target" not in seen and board.locator(".ob-targets .ob-target:not(.still)").count() > 1:
+                time.sleep(0.5)
+                g.shot("target", "More than one way to go: the spaces light up, and you drag your ship to one of them.")
+                seen.add("target")
+            if board.locator("[data-next]").count():
+                board.locator("[data-next]").click(timeout=2000)  # the next race, with new modifiers
+            for ph in g.phones:
+                if ph.locator(".obd-fit:not([hidden]) [data-fit=keep]").count():
+                    ph.locator("[data-fit=keep]").click(timeout=2000)
+                ob_act(ph, armed=rnd >= 3)
+            time.sleep(0.15)
+        except Exception as e:
+            print("   (once more)", repr(e)[:120])
+            time.sleep(0.4)
+    g.finish(60)
+    board.wait_for_selector(".ob-win:not([hidden])", timeout=30000)
+    time.sleep(3)
+    g.shot("winner", "After the last race: the winner's ship flies through the finish gate, with everybody's points race by race.")
+    board.locator(".ob-win").click()
+    g.stats("results", "Awards and Results after three races, in the game's own look.")
+    g.setup(8, ["Klaus"], 7, {"map": "grave-of-titans", "laps": "2", "races": "1"})
+    g.start(0)
+    ob_ready(g)
+    end = time.time() + 120
+    while time.time() < end and "Round" in board.locator(".ob-facts").inner_text() and int(re.search(r"Round\s*(\d+)", board.locator(".ob-facts").inner_text())[1]) < 4:
+        try:
+            ob_act(g.phones[0], armed=False)
+        except Exception:
+            pass
+        time.sleep(0.2)
+    time.sleep(1)
+    g.shot("eight", "Eight ships on Grave of Titans, the largest of the three tracks: it gets crowded.")
+    order = ["orbit-burn.webp", "orbit-burn-phone.webp", "hangar", "start", "target", "notice", "about", "eight", "winner", "results"]
+    g.list.sort(key=lambda s: order.index(s.get("name", s.get("reuse"))))
+
+
 RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "coin-flip": coin_flip,
            "backgammon": backgammon, "liars-dice": liars_dice, "chess": chess, "mexican-train": mexican_train,
-           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "mahjong": mahjong, "lights-on": lights_on, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
+           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "mahjong": mahjong, "lights-on": lights_on, "orbit-burn": orbit_burn, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
 
 
 def save(g):
