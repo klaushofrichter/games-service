@@ -373,7 +373,7 @@ try:
                 # The games: filters and the close-up.
                 page.locator("#games").scroll_into_view_if_needed()
                 page.click(".filters [data-f=extra]")
-                assert page.locator(".game:not(.hide)").count() == 7, "extra-games has seven games"
+                assert page.locator(".game:not(.hide)").count() == 8, "extra-games has eight games"
                 # The source badge stays on top while the card is hovered and its picture zooms.
                 card = page.locator(".game:not(.hide)").first
                 card.hover()
@@ -418,6 +418,8 @@ try:
                 assert page.locator("#awards [data-aw-list=mahjong]:visible >> text=Biggest Hand").count() == 1, "Mahjong's awards"
                 page.click("#awards [data-aw=lights-on]")
                 assert page.locator("#awards [data-aw-list=lights-on]:visible >> text=Lamplighter").count() == 1, "Lights On's awards"
+                page.click("#awards [data-aw=orbit-burn]")
+                assert page.locator("#awards [data-aw-list=orbit-burn]:visible >> text=Ace Pilot").count() == 1, "Orbit Burn's awards"
                 assert page.locator("#awards [data-aw-list]:visible").count() == 1, "one game's awards"
                 # The lobby demo: a click on a step shows its scene.
                 page.locator("#demo").scroll_into_view_if_needed()
@@ -539,7 +541,7 @@ try:
             page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
             assert page.get_attribute("nav.main a.on", "href") == "/#games"
             games = page.eval_on_selector_all(".gcard", "(cs) => cs.map((c) => c.getAttribute('href'))")
-            assert len(games) == 17, games
+            assert len(games) == 18, games
             for y in range(0, page.evaluate("document.body.scrollHeight"), 500):
                 page.evaluate(f"window.scrollTo(0, {y})")
                 page.wait_for_timeout(100)
@@ -727,7 +729,7 @@ try:
         hrefs = page.eval_on_selector_all("a[href]", """(as) => [...new Set(as.map((a) => new URL(a.getAttribute('href'), location.href))
           .filter((u) => u.origin === location.origin && !(u.pathname === '/' && u.hash)).map((u) => u.pathname + u.hash))]""")
         pages = [h for h in hrefs if not h.startswith("/site/") and not h.startswith("/download")]
-        assert any(h == "/games" for h in pages) and sum(h.startswith("/games/") for h in pages) == 17, pages
+        assert any(h == "/games" for h in pages) and sum(h.startswith("/games/") for h in pages) == 18, pages
         for href in pages:
             page.goto("about:blank")  # (a link to a place on the page open already would not load it again)
             r = page.goto(BASE + href)

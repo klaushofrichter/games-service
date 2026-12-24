@@ -69,14 +69,16 @@ const EXTERNAL = new Set([
   "https://youtu.be/vhQdmEQTrg8", // Mahjong for four, a minute (D-440)
   "https://youtu.be/6BEIutSw_3U", // Lights On, the story (D-452)
   "https://youtu.be/ZB4vYdwE3lo", // Lights On, how it works (D-452)
+  "https://youtu.be/NcUQeGGW5jk", // Orbit Burn, the race (D-462)
+  "https://youtu.be/DNGN2SpsXXc", // Orbit Burn, how it flies (D-462)
 ]);
 
 describe("the games' pages (D-344)", () => {
-  it("has the landing page's cards in step with GAME_PAGES: the seventeen public games, their names, players and sources", async () => {
+  it("has the landing page's cards in step with GAME_PAGES: the eighteen public games, their names, players and sources", async () => {
     const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
     const cards = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)", name: "([^"]+)", players: "([^"]+)", src: "([a-z0-9-]+)"/g)];
     expect(cards.map((m) => m[1])).toEqual(GAME_PAGES.map((g) => g.id));
-    expect(cards).toHaveLength(17);
+    expect(cards).toHaveLength(18);
     for (const [, id, name, players, src] of cards) {
       const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
       const page = GAME_PAGES.find((g) => g.id === id)!;
@@ -138,7 +140,7 @@ describe("the games' pages (D-344)", () => {
     const dir = await (await get("/games")).text();
     expect(dir).toContain("<title>Games · Game Table</title>");
     for (const { id } of GAME_PAGES) expect(dir, id).toContain(`href="/games/${id}"`);
-    expect(dir.match(/class="gcard /g)).toHaveLength(17);
+    expect(dir.match(/class="gcard /g)).toHaveLength(18);
     expect((await get("/games/no-such-game")).status).toBe(404);
     expect((await get("/games/")).status).toBe(404);
     const all = await shots();
@@ -238,7 +240,7 @@ describe("the games' pages (D-344)", () => {
 
   it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "lights-on", "mahjong", "nebula-express", "skat"]);
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "lights-on", "mahjong", "nebula-express", "orbit-burn", "skat"]);
     expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
@@ -287,7 +289,7 @@ describe("the games' pages (D-344)", () => {
   it("shows a second video box after the first where a game has two videos (D-428)", async () => {
     await start();
     const two = GAME_PAGES.filter((g) => Array.isArray(g.video) && g.video.length > 1);
-    expect(two.map((g) => g.id)).toEqual(["nebula-express", "mahjong", "lights-on"]);
+    expect(two.map((g) => g.id)).toEqual(["nebula-express", "mahjong", "lights-on", "orbit-burn"]);
     for (const page of two) {
       const videos = page.video as { youtubeId: string; title: string }[];
       const html = await (await get(`/games/${page.id}`)).text();
@@ -370,9 +372,9 @@ describe("the counts and lists of games (D-393)", () => {
   it("says how many games there are, counted from GAME_PAGES", async () => {
     const c = gameCounts();
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
-    expect(c.GameCountWord).toBe("Seventeen");
+    expect(c.GameCountWord).toBe("Eighteen");
     expect(c.builtInWord).toBe("five");
-    expect(c.extraWord).toBe("seven");
+    expect(c.extraWord).toBe("eight");
     expect(c.minorWord).toBe("three");
     await start();
     const home = await (await get("/")).text();
