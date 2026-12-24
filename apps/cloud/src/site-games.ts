@@ -332,6 +332,14 @@ export const GAME_PAGES: GamePage[] = [
       { youtubeId: "NcUQeGGW5jk", title: "Orbit Burn: a space race with no manners, on the Game Table" },
       { youtubeId: "DNGN2SpsXXc", title: "Orbit Burn: how it flies, on the Game Table" },
     ],
+    picture: {
+      src: "/site/games/orbit-burn/ai-study-small.webp", width: 720, height: 1261,
+      full: "/site/games/orbit-burn/ai-study.webp",
+      head: "AI pilots compared",
+      title: "Does the better pilot win?",
+      alt: "Orbit Burn: does the better pilot win? How often Easy and Normal pilots win with two to eight ships, how many ships share a win, how much each of the nine modifiers helps, and how fair each place on the starting grid is; from 280,000 simulated races.",
+      note: "280,000 simulated races with two to eight ships: the better pilot wins, no modifier is a must, and every place on the grid can win. A click or tap opens the whole picture.",
+    },
     dev: [
       { text: "Everybody chooses at the same time, then the ships move in order (`turnModel: \"simultaneous\"`): the rules keep each card secret until the last one is in, fix the order of the round, and stop only where a ship has more than one way to go.", links: ["games/orbit-burn/rules.ts", "games/orbit-burn/engine/race.ts", "#5-the-rules-rulests"] },
       { text: "One ship, two screens: the spaces it can reach light up on the board and on the phone's own map, and it can be dragged on either; both use the same small drag helper and the same track.", links: ["games/orbit-burn/assets/drag.js", "games/orbit-burn/assets/maps.js", "games/orbit-burn/deck.js", "#9-the-board-ui-boardjs"] },

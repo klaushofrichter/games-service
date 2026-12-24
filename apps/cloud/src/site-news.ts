@@ -58,6 +58,44 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-30-simulations",
+    date: "2026-12-30",
+    title: "How simulated games make our games fairer",
+    roundup: true,
+    image: { src: "/site/news/simulations.webp", alt: "Three rule changes and what they did, each before and after: Orbit Burn, the last ship on the grid of four wins 19, then 25 of 100 races; Nebula Express, the first of eight companies wins 91, then 101 percent of an even share; Lights On, the crew wins about half of the rounds at every table", width: 1200, height: 675 },
+    body: [
+      "Some of our games have a study with many thousands of simulated games. Their real use is to tell us what to change. AI players play the real rules against each other, each seeing only what a player sees, and we count who wins. If one seat, one card or one side wins too often, we change a rule or teach the AI players something, and count again.",
+      "<b>Orbit Burn: a push for the back row, and two cards fewer.</b> With four ships, the last one on the starting grid won only 19 of 100 races, where 25 would be fair. Now the ships at the back fly a little further in the first round, and it wins about 25. The modifiers changed too: there were eleven, and the Deflector Shield won too often, above all in a full race. The shield now pushes less far, a Hyper Jump costs a space, and two cards that added little are gone.",
+      "<b>Nebula Express: who goes first goes first twice.</b> At first, the company that began was the last to move in round two. With eight players it won clearly less often than the others, because the first round is worth little and the second is where companies start to get in each other's way. So the first company now goes first in round two as well, and that closed most of the gap. The AI players learned as well: Hard was too timid about lanes that others might want, and now it takes the risk.",
+      "<b>Lights On: a fair chance for the stargazers.</b> Klaus suspected that the stargazers had the harder job, and the numbers agreed, once their AI players had learned to play well. Now the lights needed and the cards in a round depend on the number of players, and among good players the crew wins about half of the rounds at every table.",
+      "Simulations don't replace playing. It was Klaus, in a real game of Lights On, who saw the AI players throw away cards that could still have been useful; the log of that game showed the way round they had missed, and now they look for it. And whether a game is fun, no simulation can say.",
+    ],
+    links: [
+      { href: "/games/orbit-burn", text: "Orbit Burn" },
+      { href: "/games/nebula-express", text: "Nebula Express" },
+      { href: "/games/lights-on", text: "Lights On" },
+      { href: `${EXTRA}/blob/main/docs/decisions.md`, text: "The decisions, with the numbers, in extra-games" },
+    ],
+  },
+  {
+    id: "2026-12-29-orbit-burn-ai-study",
+    date: "2026-12-29",
+    title: "Orbit Burn: does the better pilot win?",
+    image: { src: "/site/news/orbit-burn-ai-study.webp", alt: "The top of the study's picture, Orbit Burn: does the better pilot win? Four findings in boxes: the better pilot wins, no modifier is a must, the start is fair enough, half the wins are shared; below, the first rows of Easy against Normal and of who shares the win", width: 1200, height: 675 },
+    body: [
+      "Orbit Burn looks like a game of luck: three cards in your hand, and somebody always in the way. So does it matter how well you fly? Claude let the AI pilots fly 280,000 races among themselves, with two to eight ships on all three tracks, by the game's real rules, each pilot seeing only what a player sees.",
+      "<b>The better pilot wins,</b> and the fuller the track, the clearer it is. With two ships an Easy pilot is almost as good as a Normal one: they win 48 and 52 of 100 races. With eight ships a Normal pilot wins more than twice as often as an Easy one. More ships mean more traffic, and traffic is where thinking ahead pays.",
+      "<b>No modifier is a must.</b> Computer Reset, which gives you new cards, helps the AI pilots most, and Sidestep comes next; Hyper Jump helps them least. But all nine stay within ten percent of an even share, so nobody has lost the race when the cards are dealt. And Hyper Jump rewards skill: a pilot that thinks every jump through does far better with it.",
+      "<b>The start is fair enough.</b> Whoever stands in front has a small advantage, and the ships at the back get a push in the first round to make up for it. The first run of this study showed that the push was not right yet with seven and eight ships: the fourth place won too often and the last one too rarely. We changed it, and ran the study again.",
+      "<b>You often share the win.</b> Everybody who crosses the line in the same round wins, and in about half of the races that is more than one ship. The whole picture is on the game's page under <i>AI pilots compared</i>, and the write-up, with every number and how to run it again, is in extra-games.",
+    ],
+    links: [
+      { href: "/games/orbit-burn", text: "Orbit Burn" },
+      { href: "/site/games/orbit-burn/ai-study.webp", text: "The whole picture" },
+      { href: `${EXTRA}/blob/main/docs/orbit-burn-ai.md`, text: "The study's write-up in extra-games" },
+    ],
+  },
+  {
     id: "2026-12-28-orbit-burn",
     date: "2026-12-28",
     title: "Orbit Burn, a space race with no manners",
