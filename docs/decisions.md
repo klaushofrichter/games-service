@@ -6477,3 +6477,4 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - **An article** announces the game on Monday, 28 December at 9:00 AM Central (D-454); Klaus: "We should schedule it for Monday."
   - The landing page grows by about 1.6 KB; its size bounds go from 116 000 to 119 000 bytes (31 900 to 32 700 compressed).
 - **D-463 · 2026-12-24 · Claude** — The Lights On page and its questions and answers say how a card is thrown away by dragging it below the hand (extra-games E-267, Klaus's wish); its rules are those of Lights On 2026.12.24.1.
+- **D-464 · 2026-12-24 · Klaus** — **The questions and answers say that Orbit Burn's ships differ only in their looks.** Klaus: "it's just for optics". On the FAQ page, and in the rules on the game's page (extra-games E-269).
