@@ -57,6 +57,23 @@ try:
         assert clash == [], clash
         board.screenshot(path=os.path.join(OUT, "facing-south.png"))
 
+        # A game's developer item (D-459) is in Advanced, not behind the gear; the game's other items are the reverse.
+        board.click("#settings-button")
+        board.wait_for_selector(".overlay.settings .game-settings >> text=Banners")
+        assert board.locator(".overlay.settings >> text=Show the works").count() == 0, "a developer item behind the gear"
+        board.click(".overlay.settings [data-close-overlay]")
+        board.click("#tools-button")
+        tool = board.locator(".overlay.advanced [data-game-tool]")
+        assert tool.count() == 1 and tool.get_attribute("aria-checked") == "false", "off until somebody switches it on"
+        assert board.locator(".overlay.advanced >> text=Duel: Show the works").count() == 1 and board.locator(".overlay.advanced >> text=Banners").count() == 0
+        tool.click()
+        wait(lambda: tool.get_attribute("aria-checked") == "true", 5, "the developer item switched on")
+        tool.scroll_into_view_if_needed()
+        board.screenshot(path=os.path.join(OUT, "advanced-game-tool.png"))
+        tool.click()
+        wait(lambda: tool.get_attribute("aria-checked") == "false", 5, "and off again")
+        board.click(".overlay.advanced [data-close-overlay]")
+
         # The Lobby window (D-457): the way it faces first, then the players with their colours.
         board.click("#lobby-button")
         assert board.locator(".overlay .eyebrow").all_inner_texts()[:2] in (["View", "Players"], ["VIEW", "PLAYERS"]), board.locator(".overlay .eyebrow").all_inner_texts()
