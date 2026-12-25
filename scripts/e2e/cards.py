@@ -1,4 +1,4 @@
-"""Check of the card library (D-469): every card of every design, in the two usual shapes with a game's own
+"""Check of the card library (D-469): every card of every design, in every shape the library has with a game's own
 card, an exchanged one, and the backs.
   python3 scripts/e2e/cards.py out/
 
@@ -41,6 +41,18 @@ DRAW = """async ([design, ratio, W, GAP]) => {
   await Promise.all([...urls].map((u) => { const i = new Image(); i.src = u; return i.decode().catch(() => {}); }));
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const bad = [];
+  // No picture is squeezed or stretched: as drawn, each has the proportions of its file.
+  for (const e of document.querySelectorAll('.gtc, .gtc *')) for (const pseudo of [null, '::before']) {
+    const css = getComputedStyle(e, pseudo), url = css.backgroundImage.match(/url\\("(.+?)"\\)/)?.[1] ?? (pseudo ? null : e.currentSrc);
+    if (!url) continue;
+    const art = new Image(); art.src = url; await art.decode();
+    const own = art.naturalWidth / art.naturalHeight, r = e.getBoundingClientRect();
+    let drawn = own; // cover, contain, or one side given: as it is
+    if (e.tagName === 'IMG' && !pseudo) { if (!['cover', 'contain'].includes(css.objectFit)) drawn = r.width / r.height; }
+    else { const [w, h] = css.backgroundSize.split(' '); if (/%$/.test(w) && /%$/.test(h ?? '')) drawn = (parseFloat(w) * e.offsetWidth) / (parseFloat(h) * e.offsetHeight); }
+    if (css.backgroundSize.startsWith('auto')) drawn = own;
+    if (Math.abs(drawn / own - 1) > 0.015) bad.push(`${e.closest('.gtc').getAttribute('aria-label') ?? e.className}: ${url.split('/').at(-1)} is drawn ${(drawn / own).toFixed(2)} times as wide as it is`);
+  }
   for (const e of document.querySelectorAll('.gtc[role]')) {
     const box = e.getBoundingClientRect(), name = e.getAttribute('aria-label');
     if (Math.abs(box.height / box.width - ratio) > 0.01) bad.push(`${name}: ${box.width} x ${box.height}`);
@@ -63,8 +75,9 @@ with sync_playwright() as p:
     g.route("http://x.test/**", serve)
     g.goto("http://x.test/")
     designs = g.evaluate("async () => (await import('/shared/cards.js')).DESIGNS.map((d) => d.id)")
+    ratios = g.evaluate("async () => (await import('/shared/cards.js')).RATIOS")
     for design in designs:
-        for ratio in (1.4, 1.5):
+        for ratio in ratios:
             r = g.evaluate(DRAW, [design, ratio, W, GAP])
             failed += [f"{design} {ratio}: {x}" for x in r["bad"]]
             if len(r["names"]) != 56:
@@ -83,4 +96,4 @@ failed += [f"no picture {m}" for m in sorted(set(missing))]
 for f in failed:
     print("  " + f)
 assert not failed, f"{len(failed)} problems"
-print(f"PASS cards: {len(designs)} designs, 52 cards, two jokers, an own and an exchanged card each, and the backs, in two shapes")
+print(f"PASS cards: {len(designs)} designs, 52 cards, two jokers, an own and an exchanged card each, and the backs, in the shapes {ratios}")

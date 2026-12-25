@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isJoker, newDeck } from "../packages/sdk/src/cards.ts";
-import { cardSet, deckOf, DESIGNS } from "../apps/table-host/public/shared/cards.js";
+import { cardSet, deckOf, DESIGNS, RATIOS } from "../apps/table-host/public/shared/cards.js";
 
 describe("the card library (D-469)", () => {
   it("makes the same decks as the rules' SDK: 52, 36, 32, 24 and 20 cards, or chosen ranks", () => {
@@ -66,6 +66,10 @@ describe("the card library (D-469)", () => {
     const set = cardSet({ designs: ["classic"], deck: 32 });
     for (const bad of ["2h", "zz", "X1", '"><img src=x onerror=alert(1)>', "toString", 7]) expect(set.card(bad)).toBe(set.card("back"));
     expect(set.card(null)).toContain("empty");
+  });
+  it("has only the shapes in which every picture was looked at", () => {
+    for (const ratio of RATIOS) expect(cardSet({ designs: ["classic"], ratio: ratio as 1.5 }).card("Qh")).toContain("Qh"[0]);
+    for (const ratio of [1, 1.3, 1.75, "1.5"]) expect(() => cardSet({ designs: ["classic"], ratio: ratio as never })).toThrow();
   });
   it("reads a game's own names of cards", () => {
     const set = cardSet({ designs: ["classic"], read: (c: string) => c[1] + c[0] });

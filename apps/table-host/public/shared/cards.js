@@ -25,6 +25,12 @@ export const DESIGNS = [
   { id: "speakeasy", name: "Speakeasy", hint: "Sketches from the twenties on old paper." },
 ];
 
+/**
+ * A card's height for a width of 1. Only these: poker cards, Skat cards and bridge cards. Pictures are cut at the edges to fit
+ * them, never squeezed or stretched, and scripts/e2e/cards.py looks at every card in each.
+ */
+export const RATIOS = [1.4, 1.5, 1.56];
+
 /** The library's backs: the quiet one in each design's colour, and pictures (`art`, for a game that draws a back itself). */
 export const BACKS = [
   { id: "plain", name: "Plain", hint: "One quiet colour that goes with the cards." },
@@ -93,7 +99,8 @@ function field(c, face) {
     return face === "linea" ? `<span class="gtc-mask" style="--art:url(${ART}linea-${file(r)}.webp)"></span>` : picture(`${face}-${file(r)}`, "gtc-scene");
   }
   if (court) {
-    const at = `background-position:${(COLUMN[s] * 100) / 3}% ${ROW[r] * 50}%`;
+    // Classic shows the middle of its half figures, which are wider than its narrow frame; the others all of a picture.
+    const across = face === "classic" ? [7.4, 35.8, 64.2, 92.6][COLUMN[s]] : (COLUMN[s] * 100) / 3, at = `background-position:${across}% ${ROW[r] * 50}%`;
     return HALVES.includes(face) ? `<span class="gtc-court"><i style="${at}"></i><i style="${at}"></i></span>` : `<span class="gtc-court"><i style="${at}"></i></span>`;
   }
   if (face === "travel") return `<span class="gtc-rays"></span><span class="gtc-num${r === "6" || r === "9" ? " line" : r === "T" ? " ten" : ""}">${r === "T" ? "10" : r}</span>`;
@@ -121,7 +128,7 @@ function fool(face) {
  * - `deck` (52): how many cards (52, 36, 32, 24, 20), or its ranks ("A23456").
  * - `jokers` (0): how many jokers ("X1", "X2", …, up to 4) come to it. Every second one is black.
  * - `without`: ranks ("2") or cards ("Qs") that are left out of it.
- * - `ratio` (1.4): a card's height for a width of 1.
+ * - `ratio` (1.4): a card's height for a width of 1, one of RATIOS: 1.4, 1.5 or 1.56.
  * - `extras`: the game's own cards by name, e.g. `{ wild: { name: "Wild card", sign: "★", art: url, ink: "#6a2c91" } }`. They have
  *   the frame of the chosen design: `sign` (a letter or two) stands in the corners, `art` (a picture's address) or `mark`
  *   (markup, such as an SVG) in the middle, `ink` is their colour. `face` (a picture's address) is a whole card without a frame.
@@ -132,6 +139,7 @@ function fool(face) {
  */
 export function cardSet({ designs, deck = 52, jokers = 0, without = [], ratio = 1.4, extras = {}, replace = {}, backs = ["plain"], read = (c) => c }) {
   if (!designs?.length) throw new Error("cardSet: pick the designs the game offers");
+  if (!RATIOS.includes(ratio)) throw new Error(`cardSet: cards are ${RATIOS.join(", ")} times as high as wide, not ${ratio}`);
   const offered = designs.map((id) => DESIGNS.find((d) => d.id === id) ?? fail(`cardSet: no design "${id}"`));
   for (const x of Object.keys(extras)) if (isUsual(x) || isJoker(x) || x === "back") fail(`cardSet: "${x}" is a card already`);
   const cards = [...deckOf(deck, without, jokers), ...Object.keys(extras)], known = new Set(cards), special = { ...extras, ...replace };

@@ -8,7 +8,7 @@ export interface CardSetOptions {
   deck?: 52 | 36 | 32 | 24 | 20 | string;
   jokers?: number;
   without?: string[];
-  ratio?: number;
+  ratio?: 1.4 | 1.5 | 1.56;
   extras?: Record<string, OwnCard>;
   replace?: Record<string, OwnCard>;
   backs?: (string | CardBack)[];
@@ -24,6 +24,7 @@ export interface CardSet {
   backOptions(): { value: string; label: string; hint?: string }[];
   card(card: unknown, opts?: { design?: string | null; back?: string | null; cls?: string }): string;
 }
+export const RATIOS: number[];
 export const RANKS: string;
 export const SUITS: string;
 export const DESIGNS: CardDesign[];

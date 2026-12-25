@@ -9,11 +9,11 @@
 .gtc-ix.turned { left: auto; top: auto; right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); transform: rotate(180deg); }
 .gtc.back { --back: #5c2230; background: var(--back); box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0,0,0,.4), inset 0 0 0 calc(var(--u) * 4) #efe6d2, inset 0 0 0 calc(var(--u) * 5.5) var(--back), inset 0 0 0 calc(var(--u) * 6.5) rgba(239,230,210,.35); }
 .gtc.back.b-modern { --back: #39434f; } .gtc.back.b-travel { --back: #1f5c5a; } .gtc.back.b-sky { --back: #232a55; }
-.gtc.whole { background: var(--art) center/100% 100%; }
+.gtc.whole { background: var(--art) center/cover; }
 /* A picture back: an ivory rim, and in it the picture with a gold line, both round at the corners. The picture's own frame is
    square, so its outermost part lies under the rim: cut by the round corners it would look open there. */
 .gtc.back.art { background: #efe6d2; }
-.gtc.back.art::before { content: ""; position: absolute; inset: calc(var(--u) * 4); border-radius: calc(var(--u) * 5); background: var(--art) center/108% 106%; box-shadow: inset 0 0 0 calc(var(--u) * 1.4) var(--line, #c9a45c); }
+.gtc.back.art::before { content: ""; position: absolute; inset: calc(var(--u) * .8); border: calc(var(--u) * 3.2) solid transparent; border-radius: calc(var(--u) * 8); background: var(--art) center/cover border-box padding-box; box-shadow: inset 0 0 0 calc(var(--u) * 1.4) var(--line, #c9a45c); }
 .gtc.empty { background: rgba(255,255,255,.03); border: 2px dashed rgba(255,255,255,.18); box-shadow: none; }
 .gtc.win { box-shadow: 0 0 0 calc(var(--u) * 4) #f2c65c, 0 0 calc(var(--u) * 30) rgba(242,198,92,.85); }
 .gtc-pips { position: absolute; left: 39%; right: 39%; top: 14%; bottom: 14%; }
@@ -25,7 +25,7 @@
 /* Classic */
 .gtc-classic.s-d, .gtc-classic.s-h { color: #b4161b; }
 .gtc-classic .gtc-court { position: absolute; left: 29%; right: 29%; top: calc((var(--ratio, 1.4) * 100 - 120.4) / 2 * var(--u)); bottom: calc((var(--ratio, 1.4) * 100 - 120.4) / 2 * var(--u)); border: calc(var(--u) * .8) solid #b08a45; border-radius: calc(var(--u) * 2); overflow: hidden; }
-.gtc-classic .gtc-court i { left: 0; right: 0; height: 50%; top: 0; background-image: url(cards/classic.webp); background-size: 730% 300%; }
+.gtc-classic .gtc-court i { left: 0; right: 0; height: 50%; top: 0; background-image: url(cards/classic.webp); background-size: auto 300%; }
 .gtc-classic .gtc-court i + i { top: 50%; transform: rotate(180deg); }
 
 /* Modern: signs to be read across the table, four colours */
@@ -45,7 +45,9 @@
 .gtc-travel .gtc-num { position: absolute; left: 0; right: 0; top: 25%; text-align: center; font: 700 calc(var(--u) * 62)/1 var(--display); /* Over the corners, with a rim of the suit's colour: both are the same ivory. */ z-index: 2; text-shadow: calc(var(--u) * 2.6) calc(var(--u) * 0) 0 var(--a), calc(var(--u) * -2.6) calc(var(--u) * 0) 0 var(--a), calc(var(--u) * 0) calc(var(--u) * 2.6) 0 var(--a), calc(var(--u) * 0) calc(var(--u) * -2.6) 0 var(--a), calc(var(--u) * 1.9) calc(var(--u) * 1.9) 0 var(--a), calc(var(--u) * -1.9) calc(var(--u) * 1.9) 0 var(--a), calc(var(--u) * 1.9) calc(var(--u) * -1.9) 0 var(--a), calc(var(--u) * -1.9) calc(var(--u) * -1.9) 0 var(--a); }
 .gtc-travel .gtc-num.ten { top: 31%; font-size: calc(var(--u) * 54); letter-spacing: -.07em; text-indent: -.07em; }
 .gtc-travel .gtc-num.line { text-decoration: underline; text-decoration-thickness: calc(var(--u) * 5); text-underline-offset: calc(var(--u) * 6); }
-.gtc-travel .gtc-court i { inset: 0; background-image: url(cards/travel.webp); }
+/* The pictures of Travel and Night sky are 1.4 times as high as wide: a higher card shows less of their sides. */
+:is(.gtc-travel, .gtc-sky) .gtc-court i { --wide: calc(var(--ratio, 1.4) / 1.4 * 100%); top: 0; height: 100%; width: var(--wide); left: calc((100% - var(--wide)) / 2); } :is(.gtc-travel, .gtc-sky) .gtc-court { position: absolute; inset: 0; }
+.gtc-travel .gtc-court i { background-image: url(cards/travel.webp); }
 .gtc-travel .gtc-ix { z-index: 1; left: 0; top: 0; width: calc(var(--u) * 33); padding: calc(var(--u) * 5) 0 calc(var(--u) * 4); border-radius: 0 0 calc(var(--u) * 9) 0; background: #fff6df; color: var(--a); font-size: calc(var(--u) * 31); }
 .gtc-travel .gtc-ix.turned { left: auto; top: auto; right: 0; bottom: 0; }
 .gtc-travel .gtc-ix.ten { font-size: calc(var(--u) * 27); }
@@ -60,7 +62,7 @@
 .gtc-sky .gtc-pips.ace i { width: calc(var(--u) * 48); height: calc(var(--u) * 48); }
 .gtc-sky .gtc-lines { position: absolute; inset: 0; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1; opacity: .55; }
 .gtc-sky .gtc-lines polyline { vector-effect: non-scaling-stroke; fill: none; }
-.gtc-sky .gtc-court i { inset: 0; background-image: url(cards/sky.webp); }
+.gtc-sky .gtc-court i { background-image: url(cards/sky.webp); }
 .gtc.win.gtc { box-shadow: 0 0 0 calc(var(--u) * 4) #f2c65c, 0 0 calc(var(--u) * 30) rgba(242,198,92,.85); }
 /* A game's own cards (extras): its picture in the middle, its sign in the corners, both in the design's frame. */
 .gtc-own { position: absolute; z-index: 1; left: 24%; right: 24%; top: 24%; bottom: 24%; display: grid; place-items: center; } .gtc-own img { max-width: 100%; max-height: 100%; }
@@ -73,7 +75,7 @@
 .gtc.s-k .gtc-jk { filter: grayscale(1); } .gtc-speakeasy.s-k .gtc-jk { mix-blend-mode: multiply; }
 .gtc-classic.s-j { color: #b4161b; }
 .gtc-modern.s-j { color: #7a35c4; } .gtc-modern.s-k { color: #14161a; } .gtc-modern .gtc-ix.word.word { font-size: calc(var(--u) * 20); line-height: .95; letter-spacing: 0; } .gtc-modern .gtc-jk svg { fill: currentColor; }
-.gtc-travel.s-j { --a: #4b2d6e; --b: #c9a9e6; } .gtc-travel.s-k { --a: #3b3f46; --b: #b9bec6; } .gtc-travel .gtc-court.gtc-jk, .gtc-sky .gtc-court.gtc-jk { position: absolute; inset: 0; } .gtc-travel .gtc-court.gtc-jk i, .gtc-sky .gtc-court.gtc-jk i { inset: 0; } .gtc-linea .gtc-mask.gtc-jk { left: 22%; width: 73%; } .gtc-travel .gtc-ix.word { width: calc(var(--u) * 20); }
+.gtc-travel.s-j { --a: #4b2d6e; --b: #c9a9e6; } .gtc-travel.s-k { --a: #3b3f46; --b: #b9bec6; } .gtc-linea .gtc-mask.gtc-jk { left: 22%; width: 73%; } .gtc-travel .gtc-ix.word { width: calc(var(--u) * 20); }
 .gtc-sky.s-j { color: #cfa2ff; } .gtc-sky.s-k { color: #dfe5ee; }
 .gtc-classic .gtc-court.gtc-jk { left: 20%; right: 20%; }
 
