@@ -32,7 +32,7 @@ NAMES = ["Alexandra", "Emma (AI)", "Maximilian", "Leo (AI)", "Ida (AI)", "Tom (A
 def view(**more):
     players = [dict(seat=i, name=n, stack=1200 + 35 * i, bet=0, dealt=True, folded=False, allIn=False, place=i + 1, character=None, face=None, habits={}) for i, n in enumerate(NAMES)]
     v = dict(phase="betting", street="turn", hand=19, hands=20, smallBet=40, dealer=2, board=["Th", "Jd", "Qh", "Ks"], pot=1240, toAct=2, currentBet=160, may=None, lastAction=None, log=[1], free=False,
-             journey=dict(leg=4, legs=5, left=1, next=60), over=False, players=players, result=None, held=False, turnSeconds=0, showdownSeconds=10, showing=[])
+             journey=dict(leg=4, legs=5, left=1, next=60), over=False, players=players, result=None, held=False, turnSeconds=0, showdownSeconds=10, showing=[], sign=False, signSeconds=0, showFolded=True, rest={})
     v.update(more)
     return v
 
@@ -41,12 +41,20 @@ betting = view()
 for p in betting["players"]:
     p["bet"] = 160
 betting["lastAction"] = dict(seat=1, action="raise", amount=160)
+for k in (3, 5, 6):
+    betting["players"][k].update(folded=True, bet=0)
+betting["may"] = dict(fold=True, check=False, call=160, free=None, raiseKind="raise")
+betting["may"]["raise"] = 240
 best = ["7h", "7d", "7s", "Kh", "Kc"]
 shown = {"2": ["7s", "Kc"], "0": ["7c", "9h"], "7": ["Ah", "Qh"], "4": ["2c", "2d"]}
 won = dict(seat=2, amount=1240, hand="Full house", says="a full house, sevens over kings", why="beats Alexandra's full house, sevens over nines", best=best)
 result = lambda winners: view(phase="handOver", street="river", toAct=None, board=["7h", "7d", "Kh", "9s", "3h"], result=dict(byFold=False, shown=shown, winners=winners),
-                              showing=[dict(seat=int(s), cards=c, says="full house, sevens over kings", best=best, score=[6]) for s, c in shown.items()])
-VIEWS = {"betting": betting, "result": result([won]), "shared": result([won | dict(amount=620), won | dict(seat=0, amount=620)]), "side-pot": result([won, won | dict(seat=7, amount=80, says="a pair of aces", why="beats Ida's pair of twos")])}
+                              showing=[dict(seat=int(s), cards=c, says="full house, sevens over kings", best=best, score=[6], folded=False) for s, c in shown.items()] + [dict(seat=int(s), cards=c, says="pair of sevens", best=[], score=[1], folded=True) for s, c in rest.items()], rest=rest)
+rest = {"1": ["Js", "4c"], "3": ["Tc", "8s"], "5": ["As", "5d"], "6": ["Qc", "6s"]}
+folded = lambda v: v | dict(players=[p | dict(folded=str(p["seat"]) in rest) for p in v["players"]])
+sign = view(sign=True, phase="betting", street="preflop", hand=5, smallBet=20, toAct=None, board=[], currentBet=20, pot=30, journey=dict(leg=1, legs=5, left=3, next=30))
+VIEWS = {"betting": betting, "sign": sign, "result": result([won]), "shared": result([won | dict(amount=620), won | dict(seat=0, amount=620)]), "side-pot": result([won, won | dict(seat=7, amount=80, says="a pair of aces", why="beats Ida's pair of twos")])}
+VIEWS["result"] = folded(VIEWS["result"])
 
 MOUNT = """async ([v, rot, E]) => {
   const kit = await import('/shared/board-kit.js'), m = await import('/games/holdem/board.js');
@@ -58,12 +66,16 @@ CHECK = """(rot) => {
   const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const see = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
   const name = (e) => `${e.className} "${e.textContent.trim().slice(0, 24)}"`;
-  const texts = see('.he-pot span:not([class]), .he-says.far, .he-msg, .he-verdict.far, .he-next, .he-pause, .he-bet > span:last-child, .he-act, .kit-plate, .he-count, .he-dealer').filter((e) => e.textContent.trim());
+  const texts = see('.he-pot span:not([class]), .he-potsays, .he-msg, .he-verdict.far, .he-next, .he-pause, .he-bet > span:last-child, .he-act, .kit-plate, .he-count, .he-dealer').filter((e) => e.textContent.trim());
   texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { if (!a.contains(b) && !b.contains(a) && over(words(a), words(b))) bad.push(name(a) + ' on ' + name(b)); }));
-  const things = see('.he-hole .gtc, .he-stack .he-pile, .he-bet .he-pile, .he-face'), middle = see('.he-board .gtc, .he-says.far, .he-msg, .he-verdict.far, .he-pot, .he-next, .he-pause, .he-count');
-  for (const t of things) for (const m of middle) if (over(t.getBoundingClientRect(), m.classList.contains('gtc') || m.tagName === 'BUTTON' ? m.getBoundingClientRect() : words(m), 2)) bad.push(name(m) + ' covers ' + t.className);
+  const things = see('.he-hole .gtc, .he-stack .he-pile, .he-bet .he-pile, .he-face'), middle = see('.he-board .gtc, .he-muck, .he-potsays, .he-msg, .he-verdict.far, .he-pot, .he-next, .he-pause, .he-count');
+  for (const t of things) for (const m of middle) if (over(t.getBoundingClientRect(), m.matches('.gtc, .he-muck') || m.tagName === 'BUTTON' ? m.getBoundingClientRect() : words(m), 2)) bad.push(name(m) + ' covers ' + t.className);
   for (const m of see('.he-board .gtc')) for (const t of texts) if (over(m.getBoundingClientRect(), words(t), 2)) bad.push(name(t) + ' on a shared card');
   for (const e of [...texts, ...things, ...see('.he-board .gtc')]) { const b = e.getBoundingClientRect(); if (b.left < 0 || b.top < 0 || b.right > 1920 || b.bottom > 1080) bad.push(name(e) + ' off the board'); }
+  // No words on the brass line of the felt (car.webp), straight above and below the middle.
+  if (rot % 180 === 0) for (const t of see('.he-pot span:not([class]), .he-potsays, .he-msg, .he-verdict, .he-next')) { const r = words(t); for (const y of [348, 356, 724, 732]) if (r.width && r.top + 4 < y && r.bottom - 4 > y) bad.push(name(t) + ' on the brass line'); }
+  for (const c of see('.he-sign')) { const b = c.getBoundingClientRect(); if (b.left < 0 || b.top < 0 || b.right > 1920 || b.bottom > 1080) bad.push('the sign is off the board'); }
+  for (const c of see('.he-count')) for (const e of c.children) if (e.scrollWidth > e.clientWidth + 1) bad.push(name(e) + ' runs over its sign');
   // Turned to the reader: the way "down" goes on the shared cards.
   const a = Math.round(Math.atan2(...(([m]) => [m.b, m.a])([new DOMMatrix(getComputedStyle(document.querySelector('.he-center')).transform)])) * 180 / Math.PI);
   if (((a - rot) % 360 + 360) % 360) bad.push(`turned ${a}, not ${rot}`);
@@ -111,12 +123,17 @@ with sync_playwright() as p:
                 g.mouse.move(x, y)
                 g.mouse.down()
                 g.mouse.move(x + 20, y + 20, steps=3)
-                says = says or g.locator(".he-zone").all_inner_texts()
-                g.mouse.move(*mid(f".he-zone:nth-child({k + 1})"), steps=6)
-                if g.locator(".he-zone.on").all_inner_texts() != [says[k]]:
-                    failed.append(f"chips {seat}: over {says[k]}, lit {g.locator('.he-zone.on').all_inner_texts()}")
+                says = says or g.locator(".he-zone").all_text_contents()
+                at = mid(f".he-zone:nth-child({k + 1})")
+                g.mouse.move(at[0], at[1], steps=6)
+                if g.locator(".he-zone.on").all_text_contents() != [says[k]] or not g.inner_text(".he-hint").endswith(says[k]):
+                    failed.append(f"chips {seat}: over {says[k]}, lit {g.locator('.he-zone.on').all_text_contents()}")
                 if k == 1:
                     g.screenshot(path=os.path.join(OUT, f"holdem-chips-{'free' if free else 'fixed'}-{seat}.png"))
+                    words = [q.bounding_box() for q in g.locator(".he-zone:not(.on) span").all()]
+                    for i, q in enumerate(words):
+                        if any(q["x"] < o["x"] + o["width"] and o["x"] < q["x"] + q["width"] and q["y"] < o["y"] + o["height"] and o["y"] < q["y"] + q["height"] for o in words[i + 1:]):
+                            failed.append(f"chips {seat}: words over words")
                     boxes = [q.bounding_box() for q in g.locator(".he-zone").all()]
                     for i, q in enumerate(boxes):
                         if q["x"] < 0 or q["y"] < 0 or q["x"] + q["width"] > 1920 or q["y"] + q["height"] > 1080:

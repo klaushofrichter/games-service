@@ -54,10 +54,8 @@ try:
             watch(d, name)
             join_phone(d, name, base=TABLE, key="k")
             decks[name] = d
-        a("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 6, "turnSeconds": 0, "showdownSeconds": 30}})
+        a("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 6, "turnSeconds": 0, "showdownSeconds": 30, "showFolded": False}})
         start_game(list(decks.values()), a)
-        for d in decks.values():
-            d.locator(".hed-card").nth(1).wait_for(timeout=10000)
         who = lambda seat: next(x["name"] for x in view()["players"] if x["seat"] == seat)
         turn = lambda: decks[who(view()["toAct"])]
         settled = lambda: board.wait_for_function("() => !document.querySelector('.he-fly, .sling-flight')", timeout=20000)
@@ -71,8 +69,16 @@ try:
         assert sign.locator("h2").count() == 2 and "Blinds 5 and 10" in sign.inner_text(), sign.inner_text()
         board.wait_for_timeout(400)
         board.screenshot(path=os.path.join(OUT, "holdem-sign.png"))
+        assert "Tap to continue" in sign.inner_text() and not view()["players"][0]["folded"] and view()["toAct"] is None
+        for d in decks.values():  # the phones say it, too, and can go on; the cards come after it
+            d.locator(".hed-sign:not([hidden]) [data-go]").wait_for()
+        d.screenshot(path=os.path.join(OUT, "holdem-phone-sign.png"))
+        board.wait_for_timeout(6000)
+        assert sign.is_visible(), "without a time the sign waits"
         sign.click()
         sign.wait_for(state="detached")
+        for d in decks.values():
+            d.locator(".hed-card").nth(1).wait_for(timeout=10000)
 
         # Face down; held, the near edge comes up; let go, it is down again.
         d = turn()
@@ -111,7 +117,7 @@ try:
         assert view()["street"] == "flop", view()["street"]
         settled()
 
-        # The order of the cards: with the cards open, one row of five to seven, high to low.
+        # The order of the cards: with the cards open, one row of five to seven, low to high.
         d = turn()
         ready(d)
         if not d.locator(".he-mine.open").count():
@@ -120,9 +126,10 @@ try:
         d.click("[data-sort=value]")
         names = d.eval_on_selector_all(".he-board .gtc", "els => els.map((e) => e.getAttribute('aria-label').split(' of ')[0])")
         rank = {**{str(n): n for n in range(2, 11)}, "jack": 11, "queen": 12, "king": 13, "ace": 14}
-        assert len(names) == 5 and [rank[n] for n in names] == sorted((rank[n] for n in names), reverse=True), names
+        assert len(names) == 5 and [rank[n] for n in names] == sorted(rank[n] for n in names), names
         assert d.locator(".he-board .own").count() == 2
-        d.click("[data-sort=dealt]")
+        d.click("[data-sort=best]")
+        assert len(d.eval_on_selector_all(".he-board .best", "e => e")) == 5
 
         # On the board: two taps on one's own cards check; chips to the middle bet; chips to the right of the cards call.
         seat = view()["toAct"]
@@ -248,23 +255,28 @@ try:
         assert d.locator(".hed-list li").count() == 2 and d.locator(".hed-list .place").first.inner_text() == "1"
         d.click("[data-close]")
         d.click(".hed-me")
-        d.click("[data-design=modern]")
+        assert not d.locator("[data-design]").count(), "the phones have the table's cards"
         d.screenshot(path=os.path.join(OUT, "holdem-phone-sheet.png"))
         d.click("[data-face=aviator]")
         ann = next(x["seat"] for x in view()["players"] if x["name"] == "Ann")
         wait(lambda: "aviator" in (board.locator(f'.he-face[data-seat="{ann}"] .he-pic').get_attribute("style") or ""), 6, "the portrait on the board")
-        assert d.locator(".he-mine .gtc-modern").count() == 2
+        a("POST", "/game/prefs", {"prefs": {"cards": "modern"}})
+        wait(lambda: d.locator(".he-mine .gtc-modern").count() == 2, 6, "the table's design on the phone")
         # A tap on a character (a person may be one, too) brings out one of its habits; otherwise it stands still.
         d.click(".hed-me")
         d.click("[data-face=cook]")
-        pic = board.locator(f'.he-face[data-seat="{ann}"] .he-pic.cast')
+        pic = board.locator(f'.he-face[data-seat="{ann}"] .he-pic.cast:not(.over)')
         pic.wait_for(timeout=6000)
-        at = lambda: pic.evaluate("(e) => parseFloat(getComputedStyle(e).backgroundPositionX)")
-        assert at() == 0, at()
+        over = board.locator(f'.he-face[data-seat="{ann}"] .he-pic.over')
+        assert not over.count() or not float(over.evaluate("(e) => getComputedStyle(e).opacity"))
         pic.click()
-        assert at() in (20, 40, 60), at()
-        board.wait_for_timeout(3400)
-        assert at() == 0, at()
+        # It comes softly over the calm picture, stays a second, and goes.
+        seen = [float(over.evaluate("(e) => getComputedStyle(e).opacity")) for _ in range(6) if not board.wait_for_timeout(35)]
+        assert any(0 < x < 1 for x in seen), seen
+        board.wait_for_timeout(400)
+        assert float(over.evaluate("(e) => getComputedStyle(e).opacity")) == 1
+        board.wait_for_timeout(1500)
+        assert float(over.evaluate("(e) => getComputedStyle(e).opacity")) == 0
         b.close()
     assert not errors, errors
     print("PASS holdem_train")

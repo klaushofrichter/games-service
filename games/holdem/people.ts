@@ -26,3 +26,10 @@ export function pictureFor(character: CharacterId, name: string, seat: number, t
   const w = hers(name, seat), own = CAST[character][w ? 1 : 0];
   return [own, ...(w ? WOMEN : MEN), ...FACES].find((f) => !taken.includes(f)) ?? own;
 }
+
+const CHARACTERS = new Set(Object.values(CAST).flat());
+/** The picture a person begins with: any portrait that is free. The characters are left to the AI players. */
+export function portraitFor(taken: readonly string[], random: () => number): string {
+  const free = FACES.filter((f) => !CHARACTERS.has(f) && !taken.includes(f));
+  return free[Math.floor(random() * free.length)];
+}

@@ -113,7 +113,7 @@ try:
         rdeck.locator("text=Rita").first.wait_for(timeout=20000)
         board.wait_for_selector(".overlay .invite", state="detached", timeout=10000)  # closes once Rita joins (D-164)
 
-        a("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 3, "turnSeconds": 0, "showdownSeconds": 30}})
+        a("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 3, "turnSeconds": 0, "showdownSeconds": 30, "stations": False}})
         # The board's audio running before the game starts: a headless browser without a sound device can take a while to
         # start it, and a sound asked for meanwhile is dropped (the board kit waits a second at most).
         took = board.evaluate("""async () => { const t0 = performance.now(); const { audio } = await import('/shared/board-kit.js');
@@ -125,6 +125,12 @@ try:
         board.evaluate("""() => { const all = (window.allSounds = []); const list = (window.gameTableSounds = []);
           const push = list.push; list.push = function (...a) { all.push(...a); return push.apply(this, a); }; }""")
         start_game([ann, rdeck], a)
+        # The sign with the bets: the remote player's tap takes it away on both boards.
+        rboard.locator(".he-sign").wait_for(timeout=20000)
+        board.locator(".he-sign").wait_for(timeout=15000)
+        rboard.locator(".he-sign").click()
+        board.locator(".he-sign").wait_for(state="detached", timeout=10000)
+        rboard.locator(".he-sign").wait_for(state="detached", timeout=10000)
         # the board shows hand 1 before anyone acts (on a slow machine its module may still be loading)
         board.locator(".he-hole .gtc").first.wait_for(timeout=15000)
         seat = {x["seat"]: x["name"] for x in a("GET", "/state")["players"]}
@@ -194,7 +200,7 @@ try:
             a("POST", "/layout", {"seats": seats})
             while len(a("GET", "/state")["players"]) < seats:
                 a("POST", "/ai", {})
-            a("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 2, "turnSeconds": 0, "showdownSeconds": 30}})
+            a("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 2, "turnSeconds": 0, "showdownSeconds": 30, "stations": False}})
             for x in a("GET", "/state")["players"]:
                 if x["name"] == "Ann" and not x.get("ready"):
                     ann.click("#ready")
@@ -203,6 +209,7 @@ try:
             wait(lambda: all(x.get("ready") for x in a("GET", "/state")["players"] if not x.get("ai")), 10, "humans ready")
             a("POST", "/game/start")
             wait(lambda: view()["phase"] == "betting", 10, "the deal")
+            board.locator(".he-sign").click(timeout=15000)
             # The deal is done, and the AI players before Ann or Rita have acted.
             board.wait_for_function("(n) => !document.querySelector('.he-fly, .sling-flight') && document.querySelectorAll('.he-stack .he-pile').length === n", arg=seats, timeout=30000)
             board.wait_for_timeout(500)
@@ -211,7 +218,7 @@ try:
             # The hand count (upper left facing north, lower right facing south), clear of plates and buttons;
             # the Lobby button top right.
             c = board.evaluate(CORNERS)
-            assert c["texts"] == ["BEFORETHEFLOPHand1of2Bet10"] * 2, c  # street, hand 1 of 2 (whitespace removed)
+            assert c["texts"] == ["BEFORETHEFLOPHand1of2·Bet10Thesamebettotheend"] * 2, c  # street, hand 1 of 2 (whitespace removed)
             assert board.locator(".he-street").inner_text() == "", "the street is in the corners, not the middle"
             assert c["north"].startswith("matrix(-1"), f"the upper-left count should face north: {c['north']}"
             assert c["lobby"] == "top-right", c

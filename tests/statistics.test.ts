@@ -239,13 +239,13 @@ describe("on the table", () => {
 describe("Hold'em awards", () => {
   it("counts during the game without touching earlier states, and awards the standouts", async () => {
     const game = await loadGame("holdem");
-    const { rt, clock } = start(game, 3, { hands: 6, turnSeconds: 0, showdownSeconds: 2 }, 7);
+    const { rt, clock } = start(game, 3, { hands: 6, turnSeconds: 0, showdownSeconds: 2, signSeconds: "5" }, 7);
     const states: string[] = [];
     let guard = 0;
     while (!rt.over && guard++ < 2000) {
       const s = rt.state as any;
       if (s.toAct === null) {
-        clock.advance(); // the next hand after the showdown
+        clock.advance(); // the sign with the bets, and the next hand after the showdown
         continue;
       }
       states.push(JSON.stringify(s.stats));

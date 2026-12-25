@@ -6,13 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bestHand, compareScores, evaluate5, newDeck, shuffle } from "../packages/sdk/src/cards.ts";
 import { createRng } from "../packages/sdk/src/index.ts";
-import { bestFive, chances, evaluate, toNumber } from "../games/holdem/assets/odds.js";
+import { bestFive, chances, evaluate, lineUp, toNumber } from "../games/holdem/assets/odds.js";
 import { CHARACTER_IDS } from "../games/holdem/ai/characters.ts";
 import { blindAt, legOf, legsFor } from "../games/holdem/journey.ts";
 import { legalActions, pot, type State } from "../games/holdem/rules.ts";
 import { CAST, FACES, hers, pictureFor } from "../games/holdem/people.ts";
 import { inWords, why } from "../games/holdem/words.ts";
-import { loadGame, start } from "./harness.ts";
+import { loadGame, start as begin } from "./harness.ts";
 import { runSimulation } from "../apps/table-host/src/simulation.ts";
 import { LogStore } from "../apps/table-host/src/logs.ts";
 import { replay } from "../apps/table-host/src/runtime.ts";
@@ -23,6 +23,12 @@ beforeAll(async () => {
   game = await loadGame("holdem");
 });
 
+/** A game past its first sign, with folded cards kept secret unless a test says otherwise. */
+function start(...[g, n, settings, seed, ai]: Parameters<typeof begin>) {
+  const t = begin(g, n, { showFolded: false, ...settings }, seed, ai);
+  if (t.state().sign) t.rt.submit(0, { name: "go" }, "human");
+  return t;
+}
 const hand = (s: string) => s.split(" ");
 const beats = (a: string, b: string) => compareScores(evaluate5(hand(a)), evaluate5(hand(b)));
 
@@ -117,7 +123,7 @@ describe("betting rules", () => {
   });
 
   it("awards the pot when everyone else folds, without showing cards", () => {
-    const { rt, state, clock } = start(game, 3, { turnSeconds: 0, startPoints: 200 });
+    const { rt, state, clock } = start(game, 3, { turnSeconds: 0, startPoints: 200, showdownSeconds: 10 });
     rt.submit(state().toAct, { name: "fold" }, "human");
     rt.submit(state().toAct, { name: "fold" }, "human");
     const s = state() as State;
@@ -200,6 +206,8 @@ describe("through the table host", () => {
       await a.request("lobby", "ready", { ready: true });
       await b.request("lobby", "ready", { ready: true });
       await t.ok("POST", "/game/start");
+      await a.waitView((v) => v.view.sign);
+      await a.request("game", "intent", { name: "go" });
       const va = await a.waitView((v) => v.view.myCards.length === 2);
       const vb = await b.waitView((v) => v.view.myCards.length === 2);
       const annCards: string[] = va.view.myCards;
@@ -312,28 +320,29 @@ describe("Hold'em on the night train (D-468)", () => {
     const legs = Array.from({ length: 20 }, (_, i) => legOf(i + 1, 20, 5));
     expect(legs).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4]);
     expect([0, 1, 2, 3, 4, 5].map((l) => blindAt(10, l))).toEqual([10, 20, 30, 40, 60, 80]);
-    const { rt, state, clock } = start(game, 2, { turnSeconds: 0, hands: 8 });
+    const { rt, state, clock } = start(game, 2, { turnSeconds: 0, hands: 8, showdownSeconds: 10, signSeconds: "20" });
     for (let hand = 1; hand <= 5; hand++) {
-      expect(state()).toMatchObject({ hand, smallBet: hand < 5 ? 10 : 20 });
+      expect(state()).toMatchObject({ hand, smallBet: hand < 5 ? 10 : 20, sign: hand === 5 });
+      if (hand === 5) clock.advance(); // the sign at the station
       rt.submit(state().toAct, { name: "fold" }, "human");
       clock.advance();
     }
   });
   it("an AI player's character is set once and kept for the game; a new player brings a new one", () => {
     const { state: first } = start(game, 2, { turnSeconds: 0 });
-    let s = first() as State;
+    let s = { ...first(), faces: {} } as State;
     const ctx = { seats: [{ seat: 0, kind: "human" }, { seat: 1, kind: "ai" }] } as any, state = () => s;
     const sit = (seat: number, character: string) => { const r = game.def.onIntent(s, seat, { name: "sit", payload: { character } }, ctx) as any; if (r.state) s = r.state; return !!r.state; };
     // The game asks for it first, whoever's turn it is.
     expect(game.def.ai!(game.def.view(s, 1), 1, { random: () => 0.5 } as any, { character: "cook" })).toEqual({ name: "sit", payload: { character: "cook" } });
     expect([sit(1, "nobody"), sit(1, "cook"), sit(1, "singer"), sit(0, "singer")]).toEqual([false, true, false, false]);
     expect(state().characters).toEqual({ 1: "cook" });
-    expect(state().faces).toEqual({ 1: "cook" });
+    expect(state().faces[1]).toBe("cook");
     expect((game.def.boardView(state()) as any).players[1].character).toBe("cook");
     // Whatever the settings say now, it is the cook who thinks.
     const view = game.def.view(state(), 1) as any;
     expect(view.character).toBe("cook");
-    expect((game.def.onSeatChanged!(state(), { seat: 1, playerId: "x", name: "Mia", kind: "human", edge: "north" }, {} as any) as any).state.characters).toEqual({});
+    expect((game.def.onSeatChanged!(state(), { seat: 1, playerId: "x", name: "Mia", kind: "human", edge: "north" }, { ...ctx, random: () => 0 } as any) as any).state).toMatchObject({ characters: {}, faces: { 1: expect.any(String) } });
   });
   it("cards stay secret after a fold unless their player shows them", () => {
     const { rt, state } = start(game, 2, { turnSeconds: 0 });
@@ -364,6 +373,47 @@ describe("Hold'em on the night train (D-468)", () => {
     expect(state()).toMatchObject({ phase: "handOver", held: true });
     expect(clock.advance()).toBe(false);
   });
+  it("a sign with the bets holds the game until somebody takes it away, or its time is up", () => {
+    const { rt, state, clock } = begin(game, 2, {});
+    const view = (x: number) => game.def.view(state(), x) as any;
+    expect(state()).toMatchObject({ sign: true, toAct: null, hand: 1 });
+    expect([view(0).myCards, view(0).legal, view(0).sign]).toEqual([[], null, true]);
+    expect(clock.advance()).toBe(false);
+    for (const name of ["call", "fold", "peek"]) expect(rt.submit(0, { name }, "human").ok, name).toBe(false);
+    expect(rt.submit(1, { name: "go" }, "human").ok).toBe(true); // anybody may
+    expect(view(0).myCards).toHaveLength(2);
+    expect(state().toAct).not.toBeNull();
+    expect(rt.submit(1, { name: "go" }, "human").ok).toBe(false);
+    const timed = begin(game, 2, { signSeconds: "20" });
+    expect(timed.clock.advance()).toBe(true);
+    expect(timed.state()).toMatchObject({ sign: false });
+    // Changed while it is up: it counts at once.
+    const later = begin(game, 2, {});
+    expect(later.rt.submit(0, { name: "rule", payload: { signSeconds: 5 } }, "human").ok).toBe(true);
+    expect(later.clock.advance()).toBe(true);
+    expect(later.state().sign).toBe(false);
+  });
+  it("shows everybody's cards after a round unless the table keeps folded ones secret, and nothing before", () => {
+    const { rt, state } = start(game, 3, { showFolded: true });
+    const board = () => game.def.boardView(state()) as any, holes = state().holes;
+    expect(board().rest).toEqual({});
+    rt.submit(state().toAct, { name: "fold" }, "human");
+    expect([board().rest, board().showing]).toEqual([{}, []]);
+    rt.submit(state().toAct, { name: "fold" }, "human");
+    expect(board().result.byFold).toBe(true);
+    expect(board().rest).toEqual(holes);
+    expect(board().showing.map((h: any) => h.folded)).toEqual([false, true, true]);
+    expect(rt.submit(0, { name: "rule", payload: { showFolded: false } }, "human").ok).toBe(true);
+    expect([board().rest, board().showing]).toEqual([{}, []]);
+  });
+  it("lines up a hand: the five that make it first, in their order", () => {
+    const row = (s: string) => { const { five, rest } = lineUp(hand(s)); return `${five.join(" ")} | ${rest.join(" ")}`; };
+    expect(row("8h 6c As 4h 5c 3c 2c")).toBe("2c 3c 4h 5c 6c | 8h As");
+    expect(row("Ah 2c 3d 4h 5s Kc Kd")).toBe("Ah 2c 3d 4h 5s | Kc Kd");
+    expect(row("9h 9s 2c 4d Kh Jc 3s")).toBe("9s 9h 4d Jc Kh | 2c 3s");
+    expect(row("3c 7c 3s 7h Ah 6s Jc")).toBe("7h 7c 3s 3c Ah | 6s Jc"); // two pair, sevens and threes
+    expect(row("9h Ks")).toBe(" | 9h Ks");
+  });
   it("lists the shown hands, the best first", () => {
     const { rt, state } = start(game, 3, {});
     const base = state() as State;
@@ -374,12 +424,16 @@ describe("Hold'em on the night train (D-468)", () => {
     expect(v.showing[0].best).toEqual(expect.arrayContaining(["Ah", "Ad", "Ks", "Jc", "9h"]));
   });
   it("pictures: known ones, each for one player, and back to the letter", () => {
+    const eight = Object.values(start(game, 8, {}).state().faces) as string[];
+    expect(new Set(eight).size, "every person begins with a picture of their own").toBe(8);
+    expect(eight.some((f) => Object.values(CAST).flat().includes(f)), "the characters stay with the AI players").toBe(false);
     const { rt, state } = start(game, 2, { turnSeconds: 0 });
+    rt.state = { ...state(), faces: { 0: "poet", 1: "captain" } };
     expect(rt.submit(0, { name: "face", payload: { face: "aviator" } }, "human").ok).toBe(true);
     expect(rt.submit(1, { name: "face", payload: { face: "aviator" } }, "human").ok).toBe(false);
     expect(rt.submit(1, { name: "face", payload: { face: "../x" } }, "human").ok).toBe(false);
     expect(rt.submit(0, { name: "face", payload: { face: null } }, "human").ok).toBe(true);
-    expect(state().faces).toEqual({});
+    expect(Object.keys(state().faces)).toEqual(["1"]);
     // An AI player gives way and gets another picture.
     rt.state = { ...state(), names: { 0: "Ann", 1: "Ben (AI)" }, characters: { 1: "cook" }, faces: { 1: "cook" } };
     expect(rt.submit(0, { name: "face", payload: { face: "cook" } }, "human").ok).toBe(true);

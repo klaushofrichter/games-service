@@ -19,7 +19,7 @@ SCREENS = {"hd": (1280, 720), "laptop": (1366, 768), "fullhd": (1920, 1080), "4k
 GAMES = {
     "roulette": {"settings": {"rounds": 1, "bettingSeconds": 60}, "deck": ".rd-balance", "simultaneous": True},
     "pachisi": {"settings": {"turnSeconds": 60, "tokens": 2}, "deck": ".pc-what"},
-    "holdem": {"settings": {}, "deck": ".he-mine .gtc"},
+    "holdem": {"settings": {"signSeconds": "5"}, "deck": ".he-mine .gtc"},
 }
 
 
@@ -70,6 +70,8 @@ with sync_playwright() as p:
             check(d, f"deck {phone} lobby ({game} selected)")
             start_game([d], api, 5)
             d.wait_for_selector(g["deck"])
+            # Cards that fly in lean a little until they lie.
+            d.wait_for_function("() => !document.getAnimations().some((x) => x.effect.getTiming().iterations === 1)", timeout=10000)
             d.wait_for_timeout(200)
             check(d, f"deck {phone} in {game}")
             # on your turn, something to press must be on screen without scrolling

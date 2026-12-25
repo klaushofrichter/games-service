@@ -240,7 +240,7 @@ def holdem(browser, board):
     api("POST", "/layout", {"seats": 4})
     decks = [join(browser, n) for n in ["Klaus", "Mira", "Jonas"]]
     api("POST", "/ai", {})
-    api("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 3, "turnSeconds": 60, "showdownSeconds": 20}})
+    api("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 3, "turnSeconds": 60, "showdownSeconds": 20, "signSeconds": "5"}})
     time.sleep(0.4)
     for d in decks:
         d.click("#ready")

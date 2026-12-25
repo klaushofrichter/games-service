@@ -6,8 +6,8 @@ import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { CARDS, suit } from "/games/holdem/assets/cards.js";
 import { CAST, nth, STYLES, PEOPLE, pile, portrait } from "/games/holdem/assets/table.js";
-import { upIn } from "/games/holdem/assets/journey.js";
-import { bestFive, chances, KINDS, RANKS, SUITS, toNumber } from "/games/holdem/assets/odds.js";
+import { betsNext, betsNow, placeAt, upIn } from "/games/holdem/assets/journey.js";
+import { bestFive, chances, KINDS, lineUp, RANKS, SUITS, toNumber } from "/games/holdem/assets/odds.js";
 
 const recall = (k) => { try { return localStorage.getItem(`holdem-${k}`); } catch { return null; } };
 const keep = (k, v) => { try { v === null ? localStorage.removeItem(`holdem-${k}`) : localStorage.setItem(`holdem-${k}`, v); } catch {} };
@@ -19,18 +19,18 @@ export function mount(root, ctx) {
   for (const f of ["/shared/cards.css", "/games/holdem/assets/table.css", "/games/holdem/deck.css"]) useStyles(f);
   const url = ctx.assetUrl ?? ((p) => `/games/holdem/assets/${p}`);
   root.innerHTML = `<div class="hed">
-    <header class="hed-top"><button type="button" class="hed-me" aria-label="Your picture and card design"></button><div class="hed-facts"><div class="he-head"></div><div class="he-status" role="status"></div></div><button type="button" class="hed-who" aria-label="Players">${WHO}</button><div class="hed-points he-stack"></div></header>
+    <header class="hed-top"><button type="button" class="hed-me" aria-label="Your picture"></button><div class="hed-facts"><div class="he-head"></div><div class="he-status" role="status"></div></div><button type="button" class="hed-who" aria-label="Players">${WHO}</button><div class="hed-points he-stack"></div></header>
     <div class="hed-strip"><div class="he-board"></div></div>
     <div class="hed-help" hidden></div>
-    <div class="he-result" hidden></div>
-    <div class="hed-mine"><div class="hed-tip"></div><div class="hed-hold"><div class="he-mine" data-sling="cards"></div></div><div class="hed-row"><div class="he-pot"></div><div class="hed-sort" role="group" aria-label="Order of the cards"><small>Sort</small><button type="button" data-sort="dealt">Dealt</button><button type="button" data-sort="value">Value</button><button type="button" data-sort="suit">Suit</button></div></div></div>
+    <div class="he-result" hidden></div><div class="hed-sign" hidden></div>
+    <div class="hed-mine"><div class="hed-tip"></div><div class="hed-hold"><div class="he-mine" data-sling="cards"></div></div><div class="hed-row"><div class="he-pot"></div><div class="hed-sort" role="group" aria-label="Order of the cards"><small>Sort</small><button type="button" data-sort="best">Best hand</button><button type="button" data-sort="value">Value</button><button type="button" data-sort="suit">Suit</button></div></div></div>
     <div class="hed-amount" hidden><button type="button" data-step="-1" aria-label="Less">−</button><div class="hed-quick"></div><button type="button" data-step="1" aria-label="More">+</button></div>
     <div class="he-actions" hidden><button type="button" class="he-fold" data-a="fold"><span class="hed-chips">${HAND}</span><span class="t">Fold</span></button><button type="button" class="he-call"><span class="hed-chips"></span><span class="t"></span></button><button type="button" class="he-raise"><span class="hed-chips"></span><span class="t"></span></button></div>
     <div class="hed-sheet" hidden></div></div>`;
   const box = root.querySelector(".hed"), $ = (s) => box.querySelector(s);
-  let view = null, info = null, gone = false, open = recall("open") === "1", lift = false, sort = recall("sort") ?? "dealt", to = null, sending = false, tour = 0;
+  let view = null, info = null, gone = false, open = recall("open") === "1", lift = false, sort = ["value", "suit"].find((x) => x === recall("sort")) ?? "best", to = null, sending = false, tour = 0;
   const me = () => view.players.find((p) => p.seat === info.seat);
-  const design = () => CARDS.design(recall("cards") ?? info?.prefs?.cards);
+  const design = () => info?.prefs?.cards;
   const C = (c, cls = "") => CARDS.card(c, { cls, design: design() });
   const written = new WeakMap(), set = (el, m) => { if (written.get(el) !== m) (written.set(el, m), (el.innerHTML = m)); };
   /** One's own cards may be seen on this screen now. */
@@ -55,7 +55,7 @@ export function mount(root, ctx) {
     canSling: (id) => {
       if (!view) return false;
       if (id === "cards") {
-        if (view.phase === "handOver") return view.result?.shown?.[info.seat] ? "Everybody sees your cards already" : view.myCards.length ? true : "You had no cards";
+        if (view.phase === "handOver") return view.result?.shown?.[info.seat] || view.showFolded ? "Everybody sees your cards already" : view.myCards.length ? true : "You had no cards";
         if (!view.myTurn) return "Wait for your turn";
         return view.legal?.fold ? true : "Nothing to pay: you can check";
       }
@@ -105,6 +105,7 @@ export function mount(root, ctx) {
     if (!b || b.disabled || !view) return;
     if (b.dataset.after === "look") { if (!view.held) ctx.send("pause"); return look(); }
     if (b.dataset.after === "next") return void send("next");
+    if ("go" in b.dataset) return void send("go");
     if (b.dataset.sort) { sort = b.dataset.sort; keep("sort", sort); return drawStrip(), drawCards(); }
     if (b.classList.contains("hed-me")) return sheet(true);
     if (b.classList.contains("hed-who")) return people(true);
@@ -130,28 +131,30 @@ export function mount(root, ctx) {
   }
 
   // ---------- drawing ----------
-  const order = { dealt: () => 0, value: (a, b) => RANKS.indexOf(b[0]) - RANKS.indexOf(a[0]) || SUITS.indexOf(b[1]) - SUITS.indexOf(a[1]), suit: (a, b) => "shdc".indexOf(a[1]) - "shdc".indexOf(b[1]) || RANKS.indexOf(b[0]) - RANKS.indexOf(a[0]) };
+  // Low to high, from left to right; "best" puts the five that make the hand first (lineUp).
+  const low = (a, b) => RANKS.indexOf(a[0]) - RANKS.indexOf(b[0]) || SUITS.indexOf(a[1]) - SUITS.indexOf(b[1]), order = { value: low, suit: (a, b) => "cdhs".indexOf(a[1]) - "cdhs".indexOf(b[1]) || low(a, b) };
+  const inOrder = (cards) => { if (sort !== "best") return [...cards].sort(order[sort]); const { five, rest } = lineUp(cards); return [...five, ...rest]; };
   const best = () => {
     if (!view.myCards.length || view.board.length < 3 || me()?.folded) return null;
     const all = [...view.myCards, ...view.board], five = new Set(bestFive(all.map(toNumber)));
     return new Set(all.filter((c) => five.has(toNumber(c))));
   };
   function drawStrip() {
-    const el = $(".he-board"), mine = seen() ? best() : null, all = seen() && sort !== "dealt" && view.board.length > 0 && view.myCards.length && !me()?.folded;
+    const el = $(".he-board"), mine = seen() ? best() : null, all = seen() && view.board.length > 0 && view.myCards.length && !me()?.folded;
     el.classList.toggle("seven", !!all);
     const cls = (c) => `${view.myCards.includes(c) ? "own " : ""}${mine ? (mine.has(c) ? "best" : "off") : ""}`;
-    set(el, all ? [...view.myCards, ...view.board].sort(order[sort]).map((c) => C(c, cls(c))).join("") : Array.from({ length: 5 }, (_, k) => (view.board[k] ? C(view.board[k], cls(view.board[k])) : C(null))).join(""));
+    set(el, all ? inOrder([...view.myCards, ...view.board]).map((c) => C(c, cls(c))).join("") : Array.from({ length: 5 }, (_, k) => (view.board[k] ? C(view.board[k], cls(view.board[k])) : C(null))).join(""));
     for (const b of box.querySelectorAll("[data-sort]")) b.classList.toggle("on", b.dataset.sort === sort), b.setAttribute("aria-pressed", b.dataset.sort === sort);
     set($(".he-pot"), view.phase === "handOver" ? "" : `${pile(view.pot, 2, 4)}<span>Pot ${view.pot}</span>`);
   }
   function drawCards() {
-    const el = $(".he-mine"), p = me(), cards = sort === "dealt" ? view.myCards : [...view.myCards].sort(order[sort]);
+    const el = $(".he-mine"), p = me(), cards = inOrder(view.myCards);
     if (!sling.busy()) set(el, cards.map((c) => `<div class="hed-card">${CARDS.card("back", { cls: "cover", design: design(), back: info.prefs?.back })}${C(c, "flap")}</div>`).join(""));
     el.classList.toggle("open", open || !!view.result?.shown?.[info.seat]);
     el.classList.toggle("lift", lift);
     el.classList.toggle("gone", !!p?.folded && view.phase === "betting");
     const shown = view.result?.shown?.[info.seat];
-    $(".hed-tip").textContent = !view.myCards.length ? (p?.stack ? "" : "You are out of points") : view.phase === "handOver" ? (shown ? "" : "Push your cards up to show them") : p?.folded ? "" : tour < 3 && !open ? "Hold: look · tap: turn over" : view.legal?.fold && tour < 5 ? "Push them up to fold" : "";
+    $(".hed-tip").textContent = !view.myCards.length ? (p?.stack ? "" : "You are out of points") : view.phase === "handOver" ? (shown || view.showFolded ? "" : "Push your cards up to show them") : p?.folded ? "" : tour < 3 && !open ? "Hold: look · tap: turn over" : view.legal?.fold && tour < 5 ? "Push them up to fold" : "";
   }
   let where = "";
   let known = { key: "", c: null };
@@ -193,7 +196,14 @@ export function mount(root, ctx) {
     el.hidden = !r;
     if (!r) return;
     const name = (seat) => (seat === info.seat ? "You" : view.players.find((p) => p.seat === seat)?.name ?? "?");
-    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${w.best.map((c) => C(c)).join("")}</div>` : ""}</div>`).join("") + (view.over ? "" : `<div class="hed-after"><button type="button" data-after="look" ${view.showing.length ? "" : "disabled"}>All hands</button><button type="button" class="primary" data-after="next">${view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`));
+    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${lineUp(w.best).five.map((c) => C(c)).join("")}</div>` : ""}</div>`).join("") + (view.over ? "" : `<div class="hed-after"><button type="button" data-after="look" ${view.showing.length ? "" : "disabled"}>All hands</button><button type="button" class="primary" data-after="next">${view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`));
+  }
+  /** The bets that count from now on, as on the board's sign; anybody may go on. */
+  function drawSign() {
+    const el = $(".hed-sign"), { leg, legs } = view.journey;
+    el.hidden = !view.sign;
+    box.classList.toggle("signed", !!view.sign);
+    if (view.sign) set(el, `<small>${view.hand > 1 ? `Station: ${esc(placeAt(leg, legs))}` : "All aboard"}</small><h3>${view.hand > 1 ? `The bets go up to ${view.smallBet}` : `The first bet is ${view.smallBet}`}</h3><p>${esc(betsNow(view))}</p><p>${esc(betsNext(view))}</p><button type="button" class="primary" data-go>Continue</button>`);
   }
   /** Every hand that was shown, the best first; the table waits meanwhile. */
   function look() {
@@ -201,7 +211,7 @@ export function mount(root, ctx) {
     listed = false;
     el.hidden = false;
     el.dataset.look = "";
-    el.innerHTML = `<h3>All hands</h3><div class="hed-seen">${view.board.map((c) => C(c)).join("")}</div><ul class="hed-all">${view.showing.map((h) => `<li class="${won.has(h.seat) ? "won" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="two">${h.cards.map((c) => C(c, h.best.length && !h.best.includes(c) ? "off" : "")).join("")}</div><div><b>${esc(h.seat === info.seat ? "You" : view.players.find((p) => p.seat === h.seat)?.name ?? "?")}</b><small>${esc(h.says)}</small><div class="five">${h.best.map((c) => C(c, h.cards.includes(c) ? "own" : "")).join("")}</div></div></li>`).join("")}</ul><div class="hed-after"><button type="button" data-close>Close</button><button type="button" class="primary" data-after="next">${view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`;
+    el.innerHTML = `<h3>All hands</h3><ul class="hed-all">${view.showing.map((h) => { const { five, rest } = lineUp([...h.cards, ...view.board]), own = (c) => (h.cards.includes(c) ? "own" : ""); return `<li class="${won.has(h.seat) ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="two">${h.cards.map((c) => C(c)).join("")}</div><div><b>${esc(h.seat === info.seat ? "You" : view.players.find((p) => p.seat === h.seat)?.name ?? "?")}</b><small>${esc([h.says, h.folded ? "folded" : ""].filter(Boolean).join(" · "))}</small></div><div class="five">${view.board.length ? five.map((c) => C(c, own(c))).join("") + rest.map((c) => C(c, `${own(c)}${five.length ? " off" : ""}`)).join("") : ""}</div></li>`; }).join("")}</ul><div class="hed-after"><button type="button" data-close>Close</button><button type="button" class="primary" data-after="next">${view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`;
   }
   function draw() {
     if (gone || !view) return;
@@ -213,23 +223,21 @@ export function mount(root, ctx) {
     $(".he-head").textContent = view.over ? "End of the line" : `Hand ${view.hand} of ${view.hands} · ${view.phase === "handOver" ? "result" : view.street === "preflop" ? "before the flop" : view.street}`;
     where = `Bet ${view.smallBet}${up ? ` · ${up}` : ""}`;
     set($(".he-stack"), `${p?.stack ?? 0}<small>${p && !view.players.every((x) => x.place === 1) ? nth(p.place) : "points"}</small>`);
-    drawStrip(); drawCards(); drawHelp(); drawActions(); drawResult(); status(); if (listed) people(true);
+    drawStrip(); drawCards(); drawHelp(); drawActions(); drawResult(); drawSign(); status(); if (listed) people(true);
   }
   function status() {
     const el = $(".he-status"), ms = view.myTurn ? remainingMs(info, "turn") : null;
     el.classList.toggle("mine", !!view.myTurn);
-    el.textContent = view.over ? "" : view.phase === "betting" && view.toAct === null ? where : view.myTurn ? `Your turn${ms === null ? "" : ` · ${Math.ceil(ms / 1000)} s`}` : view.phase === "handOver" ? where : view.toAct !== null ? `${where.split(" · ")[0]} · waiting for ${view.players.find((p) => p.seat === view.toAct)?.name ?? "?"}` : "";
+    el.textContent = view.over ? "" : view.sign ? "The bets" : view.phase === "betting" && view.toAct === null ? where : view.myTurn ? `Your turn${ms === null ? "" : ` · ${Math.ceil(ms / 1000)} s`}` : view.phase === "handOver" ? where : view.toAct !== null ? `${where.split(" · ")[0]} · waiting for ${view.players.find((p) => p.seat === view.toAct)?.name ?? "?"}` : "";
   }
 
-  // ---------- one's portrait and the card design ----------
+  // ---------- one's portrait ----------
   function sheet(show) {
     const el = $(".hed-sheet");
     el.hidden = !show;
     if (!show) return;
-    const taken = new Set(view.players.filter((p) => p.seat !== info.seat && !p.character).map((p) => p.face)), own = me()?.face ?? null, mine = recall("cards");
-    el.innerHTML = `<h3>Cards on this phone</h3><div class="hed-designs">${CARDS.designs.map((f) => `<button type="button" data-design="${f.id}" class="${design() === f.id ? "on" : ""}"><span>${CARDS.card("Ks", { design: f.id })}${CARDS.card("7h", { design: f.id })}</span>${f.name}</button>`).join("")}</div>
-      ${mine ? `<button type="button" data-design="" style="width:100%;margin-bottom:14px">As on the table</button>` : ""}
-      <h3>Your picture</h3><div class="hed-faces"><button type="button" data-face="" class="${own ? "" : "on"}" aria-label="Your first letter">${portrait({ name: me()?.name }, url)}</button>${Object.entries({ ...CAST, ...PEOPLE }).map(([id, n]) => `<button type="button" data-face="${id}" class="${own === id ? "on" : ""}" ${taken.has(id) ? "disabled" : ""} aria-label="${n}">${portrait({ face: id }, url)}</button>`).join("")}</div>
+    const taken = new Set(view.players.filter((p) => p.seat !== info.seat && !p.character).map((p) => p.face)), own = me()?.face ?? null;
+    el.innerHTML = `<h3>Your picture</h3><div class="hed-faces"><button type="button" data-face="" class="${own ? "" : "on"}" aria-label="Your first letter">${portrait({ name: me()?.name }, url)}</button>${Object.entries({ ...CAST, ...PEOPLE }).map(([id, n]) => `<button type="button" data-face="${id}" class="${own === id ? "on" : ""}" ${taken.has(id) ? "disabled" : ""} aria-label="${n}">${portrait({ face: id }, url)}</button>`).join("")}</div>
       <button type="button" class="primary" data-close style="width:100%;margin-top:18px">Done</button>`;
   }
   /** Who sits at the table, when somebody wants to know: the board shows it all the time. */
@@ -252,8 +260,7 @@ export function mount(root, ctx) {
     if (!b) return;
     e.stopPropagation();
     if (b.dataset.after === "next") send("next");
-    if ("design" in b.dataset) { keep("cards", b.dataset.design || null); draw(); return sheet(true); }
-    if ("face" in b.dataset) { if ((await ctx.send("face", { face: b.dataset.face || null })).ok) keep("face", b.dataset.face || null); return sheet(false); }
+    if ("face" in b.dataset) { if ((await ctx.send("face", { face: b.dataset.face || null })).ok) keep("face", b.dataset.face || "letter"); return sheet(false); }
     listed = false;
     sheet(false);
   });
@@ -266,11 +273,12 @@ export function mount(root, ctx) {
       if (v.myTurn && !was?.myTurn) { if (listed) people(false); ctx.vibrate?.(70); to = null; }
       if (was && was.hand !== v.hand) { tour++; if ("look" in $(".hed-sheet").dataset) { delete $(".hed-sheet").dataset.look; sheet(false); } $(".hed-income")?.remove(); if (!recall("open")) open = false; }
       draw();
-      // The picture chosen last time, if no other person has it.
+      // The picture chosen last time (or the first letter), if no other person has it.
       const face = recall("face");
-      if (!was && face && !me()?.face && !v.players.some((p) => p.face === face && !p.character)) ctx.send("face", { face });
+      if (!was && face === "letter") me()?.face && ctx.send("face", { face: null });
+      else if (!was && face && me()?.face !== face && !v.players.some((p) => p.face === face && !p.character)) ctx.send("face", { face });
       // The cards come in at the top as the board deals them; points won come home.
-      if (events.some((e) => e.name === "handStarted") && v.myCards.length) sling.receive($(".he-mine"), { delay: 1100 });
+      if (events.some((e) => e.name === "dealt") && v.myCards.length) sling.receive($(".he-mine"), { delay: 1100 });
       const won = v.phase === "handOver" && was?.phase === "betting" ? v.result?.winners.find((w) => w.seat === i.seat) : null;
       if (won) {
         const el = document.createElement("div");

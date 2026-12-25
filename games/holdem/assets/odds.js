@@ -90,3 +90,15 @@ export function chances(mine, board, random = Math.random) {
   }
   return { now, kinds: kinds.map((k) => k / n), outs, beats };
 }
+/**
+ * One's cards and the shared ones in one row: the five that make the hand first, then the rest. The hand in its own order: a
+ * straight and a flush from low to high, pairs and the like before the other cards, the higher pair first. Fewer than five cards: low to high.
+ */
+export function lineUp(cards) {
+  const up = (a, b) => (toNumber(a) >> 2) - (toNumber(b) >> 2) || (toNumber(a) & 3) - (toNumber(b) & 3);
+  if (cards.length < 5) return { five: [], rest: [...cards].sort(up) };
+  const best = new Set(bestFive(cards.map(toNumber))), five = cards.filter((c) => best.has(toNumber(c))).sort(up), count = (c) => five.filter((x) => x[0] === c[0]).length;
+  // An ace below the two.
+  if (five.map((c) => c[0]).join("") === "2345A") five.unshift(five.pop());
+  return { five: five.sort((a, b) => count(b) - count(a) || (count(a) > 1 ? up(b, a) : 0)), rest: cards.filter((c) => !best.has(toNumber(c))).sort(up) };
+}

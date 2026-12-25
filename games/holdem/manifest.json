@@ -86,8 +86,34 @@
       "type": "int",
       "min": 0,
       "max": 60,
-      "default": 10,
+      "default": 0,
       "label": "Next hand after seconds (0 = wait)"
+    },
+    {
+      "key": "signSeconds",
+      "type": "enum",
+      "values": [
+        "0",
+        "5",
+        "20",
+        "60",
+        "120"
+      ],
+      "default": "0",
+      "label": "Sign with the bets stays",
+      "labels": {
+        "0": "Until tapped",
+        "5": "5 seconds",
+        "20": "20 seconds",
+        "60": "1 minute",
+        "120": "2 minutes"
+      }
+    },
+    {
+      "key": "showFolded",
+      "type": "bool",
+      "default": true,
+      "label": "Show folded hands after a round"
     },
     {
       "key": "help",
@@ -168,7 +194,8 @@
     "raise",
     "rule",
     "pause",
-    "next"
+    "next",
+    "go"
   ],
   "viewer": {
     "columns": []
