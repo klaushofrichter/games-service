@@ -31,7 +31,7 @@ export function mount(root, ctx = {}) {
   const $ = (s) => box.querySelector(s);
   let info = null, view = null, gone = false;
   const face = () => faceId(info?.prefs?.cards);
-  const C = (c, cls = "") => card(c, { cls, face: face() });
+  const C = (c, cls = "") => card(c, { cls, face: face() }), back = () => card("back", { face: face(), picture: info?.prefs?.back === "train" });
   loadSounds(url);
 
   // ---------- places ----------
@@ -50,9 +50,15 @@ export function mount(root, ctx = {}) {
     return { x: s.x + right * Math.cos(a) + ahead * Math.sin(a), y: s.y + right * Math.sin(a) - ahead * Math.cos(a), angle: s.rot };
   };
   const turned = (x, y) => { const a = ((info?.rotation ?? 0) * Math.PI) / 180; return { x: CX + x * Math.cos(a) - y * Math.sin(a), y: CY + x * Math.sin(a) + y * Math.cos(a), angle: info?.rotation ?? 0 }; };
-  const potAt = () => turned(-560, 162);
-  const cardAt = (k) => turned((k - 2) * 174, 0);
-  const DECK = () => turned(520, 0);
+  /**
+   * A remote player at a short side sees the whole table turned by a quarter (the platform turns it): then the shared
+   * cards lie one below the other as they see them, a little smaller, and the pot and the words between those and them.
+   */
+  const quarter = () => Math.abs(info?.rotation ?? 0) === 90;
+  const SMALL = 0.85;
+  const potAt = () => (quarter() ? turned(-150, 470) : turned(-560, 162));
+  const cardAt = (k) => (quarter() ? { ...turned(0, -492 + k * 202), scale: SMALL } : turned((k - 2) * 174, 0));
+  const DECK = () => (quarter() ? turned(0, 440) : turned(520, 0));
 
   // ---------- things in flight ----------
   const speed = () => ({ slow: 1.5, quick: 0.6 })[info?.prefs?.pace] ?? 1;
@@ -60,7 +66,7 @@ export function mount(root, ctx = {}) {
   /** What a phone pushes over: chips, or cards seen from behind. Only known things are drawn. */
   function slung(item) {
     if (item?.k === "chips") return `<div class="he-slung">${pile(Number(item.n) || 0, 2, 6)}</div>`;
-    return `<div class="he-slung cards" style="--w:78px">${card("back")}${card("back")}</div>`;
+    return `<div class="he-slung cards" style="--w:78px">${back()}${back()}</div>`;
   }
   /** Moves markup from one pose to another; resolves when it is there. */
   function fly(markup, from, to, ms, { delay = 0, lift = 1.12, w = 0, h = 0 } = {}) {
@@ -94,8 +100,10 @@ export function mount(root, ctx = {}) {
     const mark = (c) => (!lit.size ? "" : lit.has(c) ? "win" : "dim");
     const center = $(".he-center");
     center.style.transform = `translate(-50%,-50%) rotate(${info.rotation}deg)`;
+    box.classList.toggle("quarter", quarter());
     for (const el of box.querySelectorAll(".he-count")) {
       el.hidden = v.over || !v.hand;
+      el.style.rotate = quarter() ? `${info.rotation}deg` : "";
       const j = v.journey, there = placeAt(j.leg + 1, j.legs), n = v.hands - v.hand, legHands = Math.round(v.hands / j.legs);
       el.innerHTML = `<div class="he-count-k">${v.phase === "handOver" ? "result" : esc(v.street === "preflop" ? "first bets" : v.street)}</div><div class="he-count-v">Hand ${v.hand}<span> of ${v.hands}</span></div>
         <div class="he-count-r">${n === 0 ? `last hand before ${esc(there)}` : j.legs < 2 ? `${n} more to play` : j.left ? `${j.left} more to ${esc(there)}` : `next stop: ${esc(there)}`}</div>
@@ -114,6 +122,7 @@ export function mount(root, ctx = {}) {
     const far = $(".he-verdict.far");
     far.hidden = !over;
     center.classList.toggle("two", wins.length > 1 && !alike);
+    center.classList.toggle("long", alike);
     set(far, verdict);
     const msg = $(".he-msg");
     msg.classList.toggle("result", over);
@@ -127,7 +136,7 @@ export function mount(root, ctx = {}) {
       if (!el) spots.appendChild((el = html(`<div class="he-spot" data-seat="${p.seat}"><div class="he-stack"></div><div class="he-hole"></div><div class="he-bet"></div><div class="he-act" hidden></div></div>`)));
       el.style.cssText = `left:${at.x}px;top:${at.y}px;transform:rotate(${at.rot}deg)`;
       const shown = hold.result ? v.result?.shown?.[p.seat] : null, hole = el.querySelector(".he-hole"), mine = mayAct(p.seat);
-      const cards = !p.dealt || hold.hidden.has(p.seat) || (p.folded && !shown) ? "" : shown ? shown.map((c) => C(c, winners.has(p.seat) ? mark(c) : lit.size ? "dim" : "")).join("") : C("back") + C("back");
+      const cards = !p.dealt || hold.hidden.has(p.seat) || (p.folded && !shown) ? "" : shown ? shown.map((c) => C(c, winners.has(p.seat) ? mark(c) : lit.size ? "dim" : "")).join("") : back() + back();
       set(hole, cards);
       hole.classList.toggle("mine", mine);
       const stack = el.querySelector(".he-stack");
@@ -222,16 +231,23 @@ export function mount(root, ctx = {}) {
   }
   // A habit now and then, whoever's turn it is and whatever they hold: pure chance.
   const habits = setInterval(() => {
-    if (!view || view.phase !== "betting" || calm()) return;
+    if (!view || view.phase !== "betting" || calm() || !info?.prefs?.gestures) return;
     for (const p of view.players) {
       if (!(p.face in CAST) || poses.get(p.seat) || Math.random() > 0.045) continue;
-      poses.set(p.seat, 1 + Math.floor(Math.random() * 3));
-      pose(p.seat);
-      setTimeout(() => { if ((poses.get(p.seat) ?? 0) < JOY) (poses.delete(p.seat), pose(p.seat)); }, 1500 + Math.random() * 1600);
+      gesture(p.seat);
     }
   }, 500);
+  /** One little habit, by chance. */
+  function gesture(seat) {
+    poses.set(seat, 1 + Math.floor(Math.random() * 3));
+    pose(seat);
+    setTimeout(() => { if ((poses.get(seat) ?? 0) < JOY) (poses.delete(seat), pose(seat)); }, 1500 + Math.random() * 1600);
+  }
+  // A tap on a character brings one out, also while they stand still otherwise.
+  $(".he-faces").addEventListener("click", (e) => { const el = e.target.closest(".he-face"); if (el?.querySelector(".cast")) gesture(Number(el.dataset.seat)); });
   /** Joy and dismay once everybody has seen the cards. */
   function react(v) {
+    if (!info.prefs?.gestures) return;
     for (const p of v.players) {
       const won = v.result.winners.some((w) => w.seat === p.seat);
       if (won) poses.set(p.seat, JOY);
@@ -301,13 +317,13 @@ export function mount(root, ctx = {}) {
   }
 
   // ---------- what happened, step by step ----------
-  const BACK = `<div style="--w:106px">${card("back")}</div>`;
+  const BACK = () => `<div style="--w:106px">${back()}</div>`;
   const chips = (n) => `<div class="he-slung">${pile(n, 2, 5)}</div>`;
   async function dealt(v) {
     hold.hidden = new Set(v.players.map((p) => p.seat));
     draw(v);
     sound("holdem-shuffle", S.shuffle);
-    const deck = DECK(), heap = html(`<div class="he-fly" style="--w:96px;transform:translate(${deck.x - 48}px,${deck.y - 67}px) rotate(${deck.angle}deg)">${[0, 1, 2, 3].map((i) => `<div style="position:absolute;left:${-i}px;top:${-i * 2}px">${card("back")}</div>`).join("")}</div>`);
+    const deck = DECK(), heap = html(`<div class="he-fly" style="--w:96px;transform:translate(${deck.x - 48}px,${deck.y - 67}px) rotate(${deck.angle}deg)">${[0, 1, 2, 3].map((i) => `<div style="position:absolute;left:${-i}px;top:${-i * 2}px">${back()}</div>`).join("")}</div>`);
     box.appendChild(heap);
     heap.animate([{ rotate: "0deg" }, { rotate: "-9deg" }, { rotate: "9deg" }, { rotate: "0deg" }], { duration: 420, iterations: 1 });
     await pause(560);
@@ -315,7 +331,7 @@ export function mount(root, ctx = {}) {
     sound("holdem-deal", S.deal(seats.length * 2));
     const all = [];
     for (let round = 0; round < 2; round++) seats.forEach((seat, i) => {
-      const last = fly(BACK, deck, beside(seat, round ? 56 : -56), 330, { delay: (round * seats.length + i) * 75 });
+      const last = fly(BACK(), deck, beside(seat, round ? 56 : -56), 330, { delay: (round * seats.length + i) * 75 });
       if (round) last.then(() => { hold.hidden.delete(seat); draw(v); });
       else all.push(last);
       all.push(last);
@@ -337,12 +353,12 @@ export function mount(root, ctx = {}) {
     const deck = DECK();
     const slow = from >= 3;
     for (let k = from; k < upto; k++) {
-      const to = cardAt(k), el = html(`<div class="he-fly" style="--w:160px"><div class="he-flip"><div>${card("back")}</div><div>${C(v.board[k])}</div></div></div>`);
+      const to = cardAt(k), el = html(`<div class="he-fly" style="--w:160px"><div class="he-flip"><div>${back()}</div><div>${C(v.board[k])}</div></div></div>`);
       box.appendChild(el);
       const at = (p, s = 1) => `translate(${p.x - 80}px,${p.y - 112}px) rotate(${p.angle}deg) scale(${s})`;
       const ms = (slow ? 380 : 260) * speed();
       sound("holdem-street", S.street(1));
-      await el.animate([{ transform: at(deck, 0.6) }, { transform: at(to, slow ? 1.1 : 1.04) }], { duration: ms, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
+      await el.animate([{ transform: at(deck, 0.6) }, { transform: at(to, (to.scale ?? 1) * (slow ? 1.1 : 1.04)) }], { duration: ms, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
       const flip = el.firstElementChild.animate([{ transform: "perspective(900px) rotateY(0)" }, { transform: "perspective(900px) rotateY(180deg)" }], { duration: (slow ? 620 : 240) * speed(), easing: "ease-in-out", fill: "forwards" });
       await flip.finished.catch(() => {});
       hold.board = k + 1;
@@ -375,7 +391,7 @@ export function mount(root, ctx = {}) {
         const { seat, action, amount } = e.data, spot = box.querySelector(`.he-spot[data-seat="${seat}"]`);
         if (action === "fold") {
           sound("holdem-fold", S.fold);
-          const gone2 = { ...turned(-520, 0), scale: 0.5 };
+          const gone2 = { ...(quarter() ? turned(0, -560) : turned(-520, 0)), scale: 0.5 };
           hold.hidden.add(seat);
           const live = sling.fly(seat, { id: "cards", item: { k: "cards" }, to: { ...gone2 } });
           if (spot) { written.delete(spot.querySelector(".he-hole")); spot.querySelector(".he-hole").innerHTML = ""; }
@@ -609,8 +625,10 @@ export function mount(root, ctx = {}) {
         ...rule("turnSeconds", "Automatic fold after seconds (0 = wait)", 120),
         ...rule("showdownSeconds", "Next hand after seconds (0 = wait)", 60),
         { type: "choice", label: "Cards", value: faceId(i.prefs?.cards), options: FACES.map((f) => ({ value: f.id, label: f.name, hint: f.hint })), onChange: (cards) => setPrefs({ cards }) },
+        { type: "choice", label: "Card backs", value: i.prefs?.back === "train" ? "train" : "plain", options: [{ value: "plain", label: "Plain", hint: "One quiet colour that goes with the cards." }, { value: "train", label: "Night train" }], onChange: (b) => setPrefs({ back: b }) },
         { type: "choice", label: "Pace", value: i.prefs?.pace ?? "normal", options: [{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "quick", label: "Quick" }], onChange: (pace) => setPrefs({ pace }) },
         { type: "choice", label: "Train sound", value: trainLevel(i.prefs), options: TRAIN.map(([value, label]) => ({ value, label })), onChange: (train) => setPrefs({ train }) },
+        { type: "toggle", label: "Characters move now and then", value: !!i.prefs?.gestures, hint: "By chance: it never says anything about their cards.", onChange: (gestures) => setPrefs({ gestures }) },
         { type: "toggle", label: "Close the window blinds", value: !!i.prefs?.blinds, onChange: (blinds) => setPrefs({ blinds }) },
       ];
     },

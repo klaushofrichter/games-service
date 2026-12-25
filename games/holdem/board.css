@@ -106,3 +106,13 @@
 /* Five hands and more: two columns, the words above the five cards. */
 .he-look.many { width: 1660px; } .he-look.many .he-shared { margin: 10px 0; --w: 86px; } .he-look.many .he-hands { grid-template-columns: 1fr 1fr; } .he-look.many section { grid-template: auto auto / auto 1fr; padding: 8px 14px; gap: 5px 18px; } .he-look.many .he-two { grid-row: 1 / 3; --w: 104px; } .he-look.many .he-five { --w: 64px; }
 .he-look.many .he-tell { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; } .he-look.many .he-tell b { font-size: 25px; } .he-look.many .he-tell > span { font-size: 20px; } .he-look.many .he-tell em { margin: 0; font-size: 20px; }
+/* Seen from a short side (a remote player's board, turned by a quarter): one column of cards, the words below it. */
+.quarter .he-center { width: 418px; height: 1276px; } .quarter .he-street { top: 1020px; }
+.quarter .he-board { left: 50%; right: auto; top: 50px; width: 136px; margin-left: -68px; flex-direction: column; gap: 11.6px; --w: 136px; }
+.quarter .he-below { left: 20px; right: 20px; top: 1066px; height: 200px; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px 14px; } .quarter .he-msg { order: -1; flex: 0 0 100%; text-align: center; font-size: 25px; } .quarter .he-pot { font-size: 28px; } .quarter .he-pot b { font-size: 34px; } .quarter .he-pot .he-pile { --c: 36px; }
+.quarter .he-verdict { flex-direction: column; gap: 2px; } .quarter .he-verdict.far { display: none; } .quarter .he-won h3 { font-size: 24px; } .quarter .he-won p { font-size: 19px; } .quarter.he-table .two .he-won h3 { font-size: 20px; } .quarter .two .he-won p { display: none; }
+.quarter .he-next { min-width: 0; min-height: 50px; padding: 0 16px; font-size: 18px; } .quarter .he-pause { min-height: 50px; padding: 0 14px; font-size: 18px; }
+.quarter .he-count { transform: none; } .quarter .he-count-north { left: -37px; top: 89px; } .quarter .he-count-south { right: -37px; bottom: 89px; }
+.quarter .he-look, .quarter .he-look.many { width: 1040px; max-height: 1880px; } .quarter .he-look.many .he-hands { grid-template-columns: 1fr; }
+.he-center.long .he-won h3 { font-size: 26px; } .he-face .cast { cursor: pointer; }
+.quarter .he-center.long .he-won h3 { font-size: 21px; } .quarter .he-won p { line-height: 1.1; } .quarter .he-msg.result ~ button { font-size: 16px; min-height: 44px; } .quarter .he-below { max-height: 200px; }

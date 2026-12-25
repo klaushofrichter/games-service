@@ -49,7 +49,8 @@ function field(c, face) {
 export function card(c, opts = {}) {
   const cls = opts.cls ?? "";
   if (!c) return `<div class="hc empty ${cls}"></div>`;
-  if (c === "back") return `<div class="hc back ${cls}"></div>`;
+  // The back: a quiet one in the design's colour, or the picture of the train.
+  if (c === "back") return `<div class="hc back ${opts.picture ? "train" : `b-${faceId(opts.face)}`} ${cls}"></div>`;
   const face = faceId(opts.face), [r, s] = c, index = `${r === "T" ? "10" : r}${suit(s)}`;
   return `<div class="hc f-${face} s-${s} ${cls}" role="img" aria-label="${cardName(c)}">${field(c, face)}<b class="hc-ix${r === "T" ? " ten" : ""}">${index}</b><b class="hc-ix turned${r === "T" ? " ten" : ""}">${index}</b></div>`;
 }

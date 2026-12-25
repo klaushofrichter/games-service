@@ -6,7 +6,9 @@
 .hc-ix.ten { letter-spacing: -.12em; text-indent: -.1em; font-size: calc(var(--u) * 28); line-height: 1.12; }
 .hc-ix svg { width: calc(var(--u) * 20); height: calc(var(--u) * 20); margin: calc(var(--u) * 1) auto 0; }
 .hc-ix.turned { left: auto; top: auto; right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); transform: rotate(180deg); }
-.hc.back { background: url(cards/back.webp) center/cover; box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0,0,0,.45); }
+.hc.back { --back: #5c2230; background: var(--back); box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0,0,0,.4), inset 0 0 0 calc(var(--u) * 4) #efe6d2, inset 0 0 0 calc(var(--u) * 5.5) var(--back), inset 0 0 0 calc(var(--u) * 6.5) rgba(239,230,210,.35); }
+.hc.back.b-modern { --back: #39434f; } .hc.back.b-travel { --back: #1f5c5a; } .hc.back.b-sky { --back: #232a55; }
+.hc.back.train { background: url(cards/back.webp) center/cover; box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0,0,0,.45); }
 .hc.empty { background: rgba(255,255,255,.03); border: 2px dashed rgba(255,255,255,.18); box-shadow: none; }
 .hc.win { box-shadow: 0 0 0 calc(var(--u) * 4) #f2c65c, 0 0 calc(var(--u) * 30) rgba(242,198,92,.85); }
 .hc-pips { position: absolute; left: 39%; right: 39%; top: 14%; bottom: 14%; }

@@ -98,7 +98,7 @@ AI players fill free seats. For each you choose a character, or leave it to chan
 | Cook or Baker | Loves company and likes to see the cards |
 | Magician or Countess | Nobody knows what comes next |
 
-They see only their own two cards and what everybody sees. What they do with their hands and faces while they play means nothing: it comes by chance.
+They see only their own two cards and what everybody sees. If you like, the characters move now and then (*Characters move now and then* in the board's settings). A tap on one makes it move, too. It means nothing: it comes by chance.
 
 ## Time limit
 
@@ -117,7 +117,7 @@ There is none unless you set one. With a time limit, the ring around your pictur
 | Next hand after seconds (0 = wait) | 10 | How long each result stays; with 0 until somebody taps **Next hand** |
 | Phones help with the chances | on | See *Your cards on the phone* |
 
-While you play, the board's settings also have the **cards** (Classic, Modern, Travel posters, Night sky), the pace, how loud the train is, and the window blinds. The automatic fold and the time until the next hand can be changed there too.
+While you play, the board's settings also have the **cards** (Classic, Modern, Travel posters, Night sky) and their backs, the pace, how loud the train is, and the window blinds. The automatic fold and the time until the next hand can be changed there too.
 
 ## Players out and leaving
 

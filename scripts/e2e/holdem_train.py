@@ -233,6 +233,17 @@ try:
         ann = next(x["seat"] for x in view()["players"] if x["name"] == "Ann")
         wait(lambda: "aviator" in (board.locator(f'.he-face[data-seat="{ann}"] .he-pic').get_attribute("style") or ""), 6, "the portrait on the board")
         assert d.locator(".he-mine .f-modern").count() == 2
+        # A tap on a character (a person may be one, too) brings out one of its habits; otherwise it stands still.
+        d.click(".hed-me")
+        d.click("[data-face=cook]")
+        pic = board.locator(f'.he-face[data-seat="{ann}"] .he-pic.cast')
+        pic.wait_for(timeout=6000)
+        at = lambda: pic.evaluate("(e) => parseFloat(getComputedStyle(e).backgroundPositionX)")
+        assert at() == 0, at()
+        pic.click()
+        assert at() in (20, 40, 60), at()
+        board.wait_for_timeout(3400)
+        assert at() == 0, at()
         b.close()
     assert not errors, errors
     print("PASS holdem_train")

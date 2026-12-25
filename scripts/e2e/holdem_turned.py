@@ -1,0 +1,100 @@
+"""Check of Hold'em's board from every side (D-468): facing south and north (the table's own board), east and west (a remote
+player at a short side, whose board the platform turns by a quarter), with eight players, while betting and at results.
+  python3 scripts/e2e/holdem_turned.py out/
+
+The game's own board module draws made-up views, without a table. In each: no words lie on words, no player's cards or chips
+are covered by the shared cards or the words, everything is on the board, and what is for the reader is turned to them.
+"""
+import json, os, sys
+from playwright.sync_api import sync_playwright
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
+os.makedirs(OUT, exist_ok=True)
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+MIME = {".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".mp3": "audio/mpeg"}
+
+
+def serve(route):
+    path = route.request.url.split("x.test")[1].split("?")[0]
+    file = ROOT + (path if path.startswith("/games/") else "/apps/table-host/public" + path)
+    if path == "/":
+        route.fulfill(body='<!doctype html><link rel=stylesheet href=/shared/theme.css><body style="margin:0"><div id=b style="position:absolute;inset:0;width:1920px;height:1080px"></div>', content_type="text/html")
+    elif os.path.isfile(file):
+        route.fulfill(path=file, content_type=MIME.get(os.path.splitext(file)[1], "text/plain"))
+    else:
+        route.fulfill(status=404, body="")
+
+
+EDGES = ["south", "south", "south", "west", "north", "north", "north", "east"]
+NAMES = ["Alexandra", "Emma (AI)", "Maximilian", "Leo (AI)", "Ida (AI)", "Tom (AI)", "Nora (AI)", "Paul (AI)"]
+
+
+def view(**more):
+    players = [dict(seat=i, name=n, stack=1200 + 35 * i, bet=0, dealt=True, folded=False, allIn=False, place=i + 1, character=None, face=None, habits={}) for i, n in enumerate(NAMES)]
+    v = dict(phase="betting", street="turn", hand=19, hands=20, smallBet=40, dealer=2, board=["Th", "Jd", "Qh", "Ks"], pot=1240, toAct=2, currentBet=160, may=None, lastAction=None, log=[1], free=False,
+             journey=dict(leg=4, legs=5, left=1, next=60), over=False, players=players, result=None, held=False, turnSeconds=0, showdownSeconds=10, showing=[])
+    v.update(more)
+    return v
+
+
+betting = view()
+for p in betting["players"]:
+    p["bet"] = 160
+betting["lastAction"] = dict(seat=1, action="raise", amount=160)
+best = ["7h", "7d", "7s", "Kh", "Kc"]
+shown = {"2": ["7s", "Kc"], "0": ["7c", "9h"], "7": ["Ah", "Qh"], "4": ["2c", "2d"]}
+won = dict(seat=2, amount=1240, hand="Full house", says="a full house, sevens over kings", why="beats Alexandra's full house, sevens over nines", best=best)
+result = lambda winners: view(phase="handOver", street="river", toAct=None, board=["7h", "7d", "Kh", "9s", "3h"], result=dict(byFold=False, shown=shown, winners=winners),
+                              showing=[dict(seat=int(s), cards=c, says="full house, sevens over kings", best=best, score=[6]) for s, c in shown.items()])
+VIEWS = {"betting": betting, "result": result([won]), "shared": result([won | dict(amount=620), won | dict(seat=0, amount=620)]), "side-pot": result([won, won | dict(seat=7, amount=80, says="a pair of aces", why="beats Ida's pair of twos")])}
+
+MOUNT = """async ([v, rot, E]) => {
+  const kit = await import('/shared/board-kit.js'), m = await import('/games/holdem/board.js');
+  const d = m.mount(document.getElementById('b'), { skipTimer: async () => ({ ok: true }), act: async () => ({ ok: true }), assetUrl: (p) => '/games/holdem/assets/' + p });
+  d.update(v, [], { players: v.players.map((p) => ({ ...p, id: 'p' + p.seat, connected: true, kind: 'ai', color: kit.SEAT_COLORS[p.seat] })), seatEdges: E, seatPositions: kit.seatPositions(E), rotation: rot, prefs: {}, settings: {}, timers: { next: 9000 }, now: 0, receivedAt: performance.now(), controlSeats: [2], boardControl: true, sound: false });
+}"""
+CHECK = """(rot) => {
+  const bad = [], over = (p, q, k = 1) => p.width && q.width && p.left < q.right - k && q.left < p.right - k && p.top < q.bottom - k && q.top < p.bottom - k;
+  const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+  const see = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+  const name = (e) => `${e.className} "${e.textContent.trim().slice(0, 24)}"`;
+  const texts = see('.he-pot span:not([class]), .he-msg, .he-verdict.far, .he-next, .he-pause, .he-bet > span:last-child, .he-act, .kit-plate, .he-count, .he-dealer').filter((e) => e.textContent.trim());
+  texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { if (!a.contains(b) && !b.contains(a) && over(words(a), words(b))) bad.push(name(a) + ' on ' + name(b)); }));
+  const things = see('.he-hole .hc, .he-stack .he-pile, .he-bet .he-pile, .he-face'), middle = see('.he-board .hc, .he-msg, .he-verdict.far, .he-pot, .he-next, .he-pause, .he-count');
+  for (const t of things) for (const m of middle) if (over(t.getBoundingClientRect(), m.classList.contains('hc') || m.tagName === 'BUTTON' ? m.getBoundingClientRect() : words(m), 2)) bad.push(name(m) + ' covers ' + t.className);
+  for (const m of see('.he-board .hc')) for (const t of texts) if (over(m.getBoundingClientRect(), words(t), 2)) bad.push(name(t) + ' on a shared card');
+  for (const e of [...texts, ...things, ...see('.he-board .hc')]) { const b = e.getBoundingClientRect(); if (b.left < 0 || b.top < 0 || b.right > 1920 || b.bottom > 1080) bad.push(name(e) + ' off the board'); }
+  // Turned to the reader: the way "down" goes on the shared cards.
+  const a = Math.round(Math.atan2(...(([m]) => [m.b, m.a])([new DOMMatrix(getComputedStyle(document.querySelector('.he-center')).transform)])) * 180 / Math.PI);
+  if (((a - rot) % 360 + 360) % 360) bad.push(`turned ${a}, not ${rot}`);
+  return bad;
+}"""
+
+failed = []
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for rot, side in ((0, "south"), (180, "north"), (90, "west"), (-90, "east")):
+        for what, v in VIEWS.items():
+            g = b.new_page(viewport={"width": 1920, "height": 1080})
+            g.on("pageerror", lambda e: failed.append(f"{side} {what}: {e}"))
+            g.route("http://x.test/**", serve)
+            g.goto("http://x.test/")
+            g.evaluate(MOUNT, [json.loads(json.dumps(v)), rot, EDGES])
+            g.wait_for_timeout(900)
+            for w in g.evaluate(CHECK, rot):
+                failed.append(f"{side} {what}: {w}")
+            if what != "shared":
+                g.screenshot(path=os.path.join(OUT, f"holdem-{side}-{what}.png"))
+            if what == "result":
+                g.click(".he-pause")
+                g.wait_for_timeout(700)
+                r = g.evaluate("(() => { const e = document.querySelector('.he-look'), r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]; })()")
+                if r[0] < 0 or r[1] < 0 or r[2] > 1920 or r[3] > 1080 or r[4] > 1 or r[5] > 1:
+                    failed.append(f"{side}: the closer look does not fit: {r}")
+                g.screenshot(path=os.path.join(OUT, f"holdem-{side}-look.png"))
+            g.close()
+    b.close()
+for f in failed:
+    print("  " + f)
+assert not failed, f"{len(failed)} problems"
+print("PASS holdem_turned: four sides, betting, results and the closer look")

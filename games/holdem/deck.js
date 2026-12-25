@@ -141,7 +141,7 @@ export function mount(root, ctx) {
   }
   function drawCards() {
     const el = $(".he-mine"), p = me(), cards = sort === "dealt" ? view.myCards : [...view.myCards].sort(order[sort]);
-    if (!sling.busy()) set(el, cards.map((c) => `<div class="hed-card">${card("back", { cls: "cover" })}${C(c, "flap")}</div>`).join(""));
+    if (!sling.busy()) set(el, cards.map((c) => `<div class="hed-card">${card("back", { cls: "cover", face: design(), picture: info.prefs?.back === "train" })}${C(c, "flap")}</div>`).join(""));
     el.classList.toggle("open", open || !!view.result?.shown?.[info.seat]);
     el.classList.toggle("lift", lift);
     el.classList.toggle("gone", !!p?.folded && view.phase === "betting");
