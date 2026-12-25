@@ -1,243 +1,528 @@
-// Hold'em board UI: an oval felt with the shared cards and pot, each player's bet and face-down cards
-// on the felt in front of each seat, the dealer button, and revealed hands at showdown.
-import { esc, html, ping, playerColor, playSound, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
-import { card } from "/games/holdem/assets/cards.js";
+// Hold'em's board (D-468): a card table in the saloon car of a night train. The cards are large, everything else keeps out
+// of their way. What happened is shown one step after another (a queue, whenIdle), and the state is always drawn from the
+// view at the end of a step. The travellers' little habits come by chance: they never say anything about their cards.
+import { esc, html, playerColor, playSound, remainingMs, ROT, seatPlates, useStyles } from "/shared/board-kit.js";
+import { slingBoard } from "/shared/sling.js";
+import { card, FACES, faceId } from "/games/holdem/assets/cards.js";
+import { CAST, DISMAY, JOY, nth, pile, portrait } from "/games/holdem/assets/table.js";
+import { placeAt, sceneAt } from "/games/holdem/assets/journey.js";
+import { loadSounds, sounds as S, trainSound } from "/games/holdem/assets/sounds.js";
 
-const CX = 960, CY = 540; // board.css positions the felt and centre around this point
-
-// ---------- sounds (Web Audio, made here: no files to load; they follow the table's sound setting) ----------
-let noiseBuf = null;
-function noise(ctx) {
-  if (noiseBuf) return noiseBuf;
-  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
-  const d = noiseBuf.getChannelData(0);
-  for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
-  return noiseBuf;
-}
-/** Filtered noise with a quick attack: `from`→`to` sweeps the filter (a card sliding), a fixed one knocks. */
-function burst(ctx, out, t, { from, to = from, q = 1, type = "bandpass", dur, gain }) {
-  const src = ctx.createBufferSource();
-  src.buffer = noise(ctx);
-  const f = ctx.createBiquadFilter();
-  f.type = type;
-  f.Q.value = q;
-  f.frequency.setValueAtTime(from, t);
-  if (to !== from) f.frequency.exponentialRampToValueAtTime(to, t + dur);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f).connect(g).connect(out);
-  src.start(t, Math.random() * 0.4);
-  src.stop(t + dur + 0.02);
-}
-/** One card flicked across the felt. */
-const flick = (ctx, out, t, gain = 0.4) => burst(ctx, out, t, { from: 5200, to: 1800, q: 0.9, dur: 0.075, gain });
-/** One clay chip landing on others: a dry click with a short ring. */
-function clack(ctx, out, t, gain = 0.45) {
-  burst(ctx, out, t, { from: 3300 + Math.random() * 600, q: 7, dur: 0.03, gain });
-  ping(ctx, out, t, { freq: 4300 + Math.random() * 500, partials: [1, 1.71], decay: 0.06, gain: gain * 0.25 });
-}
-/** The riffle: two halves of quick card clicks, then the bridge settling. About 0.65 s. */
-function shuffleSound(ctx, t, out) {
-  for (const start of [0, 0.3]) for (let k = 0; k < 14; k++) burst(ctx, out, t + start + k * 0.016 + Math.random() * 0.005, { from: 5500, q: 2.5, dur: 0.022, gain: 0.16 });
-  burst(ctx, out, t + 0.58, { from: 2600, to: 900, q: 0.7, dur: 0.12, gain: 0.22 });
-}
-const SHUFFLE_S = 0.7;
-/** Dealing: two cards to each player in turn, then the blinds' chips. */
-function dealSound(cards) {
-  return (ctx, t, out) => {
-    const n = Math.min(cards, 16);
-    for (let k = 0; k < n; k++) flick(ctx, out, t + k * 0.075, 0.32);
-    clack(ctx, out, t + n * 0.075 + 0.1, 0.35);
-    clack(ctx, out, t + n * 0.075 + 0.16, 0.3);
-  };
-}
-/** Shared cards turned onto the felt: a snap per card (three on the flop). */
-function streetSound(cards) {
-  return (ctx, t, out) => {
-    for (let k = 0; k < cards; k++) {
-      flick(ctx, out, t + k * 0.13, 0.42);
-      burst(ctx, out, t + k * 0.13 + 0.06, { from: 900, q: 1.2, dur: 0.05, gain: 0.3 }); // it lands
-    }
-  };
-}
-/** Check: two knuckle taps on the felt. */
-function checkSound(ctx, t, out) {
-  for (const at of [0, 0.11]) burst(ctx, out, t + at, { from: 260, q: 2, type: "lowpass", dur: 0.07, gain: 0.7 });
-}
-/** Fold: the two cards pushed away, softly. */
-function foldSound(ctx, t, out) {
-  burst(ctx, out, t, { from: 3000, to: 900, q: 0.6, dur: 0.22, gain: 0.22 });
-}
-/** Chips pushed in: a few for a call, more for a bet or raise, a cascade for all-in. */
-function chipsSound(n) {
-  return (ctx, t, out) => {
-    for (let k = 0; k < n; k++) clack(ctx, out, t + k * (0.045 + Math.random() * 0.02), 0.42 - Math.min(k, 6) * 0.03);
-  };
-}
-/** The pot raked to the winner, then a small bright chime. */
-function winSound(ctx, t, out) {
-  burst(ctx, out, t, { from: 2400, to: 3800, q: 1.5, dur: 0.35, gain: 0.18 });
-  for (let k = 0; k < 9; k++) clack(ctx, out, t + 0.05 + k * 0.035 + Math.random() * 0.015, 0.3);
-  [1568, 2093, 2637].forEach((f, k) => ping(ctx, out, t + 0.45 + k * 0.08, { freq: f, partials: [1, 2.01], decay: 0.4, gain: 0.18 }));
-}
+const CX = 960, CY = 540;
+// board.css draws the felt here.
+const FELT = { left: 176, right: 1744, top: 176, bottom: 904 };
+const INSET = 84; // the felt's edge to the middle of a player's cards
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function mount(root, ctx = {}) {
-  useStyles("/games/holdem/assets/cards.css");
-  useStyles("/games/holdem/board.css");
-  const box = html(`<div style="position:absolute;inset:0"><div class="he-felt"></div><div class="he-spots"></div>
-    <div class="he-dealer">D</div><div class="he-center"><div class="he-street"></div><div class="he-board"></div><div class="he-pot"></div><div class="he-msg"></div>
-    <button class="primary he-next" hidden></button></div>
+  for (const f of ["assets/cards.css", "assets/table.css", "board.css"]) useStyles(`/games/holdem/${f}`);
+  const url = ctx.assetUrl ?? ((p) => `/games/holdem/assets/${p}`);
+  const box = html(`<div class="he-table">
+    <div class="he-view north"><div class="he-scene a"></div><div class="he-scene b"></div><div class="he-poles"></div></div>
+    <div class="he-view south"><div class="he-scene a"></div><div class="he-scene b"></div><div class="he-poles"></div></div>
+    <div class="he-car"></div><div class="he-felt"><div class="he-lamp"></div><div class="he-dawn"></div></div>
+    <div class="he-spots"></div><div class="he-dealer" hidden>D</div>
+    <div class="he-center"><div class="he-verdict far" hidden></div><div class="he-street"></div><div class="he-board"></div>
+      <div class="he-below"><div class="he-pot"></div><div class="he-msg"></div><button class="primary he-next" hidden></button></div></div>
+    <div class="he-faces"></div>
     <div class="he-count he-count-north" hidden></div><div class="he-count he-count-south" hidden></div></div>`);
   root.appendChild(box);
-  let info = null;
-  let view = null;
-  let lastBoardLen = 0;
-  const next = box.querySelector(".he-next");
-  // The label of "Next hand" (D-136), with the seconds left until the hand starts by itself.
-  const nextLabel = () => {
-    const ms = remainingMs(info, "next");
-    const what = view && view.hand >= view.hands ? "Finish" : "Next hand";
-    return ms === null ? what : `${what} · ${Math.ceil(ms / 1000)} s`;
-  };
-  next.addEventListener("click", async () => {
-    if (next.disabled || !ctx.skipTimer) return;
-    next.disabled = true; // until the next view: one tap is one skip
-    const r = await ctx.skipTimer("next");
-    if (!r.ok) next.disabled = false;
-  });
-  const tick = setInterval(() => {
-    const el = box.querySelector(`.he-clock`);
-    const ms = view?.phase === "betting" ? remainingMs(info, "turn") : null;
-    if (el) el.textContent = ms === null ? "" : `${Math.ceil(ms / 1000)} s`;
-    if (!next.hidden) next.textContent = nextLabel();
-  }, 250);
+  const $ = (s) => box.querySelector(s);
+  let info = null, view = null, gone = false;
+  const face = () => faceId(info?.prefs?.cards);
+  const C = (c, cls = "") => card(c, { cls, face: face() });
+  loadSounds(url);
 
-  // Where a seat's cards and bet go: straight in from the seat, a fixed distance inside the felt's edge, so they lie on
-  // the felt on every edge. (A fraction of the way to the middle put north and south, whose plates are closer to the
-  // middle, on the rail and their bets off the table.) FELT matches .he-felt in board.css: a stadium shape.
-  const FELT = { left: 320, right: 1600, rad: 300 };
-  const INSET = 85; // felt edge to the spot's centre: room for the cards (87 px) and the bet line below them
-  const spotAt = (pos, inset = INSET) => {
-    const half = (d) => Math.sqrt(FELT.rad ** 2 - Math.min(Math.max(d, 0), FELT.rad - 1) ** 2);
-    if (pos.edge === "east" || pos.edge === "west") {
-      const reach = FELT.right - FELT.rad - CX + half(Math.abs(pos.y - CY)); // centre to the felt's edge at this height
-      return [CX + (pos.edge === "east" ? 1 : -1) * (reach - inset), pos.y];
-    }
-    const x = Math.min(Math.max(pos.x, FELT.left + inset), FELT.right - inset);
-    const reach = half(Math.max(FELT.left + FELT.rad - x, x - (FELT.right - FELT.rad))); // centre to the edge here
-    return [x, CY + (pos.edge === "north" ? -1 : 1) * (reach - inset)];
+  // ---------- places ----------
+  /** A seat's cards: straight in from the seat, just inside the felt's edge. */
+  const spotAt = (seat) => {
+    const p = info?.seatPositions?.[seat];
+    if (!p) return null;
+    const [x, y] = p.edge === "north" ? [p.x, FELT.top + INSET] : p.edge === "south" ? [p.x, FELT.bottom - INSET] : p.edge === "east" ? [FELT.right - INSET, p.y] : [FELT.left + INSET, p.y];
+    return { x, y, rot: p.rot };
   };
+  /** A point beside a seat's cards, as the player sees it: `right` and `ahead` of their middle. */
+  const beside = (seat, right, ahead = 0) => {
+    const s = spotAt(seat);
+    if (!s) return null;
+    const a = (s.rot * Math.PI) / 180;
+    return { x: s.x + right * Math.cos(a) + ahead * Math.sin(a), y: s.y + right * Math.sin(a) - ahead * Math.cos(a), angle: s.rot };
+  };
+  const turned = (x, y) => { const a = ((info?.rotation ?? 0) * Math.PI) / 180; return { x: CX + x * Math.cos(a) - y * Math.sin(a), y: CY + x * Math.sin(a) + y * Math.cos(a), angle: info?.rotation ?? 0 }; };
+  const potAt = () => turned(-560, 162);
+  const cardAt = (k) => turned((k - 2) * 174, 0);
+  const DECK = () => turned(520, 0);
 
-  // One sound per event, in the order they happen within a step: a move, the cards it brings, the pot going out.
-  // The hand whose shuffle played: once per hand. A board that comes up as the game starts may miss the first hand's
-  // handStarted event, or get it only after a first update without events; either way hand 1 is shuffled once.
-  let shuffled = 0;
-  function sounds(events, v) {
-    let at = 0;
-    if (shuffled === 0 && !events.length && v.hand === 1 && v.phase === "betting" && !v.lastAction && !v.board.length) {
-      events = [{ name: "handStarted", data: { hand: 1 } }];
+  // ---------- things in flight ----------
+  const speed = () => ({ slow: 1.5, quick: 0.6 })[info?.prefs?.pace] ?? 1;
+  const sling = slingBoard(root, { size: { w: 112, h: 157 }, speed, spread: 180, render: (item) => slung(item) });
+  /** What a phone pushes over: chips, or cards seen from behind. Only known things are drawn. */
+  function slung(item) {
+    if (item?.k === "chips") return `<div class="he-slung">${pile(Number(item.n) || 0, 2, 6)}</div>`;
+    return `<div class="he-slung cards" style="--w:78px">${card("back")}${card("back")}</div>`;
+  }
+  /** Moves markup from one pose to another; resolves when it is there. */
+  function fly(markup, from, to, ms, { delay = 0, lift = 1.12, w = 0, h = 0 } = {}) {
+    if (!from || !to || gone) return Promise.resolve();
+    const el = html(`<div class="he-fly">${markup}</div>`);
+    box.appendChild(el);
+    w ||= el.offsetWidth; h ||= el.offsetHeight;
+    const turn = ((((to.angle - from.angle + 180) % 360) + 360) % 360) - 180;
+    const at = (p, a, s = 1) => `translate(${p.x - w / 2}px,${p.y - h / 2}px) rotate(${a}deg) scale(${s})`;
+    const anim = el.animate([{ transform: at(from, from.angle, from.scale) }, { transform: at({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, from.angle + turn * 0.6, lift * (((from.scale ?? 1) + (to.scale ?? 1)) / 2)), offset: 0.5 }, { transform: at(to, from.angle + turn, to.scale) }],
+      { duration: ms * speed(), delay: delay * speed(), easing: "cubic-bezier(.3,.6,.3,1)", fill: "both" });
+    return new Promise((done) => (anim.onfinish = anim.oncancel = () => (el.remove(), done())));
+  }
+  const pause = (ms) => wait(ms * speed());
+  const sound = (name, make) => playSound(info, name, make);
+
+  // ---------- drawing the view ----------
+  const nameOf = (seat) => view?.players.find((p) => p.seat === seat)?.name ?? "?";
+  const short = (seat) => nameOf(seat).replace(/ \(AI\)$/, "");
+  /** What the state's drawing leaves out for now: things still on their way, or not turned yet. */
+  let hold = { board: 5, hidden: new Set(), result: true, bets: true };
+  const free = () => (hold = { board: 5, hidden: new Set(), result: true, bets: true });
+  let homed = true; // the pot has gone to who won it
+
+  function draw(v) {
+    if (gone || !info) return;
+    const over = v.phase === "handOver" && !!v.result && hold.result, winners = new Map((over ? v.result.winners : []).map((w) => [w.seat, w]));
+    const lit = new Set(over && !v.result.byFold ? v.result.winners.flatMap((w) => w.best ?? []) : []);
+    const mark = (c) => (!lit.size ? "" : lit.has(c) ? "win" : "dim");
+    const center = $(".he-center");
+    center.style.transform = `translate(-50%,-50%) rotate(${info.rotation}deg)`;
+    for (const el of box.querySelectorAll(".he-count")) {
+      el.hidden = v.over || !v.hand;
+      const j = v.journey, there = placeAt(j.leg + 1, j.legs), n = v.hands - v.hand, legHands = Math.round(v.hands / j.legs);
+      el.innerHTML = `<div class="he-count-k">${v.phase === "handOver" ? "result" : esc(v.street === "preflop" ? "first bets" : v.street)}</div><div class="he-count-v">Hand ${v.hand}<span> of ${v.hands}</span></div>
+        <div class="he-count-r">${n === 0 ? `last hand before ${esc(there)}` : j.legs < 2 ? `${n} more to play` : j.left ? `${j.left} more to ${esc(there)}` : `next stop: ${esc(there)}`}</div>
+        ${j.legs > 1 ? `<div class="he-line">${Array.from({ length: j.legs }, (_, i) => `<b class="${i <= j.leg ? "done" : ""}"></b><i class="${i < j.leg ? "done" : i === j.leg ? "now" : ""}" style="--at:${Math.round((100 * (legHands - j.left)) / legHands)}%"></i>`).join("")}<b></b></div>` : ""}`;
     }
-    const later = (ms, name, make) => (ms ? setTimeout(() => playSound(info, name, make), ms) : playSound(info, name, make));
-    for (const e of events) {
-      if (e.name === "handStarted") {
-        const hand = e.data?.hand ?? v.hand;
-        if (hand === shuffled) continue;
-        shuffled = hand;
-        later(at, "holdem-shuffle", shuffleSound);
-        later(at + SHUFFLE_S * 1000, "holdem-deal", dealSound(2 * v.players.filter((p) => p.dealt).length));
-        at += 1500;
-      } else if (e.name === "action") {
-        const a = e.data?.action;
-        const allIn = v.players.find((p) => p.seat === e.data?.seat)?.allIn;
-        if (a === "fold") later(at, "holdem-fold", foldSound);
-        else if (a === "check") later(at, "holdem-check", checkSound);
-        else later(at, "holdem-chips", chipsSound(allIn ? 9 : a === "call" ? 2 : 4));
-        at += 350;
-      } else if (e.name === "street") {
-        const n = { flop: 3, turn: 1, river: 1 }[e.data?.street] ?? 0;
-        if (n) later(at, "holdem-street", streetSound(n));
-        at += 150 + n * 130;
-      } else if (e.name === "showdown" || e.name === "wonByFold") {
-        later(at, "holdem-win", winSound);
-        at += 900;
-      }
+    $(".he-street").textContent = v.over ? "End of the line" : "";
+    set($(".he-board"), Array.from({ length: 5 }, (_, k) => (k < hold.board && v.board[k] ? C(v.board[k], mark(v.board[k])) : C(null))).join(""));
+    const collected = v.players.reduce((n, p) => n - (hold.bets ? p.bet : 0), v.pot);
+    const lying = v.phase === "handOver" ? (homed ? 0 : v.pot) : collected;
+    set($(".he-pot"), over && homed ? "" : `${pile(lying, 3, 6)}<span>Pot <b>${v.pot}</b></span>`);
+    $(".he-pot").classList.toggle("drag", over && !homed);
+
+    // Who won, with what, and why: said to both long sides of the table.
+    const verdict = over ? v.result.winners.slice(0, 2).map((w) => `<div class="he-won" style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(short(w.seat))}</b> wins ${w.amount}${w.says ? ` <span>with ${esc(w.says)}</span>` : ""}</h3>${w.why ? `<p>${esc(w.why)}</p>` : ""}</div>`).join("") : "";
+    const far = $(".he-verdict.far");
+    far.hidden = !over;
+    set(far, verdict);
+    const msg = $(".he-msg");
+    msg.classList.toggle("result", over);
+    set(msg, over ? `<div class="he-verdict">${verdict}</div>` : v.toAct !== null && v.phase === "betting" ? `<b style="color:${playerColor(info, v.toAct)}">${esc(nameOf(v.toAct))}</b> to act${v.currentBet ? ` · ${v.currentBet} to stay in` : ""}` : "");
+
+    const spots = $(".he-spots"), mayAct = (seat) => v.phase === "betting" && v.toAct === seat && info.controlSeats?.includes(seat) && !!ctx.act;
+    for (const p of v.players) {
+      const at = spotAt(p.seat);
+      if (!at) continue;
+      let el = spots.querySelector(`[data-seat="${p.seat}"]`);
+      if (!el) spots.appendChild((el = html(`<div class="he-spot" data-seat="${p.seat}"><div class="he-stack"></div><div class="he-hole"></div><div class="he-bet"></div><div class="he-act" hidden></div></div>`)));
+      el.style.cssText = `left:${at.x}px;top:${at.y}px;transform:rotate(${at.rot}deg)`;
+      const shown = hold.result ? v.result?.shown?.[p.seat] : null, hole = el.querySelector(".he-hole"), mine = mayAct(p.seat);
+      const cards = !p.dealt || hold.hidden.has(p.seat) || (p.folded && !shown) ? "" : shown ? shown.map((c) => C(c, winners.has(p.seat) ? mark(c) : lit.size ? "dim" : "")).join("") : C("back") + C("back");
+      set(hole, cards);
+      hole.classList.toggle("mine", mine);
+      const stack = el.querySelector(".he-stack");
+      // Points won lie in the pot until it has gone home.
+      const has = v.phase === "handOver" && !homed ? p.stack - (v.result?.winners.find((w) => w.seat === p.seat)?.amount ?? 0) : p.stack;
+      set(stack, has > 0 ? pile(has, 2, 6) : "");
+      stack.classList.toggle("mine", mine);
+      set(el.querySelector(".he-bet"), hold.bets && p.bet && v.phase === "betting" ? `${pile(p.bet, 2, 5)}<span>${p.bet}</span>` : "");
+      const act = el.querySelector(".he-act"), last = v.lastAction?.seat === p.seat && v.phase === "betting" ? v.lastAction.action : "";
+      act.hidden = !last && !p.allIn;
+      act.textContent = p.allIn && !v.result ? "all in" : { call: "calls", check: "checks", bet: "bets", raise: "raises", fold: "folds" }[last] ?? last;
+      if (v.result) act.hidden = true;
+    }
+    const d = $(".he-dealer"), dp = beside(v.dealer, -172, 34);
+    d.hidden = !dp || v.over;
+    if (dp) (d.style.left = `${dp.x}px`), (d.style.top = `${dp.y}px`), (d.style.rotate = `${dp.angle}deg`);
+
+    const even = v.players.every((p) => p.place === 1); // nobody leads yet
+    seatPlates(root, info, (seat) => {
+      const p = v.players.find((x) => x.seat === seat);
+      if (!p) return "";
+      const status = p.stack === 0 && !p.dealt ? "out" : v.phase === "betting" && p.allIn ? "all in" : v.phase === "betting" && p.folded ? "folded" : "";
+      return `${p.stack} points${status ? "" : even ? "" : ` · <b class="he-place${p.place === 1 ? " first" : ""}">${nth(p.place)}</b>`}${status ? ` · ${status}` : ""}${winners.has(seat) ? `<span class="he-badge">Winner</span>` : ""}`;
+    }, { active: v.phase === "betting" ? v.toAct : null });
+    drawFaces(v);
+    drawNext(v);
+  }
+  /** Written only when it changed, so nothing starts anew for nothing. */
+  const written = new WeakMap();
+  function set(el, markup) { if (written.get(el) !== markup) (written.set(el, markup), (el.innerHTML = markup)); }
+
+  // ---------- the travellers ----------
+  const poses = new Map(); // seat → { pose, at }
+  function drawFaces(v) {
+    const layer = $(".he-faces"), plates = [...root.querySelectorAll(".kit-plate")];
+    let i = 0;
+    for (const who of info.players.filter((p) => p.seat !== null && info.seatPositions[p.seat])) {
+      const p = v.players.find((x) => x.seat === who.seat), plate = plates[i++], pos = info.seatPositions[who.seat];
+      if (!p) continue;
+      let el = layer.querySelector(`[data-seat="${p.seat}"]`);
+      if (!el) layer.appendChild((el = html(`<div class="he-face" data-seat="${p.seat}"></div>`)));
+      const a = (pos.rot * Math.PI) / 180, off = (plate?.offsetWidth ?? 240) / 2 + 50;
+      el.style.left = `${pos.x - off * Math.cos(a)}px`; el.style.top = `${pos.y - off * Math.sin(a)}px`;
+      el.style.rotate = `${pos.rot}deg`;
+      el.style.setProperty("--seat", playerColor(info, p.seat));
+      set(el, portrait({ ...p, name: who.name }, url));
+      el.classList.toggle("folded", v.phase === "betting" && (p.folded || !p.dealt));
+      el.classList.toggle("active", v.phase === "betting" && v.toAct === p.seat);
+      pose(p.seat);
+    }
+  }
+  function pose(seat) {
+    const pic = box.querySelector(`.he-face[data-seat="${seat}"] .he-pic.cast`);
+    if (pic) pic.style.backgroundPosition = `${(poses.get(seat) ?? 0) * 20}% 0`;
+  }
+  // A habit now and then, whoever's turn it is and whatever they hold: pure chance.
+  const habits = setInterval(() => {
+    if (!view || view.phase !== "betting" || calm()) return;
+    for (const p of view.players) {
+      if (!(p.character in CAST) || poses.get(p.seat) || Math.random() > 0.045) continue;
+      poses.set(p.seat, 1 + Math.floor(Math.random() * 3));
+      pose(p.seat);
+      setTimeout(() => { if ((poses.get(p.seat) ?? 0) < JOY) (poses.delete(p.seat), pose(p.seat)); }, 1500 + Math.random() * 1600);
+    }
+  }, 500);
+  /** Joy and dismay once everybody has seen the cards. */
+  function react(v) {
+    for (const p of v.players) {
+      const won = v.result.winners.some((w) => w.seat === p.seat);
+      if (won) poses.set(p.seat, JOY);
+      else if (v.result.shown[p.seat] && !v.result.byFold) poses.set(p.seat, DISMAY);
+      pose(p.seat);
     }
   }
 
+  // ---------- outside the windows ----------
+  const HEIGHT = 124, TILE = { dusk: 2186, snow: 1914, city: 1856, sunrise: 1914, station: 1612 };
+  const rolling = [];
+  let scene = null, rate = 1;
+  function show(name) {
+    if (scene === name) return;
+    const first = scene === null;
+    scene = name;
+    for (const w of box.querySelectorAll(".he-view")) {
+      const [a, b] = w.querySelector(".he-scene.b").dataset.on ? [w.querySelector(".b"), w.querySelector(".a")] : [w.querySelector(".a"), w.querySelector(".b")];
+      const tile = (TILE[name] * HEIGHT) / 200, back = w.classList.contains("south");
+      b.style.backgroundImage = `url("${url(`train/${name}.webp`)}")`;
+      b.getAnimations().forEach((x) => x.cancel());
+      if (!calm()) {
+        const run = b.animate(back ? [{ transform: `translateX(${-tile}px)` }, { transform: "none" }] : [{ transform: "none" }, { transform: `translateX(${-tile}px)` }], { duration: tile * (name === "station" ? 11 : 17), iterations: Infinity });
+        run.playbackRate = rate || 0.001;
+        rolling.push(run);
+      }
+      a.style.opacity = 0; b.style.opacity = 1;
+      delete a.dataset.on; b.dataset.on = "1";
+      if (first && !calm()) {
+        const p = w.querySelector(".he-poles").animate(back ? [{ transform: "translateX(-1800px)" }, { transform: "none" }] : [{ transform: "none" }, { transform: "translateX(-1800px)" }], { duration: 5200, iterations: Infinity });
+        rolling.push(p);
+      }
+    }
+    while (rolling.length > 8) rolling.splice(2, 1);
+  }
+  /** The train changes its speed, 1 being full. */
+  async function pull(to, ms) {
+    const from = rate, t0 = performance.now();
+    while (!gone) {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      rate = from + (to - from) * k;
+      for (const r of rolling) try { r.updatePlaybackRate(Math.max(0.0001, rate)); } catch {}
+      train.speed(rate);
+      if (k === 1) return;
+      await wait(60);
+    }
+  }
+  const train = trainSound(() => info);
+  async function station(v) {
+    const leg = v.journey.leg, place = placeAt(leg, v.journey.legs);
+    sound("holdem-brakes", S.brakes);
+    pull(0, 1500);
+    await pause(700);
+    show("station");
+    const sign = html(`<div class="he-sign" style="transform:translate(-50%,-50%) rotate(${info.rotation}deg)"><h2>${esc(place)}</h2><p>The bets go up: ${v.smallBet}</p></div>`);
+    box.appendChild(sign);
+    sign.animate([{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }], { duration: 300 });
+    await pause(1000);
+    // Once more for the other side of the table.
+    sign.animate([{ rotate: "0deg" }, { rotate: "180deg" }], { duration: 500, fill: "forwards", easing: "ease-in-out" });
+    await pause(1500);
+    sound("holdem-whistle", S.whistle);
+    await sign.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" }).finished.catch(() => {});
+    sign.remove();
+    show(sceneAt(leg, v.journey.legs));
+    pull(1, 2600);
+  }
+
+  // ---------- what happened, step by step ----------
+  const BACK = `<div style="--w:106px">${card("back")}</div>`;
+  const chips = (n) => `<div class="he-slung">${pile(n, 2, 5)}</div>`;
+  async function dealt(v) {
+    hold.hidden = new Set(v.players.map((p) => p.seat));
+    draw(v);
+    sound("holdem-shuffle", S.shuffle);
+    const deck = DECK(), heap = html(`<div class="he-fly" style="--w:96px;transform:translate(${deck.x - 48}px,${deck.y - 67}px) rotate(${deck.angle}deg)">${[0, 1, 2, 3].map((i) => `<div style="position:absolute;left:${-i}px;top:${-i * 2}px">${card("back")}</div>`).join("")}</div>`);
+    box.appendChild(heap);
+    heap.animate([{ rotate: "0deg" }, { rotate: "-9deg" }, { rotate: "9deg" }, { rotate: "0deg" }], { duration: 420, iterations: 1 });
+    await pause(560);
+    const order = v.players.filter((p) => p.dealt).map((p) => p.seat), start = order.findIndex((x) => x > v.dealer), seats = [...order.slice(Math.max(0, start)), ...order.slice(0, Math.max(0, start))];
+    sound("holdem-deal", S.deal(seats.length * 2));
+    const all = [];
+    for (let round = 0; round < 2; round++) seats.forEach((seat, i) => {
+      const last = fly(BACK, deck, beside(seat, round ? 56 : -56), 330, { delay: (round * seats.length + i) * 75 });
+      if (round) last.then(() => { hold.hidden.delete(seat); draw(v); });
+      else all.push(last);
+      all.push(last);
+    });
+    await Promise.all(all);
+    heap.remove();
+  }
+  async function bets(v) {
+    // What lies before the players goes to the middle.
+    const from = [...box.querySelectorAll(".he-spot")].filter((el) => el.querySelector(".he-bet .he-pile"));
+    if (!from.length) return;
+    const all = from.map((el) => { const seat = Number(el.dataset.seat), n = Number(el.querySelector(".he-bet span:last-child").textContent); written.delete(el.querySelector(".he-bet")); el.querySelector(".he-bet").innerHTML = ""; return fly(chips(n), beside(seat, 172), potAt(), 420); });
+    sound("holdem-chips", S.chips(3));
+    await Promise.all(all);
+  }
+  /** The shared cards from `from` on, turned one after another; the last ones slowly. */
+  async function street(v, from, upto) {
+    await pause(120);
+    const deck = DECK();
+    const slow = from >= 3;
+    for (let k = from; k < upto; k++) {
+      const to = cardAt(k), el = html(`<div class="he-fly" style="--w:160px"><div class="he-flip"><div>${card("back")}</div><div>${C(v.board[k])}</div></div></div>`);
+      box.appendChild(el);
+      const at = (p, s = 1) => `translate(${p.x - 80}px,${p.y - 112}px) rotate(${p.angle}deg) scale(${s})`;
+      const ms = (slow ? 380 : 260) * speed();
+      sound("holdem-street", S.street(1));
+      await el.animate([{ transform: at(deck, 0.6) }, { transform: at(to, slow ? 1.1 : 1.04) }], { duration: ms, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
+      const flip = el.firstElementChild.animate([{ transform: "perspective(900px) rotateY(0)" }, { transform: "perspective(900px) rotateY(180deg)" }], { duration: (slow ? 620 : 240) * speed(), easing: "ease-in-out", fill: "forwards" });
+      await flip.finished.catch(() => {});
+      hold.board = k + 1;
+      draw(v);
+      el.remove();
+    }
+  }
+  async function step(v, events) {
+    const seen = $(".he-board").querySelectorAll(".hc:not(.empty)").length;
+    for (const e of events) {
+      if (gone) return;
+      if (e.name === "handStarted") {
+        goHome(true);
+        poses.clear();
+        hold = { board: 0, hidden: new Set(v.players.map((p) => p.seat)), result: false, bets: false };
+        draw(v);
+        if (e.data.station) await station(v);
+        else show(sceneAt(v.journey.leg, v.journey.legs));
+        await dealt(v);
+        const blinds = v.players.filter((p) => p.bet);
+        sound("holdem-chips", S.chips(2));
+        await Promise.all(blinds.map((p) => fly(chips(p.bet), beside(p.seat, -172), beside(p.seat, 172), 320)));
+        free();
+      } else if (e.name === "action") {
+        const { seat, action, amount } = e.data, spot = box.querySelector(`.he-spot[data-seat="${seat}"]`);
+        if (action === "fold") {
+          sound("holdem-fold", S.fold);
+          const gone2 = { ...turned(-520, 0), scale: 0.5 };
+          hold.hidden.add(seat);
+          const live = sling.fly(seat, { id: "cards", item: { k: "cards" }, to: { ...gone2 } });
+          if (spot) { written.delete(spot.querySelector(".he-hole")); spot.querySelector(".he-hole").innerHTML = ""; }
+          await live;
+          hold.hidden.delete(seat);
+        } else if (action === "check") {
+          sound("holdem-check", S.check);
+          spot?.querySelector(".he-hole").animate([{ translate: "0 0" }, { translate: "0 7px" }, { translate: "0 0" }, { translate: "0 7px" }, { translate: "0 0" }], { duration: 320 });
+          await pause(260);
+        } else {
+          const p = v.players.find((x) => x.seat === seat);
+          sound("holdem-chips", S.chips(p?.allIn ? 9 : action === "call" ? 3 : 5));
+          await sling.fly(seat, { id: action === "call" ? "call" : "raise", item: { k: "chips", n: amount }, to: { ...beside(seat, 172), scale: 0.9 } });
+        }
+      } else if (e.name === "street") {
+        await bets(v);
+        hold.board = seen;
+        hold.bets = true;
+        draw(v);
+        await street(v, seen, v.board.length);
+        free();
+      } else if (e.name === "showdown" || e.name === "wonByFold") {
+        await bets(v);
+        homed = false;
+        hold = { board: seen, hidden: new Set(), result: false, bets: true };
+        draw(v);
+        if (v.board.length > seen && e.name === "showdown") {
+          // Everybody is all in: first the hands, then the cards that are still to come.
+          await turnUp(v);
+          for (const to of [3, 4, 5]) if (hold.board < to) { await street(v, hold.board, to); await pause(260); }
+        } else if (e.name === "showdown") await turnUp(v);
+        free();
+        draw(v);
+        react(v);
+        sound("holdem-win", S.win);
+        homing();
+      } else if (e.name === "shown") {
+        const hole = box.querySelector(`.he-spot[data-seat="${e.data.seat}"] .he-hole`);
+        draw(v);
+        sound("holdem-street", S.street(1));
+        hole?.animate([{ transform: "translate(-50%,-50%) scaleX(.05)" }, { transform: "translate(-50%,-50%)" }], { duration: 300 });
+      }
+      draw(v);
+    }
+    draw(v);
+  }
+  /** The hands still in the game, turned over one after another. */
+  async function turnUp(v) {
+    for (const [seat, cards] of Object.entries(v.result.shown)) {
+      const hole = box.querySelector(`.he-spot[data-seat="${seat}"] .he-hole`);
+      if (!hole) continue;
+      const half = 150 * speed();
+      sound("holdem-street", S.street(1));
+      await hole.animate([{ transform: "translate(-50%,-50%)" }, { transform: "translate(-50%,-50%) scaleX(.05)" }], { duration: half }).finished.catch(() => {});
+      set(hole, cards.map((c) => C(c)).join(""));
+      await hole.animate([{ transform: "translate(-50%,-50%) scaleX(.05)" }, { transform: "translate(-50%,-50%)" }], { duration: half }).finished.catch(() => {});
+      await pause(140);
+    }
+  }
+
+  // ---------- the pot goes home ----------
+  let home = 0, carry = null;
+  /** Whoever won may drag the pot to their place; after a moment it goes by itself. */
+  function homing() { clearTimeout(home); home = setTimeout(() => goHome(), 4200); }
+  function goHome(now = false, from = null) {
+    clearTimeout(home);
+    if (homed) return;
+    homed = true;
+    const v = view;
+    if (now || !v?.result) return;
+    sound("holdem-chips", S.chips(8));
+    for (const w of v.result.winners) fly(chips(w.amount), from ?? potAt(), beside(w.seat, -172), 620).then(() => { if (!gone && view === v) draw(v); });
+    draw(v);
+    // The phone of who won lets them come in at its top.
+    for (const w of v.result.winners) sling.toSeat(w.seat, { item: { k: "chips", n: w.amount }, from: beside(w.seat, -172) }).catch(() => {});
+  }
+
+  // ---------- fingers on the board ----------
+  const place = (e) => { const r = box.getBoundingClientRect(), k = r.width / 1920; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
+  let lastTap = null;
+  box.addEventListener("pointerdown", (e) => {
+    if (carry || !view) return;
+    const pot = e.target.closest(".he-pot.drag"), mine = e.target.closest(".he-stack.mine, .he-hole.mine");
+    if (!pot && !mine) return;
+    e.preventDefault();
+    const seat = mine ? Number(mine.closest(".he-spot").dataset.seat) : null, what = pot ? "pot" : mine.classList.contains("he-stack") ? "chips" : "cards";
+    const p = place(e), el = html(`<div class="he-fly">${what === "cards" ? slung(null) : chips(what === "pot" ? view.pot : Math.max(view.currentBet - (view.players.find((x) => x.seat === seat)?.bet ?? 0), view.smallBet))}</div>`);
+    carry = { id: e.pointerId, what, seat, el, from: p, at: p, moved: false, angle: seat === null ? info.rotation : info.seatPositions[seat].rot };
+    try { box.setPointerCapture(e.pointerId); } catch {}
+  });
+  const deals = (c) => { const s = spotAt(c.seat); return Math.hypot(c.at.x - s.x, c.at.y - s.y) > 170 && Math.hypot(c.at.x - CX, c.at.y - CY) < Math.hypot(s.x - CX, s.y - CY); };
+  const p0 = (seat) => view.players.find((p) => p.seat === seat);
+  /** The nearest winner's place under the pot being carried. */
+  const target = (c) => view.result?.winners.map((w) => w.seat).find((seat) => { const s = spotAt(seat); return Math.hypot(c.at.x - s.x, c.at.y - s.y) < 230; });
+  box.addEventListener("pointermove", (e) => {
+    if (!carry || e.pointerId !== carry.id) return;
+    carry.at = place(e);
+    if (!carry.moved && Math.hypot(carry.at.x - carry.from.x, carry.at.y - carry.from.y) < 14) return;
+    if (!carry.moved) { carry.moved = true; box.appendChild(carry.el); clearTimeout(home); carry.hint = html(`<div class="he-hint"></div>`); box.appendChild(carry.hint); }
+    const { x, y } = carry.at;
+    carry.el.style.transform = `translate(${x - carry.el.offsetWidth / 2}px,${y - carry.el.offsetHeight / 2}px) rotate(${carry.angle}deg) scale(1.15)`;
+    const owes = carry.seat === null ? 0 : view.currentBet - p0(carry.seat).bet;
+    const says = carry.what === "pot" ? (target(carry) !== undefined ? "Yours!" : "To whoever won it") : !deals(carry) ? (carry.what === "cards" ? "To the middle: fold" : owes > 0 ? `To the middle: call ${Math.min(owes, p0(carry.seat).stack)}` : "To the middle: bet") : carry.what === "cards" ? "Let go to fold" : owes > 0 ? "Let go to call" : "Let go to bet";
+    carry.hint.textContent = says;
+    const a = (carry.angle * Math.PI) / 180;
+    carry.hint.style.cssText = `left:${x + 90 * Math.sin(a)}px;top:${y - 90 * Math.cos(a)}px;rotate:${carry.angle}deg`;
+  });
+  const drop = (e) => {
+    if (!carry || e.pointerId !== carry.id) return;
+    const c = carry;
+    carry = null;
+    c.el.remove(); c.hint?.remove();
+    if (c.what === "pot") {
+      if (c.moved && target(c) !== undefined && e.type === "pointerup") goHome(false, { ...c.at, angle: c.angle });
+      else if (!homed) home = setTimeout(() => goHome(), 2500);
+      return;
+    }
+    if (e.type !== "pointerup" || view.toAct !== c.seat) return;
+    if (!c.moved) {
+      // Two knocks on one's own cards: check.
+      const now = performance.now();
+      if (c.what === "cards" && lastTap?.seat === c.seat && now - lastTap.t < 450) (lastTap = null), ctx.act(c.seat, "check", {});
+      else lastTap = { seat: c.seat, t: now };
+      return;
+    }
+    if (!deals(c)) return;
+    ctx.act(c.seat, c.what === "cards" ? "fold" : view.currentBet > p0(c.seat).bet ? "call" : "bet", {});
+  };
+  for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, drop);
+
+  // ---------- the result's pause ----------
+  const next = $(".he-next");
+  const nextLabel = () => { const ms = remainingMs(info, "next"), what = view && view.hand >= view.hands ? "Finish" : "Next hand"; return ms === null ? what : `${what} · ${Math.ceil(ms / 1000)} s`; };
+  next.addEventListener("click", async () => {
+    if (next.disabled || !ctx.skipTimer) return;
+    next.disabled = true; // until the next view: one tap is one skip
+    if (!(await ctx.skipTimer("next")).ok) next.disabled = false;
+  });
+  function drawNext(v) {
+    // The table's board, and remote boards with board control (D-136); not before the result is on the table.
+    const can = v.phase === "handOver" && hold.result && !v.over && !!ctx.skipTimer && info.boardControl !== false && remainingMs(info, "next") !== null;
+    if (can && next.hidden) next.disabled = false;
+    next.hidden = !can;
+    if (can) next.textContent = nextLabel();
+  }
+  const tick = setInterval(() => {
+    if (!view || !info) return;
+    if (!next.hidden) next.textContent = nextLabel();
+    const ms = view.phase === "betting" ? remainingMs(info, "turn") : null, all = (info.settings?.turnSeconds ?? 0) * 1000;
+    for (const el of box.querySelectorAll(".he-face")) el.style.setProperty("--left", ms !== null && all && Number(el.dataset.seat) === view.toAct ? Math.max(0, ms / all).toFixed(3) : 1);
+  }, 250);
+
+  let queue = Promise.resolve(), waiting = 0;
   return {
     update(v, events, i) {
-      view = v;
+      const first = view === null;
       info = i;
-      sounds(events, v);
-      const rot = i.rotation;
-      const center = box.querySelector(".he-center");
-      center.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`;
-      const name = (seat) => v.players.find((p) => p.seat === seat)?.name ?? "?";
-      // The street, which hand this is and how many follow, in two corners: upper left facing north, lower right facing south.
-      const left = v.hands - v.hand;
-      const more = left === 0 ? "last hand" : `${left} more to play`;
-      for (const el of box.querySelectorAll(".he-count")) {
-        el.hidden = v.over || !v.hand;
-        el.innerHTML = `<div class="he-count-k">${v.phase === "handOver" ? "result" : esc(v.street)}</div><div class="he-count-v">Hand ${v.hand}<span> of ${v.hands}</span></div><div class="he-count-r">${more}</div>`;
-      }
-      // The hand and the street are in the corners, facing both sides; the middle says only "Game over" at the end.
-      center.querySelector(".he-street").textContent = v.over ? "Game over" : "";
-
-      const winners = new Set((v.result?.winners ?? []).map((w) => w.seat));
-      const newCards = v.board.length > lastBoardLen;
-      center.querySelector(".he-board").innerHTML = Array.from({ length: 5 }, (_, k) =>
-        card(v.board[k], { cls: newCards && k >= lastBoardLen ? "deal" : "" }),
-      ).join("");
-      lastBoardLen = v.phase === "handOver" ? 0 : v.board.length;
-      center.querySelector(".he-pot").innerHTML = v.phase === "handOver" && v.result ? "" : `Pot <b>${v.pot}</b>`;
-      let msg = "";
-      if (v.phase === "handOver" && v.result) {
-        msg = v.result.winners.map((w) => `<b style="color:${playerColor(i, w.seat)}">${esc(name(w.seat))}</b> wins ${w.amount}${w.hand ? ` with ${w.hand.toLowerCase()}` : ""}`).join(" · ");
-      } else if (v.toAct !== null) {
-        msg = `${esc(name(v.toAct))} to act <span class="he-clock"></span>`;
-      }
-      center.querySelector(".he-msg").innerHTML = msg;
-      // Skip the rest of the result's pause (D-136): the table's board, and remote boards with board control.
-      const canSkip = v.phase === "handOver" && !v.over && !!ctx.skipTimer && i.boardControl !== false && remainingMs(i, "next") !== null;
-      if (canSkip && next.hidden) next.disabled = false;
-      next.hidden = !canSkip;
-      if (canSkip) next.textContent = nextLabel();
-
-      const spots = box.querySelector(".he-spots");
-      spots.innerHTML = v.players
-        .map((p) => {
-          const pos = i.seatPositions[p.seat];
-          if (!pos) return "";
-          const [x, y] = spotAt(pos);
-          const shown = v.result?.shown?.[p.seat];
-          const hole = !p.dealt ? "" : shown ? shown.map((c) => card(c, { cls: winners.has(p.seat) ? "win" : "" })).join("") : card("back") + card("back");
-          const act = v.lastAction?.seat === p.seat && v.phase === "betting" ? `<span class="he-act">${esc(v.lastAction.action)}</span>` : "";
-          return `<div class="he-spot" style="left:${x}px;top:${y}px;transform:translate(-50%,-50%) rotate(${pos.rot}deg)">
-            <div class="he-hole ${p.folded ? "folded" : ""}">${hole}</div>
-            <div class="he-bet">${p.bet ? `<span class="he-chip" style="background:${playerColor(i, p.seat)}"></span>${p.bet}` : ""}${act}</div></div>`;
-        })
-        .join("");
-
-      const dpos = i.seatPositions[v.dealer];
-      if (dpos) {
-        // On the felt, beside the dealer's cards (to their right, as the dealer sees them).
-        const [sx, sy] = spotAt(dpos);
-        const a = (dpos.rot * Math.PI) / 180;
-        const d = box.querySelector(".he-dealer");
-        d.style.left = `${sx + 115 * Math.cos(a)}px`;
-        d.style.top = `${sy + 115 * Math.sin(a)}px`;
-      }
-      seatPlates(root, i, (seat) => {
-        const p = v.players.find((x) => x.seat === seat);
-        if (!p) return "";
-        const status = p.stack === 0 && !p.dealt ? "out" : p.allIn ? "all-in" : p.folded ? "folded" : "";
-        return `${p.stack} pts${status ? ` · ${status}` : ""}`;
-      }, { active: v.phase === "betting" ? v.toAct : null });
+      sling.info(i);
+      train.update();
+      $(".he-table, .he-car") && box.classList.toggle("blinds", !!i.prefs?.blinds);
+      $(".he-dawn").style.opacity = v.journey.legs > 1 && v.journey.leg === v.journey.legs - 1 ? 1 : 0;
+      for (const e of events) if (e.name === "peek") peek(e.data.seat);
+      const todo = events.filter((e) => e.name !== "peek");
+      if (first && !todo.length && v.hand === 1 && v.phase === "betting" && !v.log.length && !v.board.length) todo.push({ name: "handStarted", data: { hand: 1 } });
+      if (first) show(sceneAt(v.journey.leg, v.journey.legs));
+      if (!todo.length && !waiting) { view = v; return draw(v); }
+      if (!todo.length) { queue = queue.then(() => { view = v; draw(v); }); return; }
+      waiting++;
+      queue = queue.then(async () => {
+        view = v;
+        // A board that fell behind catches up.
+        if (waiting > 4 || document.hidden) { free(); homed = v.phase !== "handOver" || waiting > 1; draw(v); if (!homed) homing(); }
+        else await step(v, todo);
+      }).catch((e) => { console.error(e); free(); draw(v); }).finally(() => { waiting--; });
     },
-    destroy() {
-      clearInterval(tick);
+    whenIdle: () => queue,
+    gesture(seat, data) { sling.gesture(seat, data); },
+    settings({ info: i, setPrefs }) {
+      return [
+        { type: "choice", label: "Cards", value: faceId(i.prefs?.cards), options: FACES.map((f) => ({ value: f.id, label: f.name, hint: f.hint })), onChange: (cards) => setPrefs({ cards }) },
+        { type: "choice", label: "Pace", value: i.prefs?.pace ?? "normal", options: [{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "quick", label: "Quick" }], onChange: (pace) => setPrefs({ pace }) },
+        { type: "toggle", label: "The train's sound", value: i.prefs?.train !== false, onChange: (train) => setPrefs({ train }) },
+        { type: "toggle", label: "Close the window blinds", value: !!i.prefs?.blinds, onChange: (blinds) => setPrefs({ blinds }) },
+      ];
     },
+    destroy() { gone = true; clearInterval(tick); clearInterval(habits); clearTimeout(home); train.stop(); sling.destroy(); },
   };
+
+  /** Somebody looks at their cards: the corners come up for a moment. */
+  function peek(seat) {
+    const hole = box.querySelector(`.he-spot[data-seat="${seat}"] .he-hole`);
+    if (!hole) return;
+    hole.classList.add("peek");
+    setTimeout(() => hole.classList.remove("peek"), 700);
+  }
 }

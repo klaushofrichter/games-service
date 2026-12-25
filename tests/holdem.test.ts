@@ -131,7 +131,7 @@ describe("betting rules", () => {
     rt.state = fixed(base, { ...common, board: hand("2c 7d 9h Jc Ks"), holes: { [a]: hand("Ah Ad"), [b]: hand("Qh Qd") } });
     rt.submit(a, { name: "check" }, "human");
     rt.submit(b, { name: "check" }, "human");
-    expect(state().result.winners).toEqual([{ seat: a, amount: 40, hand: "Pair" }]);
+    expect(state().result.winners).toMatchObject([{ seat: a, amount: 40, hand: "Pair", says: "a pair of aces", why: expect.stringMatching(/^beats .+'s pair of queens$/), best: expect.arrayContaining(["Ah", "Ad", "Ks", "Jc", "9h"]) }]);
     expect(state().result.shown[b]).toEqual(["Qh", "Qd"]);
     rt.state = fixed(state(), { ...common, phase: "betting", board: hand("As Ks Qs Js Ts"), holes: { [a]: hand("2h 3d"), [b]: hand("4h 5d") } });
     rt.submit(a, { name: "check" }, "human");

@@ -1,9 +1,9 @@
 {
   "id": "holdem",
   "name": "Hold'em",
-  "version": "2026.11.30.1",
+  "version": "2026.12.24.1",
   "sdk": "^0.1",
-  "description": "Fixed-limit Texas Hold'em. Your two cards stay on your phone; the board shows the shared cards and the pot. Points only.",
+  "description": "Texas Hold'em in the saloon car of a night train. Your two cards stay on your phone; the board shows the shared cards and the pot. Points only.",
   "players": {
     "min": 2,
     "max": 8
@@ -25,6 +25,30 @@
   "dynamicPlayers": false,
   "saveGame": true,
   "settings": [
+    {
+      "key": "betting",
+      "type": "enum",
+      "values": [
+        "fixed",
+        "free"
+      ],
+      "default": "fixed",
+      "label": "Bets",
+      "labels": {
+        "fixed": "Fixed",
+        "free": "Free (no limit)"
+      },
+      "hints": {
+        "fixed": "Every bet and raise has a set size, and there are at most four in a round.",
+        "free": "Bet as much as you like, up to all your points."
+      }
+    },
+    {
+      "key": "stations",
+      "type": "bool",
+      "default": true,
+      "label": "Bets go up at the stations"
+    },
     {
       "key": "startPoints",
       "type": "int",
@@ -62,22 +86,55 @@
       "type": "int",
       "min": 2,
       "max": 30,
-      "default": 8,
+      "default": 10,
       "label": "Seconds to show each result"
+    },
+    {
+      "key": "help",
+      "type": "bool",
+      "default": true,
+      "label": "Phones help with the chances"
     }
   ],
   "ai": {
     "supported": true,
     "options": [
       {
-        "key": "style",
+        "key": "character",
         "type": "enum",
         "values": [
-          "tight",
-          "loose"
+          "colonel",
+          "singer",
+          "inventor",
+          "grandmother",
+          "sharp",
+          "detective",
+          "cook",
+          "countess"
         ],
-        "default": "tight",
-        "label": "Play style"
+        "default": "colonel",
+        "random": true,
+        "label": "Character",
+        "labels": {
+          "colonel": "The Colonel",
+          "singer": "The Opera Singer",
+          "inventor": "The Inventor",
+          "grandmother": "The Grandmother",
+          "sharp": "The Card Sharp",
+          "detective": "The Detective",
+          "cook": "The Cook",
+          "countess": "The Countess"
+        },
+        "hints": {
+          "colonel": "Plays few hands, and those with force.",
+          "singer": "Loves the big scene: bets and bluffs.",
+          "inventor": "Counts everything and takes only risks that pay.",
+          "grandmother": "Seems harmless, and waits with her good hands.",
+          "sharp": "Takes the pots that nobody wants.",
+          "detective": "Listens to every bet.",
+          "cook": "Loves company and likes to see the cards.",
+          "countess": "Nobody knows what comes next."
+        }
       }
     ],
     "hostConfig": []
@@ -95,5 +152,21 @@
     "minWidth": 320,
     "orientation": "portrait"
   },
-  "permissions": []
+  "permissions": [],
+  "quietIntents": [
+    "sit",
+    "face",
+    "peek",
+    "show"
+  ],
+  "boardIntents": [
+    "fold",
+    "check",
+    "call",
+    "bet",
+    "raise"
+  ],
+  "viewer": {
+    "columns": []
+  }
 }

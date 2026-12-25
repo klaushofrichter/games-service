@@ -1,79 +1,265 @@
-// Hold'em deck UI: your two cards (only here), the shared cards, and fold / check / call / raise.
-import { esc, remainingMs, useStyles } from "/shared/board-kit.js";
-import { card } from "/games/holdem/assets/cards.js";
+// Hold'em on the phone (D-468). Your two cards lie face down: hold a finger on them and their near edge comes up, for
+// you only; a tap turns them over until the next tap. Push them off the top to fold, or to show them when the hand is over.
+// Your chips lie on the buttons: tap the button, or push the chips over the edge onto the table. Two knocks on the
+// table are a check. What a hand is, and may become, is worked out here from your own cards and the shared ones.
+import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
+import { slingDeck } from "/shared/sling.js";
+import { card, FACES, faceId, suit } from "/games/holdem/assets/cards.js";
+import { CAST, nth, PEOPLE, pile, portrait } from "/games/holdem/assets/table.js";
+import { placeAt } from "/games/holdem/assets/journey.js";
+import { bestFive, chances, KINDS, RANKS, SUITS, toNumber } from "/games/holdem/assets/odds.js";
+
+const recall = (k) => { try { return localStorage.getItem(`holdem-${k}`); } catch { return null; } };
+const keep = (k, v) => { try { v === null ? localStorage.removeItem(`holdem-${k}`) : localStorage.setItem(`holdem-${k}`, v); } catch {} };
+const HAND = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 40V20a4 4 0 0 1 8 0v-7a4 4 0 0 1 8 0v8a4 4 0 0 1 8 0v11c0 6-5 10-11 10H20z" stroke-linejoin="round" stroke-width="3"/></svg>`;
+
+const WHO = `<svg viewBox="0 0 48 34" aria-hidden="true"><circle cx="24" cy="10" r="7"/><path d="M11 33c0-9 5-13 13-13s13 4 13 13z"/><circle cx="8" cy="13" r="5"/><circle cx="40" cy="13" r="5"/><path d="M0 31c0-7 3-10 8-10l3 1c-3 3-4 6-4 9zM48 31c0-7-3-10-8-10l-3 1c3 3 4 6 4 9z"/></svg>`;
 
 export function mount(root, ctx) {
-  useStyles("/games/holdem/assets/cards.css");
-  let view = null;
-  let info = null;
-  root.innerHTML = `
-    <div class="card" style="text-align:center"><div class="eyebrow he-head"></div>
-      <div class="he-mine" style="display:flex;gap:14px;justify-content:center;margin:14px 0 8px;--w:clamp(60px, 14dvh, 118px)"></div>
-      <div class="display he-hand" style="font-size:1.2em;min-height:1.4em"></div></div>
-    <div class="card"><div style="display:flex;gap:6px;justify-content:center;container-type:inline-size;--w:min(52px, calc((100cqi - 24px) / 5))" class="he-board"></div>
-      <div style="display:flex;justify-content:space-between;margin-top:12px"><span class="muted he-pot"></span><span class="muted he-stack"></span></div></div>
-    <div class="he-status muted center" style="min-height:1.3em"></div>
-    <div class="he-actions" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;position:sticky;bottom:10px;z-index:2;padding:8px;margin:0 -8px;border-radius:16px;background:rgba(10,29,25,.88);backdrop-filter:blur(6px)">
-      <button class="danger he-fold" data-a="fold">Fold</button><button class="he-call"></button><button class="primary he-raise"></button></div>
-    <div class="card he-result" hidden></div>`;
-  root.querySelector(".he-actions").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-a]");
-    if (!b || b.disabled) return;
-    ctx.vibrate?.(20);
-    ctx.send(b.dataset.a);
-  });
-  const tick = setInterval(() => {
-    const ms = view?.myTurn ? remainingMs(info, "turn") : null;
-    const st = root.querySelector(".he-status");
-    if (view?.myTurn) st.textContent = ms === null ? "Your turn" : `Your turn · ${Math.ceil(ms / 1000)} s`;
-  }, 250);
+  for (const f of ["assets/cards.css", "assets/table.css", "deck.css"]) useStyles(`/games/holdem/${f}`);
+  const url = ctx.assetUrl ?? ((p) => `/games/holdem/assets/${p}`);
+  root.innerHTML = `<div class="hed">
+    <header class="hed-top"><button type="button" class="hed-me" aria-label="Your portrait and card design"></button><div class="hed-facts"><div class="he-head"></div><div class="he-status" role="status"></div></div><button type="button" class="hed-who" aria-label="Players">${WHO}</button><div class="hed-points he-stack"></div></header>
+    <div class="hed-strip"><div class="he-board"></div></div>
+    <div class="hed-help" hidden></div>
+    <div class="he-result" hidden></div>
+    <div class="hed-mine"><div class="hed-tip"></div><div class="hed-hold"><div class="he-mine" data-sling="cards"></div></div><div class="hed-row"><div class="he-pot"></div><div class="hed-sort" role="group" aria-label="Order of the cards"><small>Sort</small><button type="button" data-sort="dealt">Dealt</button><button type="button" data-sort="value">Value</button><button type="button" data-sort="suit">Suit</button></div></div></div>
+    <div class="hed-amount" hidden><button type="button" data-step="-1" aria-label="Less">−</button><div class="hed-quick"></div><button type="button" data-step="1" aria-label="More">+</button></div>
+    <div class="he-actions" hidden><button type="button" class="he-fold" data-a="fold"><span class="hed-chips">${HAND}</span><span class="t">Fold</span></button><button type="button" class="he-call"><span class="hed-chips"></span><span class="t"></span></button><button type="button" class="he-raise"><span class="hed-chips"></span><span class="t"></span></button></div>
+    <div class="hed-sheet" hidden></div></div>`;
+  const box = root.querySelector(".hed"), $ = (s) => box.querySelector(s);
+  let view = null, info = null, gone = false, open = recall("open") === "1", lift = false, sort = recall("sort") ?? "dealt", to = null, sending = false, tour = 0;
+  const me = () => view.players.find((p) => p.seat === info.seat);
+  const design = () => faceId(recall("cards") ?? info?.prefs?.cards);
+  const C = (c, cls = "") => card(c, { cls, face: design() });
+  const written = new WeakMap(), set = (el, m) => { if (written.get(el) !== m) (written.set(el, m), (el.innerHTML = m)); };
+  /** One's own cards may be seen on this screen now. */
+  const seen = () => open || lift || !!view?.result?.shown?.[info.seat];
 
+  async function send(name, payload) {
+    if (sending) return false;
+    sending = true;
+    const r = await ctx.send(name, payload);
+    sending = false;
+    return r.ok;
+  }
+
+  // ---------- over the edge, onto the table ----------
+  let down = { x: 0, y: 0, t: 0 }, moved = false;
+  const amount = (id) => (id === "call" ? view.legal?.call ?? 0 : view.legal ? (view.legal.free ? to - me().bet : view.legal.raise) ?? 0 : 0);
+  const sling = slingDeck(box, ctx, {
+    reveal: "drag",
+    // Only that they are cards, never which.
+    item: (id) => (id === "cards" ? { k: "cards" } : { k: "chips", n: amount(id) }),
+    line: () => $(".hed-strip").getBoundingClientRect().bottom,
+    canSling: (id) => {
+      if (!view) return false;
+      if (id === "cards") {
+        if (view.phase === "handOver") return view.result?.shown?.[info.seat] ? "Everybody sees your cards already" : view.myCards.length ? true : "You had no cards";
+        if (!view.myTurn) return "Wait for your turn";
+        return view.legal?.fold ? true : "Nothing to pay: you can check";
+      }
+      return view.myTurn ? true : "Wait for your turn";
+    },
+    onSling: (id) => (id === "cards" ? send(view.phase === "handOver" ? "show" : "fold") : id === "call" ? send("call") : raise()),
+  });
+  const raise = () => send(view.legal.raiseKind, view.legal.free ? { to } : undefined);
+
+  // ---------- fingers ----------
+  let told = 0, knock = 0;
+  const cover = () => { if (lift) (lift = false), drawCards(), drawHelp(), drawStrip(); };
+  box.addEventListener("pointerdown", (e) => {
+    down = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    moved = false;
+    if (!view) return;
+    if (e.target.closest(".he-mine") && view.myCards.length && !open) {
+      lift = true;
+      drawCards(); drawHelp(); drawStrip();
+      // The table sees that somebody looks, as it would.
+      if (view.phase === "betting" && !me()?.folded && Date.now() - told > 2500) (told = Date.now()), ctx.send("peek");
+    }
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (moved || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 14) return;
+    moved = true;
+    cover(); // pushed away, they are covered: nobody else sees them
+  });
+  box.addEventListener("pointercancel", cover);
+  box.addEventListener("pointerup", (e) => {
+    const quick = !moved && e.timeStamp - down.t < 260;
+    cover();
+    if (!view || !quick) return;
+    if (e.target.closest(".he-mine") || (e.target === $(".he-mine"))) return turnOver();
+    if (e.target.closest(".hed-strip") && !e.target.closest("button") && view.legal?.check) {
+      if (e.timeStamp - knock < 450) { knock = 0; ctx.vibrate?.([20, 60, 20]); send("check"); } else (knock = e.timeStamp), ctx.vibrate?.(15);
+    }
+  });
+  function turnOver() { open = !open; keep("open", open ? "1" : null); drawCards(); drawHelp(); drawStrip(); }
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled || !view) return;
+    if (b.dataset.sort) { sort = b.dataset.sort; keep("sort", sort); return drawStrip(), drawCards(); }
+    if (b.classList.contains("hed-me")) return sheet(true);
+    if (b.classList.contains("hed-who")) return people(true);
+    if (b.dataset.step || b.dataset.to) return aim(b.dataset.to ? Number(b.dataset.to) : to + Number(b.dataset.step) * grain());
+    if (moved || !b.closest(".he-actions")) return;
+    ctx.vibrate?.(20);
+    if (b.classList.contains("he-raise")) raise();
+    else send(b.dataset.a);
+  });
+  // Held down, − and + go on by themselves.
+  let hold = 0;
+  const release = () => { clearInterval(hold); hold = 0; };
+  $(".hed-amount").addEventListener("pointerdown", (e) => { const b = e.target.closest("[data-step]"); if (!b) return; release(); let n = 0; hold = setInterval(() => ++n > 4 && aim(to + Number(b.dataset.step) * grain() * (n > 20 ? 5 : 1)), 90); });
+  for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, release);
+  const grain = () => Math.max(1, Math.round(view.smallBet / 2));
+  function aim(n) {
+    const f = view.legal?.free;
+    if (!f) return;
+    // In whole steps, but the smallest and everything are always there.
+    n = n >= f.max ? f.max : n <= f.min ? f.min : Math.min(f.max, Math.max(f.min, Math.round(n / grain()) * grain()));
+    to = n;
+    drawActions();
+  }
+
+  // ---------- drawing ----------
+  const order = { dealt: () => 0, value: (a, b) => RANKS.indexOf(b[0]) - RANKS.indexOf(a[0]) || SUITS.indexOf(b[1]) - SUITS.indexOf(a[1]), suit: (a, b) => "shdc".indexOf(a[1]) - "shdc".indexOf(b[1]) || RANKS.indexOf(b[0]) - RANKS.indexOf(a[0]) };
+  const best = () => {
+    if (!view.myCards.length || view.board.length < 3 || me()?.folded) return null;
+    const all = [...view.myCards, ...view.board], five = new Set(bestFive(all.map(toNumber)));
+    return new Set(all.filter((c) => five.has(toNumber(c))));
+  };
+  function drawStrip() {
+    const el = $(".he-board"), mine = seen() ? best() : null, all = seen() && sort !== "dealt" && view.board.length > 0 && view.myCards.length && !me()?.folded;
+    el.classList.toggle("seven", !!all);
+    const cls = (c) => `${view.myCards.includes(c) ? "own " : ""}${mine ? (mine.has(c) ? "best" : "off") : ""}`;
+    set(el, all ? [...view.myCards, ...view.board].sort(order[sort]).map((c) => C(c, cls(c))).join("") : Array.from({ length: 5 }, (_, k) => (view.board[k] ? C(view.board[k], cls(view.board[k])) : C(null))).join(""));
+    for (const b of box.querySelectorAll("[data-sort]")) b.classList.toggle("on", b.dataset.sort === sort), b.setAttribute("aria-pressed", b.dataset.sort === sort);
+    set($(".he-pot"), view.phase === "handOver" ? "" : `${pile(view.pot, 2, 4)}<span>Pot ${view.pot}</span>`);
+  }
+  function drawCards() {
+    const el = $(".he-mine"), p = me(), cards = sort === "dealt" ? view.myCards : [...view.myCards].sort(order[sort]);
+    if (!sling.busy()) set(el, cards.map((c) => `<div class="hed-card">${card("back", { cls: "cover" })}${C(c, "flap")}</div>`).join(""));
+    el.classList.toggle("open", open || !!view.result?.shown?.[info.seat]);
+    el.classList.toggle("lift", lift);
+    el.classList.toggle("gone", !!p?.folded && view.phase === "betting");
+    const shown = view.result?.shown?.[info.seat];
+    $(".hed-tip").textContent = !view.myCards.length ? (p?.stack ? "" : "You are out of points") : view.phase === "handOver" ? (shown ? "" : "Push your cards up to show them") : p?.folded ? "" : tour < 3 && !open ? "Hold: look · tap: turn over" : view.legal?.fold && tour < 5 ? "Push them up to fold" : "";
+  }
+  let where = "";
+  let known = { key: "", c: null };
+  function drawHelp() {
+    const el = $(".hed-help"), p = me();
+    el.hidden = !view.help || view.phase !== "betting" || !view.myCards.length || !!p?.folded;
+    if (el.hidden) return;
+    if (!seen()) return set(el, `<h4>Your hand</h4><div>Lift your cards to see what they are, and what they may become.</div>`);
+    const key = `${view.myCards}|${view.board}`;
+    if (known.key !== key) known = { key, c: chances(view.myCards.map(toNumber), view.board.map(toNumber)) };
+    const c = known.c, says = view.strength ?? "high cards";
+    // The three likeliest hands better than what one has.
+    const may = c.kinds.map((x, k) => ({ x, k })).filter((o) => o.k > c.now && o.x >= 0.005).sort((a, b) => b.x - a.x).slice(0, 3);
+    const outs = c.outs.sort((a, b) => b - a), part = (x) => (x < 0.01 ? "<1" : Math.round(x * 100));
+    set(el, `<h4><span>${esc(says[0].toUpperCase() + says.slice(1))}</span>${c.beats === null ? "" : `<small>beats ${part(c.beats)} % of hands</small>`}</h4>
+      ${may.length ? `<div class="hed-may">${may.map((o) => `<span>${KINDS[o.k].replace(" of a kind", "")} <b>${part(o.x)} %</b><i style="--p:${Math.round(o.x * 100)}%"></i></span>`).join("")}</div>` : view.board.length === 5 ? `<div>All cards are out.</div>` : ""}
+      ${outs.length ? `<div class="hed-outs">${outs.length} ${outs.length === 1 ? "card helps" : "cards help"} next:${outs.slice(0, 12).map((n) => `<u class="${n % 4 === 1 || n % 4 === 2 ? "r" : ""}">${RANKS[n >> 2] === "T" ? "10" : RANKS[n >> 2]}${suit(SUITS[n & 3])}</u>`).join("")}</div>` : ""}`);
+  }
+  function drawActions() {
+    const l = view.legal, el = $(".he-actions");
+    el.hidden = !l;
+    $(".hed-amount").hidden = !l?.free || l.free.min >= l.free.max;
+    if (!l) return;
+    const put = (b, sel, id, text, n, off) => { const c = b.querySelector(".hed-chips"); if (!off && id) c.dataset.sling = id; else delete c.dataset.sling; if (!sling.busy()) set(c, n === null ? HAND : pile(n, 2, 5)); b.querySelector(".t").textContent = text; b.disabled = !!off; };
+    $(".he-fold").disabled = !l.fold;
+    const call = $(".he-call"), up = $(".he-raise"), free = l.free, all = (n) => n >= me().stack;
+    call.dataset.a = l.check ? "check" : "call";
+    put(call, "", l.check ? null : "call", l.check ? "Check" : `${all(l.call) ? "All in" : "Call"} ${l.call}`, l.check ? null : l.call);
+    if (free) to = to === null ? free.min : Math.min(free.max, Math.max(free.min, to));
+    const n = l.raise === null ? 0 : free ? to - me().bet : l.raise, word = l.raiseKind === "bet" ? "Bet" : free ? "Raise to" : "Raise";
+    put(up, "", "raise", l.raise === null ? (view.free ? "No raise" : "Capped") : all(n) ? `All in ${free && l.raiseKind !== "bet" ? to : n}` : `${word} ${free ? to : n}`, n, l.raise === null);
+    if (free) {
+      const whole = view.pot + (view.currentBet - me().bet), near = (k) => Math.min(free.max, Math.max(free.min, Math.round((view.currentBet + whole * k) / grain()) * grain()));
+      set($(".hed-quick"), [["Least", free.min], ["½ pot", near(0.5)], ["Pot", near(1)], ["All in", free.max]].map(([t, x]) => `<button type="button" data-to="${x}" class="${x === to ? "on" : ""}">${t}</button>`).join(""));
+    }
+  }
+  function drawResult() {
+    const el = $(".he-result"), r = view.phase === "handOver" ? view.result : null;
+    el.hidden = !r;
+    if (!r) return;
+    const name = (seat) => (seat === info.seat ? "You" : view.players.find((p) => p.seat === seat)?.name ?? "?");
+    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${w.best.map((c) => C(c)).join("")}</div>` : ""}</div>`).join(""));
+  }
+  function draw() {
+    if (gone || !view) return;
+    const p = me(), j = view.journey;
+    box.style.setProperty("--seat", playerColor(info, info.seat));
+    set($(".hed-me"), portrait({ name: info.me?.name ?? p?.name, face: p?.face, character: null }, url));
+    $(".he-head").textContent = view.over ? "End of the line" : `Hand ${view.hand} of ${view.hands} · ${view.phase === "handOver" ? "result" : view.street === "preflop" ? "first bets" : view.street}`;
+    where = j.legs < 2 ? `Bet ${view.smallBet}` : j.left ? `Bet ${view.smallBet} · ${j.left} more to ${placeAt(j.leg + 1, j.legs)}` : `Bet ${view.smallBet} · next stop ${placeAt(j.leg + 1, j.legs)}`;
+    set($(".he-stack"), `${p?.stack ?? 0}<small>${p && !view.players.every((x) => x.place === 1) ? nth(p.place) : "points"}</small>`);
+    drawStrip(); drawCards(); drawHelp(); drawActions(); drawResult(); status(); if (listed) people(true);
+  }
+  function status() {
+    const el = $(".he-status"), ms = view.myTurn ? remainingMs(info, "turn") : null;
+    el.classList.toggle("mine", !!view.myTurn);
+    el.textContent = view.over ? "" : view.phase === "betting" && view.toAct === null ? where : view.myTurn ? `Your turn${ms === null ? "" : ` · ${Math.ceil(ms / 1000)} s`}` : view.phase === "handOver" ? where : view.toAct !== null ? `${where.split(" · ")[0]} · waiting for ${view.players.find((p) => p.seat === view.toAct)?.name ?? "?"}` : "";
+  }
+
+  // ---------- one's portrait and the card design ----------
+  function sheet(show) {
+    const el = $(".hed-sheet");
+    el.hidden = !show;
+    if (!show) return;
+    const taken = new Set(view.players.filter((p) => p.seat !== info.seat).map((p) => p.face)), own = me()?.face ?? null, mine = recall("cards");
+    el.innerHTML = `<h3>Cards on this phone</h3><div class="hed-designs">${FACES.map((f) => `<button type="button" data-design="${f.id}" class="${design() === f.id ? "on" : ""}"><span>${card("Ks", { face: f.id })}${card("7h", { face: f.id })}</span>${f.name}</button>`).join("")}</div>
+      ${mine ? `<button type="button" data-design="" style="width:100%;margin-bottom:14px">As on the table</button>` : ""}
+      <h3>Your portrait</h3><div class="hed-faces"><button type="button" data-face="" class="${own ? "" : "on"}" aria-label="Your first letter">${portrait({ name: me()?.name }, url)}</button>${Object.entries(PEOPLE).map(([id, n]) => `<button type="button" data-face="${id}" class="${own === id ? "on" : ""}" ${taken.has(id) ? "disabled" : ""} aria-label="${n}">${portrait({ face: id }, url)}</button>`).join("")}</div>
+      <button type="button" class="primary" data-close style="width:100%;margin-top:18px">Done</button>`;
+  }
+  /** Who sits at the table, when somebody wants to know: the board shows it all the time. */
+  let listed = false;
+  function people(show) {
+    const el = $(".hed-sheet");
+    listed = show;
+    el.hidden = !show;
+    if (!show) return;
+    const bets = view.phase === "betting";
+    const line = (p) => {
+      const says = !p.dealt ? (p.stack ? "waits" : "out") : bets && p.folded ? "folded" : p.allIn && bets ? "all in" : bets && p.bet ? `bet ${p.bet}` : bets && view.toAct === p.seat ? "to act" : "";
+      return `<li class="${p.seat === info.seat ? "self " : ""}${bets && (p.folded || !p.dealt) ? "out" : ""} ${view.toAct === p.seat ? "now" : ""}" style="--seat:${playerColor(info, p.seat)}"><i class="place">${p.place}</i><span>${portrait(p, url)}</span><div><b>${esc(p.name)}</b><small>${[p.character ? CAST[p.character] : "", p.seat === view.dealer ? "dealer" : ""].filter(Boolean).join(" · ")}</small></div><div class="n"><b>${p.stack}</b><small>${says}</small></div></li>`;
+    };
+    // The leader first.
+    el.innerHTML = `<h3>Players and ranking</h3><ul class="hed-list">${[...view.players].sort((a, b) => a.place - b.place).map(line).join("")}</ul><button type="button" class="primary" data-close style="width:100%;margin-top:14px">Close</button>`;
+  }
+  $(".hed-sheet").addEventListener("click", async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    e.stopPropagation();
+    if ("design" in b.dataset) { keep("cards", b.dataset.design || null); draw(); return sheet(true); }
+    if ("face" in b.dataset) { await ctx.send("face", { face: b.dataset.face || null }); return sheet(false); }
+    listed = false;
+    sheet(false);
+  });
+
+  const tick = setInterval(() => { if (view?.myTurn) status(); }, 250);
   return {
-    update(v, _events, i) {
-      const wasMine = view?.myTurn;
-      view = v;
-      info = i;
-      if (v.myTurn && !wasMine) ctx.vibrate?.(70);
-      const me = v.players.find((p) => p.seat === i.seat);
-      root.querySelector(".he-head").textContent = v.over ? "Game over" : `Hand ${v.hand} of ${v.hands} · ${v.phase === "handOver" ? "result" : v.street}`;
-      root.querySelector(".he-mine").innerHTML = v.myCards.length ? v.myCards.map((c) => card(c)).join("") : card(null) + card(null);
-      root.querySelector(".he-mine").style.opacity = me?.folded ? 0.35 : 1;
-      root.querySelector(".he-hand").textContent = me?.folded ? "Folded" : v.strength ?? "";
-      root.querySelector(".he-board").innerHTML = Array.from({ length: 5 }, (_, k) => card(v.board[k])).join("");
-      root.querySelector(".he-pot").textContent = `Pot ${v.pot}`;
-      root.querySelector(".he-stack").textContent = `You have ${me?.stack ?? 0}`;
-      const l = v.legal;
-      const actions = root.querySelector(".he-actions");
-      actions.hidden = !l;
-      if (l) {
-        root.querySelector(".he-fold").disabled = !l.fold;
-        const call = root.querySelector(".he-call");
-        call.dataset.a = l.check ? "check" : "call";
-        call.textContent = l.check ? "Check" : `Call ${l.call}`;
-        const raise = root.querySelector(".he-raise");
-        raise.dataset.a = l.raiseKind;
-        raise.disabled = l.raise === null;
-        raise.textContent = l.raise === null ? "Capped" : `${l.raiseKind === "bet" ? "Bet" : "Raise"} ${l.raise}`;
+    update(v, events, i) {
+      const was = view;
+      view = v; info = i;
+      if (v.myTurn && !was?.myTurn) { if (listed) people(false); ctx.vibrate?.(70); to = null; }
+      if (was && was.hand !== v.hand) { tour++; $(".hed-income")?.remove(); if (!recall("open")) open = false; }
+      draw();
+      // The cards come in at the top as the board deals them; points won come home.
+      if (events.some((e) => e.name === "handStarted") && v.myCards.length) sling.receive($(".he-mine"), { delay: 1100 });
+      const won = v.phase === "handOver" && was?.phase === "betting" ? v.result?.winners.find((w) => w.seat === i.seat) : null;
+      if (won) {
+        const el = document.createElement("div");
+        el.className = "hed-income";
+        el.innerHTML = `${pile(won.amount, 2, 6)}<div>+${won.amount}</div>`;
+        box.appendChild(el);
+        sling.receive(el, { delay: 5200 });
+        setTimeout(() => el.remove(), 8000);
       }
-      const name = (seat) => v.players.find((p) => p.seat === seat)?.name ?? "?";
-      if (!v.myTurn) {
-        root.querySelector(".he-status").textContent =
-          v.phase === "handOver" ? "Next hand coming up" : v.toAct !== null ? `Waiting for ${name(v.toAct)}` : "";
-      }
-      const res = root.querySelector(".he-result");
-      if (v.phase === "handOver" && v.result) {
-        res.hidden = false;
-        res.innerHTML = v.result.winners
-          .map((w) => {
-            const cards = v.result.shown[w.seat];
-            return `<div style="display:flex;align-items:center;gap:12px;margin:4px 0">${cards ? `<div style="display:flex;gap:4px;--w:44px">${cards.map((c) => card(c)).join("")}</div>` : ""}
-              <div><b>${esc(name(w.seat))}${w.seat === i.seat ? " (you)" : ""}</b> wins ${w.amount}<div class="muted" style="font-size:.85em">${w.hand ?? "everyone else folded"}</div></div></div>`;
-          })
-          .join("");
-      } else res.hidden = true;
     },
-    destroy() {
-      clearInterval(tick);
-    },
+    destroy() { gone = true; clearInterval(tick); release(); sling.destroy(); },
   };
 }
