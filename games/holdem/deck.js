@@ -61,7 +61,8 @@ export function mount(root, ctx) {
   // ---------- over the edge, onto the table ----------
   let down = { x: 0, y: 0, t: 0 }, moved = false;
   const amount = (id) => (id === "call" ? view.legal?.call ?? 0 : view.legal ? (view.legal.free ? to - me().bet : view.legal.raise) ?? 0 : 0);
-  const sling = slingDeck(box, ctx, {
+  // Why something can't go is told to who pushed it, not to who only taps the cards to turn them over.
+  const sling = slingDeck(box, Object.assign(Object.create(ctx), { toast: (text) => moved && ctx.toast?.(text) }), {
     reveal: "drag",
     // Only that they are cards, never which.
     item: (id) => (id === "cards" ? { k: "cards" } : { k: "chips", n: amount(id) }),
