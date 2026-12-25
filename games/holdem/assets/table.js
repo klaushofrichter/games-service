@@ -32,6 +32,8 @@ export const PEOPLE = {
   author: "Author", aviator: "Aviator", botanist: "Botanist", conductor: "Conductor", dancer: "Dancer", explorer: "Explorer", painter: "Painter", professor: "Professor",
   violinist: "Violinist", surgeon: "Surgeon", mountaineer: "Mountaineer", lady: "Lady with a hat", clockmaker: "Clockmaker", driver: "Racing driver", poet: "Poet", captain: "Captain",
 };
+/** How each kind of AI player plays (the manifest's labels). */
+export const STYLES = { colonel: "Selective", singer: "Aggressive", inventor: "Calculating", grandmother: "Conservative", sharp: "Bluffer", detective: "Adaptive", cook: "Easygoing", countess: "Unpredictable" };
 /** Poses in a character's picture: 0 is calm, 1 to 3 are little habits, 4 is joy, 5 is dismay. */
 export const JOY = 4, DISMAY = 5;
 /** A traveller's picture: a character, a portrait, or the first letter of the name. */

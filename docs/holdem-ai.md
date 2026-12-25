@@ -9,7 +9,7 @@ For players who wonder who they are up against, and for developers who want to c
 - They see what a person in their seat sees: their two cards, the shared cards, the bets of this hand, everybody's points.
   Never anybody else's cards.
 - A character is a small nudge: where two moves are worth about the same, it says which one is taken more often. One character,
-  the Detective or Reporter, has no leaning, but counts what each opponent does and plays against that.
+  the Adaptive one, has no leaning, but counts what each opponent does and plays against that.
 
 ## One decision
 
@@ -39,22 +39,22 @@ real people's games, so that part is a guess.
 
 ### Counting
 
-The Detective or Reporter compares four public counts of each opponent (`habits` in `rules.ts`) with what is usual at a table of that size: hands joined,
+The Adaptive one compares four public counts of each opponent (`habits` in `rules.ts`) with what is usual at a table of that size: hands joined,
 raises before the flop, bets after it, folds to a bet after it. The usual player is then bent that way for this opponent, a
 little after a few hands and more later. Other AI players are close to usual already, so for them it takes very many hands to count.
 
 ## The eight characters
 
-| Character (`id`) | Leaning |
+| Way of playing (`id`) | Leaning |
 |---|---|
-| Colonel or Headmistress (`colonel`) | Fewer hands, and those with force |
-| Tenor or Opera Singer (`singer`) | Bets rather than calls, and likes to put a lot in at once |
-| Inventor or Mathematician (`inventor`) | Closest to the best move, varies least |
-| Grandfather or Grandmother (`grandmother`) | Calls rather than bets, and waits with very good hands |
-| Card Sharp or Adventuress (`sharp`) | Bluffs more |
-| Detective or Reporter (`detective`) | None: counts what the others do and plays against it |
-| Cook or Baker (`cook`) | Joins more hands, and calls rather than raises |
-| Magician or Countess (`countess`) | Varies most, and sometimes hides a good hand |
+| Selective (`colonel`) | Fewer hands, and those with force |
+| Aggressive (`singer`) | Bets rather than calls, and likes to put a lot in at once |
+| Calculating (`inventor`) | Closest to the best move, varies least |
+| Conservative (`grandmother`) | Calls rather than bets, and waits with very good hands |
+| Bluffer (`sharp`) | Bluffs more |
+| Adaptive (`detective`) | None: counts what the others do and plays against it |
+| Easygoing (`cook`) | Joins more hands, and calls rather than raises |
+| Unpredictable (`countess`) | Varies most, and sometimes hides a good hand |
 
 The numbers are in `characters.ts`. They are added where moves are close, so a character cannot make a clearly bad move good.
 
@@ -70,22 +70,22 @@ game in eight). **Points** are won or lost per 100 hands, in the bet of the leg 
 
 | | Fixed: wins | points | joined / raised | Free: wins | points | joined / raised |
 |---|---|---|---|---|---|---|
-| Colonel or Headmistress | 85 ± 10 | -7.1 ± 7.0 | 35 % / 29 % | 95 ± 8 | -1.4 ± 6.2 | 23 % / 17 % |
-| Tenor or Opera Singer | 104 ± 11 | 1.4 ± 8.1 | 40 % / 34 % | 106 ± 8 | -8.7 ± 6.9 | 27 % / 20 % |
-| Inventor or Mathematician | 100 ± 11 | 1.3 ± 7.2 | 36 % / 27 % | 96 ± 8 | 0.6 ± 6.2 | 25 % / 16 % |
-| Grandfather or Grandmother | 101 ± 11 | 9.2 ± 7.0 | 34 % / 24 % | 92 ± 8 | 0.4 ± 5.9 | 24 % / 14 % |
-| Card Sharp or Adventuress | 96 ± 10 | -7.9 ± 7.9 | 40 % / 31 % | 105 ± 8 | -0.4 ± 6.6 | 27 % / 18 % |
-| Detective or Reporter | 104 ± 11 | 1.4 ± 7.2 | 37 % / 27 % | 96 ± 8 | -2.2 ± 6.2 | 25 % / 16 % |
-| Cook or Baker | 107 ± 11 | 4.0 ± 7.2 | 39 % / 26 % | 105 ± 8 | 8.2 ± 6.5 | 27 % / 15 % |
-| Magician or Countess | 104 ± 11 | -3.0 ± 7.5 | 37 % / 28 % | 106 ± 8 | 3.2 ± 6.4 | 25 % / 16 % |
+| Selective | 85 ± 10 | -7.1 ± 7.0 | 35 % / 29 % | 95 ± 8 | -1.4 ± 6.2 | 23 % / 17 % |
+| Aggressive | 104 ± 11 | 1.4 ± 8.1 | 40 % / 34 % | 106 ± 8 | -8.7 ± 6.9 | 27 % / 20 % |
+| Calculating | 100 ± 11 | 1.3 ± 7.2 | 36 % / 27 % | 96 ± 8 | 0.6 ± 6.2 | 25 % / 16 % |
+| Conservative | 101 ± 11 | 9.2 ± 7.0 | 34 % / 24 % | 92 ± 8 | 0.4 ± 5.9 | 24 % / 14 % |
+| Bluffer | 96 ± 10 | -7.9 ± 7.9 | 40 % / 31 % | 105 ± 8 | -0.4 ± 6.6 | 27 % / 18 % |
+| Adaptive | 104 ± 11 | 1.4 ± 7.2 | 37 % / 27 % | 96 ± 8 | -2.2 ± 6.2 | 25 % / 16 % |
+| Easygoing | 107 ± 11 | 4.0 ± 7.2 | 39 % / 26 % | 105 ± 8 | 8.2 ± 6.5 | 27 % / 15 % |
+| Unpredictable | 104 ± 11 | -3.0 ± 7.5 | 37 % / 28 % | 106 ± 8 | 3.2 ± 6.4 | 25 % / 16 % |
 
 ```sh
 node scripts/holdem-sim.ts 2400 fixed 8 201
 node scripts/holdem-sim.ts 4000 free 8 201
 ```
 
-All eight are between 85 and 115. The order among them is mostly luck: other runs of nearly the same version gave other orders (the Detective or Reporter 85 to 105 with
-free bets, the Colonel or Headmistress 85 to 105 with fixed ones).
+All eight are between 85 and 115. The order among them is mostly luck: other runs of nearly the same version gave other orders (the Adaptive one 85 to 105 with
+free bets, the Selective one 85 to 105 with fixed ones).
 
 ### Against others
 
@@ -125,7 +125,7 @@ Four Detectives or Reporters in the same places:
 
 Counting pays against players who are far from usual: clearly against the one who always raises with fixed bets (174 against 153 for all eight mixed),
 probably against the one who always calls. Against the loose `casual` players and the AI before there is no measurable difference, and
-among the eight themselves the Detective or Reporter is average, because the others hardly differ from the usual player.
+among the eight themselves the Adaptive one is average, because the others hardly differ from the usual player.
 
 ```sh
 node scripts/holdem-sim.ts 80 fixed 8 102 --against caller                  # and old, raiser, rock, casual; 200 free

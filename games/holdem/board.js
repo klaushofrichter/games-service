@@ -5,7 +5,7 @@ import { esc, html, playerColor, playSound, remainingMs, ROT, seatPlates, useSty
 import { slingBoard } from "/shared/sling.js";
 import { card, FACES, faceId } from "/games/holdem/assets/cards.js";
 import { CAST, coin, COINS, DISMAY, JOY, nth, pile, portrait } from "/games/holdem/assets/table.js";
-import { placeAt, sceneAt } from "/games/holdem/assets/journey.js";
+import { betsNow, betsNext, placeAt, sceneAt, upIn } from "/games/holdem/assets/journey.js";
 import { loadSounds, sounds as S, TRAIN, trainLevel, trainSound } from "/games/holdem/assets/sounds.js";
 
 const CX = 960, CY = 540;
@@ -23,9 +23,9 @@ export function mount(root, ctx = {}) {
     <div class="he-view south"><div class="he-scene a"></div><div class="he-scene b"></div><div class="he-poles"></div></div>
     <div class="he-car"></div><div class="he-felt"><div class="he-lamp"></div><div class="he-dawn"></div></div>
     <div class="he-spots"></div><div class="he-dealer" hidden>D</div>
-    <div class="he-center"><div class="he-verdict far" hidden></div><div class="he-street"></div><div class="he-board"></div>
+    <div class="he-center"><div class="he-verdict far" hidden></div><div class="he-says far"></div><div class="he-street"></div><div class="he-board"></div>
       <div class="he-below"><div class="he-pot"></div><div class="he-msg"></div><button type="button" class="he-pause" hidden>Closer look</button><button class="primary he-next" hidden></button></div></div>
-    <div class="he-faces"></div><div class="he-tray" hidden></div><div class="he-look" hidden></div>
+    <div class="he-faces"></div><div class="he-zones" hidden></div><div class="he-tray" hidden></div><div class="he-look" hidden></div>
     <div class="he-count he-count-north" hidden></div><div class="he-count he-count-south" hidden></div></div>`);
   root.appendChild(box);
   const $ = (s) => box.querySelector(s);
@@ -56,7 +56,13 @@ export function mount(root, ctx = {}) {
    */
   const quarter = () => Math.abs(info?.rotation ?? 0) === 90;
   const SMALL = 0.85;
-  const potAt = () => (quarter() ? turned(-150, 470) : turned(-560, 162));
+  /** Where the pot's chips lie, wherever the words beside them put them. */
+  const potAt = () => {
+    const at = quarter() ? turned(-60, 470) : turned(-110, 146), pile = box.querySelector(".he-pot .he-pile .he-column") && box.querySelector(".he-pot .he-pile");
+    if (!pile) return at;
+    const r = pile.getBoundingClientRect(), all = box.getBoundingClientRect(), k = all.width / 1920;
+    return r.width ? { x: (r.left + r.width / 2 - all.left) / k, y: (r.top + r.height / 2 - all.top) / k, angle: at.angle } : at;
+  };
   const cardAt = (k) => (quarter() ? { ...turned(0, -492 + k * 202), scale: SMALL } : turned((k - 2) * 174, 0));
   const DECK = () => (quarter() ? turned(0, 440) : turned(520, 0));
 
@@ -104,16 +110,16 @@ export function mount(root, ctx = {}) {
     for (const el of box.querySelectorAll(".he-count")) {
       el.hidden = v.over || !v.hand;
       el.style.rotate = quarter() ? `${info.rotation}deg` : "";
-      const j = v.journey, there = placeAt(j.leg + 1, j.legs), n = v.hands - v.hand, legHands = Math.round(v.hands / j.legs);
-      el.innerHTML = `<div class="he-count-k">${v.phase === "handOver" ? "result" : esc(v.street === "preflop" ? "first bets" : v.street)}</div><div class="he-count-v">Hand ${v.hand}<span> of ${v.hands}</span></div>
-        <div class="he-count-r">${n === 0 ? `last hand before ${esc(there)}` : j.legs < 2 ? `${n} more to play` : j.left ? `${j.left} more to ${esc(there)}` : `next stop: ${esc(there)}`}</div>
+      const j = v.journey, legHands = Math.round(v.hands / j.legs), up = upIn(v);
+      el.innerHTML = `<div class="he-count-k">${v.phase === "handOver" ? "result" : esc(v.street === "preflop" ? "before the flop" : v.street)}</div><div class="he-count-v">Hand ${v.hand}<span> of ${v.hands}</span></div>
+        <div class="he-count-r"><b>Bet ${v.smallBet}</b>${up ? ` · ${up}` : v.hand === v.hands ? " · last hand" : ""}</div>
         ${j.legs > 1 ? `<div class="he-line">${Array.from({ length: j.legs }, (_, i) => `<b class="${i <= j.leg ? "done" : ""}"></b><i class="${i < j.leg ? "done" : i === j.leg ? "now" : ""}" style="--at:${Math.round((100 * (legHands - j.left)) / legHands)}%"></i>`).join("")}<b></b></div>` : ""}`;
     }
     $(".he-street").textContent = v.over ? "End of the line" : "";
     set($(".he-board"), Array.from({ length: 5 }, (_, k) => (k < hold.board && v.board[k] ? C(v.board[k], mark(v.board[k])) : C(null))).join(""));
     const collected = v.players.reduce((n, p) => n - (hold.bets ? p.bet : 0), v.pot);
     const lying = v.phase === "handOver" ? (homed ? 0 : v.pot) : collected;
-    set($(".he-pot"), over && homed ? "" : `${pile(lying, 3, 6)}<span>Pot <b>${v.pot}</b></span>`);
+    set($(".he-pot"), over && homed ? "" : `${pile(lying, 3, 6)}<span>In the pot: <b>${v.pot}</b></span>`);
     $(".he-pot").classList.toggle("drag", over && !homed);
 
     // Who won, with what, and why: said to both long sides of the table.
@@ -124,9 +130,15 @@ export function mount(root, ctx = {}) {
     center.classList.toggle("two", wins.length > 1 && !alike);
     center.classList.toggle("long", alike);
     set(far, verdict);
-    const msg = $(".he-msg");
+    const msg = $(".he-below .he-msg");
     msg.classList.toggle("result", over);
-    set(msg, over ? `<div class="he-verdict">${verdict}</div>` : v.toAct !== null && v.phase === "betting" ? `<b style="color:${playerColor(info, v.toAct)}">${esc(nameOf(v.toAct))}</b> to act${v.currentBet ? ` · ${v.currentBet} to stay in` : ""}` : "");
+    // Whose turn it is, and what it costs: in the middle, to both long sides as well.
+    const turn = v.toAct !== null && v.phase === "betting" ? `<b style="color:${playerColor(info, v.toAct)}">${esc(short(v.toAct))}</b> to act · ${v.may?.call ? `${v.may.call} to stay in` : "may check"}` : "";
+    set(msg, over ? `<div class="he-verdict">${verdict}</div>` : turn);
+    $(".he-below").classList.toggle("he-end", over);
+    const there = $(".he-says.far");
+    there.hidden = over;
+    set(there, `<div class="he-msg">${turn}</div>${v.phase === "betting" ? `<div class="he-potsays">In the pot: <b>${v.pot}</b></div>` : ""}`);
 
     const spots = $(".he-spots"), mayAct = (seat) => !showing && v.phase === "betting" && v.toAct === seat && info.controlSeats?.includes(seat) && !!ctx.act;
     for (const p of v.players) {
@@ -165,19 +177,58 @@ export function mount(root, ctx = {}) {
     drawNext(v);
     if (tray && (v.toAct !== tray.seat || v.phase !== "betting" || v.log.length !== tray.at)) tray = null;
     drawTray();
+    if (zones && !carry && (v.toAct !== zones.seat || v.phase !== "betting" || v.log.length !== zones.at)) aimAt(null);
   }
 
   // ---------- betting with chips on the board ----------
   /** The chips of the player to act, laid out: { seat, at (the log's length then), sum } while it is open. */
   let tray = null;
-  const sizes = (m) => { const has = p0(tray.seat).stack; return m.free ? COINS.filter((w) => w <= has && w >= Math.max(1, Math.floor(view.smallBet / 5))).slice(0, 4).reverse() : []; };
+  const sizes = () => { const has = p0(tray.seat).stack; return COINS.filter((w) => w <= has && w >= Math.max(1, Math.floor(view.smallBet / 5))).slice(0, 4).reverse(); };
   /** What the chips laid out so far would do: { name, payload, says } or null. */
   function meant() {
     const m = view.may, bet = p0(tray.seat).bet, to = bet + tray.sum;
     if (!m || !tray.sum) return null;
     if (tray.sum === m.call) return { name: "call", payload: {}, says: `Call ${m.call}` };
-    if (m.free) return to >= m.free.min && to <= m.free.max ? { name: "raise", payload: { to }, says: to === m.free.max ? `All in: ${tray.sum}` : m.raiseKind === "bet" ? `Bet ${to}` : `Raise to ${to}` } : null;
-    return tray.sum === m.raise ? { name: "raise", payload: {}, says: `${m.raiseKind === "bet" ? "Bet" : "Raise"} ${m.raise}` } : null;
+    if (!m.free) return null;
+    return to >= m.free.min && to <= m.free.max ? { name: "raise", payload: { to }, says: to === m.free.max ? `All in: ${tray.sum}` : m.raiseKind === "bet" ? `Bet ${to}` : `Raise to ${to}` } : null;
+  }
+  /**
+   * Where one's chips may go while they are in the finger: to the right of the cards, where one's bet lies, to call; ahead,
+   * to the middle, to bet or raise. With free bets the middle has a few sizes side by side (any other: a tap on the chips).
+   */
+  function spotsFor(seat) {
+    const m = view.may, me = p0(seat), s = spotAt(seat), out = [];
+    if (!m) return out;
+    if (m.call) out.push({ right: 172, ahead: 6, call: true, name: "call", payload: {}, says: m.call >= me.stack ? `All in ${m.call}` : `Call ${m.call}` });
+    if (m.raise === null) return out;
+    const word = m.raiseKind === "bet" ? "Bet" : "Raise to", a = (s.rot * Math.PI) / 180;
+    // As the player sees it, towards the table's middle.
+    const inward = Math.max(-300, Math.min(300, (CX - s.x) * Math.cos(a) + (CY - s.y) * Math.sin(a)));
+    if (!m.free) return [...out, { right: inward / 2, ahead: 205, name: m.raiseKind, payload: {}, says: m.raise >= me.stack ? `All in ${m.raise}` : `${word} ${me.bet + m.raise}` }];
+    const whole = view.pot + (m.call ?? 0), size = (k) => Math.min(m.free.max, Math.max(m.free.min, Math.round((view.currentBet + whole * k) / view.smallBet) * view.smallBet));
+    const tos = [...new Set([m.free.min, size(0.5), size(1), m.free.max])].sort((x, y) => x - y);
+    return [...out, ...tos.map((to, i) => ({ right: inward + (i - (tos.length - 1) / 2) * 236, ahead: 205, name: m.raiseKind, payload: { to }, says: to === m.free.max ? `All in ${to - me.bet}` : `${word} ${to}`, wide: tos.length > 1 }))];
+  }
+  /** The place under the finger: { x, y } on the board. */
+  function under(at) {
+    const s = spotAt(zones.seat), a = (s.rot * Math.PI) / 180, dx = at.x - s.x, dy = at.y - s.y;
+    const right = dx * Math.cos(a) + dy * Math.sin(a), ahead = dx * Math.sin(a) - dy * Math.cos(a);
+    const call = zones.spots.find((z) => z.call), up = zones.spots.filter((z) => !z.call);
+    if (call && right > 90 && right < 290 && ahead < 120) return call;
+    if (!up.length || ahead < 130) return null;
+    const near = up.reduce((b, z) => (Math.abs(z.right - right) < Math.abs(b.right - right) ? z : b));
+    return near.wide && Math.abs(near.right - right) > 135 ? null : near;
+  }
+  let zones = null, zoned = 0;
+  function aimAt(seat, on = null) {
+    const el = $(".he-zones");
+    clearTimeout(zoned);
+    if (seat === null) { zones = null; el.hidden = true; return; }
+    if (zones?.seat !== seat || zones.at !== view.log.length) zones = { seat, at: view.log.length, spots: spotsFor(seat) };
+    el.hidden = false;
+    el.style.setProperty("--seat", playerColor(info, seat));
+    set(el, zones.spots.map((z) => { const at = beside(seat, z.right, z.ahead); return `<div class="he-zone${z.call ? " call" : ""}" style="left:${at.x}px;top:${at.y}px;transform:translate(-50%,-50%) rotate(${at.angle}deg)">${z.says}</div>`; }).join(""));
+    [...el.children].forEach((x, i) => x.classList.toggle("on", zones.spots[i] === on));
   }
   function add(n) { tray.sum = Math.min(p0(tray.seat).stack, tray.sum + n); drawTray(); }
   function drawTray() {
@@ -187,9 +238,8 @@ export function mount(root, ctx = {}) {
     const m = view.may, at = beside(tray.seat, 0, 14), does = meant();
     el.style.cssText = `left:${at.x}px;top:${at.y}px;transform:translate(-50%,-50%) rotate(${at.angle}deg);--seat:${playerColor(info, tray.seat)}`;
     const low = m.free && tray.sum > 0 && !does ? `at least ${tray.sum < (m.call ?? 0) ? m.call : m.free.min - p0(tray.seat).bet}` : "";
-    const given = [["call", m.call], [m.raiseKind, m.free ? m.free.min - p0(tray.seat).bet : m.raise]].filter(([, n]) => n);
     set(el, `<div class="he-out"><div class="he-lay${tray.sum ? "" : " none"}">${tray.sum ? pile(tray.sum, 2, 6) : "<span>Your bet</span>"}</div>
-      <div class="he-coins">${m.free ? sizes(m).map((w) => `<span class="he-coin" data-n="${w}">${coin(w)}<b>${w}</b></span>`).join("") : given.map(([t, n]) => `<span class="he-coin" data-n="${n}" data-only>${pile(n, 1, 5)}<b>${t[0].toUpperCase() + t.slice(1)} ${n}</b></span>`).join("")}${m.free ? `<span class="he-coin" data-n="${p0(tray.seat).stack}">${pile(p0(tray.seat).stack, 1, 6)}<b>All in</b></span>` : ""}</div></div>
+      <div class="he-coins">${sizes().map((w) => `<span class="he-coin" data-n="${w}">${coin(w)}<b>${w}</b></span>`).join("")}<span class="he-coin" data-n="${p0(tray.seat).stack}">${pile(p0(tray.seat).stack, 1, 6)}<b>All in</b></span></div></div>
       <div class="he-does"><button type="button" data-tray="back">${tray.sum ? "Take back" : "Close"}</button><button type="button" class="primary" data-tray="go" ${does ? "" : "disabled"}>${does?.says ?? (low || "Bet")}</button></div>`);
   }
   $(".he-tray").addEventListener("click", (e) => {
@@ -296,22 +346,24 @@ export function mount(root, ctx = {}) {
     }
   }
   const train = trainSound(() => info);
+  /** The bets that count from now on, for both sides of the table; it goes after a while, or with a tap. */
+  async function sign(v, over, title) {
+    const half = `<div><small>${esc(over)}</small><h2>${esc(title)}</h2><p>${esc(betsNow(v))}</p><p class="next">${esc(betsNext(v))}</p></div>`;
+    const el = html(`<div class="he-sign" style="transform:translate(-50%,-50%) rotate(${info.rotation}deg)">${half}${half}</div>`);
+    box.appendChild(el);
+    el.animate([{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }], { duration: 300 });
+    await Promise.race([pause(5500), new Promise((done) => el.addEventListener("click", done))]);
+    await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" }).finished.catch(() => {});
+    el.remove();
+  }
   async function station(v) {
-    const leg = v.journey.leg, place = placeAt(leg, v.journey.legs);
+    const leg = v.journey.leg;
     sound("holdem-brakes", S.brakes);
     pull(0, 1500);
     await pause(700);
     show("station");
-    const sign = html(`<div class="he-sign" style="transform:translate(-50%,-50%) rotate(${info.rotation}deg)"><h2>${esc(place)}</h2><p>The bets go up: ${v.smallBet}</p></div>`);
-    box.appendChild(sign);
-    sign.animate([{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }], { duration: 300 });
-    await pause(1000);
-    // Once more for the other side of the table.
-    sign.animate([{ rotate: "0deg" }, { rotate: "180deg" }], { duration: 500, fill: "forwards", easing: "ease-in-out" });
-    await pause(1500);
+    await sign(v, `Station: ${placeAt(leg, v.journey.legs)}`, `The bets go up to ${v.smallBet}`);
     sound("holdem-whistle", S.whistle);
-    await sign.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" }).finished.catch(() => {});
-    sign.remove();
     show(sceneAt(leg, v.journey.legs));
     pull(1, 2600);
   }
@@ -382,6 +434,7 @@ export function mount(root, ctx = {}) {
         draw(v);
         if (e.data.station) await station(v);
         else show(sceneAt(v.journey.leg, v.journey.legs));
+        if (v.hand === 1) await sign(v, "All aboard", `The first bet is ${v.smallBet}`);
         await dealt(v);
         const blinds = v.players.filter((p) => p.bet);
         sound("holdem-chips", S.chips(2));
@@ -478,7 +531,7 @@ export function mount(root, ctx = {}) {
       // One chip in the finger, to be laid on the pile (a tap does it too).
       e.preventDefault();
       const n = Number(from.dataset.n), p = place(e);
-      carry = { id: e.pointerId, what: "coin", n, only: "only" in from.dataset, seat: tray.seat, el: html(`<div class="he-fly">${n === p0(tray.seat).stack || "only" in from.dataset ? pile(n, 1, 6) : coin(n)}</div>`), from: p, at: p, moved: false, angle: info.seatPositions[tray.seat].rot };
+      carry = { id: e.pointerId, what: "coin", n, seat: tray.seat, el: html(`<div class="he-fly">${n === p0(tray.seat).stack ? pile(n, 1, 6) : coin(n)}</div>`), from: p, at: p, moved: false, angle: info.seatPositions[tray.seat].rot };
       carry.el.style.setProperty("--c", "58px");
       try { box.setPointerCapture(e.pointerId); } catch {}
       return;
@@ -501,9 +554,12 @@ export function mount(root, ctx = {}) {
     if (!carry.moved) { carry.moved = true; box.appendChild(carry.el); clearTimeout(home); carry.hint = html(`<div class="he-hint"></div>`); box.appendChild(carry.hint); }
     const { x, y } = carry.at;
     carry.el.style.transform = `translate(${x - carry.el.offsetWidth / 2}px,${y - carry.el.offsetHeight / 2}px) rotate(${carry.angle}deg) scale(1.15)`;
-    const owes = carry.seat === null ? 0 : view.currentBet - p0(carry.seat).bet;
-    const says = carry.what === "coin" ? `+${carry.n}` : carry.what === "pot" ? (target(carry) !== undefined ? "Yours!" : "To whoever won it") : !deals(carry) ? (carry.what === "cards" ? "To the middle: fold" : owes > 0 ? `To the middle: call ${Math.min(owes, p0(carry.seat).stack)}` : "To the middle: bet") : carry.what === "cards" ? "Let go to fold" : owes > 0 ? "Let go to call" : "Let go to bet";
-    carry.hint.textContent = says;
+    // Chips: the places they may go to light up and say what they do.
+    let spot = null;
+    if (carry.what === "chips" && view.toAct === carry.seat) { aimAt(carry.seat); spot = under(carry.at); aimAt(carry.seat, spot); }
+    carry.hint.hidden = carry.what === "chips" && !spot;
+    // Above the finger, which covers the place itself.
+    carry.hint.textContent = carry.what === "chips" ? spot?.says ?? "" : carry.what === "coin" ? `+${carry.n}` : carry.what === "pot" ? (target(carry) !== undefined ? "Yours!" : "To whoever won it") : deals(carry) ? "Let go to fold" : "To the middle: fold";
     const a = (carry.angle * Math.PI) / 180;
     carry.hint.style.cssText = `left:${x + 90 * Math.sin(a)}px;top:${y - 90 * Math.cos(a)}px;rotate:${carry.angle}deg`;
   });
@@ -516,7 +572,6 @@ export function mount(root, ctx = {}) {
       if (!tray || e.type !== "pointerup") return;
       // Put back where it was taken: no.
       if (c.moved && Math.hypot(c.at.x - c.from.x, c.at.y - c.from.y) < 60) return;
-      if (c.only) tray.sum = 0;
       sound("holdem-chips", S.chips(2));
       return add(c.n);
     }
@@ -525,18 +580,22 @@ export function mount(root, ctx = {}) {
       else if (!homed) home = setTimeout(() => goHome(), 2500);
       return;
     }
+    const spot = c.what === "chips" && c.moved && zones?.seat === c.seat && zones.at === view.log.length ? under(c.at) : null;
+    if (c.what === "chips") aimAt(null);
     if (e.type !== "pointerup" || view.toAct !== c.seat) return;
     if (!c.moved) {
       // Two knocks on one's own cards: check.
       const now = e.timeStamp; // when the finger was there, however busy the board is
       if (c.what === "cards" && lastTap?.seat === c.seat && now - lastTap.t < 600) (lastTap = null), ctx.act(c.seat, "check", {});
       else lastTap = { seat: c.seat, t: now };
-      // A tap on one's own chips lays them out.
-      if (c.what === "chips") { tray = tray ? null : { seat: c.seat, at: view.log.length, sum: 0 }; drawTray(); }
+      if (c.what !== "chips") return;
+      // A tap on one's own chips: with free bets it lays them out, for any size; with fixed ones it shows where they may go.
+      if (view.free) { tray = tray ? null : { seat: c.seat, at: view.log.length, sum: 0 }; drawTray(); }
+      else { aimAt(c.seat); zoned = setTimeout(() => aimAt(null), 2600); }
       return;
     }
-    if (!deals(c)) return;
-    ctx.act(c.seat, c.what === "cards" ? "fold" : view.currentBet > p0(c.seat).bet ? "call" : "bet", {});
+    if (c.what === "chips") return void (spot && ctx.act(c.seat, spot.name, spot.payload));
+    if (deals(c)) ctx.act(c.seat, "fold", {});
   };
   for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, drop);
 

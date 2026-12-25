@@ -1,5 +1,5 @@
 """Check of Hold'em's board from every side (D-468): facing south and north (the table's own board), east and west (a remote
-player at a short side, whose board the platform turns by a quarter), with eight players, while betting and at results.
+player at a short side, whose board the platform turns by a quarter), with eight players, while betting and at results; and betting with one's chips on the board from every side.
   python3 scripts/e2e/holdem_turned.py out/
 
 The game's own board module draws made-up views, without a table. In each: no words lie on words, no player's cards or chips
@@ -50,17 +50,17 @@ VIEWS = {"betting": betting, "result": result([won]), "shared": result([won | di
 
 MOUNT = """async ([v, rot, E]) => {
   const kit = await import('/shared/board-kit.js'), m = await import('/games/holdem/board.js');
-  const d = m.mount(document.getElementById('b'), { skipTimer: async () => ({ ok: true }), act: async () => ({ ok: true }), assetUrl: (p) => '/games/holdem/assets/' + p });
-  d.update(v, [], { players: v.players.map((p) => ({ ...p, id: 'p' + p.seat, connected: true, kind: 'ai', color: kit.SEAT_COLORS[p.seat] })), seatEdges: E, seatPositions: kit.seatPositions(E), rotation: rot, prefs: {}, settings: {}, timers: { next: 9000 }, now: 0, receivedAt: performance.now(), controlSeats: [2], boardControl: true, sound: false });
+  const d = m.mount(document.getElementById('b'), { skipTimer: async () => ({ ok: true }), act: async (...a) => ((window.acts ??= []).push(a), { ok: true }), assetUrl: (p) => '/games/holdem/assets/' + p });
+  d.update(v, v.events ?? [], { players: v.players.map((p) => ({ ...p, id: 'p' + p.seat, connected: true, kind: 'ai', color: kit.SEAT_COLORS[p.seat] })), seatEdges: E, seatPositions: kit.seatPositions(E), rotation: rot, prefs: {}, settings: {}, timers: { next: 9000 }, now: 0, receivedAt: performance.now(), controlSeats: [v.toAct ?? 2], boardControl: true, sound: false });
 }"""
 CHECK = """(rot) => {
   const bad = [], over = (p, q, k = 1) => p.width && q.width && p.left < q.right - k && q.left < p.right - k && p.top < q.bottom - k && q.top < p.bottom - k;
   const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const see = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
   const name = (e) => `${e.className} "${e.textContent.trim().slice(0, 24)}"`;
-  const texts = see('.he-pot span:not([class]), .he-msg, .he-verdict.far, .he-next, .he-pause, .he-bet > span:last-child, .he-act, .kit-plate, .he-count, .he-dealer').filter((e) => e.textContent.trim());
+  const texts = see('.he-pot span:not([class]), .he-says.far, .he-msg, .he-verdict.far, .he-next, .he-pause, .he-bet > span:last-child, .he-act, .kit-plate, .he-count, .he-dealer').filter((e) => e.textContent.trim());
   texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { if (!a.contains(b) && !b.contains(a) && over(words(a), words(b))) bad.push(name(a) + ' on ' + name(b)); }));
-  const things = see('.he-hole .hc, .he-stack .he-pile, .he-bet .he-pile, .he-face'), middle = see('.he-board .hc, .he-msg, .he-verdict.far, .he-pot, .he-next, .he-pause, .he-count');
+  const things = see('.he-hole .hc, .he-stack .he-pile, .he-bet .he-pile, .he-face'), middle = see('.he-board .hc, .he-says.far, .he-msg, .he-verdict.far, .he-pot, .he-next, .he-pause, .he-count');
   for (const t of things) for (const m of middle) if (over(t.getBoundingClientRect(), m.classList.contains('hc') || m.tagName === 'BUTTON' ? m.getBoundingClientRect() : words(m), 2)) bad.push(name(m) + ' covers ' + t.className);
   for (const m of see('.he-board .hc')) for (const t of texts) if (over(m.getBoundingClientRect(), words(t), 2)) bad.push(name(t) + ' on a shared card');
   for (const e of [...texts, ...things, ...see('.he-board .hc')]) { const b = e.getBoundingClientRect(); if (b.left < 0 || b.top < 0 || b.right > 1920 || b.bottom > 1080) bad.push(name(e) + ' off the board'); }
@@ -92,6 +92,42 @@ with sync_playwright() as p:
                 if r[0] < 0 or r[1] < 0 or r[2] > 1920 or r[3] > 1080 or r[4] > 1 or r[5] > 1:
                     failed.append(f"{side}: the closer look does not fit: {r}")
                 g.screenshot(path=os.path.join(OUT, f"holdem-{side}-look.png"))
+            g.close()
+    # Chips in the finger: to the right of the cards they call, in the middle there is a place for each size.
+    for free in (False, True):
+        for seat, rot in ((2, 0), (3, 90), (5, 0), (7, 0)):
+            v = view(toAct=seat, free=free, may=dict(fold=True, check=False, call=160, raiseKind="raise", raise_=None, free=dict(min=320, max=3200) if free else None))
+            v["may"]["raise"] = 320 if free else 240
+            g = b.new_page(viewport={"width": 1920, "height": 1080})
+            g.on("pageerror", lambda e: failed.append(f"chips {seat}: {e}"))
+            g.route("http://x.test/**", serve)
+            g.goto("http://x.test/")
+            g.evaluate(MOUNT, [json.loads(json.dumps(v)), rot, EDGES])
+            g.wait_for_timeout(700)
+            mid = lambda sel: (lambda r: (r["x"] + r["width"] / 2, r["y"] + r["height"] / 2))(g.locator(sel).bounding_box())
+            x, y = mid(f'.he-spot[data-seat="{seat}"] .he-stack .he-pile')
+            says = None
+            for k in range(5 if free else 2):  # to call, then the sizes from the smallest raise to everything
+                g.mouse.move(x, y)
+                g.mouse.down()
+                g.mouse.move(x + 20, y + 20, steps=3)
+                says = says or g.locator(".he-zone").all_inner_texts()
+                g.mouse.move(*mid(f".he-zone:nth-child({k + 1})"), steps=6)
+                if g.locator(".he-zone.on").all_inner_texts() != [says[k]]:
+                    failed.append(f"chips {seat}: over {says[k]}, lit {g.locator('.he-zone.on').all_inner_texts()}")
+                if k == 1:
+                    g.screenshot(path=os.path.join(OUT, f"holdem-chips-{'free' if free else 'fixed'}-{seat}.png"))
+                    boxes = [q.bounding_box() for q in g.locator(".he-zone").all()]
+                    for i, q in enumerate(boxes):
+                        if q["x"] < 0 or q["y"] < 0 or q["x"] + q["width"] > 1920 or q["y"] + q["height"] > 1080:
+                            failed.append(f"chips {seat}: {says[i]} off the board")
+                        if any(q["x"] < o["x"] + o["width"] and o["x"] < q["x"] + q["width"] and q["y"] < o["y"] + o["height"] and o["y"] < q["y"] + q["height"] for o in boxes[i + 1:]):
+                            failed.append(f"chips {seat}: {says[i]} on another place")
+                g.mouse.up()
+            acts = g.evaluate("window.acts")
+            want = [[seat, "call", {}]] + [[seat, "raise", dict(to=to) if to else {}] for to in ((320, 880, 1560, 3200) if free else (0,))]
+            if acts != want:
+                failed.append(f"chips {seat}: did {acts}, not {want}")
             g.close()
     b.close()
 for f in failed:

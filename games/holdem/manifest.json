@@ -114,26 +114,26 @@
         ],
         "default": "colonel",
         "random": true,
-        "label": "Character",
+        "label": "Way of playing",
         "labels": {
-          "colonel": "Colonel or Headmistress",
-          "singer": "Tenor or Opera Singer",
-          "inventor": "Inventor or Mathematician",
-          "grandmother": "Grandfather or Grandmother",
-          "sharp": "Card Sharp or Adventuress",
-          "detective": "Detective or Reporter",
-          "cook": "Cook or Baker",
-          "countess": "Magician or Countess"
+          "colonel": "Selective",
+          "singer": "Aggressive",
+          "inventor": "Calculating",
+          "grandmother": "Conservative",
+          "sharp": "Bluffer",
+          "detective": "Adaptive",
+          "cook": "Easygoing",
+          "countess": "Unpredictable"
         },
         "hints": {
-          "colonel": "Plays few hands, and those with force.",
-          "singer": "Loves the big scene: bets and bluffs.",
-          "inventor": "Counts everything and takes only risks that pay.",
-          "grandmother": "Seems harmless, and waits with good hands.",
-          "sharp": "Takes the pots that nobody wants.",
-          "detective": "No habits: watches how each player plays, and answers that.",
-          "cook": "Loves company and likes to see the cards.",
-          "countess": "Nobody knows what comes next."
+          "colonel": "Plays few hands, but raises with those.",
+          "singer": "Bets and raises a lot, and likes big bets.",
+          "inventor": "Goes by the numbers, and takes only risks that pay.",
+          "grandmother": "Seldom raises, and waits with very good hands.",
+          "sharp": "Bets with weak hands more often than the others.",
+          "detective": "Watches how each player plays, and answers that.",
+          "cook": "Plays many hands, and calls rather than raises.",
+          "countess": "Varies the most: hard to read."
         }
       }
     ],

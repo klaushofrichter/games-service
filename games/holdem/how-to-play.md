@@ -37,11 +37,13 @@ Use whatever you like best:
 | | On the phone | On the board |
 |---|---|---|
 | Check | **Check**, or knock twice on the shared cards | Two taps on your cards |
-| Call | **Call**, or push its chips up onto the table | Drag your chips to the middle |
-| Bet or raise | **Bet** or **Raise**, or push its chips up | Tap your chips, drag as many as you like onto your bet, and confirm |
+| Call | **Call**, or push its chips up onto the table | Drag your chips to the right of your cards |
+| Bet or raise | **Bet** or **Raise**, or push its chips up | Drag your chips to the middle |
 | Fold | **Fold**, or push your cards up | Drag your cards to the middle |
 
-On the board you can act only while it is your turn: your chips glow then.
+On the board you can act only while it is your turn: your chips glow then. While you drag them, the places they may go to light up and say what they do. Let go anywhere else, and they go back. A tap on your chips shows the places, too.
+
+With free bets the middle has a few sizes side by side: the smallest, half the pot, the pot, and all in. For any other amount, tap your chips and lay out as many as you like, or use the phone.
 
 ### How much
 
@@ -81,22 +83,22 @@ The winner may drag the pot home; after a few seconds it goes by itself. The nex
 
 ## The journey
 
-The evening is a journey with up to six parts, about four hands each. At every station between them the bet goes up: to twice the first one, then 3, 4, 6 and 8 times. A corner of the board shows how far the next stop is. With *Bets go up at the stations* off, the train does not stop and the bet stays.
+The evening is a journey with up to six parts, about four hands each. At every station between them the bet goes up: to twice the first one, then 3, 4, 6 and 8 times. A sign shows the bets that count at the start and at every station (a tap closes it), and two corners of the board show the bet and when it goes up next. With *Bets go up at the stations* off, the train does not stop and the bet stays.
 
 ## AI players
 
-AI players fill free seats. For each you choose a character, or leave it to chance; it stays the same for the whole game. They all play as well as they can, and each leans a little their own way:
+AI players fill free seats. For each you choose a way of playing, or leave it to chance; it stays the same for the whole game. They all play as well as they can, and each leans a little their own way:
 
-| Character | |
+| Way of playing | |
 |---|---|
-| Colonel or Headmistress | Few hands, and those with force |
-| Tenor or Opera Singer | Loves the big scene: bets and bluffs a little more |
-| Inventor or Mathematician | Counts everything, takes only risks that pay |
-| Grandfather or Grandmother | Seems harmless, and waits with good hands |
-| Card Sharp or Adventuress | Likes the pots that nobody wants |
-| Detective or Reporter | No habits of their own: they watch how you play |
-| Cook or Baker | Loves company and likes to see the cards |
-| Magician or Countess | Nobody knows what comes next |
+| Selective | Plays few hands, but raises with those |
+| Aggressive | Bets and raises a lot, and likes big bets |
+| Calculating | Goes by the numbers, and takes only risks that pay |
+| Conservative | Seldom raises, and waits with very good hands |
+| Bluffer | Bets with weak hands more often than the others |
+| Adaptive | Watches how each player plays, and answers that |
+| Easygoing | Plays many hands, and calls rather than raises |
+| Unpredictable | Varies the most: hard to read |
 
 They see only their own two cards and what everybody sees. If you like, the characters move now and then (*Characters move now and then* in the board's settings). A tap on one makes it move, too. It means nothing: it comes by chance.
 

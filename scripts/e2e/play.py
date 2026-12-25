@@ -259,7 +259,7 @@ def holdem(browser, board):
             time.sleep(0.35)
             continue
         d = decks[v["toAct"]]
-        d.wait_for_selector(".he-actions:not([hidden]) .he-call", timeout=3000)
+        d.wait_for_selector(".he-actions:not([hidden]) .he-call", timeout=12000)  # the first time after the sign with the bets (D-468)
         if v["street"] == "flop" and "flop" not in took:
             time.sleep(0.5)
             shot(board, "board-flop")

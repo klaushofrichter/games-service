@@ -5,3 +5,17 @@ export const placeAt = (leg, legs) => PLACES[Math.round((Math.min(leg, legs) * (
 /** What passes the windows, from dusk to sunrise. */
 export const SCENES = ["dusk", "snow", "city", "sunrise"];
 export const sceneAt = (leg, legs) => (legs < 2 ? "snow" : SCENES[Math.min(3, Math.round((leg * 3) / (legs - 1)))]);
+
+/** The next rise of the bets in a few words ("20 in 3 hands"), or "" if they stay as they are. */
+export function upIn(v) {
+  const j = v.journey;
+  return j.leg + 1 >= j.legs ? "" : j.left ? `${j.next} in ${j.left + 1} hands` : `${j.next} from the next hand`;
+}
+/** The bets of this part of the journey, in a sentence. */
+export const betsNow = (v) => `Blinds ${Math.floor(v.smallBet / 2)} and ${v.smallBet}. ${v.free ? `Bet ${v.smallBet} or more, up to all your points.` : `Bets and raises: ${v.smallBet}, and ${2 * v.smallBet} on the turn and river.`}`;
+/** And what comes after it. */
+export function betsNext(v) {
+  const j = v.journey, hands = (n) => (n === 1 ? "hand" : `${n} hands`);
+  if (j.legs < 2) return `The same for all ${hands(v.hands)}.`;
+  return j.leg + 1 < j.legs ? `After ${j.left ? hands(j.left + 1) : "this hand"} we reach ${placeAt(j.leg + 1, j.legs)}: the bet goes up to ${j.next}.` : `For the last ${hands(j.left + 1)}.`;
+}

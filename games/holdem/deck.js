@@ -5,8 +5,8 @@
 import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { card, FACES, faceId, suit } from "/games/holdem/assets/cards.js";
-import { CAST, nth, PEOPLE, pile, portrait } from "/games/holdem/assets/table.js";
-import { placeAt } from "/games/holdem/assets/journey.js";
+import { CAST, nth, STYLES, PEOPLE, pile, portrait } from "/games/holdem/assets/table.js";
+import { upIn } from "/games/holdem/assets/journey.js";
 import { bestFive, chances, KINDS, RANKS, SUITS, toNumber } from "/games/holdem/assets/odds.js";
 
 const recall = (k) => { try { return localStorage.getItem(`holdem-${k}`); } catch { return null; } };
@@ -61,7 +61,12 @@ export function mount(root, ctx) {
       }
       return view.myTurn ? true : "Wait for your turn";
     },
-    onSling: (id) => (id === "cards" ? send(view.phase === "handOver" ? "show" : "fold") : id === "call" ? send("call") : raise()),
+    onSling: async (id) => {
+      const was = view, ok = await (id === "cards" ? send(view.phase === "handOver" ? "show" : "fold") : id === "call" ? send("call") : raise());
+      // A view that came in while it was on its way is drawn once the sling is free.
+      if (ok) setTimeout(() => view !== was && draw());
+      return ok;
+    },
   });
   const raise = () => send(view.legal.raiseKind, view.legal.free ? { to } : undefined);
 
@@ -200,11 +205,13 @@ export function mount(root, ctx) {
   }
   function draw() {
     if (gone || !view) return;
-    const p = me(), j = view.journey;
+    const p = me(), up = upIn(view);
+    // What was pushed over the edge left hidden; the same place holds the next hand.
+    if (!sling.busy()) for (const el of box.querySelectorAll(".sling-drag")) (el.classList.remove("sling-drag", "sling-armed"), (el.style.transform = el.style.visibility = ""));
     box.style.setProperty("--seat", playerColor(info, info.seat));
     set($(".hed-me"), portrait({ name: info.me?.name ?? p?.name, face: p?.face }, url));
-    $(".he-head").textContent = view.over ? "End of the line" : `Hand ${view.hand} of ${view.hands} · ${view.phase === "handOver" ? "result" : view.street === "preflop" ? "first bets" : view.street}`;
-    where = j.legs < 2 ? `Bet ${view.smallBet}` : j.left ? `Bet ${view.smallBet} · ${j.left} more to ${placeAt(j.leg + 1, j.legs)}` : `Bet ${view.smallBet} · next stop ${placeAt(j.leg + 1, j.legs)}`;
+    $(".he-head").textContent = view.over ? "End of the line" : `Hand ${view.hand} of ${view.hands} · ${view.phase === "handOver" ? "result" : view.street === "preflop" ? "before the flop" : view.street}`;
+    where = `Bet ${view.smallBet}${up ? ` · ${up}` : ""}`;
     set($(".he-stack"), `${p?.stack ?? 0}<small>${p && !view.players.every((x) => x.place === 1) ? nth(p.place) : "points"}</small>`);
     drawStrip(); drawCards(); drawHelp(); drawActions(); drawResult(); status(); if (listed) people(true);
   }
@@ -235,7 +242,7 @@ export function mount(root, ctx) {
     const bets = view.phase === "betting";
     const line = (p) => {
       const says = !p.dealt ? (p.stack ? "waits" : "out") : bets && p.folded ? "folded" : p.allIn && bets ? "all in" : bets && p.bet ? `bet ${p.bet}` : bets && view.toAct === p.seat ? "to act" : "";
-      return `<li class="${p.seat === info.seat ? "self " : ""}${bets && (p.folded || !p.dealt) ? "out" : ""} ${view.toAct === p.seat ? "now" : ""}" style="--seat:${playerColor(info, p.seat)}"><i class="place">${p.place}</i><span>${portrait(p, url)}</span><div><b>${esc(p.name)}</b><small>${[CAST[p.face] ?? PEOPLE[p.face] ?? "", p.seat === view.dealer ? "dealer" : ""].filter(Boolean).join(" · ")}</small></div><div class="n"><b>${p.stack}</b><small>${says}</small></div></li>`;
+      return `<li class="${p.seat === info.seat ? "self " : ""}${bets && (p.folded || !p.dealt) ? "out" : ""} ${view.toAct === p.seat ? "now" : ""}" style="--seat:${playerColor(info, p.seat)}"><i class="place">${p.place}</i><span>${portrait(p, url)}</span><div><b>${esc(p.name)}</b><small>${[p.character ? STYLES[p.character] : "", p.seat === view.dealer ? "dealer" : ""].filter(Boolean).join(" · ")}</small></div><div class="n"><b>${p.stack}</b><small>${says}</small></div></li>`;
     };
     // The leader first.
     el.innerHTML = `<h3>Players and ranking</h3><ul class="hed-list">${[...view.players].sort((a, b) => a.place - b.place).map(line).join("")}</ul><button type="button" class="primary" data-close style="width:100%;margin-top:14px">Close</button>`;
