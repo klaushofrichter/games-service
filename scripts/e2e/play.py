@@ -271,7 +271,10 @@ def holdem(browser, board):
             took.add("raise")
         else:
             d.click(".he-call")
-        time.sleep(0.3)
+        for _ in range(40):  # the chips leave the phone first (D-470), then the move counts
+            time.sleep(0.1)
+            if len(api("GET", "/game/board")["view"]["log"]) != len(v["log"]):
+                break
     assert "flop" in took, "never reached the flop"
     v = api("GET", "/game/board")["view"]
     assert v["phase"] == "handOver", v["phase"]

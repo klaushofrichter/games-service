@@ -142,7 +142,7 @@ try:
             v = wait(lambda: (lambda v: v if v["phase"] == "betting" and v["toAct"] is not None else None)(view()), 10, "a turn")
             d = ann if seat[v["toAct"]] == "Ann" else rdeck
             d.locator(f".he-actions:not([hidden]) .he-{name}").click(timeout=10000)
-            wait(lambda: view()["lastAction"] and view()["lastAction"]["seat"] == v["toAct"], 10, f"the {name}")
+            wait(lambda: len(view()["log"]) > len(v["log"]), 10, f"the {name}")
 
         def fold():
             v = wait(lambda: (lambda v: v if v["phase"] == "betting" and v["toAct"] is not None else None)(view()), 10, "a turn")
@@ -172,8 +172,8 @@ try:
 
         # A tap on Rita's board: she is ready, and hand 2 waits for Ann. A tap on the table's board starts hand 3 for both.
         rnxt.click()
-        rboard.locator(".he-below .he-next[disabled]:text('Waiting')").wait_for(timeout=5000)
-        board.locator(".he-below .he-next:text('1 of 2 ready')").wait_for(timeout=5000)
+        rboard.locator(".he-below .he-next[disabled]:has-text('Waiting')").wait_for(timeout=5000)
+        board.locator(".he-below .he-next:has-text('1 of 2 ready')").wait_for(timeout=5000)
         assert view()["hand"] == 1
         ann.click("[data-after=next]")
         wait(lambda: view()["hand"] == 2 and view()["phase"] == "betting", 5, "hand 2 to start at once")

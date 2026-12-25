@@ -264,6 +264,6 @@ describe("Hold'em awards", () => {
     const rich = sum.awards!.find((a) => a.id === "rich");
     if (rich) expect(rich.seats.every((x) => peak[x].peak === Math.max(...Object.values(peak).map((p: any) => p.peak)))).toBe(true);
     // the first recorded counters were not changed by later moves (the rules stay pure)
-    expect(JSON.parse(states[0])).toEqual(Object.fromEntries([0, 1, 2].map((x) => [x, { peak: 500, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null }])));
+    expect(JSON.parse(states[0])).toEqual(Object.fromEntries([0, 1, 2].map((x) => [x, { peak: 500, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null, low: 500, rise: 0, badLuck: null, river: 0, unasked: 0, called: 0 }])));
   });
 });

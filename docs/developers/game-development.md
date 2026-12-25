@@ -369,6 +369,11 @@ What this means for a game:
 }
 ```
 
+**On the phones** the result page shows the text and the table. A game may put something of its own above them (D-470): its
+`deck.js` exports `result(summary, { seat, name, color, assetUrl })` beside `mount` and returns markup, or `""`. It gets the
+same summary (put what it needs into `highlights`), draws for the player of `seat`, loads its styles with `useStyles`, and is
+called again whenever the page is drawn, so it keeps no state. Hold'em shows the player's place and how their points went.
+
 - **`text`** is the result screen's headline and the log's result. Use `count` and `list` for natural texts.
 - **`table`** (optional): per-player statistics, shown on the result screen and in the Awards and Results window. Put the
   player's name in the first column, so the platform can mark a seat that changed hands.
@@ -669,7 +674,9 @@ the move means. The test game `games/card-sling` is the smallest example; Last C
   (`tilt`), and the board shows the same angle. `reveal: "move"` (default) shows the board only the back while
   dragging; `"drag"` sends `item(id)`, so the board shows the face at once. `receive(el, { delay? })` lets a drawn
   thing come in at the top, after the board has thrown it (timed by `speed()`); `busy()` is true while something is
-  dragged or on its way out (re-render after); call `sling.destroy()` in your own `destroy()`.
+  dragged or on its way out (re-render after); `push(id)` does the same for a button (D-470): the thing goes up and off the
+  phone by itself, comes in on the board and calls `onSling`; it resolves `true` if the move counted, `false` if it was
+  refused, and `undefined` if it can't go now (then send the intent without the movement); call `sling.destroy()` in your own `destroy()`.
 - **On the board,** `slingBoard(root, { render, size, speed, spread })` draws what comes in at each seat's edge of the board,
   above the seat plates, and the flights. Pass gestures on with `sling.gesture(seat, data)` and keep `sling.info(info)`
   current in `update`. When the move's event arrives, `sling.fly(seat, { id, item, to })` flies the thing face up from

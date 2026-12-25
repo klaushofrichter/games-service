@@ -1019,12 +1019,33 @@ function renderLobby(p) {
     action = `<div class="card"><div class="eyebrow">The end</div><div class="display" style="font-size:1.3em;margin-top:6px">Watch the last moves on the board</div></div>`;
   } else if (state.phase === "finished" && state.summary) {
     const t = state.summary.table;
-    action = `<div class="card"><div class="eyebrow">Result</div><div class="display" style="font-size:1.3em;margin-top:6px">${esc(state.summary.text)}</div>
+    action = `${ownResult()}<div class="card"><div class="eyebrow">Result</div><div class="display" style="font-size:1.3em;margin-top:6px">${esc(state.summary.text)}</div>
       ${t ? `<div class="summary-scroll"><table class="summary-table"><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${t.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>` : ""}</div>`;
   }
   // Before a game and on its result (D-278): leaving frees the seat for the next game.
   const leaveRow = ((state.phase === "ready" && state.game) || state.phase === "finished") && p?.seat != null ? leaveHtml(false) : "";
   return `${action}<div class="card list"><div class="eyebrow" style="margin-bottom:6px">At the table</div>${playersHtml()}</div>${leaveRow}`;
+}
+
+/**
+ * What a game shows a player about the end, above the result (D-470): its deck.js may export `result(summary, ctx)`, which
+ * returns markup or "". Kept from the game that was just played; a page loaded after the end fetches it.
+ */
+const results = new Map(); // "game@version" → its result(), or null
+function ownResult() {
+  const g = state.game, key = g && `${g.id}@${g.version}`;
+  if (!g) return "";
+  if (!results.has(key)) {
+    results.set(key, null);
+    import(`/games/${g.id}/deck.js?v=${encodeURIComponent(g.version)}`).then((m) => { results.set(key, m.result ?? null); if (m.result) render(); }).catch(() => {});
+  }
+  try {
+    const p = self(), seat = p?.seat ?? null;
+    return results.get(key)?.(state.summary, { seat, name: p?.name ?? "", color: colorOf, assetUrl: (x) => `/games/${g.id}/assets/${x}` }) ?? "";
+  } catch (e) {
+    console.error(e);
+    return "";
+  }
 }
 
 // ---------- the game's own deck UI ----------
@@ -1071,8 +1092,13 @@ function info() {
   };
 }
 
+const ran = new Map(); // game → the version whose files this page has
 async function showGame() {
   const key = `${state.game.id}@${state.game.version}`;
+  // Another version of a game this page has shown before (D-470): its styles and the files it shares with the old one stay
+  // in the page, and old and new would mix. The page starts anew; the session keeps the seat.
+  if ((ran.get(state.game.id) ?? state.game.version) !== state.game.version && !BRIDGED) return void location.reload();
+  ran.set(state.game.id, state.game.version);
   if (!game || game.key !== key) {
     closeGame();
     game = { key, inst: null };
@@ -1084,6 +1110,7 @@ async function showGame() {
     } catch {
       mod = { mount: genericDeck };
     }
+    results.set(key, mod.result ?? null);
     if (game !== mine) return;
     // What the game keeps on the table between games (D-302), if its manifest says `storage`.
     mine.store = state.game.storage ? gameStore((type, payload) => send("store", type, payload), state.game.id) : null;

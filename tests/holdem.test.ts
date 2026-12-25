@@ -13,9 +13,11 @@ import { journeyOf } from "../games/holdem/assets/journey.js";
 // @ts-expect-error plain JS
 import { seatPositions } from "../apps/table-host/public/shared/board-kit.js";
 import { seatEdges, type SeatLayout } from "../packages/protocol/src/index.ts";
+// @ts-expect-error plain JS
+import { HEAP, heapOf, heapSize } from "../games/holdem/assets/chips.js";
 import { blindAt, legOf, legsFor, partsOf } from "../games/holdem/journey.ts";
 import { legalActions, pot, type State } from "../games/holdem/rules.ts";
-import { CAST, FACES, hers, pictureFor } from "../games/holdem/people.ts";
+import { CAST, FACES, hers, pictureFor, portraitFor } from "../games/holdem/people.ts";
 import { inWords, why } from "../games/holdem/words.ts";
 import { loadGame, start as begin } from "./harness.ts";
 import { runSimulation } from "../apps/table-host/src/simulation.ts";
@@ -463,6 +465,45 @@ describe("Hold'em on the night train (D-468)", () => {
       void ctx;
     }
   });
+  it("whoever has no points left is out as soon as the hand is over; who lasted longer stands higher, and nobody waits for them", () => {
+    const { rt, state } = start(game, 4, {});
+    const base = state() as State, set = (more: Partial<State>) => (rt.state = fixed(state() as State, more)), who = () => (game.def.boardView(state()) as any).players;
+    // 0 is all in: no points, but still playing.
+    set({ street: 3, currentBet: 0, roundBet: {}, bets: 0, stacks: { 0: 0, 1: 300, 2: 0, 3: 1400 }, dealt: [0, 1, 3], inHand: [0, 1, 3], allIn: { 0: true }, contrib: { 0: 100, 1: 100, 3: 100 }, needToAct: [1, 3], toAct: 1, outAfter: { 2: 1 }, hand: 3, board: hand("2c 7d 9h Jc Ks"), holes: { 0: hand("3h 4d"), 1: hand("Qh Qd"), 3: hand("Ah Ad") } } as any);
+    expect(who().filter((p: any) => p.out).map((p: any) => p.seat)).toEqual([2]);
+    rt.submit(1, { name: "check" }, "human"); rt.submit(3, { name: "check" }, "human");
+    expect(state().phase).toBe("handOver");
+    expect(Object.fromEntries(who().map((p: any) => [p.seat, [p.place, p.out]]))).toEqual({ 3: [1, false], 1: [2, false], 0: [3, true], 2: [4, true] });
+    expect(state().trail.at(-1)).toEqual(base.seats.map((x) => state().stacks[x]));
+    // Two of the four still play: with them the next hand begins.
+    expect(rt.submit(1, { name: "next" }, "human").ok).toBe(true);
+    expect(state().phase).toBe("handOver");
+    rt.submit(3, { name: "next" }, "human");
+    expect(state()).toMatchObject({ phase: "betting", hand: 4, dealt: expect.not.arrayContaining([0, 2]) });
+  });
+  it("counts what the awards tell: bad luck, the last card, a last bet that was called, and pots nobody asked for", () => {
+    const { rt, state } = start(game, 3, {});
+    // On the river 1 catches a straight and beats the two pair of 0, who bet; 1 called.
+    rt.state = fixed(state() as State, { street: 3, currentBet: 20, roundBet: { 0: 20 }, bets: 1, contrib: { 0: 60, 1: 40, 2: 20 }, dealt: [0, 1, 2], inHand: [0, 1], needToAct: [1], toAct: 1, board: hand("Kc 9d 8h 2s 6c"), holes: { 0: hand("Kh 9h"), 1: hand("7s 5d"), 2: hand("3h 4d") }, log: [{ seat: 0, street: 3, action: "bet", to: 20, pot: 100 }] } as any);
+    rt.submit(1, { name: "call" }, "human");
+    const st = state().stats;
+    expect([st[0].badLuck?.name, st[1].river, st[1].called, st[0].river, st[1].unasked, st[2].badLuck]).toEqual(["Two pair", 1, 1, 0, 0, null]);
+    rt.submit(0, { name: "onward" }, "human");
+    while (state().phase === "betting") if (!rt.submit(state().toAct, { name: "fold" }, "human").ok) rt.submit(state().toAct, { name: "check" }, "human");
+    expect(Object.values(state().stats as State["stats"]).reduce((n, x) => n + x.unasked, 0)).toBe(1);
+  });
+  it("a heap of chips grows with the points, and stays within its place", () => {
+    let last = 0;
+    for (const points of [1, 20, 60, 150, 300, 500, 700, 1000, 1500, 2700, 4000]) {
+      const chips = heapOf(points, 500);
+      expect(chips.length).toBe(heapSize(points, 500));
+      expect(chips.length).toBeGreaterThanOrEqual(last);
+      last = chips.length;
+      expect(heapOf(points, 500)).toEqual(chips);
+      for (const c of chips) { expect(Math.abs(c.x) + HEAP.chip / 2).toBeLessThanOrEqual(60); expect(c.y + HEAP.chip / 2).toBeLessThanOrEqual(46); expect(c.y - HEAP.chip / 2).toBeGreaterThanOrEqual(-56); }
+    }
+    expect([heapSize(0, 500), heapSize(500, 500), heapSize(1000, 500) > 1.4 * heapSize(500, 500), last]).toEqual([0, 26, true, 72]);
+  });
   it("tells the whole journey", () => {
     expect(partsOf(20, 5, 10)).toEqual([[1, 4, 10], [5, 8, 20], [9, 12, 30], [13, 16, 40], [17, 20, 60]].map(([from, to, bet]) => ({ from, to, bet })));
     const v = (hands: number, legs: number, leg: number) => journeyOf({ hands, journey: { leg, legs, parts: partsOf(hands, legs, 10) } });
@@ -514,6 +555,15 @@ describe("Hold'em on the night train (D-468)", () => {
     for (let i = 0; i < 8; i++) taken.push(pictureFor("cook", "Ben (AI)", i, taken));
     expect(new Set(taken).size).toBe(9);
     expect(taken.every((f) => FACES.indexOf(f) < 16)).toBe(true);
+  });
+  it("people begin with a picture that suits their name, and with any for a name nobody can tell", () => {
+    const women = new Set(["author", "aviator", "dancer", "painter", "violinist", "surgeon", "mountaineer", "lady"]), random = createRng(3);
+    for (const [name, w] of [["Anna", true], ["Ann", true], ["Mira K.", true], ["Klaus", false], ["Klaus X", false], ["Ben", false]] as const) {
+      for (let i = 0; i < 40; i++) expect(women.has(portraitFor([], random, name)), name).toBe(w);
+    }
+    expect(new Set(Array.from({ length: 80 }, () => women.has(portraitFor([], random, "Zorp")))).size).toBe(2);
+    // All eight that would suit are taken: another one rather than none.
+    expect(women.has(portraitFor([...women], random, "Anna"))).toBe(false);
   });
   it("says why a hand won: the other hand, or the card beside it", () => {
     const v = (s: string) => bestHand(hand(s));

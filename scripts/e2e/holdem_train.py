@@ -100,8 +100,13 @@ try:
         d.mouse.up()
         d.wait_for_timeout(100)
         assert not d.locator(".he-mine.open").count(), "a finger held on the cards showed them"
+        place = lambda: [round(v) for v in d.locator(".he-mine").bounding_box().values()]
+        still(d)
+        closed = place()
         d.mouse.click(x, y)
         d.locator(".he-mine.open").wait_for()
+        still(d)
+        assert place() == closed, f"the cards move or change their size when they are opened: {closed}, {place()}"
         assert not d.locator(".hed-sort.later").count() and "Tap your cards" not in d.inner_text(".hed-help")
         d.wait_for_timeout(600)
         d.screenshot(path=os.path.join(OUT, "holdem-phone-open.png"))
@@ -124,6 +129,8 @@ try:
         cx, cy = middle(d.locator(".he-call .hed-chips"))
         drag(d, cx, cy, cx, 40)
         acted(before)
+        d.wait_for_timeout(900)
+        assert place() == closed, f"the cards move when the buttons go: {closed}, {place()}"
         assert view()["log"][-1]["action"] == "call", view()["log"]
         d = turn()
         ready(d)
@@ -277,14 +284,21 @@ try:
         d.wait_for_timeout(300)
         x, y = middle(d.locator(".he-mine"))
         drag(d, x, y, x, 30)
+        # They come together on their way up, as they will lie on the board.
         wait(lambda: str(winner) in view()["result"]["shown"], 5, "the cards to be shown")
         board.locator(f'.he-spot[data-seat="{winner}"] .he-hole .gtc:not(.back)').first.wait_for(timeout=8000)
+
+        settled()
+        board.wait_for_timeout(900)
+        left = board.eval_on_selector_all(".sling-item", "els => els.filter((e) => getComputedStyle(e).visibility !== 'hidden').length")
+        assert left == 0, "cards pushed over still lie at the table's edge"
 
         # Hand 3: cards dragged to the board's middle fold.
         board.locator(".he-after.far .he-next").click()
         wait(lambda: view()["hand"] == 3, 5, "hand 3")
         # What was pushed over the edge is back: the new cards of both, and the chips on the buttons.
         for name, d in decks.items():
+            assert not d.locator(".he-mine.open").count(), "new cards lie face down"
             d.wait_for_function("() => document.querySelectorAll('.he-mine .hed-card').length === 2", timeout=5000)
             d.wait_for_timeout(2000)
             hidden = d.eval_on_selector_all(".he-mine, .he-actions .hed-chips", "els => els.filter((e) => getComputedStyle(e).visibility === 'hidden' || e.style.transform).map((e) => e.className)")
@@ -322,6 +336,7 @@ try:
         wait(lambda: chosen in (board.locator(f'.he-face[data-seat="{ann}"] .he-pic').get_attribute("style") or ""), 6, "the portrait on the board")
         a("POST", "/game/prefs", {"prefs": {"cards": "modern"}})
         wait(lambda: d.locator(".he-mine .gtc-modern").count() == 2, 6, "the table's design on the phone")
+        hand_no = view()["hand"]
         # A tap on a character (a person may be one, too) brings out one of its habits; otherwise it stands still.
         d.click(".hed-me")
         d.locator("[data-face]:not([disabled]):not(.on):has(.he-pic.cast)").first.click()
@@ -337,6 +352,30 @@ try:
         assert float(over.evaluate("(e) => getComputedStyle(e).opacity")) == 1
         board.wait_for_timeout(1500)
         assert float(over.evaluate("(e) => getComputedStyle(e).opacity")) == 0
+        # The Fold button does what a finger does: the cards turn face down, go up together, come in on the board and lie on the pile.
+        board.locator(".he-below .he-next").click()
+        wait(lambda: view()["hand"] == hand_no + 1, 5, "the next hand")
+        sign.click()  # a station
+        wait(lambda: view()["toAct"] is not None, 8, "the cards after the station")
+        d = turn()
+        ready(d)
+        settled()
+        d.wait_for_timeout(1500)
+        d.locator(".he-mine").click()
+        d.locator(".he-mine.open").wait_for()
+        still(d)
+        d.evaluate("""() => { window.up = []; const el = document.querySelector('.he-mine'), top = el.getBoundingClientRect().top, look = () => { window.up.push([Math.round(top - el.getBoundingClientRect().top), Number(el.style.getPropertyValue('--near')), el.classList.contains('open')]); if (window.up.length < 90) requestAnimationFrame(look); }; look(); }""")
+        board.evaluate("""() => { window.edge = 0; const look = () => { window.edge = Math.max(window.edge, [...document.querySelectorAll('.sling-item, .sling-flight')].filter((e) => getComputedStyle(e).visibility !== 'hidden').length); requestAnimationFrame(look); }; look(); }""")
+        before = now()
+        d.click(".he-fold")
+        acted(before)
+        assert view()["phase"] == "handOver"
+        d.wait_for_function("() => window.up.length >= 90")
+        up = d.evaluate("window.up")
+        went = [u for u in up if u[0] > 20]
+        assert went and max(u[1] for u in up) > 0.95 and not any(u[2] for u in went), up
+        assert board.evaluate("window.edge") > 0, "the cards did not come in on the board"
+        settled()
         # Ben's phone goes away: Ann alone is everybody who is here, and the table goes on when she is ready.
         assert view()["phase"] == "handOver"
         hand = view()["hand"]
