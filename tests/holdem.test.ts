@@ -1,6 +1,6 @@
 // Hold'em: hand evaluation, betting rules, side pots, privacy of hole cards, AI simulation, host play.
 import { beforeAll, describe, expect, it } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,8 @@ import { createRng } from "../packages/sdk/src/index.ts";
 import { bestFive, chances, evaluate, toNumber } from "../games/holdem/assets/odds.js";
 import { CHARACTER_IDS } from "../games/holdem/ai/characters.ts";
 import { blindAt, legOf, legsFor } from "../games/holdem/journey.ts";
-import { FACES, legalActions, pot, type State } from "../games/holdem/rules.ts";
+import { legalActions, pot, type State } from "../games/holdem/rules.ts";
+import { CAST, FACES, hers, pictureFor } from "../games/holdem/people.ts";
 import { inWords, why } from "../games/holdem/words.ts";
 import { loadGame, start } from "./harness.ts";
 import { runSimulation } from "../apps/table-host/src/simulation.ts";
@@ -310,11 +311,10 @@ describe("Hold'em on the night train (D-468)", () => {
     expect([1, 6, 10, 20, 40, 200].map(legsFor)).toEqual([1, 2, 3, 5, 6, 6]);
     const legs = Array.from({ length: 20 }, (_, i) => legOf(i + 1, 20, 5));
     expect(legs).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4]);
-    expect([0, 1, 2, 3, 4, 5].map((l) => blindAt(10, l))).toEqual([10, 16, 20, 30, 40, 60]);
-    expect([0, 1, 2, 3].map((l) => blindAt(2, l))).toEqual([2, 4, 6, 8]); // always up, always even
+    expect([0, 1, 2, 3, 4, 5].map((l) => blindAt(10, l))).toEqual([10, 20, 30, 40, 60, 80]);
     const { rt, state, clock } = start(game, 2, { turnSeconds: 0, hands: 8 });
     for (let hand = 1; hand <= 5; hand++) {
-      expect(state()).toMatchObject({ hand, smallBet: hand < 5 ? 10 : 16 });
+      expect(state()).toMatchObject({ hand, smallBet: hand < 5 ? 10 : 20 });
       rt.submit(state().toAct, { name: "fold" }, "human");
       clock.advance();
     }
@@ -328,6 +328,7 @@ describe("Hold'em on the night train (D-468)", () => {
     expect(game.def.ai!(game.def.view(s, 1), 1, { random: () => 0.5 } as any, { character: "cook" })).toEqual({ name: "sit", payload: { character: "cook" } });
     expect([sit(1, "nobody"), sit(1, "cook"), sit(1, "singer"), sit(0, "singer")]).toEqual([false, true, false, false]);
     expect(state().characters).toEqual({ 1: "cook" });
+    expect(state().faces).toEqual({ 1: "cook" });
     expect((game.def.boardView(state()) as any).players[1].character).toBe("cook");
     // Whatever the settings say now, it is the cook who thinks.
     const view = game.def.view(state(), 1) as any;
@@ -345,14 +346,30 @@ describe("Hold'em on the night train (D-468)", () => {
     expect((game.def.boardView(state()) as any).result.shown).toEqual({ [winner]: mine });
     expect(rt.submit(winner, { name: "show" }, "human").ok).toBe(false);
   });
-  it("portraits: known ones, each for one player, and back to the letter", () => {
+  it("pictures: known ones, each for one player, and back to the letter", () => {
     const { rt, state } = start(game, 2, { turnSeconds: 0 });
     expect(rt.submit(0, { name: "face", payload: { face: "aviator" } }, "human").ok).toBe(true);
     expect(rt.submit(1, { name: "face", payload: { face: "aviator" } }, "human").ok).toBe(false);
     expect(rt.submit(1, { name: "face", payload: { face: "../x" } }, "human").ok).toBe(false);
     expect(rt.submit(0, { name: "face", payload: { face: null } }, "human").ok).toBe(true);
     expect(state().faces).toEqual({});
-    for (const f of FACES) expect(existsSync(new URL(`../games/holdem/assets/people/${f}.webp`, import.meta.url)), f).toBe(true);
+    const cast = Object.values(CAST).flat();
+    expect(new Set(FACES).size).toBe(32);
+    for (const f of FACES) expect(existsSync(new URL(`../games/holdem/assets/${cast.includes(f) ? "cast" : "people"}/${f}.webp`, import.meta.url)), f).toBe(true);
+  });
+  it("an AI player's picture suits its name and character, and nobody else has it", () => {
+    // Every name the table gives (table.ts) is known: half of them women's.
+    const names = [...readFileSync(new URL("../apps/table-host/src/table.ts", import.meta.url), "utf8").split("const AI_NAMES = [")[1].split("]")[0].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    expect(names).toHaveLength(24);
+    expect(names.map((n) => hers(`${n} (AI)`, 0))).toEqual(names.map((_, i) => i < 12));
+    expect(names.map((n) => hers(n, 1))).toEqual(names.map((_, i) => i < 12));
+    expect(pictureFor("grandmother", "Ben (AI)", 3, [])).toBe("grandfather");
+    expect(pictureFor("grandmother", "Mia (AI)", 3, [])).toBe("grandmother");
+    // Eight cooks called like men: eight different men.
+    const taken: string[] = ["cook"];
+    for (let i = 0; i < 8; i++) taken.push(pictureFor("cook", "Ben (AI)", i, taken));
+    expect(new Set(taken).size).toBe(9);
+    expect(taken.every((f) => FACES.indexOf(f) < 16)).toBe(true);
   });
   it("says why a hand won: the other hand, or the card beside it", () => {
     const v = (s: string) => bestHand(hand(s));

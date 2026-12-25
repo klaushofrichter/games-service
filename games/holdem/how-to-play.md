@@ -28,7 +28,7 @@ This is Texas Hold'em in the saloon car of a night train, for 2 to 8 players. Po
 
 With *Phones help with the chances* on, the phone also tells you what you have, how many of all hands it beats now, what it may still become and how likely that is, and which cards would help next. It knows only your cards and the shared ones, nothing about the others.
 
-The button with the three people shows all players in order of their points. A tap on your portrait lets you choose another one, and the design of the cards on your phone.
+The button with the three people shows all players in order of their points. A tap on your picture lets you choose another one, and the design of the cards on your phone. Each picture is used once at the table.
 
 ## Betting
 
@@ -47,7 +47,7 @@ On the board you can act only while it is your turn: your chips glow then.
 
 With **fixed** bets every bet and raise has a set size: the bet of this part of the journey before the flop and on the flop, twice as much on the turn and river. There are at most four bets in a round (the big blind counts as the first one before the flop).
 
-With **free** bets (no limit) you choose: at least the big blind, a raise at least as large as the one before it, at most all your points. On the phone **−** and **+** change the amount, or take *½ pot*, *Pot* or *All in*.
+With **free** bets (no limit) you choose: at least the big blind, a raise at least as large as the one before it, at most all your points. On the phone **−** and **+** change the amount by one big blind, or take *Min*, *3 ×* the bet (before the flop), *½ pot*, *Pot* or *All in*.
 
 ### All-in and side pots
 
@@ -79,28 +79,28 @@ The winner may drag the pot home; after a few seconds it goes by itself. The nex
 
 ## The journey
 
-The evening is a journey with up to six parts, about four hands each. At every station between them the bet goes up: to one and a half times the first one, then 2, 3, 4 and 6 times. A corner of the board shows how far the next stop is. With *Bets go up at the stations* off, the train does not stop and the bet stays.
+The evening is a journey with up to six parts, about four hands each. At every station between them the bet goes up: to twice the first one, then 3, 4, 6 and 8 times. A corner of the board shows how far the next stop is. With *Bets go up at the stations* off, the train does not stop and the bet stays.
 
 ## AI players
 
-AI players fill free seats. Each is one of eight travellers. You choose who, or leave it to chance; it stays the same person for the whole game. They all play as well as they can, and each leans a little their own way:
+AI players fill free seats. For each you choose a character, or leave it to chance; it stays the same for the whole game. They all play as well as they can, and each leans a little their own way:
 
-| Traveller | |
+| Character | |
 |---|---|
-| The Colonel | Few hands, and those with force |
-| The Opera Singer | Loves the big scene: bets and bluffs a little more |
-| The Inventor | Counts everything, takes only risks that pay |
-| The Grandmother | Seems harmless, and waits with her good hands |
-| The Card Sharp | Likes the pots that nobody wants |
-| The Detective | No habits of his own: he watches how you play |
-| The Cook | Loves company and likes to see the cards |
-| The Countess | Nobody knows what comes next |
+| Colonel or Headmistress | Few hands, and those with force |
+| Tenor or Opera Singer | Loves the big scene: bets and bluffs a little more |
+| Inventor or Mathematician | Counts everything, takes only risks that pay |
+| Grandfather or Grandmother | Seems harmless, and waits with good hands |
+| Card Sharp or Adventuress | Likes the pots that nobody wants |
+| Detective or Reporter | No habits of their own: they watch how you play |
+| Cook or Baker | Loves company and likes to see the cards |
+| Magician or Countess | Nobody knows what comes next |
 
 They see only their own two cards and what everybody sees. What they do with their hands and faces while they play means nothing: it comes by chance.
 
 ## Time limit
 
-With a time limit, the ring around your portrait on the board runs down on your turn. When it runs out, you check if that is free; otherwise you fold.
+With a time limit, the ring around your picture on the board runs down on your turn. When it runs out, you check if that is free; otherwise you fold.
 
 ## Settings
 

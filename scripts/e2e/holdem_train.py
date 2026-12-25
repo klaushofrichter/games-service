@@ -117,6 +117,7 @@ try:
         # On the board: two taps on one's own cards check; chips to the middle bet; chips to the middle call.
         seat = view()["toAct"]
         spot = board.locator(f'.he-spot[data-seat="{seat}"]')
+        spot.locator(".he-hole.mine").wait_for(timeout=8000)
         before = now()
         hx, hy = middle(spot.locator(".he-hole"))
         board.mouse.click(hx, hy)

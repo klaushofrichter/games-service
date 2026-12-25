@@ -14,6 +14,6 @@ export function legLeft(hand: number, hands: number, legs: number): number {
   return n;
 }
 
-const UP = [1, 1.5, 2, 3, 4, 6];
-/** The bet of a leg: an even number, so the smaller blind is half of it. The first leg's is the setting, whatever it is. */
-export const blindAt = (base: number, leg: number) => (leg <= 0 ? base : Math.max(base + 2 * leg, Math.round((base * UP[Math.min(leg, UP.length - 1)]) / 2) * 2));
+const UP = [1, 2, 3, 4, 6, 8];
+/** The bet of a leg: whole multiples of the first one (the setting), so the same chips do for it. */
+export const blindAt = (base: number, leg: number) => base * UP[Math.min(Math.max(0, leg), UP.length - 1)];

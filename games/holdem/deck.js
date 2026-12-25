@@ -19,7 +19,7 @@ export function mount(root, ctx) {
   for (const f of ["assets/cards.css", "assets/table.css", "deck.css"]) useStyles(`/games/holdem/${f}`);
   const url = ctx.assetUrl ?? ((p) => `/games/holdem/assets/${p}`);
   root.innerHTML = `<div class="hed">
-    <header class="hed-top"><button type="button" class="hed-me" aria-label="Your portrait and card design"></button><div class="hed-facts"><div class="he-head"></div><div class="he-status" role="status"></div></div><button type="button" class="hed-who" aria-label="Players">${WHO}</button><div class="hed-points he-stack"></div></header>
+    <header class="hed-top"><button type="button" class="hed-me" aria-label="Your picture and card design"></button><div class="hed-facts"><div class="he-head"></div><div class="he-status" role="status"></div></div><button type="button" class="hed-who" aria-label="Players">${WHO}</button><div class="hed-points he-stack"></div></header>
     <div class="hed-strip"><div class="he-board"></div></div>
     <div class="hed-help" hidden></div>
     <div class="he-result" hidden></div>
@@ -112,7 +112,7 @@ export function mount(root, ctx) {
   const release = () => { clearInterval(hold); hold = 0; };
   $(".hed-amount").addEventListener("pointerdown", (e) => { const b = e.target.closest("[data-step]"); if (!b) return; release(); let n = 0; hold = setInterval(() => ++n > 4 && aim(to + Number(b.dataset.step) * grain() * (n > 20 ? 5 : 1)), 90); });
   for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, release);
-  const grain = () => Math.max(1, Math.round(view.smallBet / 2));
+  const grain = () => Math.max(1, view.smallBet); // a big blind, as usual
   function aim(n) {
     const f = view.legal?.free;
     if (!f) return;
@@ -178,7 +178,7 @@ export function mount(root, ctx) {
     put(up, "", "raise", l.raise === null ? (view.free ? "No raise" : "Capped") : all(n) ? `All in ${free && l.raiseKind !== "bet" ? to : n}` : `${word} ${free ? to : n}`, n, l.raise === null);
     if (free) {
       const whole = view.pot + (view.currentBet - me().bet), near = (k) => Math.min(free.max, Math.max(free.min, Math.round((view.currentBet + whole * k) / grain()) * grain()));
-      set($(".hed-quick"), [["Least", free.min], ["½ pot", near(0.5)], ["Pot", near(1)], ["All in", free.max]].map(([t, x]) => `<button type="button" data-to="${x}" class="${x === to ? "on" : ""}">${t}</button>`).join(""));
+      set($(".hed-quick"), [["Min", free.min], ...(view.street === "preflop" ? [[`3 × ${view.currentBet}`, Math.min(free.max, Math.max(free.min, 3 * view.currentBet))]] : [["½ pot", near(0.5)]]), ["Pot", near(1)], ["All in", free.max]].map(([t, x]) => `<button type="button" data-to="${x}" class="${x === to ? "on" : ""}">${t}</button>`).join(""));
     }
   }
   function drawResult() {
@@ -192,7 +192,7 @@ export function mount(root, ctx) {
     if (gone || !view) return;
     const p = me(), j = view.journey;
     box.style.setProperty("--seat", playerColor(info, info.seat));
-    set($(".hed-me"), portrait({ name: info.me?.name ?? p?.name, face: p?.face, character: null }, url));
+    set($(".hed-me"), portrait({ name: info.me?.name ?? p?.name, face: p?.face }, url));
     $(".he-head").textContent = view.over ? "End of the line" : `Hand ${view.hand} of ${view.hands} · ${view.phase === "handOver" ? "result" : view.street === "preflop" ? "first bets" : view.street}`;
     where = j.legs < 2 ? `Bet ${view.smallBet}` : j.left ? `Bet ${view.smallBet} · ${j.left} more to ${placeAt(j.leg + 1, j.legs)}` : `Bet ${view.smallBet} · next stop ${placeAt(j.leg + 1, j.legs)}`;
     set($(".he-stack"), `${p?.stack ?? 0}<small>${p && !view.players.every((x) => x.place === 1) ? nth(p.place) : "points"}</small>`);
@@ -212,7 +212,7 @@ export function mount(root, ctx) {
     const taken = new Set(view.players.filter((p) => p.seat !== info.seat).map((p) => p.face)), own = me()?.face ?? null, mine = recall("cards");
     el.innerHTML = `<h3>Cards on this phone</h3><div class="hed-designs">${FACES.map((f) => `<button type="button" data-design="${f.id}" class="${design() === f.id ? "on" : ""}"><span>${card("Ks", { face: f.id })}${card("7h", { face: f.id })}</span>${f.name}</button>`).join("")}</div>
       ${mine ? `<button type="button" data-design="" style="width:100%;margin-bottom:14px">As on the table</button>` : ""}
-      <h3>Your portrait</h3><div class="hed-faces"><button type="button" data-face="" class="${own ? "" : "on"}" aria-label="Your first letter">${portrait({ name: me()?.name }, url)}</button>${Object.entries(PEOPLE).map(([id, n]) => `<button type="button" data-face="${id}" class="${own === id ? "on" : ""}" ${taken.has(id) ? "disabled" : ""} aria-label="${n}">${portrait({ face: id }, url)}</button>`).join("")}</div>
+      <h3>Your picture</h3><div class="hed-faces"><button type="button" data-face="" class="${own ? "" : "on"}" aria-label="Your first letter">${portrait({ name: me()?.name }, url)}</button>${Object.entries({ ...CAST, ...PEOPLE }).map(([id, n]) => `<button type="button" data-face="${id}" class="${own === id ? "on" : ""}" ${taken.has(id) ? "disabled" : ""} aria-label="${n}">${portrait({ face: id }, url)}</button>`).join("")}</div>
       <button type="button" class="primary" data-close style="width:100%;margin-top:18px">Done</button>`;
   }
   /** Who sits at the table, when somebody wants to know: the board shows it all the time. */
@@ -225,7 +225,7 @@ export function mount(root, ctx) {
     const bets = view.phase === "betting";
     const line = (p) => {
       const says = !p.dealt ? (p.stack ? "waits" : "out") : bets && p.folded ? "folded" : p.allIn && bets ? "all in" : bets && p.bet ? `bet ${p.bet}` : bets && view.toAct === p.seat ? "to act" : "";
-      return `<li class="${p.seat === info.seat ? "self " : ""}${bets && (p.folded || !p.dealt) ? "out" : ""} ${view.toAct === p.seat ? "now" : ""}" style="--seat:${playerColor(info, p.seat)}"><i class="place">${p.place}</i><span>${portrait(p, url)}</span><div><b>${esc(p.name)}</b><small>${[p.character ? CAST[p.character] : "", p.seat === view.dealer ? "dealer" : ""].filter(Boolean).join(" · ")}</small></div><div class="n"><b>${p.stack}</b><small>${says}</small></div></li>`;
+      return `<li class="${p.seat === info.seat ? "self " : ""}${bets && (p.folded || !p.dealt) ? "out" : ""} ${view.toAct === p.seat ? "now" : ""}" style="--seat:${playerColor(info, p.seat)}"><i class="place">${p.place}</i><span>${portrait(p, url)}</span><div><b>${esc(p.name)}</b><small>${[CAST[p.face] ?? PEOPLE[p.face] ?? "", p.seat === view.dealer ? "dealer" : ""].filter(Boolean).join(" · ")}</small></div><div class="n"><b>${p.stack}</b><small>${says}</small></div></li>`;
     };
     // The leader first.
     el.innerHTML = `<h3>Players and ranking</h3><ul class="hed-list">${[...view.players].sort((a, b) => a.place - b.place).map(line).join("")}</ul><button type="button" class="primary" data-close style="width:100%;margin-top:14px">Close</button>`;
@@ -235,7 +235,7 @@ export function mount(root, ctx) {
     if (!b) return;
     e.stopPropagation();
     if ("design" in b.dataset) { keep("cards", b.dataset.design || null); draw(); return sheet(true); }
-    if ("face" in b.dataset) { await ctx.send("face", { face: b.dataset.face || null }); return sheet(false); }
+    if ("face" in b.dataset) { if ((await ctx.send("face", { face: b.dataset.face || null })).ok) keep("face", b.dataset.face || null); return sheet(false); }
     listed = false;
     sheet(false);
   });
@@ -248,6 +248,9 @@ export function mount(root, ctx) {
       if (v.myTurn && !was?.myTurn) { if (listed) people(false); ctx.vibrate?.(70); to = null; }
       if (was && was.hand !== v.hand) { tour++; $(".hed-income")?.remove(); if (!recall("open")) open = false; }
       draw();
+      // The picture chosen last time, if it is still free.
+      const face = recall("face");
+      if (!was && face && !me()?.face && !v.players.some((p) => p.face === face)) ctx.send("face", { face });
       // The cards come in at the top as the board deals them; points won come home.
       if (events.some((e) => e.name === "handStarted") && v.myCards.length) sling.receive($(".he-mine"), { delay: 1100 });
       const won = v.phase === "handOver" && was?.phase === "betting" ? v.result?.winners.find((w) => w.seat === i.seat) : null;

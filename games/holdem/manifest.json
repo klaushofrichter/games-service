@@ -116,22 +116,22 @@
         "random": true,
         "label": "Character",
         "labels": {
-          "colonel": "The Colonel",
-          "singer": "The Opera Singer",
-          "inventor": "The Inventor",
-          "grandmother": "The Grandmother",
-          "sharp": "The Card Sharp",
-          "detective": "The Detective",
-          "cook": "The Cook",
-          "countess": "The Countess"
+          "colonel": "Colonel or Headmistress",
+          "singer": "Tenor or Opera Singer",
+          "inventor": "Inventor or Mathematician",
+          "grandmother": "Grandfather or Grandmother",
+          "sharp": "Card Sharp or Adventuress",
+          "detective": "Detective or Reporter",
+          "cook": "Cook or Baker",
+          "countess": "Magician or Countess"
         },
         "hints": {
           "colonel": "Plays few hands, and those with force.",
           "singer": "Loves the big scene: bets and bluffs.",
           "inventor": "Counts everything and takes only risks that pay.",
-          "grandmother": "Seems harmless, and waits with her good hands.",
+          "grandmother": "Seems harmless, and waits with good hands.",
           "sharp": "Takes the pots that nobody wants.",
-          "detective": "Listens to every bet.",
+          "detective": "No habits: watches how each player plays, and answers that.",
           "cook": "Loves company and likes to see the cards.",
           "countess": "Nobody knows what comes next."
         }

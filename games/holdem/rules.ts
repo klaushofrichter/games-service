@@ -4,6 +4,7 @@ import { count, defineGame, list, mostAward, type GameAward, type GameContext, t
 import { bestHand, compareScores, newDeck, RANKS, shuffle, type Card } from "../../packages/sdk/src/cards.ts";
 import { think } from "./ai/agent.ts";
 import { CHARACTER_IDS, type CharacterId } from "./ai/characters.ts";
+import { FACES, pictureFor } from "./people.ts";
 import { inWords, why, withA } from "./words.ts";
 import { blindAt, legLeft, legOf, legsFor } from "./journey.ts";
 
@@ -65,7 +66,7 @@ export interface State {
   showed: number[];
   /** Each AI player's character, set as it sits down and kept for the whole game (D-468). */
   characters: Record<number, CharacterId>;
-  /** The portrait a person chose (assets/people), by seat. */
+  /** Everybody's picture (people.ts), each used once: an AI player gets one as it sits down, a person may choose one. */
   faces: Record<number, string>;
   /** Counted during the game for the statistics window (D-140). */
   stats: Record<number, SeatStats>;
@@ -93,9 +94,6 @@ const noHabits = (): Habits => ({ hands: 0, played: 0, raised: 0, turns: 0, bets
 const noStats = (points: number): SeatStats => ({ peak: points, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null });
 
 const sum = (r: Record<number, number>) => Object.values(r).reduce((a, b) => a + b, 0);
-/** The portraits people can choose from. */
-export const FACES = ["author", "aviator", "botanist", "conductor", "dancer", "explorer", "painter", "professor"] as const;
-
 const betSize = (s: State) => (s.free ? s.smallBet : s.street < 2 ? s.smallBet : s.smallBet * 2);
 export const pot = (s: State) => sum(s.contrib);
 
@@ -451,11 +449,13 @@ export default defineGame<State>({
       if (ctx.seats.find((x) => x.seat === seat)?.kind !== "ai") return { reject: "only an AI player has a character" };
       if (s.characters[seat]) return { reject: "you sit here already" };
       if (!CHARACTER_IDS.includes(p.character as CharacterId)) return { reject: "nobody of that name is on the train" };
-      return { state: { ...s, characters: { ...s.characters, [seat]: p.character as CharacterId } } };
+      const face = pictureFor(p.character as CharacterId, s.names[seat], seat, Object.values(s.faces));
+      return { state: { ...s, characters: { ...s.characters, [seat]: p.character as CharacterId }, faces: { ...s.faces, [seat]: face } } };
     }
     if (intent.name === "face") {
-      if (p.face !== null && !(FACES as readonly unknown[]).includes(p.face)) return { reject: "there is no such portrait" };
-      if (Object.entries(s.faces).some(([x, f]) => Number(x) !== seat && f === p.face)) return { reject: "somebody else has this portrait" };
+      if (s.characters[seat]) return { reject: "an AI player keeps its picture" };
+      if (p.face !== null && !FACES.includes(p.face as string)) return { reject: "there is no such picture" };
+      if (Object.entries(s.faces).some(([x, f]) => Number(x) !== seat && f === p.face)) return { reject: "somebody else has this picture" };
       const { [seat]: _old, ...others } = s.faces;
       return { state: { ...s, faces: p.face === null ? others : { ...others, [seat]: p.face as string } } };
     }

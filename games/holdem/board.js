@@ -222,7 +222,7 @@ export function mount(root, ctx = {}) {
   const habits = setInterval(() => {
     if (!view || view.phase !== "betting" || calm()) return;
     for (const p of view.players) {
-      if (!(p.character in CAST) || poses.get(p.seat) || Math.random() > 0.045) continue;
+      if (!(p.face in CAST) || poses.get(p.seat) || Math.random() > 0.045) continue;
       poses.set(p.seat, 1 + Math.floor(Math.random() * 3));
       pose(p.seat);
       setTimeout(() => { if ((poses.get(p.seat) ?? 0) < JOY) (poses.delete(p.seat), pose(p.seat)); }, 1500 + Math.random() * 1600);
