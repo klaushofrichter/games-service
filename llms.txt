@@ -27,7 +27,7 @@ Key rules for every game: rules are pure and deterministic (randomness only from
 - [Manifest schema and lobby types](https://raw.githubusercontent.com/klaushofrichter/games-service/main/packages/protocol/src/index.ts): `manifestSchema`, `GameSummary`, `GameAward`, `PlayerInfo`, `LobbyState`
 - [Board kit for UI modules](https://raw.githubusercontent.com/klaushofrichter/games-service/main/apps/table-host/public/shared/board-kit.js): seat plates, player colours, rotation, countdowns, sounds, styles
 - [Sling](https://raw.githubusercontent.com/klaushofrichter/games-service/main/apps/table-host/public/shared/sling.js): a card (or die, token) pushed off the top of a phone comes onto the board at the player's seat and flies to its place; drawn cards fly back (developer guide, section 10)
-- [Card library](https://raw.githubusercontent.com/klaushofrichter/games-service/main/apps/table-host/public/shared/cards.js): playing cards in several designs for boards and phones; a game picks its deck (52, 32, …) and its designs and adds its own cards, such as a joker
+- [Card library](https://raw.githubusercontent.com/klaushofrichter/games-service/main/apps/table-host/public/shared/cards.js): playing cards in several designs for boards and phones; a game picks its deck (52, 32, …) and its designs jokers and its own cards; all of them in pictures: https://github.com/klaushofrichter/games-service/blob/main/docs/cards/README.md
 - [Game log format](https://raw.githubusercontent.com/klaushofrichter/games-service/main/apps/table-host/src/log-format.md): records, move lists, replay
 
 ## Example games

@@ -6,19 +6,21 @@ export const SUITS = "cdhs";
 export type Card = string;
 
 export const rankOf = (c: Card) => RANKS.indexOf(c[0]) + 2; // 2..14
+export const isJoker = (c: Card) => c[0] === "X";
 export const suitOf = (c: Card) => c[1];
 
 /** The lowest rank of the usual decks: 36 cards from the six, 32 from the seven, 24 from the nine, 20 from the ten. */
 const LOWEST = { 52: "2", 36: "6", 32: "7", 24: "9", 20: "T" } as const;
 /**
  * A deck, not shuffled: its number of cards (52, 36, 32, 24, 20), or its ranks ("A23456"), `without` some ranks ("2") or cards
- * ("Qs"). A game's own cards (a joker) are
- * added by the game, with names that are no card's. The UI's card library (/shared/cards.js) draws the same decks.
+ * ("Qs"), and with some jokers at the end ("X1", "X2", …). A game's own cards (a joker) are
+ * added by the game, with names that are no card's. Jokers have no rank or suit: ask `isJoker` before `rankOf` and `suitOf`. The UI's card library (/shared/cards.js) draws the same decks.
  */
-export function newDeck(size: keyof typeof LOWEST | string = 52, without: string[] = []): Card[] {
+export function newDeck(size: keyof typeof LOWEST | string = 52, without: string[] = [], jokers = 0): Card[] {
   const ranks = typeof size === "string" ? size : RANKS.slice(RANKS.indexOf(LOWEST[size]));
   const d: Card[] = [];
   for (const s of SUITS) for (const r of ranks) if (!without.includes(r) && !without.includes(r + s)) d.push(r + s);
+  for (let k = 1; k <= jokers; k++) d.push(`X${k}`);
   return d;
 }
 

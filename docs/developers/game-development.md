@@ -474,7 +474,8 @@ const CARDS = cardSet({
   designs: ["classic", "travel"],    // the ones your game offers, its standard first; you always pick
   without: ["7"],                    // ranks or cards your game plays without
   ratio: 1.5,                        // height for a width of 1 (1.4)
-  extras: { joker: { name: "Joker", sign: "★", art: ctx.assetUrl("joker.webp"), ink: "#6a2c91" } },
+  jokers: 2,                         // "X1", "X2": each design has its own picture for them
+  extras: { wild: { name: "Wild card", sign: "★", art: ctx.assetUrl("wild.webp"), ink: "#6a2c91" } },
   replace: { Qh: { art: ctx.assetUrl("anna.webp") } },   // another picture on a usual card
   backs: ["plain", "lattice", { id: "mine", name: "Ours", art: ctx.assetUrl("back.webp") }],
 });
@@ -483,6 +484,7 @@ el.innerHTML = CARDS.card("Qh", { design: info.prefs?.cards });   // its width i
 
 - Cards have the SDK's names (`"Td"`, section 5); `read` turns a game's own names into them. `card("back")` lies face down,
   `card(null)` is an empty place, and anything that is not one of the game's cards is drawn as a back.
+- **Jokers** are `"X1"` to `"X4"`, every second one black; in the rules `newDeck(52, [], 2)`. They have no rank or suit: ask `isJoker(card)` first.
 - **Your own cards** (`extras`) get the frame of the design: `sign` in the corners, `art` (a picture) or `mark` (markup) in the
   middle; `face` is a whole card's picture instead. Add them to the deck in your rules under the same name.
 - **Other cards:** `replace` gives a usual card another look; it keeps its place in the deck, its corners and its name. `without`
@@ -492,8 +494,9 @@ el.innerHTML = CARDS.card("Qh", { design: info.prefs?.cards });   // its width i
   board's settings, `CARDS.backs` has their pictures' addresses (`art`).
 - **The design is a look, not a rule:** offer it in the board's settings with `CARDS.options()` as a pref. Older or foreign ids
   become your standard (`CARDS.design(id)`).
-- The designs are `classic`, `modern`, `travel` and `sky`; `scripts/e2e/cards.py` draws a sheet of each. A new design goes into the
-  library with all 52 cards. A change there shows in every game that offers the design, whatever the game's version.
+- The designs, with pictures of all cards: [the card library](../cards/README.md) (`classic`, `modern`, `travel`, `sky`, `english`,
+  `berlin`, `mosaic`, `botanical`, `linea`, `speakeasy`). A new one goes into the library with all 52 cards and a joker; then run
+  `scripts/card-pages.py` for its pages. `scripts/e2e/cards.py` checks them all. A change there shows in every game that offers the design, whatever the game's version.
 - The library is part of the platform: a game that uses it needs a table that has it.
 
 ### Settings: the table's and the game's

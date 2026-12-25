@@ -7,7 +7,7 @@
 //   CARDS.card("back"), CARDS.card(null)                   // a card face down, an empty place
 //
 // Cards are named as in the rules' SDK (@game-table/sdk/cards): rank 2–9, T, J, Q, K, A, then suit c, d, h, s ("Td"). Every
-// design has all 52 cards; tests/cards.test.ts and scripts/e2e/cards.py check that.
+// design has all 52 cards and jokers ("X1", "X2", …); tests/cards.test.ts and scripts/e2e/cards.py check that.
 
 export const RANKS = "23456789TJQKA";
 export const SUITS = "cdhs";
@@ -17,6 +17,12 @@ export const DESIGNS = [
   { id: "modern", name: "Modern", hint: "Very large signs, and a color of its own for each suit." },
   { id: "travel", name: "Travel posters", hint: "Every suit another journey: the lake, the desert, the tulip fields, the sea." },
   { id: "sky", name: "Night sky", hint: "Constellations on a dark sky." },
+  { id: "english", name: "English pattern", hint: "The kings, queens and jacks most of the world plays with." },
+  { id: "berlin", name: "Berlin pattern", hint: "The German cards: Bube, Dame and König, marked B, D, K." },
+  { id: "mosaic", name: "Mosaic", hint: "Green and gold, with tiled court cards." },
+  { id: "botanical", name: "Botanical", hint: "A flower for every rank." },
+  { id: "linea", name: "Linea", hint: "Line drawings in each suit's colour." },
+  { id: "speakeasy", name: "Speakeasy", hint: "Sketches from the twenties on old paper." },
 ];
 
 /** The library's backs: the quiet one in each design's colour, and pictures (`art`, for a game that draws a back itself). */
@@ -30,13 +36,14 @@ export const BACKS = [
 const FROM = { 52: "2", 36: "6", 32: "7", 24: "9", 20: "T" };
 /**
  * The cards of a deck, as the SDK's `newDeck` makes them: its number of cards, or its ranks ("A23456"), `without` some: ranks
- * ("2") or single cards ("Qs").
+ * ("2") or single cards ("Qs"), and with `jokers` of them at the end ("X1", "X2", …; up to four).
  */
-export function deckOf(size = 52, without = []) {
+export function deckOf(size = 52, without = [], jokers = 0) {
   const ranks = typeof size === "string" ? [...size] : Object.hasOwn(FROM, size) ? [...RANKS.slice(RANKS.indexOf(FROM[size]))] : null;
   if (!ranks?.length || ranks.some((r) => !RANKS.includes(r)) || new Set(ranks).size !== ranks.length) throw new Error(`no such deck: ${size}`);
+  if (![0, 1, 2, 3, 4].includes(jokers)) throw new Error(`not so many jokers: ${jokers}`);
   for (const x of without) if (!RANKS.includes(x) && !isUsual(x)) throw new Error(`no such card or rank: ${x}`);
-  return [...SUITS].flatMap((s) => ranks.map((r) => r + s)).filter((c) => !without.includes(c) && !without.includes(c[0]));
+  return [...SUITS].flatMap((s) => ranks.map((r) => r + s)).filter((c) => !without.includes(c) && !without.includes(c[0])).concat(Array.from({ length: jokers }, (_, k) => `X${k + 1}`));
 }
 
 /** The suits, 100 × 100. */
@@ -50,8 +57,9 @@ export const suit = (s) => `<svg viewBox="0 0 100 100" aria-hidden="true"><path 
 const WORD = { c: "clubs", d: "diamonds", h: "hearts", s: "spades" };
 const RANK = { T: "10", J: "jack", Q: "queen", K: "king", A: "ace" };
 const isUsual = (c) => typeof c === "string" && c.length === 2 && RANKS.includes(c[0]) && SUITS.includes(c[1]);
-/** "queen of hearts" */
-export const cardName = (c) => `${RANK[c[0]] ?? c[0]} of ${WORD[c[1]]}`;
+const isJoker = (c) => typeof c === "string" && /^X[1-4]$/.test(c);
+/** "queen of hearts"; the second and fourth joker are the black ones. */
+export const cardName = (c) => isJoker(c) ? (c === "X1" || c === "X3" ? "joker" : "black joker") : `${RANK[c[0]] ?? c[0]} of ${WORD[c[1]]}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (x) => `&#${x.charCodeAt(0)};`);
 
 /** Where the pips lie, in parts of the field: columns 0, 1/2, 1; those in the lower half stand on their head. */
@@ -65,27 +73,56 @@ const PIPS = {
 const COLUMN = { c: 0, d: 1, h: 2, s: 3 }, ROW = { J: 0, Q: 1, K: 2 };
 const CROWN = { J: "M20 62h60v12H20zM26 56 34 30l16 14 16-14 8 26z", Q: "M18 62h64v12H18zM20 56 16 28l18 14 16-22 16 22 18-14-4 28z", K: "M16 62h68v12H16zM18 56 14 30l20 12 10-18V8h12v16l10 18 20-12-4 26z" };
 
+const ART = "/shared/cards/";
+const picture = (file, cls) => `<img class="${cls}" src="${ART}${file}.webp" alt="" draggable="false">`;
+const FLOWERS = { A: "Daisy", 2: "California Poppy", 3: "Bluebell", 4: "Wallflower", 5: "Sweet Violet", 6: "Cornflower", 7: "Foxglove", 8: "Primrose", 9: "Marigold", T: "Lavender", J: "Thistle", Q: "Rose", K: "Sunflower" };
+const file = (r) => (r === "T" ? "10" : r.toLowerCase());
+/** Letters on the court cards that are not the usual J, Q, K: Bube, Dame, König. */
+const LETTERS = { berlin: { J: "B", Q: "D" } };
+/** Designs whose jacks, queens and kings are one sheet (cards/<id>.webp, four suits by three ranks): the upper half, shown twice, or a whole picture. */
+const HALVES = ["classic", "english", "berlin"];
+
+/** What lies between a card's corners. */
 function field(c, face) {
   const [r, s] = c, court = r in ROW;
   if (face === "modern") return court ? `<span class="gtc-crown"><svg viewBox="0 0 100 82" aria-hidden="true"><path d="${CROWN[r]}"/></svg></span><span class="gtc-big">${suit(s)}</span>` : `<span class="gtc-big">${suit(s)}</span>`;
+  if (face === "botanical") return `${picture(`botanical-${file(r)}`, "gtc-flower")}<span class="gtc-caption">${FLOWERS[r]}</span>`;
+  if (face === "mosaic" || face === "linea" || face === "speakeasy") {
+    if (!court) return `<span class="gtc-pip${r === "A" ? " ace" : ""}">${suit(s)}</span>`;
+    // Linea's drawing is a mask: its colour comes from the suit.
+    return face === "linea" ? `<span class="gtc-mask" style="--art:url(${ART}linea-${file(r)}.webp)"></span>` : picture(`${face}-${file(r)}`, "gtc-scene");
+  }
   if (court) {
     const at = `background-position:${(COLUMN[s] * 100) / 3}% ${ROW[r] * 50}%`;
-    return face === "classic" ? `<span class="gtc-court"><i style="${at}"></i><i style="${at}"></i></span>` : `<span class="gtc-court"><i style="${at}"></i></span>`;
+    return HALVES.includes(face) ? `<span class="gtc-court"><i style="${at}"></i><i style="${at}"></i></span>` : `<span class="gtc-court"><i style="${at}"></i></span>`;
   }
   if (face === "travel") return `<span class="gtc-rays"></span><span class="gtc-num${r === "6" || r === "9" ? " line" : r === "T" ? " ten" : ""}">${r === "T" ? "10" : r}</span>`;
   const p = PIPS[r];
   // The night sky joins its lights to a figure.
   const lines = face === "sky" && p.length > 1 ? `<svg class="gtc-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${p.map(([x, y]) => `${x * 100},${y * 100}`).join(" ")}"/></svg>` : "";
-  return `<span class="gtc-pips${r === "A" ? " ace" : ""}">${lines}${p.map(([x, y]) => `<i style="left:${x * 100}%;top:${y * 100}%"${y > 0.5 && face === "classic" ? ' class="down"' : ""}>${suit(s)}</i>`).join("")}</span>`;
+  return `<span class="gtc-pips${r === "A" ? " ace" : ""}">${lines}${p.map(([x, y]) => `<i style="left:${x * 100}%;top:${y * 100}%"${y > 0.5 && HALVES.includes(face) ? ' class="down"' : ""}>${suit(s)}</i>`).join("")}</span>`;
+}
+
+const CAP = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 66C20 44 12 34 6 40a7 7 0 1 1-4-8C10 18 30 22 38 40 38 24 44 10 58 6a7 7 0 1 1 5 8c-7 4-9 14-5 26 10-18 28-20 38-6a7 7 0 1 1-5 8c-8-6-14 4-15 24z"/><path d="M20 72h58v14a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4z"/></svg>`;
+/** What a joker shows in each design: a picture of its own (cards/joker-<id>.webp); the modern one a fool's cap. */
+function fool(face) {
+  if (face === "modern") return `<span class="gtc-big gtc-jk">${CAP}</span>`;
+  if (face === "linea") return `<span class="gtc-mask gtc-jk" style="--art:url(${ART}joker-linea.webp)"></span>`;
+  if (face === "botanical") return `${picture("joker-botanical", "gtc-flower gtc-jk")}<span class="gtc-caption">Heartsease</span>`;
+  if (face === "mosaic" || face === "speakeasy") return picture(`joker-${face}`, "gtc-scene gtc-jk");
+  if (face === "english" || face === "berlin") return picture(`joker-${face}`, "gtc-figure gtc-jk");
+  const at = `background-image:url(${ART}joker-${face}.webp);background-size:100% 100%`;
+  return `<span class="gtc-court gtc-jk"><i style="${at}"></i>${face === "classic" ? `<i style="${at}"></i>` : ""}</span>`;
 }
 
 /**
  * The cards of one game.
  * - `designs`: the ids of the designs the game offers, its own standard first. There is no default: a game picks.
  * - `deck` (52): how many cards (52, 36, 32, 24, 20), or its ranks ("A23456").
+ * - `jokers` (0): how many jokers ("X1", "X2", …, up to 4) come to it. Every second one is black.
  * - `without`: ranks ("2") or cards ("Qs") that are left out of it.
  * - `ratio` (1.4): a card's height for a width of 1.
- * - `extras`: the game's own cards by name, e.g. `{ joker: { name: "Joker", sign: "★", art: url, ink: "#6a2c91" } }`. They have
+ * - `extras`: the game's own cards by name, e.g. `{ wild: { name: "Wild card", sign: "★", art: url, ink: "#6a2c91" } }`. They have
  *   the frame of the chosen design: `sign` (a letter or two) stands in the corners, `art` (a picture's address) or `mark`
  *   (markup, such as an SVG) in the middle, `ink` is their colour. `face` (a picture's address) is a whole card without a frame.
  * - `replace`: other looks for usual cards, described like `extras`: `{ Qh: { art: url } }` puts another picture on the queen of
@@ -93,12 +130,12 @@ function field(c, face) {
  * - `backs` (["plain"]): the backs the game offers, its standard first: ids of the library's, or its own, `{ id, name, art }`.
  * - `read`: turns the game's own names of cards into the library's, for a game that has others.
  */
-export function cardSet({ designs, deck = 52, without = [], ratio = 1.4, extras = {}, replace = {}, backs = ["plain"], read = (c) => c }) {
+export function cardSet({ designs, deck = 52, jokers = 0, without = [], ratio = 1.4, extras = {}, replace = {}, backs = ["plain"], read = (c) => c }) {
   if (!designs?.length) throw new Error("cardSet: pick the designs the game offers");
   const offered = designs.map((id) => DESIGNS.find((d) => d.id === id) ?? fail(`cardSet: no design "${id}"`));
-  for (const x of Object.keys(extras)) if (isUsual(x) || x === "back") fail(`cardSet: "${x}" is a card already`);
-  const cards = [...deckOf(deck, without), ...Object.keys(extras)], known = new Set(cards), special = { ...extras, ...replace };
-  for (const x of Object.keys(replace)) if (!isUsual(x) || !known.has(x)) fail(`cardSet: "${x}" is not in the deck`);
+  for (const x of Object.keys(extras)) if (isUsual(x) || isJoker(x) || x === "back") fail(`cardSet: "${x}" is a card already`);
+  const cards = [...deckOf(deck, without, jokers), ...Object.keys(extras)], known = new Set(cards), special = { ...extras, ...replace };
+  for (const x of Object.keys(replace)) if (!(isUsual(x) || isJoker(x)) || !known.has(x)) fail(`cardSet: "${x}" is not in the deck`);
   const rear = backs.map((b) => (typeof b === "string" ? BACKS.find((x) => x.id === b) ?? fail(`cardSet: no back "${b}"`) : b));
   if (!rear.length || rear.some((b) => !b.id || (!b.art && b.id !== "plain"))) fail("cardSet: a back needs an id and a picture");
   const back = (id) => (rear.some((b) => b.id === id) ? id : rear[0].id);
@@ -115,12 +152,13 @@ export function cardSet({ designs, deck = 52, without = [], ratio = 1.4, extras 
       const b = rear.find((x) => x.id === back(opts.back));
       return `<div class="gtc back ${b.art ? "art" : `b-${look}`}${cls}"${style(b.art ? `--art:url('${esc(b.art)}')` : "")}></div>`;
     }
-    const own = Object.hasOwn(special, id) ? special[id] : null, usual = isUsual(id), says = esc(own?.name ?? (usual ? cardName(id) : id));
+    const own = Object.hasOwn(special, id) ? special[id] : null, usual = isUsual(id), joker = isJoker(id), says = esc(own?.name ?? (usual || joker ? cardName(id) : id));
     if (own?.face) return `<div class="gtc whole${cls}" role="img" aria-label="${says}"${style(`--art:url('${esc(own.face)}')`)}></div>`;
-    const [r, s] = usual ? id : ["", "x"], sign = own?.sign ?? null, ten = r === "T" && sign === null ? " ten" : "";
-    const index = sign !== null || !usual ? esc(sign ?? "") : `${r === "T" ? "10" : r}${suit(s)}`;
-    const middle = own && (own.art || own.mark || !usual) ? `${look === "travel" ? `<span class="gtc-rays"></span>` : ""}<span class="gtc-own">${own.mark ?? (own.art ? `<img src="${esc(own.art)}" alt="" draggable="false">` : "")}</span>` : field(id, look);
-    return `<div class="gtc gtc-${look} s-${s}${cls}" role="img" aria-label="${says}"${style(own?.ink ? `--own-ink:${own.ink}` : "")}>${middle}<b class="gtc-ix${ten}">${index}</b><b class="gtc-ix turned${ten}">${index}</b></div>`;
+    const [r, s] = usual ? id : ["", joker ? (id === "X1" || id === "X3" ? "j" : "k") : "x"], sign = own?.sign ?? null, ten = r === "T" && sign === null ? " ten" : "";
+    const word = joker && sign === null ? " word" : "";
+    const index = word ? [..."JOKER"].map((x) => `<i>${x}</i>`).join("") : sign !== null || !usual ? esc(sign ?? "") : `${r === "T" ? "10" : LETTERS[look]?.[r] ?? r}${suit(s)}`;
+    const middle = own && (own.art || own.mark || !(usual || joker)) ? `${look === "travel" ? `<span class="gtc-rays"></span>` : ""}<span class="gtc-own">${own.mark ?? (own.art ? `<img src="${esc(own.art)}" alt="" draggable="false">` : "")}</span>` : joker ? fool(look) : field(id, look);
+    return `<div class="gtc gtc-${look} s-${s}${cls}" role="img" aria-label="${says}"${style(own?.ink ? `--own-ink:${own.ink}` : "")}>${middle}<b class="gtc-ix${ten}${word}">${index}</b><b class="gtc-ix turned${ten}${word}">${index}</b></div>`;
   }
   return {
     /** The names of all the game's cards, its own ones last. */

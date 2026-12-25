@@ -6,6 +6,7 @@ export interface CardBack { id: string; name?: string; hint?: string; art?: stri
 export interface CardSetOptions {
   designs: string[];
   deck?: 52 | 36 | 32 | 24 | 20 | string;
+  jokers?: number;
   without?: string[];
   ratio?: number;
   extras?: Record<string, OwnCard>;
@@ -27,7 +28,7 @@ export const RANKS: string;
 export const SUITS: string;
 export const DESIGNS: CardDesign[];
 export const BACKS: CardBack[];
-export function deckOf(size?: 52 | 36 | 32 | 24 | 20 | string, without?: string[]): string[];
+export function deckOf(size?: 52 | 36 | 32 | 24 | 20 | string, without?: string[], jokers?: number): string[];
 export function suit(s: string): string;
 export function cardName(card: string): string;
 export function cardSet(options: CardSetOptions): CardSet;
