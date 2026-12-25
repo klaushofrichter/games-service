@@ -152,6 +152,8 @@ describe("the stick's computer page", () => {
     expect(session).toMatch(/xsetroot -solid '#0a1d19'/);
     // The cover (D-467) is on the screen before the browser opens, and goes when the page is drawn.
     expect(session).toContain('cover.mjs --until "$DRAWN"');
+    // The stick's clock is set while it starts: neither measures time by it.
+    for (const text of [html, read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/cover.mjs")]) expect(text).not.toMatch(/[^:] Date\.now\(\) - |= Date\.now/);
     expect(session).toContain('--drawn "$DRAWN"');
     expect(session).toContain('rm -f "$DRAWN"');
     expect(session).toContain("--disable-backgrounding-occluded-windows");

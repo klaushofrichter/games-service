@@ -63,7 +63,6 @@ const local = (u, d) => {
 const BOARD = local(q.get("board"), "http://localhost:8080/board/");
 const STATUS = local(q.get("status"), "http://127.0.0.1:8090/boot-status.json");
 const HEALTH = new URL("/health", BOARD).href;
-const t0 = Date.now();
 const $ = (id) => document.getElementById(id);
 let leaving = false;
 
@@ -122,7 +121,7 @@ async function askTable() {
   setTimeout(askTable, 500);
 }
 
-setInterval(() => ($("time").textContent = Math.round((Date.now() - t0) / 1000) + " s"), 1000);
+setInterval(() => ($("time").textContent = Math.round(performance.now() / 1000) + " s"), 1000);
 askStatus();
 askTable();
 </script>

@@ -109,9 +109,10 @@ export function cover({ display = process.env.DISPLAY, authority = process.env.X
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = (name, d) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : d);
-  const until = arg("until", null), limit = Number(arg("limit", String(LIMIT_MS))), t0 = Date.now();
+  const until = arg("until", null), limit = Number(arg("limit", String(LIMIT_MS))), t0 = performance.now();
+  // Not Date.now(): the stick sets its clock during the start (D-417), often by hours.
   const end = (why) => {
-    console.log(`cover: gone after ${((Date.now() - t0) / 1000).toFixed(1)} s (${why})`);
+    console.log(`cover: gone after ${((performance.now() - t0) / 1000).toFixed(1)} s (${why})`);
     process.exit(0);
   };
   try {
@@ -122,6 +123,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   setInterval(() => {
     if (until && existsSync(until)) end("the starting page is drawn");
-    if (Date.now() - t0 > limit) end("the starting page didn't say that it is drawn");
+    if (performance.now() - t0 > limit) end("the starting page didn't say that it is drawn");
   }, 50);
 }
