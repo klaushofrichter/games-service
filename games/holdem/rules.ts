@@ -787,9 +787,11 @@ function publicView(s: State) {
 const endingOf = (s: State) => ({ players: s.seats.map((seat) => ({ seat, name: s.names[seat], face: s.faces[seat] ?? null, stack: s.stacks[seat], place: placeOf(s, seat), out: isOut(s, seat) })), trail: s.trail, parts: partsOf(s.hands, s.legs, s.baseBet) });
 
 /** The best hand shown, and the biggest pot. */
+/** The name of a hand's kind, and of the best one of all. */
+const kindOf = (h: { name: string; score: number[] }) => (h.score[0] === 8 && h.score[1] === 14 ? "Royal flush" : h.name);
 function highlightsOf(s: State): { what: string; value: string; seats: number[] }[] {
   const out: { what: string; value: string; seats: number[] }[] = [], best = s.seats.filter((x) => s.stats[x]?.bestHand).sort((a, b) => compareScores(s.stats[b].bestHand!.score, s.stats[a].bestHand!.score));
-  if (best.length) out.push({ what: "Best hand", value: s.stats[best[0]].bestHand!.name.toLowerCase(), seats: best.filter((x) => compareScores(s.stats[x].bestHand!.score, s.stats[best[0]].bestHand!.score) === 0) });
+  if (best.length) out.push({ what: "Best hand", value: kindOf(s.stats[best[0]].bestHand!).toLowerCase(), seats: best.filter((x) => compareScores(s.stats[x].bestHand!.score, s.stats[best[0]].bestHand!.score) === 0) });
   const most = Math.max(0, ...s.seats.map((x) => s.stats[x]?.biggestPot ?? 0));
   if (most) out.push({ what: "Biggest pot", value: String(most), seats: s.seats.filter((x) => s.stats[x]?.biggestPot === most) });
   return out;
@@ -805,7 +807,7 @@ function awardsOf(s: State): GameAward[] {
   if (shown.length >= 1) {
     const top = shown.reduce((b, x) => (compareScores(s.stats[x].bestHand!.score, s.stats[b].bestHand!.score) > 0 ? x : b), shown[0]);
     const holders = shown.filter((x) => compareScores(s.stats[x].bestHand!.score, s.stats[top].bestHand!.score) === 0);
-    if (holders.length < s.seats.length) best = { id: "best-of-all", icon: "🃏", title: "Best of All", blurb: "Showed the best hand of the game.", seats: holders, value: s.stats[top].bestHand!.name };
+    if (holders.length < s.seats.length) best = { id: "best-of-all", icon: "🃏", title: "Best of All", blurb: "Showed the best hand of the game.", seats: holders, value: kindOf(s.stats[top].bestHand!) };
   }
   // The strongest hand that won nothing: from two pair up, or it was no bad luck.
   const beaten = s.seats.filter((x) => (s.stats[x]?.badLuck?.score[0] ?? 0) >= 2).sort((a, b) => compareScores(s.stats[b].badLuck!.score, s.stats[a].badLuck!.score)), worst = beaten[0] === undefined ? null : s.stats[beaten[0]].badLuck!;
