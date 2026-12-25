@@ -82,6 +82,10 @@ export interface State {
   faces: Record<number, string>;
   /** Counted during the game for the statistics window (D-140). */
   stats: Record<number, SeatStats>;
+  /** Everybody's points before the first hand and after each one, in the order of `seats`: the journey's curves at the end. */
+  trail: number[][];
+  /** Who has no points left → after which hand: whoever lasted longer stands higher. */
+  outAfter: Record<number, number>;
 }
 
 export interface SeatStats {
@@ -92,6 +96,12 @@ export interface SeatStats {
   folds: number;
   allIns: number;
   bestHand: { score: number[]; name: string } | null; // the best hand shown at a showdown
+  low: number; // fewest points after a hand
+  rise: number; // the most points won back after being below the points they began with
+  badLuck: { score: number[]; name: string } | null; // the best hand that won nothing
+  river: number; // hands won with the last card: before it somebody else was ahead
+  unasked: number; // hands won because everybody else folded
+  called: number; // showdowns won by calling somebody else's last bet
 }
 export interface Habits {
   hands: number; // dealt in
@@ -105,7 +115,7 @@ export interface Habits {
   gaveLate: number; // of these, folded
 }
 const noHabits = (): Habits => ({ hands: 0, played: 0, raised: 0, turns: 0, bets: 0, faced: 0, gave: 0, facedLate: 0, gaveLate: 0 });
-const noStats = (points: number): SeatStats => ({ peak: points, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null });
+const noStats = (points: number): SeatStats => ({ peak: points, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null, low: points, rise: 0, badLuck: null, river: 0, unasked: 0, called: 0 });
 
 const sum = (r: Record<number, number>) => Object.values(r).reduce((a, b) => a + b, 0);
 const betSize = (s: State) => (s.free ? s.smallBet : s.street < 2 ? s.smallBet : s.smallBet * 2);
@@ -159,6 +169,8 @@ const clone = (s: State): State => ({
   log: [...s.log],
   habits: Object.fromEntries(Object.entries(s.habits).map(([k, v]) => [k, { ...v }])),
   showed: [...s.showed],
+  trail: [...s.trail],
+  outAfter: { ...s.outAfter },
   stats: Object.fromEntries(Object.entries(s.stats).map(([k, v]) => [k, { ...v }])),
 });
 
@@ -241,7 +253,13 @@ function begin(s: State, ctx: GameContext, events: GameEvent[]): { state: State;
   return { state: s, events };
 }
 
-const people = (ctx: GameContext) => ctx.seats.filter((x) => x.kind === "human").map((x) => x.seat);
+/** The people the table waits for: those who still play, or everybody if none of them does. */
+function people(s: State, ctx: GameContext): number[] {
+  const all = ctx.seats.filter((x) => x.kind === "human").map((x) => x.seat), playing = all.filter((x) => !isOut(s, x));
+  return playing.length ? playing : all;
+}
+/** No points left and nothing in a pot: known as soon as the hand is over. */
+const isOut = (s: State, seat: number) => s.stacks[seat] === 0 && !(s.phase === "betting" && s.dealt.includes(seat));
 /** What waits goes on: the sign to the deal, the result to the next hand. */
 function onward(s: State, ctx: GameContext) {
   ctx.clearTimer(s.sign ? "sign" : "next");
@@ -304,13 +322,22 @@ function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State
     for (const x of s.inHand) shown[x] = s.holes[x];
   }
   s.result = { winners, shown, byFold };
+  tally(s, winners, byFold);
   for (const w of winners) {
     const st = s.stats[w.seat];
     if (!st) continue;
     st.handsWon++;
     st.biggestPot = Math.max(st.biggestPot, w.amount);
   }
-  for (const x of s.seats) if (s.stats[x]) s.stats[x].peak = Math.max(s.stats[x].peak, s.stacks[x]);
+  for (const x of s.seats) {
+    const st = s.stats[x], has = s.stacks[x];
+    if (has === 0 && s.dealt.includes(x)) s.outAfter[x] = s.hand;
+    if (!st) continue;
+    st.peak = Math.max(st.peak, has);
+    st.low = Math.min(st.low, has);
+    if (st.low < s.trail[0][s.seats.indexOf(x)]) st.rise = Math.max(st.rise, has - st.low);
+  }
+  s.trail.push(s.seats.map((x) => s.stacks[x]));
   s.ready = [];
   s.phase = "handOver";
   s.toAct = null;
@@ -319,6 +346,23 @@ function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State
   s.held = s.nextMs === 0 && someone(ctx);
   if (!s.held) ctx.setTimer("next", s.nextMs || 5000);
   return { state: s, events: [{ name: byFold ? "wonByFold" : "showdown", data: { winners, board: s.board } }] };
+}
+
+/** What the awards count at the end of a hand. */
+function tally(s: State, winners: Winner[], byFold: boolean): void {
+  const won = winners.map((w) => w.seat);
+  if (byFold) { for (const x of won) if (s.stats[x]) s.stats[x].unasked++; return; }
+  const best = (x: number, n: number) => bestHand([...s.holes[x], ...s.board.slice(0, n)]).score, ahead = (n: number) => s.inHand.filter((x) => s.inHand.every((y) => compareScores(best(x, n), best(y, n)) >= 0));
+  // Side pots aside: who had the best hand of all, and who had it before the last card.
+  const first = ahead(5), before = ahead(4), last = [...s.log].reverse().find((l) => l.action === "bet" || l.action === "raise");
+  for (const x of s.inHand) {
+    const st = s.stats[x];
+    if (!st) continue;
+    if (first.includes(x) && !before.includes(x)) st.river++;
+    if (won.includes(x)) { if (last && last.seat !== x && s.inHand.includes(last.seat) && !won.includes(last.seat) && s.log.some((l) => l.seat === x && l.action === "call" && l.street === last.street)) st.called++; continue; }
+    const h = bestHand([...s.holes[x], ...s.board]);
+    if (!st.badLuck || compareScores(h.score, st.badLuck.score) > 0) st.badLuck = { score: h.score, name: h.name };
+  }
 }
 
 /** After an action: end the hand, move to the next street, or pass the turn. */
@@ -466,7 +510,7 @@ export default defineGame<State>({
       sign: false,
       ready: [],
       bb: seats[0],
-      reveal: settings.showFolded !== false,
+      reveal: settings.showFolded === true,
       seats,
       names: Object.fromEntries(ctx.seats.map((x) => [x.seat, x.name])),
       stacks: Object.fromEntries(seats.map((x) => [x, start])),
@@ -495,6 +539,8 @@ export default defineGame<State>({
       characters: {},
       faces: {},
       stats: Object.fromEntries(seats.map((x) => [x, noStats(start)])),
+      trail: [seats.map(() => start)],
+      outAfter: {},
     } as State;
     // Every person begins with a picture of their own; they may choose another one, or their first letter.
     for (const x of ctx.seats) if (x.kind === "human") s.faces[x.seat] = portraitFor(Object.values(s.faces), ctx.random);
@@ -534,7 +580,7 @@ export default defineGame<State>({
       if (intent.name === "onward") return onward(s, ctx);
       if (s.ready.includes(seat)) return { reject: "you are ready already" };
       const ready = [...s.ready, seat];
-      return people(ctx).every((x) => ready.includes(x)) ? onward(s, ctx) : { state: { ...s, ready } };
+      return people(s, ctx).every((x) => ready.includes(x)) ? onward(s, ctx) : { state: { ...s, ready } };
     }
     if (intent.name === "pause") {
       if (s.phase !== "handOver") return { reject: "the hand is not over yet" };
@@ -595,7 +641,7 @@ export default defineGame<State>({
       if (prev.sign && !prev.signMs) ctx.setTimer("sign", 5000);
     }
     // Everybody still here was only waiting for the one who left.
-    const left = people(ctx).filter((x) => x !== seat.seat || seat.kind === "human"), ready = prev.ready.filter((x) => x !== seat.seat);
+    const left = people(prev, ctx).filter((x) => x !== seat.seat || seat.kind === "human"), ready = prev.ready.filter((x) => x !== seat.seat);
     if (!prev.over && ready.length && left.every((x) => ready.includes(x))) ctx.setTimer(prev.sign ? "sign" : "next", 500);
     const { [seat.seat]: _c, ...characters } = prev.characters;
     const { [seat.seat]: _f, ...faces } = prev.faces;
@@ -622,12 +668,12 @@ export default defineGame<State>({
 
   isOver(s) {
     if (!s.over) return null;
-    const ranked = [...s.seats].sort((a, b) => s.stacks[b] - s.stacks[a]); // players who left do not win
+    const ranked = [...s.seats].sort((a, b) => s.stacks[b] - s.stacks[a] || (s.outAfter[b] ?? 0) - (s.outAfter[a] ?? 0));
     const best = s.stacks[ranked[0]];
     const winners = ranked.filter((x) => s.stacks[x] === best).map((x) => s.names[x]);
     return {
       text: winners.length === 1 ? `${winners[0]} wins with ${count(best, "point")} after ${count(s.hand, "hand")}.` : `${list(winners)} tie with ${count(best, "point")}.`,
-      highlights: { winners, hands: s.hand, stacks: Object.fromEntries(s.seats.map((k) => [s.names[k], s.stacks[k]])) },
+      highlights: { winners, hands: s.hand, stacks: Object.fromEntries(s.seats.map((k) => [s.names[k], s.stacks[k]])), journey: endingOf(s) },
       table: {
         columns: ["Player", "Points", "Peak", "Hands won", "Biggest pot", "Bets & raises", "Folds", "Best hand"],
         rows: ranked.map((x) => {
@@ -671,7 +717,8 @@ function told(cards: Card[], board: Card[]): { says: string; best: Card[]; score
 /** Where a player stands (1: the most points); points in a pot still count as the player's until the hand is over. */
 function placeOf(s: State, seat: number): number {
   const has = (x: number) => s.stacks[x] + (s.phase === "betting" ? s.contrib[x] ?? 0 : 0);
-  return 1 + s.seats.filter((x) => has(x) > has(seat)).length;
+  // Among those who are out, whoever lasted longer.
+  return 1 + s.seats.filter((x) => has(x) > has(seat) || (isOut(s, x) && isOut(s, seat) && (s.outAfter[x] ?? 0) > (s.outAfter[seat] ?? 0))).length;
 }
 
 /** The blinds of this hand whose players have not acted yet: seat → which one. */
@@ -703,6 +750,7 @@ function publicView(s: State) {
       name: s.names[seat],
       stack: s.stacks[seat],
       place: placeOf(s, seat),
+      out: isOut(s, seat),
       bet: s.roundBet[seat] ?? 0,
       dealt: s.dealt.includes(seat),
       folded: s.dealt.includes(seat) && !s.inHand.includes(seat),
@@ -730,7 +778,21 @@ function publicView(s: State) {
     // A closer look: the hands that were shown, the best first, each with its words and the five cards that make it; then the folded ones.
     showing: s.result ? s.seats.filter((x) => s.result!.shown[x]).map((x) => ({ seat: x, cards: s.result!.shown[x], ...told(s.result!.shown[x], s.board) })).sort((a, b) => compareScores(b.score, a.score)).concat(Object.entries(unshown(s)).map(([x, cards]) => ({ seat: Number(x), cards, ...told(cards, s.board) })).sort((a, b) => Number(s.inHand.includes(b.seat)) - Number(s.inHand.includes(a.seat)) || compareScores(b.score, a.score))).map((h) => ({ ...h, folded: !s.inHand.includes(h.seat) })) : [],
     over: s.over,
+    // The end of the journey: how everybody's points went, hand by hand, and what is worth telling.
+    ending: s.over ? { trail: s.trail, highlights: highlightsOf(s) } : null,
   };
+}
+
+/** For the phones at the end: everybody's place, picture and points, and the way there. */
+const endingOf = (s: State) => ({ players: s.seats.map((seat) => ({ seat, name: s.names[seat], face: s.faces[seat] ?? null, stack: s.stacks[seat], place: placeOf(s, seat), out: isOut(s, seat) })), trail: s.trail, parts: partsOf(s.hands, s.legs, s.baseBet) });
+
+/** The best hand shown, and the biggest pot. */
+function highlightsOf(s: State): { what: string; value: string; seats: number[] }[] {
+  const out: { what: string; value: string; seats: number[] }[] = [], best = s.seats.filter((x) => s.stats[x]?.bestHand).sort((a, b) => compareScores(s.stats[b].bestHand!.score, s.stats[a].bestHand!.score));
+  if (best.length) out.push({ what: "Best hand", value: s.stats[best[0]].bestHand!.name.toLowerCase(), seats: best.filter((x) => compareScores(s.stats[x].bestHand!.score, s.stats[best[0]].bestHand!.score) === 0) });
+  const most = Math.max(0, ...s.seats.map((x) => s.stats[x]?.biggestPot ?? 0));
+  if (most) out.push({ what: "Biggest pot", value: String(most), seats: s.seats.filter((x) => s.stats[x]?.biggestPot === most) });
+  return out;
 }
 
 export type SeatView = ReturnType<typeof publicView> & { myCards: Card[]; myTurn: boolean; legal: ReturnType<typeof legalActions>; character: CharacterId | null };
@@ -745,6 +807,9 @@ function awardsOf(s: State): GameAward[] {
     const holders = shown.filter((x) => compareScores(s.stats[x].bestHand!.score, s.stats[top].bestHand!.score) === 0);
     if (holders.length < s.seats.length) best = { id: "best-of-all", icon: "🃏", title: "Best of All", blurb: "Showed the best hand of the game.", seats: holders, value: s.stats[top].bestHand!.name };
   }
+  // The strongest hand that won nothing: from two pair up, or it was no bad luck.
+  const beaten = s.seats.filter((x) => (s.stats[x]?.badLuck?.score[0] ?? 0) >= 2).sort((a, b) => compareScores(s.stats[b].badLuck!.score, s.stats[a].badLuck!.score)), worst = beaten[0] === undefined ? null : s.stats[beaten[0]].badLuck!;
+  const unlucky: GameAward | null = worst && { id: "bad-luck", icon: "☂️", title: "Bad Luck", blurb: "Lost with the strongest hand.", seats: beaten.filter((x) => compareScores(s.stats[x].badLuck!.score, worst.score) === 0), value: worst.name };
   return [
     best,
     mostAward({ id: "rich", icon: "💰", title: "Rich", blurb: "Held the most points at any one time." }, by((st) => st.peak), (n) => `${n} points at the peak`),
@@ -753,5 +818,10 @@ function awardsOf(s: State): GameAward[] {
     mostAward({ id: "firestarter", icon: "🔥", title: "Firestarter", blurb: "Bet and raised the most." }, by((st) => st.raises), (n) => count(n, "bet or raise", "bets and raises")),
     mostAward({ id: "careful", icon: "🐢", title: "Careful", blurb: "Folded the most." }, by((st) => st.folds), (n) => count(n, "fold")),
     mostAward({ id: "all-in", icon: "🎲", title: "All In", blurb: "Went all in the most." }, by((st) => st.allIns), (n) => count(n, "time")),
+    mostAward({ id: "comeback", icon: "🎢", title: "The Comeback", blurb: "Climbed the furthest after a low." }, by((st) => st.rise), (n) => `${n} points won back`),
+    unlucky,
+    mostAward({ id: "river", icon: "🌊", title: "Saved by the River", blurb: "Won with the last card most often." }, by((st) => st.river), (n) => count(n, "hand")),
+    mostAward({ id: "unasked", icon: "🤫", title: "No Questions Asked", blurb: "Won the most because all others folded." }, by((st) => st.unasked), (n) => count(n, "hand")),
+    mostAward({ id: "doubter", icon: "🧐", title: "The Doubter", blurb: "Called the last bet, and was right." }, by((st) => st.called), (n) => count(n, "time")),
   ].filter((a): a is GameAward => a !== null);
 }

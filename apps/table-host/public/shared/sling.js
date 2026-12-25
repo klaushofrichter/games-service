@@ -95,7 +95,8 @@ export function slingDeck(area, ctx, opts = {}) {
   function glide(d, dx, dy, ms, done) {
     const x0 = d.dx, y0 = d.dy, t0 = performance.now();
     const step = (t) => {
-      const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3;
+      if (d.dropped) return; // a button took it over (push)
+      const k = Math.min(1, Math.max(0, (t - t0) / ms)), e = 1 - (1 - k) ** 3;
       pose(d, x0 + (dx - x0) * e, y0 + (dy - y0) * e);
       if (k < 1 && !gone) requestAnimationFrame(step);
       else done();
@@ -122,7 +123,7 @@ export function slingDeck(area, ctx, opts = {}) {
     el.setPointerCapture?.(e.pointerId);
     el.classList.add("sling-drag");
     const ok = o.canSling(el.dataset.sling);
-    drag = { el, id: el.dataset.sling, pid: e.pointerId, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, a: 0, f: 0, h: el.offsetHeight, sent: false, blocked: ok !== true, why: ok, samples: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] };
+    drag = { el, id: el.dataset.sling, pid: e.pointerId, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, a: 0, f: 0, h: el.offsetHeight, sent: false, held: true, blocked: ok !== true, why: ok, samples: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] };
     ctx.vibrate?.(8);
   };
   const move = (e) => {
@@ -139,16 +140,20 @@ export function slingDeck(area, ctx, opts = {}) {
     const pushed = d.f >= o.threshold || (vy < -o.flick && d.f > 0.02);
     // Let go above the line (D-193): played toward the middle.
     const out = pushed || !!d.armed;
+    d.held = false;
     if (!out || d.blocked) return back(d, d.blocked ? d.why : "");
     area.classList.remove("sling-armed");
     const { x } = measure(d);
     const lean = x + vx * 0.6;
-    const direction = !pushed ? "middle" : lean < -0.35 ? "left" : lean > 0.35 ? "right" : "middle";
+    leave(d, { pushed, vx, ms: pushed ? Math.max(70, 160 * (1 - d.f)) : 220, direction: !pushed ? "middle" : lean < -0.35 ? "left" : lean > 0.35 ? "right" : "middle" });
+  };
+  /** Off the top edge, and then the move. Resolves true if the game took it. */
+  function leave(d, { pushed = false, vx = 0, ms, direction = "middle" }) {
     const round = (v) => Math.round(clamp(v, -1, 1) * 100) / 100;
     // Out it goes: off the top while its last poses reach the board, then the move.
     const box = area.getBoundingClientRect(), r = d.el.getBoundingClientRect();
     // From above the line it goes straight up and off; pushed out, it keeps its sideways drift.
-    glide(d, pushed ? d.dx + vx * 40 : d.dx * 0.5, d.dy - (r.bottom - box.top) - 6, pushed ? Math.max(70, 160 * (1 - d.f)) : 220, async () => {
+    return new Promise((done) => glide(d, pushed ? d.dx + vx * 40 : d.dx * 0.5, d.dy - (r.bottom - box.top) - 6, ms, async () => {
       const exit = measure(d).x;
       send(gesture(d, 1, exit), true);
       d.el.style.visibility = "hidden";
@@ -159,6 +164,7 @@ export function slingDeck(area, ctx, opts = {}) {
       try {
         ok = !!(await o.onSling?.(d.id, { direction, x: round(exit), aim }));
       } catch {}
+      done(ok);
       if (gone) return;
       if (ok) {
         drag = null; // the game re-renders without it
@@ -166,14 +172,29 @@ export function slingDeck(area, ctx, opts = {}) {
         d.el.style.visibility = "";
         back(d);
       }
-    });
-  };
+    }));
+  }
+  /**
+   * The same by a button (D-470): the thing goes up and off the phone by itself, comes in on the board, and makes its move.
+   * Resolves true if the game took it, false if it was refused, and undefined if it can't go now (then nothing moved).
+   */
+  async function push(id, { ms = 320 } = {}) {
+    const el = area.querySelector(`[data-sling="${id}"]`);
+    // The tap on the button was a short drag of what lies on it: that one is on its way back.
+    if (drag && (drag.sent || drag.held)) return undefined;
+    if (!el?.offsetWidth || o.canSling(id) !== true) return undefined;
+    if (drag) { drag.dropped = true; drag.el.classList.remove("sling-drag", "sling-armed"); drag.el.style.transform = ""; drag = null; }
+    el.classList.add("sling-drag");
+    drag = { el, id, pid: null, sx: 0, sy: 0, dx: 0, dy: 0, a: 0, f: 0, h: el.offsetHeight, sent: false, blocked: false, why: true, samples: [] };
+    return leave(drag, { ms });
+  }
   const listening = new AbortController();
   for (const [type, fn] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up]]) area.addEventListener(type, fn, { signal: listening.signal });
 
   return {
     /** True while something is being dragged or slung: re-render the hand after it (`whenFree`). */
     busy: () => !!drag,
+    push,
     /**
      * Let `el` (just drawn, already in place) come in at the top of the area, after the board has thrown it this
      * way. Call it after rendering the new element.

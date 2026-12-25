@@ -1,7 +1,7 @@
 {
   "id": "holdem",
   "name": "Hold'em",
-  "version": "2026.12.24.1",
+  "version": "2026.12.25.1",
   "sdk": "^0.1",
   "description": "Texas Hold'em in the saloon car of a night train. Your two cards stay on your phone; the board shows the shared cards and the pot. Points only.",
   "players": {
@@ -112,7 +112,7 @@
     {
       "key": "showFolded",
       "type": "bool",
-      "default": true,
+      "default": false,
       "label": "Show folded hands after a round"
     },
     {
