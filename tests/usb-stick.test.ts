@@ -10,6 +10,8 @@ import { downloadingLine, publicRepos } from "../scripts/package/launch.ts";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
 import { allowed, bootStatusJson, parseSavedWifi, parseWifiList, splitTerse } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
+import { cookieOf, displayNumber } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/cover.mjs";
+// @ts-expect-error
 import { bootStatus, plainLine, statusJson } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/boot-progress.mjs";
 import { testHost } from "./helpers.ts";
 
@@ -148,6 +150,14 @@ describe("the stick's computer page", () => {
     expect(session).toContain("file:///usr/lib/game-table-iso/starting.html");
     expect(session).toContain("--force-dark-mode");
     expect(session).toMatch(/xsetroot -solid '#0a1d19'/);
+    // The cover (D-467) is on the screen before the browser opens, and goes when the page is drawn.
+    expect(session).toContain('cover.mjs --until "$DRAWN"');
+    // The stick's clock is set while it starts: neither measures time by it.
+    for (const text of [html, read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/cover.mjs")]) expect(text).not.toMatch(/[^:] Date\.now\(\) - |= Date\.now/);
+    expect(session).toContain('--drawn "$DRAWN"');
+    expect(session).toContain('rm -f "$DRAWN"');
+    expect(session).toContain("--disable-backgrounding-occluded-windows");
+    expect(session.indexOf("cover.mjs --until")).toBeLessThan(session.indexOf("/usr/bin/chromium --kiosk"));
     // X's background is set before anything else draws; the progress file is new at every start and lives in /run.
     expect(session.indexOf("xsetroot")).toBeLessThan(session.indexOf("matchbox-window-manager"));
     expect(session).toContain('PROGRESS="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-progress"');
@@ -158,6 +168,16 @@ describe("the stick's computer page", () => {
     expect(session.indexOf("export GAME_TABLE_PUBLIC_REPOS")).toBeLessThan(session.indexOf("computer-page.mjs --port"));
   });
 
+  it("reads the display's cookie for the cover's window (D-467)", () => {
+    const field = (v: string | Buffer) => { const b = Buffer.from(v), n = Buffer.alloc(2); n.writeUInt16BE(b.length); return Buffer.concat([n, b]); };
+    const entry = (family: number, address: string, number: string, name: string, data: Buffer) => { const f = Buffer.alloc(2); f.writeUInt16BE(family); return Buffer.concat([f, field(address), field(number), field(name), field(data)]); };
+    const key = Buffer.from("00112233445566778899aabbccddeeff", "hex"), other = Buffer.alloc(16);
+    const file = Buffer.concat([entry(256, "else", "0", "MIT-MAGIC-COOKIE-1", other), entry(256, "game-table", "1", "MIT-MAGIC-COOKIE-1", other), entry(256, "game-table", "0", "MIT-MAGIC-COOKIE-1", key)]);
+    expect(cookieOf(file, 0, "game-table")).toEqual(key);
+    expect(cookieOf(file, 2, "game-table")).toBeNull();
+    expect(cookieOf(file.subarray(0, 9), 0, "game-table")).toBeNull();
+    expect([":0", ":1.0", "unix:0", "far:0", ""].map(displayNumber)).toEqual([0, 1, 0, null, null]);
+  });
   it("answers only its own page: the Host is the page, and a form comes from it", () => {
     expect(allowed({ method: "GET", host: "127.0.0.1:8090" }, 8090)).toBe(true);
     expect(allowed({ method: "GET", host: "evil.example:8090" }, 8090)).toBe(false);

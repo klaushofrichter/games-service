@@ -299,6 +299,9 @@ so it shows before any server answers. The session writes its steps (`## network
 `## starter`) and the starter's first lines (`Downloading owner/repo (1 of 4) ...`) into
 `$XDG_RUNTIME_DIR/game-table-iso-progress`; the computer page turns them into what the page shows
 (`boot-progress.mjs`, served as JSON at `/boot-status.json`), naming only the public repositories of `GAME_TABLE_PUBLIC_REPOS`.
+Chromium's window can still be white for a moment before its first page, so `cover.mjs` (D-467) keeps a felt-coloured
+window on top of everything until the page says that it is drawn (`/boot-status.json?drawn=…`; the computer page writes
+`$XDG_RUNTIME_DIR/game-table-iso-drawn`), at most 45 s; check: `scripts/e2e/stick_cover.py` (needs Xvfb).
 The page goes to the board as soon as the table answers `/health`. Browser check: `scripts/e2e/stick_starting.py`;
 `boot-test.py` looks at the screen while start B runs (never white, the felt colour before the table answers).
 `tests/usb-stick.test.ts` checks the sources: only these public repositories, the boot options, no forbidden
