@@ -35,7 +35,7 @@ describe("the hand as the AI players picture it", () => {
         expect(order[i]).toBe(seat);
         // Played on from the picture, the next one is the rules' next one as well.
         const x = t.random(), name = x < 0.2 && l.fold ? "fold" : x > 0.7 && l.raise !== null ? "raise" : l.check ? "check" : "call";
-        const to = name === "raise" ? (l.free ? Math.min(l.free.max, l.free.min + Math.floor(t.random() ** 4 * l.free.max)) : v.players[seat].bet + l.raise!) : 0;
+        const to = name === "raise" ? (l.free ? Math.min(l.free.max, l.free.min + Math.floor(t.random() ** 4 * l.free.max)) : v.players.find((p) => p.seat === seat)!.bet + l.raise!) : 0;
         // A big blind of a few last points asks for less than a bet: then nobody can raise, and the picture need not know.
         if (l.raise !== null || v.players.some((p) => !p.allIn && p.dealt && !p.folded && p.seat !== seat)) expect(mine.mayRaise(i)).toBe(l.raise !== null);
         mine.move(name === "fold" ? FOLD : name === "raise" ? HALF : CALL, to);

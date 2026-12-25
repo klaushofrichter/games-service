@@ -2,7 +2,9 @@
   python3 scripts/e2e/holdem_train.py out/
 
 A Table Host of its own (port 8152): Ann and Ben with a phone each, nobody else, so that the cards never decide what happens.
-- Cards lie face down; a finger held on them lifts them for this phone only, a tap turns them over; the order can be chosen.
+- Cards lie face down; a tap turns them over, a finger that only lies on them shows nothing; the order can be chosen.
+- While cards are dealt none of them disappears again; bets glide to the pot before its number grows; the words about who won
+  stand where they stay from the first moment.
 - Chips pushed over the edge call; two knocks on the phone's table check; cards pushed over the edge fold.
 - On the board: chips dragged to the middle bet or raise, to the right of the cards they call; two taps on one's cards check, cards
   dragged to the middle fold. The bets that count are announced before the first hand.
@@ -85,21 +87,33 @@ try:
         for d in decks.values():
             d.locator(".hed-card").nth(1).wait_for(timeout=10000)
 
-        # Face down; held, the near edge comes up; let go, it is down again.
+        # Face down; a finger that lies on them or moves them shows nothing; a tap turns them over.
         d = turn()
         ready(d)
         settled()
         x, y = middle(d.locator(".he-mine"))
-        assert "Lift your cards" in d.inner_text(".hed-help")
+        assert "Tap your cards" in d.inner_text(".hed-help") and d.locator(".hed-sort.later").count() == 1
         d.mouse.move(x, y)
         d.mouse.down()
-        d.locator(".he-mine.lift").wait_for()
-        assert "Lift your cards" not in d.inner_text(".hed-help")
-        d.wait_for_timeout(400)
-        d.screenshot(path=os.path.join(OUT, "holdem-phone-lift.png"))
+        d.wait_for_timeout(700)
+        assert "Tap your cards" in d.inner_text(".hed-help") and not d.locator(".he-mine.open").count()
         d.mouse.up()
-        d.wait_for_timeout(50)
-        assert not d.locator(".he-mine.lift, .he-mine.open").count(), "the cards stayed up"
+        d.wait_for_timeout(100)
+        assert not d.locator(".he-mine.open").count(), "a finger held on the cards showed them"
+        d.mouse.click(x, y)
+        d.locator(".he-mine.open").wait_for()
+        assert not d.locator(".hed-sort.later").count() and "Tap your cards" not in d.inner_text(".hed-help")
+        d.wait_for_timeout(600)
+        d.screenshot(path=os.path.join(OUT, "holdem-phone-open.png"))
+        # Open and moved, they are covered at once.
+        still(d)
+        d.mouse.move(x, y)
+        d.mouse.down()
+        d.mouse.move(x, y - 40, steps=4)
+        assert not d.locator(".he-mine.open").count(), "seen while they are pushed"
+        d.mouse.move(x, y, steps=4)
+        d.mouse.up()
+        still(d)
         d.mouse.click(x, y)
         d.locator(".he-mine.open").wait_for()
 
@@ -115,6 +129,17 @@ try:
         ready(d)
         settled()
         before = now()
+        # The board says why cards pushed up now come back.
+        x, y = middle(d.locator(".he-mine"))
+        d.mouse.move(x, y)
+        d.mouse.down()
+        d.mouse.move(x, 40, steps=12)
+        board.locator(".he-hint:text('Nothing to pay: you can check')").wait_for(timeout=4000)
+        board.screenshot(path=os.path.join(OUT, "holdem-no-fold.png"))
+        d.mouse.up()
+        board.locator(".he-hint").wait_for(state="detached", timeout=4000)
+        still(d)
+        assert now() == before
         sx, sy = middle(d.locator(".hed-strip"))
         d.mouse.click(sx, sy)
         d.mouse.click(sx, sy)
@@ -122,7 +147,7 @@ try:
         assert view()["street"] == "flop", view()["street"]
         settled()
 
-        # The order of the cards: with the cards open, one row of five to seven, low to high.
+        # The order of the cards: with the cards open, one row of five to seven, high to low.
         d = turn()
         ready(d)
         if not d.locator(".he-mine.open").count():
@@ -131,7 +156,7 @@ try:
         d.click("[data-sort=value]")
         names = d.eval_on_selector_all(".he-board .gtc", "els => els.map((e) => e.getAttribute('aria-label').split(' of ')[0])")
         rank = {**{str(n): n for n in range(2, 11)}, "jack": 11, "queen": 12, "king": 13, "ace": 14}
-        assert len(names) == 5 and [rank[n] for n in names] == sorted(rank[n] for n in names), names
+        assert len(names) == 5 and [rank[n] for n in names] == sorted((rank[n] for n in names), reverse=True), names
         assert d.locator(".he-board .own").count() == 2
         d.click("[data-sort=best]")
         assert len(d.eval_on_selector_all(".he-board .best", "e => e")) == 5
@@ -178,6 +203,11 @@ try:
         acted(before)
         assert view()["log"][-1]["action"] == "bet" and view()["log"][-1]["to"] == 20, view()["log"]
 
+        # What the table shows, frame by frame, to the end: the pot, the bets, the words about who won and where they stand.
+        board.evaluate("""() => { window.film = []; const box = document.querySelector('.he-table'), num = (e) => Number(e?.textContent ?? 0), look = () => {
+          const w = document.querySelector('.he-below .he-won'), r = w?.getBoundingClientRect(), f = { pot: num(document.querySelector('.he-pot b')), bets: [...document.querySelectorAll('.he-bet > span:last-child')].reduce((n, e) => n + num(e), 0), flying: document.querySelectorAll('.he-fly .he-pile').length,
+            won: r ? [r.left, r.top, r.right].map(Math.round) : null, words: document.querySelector('.he-below').innerText, cards: document.querySelectorAll('.he-board .gtc:not(.empty)').length };
+          const last = window.film.at(-1); if (JSON.stringify(f) !== JSON.stringify(last)) window.film.push(f); requestAnimationFrame(look); }; look(); }""")
         # To the end with the buttons: who won and why, readable from both sides; the winner's plate has the badge.
         while view()["phase"] == "betting":
             d = turn()
@@ -213,14 +243,28 @@ try:
         d.screenshot(path=os.path.join(OUT, "holdem-phone-look.png"))
         d.click(".hed-sheet [data-close]")
         # The pot goes home by itself.
-        board.wait_for_function("() => !document.querySelector('.he-pot').innerText", timeout=12000)
+        board.wait_for_function("() => document.querySelector('.he-heap').hidden && !document.querySelector('.he-fly')", timeout=12000)
+        film = board.evaluate("window.film")
+        won = [f for f in film if f["won"]]
+        assert won and all(f["won"] == won[0]["won"] and "In the pot" not in f["words"] for f in won), won
+        assert all(f["won"] for f in film[film.index(won[0]):]), "the words about who won went away"
+        # The pot grows only when bets have arrived, and there is a moment when they fly.
+        grew = [(p, q) for p, q in zip(film, film[1:]) if q["pot"] > p["pot"]]
+        assert grew and all(p["bets"] == 0 and p["flying"] for p, _ in grew), grew
 
-        # Hand 2: cards over the phone's edge fold; whoever won shows theirs the same way.
+        # Hand 2: cards over the phone's edge fold; whoever won shows theirs the same way. While they are dealt none disappears.
+        board.evaluate("""() => { window.dealing = []; const look = () => { window.dealing.push([...document.querySelectorAll('.he-hole .gtc')].filter((e) => e.offsetWidth).length); if (window.dealing.length < 2000) requestAnimationFrame(look); }; look(); }""")
         board.locator(".he-after.far .he-next").click()
         wait(lambda: view()["hand"] == 2, 5, "hand 2")
         d = turn()
         ready(d)
         settled()
+        board.wait_for_function("() => { const n = window.dealing, at = n.indexOf(0); return at >= 0 && n.indexOf(4, at) > 0; }", timeout=20000)
+        settled()
+        lying = board.evaluate("window.dealing")
+        lying = lying[lying.index(0):]
+        assert max(lying) == 4 and lying == sorted(lying) and {1, 2, 3} & set(lying), lying
+        assert board.locator(".he-bet small").count() == 2, "who paid the blinds"
         before = now()
         x, y = middle(d.locator(".he-mine"))
         drag(d, x, y, x, 30)
@@ -270,14 +314,17 @@ try:
         d.click(".hed-me")
         assert not d.locator("[data-design]").count(), "the phones have the table's cards"
         d.screenshot(path=os.path.join(OUT, "holdem-phone-sheet.png"))
-        d.click("[data-face=aviator]")
+        # One that nobody has: everybody begins with a picture by chance.
+        face = d.locator('[data-face]:not([data-face=""]):not([disabled]):not(.on):has(.he-pic:not(.cast))').first
+        chosen = face.get_attribute("data-face")
+        face.click()
         ann = next(x["seat"] for x in view()["players"] if x["name"] == "Ann")
-        wait(lambda: "aviator" in (board.locator(f'.he-face[data-seat="{ann}"] .he-pic').get_attribute("style") or ""), 6, "the portrait on the board")
+        wait(lambda: chosen in (board.locator(f'.he-face[data-seat="{ann}"] .he-pic').get_attribute("style") or ""), 6, "the portrait on the board")
         a("POST", "/game/prefs", {"prefs": {"cards": "modern"}})
         wait(lambda: d.locator(".he-mine .gtc-modern").count() == 2, 6, "the table's design on the phone")
         # A tap on a character (a person may be one, too) brings out one of its habits; otherwise it stands still.
         d.click(".hed-me")
-        d.click("[data-face=cook]")
+        d.locator("[data-face]:not([disabled]):not(.on):has(.he-pic.cast)").first.click()
         pic = board.locator(f'.he-face[data-seat="{ann}"] .he-pic.cast:not(.over)')
         pic.wait_for(timeout=6000)
         over = board.locator(f'.he-face[data-seat="{ann}"] .he-pic.over')

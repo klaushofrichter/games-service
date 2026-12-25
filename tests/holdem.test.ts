@@ -6,9 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bestHand, compareScores, evaluate5, newDeck, shuffle } from "../packages/sdk/src/cards.ts";
 import { createRng } from "../packages/sdk/src/index.ts";
-import { bestFive, chances, evaluate, lineUp, toNumber } from "../games/holdem/assets/odds.js";
+import { bestFive, chances, evaluate, gather, lineUp, toNumber } from "../games/holdem/assets/odds.js";
 import { CHARACTER_IDS } from "../games/holdem/ai/characters.ts";
-import { blindAt, legOf, legsFor } from "../games/holdem/journey.ts";
+// @ts-expect-error plain JS
+import { journeyOf } from "../games/holdem/assets/journey.js";
+// @ts-expect-error plain JS
+import { seatPositions } from "../apps/table-host/public/shared/board-kit.js";
+import { seatEdges, type SeatLayout } from "../packages/protocol/src/index.ts";
+import { blindAt, legOf, legsFor, partsOf } from "../games/holdem/journey.ts";
 import { legalActions, pot, type State } from "../games/holdem/rules.ts";
 import { CAST, FACES, hers, pictureFor } from "../games/holdem/people.ts";
 import { inWords, why } from "../games/holdem/words.ts";
@@ -427,11 +432,45 @@ describe("Hold'em on the night train (D-468)", () => {
   });
   it("lines up a hand: the five that make it first, in their order", () => {
     const row = (s: string) => { const { five, rest } = lineUp(hand(s)); return `${five.join(" ")} | ${rest.join(" ")}`; };
-    expect(row("8h 6c As 4h 5c 3c 2c")).toBe("2c 3c 4h 5c 6c | 8h As");
-    expect(row("Ah 2c 3d 4h 5s Kc Kd")).toBe("Ah 2c 3d 4h 5s | Kc Kd");
-    expect(row("9h 9s 2c 4d Kh Jc 3s")).toBe("9s 9h 4d Jc Kh | 2c 3s");
-    expect(row("3c 7c 3s 7h Ah 6s Jc")).toBe("7h 7c 3s 3c Ah | 6s Jc"); // two pair, sevens and threes
-    expect(row("9h Ks")).toBe(" | 9h Ks");
+    expect(row("8h 6c As 4h 5c 3c 2c")).toBe("6c 5c 4h 3c 2c | As 8h");
+    expect(row("Ah 2c 3d 4h 5s Kc Kd")).toBe("5s 4h 3d 2c Ah | Kd Kc");
+    expect(row("9h 9s 2c 4d Kh Jc 3s")).toBe("9s 9h Kh Jc 4d | 3s 2c");
+    expect(row("3c 7c 3s 7h Ah 6s Jc")).toBe("7h 7c 3s 3c Ah | Jc 6s"); // two pair, sevens and threes
+    expect(row("9h Ks")).toBe(" | Ks 9h");
+  });
+  it("says which cards help next in a few signs", () => {
+    const n = (s: string) => hand(s).map(toNumber), says = (mine: string, board: string) => { const { suits, ranks, cards } = gather(chances(n(mine), n(board)).outs, n(`${mine} ${board}`)); return [suits.map((x) => "cdhs"[x]).join(""), ranks.map((x) => "23456789TJQKA"[x]).join(""), cards.length]; };
+    expect(says("7s Ts", "2h 8h 9d")).toEqual(["", "JT76", 0]); // Klaus's hand: any jack, ten, seven or six
+    expect(says("As 9s", "2s 5s Kd")).toEqual(["s", "A9", 0]); // nine spades, and a pair
+    const all = Array.from({ length: 52 }, (_, i) => i), random = createRng(4);
+    for (let k = 0; k < 300; k++) {
+      const have = [...all].sort(() => random() - 0.5).slice(0, 5), outs = all.filter((c) => !have.includes(c) && random() < 0.4), g = gather(outs, have);
+      const back = all.filter((c) => !have.includes(c) && (g.suits.includes(c & 3) || g.ranks.includes(c >> 2) || g.cards.includes(c)));
+      expect(back).toEqual(outs);
+    }
+  });
+  it("goes clockwise, from neighbor to neighbor, at every size of table", () => {
+    // Clockwise seen from above, as the board places the seats.
+    const angle = (p: { x: number; y: number }) => Math.atan2(p.y - 540, p.x - 960);
+    for (let n = 2; n <= 8; n++) {
+      const { rt, state, ctx } = start(game, n, { hands: 200 }) as any, s = () => state() as State;
+      const layout = (n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout, at = seatPositions(seatEdges(layout));
+      const round = [...Array(n).keys()].sort((a, b) => angle(at[a]) - angle(at[b])), next = (x: number) => round[(round.indexOf(x) + 1) % n];
+      expect(s().seats.map((x) => (s().seats.indexOf(x) + 1 < n ? s().seats[s().seats.indexOf(x) + 1] : s().seats[0]))).toEqual(s().seats.map(next));
+      const v = game.def.boardView(s()) as any, small = n === 2 ? s().dealer : next(s().dealer);
+      expect(v.blinds).toEqual({ [small]: "small", [next(small)]: "big" });
+      if (n > 2) for (let x = next(next(small)), k = 0; k < n - 2; k++, x = next(x)) { expect(s().toAct).toBe(x); rt.submit(x, { name: "call" }, "human"); }
+      void ctx;
+    }
+  });
+  it("tells the whole journey", () => {
+    expect(partsOf(20, 5, 10)).toEqual([[1, 4, 10], [5, 8, 20], [9, 12, 30], [13, 16, 40], [17, 20, 60]].map(([from, to, bet]) => ({ from, to, bet })));
+    const v = (hands: number, legs: number, leg: number) => journeyOf({ hands, journey: { leg, legs, parts: partsOf(hands, legs, 10) } });
+    expect(v(20, 5, 1).says).toBe("20 hands with 4 stations, one after every 4 hands.");
+    expect(v(20, 5, 1).parts[1]).toEqual({ hands: "Hands 5–8", place: "Moss Bridge", bet: 20, now: true, done: false });
+    expect(v(7, 2, 0).says).toMatch(/^7 hands with one station after \d hands\.$/);
+    expect(v(18, 5, 0).says).toBe("18 hands with 4 stations.");
+    expect(v(2, 1, 0)).toEqual({ says: "", parts: [] });
   });
   it("lists the shown hands, the best first", () => {
     const { rt, state } = start(game, 3, {});

@@ -17,3 +17,14 @@ export function legLeft(hand: number, hands: number, legs: number): number {
 const UP = [1, 2, 3, 4, 6, 8];
 /** The bet of a leg: whole multiples of the first one (the setting), so the same chips do for it. */
 export const blindAt = (base: number, leg: number) => base * UP[Math.min(Math.max(0, leg), UP.length - 1)];
+
+/** All parts of the journey: their hands and their bet. */
+export function partsOf(hands: number, legs: number, base: number): { from: number; to: number; bet: number }[] {
+  const parts: { from: number; to: number; bet: number }[] = [];
+  for (let hand = 1; hand <= hands; hand++) {
+    const leg = legOf(hand, hands, legs);
+    if (parts[leg]) parts[leg].to = hand;
+    else parts[leg] = { from: hand, to: hand, bet: blindAt(base, leg) };
+  }
+  return parts;
+}

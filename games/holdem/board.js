@@ -30,7 +30,7 @@ export function mount(root, ctx = {}) {
     <div class="he-view south"><div class="he-scene a"></div><div class="he-scene b"></div><div class="he-poles"></div></div>
     <div class="he-car"></div><div class="he-felt"><div class="he-lamp"></div><div class="he-dawn"></div><div class="he-glows"></div></div>
     <div class="he-spots"></div><div class="he-dealer" hidden>D</div>
-    <div class="he-center"><div class="he-after far" hidden><div class="he-verdict far"></div><button type="button" class="he-pause" hidden>Closer look</button><button type="button" class="primary he-next" hidden></button></div><div class="he-says far"></div><div class="he-street"></div><div class="he-muck"></div><div class="he-board"></div>
+    <div class="he-center"><div class="he-after far" hidden><div class="he-verdict far"></div><button type="button" class="he-pause" hidden>Closer look</button><button type="button" class="primary he-next" hidden></button></div><div class="he-says far"></div><div class="he-street"></div><div class="he-muck"></div><div class="he-heap" hidden></div><div class="he-board"></div>
       <div class="he-below"><div class="he-pot"></div><div class="he-msg"></div><button type="button" class="he-pause" hidden>Closer look</button><button type="button" class="primary he-next" hidden></button></div></div>
     <div class="he-faces"></div><div class="he-zones" hidden></div><div class="he-tray" hidden></div><div class="he-look" hidden></div>
     <div class="he-count he-count-north" hidden></div><div class="he-count he-count-south" hidden></div></div>`);
@@ -65,7 +65,8 @@ export function mount(root, ctx = {}) {
   const SMALL = 0.85;
   /** Where the pot's chips lie, wherever the words beside them put them. */
   const potAt = () => {
-    const at = quarter() ? turned(-60, 470) : turned(-110, 146), pile = box.querySelector(".he-pot .he-pile .he-column") && box.querySelector(".he-pot .he-pile");
+    if (view?.phase === "handOver" && gathered) return muckAt();
+    const at = quarter() ? turned(-60, 470) : turned(-250, 146), pile = box.querySelector(".he-pot .he-pile .he-column") && box.querySelector(".he-pot .he-pile");
     if (!pile) return at;
     const r = pile.getBoundingClientRect(), all = box.getBoundingClientRect(), k = all.width / 1920;
     return r.width ? { x: (r.left + r.width / 2 - all.left) / k, y: (r.top + r.height / 2 - all.top) / k, angle: at.angle } : at;
@@ -86,7 +87,8 @@ export function mount(root, ctx = {}) {
   /** What a phone pushes over: chips, or cards seen from behind. Only known things are drawn. */
   function slung(item) {
     if (item?.k === "chips") return `<div class="he-slung">${pile(Number(item.n) || 0, 2, 6)}</div>`;
-    return `<div class="he-slung cards" style="--w:78px">${back()}${back()}</div>`;
+    // As large as at the player's place, and lying on each other as they will on the pile.
+    return `<div class="he-slung"><div style="scale:${106 / 160}">${PAIRED()}</div></div>`;
   }
   /** Moves markup from one pose to another; resolves when it is there. */
   function fly(markup, from, to, ms, { delay = 0, lift = 1.12, w = 0, h = 0 } = {}) {
@@ -107,6 +109,19 @@ export function mount(root, ctx = {}) {
   /** What was let go on this board, and what a phone pushes over just now: the move goes on from there. */
   let dropped = null;
   const slinging = new Map();
+  /** The table follows two cards pushed over from a phone when it is too early for that: nothing to pay, one may check. */
+  let stop = null;
+  function follow(seat, data) {
+    const no = data && !data.end && data.id === "cards" && view?.phase === "betting" && view.toAct === seat && !view.may?.fold && spotAt(seat);
+    clearTimeout(stop?.timer);
+    if (!no) { stop?.el.remove(); stop = null; return; }
+    if (!stop) {
+      const at = beside(seat, 0, 0);
+      stop = { el: html(`<div class="he-hint" style="left:${at.x}px;top:${at.y}px;rotate:${at.angle}deg">Nothing to pay: you can check</div>`) };
+      box.appendChild(stop.el);
+    }
+    stop.timer = setTimeout(() => follow(seat, null), 1500);
+  }
   const comes = (seat, id) => { const g = slinging.get(seat); return g?.id === id && performance.now() - g.t < 1500; };
   const from = (seat, what) => { const d = dropped; dropped = null; d?.el.remove(); return d?.seat === seat && d.what === what && performance.now() - d.t < 4000 ? d : null; };
   /** One's cards (drawn 160 wide) are as large as on their place there, as the big ones on the pile, and in between on the way. */
@@ -121,13 +136,23 @@ export function mount(root, ctx = {}) {
   const p0 = (seat) => view.players.find((p) => p.seat === seat);
   const short = (seat) => nameOf(seat).replace(/ \(AI\)$/, "");
   /** What the state's drawing leaves out for now: things still on their way, or not turned yet. */
-  let hold = { board: 5, hidden: new Set(), result: true, bets: true };
-  const free = () => (hold = { board: 5, hidden: new Set(), result: true, bets: true });
+  let hold = { board: 5, hidden: new Set(), half: new Set(), result: true };
+  /**
+   * The chips on the table while steps are shown: what lies before each player (seat → points) and in the pot. The view is
+   * already further: when a call ends a round, its bets are in the pot there. null: as the view says.
+   */
+  let table = null;
+  const tableOf = (v) => { const bets = new Map(v.phase === "betting" ? v.players.filter((p) => p.bet).map((p) => [p.seat, p.bet]) : []); return { bets, pot: v.pot - [...bets.values()].reduce((a, b) => a + b, 0) }; };
+  const free = () => { hold = { board: 5, hidden: new Set(), half: new Set(), result: true }; table = null; };
+  let gathered = false; // the pot has left the line of words: it lies where the folded cards were, for whoever won it
   let showing = false; // a step is on its way: nobody acts on the board before it is seen
   let homed = true; // the pot has gone to who won it
 
   function draw(v) {
     if (gone || !info) return;
+    const chipsNow = table ?? tableOf(v);
+    // Points won lie in the pot until it has gone home.
+    const has = (p) => (v.phase === "handOver" && !homed ? p.stack - (v.result?.winners.find((w) => w.seat === p.seat)?.amount ?? 0) : p.stack);
     const over = v.phase === "handOver" && !!v.result && hold.result, winners = new Map((over ? v.result.winners : []).map((w) => [w.seat, w]));
     const lit = new Set(over && !v.result.byFold ? v.result.winners.flatMap((w) => w.best ?? []) : []);
     const mark = (c) => (!lit.size ? "" : lit.has(c) ? "win" : "dim");
@@ -138,7 +163,7 @@ export function mount(root, ctx = {}) {
       el.hidden = v.over || !v.hand;
       el.style.rotate = quarter() ? `${info.rotation}deg` : "";
       const j = v.journey, legHands = Math.round(v.hands / j.legs), up = upIn(v), there = up ? `, at ${placeAt(j.leg + 1, j.legs)}` : "";
-      el.innerHTML = `<div class="he-count-k">${v.phase === "handOver" ? "result" : esc(v.street === "preflop" ? "before the flop" : v.street)}</div><div class="he-count-v">Hand ${v.hand}<span> of ${v.hands} · </span>Bet ${v.smallBet}</div>
+      el.innerHTML = `<div class="he-count-k">${over ? "result" : esc(v.street === "preflop" ? "before the flop" : v.street)}</div><div class="he-count-v">Hand ${v.hand}<span> of ${v.hands} · </span>${over ? `Pot ${v.pot}` : `Bet ${v.smallBet}`}</div>
         <div class="he-count-r">${up ? `${up}${esc(there)}` : v.hand === v.hands ? "The last hand" : "The same bet to the end"}</div>
         ${j.legs > 1 ? `<div class="he-line">${Array.from({ length: j.legs }, (_, i) => `<b class="${i <= j.leg ? "done" : ""}"></b><i class="${i < j.leg ? "done" : i === j.leg ? "now" : ""}" style="--at:${Math.round((100 * (legHands - j.left)) / legHands)}%"></i>`).join("")}<b></b></div>` : ""}`;
     }
@@ -147,10 +172,12 @@ export function mount(root, ctx = {}) {
     set($(".he-muck"), folded.map((x) => { const d = askew(foldedIn(v).indexOf(x)), u = 160 / (quarter() ? 115 : 160); return `<div style="rotate:${d.turn}deg;translate:${d.x / u}px ${d.y / u}px">${back()}${back()}</div>`; }).join(""));
     $(".he-street").textContent = v.over ? "End of the line" : "";
     set($(".he-board"), Array.from({ length: 5 }, (_, k) => (k < hold.board && v.board[k] ? C(v.board[k], mark(v.board[k])) : C(null))).join(""));
-    const collected = v.players.reduce((n, p) => n - (hold.bets ? p.bet : 0), v.pot);
-    const lying = v.phase === "handOver" ? (homed ? 0 : v.pot) : collected;
-    set($(".he-pot"), over && homed ? "" : `${pile(lying, 3, 6)}<span>In the pot: <b>${v.pot}</b></span>`);
-    $(".he-pot").classList.toggle("drag", over && !homed);
+    // What is in the pot, without the bets that still lie before the players; nothing of it stands between the words about who won.
+    const inPot = `In the pot: <b>${chipsNow.pot}</b>`, quiet = over || (v.phase === "handOver" && gathered);
+    set($(".he-pot"), quiet ? "" : `${pile(chipsNow.pot, 3, 6)}<span>${inPot}</span>`);
+    const heap = $(".he-heap");
+    heap.hidden = v.phase !== "handOver" || !gathered || homed;
+    set(heap, heap.hidden ? "" : pile(v.pot, 3, 6));
 
     // Who won, with what, and why: said to both long sides of the table.
     const wins = over ? v.result.winners : [], alike = wins.length > 1 && wins.every((w) => w.says === wins[0].says), names = wins.map((w) => `<b style="color:${playerColor(info, w.seat)}">${esc(short(w.seat))}</b>`);
@@ -162,49 +189,54 @@ export function mount(root, ctx = {}) {
     const msg = $(".he-below .he-msg");
     msg.classList.toggle("result", over);
     // Whose turn it is, and what it costs: in the middle, to both long sides as well.
-    const turn = v.toAct !== null && v.phase === "betting" ? `<b style="color:${playerColor(info, v.toAct)}">${esc(short(v.toAct))}</b> to act · ${v.may?.call ? `${v.may.call} to stay in` : "may check"}` : "";
+    const turn = v.toAct !== null && v.phase === "betting" ? `<b style="color:${playerColor(info, v.toAct)}">${esc(short(v.toAct))}</b> to act · ${v.may?.call ? `${v.may.call} to stay in` : "may check"}${v.may?.raise ? `, ${v.may.raise} to ${v.may.raiseKind}` : ""}` : "";
     set(msg, over ? `<div class="he-verdict">${verdict}</div>` : turn);
     $(".he-below").classList.toggle("he-end", over);
     const there = $(".he-says.far");
     there.hidden = over;
-    set(there, `<div class="he-msg">${turn}</div>${v.phase === "betting" ? `<div class="he-potsays">In the pot: <b>${v.pot}</b></div>` : ""}`);
+    set(there, `<div class="he-msg">${turn}</div>${quiet ? "" : `<div class="he-potsays">${inPot}</div>`}`);
 
     const spots = $(".he-spots"), mayAct = (seat) => !showing && v.phase === "betting" && v.toAct === seat && info.controlSeats?.includes(seat) && !!ctx.act;
     for (const p of v.players) {
       const at = spotAt(p.seat);
       if (!at) continue;
       let el = spots.querySelector(`[data-seat="${p.seat}"]`);
-      if (!el) spots.appendChild((el = html(`<div class="he-spot" data-seat="${p.seat}"><div class="he-stack"></div><div class="he-hole"></div><div class="he-bet"></div><div class="he-act" hidden></div><div class="he-knock" hidden>Knock twice to check</div></div>`)));
+      if (!el) spots.appendChild((el = html(`<div class="he-spot" data-seat="${p.seat}"><div class="he-stack"></div><div class="he-hole"></div><div class="he-bet"></div><div class="he-act" hidden></div><div class="he-knock" hidden><span>Knock twice</span><span>to check</span></div></div>`)));
       el.style.cssText = `left:${at.x}px;top:${at.y}px;transform:rotate(${at.rot}deg)`;
       const open = hold.result ? v.result?.shown?.[p.seat] : null, rest = hold.result && !open ? v.rest[p.seat] : null, shown = open ?? rest, hole = el.querySelector(".he-hole"), mine = mayAct(p.seat);
       const cards = !p.dealt || hold.hidden.has(p.seat) || (p.folded && !shown) ? "" : shown ? shown.map((c) => C(c, winners.has(p.seat) ? mark(c) : lit.size || p.folded ? "dim" : "")).join("") : back() + back();
-      set(hole, cards);
+      // One card is dealt, the other one still on its way.
+      const one = p.dealt && hold.half.has(p.seat) ? `${back()}<div class="he-gap"></div>` : "";
+      set(hole, one || cards);
       hole.classList.toggle("mine", mine);
       const stack = el.querySelector(".he-stack");
-      // Points won lie in the pot until it has gone home.
-      const has = v.phase === "handOver" && !homed ? p.stack - (v.result?.winners.find((w) => w.seat === p.seat)?.amount ?? 0) : p.stack;
-      set(stack, has > 0 ? pile(has, 2, 6) : "");
+      set(stack, has(p) > 0 ? pile(has(p), 2, 6) : "");
       stack.classList.toggle("mine", mine);
-      set(el.querySelector(".he-bet"), hold.bets && p.bet && v.phase === "betting" ? `${pile(p.bet, 2, 5)}<span>${p.bet}</span>` : "");
+      const lies = chipsNow.bets.get(p.seat), blind = lies && v.blinds?.[p.seat];
+      set(el.querySelector(".he-bet"), lies ? `${blind ? `<small>${blind}<br>blind</small>` : ""}${pile(lies, 2, 5)}<span>${lies}</span>` : "");
       const act = el.querySelector(".he-act"), last = v.lastAction?.seat === p.seat && v.phase === "betting" ? v.lastAction.action : "";
       act.hidden = (!last || mine) && !p.allIn; // not on the cards of who moves now
-      act.textContent = p.allIn && !v.result ? "all in" : { call: "calls", check: "checks", bet: "bets", raise: "raises", fold: "folds" }[last] ?? last;
-      if (v.result) { act.hidden = !(rest && p.folded); act.textContent = "folded"; }
-      act.classList.toggle("after", !!v.result);
+      act.textContent = p.allIn && !v.result ? "all in" : { call: "calls", check: "checks", bet: "bets", raise: "raises", fold: "folded" }[last] ?? last;
+      if (v.result) { act.hidden = !p.folded || !hold.result; act.textContent = "folded"; }
+      // Over cards that lie open it stands at their near edge; where no cards are left it belongs to the player beside it.
+      act.classList.toggle("after", !!v.result && !!rest);
+      act.classList.toggle("alone", !shown && p.folded);
       el.querySelector(".he-knock").hidden = !(mine && v.may?.check);
     }
     const d = $(".he-dealer"), dp = beside(v.dealer, -SIDE, 40);
     d.hidden = !dp || v.over;
     if (dp) (d.style.left = `${dp.x}px`), (d.style.top = `${dp.y}px`), (d.style.rotate = `${dp.angle}deg`);
 
-    const even = v.players.every((p) => p.place === 1); // nobody leads yet
+    const even = v.players.every((p) => p.place === 1) || (v.phase === "handOver" && !homed); // nobody leads yet, or the pot is still on its way
     seatPlates(root, info, (seat) => {
       const p = v.players.find((x) => x.seat === seat);
       if (!p) return "";
       const status = p.stack === 0 && !p.dealt ? "out" : v.phase === "betting" && p.allIn ? "all in" : v.phase === "betting" && p.folded ? "folded" : "";
-      return `${p.stack} points${status ? "" : even ? "" : ` · <b class="he-place${p.place === 1 ? " first" : ""}">${nth(p.place)}</b>`}${status ? ` · ${status}` : ""}${winners.has(seat) ? `<span class="he-badge">Winner</span>` : ""}`;
+      return `${has(p)} points${status ? "" : even ? "" : ` · <b class="he-place${p.place === 1 ? " first" : ""}">${nth(p.place)}</b>`}${status ? ` · ${status}` : ""}${winners.has(seat) ? `<span class="he-badge">Winner</span>` : ""}`;
     }, { active: v.phase === "betting" ? v.toAct : null });
     drawFaces(v);
+    // The picture and the chips of who has to act glow in the same beat.
+    for (const el of box.querySelectorAll(".he-face.active, .he-stack.mine .he-pile")) for (const x of el.getAnimations()) if (x.animationName) x.startTime = 0;
     drawNext(v);
     if (tray && (v.toAct !== tray.seat || v.phase !== "betting" || v.log.length !== tray.at)) tray = null;
     drawTray();
@@ -287,7 +319,8 @@ export function mount(root, ctx = {}) {
   function set(el, markup) { if (written.get(el) !== markup) (written.set(el, markup), (el.innerHTML = markup)); }
 
   // ---------- the travellers ----------
-  const poses = new Map(); // seat → { pose, at }
+  const poses = new Map(); // seat → the pose
+  const moving = new Set(); // who folds just now: their picture goes dark when they have moved
   function drawFaces(v) {
     const layer = $(".he-faces"), plates = [...root.querySelectorAll(".kit-plate")];
     let i = 0;
@@ -301,7 +334,7 @@ export function mount(root, ctx = {}) {
       el.style.rotate = `${pos.rot}deg`;
       el.style.setProperty("--seat", playerColor(info, p.seat));
       set(el, portrait({ ...p, name: who.name }, url));
-      el.classList.toggle("folded", v.phase === "betting" && (p.folded || !p.dealt));
+      el.classList.toggle("folded", v.phase === "betting" && (p.folded || !p.dealt) && !moving.has(p.seat));
       el.classList.toggle("active", v.phase === "betting" && v.toAct === p.seat);
       pose(p.seat);
     }
@@ -335,12 +368,21 @@ export function mount(root, ctx = {}) {
   /** Joy and dismay once everybody has seen the cards. */
   function react(v) {
     if (!info.prefs?.gestures) return;
-    for (const p of v.players) {
-      const won = v.result.winners.some((w) => w.seat === p.seat);
-      if (won) poses.set(p.seat, JOY);
-      else if (v.result.shown[p.seat] && !v.result.byFold) poses.set(p.seat, DISMAY);
-      pose(p.seat);
-    }
+    const to = (seat, n) => { if (gone || view !== v && (view.hand !== v.hand || view.phase !== "handOver")) return; n ? poses.set(seat, n) : poses.delete(seat); pose(seat); };
+    // Everybody still in the hand, one shortly after the other: a move, as after a tap on them, then joy or dismay until the next hand.
+    v.players.filter((p) => p.dealt && !p.folded).forEach((p, k) => {
+      const last = v.result.winners.some((w) => w.seat === p.seat) ? JOY : DISMAY, t = k * 260;
+      setTimeout(() => to(p.seat, 1 + Math.floor(Math.random() * 3)), t);
+      setTimeout(() => to(p.seat, 0), t + 1100);
+      setTimeout(() => to(p.seat, last), t + 1400);
+    });
+  }
+  /** Who folds makes a move, and only then the picture goes dark. By chance, too: it says nothing about the cards. */
+  function parting(seat) {
+    if (!info.prefs?.gestures || !(p0(seat)?.face in CAST)) return;
+    moving.add(seat);
+    gesture(seat);
+    setTimeout(() => { moving.delete(seat); if (!gone && view) drawFaces(view); }, 1300);
   }
 
   // ---------- outside the windows ----------
@@ -444,25 +486,34 @@ export function mount(root, ctx = {}) {
     heap.style.transformOrigin = "0 0";
     heap.animate([0, -9, 9, 0].map((a) => ({ transform: `${lies} translate(48px,67px) rotate(${a}deg) translate(-48px,-67px)` })), { duration: 420, iterations: 1 });
     await pause(560);
-    const order = v.players.filter((p) => p.dealt).map((p) => p.seat), start = order.findIndex((x) => x > v.dealer), seats = [...order.slice(Math.max(0, start)), ...order.slice(0, Math.max(0, start))];
+    // From the dealer's left around the table, the dealer last; every card stays where it lands.
+    const at = v.players.findIndex((p) => p.seat === v.dealer) + 1, seats = [...v.players.slice(at), ...v.players.slice(0, at)].filter((p) => p.dealt).map((p) => p.seat);
     sound("holdem-deal", S.deal(seats.length * 2));
     const all = [];
     for (let round = 0; round < 2; round++) seats.forEach((seat, i) => {
-      const last = fly(BACK(), deck, beside(seat, round ? 56 : -56), 330, { delay: (round * seats.length + i) * 75 });
-      if (round) last.then(() => { hold.hidden.delete(seat); draw(v); });
-      else all.push(last);
-      all.push(last);
+      all.push(fly(BACK(), deck, beside(seat, round ? 56 : -56), 330, { delay: (round * seats.length + i) * 75 }).then(() => {
+        if (round) hold.hidden.delete(seat), hold.half.delete(seat);
+        else hold.half.add(seat);
+        draw(v);
+      }));
     });
     await Promise.all(all);
     heap.remove();
   }
   async function bets(v) {
-    // What lies before the players goes to the middle.
-    const from = [...box.querySelectorAll(".he-spot")].filter((el) => el.querySelector(".he-bet .he-pile"));
-    if (!from.length) return;
-    const all = from.map((el) => { const seat = Number(el.dataset.seat), n = Number(el.querySelector(".he-bet span:last-child").textContent); written.delete(el.querySelector(".he-bet")); el.querySelector(".he-bet").innerHTML = ""; return fly(chips(n), beside(seat, SIDE), potAt(), 420); });
+    // What lies before the players goes to the middle, all of it together; only then the pot has it.
+    const lay = [...table.bets];
+    if (!lay.length) return;
+    draw(v);
+    await pause(450); // the last bet is seen where it lies
+    const to = { ...potAt(), scale: 0.8 };
+    table.bets = new Map();
+    draw(v);
     sound("holdem-chips", S.chips(3));
-    await Promise.all(all);
+    await Promise.all(lay.map(([seat, n]) => fly(chips(n), { ...beside(seat, SIDE), scale: 0.8 }, to, 520)));
+    table.pot += lay.reduce((n, [, x]) => n + x, 0);
+    draw(v);
+    await pause(200);
   }
   /** The shared cards from `from` on, turned one after another; the last ones slowly. */
   async function street(v, from, upto) {
@@ -483,32 +534,44 @@ export function mount(root, ctx = {}) {
       el.remove();
     }
   }
-  async function step(v, events) {
+  async function step(v, events, was) {
     showing = true;
-    try { await steps(v, events); } finally { showing = false; }
+    table ??= tableOf(was ?? v);
+    try { await steps(v, events); } finally { showing = false; if (!v.sign) table = null; }
     draw(v);
   }
   async function steps(v, events) {
     const seen = $(".he-board").querySelectorAll(".gtc:not(.empty)").length;
+    // The view is already at the end of all this: nothing of it is drawn before its step.
+    const ends = events.some((e) => e.name === "showdown" || e.name === "wonByFold");
+    if (ends || events.some((e) => e.name === "street")) hold = { ...hold, board: seen, result: !ends };
+    if (ends) homed = gathered = false;
     for (const e of events) {
       if (gone) return;
+      table ??= tableOf(v);
       if (e.name === "handStarted") {
         goHome(true);
         poses.clear();
-        hold = { board: 0, hidden: new Set(v.players.map((p) => p.seat)), result: false, bets: false };
+        hold = { board: 0, hidden: new Set(v.players.map((p) => p.seat)), half: new Set(), result: false };
+        table = { bets: new Map(), pot: 0 };
+        gathered = false;
+        moving.clear();
         draw(v);
         if (e.data.station) await arrive();
         else show(sceneAt(v.journey.leg, v.journey.legs));
         if (v.sign || e.data.station) raiseSign(v);
         if (!v.sign && sign) await pause(4000); // AI players alone: it goes by itself
       } else if (e.name === "dealt") {
-        hold = { board: 0, hidden: new Set(v.players.map((p) => p.seat)), result: false, bets: false };
+        hold = { board: 0, hidden: new Set(v.players.map((p) => p.seat)), half: new Set(), result: false };
+        table = { bets: new Map(), pot: 0 };
         await dropSign();
         leave(v);
         await dealt(v);
+        // Everybody all in from the blinds: the hand is over already, and the pot has them.
         const blinds = v.players.filter((p) => p.bet);
+        if (v.phase !== "betting") { table.pot = v.pot; hold.hidden.clear(); draw(v); continue; }
         sound("holdem-chips", S.chips(2));
-        await Promise.all(blinds.map((p) => fly(chips(p.bet), beside(p.seat, -SIDE), beside(p.seat, SIDE), 320)));
+        await Promise.all(blinds.map((p) => fly(chips(p.bet), { ...beside(p.seat, -SIDE), scale: 0.8 }, { ...beside(p.seat, SIDE), scale: 0.8 }, 320)));
         free();
       } else if (e.name === "action") {
         const { seat, action, amount } = e.data, spot = box.querySelector(`.he-spot[data-seat="${seat}"]`);
@@ -518,12 +581,13 @@ export function mount(root, ctx = {}) {
           // phone's edge, or one after the other from the player's place.
           const lies = pairAt(foldedIn(v).indexOf(seat)), let_ = from(seat, "cards"), slid = !let_ && comes(seat, "cards") && slinging.get(seat);
           hold.hidden.add(seat);
+          parting(seat);
+          drawFaces(v);
           if (spot) { written.delete(spot.querySelector(".he-hole")); spot.querySelector(".he-hole").innerHTML = ""; spot.querySelector(".he-hole").classList.remove("carried"); }
-          if (slid) sling.gesture(seat, { id: "cards", end: true });
-          if (let_ || slid) {
-            const edge = beside(seat, (slid?.x ?? 0) * 180, -157 * (1 - (slid?.f ?? 1)) - 70);
-            await fly(PAIRED(), let_ ?? { ...edge, scale: 106 / 160 }, lies, let_ ? 340 : 560, { lift: 1 });
-          } else {
+          // Pushed off a phone they come on from the table's edge, where the finger left them.
+          if (slid) await sling.fly(seat, { id: "cards", item: { k: "cards" }, to: { ...lies, scale: (lies.scale * 160) / 106 } });
+          else if (let_) await fly(PAIRED(), let_, lies, 340, { lift: 1 });
+          else {
             const one = `<div style="--w:160px">${back()}</div>`, small = (right) => ({ ...beside(seat, right), scale: 106 / 160 });
             await Promise.all([fly(one, small(-56), lies, 560, { lift: 1 }), fly(one, small(56), step2(lies, PAIR), 560, { lift: 1, delay: 60 })]);
           }
@@ -537,24 +601,29 @@ export function mount(root, ctx = {}) {
           sound("holdem-chips", S.chips(p?.allIn ? 9 : action === "call" ? 3 : 5));
           const id = action === "call" ? "call" : "raise", let_ = from(seat, "chips"), to = { ...beside(seat, SIDE), scale: 0.8 };
           await (!let_ && comes(seat, id) ? sling.fly(seat, { id, item: { k: "chips", n: amount }, to }) : fly(chips(amount), let_ ?? { ...beside(seat, -SIDE), scale: 0.8 }, to, 380));
+          table.bets.set(seat, (table.bets.get(seat) ?? 0) + amount);
         }
       } else if (e.name === "street") {
         await bets(v);
         hold.board = seen;
-        hold.bets = true;
         draw(v);
         await street(v, seen, v.board.length);
         free();
       } else if (e.name === "showdown" || e.name === "wonByFold") {
+        hold = { board: seen, hidden: new Set(), half: new Set(), result: false };
         await bets(v);
-        homed = false;
-        hold = { board: seen, hidden: new Set(), result: false, bets: true };
         draw(v);
         if (v.board.length > seen && e.name === "showdown") {
           // Everybody is all in: first the hands, then the cards that are still to come.
           await turnUp(v);
           for (const to of [3, 4, 5]) if (hold.board < to) { await street(v, hold.board, to); await pause(260); }
         } else if (e.name === "showdown") await turnUp(v);
+        // The pot makes room for the words: it goes to where the folded cards lay, and from there to who won it.
+        const lay = potAt();
+        gathered = true;
+        table.pot = 0;
+        $(".he-pot").innerHTML = "", written.delete($(".he-pot"));
+        await fly(chips(v.pot), { ...lay, scale: 0.8 }, muckAt(), 360, { lift: 1 });
         free();
         draw(v);
         react(v);
@@ -615,7 +684,7 @@ export function mount(root, ctx = {}) {
       try { box.setPointerCapture(e.pointerId); } catch {}
       return;
     }
-    const pot = e.target.closest(".he-pot.drag"), mine = e.target.closest(".he-stack.mine, .he-hole.mine");
+    const pot = e.target.closest(".he-heap"), mine = e.target.closest(".he-stack.mine, .he-hole.mine");
     if (!pot && !mine) return;
     e.preventDefault();
     const seat = mine ? Number(mine.closest(".he-spot").dataset.seat) : null, what = pot ? "pot" : mine.classList.contains("he-stack") ? "chips" : "cards";
@@ -630,7 +699,7 @@ export function mount(root, ctx = {}) {
     if (!carry || e.pointerId !== carry.id) return;
     carry.at = place(e);
     if (!carry.moved && Math.hypot(carry.at.x - carry.from.x, carry.at.y - carry.from.y) < 14) return;
-    if (!carry.moved) { carry.moved = true; box.appendChild(carry.el); if (carry.what === "cards") box.querySelector(`.he-spot[data-seat="${carry.seat}"] .he-hole`).classList.add("carried"); clearTimeout(home); carry.hint = html(`<div class="he-hint"></div>`); box.appendChild(carry.hint); }
+    if (!carry.moved) { carry.moved = true; box.appendChild(carry.el); if (carry.what === "cards") box.querySelector(`.he-spot[data-seat="${carry.seat}"] .he-hole`).classList.add("carried"); if (carry.what === "pot") $(".he-heap").style.visibility = "hidden"; clearTimeout(home); carry.hint = html(`<div class="he-hint"></div>`); box.appendChild(carry.hint); }
     const { x, y } = carry.at;
     carry.el.style.transform = `translate(${x - carry.el.offsetWidth / 2}px,${y - carry.el.offsetHeight / 2}px) rotate(${carry.angle}deg) scale(${(carry.scale = carry.what === "cards" ? cardsAt(carry.seat, carry.at) : 1.15)})`;
     // Chips: the places they may go to light up and say what they do.
@@ -649,6 +718,7 @@ export function mount(root, ctx = {}) {
     const c = carry;
     carry = null;
     c.hint?.remove();
+    $(".he-heap").style.visibility = "";
     // What is let go for a move lies there until the move comes back from the rules.
     const keep = () => { c.kept = true; };
     try { letGo(c, e, keep); } finally { if (!c.kept) { c.el.remove(); if (c.what === "cards") box.querySelector(`.he-spot[data-seat="${c.seat}"] .he-hole`)?.classList.remove("carried"); } }
@@ -798,14 +868,15 @@ export function mount(root, ctx = {}) {
       if (!todo.length) { queue = queue.then(() => { view = v; draw(v); }); return; }
       waiting++;
       queue = queue.then(async () => {
+        const was = view;
         view = v;
         // A board that fell behind catches up.
-        if (waiting > 4 || document.hidden) { free(); homed = v.phase !== "handOver" || waiting > 1; if (v.sign) raiseSign(v); else dropSign(), leave(v); draw(v); if (!homed) homing(); }
-        else await step(v, todo);
+        if (waiting > 4 || document.hidden) { free(); homed = v.phase !== "handOver" || waiting > 1; gathered = v.phase === "handOver"; if (v.sign) raiseSign(v); else dropSign(), leave(v); draw(v); if (!homed) homing(); }
+        else await step(v, todo, was);
       }).catch((e) => { console.error(e); free(); draw(v); }).finally(() => { waiting--; });
     },
     whenIdle: () => queue,
-    gesture(seat, data) { data?.end ? slinging.delete(seat) : slinging.set(seat, { id: data?.id, t: performance.now() }); sling.gesture(seat, data); },
+    gesture(seat, data) { data?.end ? slinging.delete(seat) : slinging.set(seat, { id: data?.id, t: performance.now() }); follow(seat, data); sling.gesture(seat, data); },
     settings({ info: i, setPrefs, remember }) {
       const seat = i.controlSeats?.find((x) => view?.players.some((p) => p.seat === x));
       // Rules that may change during the game: they count at once, and the next game begins with them.

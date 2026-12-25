@@ -1,13 +1,13 @@
-// Hold'em on the phone (D-468). Your two cards lie face down: hold a finger on them and their near edge comes up, for
-// you only; a tap turns them over until the next tap. Push them off the top to fold, or to show them when the hand is over.
+// Hold'em on the phone (D-468). Your two cards lie face down: a tap turns them over, the next one back; a finger that only
+// lies on them, or pushes them, shows nothing. Push them off the top to fold, or to show them when the hand is over.
 // Your chips lie on the buttons: tap the button, or push the chips over the edge onto the table. Two knocks on the
 // table are a check. What a hand is, and may become, is worked out here from your own cards and the shared ones.
 import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { CARDS, suit } from "/games/holdem/assets/cards.js";
 import { CAST, nth, STYLES, PEOPLE, pile, portrait } from "/games/holdem/assets/table.js";
-import { betsNext, betsNow, placeAt, upIn } from "/games/holdem/assets/journey.js";
-import { bestFive, chances, KINDS, lineUp, RANKS, SUITS, toNumber } from "/games/holdem/assets/odds.js";
+import { betsNext, betsNow, journeyOf, placeAt, upIn } from "/games/holdem/assets/journey.js";
+import { bestFive, chances, gather, highFirst, KINDS, lineUp, RANKS, SUITS, toNumber } from "/games/holdem/assets/odds.js";
 
 const recall = (k) => { try { return localStorage.getItem(`holdem-${k}`); } catch { return null; } };
 const keep = (k, v) => { try { v === null ? localStorage.removeItem(`holdem-${k}`) : localStorage.setItem(`holdem-${k}`, v); } catch {} };
@@ -21,14 +21,15 @@ export function mount(root, ctx) {
   root.innerHTML = `<div class="hed">
     <header class="hed-top"><button type="button" class="hed-me" aria-label="Your picture"></button><div class="hed-facts"><div class="he-head"></div><div class="he-status" role="status"></div></div><button type="button" class="hed-who" aria-label="Players">${WHO}</button><div class="hed-points he-stack"></div></header>
     <div class="hed-strip"><div class="he-board"></div></div>
+    <div class="hed-row"><div class="he-pot"></div><div class="hed-sort" role="group" aria-label="Order of the cards"><small>Sort</small><button type="button" data-sort="best">Best hand</button><button type="button" data-sort="value">Value</button><button type="button" data-sort="suit">Suit</button></div></div>
     <div class="hed-help" hidden></div>
     <div class="he-result" hidden></div><div class="hed-sign" hidden></div>
-    <div class="hed-mine"><div class="hed-tip"></div><div class="hed-hold"><div class="he-mine" data-sling="cards"></div></div><div class="hed-row"><div class="he-pot"></div><div class="hed-sort" role="group" aria-label="Order of the cards"><small>Sort</small><button type="button" data-sort="best">Best hand</button><button type="button" data-sort="value">Value</button><button type="button" data-sort="suit">Suit</button></div></div></div>
+    <div class="hed-mine"><div class="hed-tip"></div><div class="hed-hold"><div class="he-mine" data-sling="cards"></div></div></div>
     <div class="hed-amount" hidden><button type="button" data-step="-1" aria-label="Less">−</button><div class="hed-quick"></div><button type="button" data-step="1" aria-label="More">+</button></div>
     <div class="he-actions" hidden><button type="button" class="he-fold" data-a="fold"><span class="hed-chips">${HAND}</span><span class="t">Fold</span></button><button type="button" class="he-call"><span class="hed-chips"></span><span class="t"></span></button><button type="button" class="he-raise"><span class="hed-chips"></span><span class="t"></span></button></div>
     <div class="hed-sheet" hidden></div></div>`;
   const box = root.querySelector(".hed"), $ = (s) => box.querySelector(s);
-  let view = null, info = null, gone = false, open = recall("open") === "1", lift = false, sort = ["value", "suit"].find((x) => x === recall("sort")) ?? "best", to = null, sending = false, tour = 0;
+  let view = null, info = null, gone = false, open = recall("open") === "1", sort = ["value", "suit"].find((x) => x === recall("sort")) ?? "best", to = null, sending = false, tour = 0;
   const me = () => view.players.find((p) => p.seat === info.seat);
   const design = () => info?.prefs?.cards;
   const C = (c, cls = "") => CARDS.card(c, { cls, design: design() });
@@ -36,9 +37,11 @@ export function mount(root, ctx) {
   const missing = () => (info.players ?? []).filter((p) => p.kind === "human" && p.seat !== null && p.connected !== false && p.seat !== info.seat && !view.ready.includes(p.seat)).map((p) => p.name);
   const isReady = () => view.ready.includes(info.seat);
   const waits = () => { const m = missing(); return m.length === 1 ? `Waiting for ${m[0]}` : m.length ? `Waiting for ${m.length} others` : "Ready"; };
+  /** Who they are, when it is more than one: the list gets shorter as they tap. */
+  const names = () => { const m = isReady() ? missing() : []; return m.length > 1 ? `<p class="hed-missing">${esc(m.join(", "))}</p>` : ""; };
   const written = new WeakMap(), set = (el, m) => { if (written.get(el) !== m) (written.set(el, m), (el.innerHTML = m)); };
   /** One's own cards may be seen on this screen now. */
-  const seen = () => open || lift || !!view?.result?.shown?.[info.seat];
+  const seen = () => open || !!view?.result?.shown?.[info.seat];
 
   async function send(name, payload) {
     if (sending) return false;
@@ -76,34 +79,30 @@ export function mount(root, ctx) {
 
   // ---------- fingers ----------
   let told = 0, knock = 0;
-  const cover = () => { if (lift) (lift = false), drawCards(), drawHelp(), drawStrip(); };
   box.addEventListener("pointerdown", (e) => {
     down = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     moved = false;
-    if (!view) return;
-    if (e.target.closest(".he-mine") && view.myCards.length && !open) {
-      lift = true;
-      drawCards(); drawHelp(); drawStrip();
-      // The table sees that somebody looks, as it would.
-      if (view.phase === "betting" && !me()?.folded && Date.now() - told > 2500) (told = Date.now()), ctx.send("peek");
-    }
   });
   box.addEventListener("pointermove", (e) => {
     if (moved || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 14) return;
     moved = true;
-    cover(); // pushed away, they are covered: nobody else sees them
+    // Pushed away, they lie face down at once: nobody else sees them. The next hand's are as one likes them.
+    if (view && open && e.target.closest(".he-mine")) (open = false), drawCards(), drawHelp(), drawStrip();
   });
-  box.addEventListener("pointercancel", cover);
   box.addEventListener("pointerup", (e) => {
-    const quick = !moved && e.timeStamp - down.t < 260;
-    cover();
+    const quick = !moved && e.timeStamp - down.t < 500;
     if (!view || !quick) return;
-    if (e.target.closest(".he-mine") || (e.target === $(".he-mine"))) return turnOver();
+    if (e.target.closest(".he-mine")) return turnOver();
     if (e.target.closest(".hed-strip") && !e.target.closest("button") && view.legal?.check) {
       if (e.timeStamp - knock < 450) { knock = 0; ctx.vibrate?.([20, 60, 20]); send("check"); } else (knock = e.timeStamp), ctx.vibrate?.(15);
     }
   });
-  function turnOver() { open = !open; keep("open", open ? "1" : null); drawCards(); drawHelp(); drawStrip(); }
+  function turnOver() {
+    if (!view.myCards.length) return;
+    open = !open; keep("open", open ? "1" : null); drawCards(); drawHelp(); drawStrip();
+    // The table sees that somebody looks, as it would.
+    if (open && view.phase === "betting" && !me()?.folded && Date.now() - told > 2500) (told = Date.now()), ctx.send("peek");
+  }
   box.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || b.disabled || !view) return;
@@ -135,8 +134,8 @@ export function mount(root, ctx) {
   }
 
   // ---------- drawing ----------
-  // Low to high, from left to right; "best" puts the five that make the hand first (lineUp).
-  const low = (a, b) => RANKS.indexOf(a[0]) - RANKS.indexOf(b[0]) || SUITS.indexOf(a[1]) - SUITS.indexOf(b[1]), order = { value: low, suit: (a, b) => "cdhs".indexOf(a[1]) - "cdhs".indexOf(b[1]) || low(a, b) };
+  // High to low, from left to right; "best" puts the five that make the hand first (lineUp).
+  const order = { value: highFirst, suit: (a, b) => "shcd".indexOf(a[1]) - "shcd".indexOf(b[1]) || highFirst(a, b) };
   const inOrder = (cards) => { if (sort !== "best") return [...cards].sort(order[sort]); const { five, rest } = lineUp(cards); return [...five, ...rest]; };
   const best = () => {
     if (!view.myCards.length || view.board.length < 3 || me()?.folded) return null;
@@ -149,16 +148,19 @@ export function mount(root, ctx) {
     const cls = (c) => `${view.myCards.includes(c) ? "own " : ""}${mine ? (mine.has(c) ? "best" : "off") : ""}`;
     set(el, all ? inOrder([...view.myCards, ...view.board]).map((c) => C(c, cls(c))).join("") : Array.from({ length: 5 }, (_, k) => (view.board[k] ? C(view.board[k], cls(view.board[k])) : C(null))).join(""));
     for (const b of box.querySelectorAll("[data-sort]")) b.classList.toggle("on", b.dataset.sort === sort), b.setAttribute("aria-pressed", b.dataset.sort === sort);
-    set($(".he-pot"), view.phase === "handOver" ? "" : `${pile(view.pot, 2, 4)}<span>Pot ${view.pot}</span>`);
+    // While the cards lie face down the order may be chosen, but is not seen.
+    $(".hed-sort").classList.toggle("later", !seen());
+    // As on the board: without the bets of this round, which still lie before the players.
+    const pot = view.players.reduce((n, p) => n - p.bet, view.pot);
+    set($(".he-pot"), view.phase === "handOver" ? "" : `${pile(pot, 2, 4)}<span>Pot ${pot}</span>`);
   }
   function drawCards() {
     const el = $(".he-mine"), p = me(), cards = inOrder(view.myCards);
     if (!sling.busy()) set(el, cards.map((c) => `<div class="hed-card">${CARDS.card("back", { cls: "cover", design: design(), back: info.prefs?.back })}${C(c, "flap")}</div>`).join(""));
     el.classList.toggle("open", open || !!view.result?.shown?.[info.seat]);
-    el.classList.toggle("lift", lift);
     el.classList.toggle("gone", !!p?.folded && view.phase === "betting");
     const shown = view.result?.shown?.[info.seat];
-    $(".hed-tip").textContent = !view.myCards.length ? (p?.stack ? "" : "You are out of points") : view.phase === "handOver" ? (shown || view.showFolded ? "" : "Push your cards up to show them") : p?.folded ? "" : tour < 3 && !open ? "Hold: look · tap: turn over" : view.legal?.fold && tour < 5 ? "Push them up to fold" : "";
+    $(".hed-tip").textContent = !view.myCards.length ? (p?.stack ? "" : "You are out of points") : view.phase === "handOver" ? (shown || view.showFolded ? "" : "Push your cards up to show them") : p?.folded ? "" : tour < 3 && !open ? "Tap: turn over" : view.legal?.fold && tour < 5 ? "Push them up to fold" : "";
   }
   let where = "";
   let known = { key: "", c: null };
@@ -166,16 +168,16 @@ export function mount(root, ctx) {
     const el = $(".hed-help"), p = me();
     el.hidden = !view.help || view.phase !== "betting" || !view.myCards.length || !!p?.folded;
     if (el.hidden) return;
-    if (!seen()) return set(el, `<h4>Your hand</h4><div>Lift your cards to see what they are, and what they may become.</div>`);
+    if (!seen()) return set(el, `<h4>Your hand</h4><div>Tap your cards to see what they are, and what they may become.</div>`);
     const key = `${view.myCards}|${view.board}`;
     if (known.key !== key) known = { key, c: chances(view.myCards.map(toNumber), view.board.map(toNumber)) };
     const c = known.c, says = view.strength ?? "high cards";
     // The three likeliest hands better than what one has.
     const may = c.kinds.map((x, k) => ({ x, k })).filter((o) => o.k > c.now && o.x >= 0.005).sort((a, b) => b.x - a.x).slice(0, 3);
-    const outs = c.outs.sort((a, b) => b - a), part = (x) => (x < 0.01 ? "<1" : Math.round(x * 100));
+    const outs = c.outs, few = gather(outs, [...view.myCards, ...view.board].map(toNumber)), R = (r) => (RANKS[r] === "T" ? "10" : RANKS[r]), red = (s) => (s === 1 || s === 2 ? "r" : ""), part = (x) => (x < 0.01 ? "<1" : Math.round(x * 100));
     set(el, `<h4><span>${esc(says[0].toUpperCase() + says.slice(1))}</span>${c.beats === null ? "" : `<small>beats ${part(c.beats)} % of hands</small>`}</h4>
       ${may.length ? `<div class="hed-may">${may.map((o) => `<span>${KINDS[o.k].replace(" of a kind", "")} <b>${part(o.x)} %</b><i style="--p:${Math.round(o.x * 100)}%"></i></span>`).join("")}</div>` : view.board.length === 5 ? `<div>All cards are out.</div>` : ""}
-      ${outs.length ? `<div class="hed-outs">${outs.length} ${outs.length === 1 ? "card helps" : "cards help"} next:${outs.slice(0, 12).map((n) => `<u class="${n % 4 === 1 || n % 4 === 2 ? "r" : ""}">${RANKS[n >> 2] === "T" ? "10" : RANKS[n >> 2]}${suit(SUITS[n & 3])}</u>`).join("")}</div>` : ""}`);
+      ${outs.length ? `<div class="hed-outs">${outs.length} ${outs.length === 1 ? "card helps" : "cards help"} next:${few.suits.length + few.ranks.length ? " any" : ""}${few.suits.map((s) => `<u class="${red(s)}">${suit(SUITS[s])}</u>`).join("")}${few.ranks.map((r) => `<u>${R(r)}</u>`).join("")}${few.cards.map((n) => `<u class="${red(n & 3)}">${R(n >> 2)}${suit(SUITS[n & 3])}</u>`).join("")}</div>` : ""}`);
   }
   function drawActions() {
     const l = view.legal, el = $(".he-actions");
@@ -200,14 +202,16 @@ export function mount(root, ctx) {
     el.hidden = !r;
     if (!r) return;
     const name = (seat) => (seat === info.seat ? "You" : view.players.find((p) => p.seat === seat)?.name ?? "?");
-    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${lineUp(w.best).five.map((c) => C(c)).join("")}</div>` : ""}</div>`).join("") + (view.over ? "" : `<div class="hed-after"><button type="button" data-after="look" ${view.showing.length ? "" : "disabled"}>All hands</button><button type="button" class="primary" data-after="next" ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`));
+    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${lineUp(w.best).five.map((c) => C(c)).join("")}</div>` : ""}</div>`).join("") + (view.over ? "" : `<div class="hed-after"><button type="button" data-after="look" ${view.showing.length ? "" : "disabled"}>All hands</button><button type="button" class="primary" data-after="next" ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>${names()}`));
   }
   /** The bets that count from now on, as on the board's sign; anybody may go on. */
   function drawSign() {
     const el = $(".hed-sign"), { leg, legs } = view.journey;
     el.hidden = !view.sign;
     box.classList.toggle("signed", !!view.sign);
-    if (view.sign) set(el, `<small>${view.hand > 1 ? `Station: ${esc(placeAt(leg, legs))}` : "All aboard"}</small><h3>${view.hand > 1 ? `The bets go up to ${view.smallBet}` : `The first bet is ${view.smallBet}`}</h3><p>${esc(betsNow(view))}</p><p>${esc(betsNext(view))}</p><button type="button" class="primary" data-go ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : "Continue"}</button>`);
+    if (!view.sign) return;
+    const way = journeyOf(view);
+    set(el, `<small>${view.hand > 1 ? `Station: ${esc(placeAt(leg, legs))}` : "All aboard"}</small><h3>${view.hand > 1 ? `The bets go up to ${view.smallBet}` : `The first bet is ${view.smallBet}`}</h3><p>${esc(betsNow(view))}</p>${way.parts.length ? `<p>${esc(way.says)}</p><ol>${way.parts.map((p) => `<li class="${p.now ? "now" : p.done ? "done" : ""}"><span>${p.hands}</span><span>${esc(p.place)}</span><b>${p.bet}</b></li>`).join("")}</ol>` : `<p>${esc(betsNext(view))}</p>`}<button type="button" class="primary" data-go ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : "Continue"}</button>${names()}`);
   }
   /** Every hand that was shown, the best first; the table waits meanwhile. */
   function look() {
@@ -215,7 +219,7 @@ export function mount(root, ctx) {
     listed = false;
     el.hidden = false;
     el.dataset.look = "";
-    el.innerHTML = `<h3>All hands</h3><ul class="hed-all">${view.showing.map((h) => { const { five, rest } = lineUp([...h.cards, ...view.board]), own = (c) => (h.cards.includes(c) ? "own" : ""); return `<li class="${won.has(h.seat) ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="two">${lineUp(h.cards).rest.map((c) => C(c)).join("")}</div><div><b>${esc(h.seat === info.seat ? "You" : view.players.find((p) => p.seat === h.seat)?.name ?? "?")}</b><small>${esc([h.says, h.folded ? "folded" : ""].filter(Boolean).join(" · "))}</small></div><div class="five">${view.board.length ? five.map((c) => C(c, own(c))).join("") + rest.map((c) => C(c, `${own(c)}${five.length ? " off" : ""}`)).join("") : ""}</div></li>`; }).join("")}</ul><div class="hed-after"><button type="button" data-close>Close</button><button type="button" class="primary" data-after="next" ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`;
+    el.innerHTML = `<h3>All hands</h3><ul class="hed-all">${view.showing.map((h) => { const { five, rest } = lineUp([...h.cards, ...view.board]), own = (c) => (h.cards.includes(c) ? "own" : ""); return `<li class="${won.has(h.seat) ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="two">${lineUp(h.cards).rest.map((c) => C(c)).join("")}</div><div><b>${esc(h.seat === info.seat ? "You" : view.players.find((p) => p.seat === h.seat)?.name ?? "?")}</b><small>${esc([h.says, h.folded ? "folded" : ""].filter(Boolean).join(" · "))}</small></div><div class="five">${view.board.length ? five.map((c) => C(c, own(c))).join("") + rest.map((c) => C(c, `${own(c)}${five.length ? " off" : ""}`)).join("") : ""}</div></li>`; }).join("")}</ul><div class="hed-after"><button type="button" data-close>Close</button><button type="button" class="primary" data-after="next" ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : view.hand >= view.hands ? "Finish" : "Next hand"}</button></div><div class="hed-still">${names()}</div>`;
   }
   function draw() {
     if (gone || !view) return;
@@ -227,7 +231,7 @@ export function mount(root, ctx) {
     $(".he-head").textContent = view.over ? "End of the line" : `Hand ${view.hand} of ${view.hands} · ${view.phase === "handOver" ? "result" : view.street === "preflop" ? "before the flop" : view.street}`;
     where = `Bet ${view.smallBet}${up ? ` · ${up}` : ""}`;
     set($(".he-stack"), `${p?.stack ?? 0}<small>${p && !view.players.every((x) => x.place === 1) ? nth(p.place) : "points"}</small>`);
-    drawStrip(); drawCards(); drawHelp(); drawActions(); drawResult(); drawSign(); status(); if (listed) people(true); if ("look" in $(".hed-sheet").dataset && !$(".hed-sheet").hidden) { const b = $(".hed-sheet [data-after=next]"); if (b && isReady()) (b.disabled = true), (b.textContent = waits()); }
+    drawStrip(); drawCards(); drawHelp(); drawActions(); drawResult(); drawSign(); status(); if (listed) people(true); if ("look" in $(".hed-sheet").dataset && !$(".hed-sheet").hidden) { const b = $(".hed-sheet [data-after=next]"); if (b && isReady()) (b.disabled = true), (b.textContent = waits()), set($(".hed-sheet .hed-still"), names()); }
   }
   function status() {
     const el = $(".he-status"), ms = view.myTurn ? remainingMs(info, "turn") : null;
@@ -275,7 +279,7 @@ export function mount(root, ctx) {
       const was = view;
       view = v; info = i;
       if (v.myTurn && !was?.myTurn) { if (listed) people(false); ctx.vibrate?.(70); to = null; }
-      if (was && was.hand !== v.hand) { tour++; if ("look" in $(".hed-sheet").dataset) { delete $(".hed-sheet").dataset.look; sheet(false); } $(".hed-income")?.remove(); if (!recall("open")) open = false; }
+      if (was && was.hand !== v.hand) { tour++; if ("look" in $(".hed-sheet").dataset) { delete $(".hed-sheet").dataset.look; sheet(false); } $(".hed-income")?.remove(); open = recall("open") === "1"; }
       draw();
       // The picture chosen last time (or the first letter), if no other person has it.
       const face = recall("face");

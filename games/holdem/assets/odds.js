@@ -90,15 +90,26 @@ export function chances(mine, board, random = Math.random) {
   }
   return { now, kinds: kinds.map((k) => k / n), outs, beats };
 }
+/** Which card stands further left: the higher one (an ace is high). */
+export const highFirst = (a, b) => (toNumber(b) >> 2) - (toNumber(a) >> 2) || (toNumber(b) & 3) - (toNumber(a) & 3);
 /**
- * One's cards and the shared ones in one row: the five that make the hand first, then the rest. The hand in its own order: a
- * straight and a flush from low to high, pairs and the like before the other cards, the higher pair first. Fewer than five cards: low to high.
+ * One's cards and the shared ones in one row, high to low as poker hands are written: the five that make the hand first (four,
+ * three or two of a kind before its other cards, the higher pair first), then the rest. An ace below the two stands last.
  */
 export function lineUp(cards) {
-  const up = (a, b) => (toNumber(a) >> 2) - (toNumber(b) >> 2) || (toNumber(a) & 3) - (toNumber(b) & 3);
-  if (cards.length < 5) return { five: [], rest: [...cards].sort(up) };
-  const best = new Set(bestFive(cards.map(toNumber))), five = cards.filter((c) => best.has(toNumber(c))).sort(up), count = (c) => five.filter((x) => x[0] === c[0]).length;
-  // An ace below the two.
-  if (five.map((c) => c[0]).join("") === "2345A") five.unshift(five.pop());
-  return { five: five.sort((a, b) => count(b) - count(a) || (count(a) > 1 ? up(b, a) : 0)), rest: cards.filter((c) => !best.has(toNumber(c))).sort(up) };
+  if (cards.length < 5) return { five: [], rest: [...cards].sort(highFirst) };
+  const best = new Set(bestFive(cards.map(toNumber))), five = cards.filter((c) => best.has(toNumber(c))).sort(highFirst), count = (c) => five.filter((x) => x[0] === c[0]).length;
+  if (five.map((c) => c[0]).join("") === "A5432") five.push(five.shift());
+  return { five: five.sort((a, b) => count(b) - count(a)), rest: cards.filter((c) => !best.has(toNumber(c))).sort(highFirst) };
+}
+/**
+ * The cards that help next, in as few signs as they need: { suits, ranks, cards } where a suit or a rank stands for all of it that is
+ * still out. `have` are the cards one sees.
+ */
+export function gather(outs, have) {
+  const out = new Set(outs), seen = new Set(have), whole = (all) => { const left = all.filter((c) => !seen.has(c)); return left.length > 1 && left.every((c) => out.has(c)); };
+  const inSuit = (s) => Array.from({ length: 13 }, (_, r) => r * 4 + s), inRank = (r) => [0, 1, 2, 3].map((s) => r * 4 + s);
+  const suits = [3, 2, 1, 0].filter((s) => whole(inSuit(s))), rest = outs.filter((c) => !suits.includes(c & 3));
+  const ranks = [...new Set(rest.map((c) => c >> 2))].sort((a, b) => b - a).filter((r) => whole(inRank(r)));
+  return { suits, ranks, cards: rest.filter((c) => !ranks.includes(c >> 2)).sort((a, b) => b - a) };
 }

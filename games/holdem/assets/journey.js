@@ -19,3 +19,13 @@ export function betsNext(v) {
   if (j.legs < 2) return `The same for all ${hands(v.hands)}.`;
   return j.leg + 1 < j.legs ? `After ${j.left ? hands(j.left + 1) : "this hand"} we reach ${placeAt(j.leg + 1, j.legs)}: the bet goes up to ${j.next}.` : `For the last ${hands(j.left + 1)}.`;
 }
+
+/** The whole journey in a sentence, and its parts for a list: { hands, place, bet, now, done }. */
+export function journeyOf(v) {
+  const { leg, legs, parts = [] } = v.journey, long = parts.map((p) => p.to - p.from + 1), n = legs - 1;
+  const every = long.every((x) => x === long[0]) ? `, one after every ${long[0] === 1 ? "hand" : `${long[0]} hands`}` : "";
+  return {
+    says: n < 1 ? "" : `${v.hands} hands with ${n === 1 ? "one station" : `${n} stations`}${n === 1 ? ` after ${long[0]} hands` : every}.`,
+    parts: n < 1 ? [] : parts.map((p, k) => ({ hands: p.from === p.to ? `Hand ${p.from}` : `Hands ${p.from}–${p.to}`, place: placeAt(k, legs), bet: p.bet, now: k === leg, done: k < leg })),
+  };
+}

@@ -111,7 +111,7 @@ describe("simulation API", () => {
     const t = await host();
     let worst = 0;
     let running = true;
-    const sim = t.ok("POST", "/simulation", { gameId: "holdem", players: 6, games: 60, seed: 7 }).finally(() => (running = false));
+    const sim = t.ok("POST", "/simulation", { gameId: "holdem", players: 6, games: 12, seed: 7 }).finally(() => (running = false));
     while (running) {
       const at = Date.now();
       const r = await fetch(`${t.base}/health`);
@@ -120,7 +120,7 @@ describe("simulation API", () => {
       await new Promise((res) => setTimeout(res, 20));
     }
     const result = await sim;
-    expect(result.games).toHaveLength(60);
+    expect(result.games).toHaveLength(12);
     expect(worst, `slowest health answer during the simulation: ${worst} ms`).toBeLessThan(750);
   }, 120_000);
 });

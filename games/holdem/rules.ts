@@ -1,12 +1,12 @@
 // Texas Hold'em on a night train (D-468), with fixed or free bets. Hole cards and the deck never leave the host except to their owner;
 // the board shows shared cards, bets and the pot, and reveals hands only at showdown.
-import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent } from "../../packages/sdk/src/index.ts";
+import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent, type SeatInfo } from "../../packages/sdk/src/index.ts";
 import { bestHand, compareScores, newDeck, RANKS, shuffle, type Card } from "../../packages/sdk/src/cards.ts";
 import { think } from "./ai/agent.ts";
 import { CHARACTER_IDS, type CharacterId } from "./ai/characters.ts";
 import { FACES, pictureFor, portraitFor } from "./people.ts";
 import { inWords, why, withA } from "./words.ts";
-import { blindAt, legLeft, legOf, legsFor } from "./journey.ts";
+import { blindAt, legLeft, legOf, legsFor, partsOf } from "./journey.ts";
 
 export const STREETS = ["preflop", "flop", "turn", "river"] as const;
 
@@ -36,7 +36,7 @@ export interface State {
   legs: number;
   turnMs: number;
   nextMs: number;
-  seats: number[]; // seated players, in seat order (clockwise)
+  seats: number[]; // seated players, clockwise around the table (aroundTable), not by seat number
   names: Record<number, string>;
   stacks: Record<number, number>;
   dealer: number;
@@ -110,6 +110,15 @@ const noStats = (points: number): SeatStats => ({ peak: points, biggestPot: 0, h
 const sum = (r: Record<number, number>) => Object.values(r).reduce((a, b) => a + b, 0);
 const betSize = (s: State) => (s.free ? s.smallBet : s.street < 2 ? s.smallBet : s.smallBet * 2);
 export const pot = (s: State) => sum(s.contrib);
+
+/**
+ * The seats clockwise around the table, seen from above: seat numbers do not go around it (with six and eight seats the
+ * short sides come last), and on each side they count the other way.
+ */
+export function aroundTable(seats: Pick<SeatInfo, "seat" | "edge">[]): number[] {
+  const side = (x: Pick<SeatInfo, "edge">) => ["south", "west", "north", "east"].indexOf(x.edge ?? "south");
+  return [...seats].sort((a, b) => side(a) - side(b) || b.seat - a.seat).map((x) => x.seat);
+}
 
 /** Next seat clockwise after `from` that satisfies `ok`. */
 function nextSeat(s: State, from: number, ok: (seat: number) => boolean): number | null {
@@ -439,7 +448,7 @@ function act(prev: State, seat: number, action: string, ctx: GameContext, to?: u
 
 export default defineGame<State>({
   setup(ctx, settings) {
-    const seats = ctx.seats.map((x) => x.seat).sort((a, b) => a - b);
+    const seats = aroundTable(ctx.seats);
     const start = Number(settings.startPoints ?? 500);
     const s = {
       phase: "betting",
@@ -665,6 +674,13 @@ function placeOf(s: State, seat: number): number {
   return 1 + s.seats.filter((x) => has(x) > has(seat)).length;
 }
 
+/** The blinds of this hand whose players have not acted yet: seat → which one. */
+function unanswered(s: State): Record<number, "small" | "big"> {
+  if (s.phase !== "betting" || s.street > 0) return {};
+  const others = s.dealt.filter((x) => x !== s.bb), sb = s.dealt.length === 2 ? s.dealer : nextSeat(s, s.dealer, (x) => others.includes(x))!;
+  return Object.fromEntries(([[sb, "small"], [s.bb, "big"]] as const).filter(([x]) => !s.log.some((l) => l.seat === x)));
+}
+
 /** The cards nobody has seen when the hand is over, if the table shows them. */
 const unshown = (s: State): Record<number, Card[]> => (s.result && s.reveal ? Object.fromEntries(s.dealt.filter((x) => !s.result!.shown[x]).map((x) => [x, s.holes[x]])) : {});
 
@@ -676,6 +692,8 @@ function publicView(s: State) {
     hands: s.hands,
     smallBet: s.smallBet,
     dealer: s.dealer,
+    // Who paid a blind and has not acted since.
+    blinds: unanswered(s),
     board: s.board,
     pot: pot(s),
     toAct: s.toAct,
@@ -698,7 +716,7 @@ function publicView(s: State) {
     free: s.free,
     // What everybody at the table can see that the player to act may do: the board lets them bet with their chips.
     may: s.toAct === null ? null : legalActions(s, s.toAct),
-    journey: { leg: legOf(s.hand, s.hands, s.legs), legs: s.legs, left: legLeft(s.hand, s.hands, s.legs), next: blindAt(s.baseBet, legOf(s.hand, s.hands, s.legs) + 1) },
+    journey: { leg: legOf(s.hand, s.hands, s.legs), legs: s.legs, left: legLeft(s.hand, s.hands, s.legs), next: blindAt(s.baseBet, legOf(s.hand, s.hands, s.legs) + 1), parts: partsOf(s.hands, s.legs, s.baseBet) },
     result: s.result,
     held: s.held,
     sign: s.sign,

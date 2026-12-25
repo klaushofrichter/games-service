@@ -31,7 +31,7 @@
 /* Modern: signs to be read across the table, four colours */
 .gtc-modern { background: #fff; font-family: var(--text); }
 .gtc-modern.s-c { color: #0b8f4d; } .gtc-modern.s-d { color: #1464d8; } .gtc-modern.s-h { color: #dd1f34; } .gtc-modern.s-s { color: #14161a; }
-.gtc-modern .gtc-ix.gtc-ix { left: calc(var(--u) * 6); top: calc(var(--u) * 5); width: auto; font: 800 calc(var(--u) * 58)/.9 var(--text); letter-spacing: -.05em; }
+.gtc-modern .gtc-ix.gtc-ix { left: calc(var(--u) * 6); top: calc(var(--u) * 5); width: auto; font: 800 calc(var(--u) * 58)/.9 var(--text); letter-spacing: -.05em; text-indent: 0; }
 .gtc-modern .gtc-ix svg, .gtc-modern .gtc-ix.turned { display: none; }
 .gtc-modern .gtc-big { position: absolute; right: calc(var(--u) * 6); bottom: calc(var(--u) * 6); width: calc(var(--u) * 58); height: calc(var(--u) * 58); }
 .gtc-modern .gtc-crown { position: absolute; right: calc(var(--u) * 7); top: calc(var(--u) * 10); width: calc(var(--u) * 32); }

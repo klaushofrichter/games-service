@@ -26,13 +26,14 @@
 .he-says.far { position: absolute; left: 0; right: 0; top: 38px; height: 68px; display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 18px; transform: rotate(180deg); } .he-says[hidden] { display: none; } .he-potsays { font: 30px/1 var(--display); color: var(--ink); } .he-potsays b { color: #f2c65c; }
 .he-pot { display: flex; align-items: center; gap: 14px; font: 30px/1 var(--display); color: var(--ink); white-space: nowrap; touch-action: none; }
 .he-pot b { color: #f2c65c; font-size: 36px; }
-.he-pot .he-pile { --c: 32px; } .he-below.he-end .he-pot .he-pile { --c: 50px; }
-.he-pot.drag { cursor: grab; } .he-pot.drag .he-pile { filter: drop-shadow(0 0 12px #f2c65c); }
+.he-pot .he-pile { --c: 32px; }
+/* The pot when the hand is over: where the folded cards lay, clear of the words, until it goes to who won it. */
+.he-heap { position: absolute; z-index: 2; left: 92px; top: 108px; width: 160px; height: 224px; display: grid; place-items: center; cursor: grab; touch-action: none; } .he-heap[hidden] { display: none; } .he-heap .he-pile { --c: 50px; filter: drop-shadow(0 0 12px #f2c65c); }
 .he-msg { text-align: center; font-size: 28px; line-height: 1.2; color: var(--ink); text-shadow: 0 2px 4px rgba(0,0,0,.6); }
 .he-msg b { font-weight: 700; }
 .he-below.he-end { gap: 22px; }
 .he-clock { font-family: var(--mono); color: #f2c65c; }
-.he-next { flex: none; min-width: 190px; min-height: 46px; padding: 0 20px; font-size: 21px; }
+.he-next { flex: none; min-width: 230px; min-height: 46px; padding: 0 12px; font-size: 21px; }
 /* The buttons: brass and burgundy, as the train's doors; the platform's Lobby button and its neighbours too (looks only). */
 .he-table button, body:has(.he-table) :is(#lobby-button, #result-button, #stats-button) { border: 2px solid #b98a43; border-radius: 10px; background: linear-gradient(180deg, #5c1f2b, #3a0f1a); color: #f6dfae; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 700; letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0,0,0,.6); box-shadow: inset 0 0 0 3px #3a0f1a, inset 0 0 0 4px rgba(242,198,92,.45), 0 4px 12px rgba(0,0,0,.5); }
 .he-table button.primary { background: linear-gradient(180deg, #f6d98c, #c8923a 55%, #a87526); border-color: #ffe9b4; color: #2a0b12; text-shadow: 0 1px 0 rgba(255,240,200,.6); box-shadow: inset 0 0 0 3px #d9a94e, inset 0 0 0 4px rgba(58,15,26,.5), 0 4px 14px rgba(0,0,0,.55); }
@@ -45,6 +46,7 @@
 .he-spot > * { position: absolute; }
 .he-hole { left: 0; top: 0; transform: translate(-50%,-50%); display: flex; gap: 6px; --w: 106px; transition: opacity .4s; touch-action: none; }
 .he-hole .gtc { transition: transform .35s cubic-bezier(.2,.8,.3,1); transform-origin: 50% 0; }
+.he-gap { width: var(--w); }
 .he-hole.mine { cursor: grab; }
 .he-hole.peek .gtc { transform: perspective(500px) rotateX(28deg) translateY(-6px); }
 .he-stack, .he-bet { width: 80px; top: 62px; transform: translate(-50%,-100%); display: flex; flex-direction: column; align-items: center; }
@@ -53,19 +55,21 @@
 .he-stack.mine { cursor: grab; } .he-stack.mine .he-pile { animation: he-glow 1.3s ease-in-out infinite alternate; }
 @keyframes he-glow { to { filter: drop-shadow(0 0 10px #f2c65c) brightness(1.15); } }
 .he-bet { left: 150px; font: 800 30px/1 var(--text); color: #ffe3a0; text-shadow: 0 2px 4px #000; gap: 5px; }
-.he-bet .he-pile { --c: 35px; }
+.he-bet .he-pile { --c: 35px; } .he-bet small { font: 700 17px/1 var(--text); color: #f4ead2; text-align: center; }
 /* On the cards, not beside them: there the pot and the message have their line. */
-.he-act { position: absolute; z-index: 2; pointer-events: none; left: 0; top: 0; transform: translate(-50%,-50%); padding: 5px 16px; border-radius: 14px; background: rgba(12,7,8,.86); border: 1px solid #b98a43; color: #ffe3a0; font: 700 24px/1.1 var(--text); white-space: nowrap; } .he-act.after { top: 52px; font-size: 20px; }
-.he-knock { left: 0; top: -58px; transform: translate(-50%,-50%); padding: 4px 14px; border-radius: 10px; background: rgba(12,7,8,.72); color: #ffe3a0; font: 700 19px/1.15 var(--display); white-space: nowrap; pointer-events: none; z-index: 2; } .he-knock[hidden] { display: none; }
+.he-act { position: absolute; z-index: 2; pointer-events: none; left: 0; top: 0; transform: translate(-50%,-50%); padding: 5px 16px; border-radius: 14px; background: rgba(12,7,8,.86); border: 1px solid #b98a43; color: #ffe3a0; font: 700 24px/1.1 var(--text); white-space: nowrap; } .he-act.after { top: 52px; font-size: 20px; } .he-act.alone { top: 42px; }
+/* One half on each card, inside their frames. */
+.he-knock { left: 0; top: 54px; transform: translate(-50%,-50%); display: flex; gap: 22px; pointer-events: none; z-index: 2; } .he-knock span { box-sizing: border-box; width: 90px; padding: 3px 0 4px; border-radius: 7px; background: rgba(12,7,8,.8); color: #ffe3a0; font: 700 15px/1.15 var(--text); text-align: center; white-space: nowrap; } .he-knock[hidden] { display: none; }
 .he-dealer { position: absolute; z-index: 2; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffdf4, #e2d6b8); color: #1b1a17; display: grid; place-items: center; font: 800 22px var(--text);
   box-shadow: 0 0 0 3px #b98a43, 0 5px 12px rgba(0,0,0,.55); transform: translate(-50%,-50%); transition: left .7s, top .7s; }
 
 /* The travellers beside their name plates. */
 .he-table .kit-plate { background: rgba(20,9,11,.93); }
 .he-face { position: absolute; z-index: 6; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; padding: 6px; box-sizing: border-box; font-size: 54px; --left: 1;
-  background: conic-gradient(var(--seat) calc(var(--left) * 1turn), #3a2a16 0); box-shadow: 0 0 0 3px #b98a43, 0 6px 16px rgba(0,0,0,.6); transition: opacity .4s, filter .4s; }
+  background: conic-gradient(var(--seat) calc(var(--left) * 1turn), #3a2a16 0); --edge: color-mix(in srgb, var(--seat) 45%, #000); box-shadow: 0 0 0 4px var(--edge), 0 6px 16px rgba(0,0,0,.6); transition: opacity .4s, filter .4s; }
 .he-face.folded { filter: grayscale(.8) brightness(.55); }
-.he-face.active { box-shadow: 0 0 0 3px #f2c65c, 0 0 34px var(--seat); }
+.he-face.active { animation: he-beat 1.3s ease-in-out infinite alternate; }
+@keyframes he-beat { from { box-shadow: 0 0 0 4px var(--edge), 0 0 12px 4px var(--seat); } to { box-shadow: 0 0 0 4px var(--edge), 0 0 0 9px var(--seat), 0 0 44px 16px var(--seat); } }
 .he-face .he-pic { position: absolute; left: 6px; top: 6px; width: 100px; height: 100px; } .he-pic.over { opacity: 0; pointer-events: none; transition: opacity .25s; } .he-pic.over.on { opacity: 1; }
 .he-badge { position: absolute; top: -18px; right: 22px; padding: 3px 10px 2px; border-radius: 10px 10px 4px 4px; background: #ffd23f; color: #1b1407; font: 700 13px system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
 
@@ -94,9 +98,9 @@
 .he-zone { position: absolute; padding: 7px 20px 8px; border-radius: 10px; background: rgba(12,7,8,.78); color: #ffe3a0; font: 700 27px/1.1 var(--display); white-space: nowrap; transition: opacity .15s; } .he-zone.on { opacity: 0; }
 .he-fly { position: absolute; left: 0; top: 0; z-index: 7; pointer-events: none; will-change: transform; }
 /* What letting go would do: an enamel sign of the railway, as the one with the bets. */
-.he-hint { position: absolute; z-index: 9; transform: translate(-50%,-50%); padding: 9px 26px 10px; border-radius: 8px; background: #14284a; border: 3px solid #f4ead2; box-shadow: 0 0 0 3px #14284a, 0 10px 26px rgba(0,0,0,.6); color: #f4ead2; font: 700 30px/1.1 var(--display); white-space: nowrap; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .he-lamp, .he-stack.mine .he-pile { animation: none; } }
-.he-slung { display: grid; place-items: center; width: 112px; height: 157px; } .he-slung.cards { display: flex; gap: 0; } .he-slung.cards .gtc + .gtc { margin-left: -44px; transform: rotate(7deg); }
+.he-hint { position: absolute; z-index: 9; transform: translate(-50%,-50%); transform-origin: 0 0; padding: 9px 26px 10px; border-radius: 8px; background: #14284a; border: 3px solid #f4ead2; box-shadow: 0 0 0 3px #14284a, 0 10px 26px rgba(0,0,0,.6); color: #f4ead2; font: 700 30px/1.1 var(--display); white-space: nowrap; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .he-lamp, .he-stack.mine .he-pile, .he-face.active { animation: none; } .he-face.active { box-shadow: 0 0 0 4px var(--edge), 0 0 0 9px var(--seat), 0 0 30px 10px var(--seat); } }
+.he-slung { display: grid; place-items: center; width: 112px; height: 157px; }
 .he-fly > .he-slung { width: auto; height: auto; }
 .he-flip { position: relative; width: 160px; height: 224px; transform-style: preserve-3d; } .he-flip > div { position: absolute; inset: 0; backface-visibility: hidden; } .he-flip > div + div { transform: rotateY(180deg); }
 /* Who won, and why: below the cards for the side the board faces, above them for the other one. */
@@ -129,14 +133,14 @@
 .he-look.many .he-tell { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; } .he-look.many .he-tell b { font-size: 25px; } .he-look.many .he-tell > span { font-size: 20px; } .he-look.many .he-tell em { margin: 0; font-size: 20px; }
 /* Seen from a short side (a remote player's board, turned by a quarter): one column of cards, the words below it. */
 .quarter .he-center { width: 418px; height: 1276px; } .quarter .he-street { top: 1020px; }
-.quarter .he-muck { left: 13px; top: 126px; width: 115px; height: 161px; --w: 115px; }
+.quarter .he-muck { left: 13px; top: 126px; width: 115px; height: 161px; --w: 115px; } .quarter .he-heap { left: 13px; top: 126px; width: 115px; height: 161px; }
 .quarter .he-board { left: 50%; right: auto; top: 50px; width: 136px; margin-left: -68px; flex-direction: column; gap: 11.6px; --w: 136px; }
 .quarter .he-below { left: 20px; right: 20px; top: 1066px; height: 200px; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px 14px; } .quarter .he-msg { order: -1; text-align: center; font-size: 25px; } .quarter .he-msg.result { flex: 0 0 100%; } .quarter .he-pot { font-size: 28px; } .quarter .he-pot b { font-size: 34px; } .quarter .he-says.far { display: none; } .quarter .he-below { flex-flow: column nowrap; } .quarter .he-potsays { font-size: 26px; } .quarter .he-below.he-end { flex-flow: row wrap; } .quarter .he-pot .he-pile { --c: 36px; }
 .quarter .he-verdict { flex-direction: column; gap: 2px; } .quarter .he-after.far { display: none; } .quarter .he-won h3 { font-size: 24px; } .quarter .he-won p { font-size: 19px; } .quarter.he-table .two .he-won h3 { font-size: 20px; } .quarter .two .he-won p { display: none; }
 .quarter .he-next { min-width: 0; min-height: 50px; padding: 0 16px; font-size: 18px; } .quarter .he-pause { min-height: 50px; padding: 0 14px; font-size: 18px; }
 .quarter .he-count { transform: none; } .quarter .he-count { width: 270px; } .quarter .he-count-v { font-size: 24px; } .quarter .he-count-v span { font-size: 16px; } .quarter .he-count-r { white-space: normal; font-size: 15px; line-height: 1.15; min-height: 35px; } .quarter .he-count-north { left: -46px; top: 98px; } .quarter .he-count-south { right: -46px; bottom: 98px; }
 .quarter .he-look, .quarter .he-look.many { width: 1040px; max-height: 1880px; } .quarter .he-look.many .he-hands { grid-template-columns: 1fr; }
-.he-center.long .he-won h3 { font-size: 26px; } .he-face .cast { cursor: pointer; }
+.he-center.long .he-won h3 { font-size: 26px; } .he-center.long .he-next { min-width: 190px; } .he-face .cast { cursor: pointer; }
 .quarter .he-center.long .he-won h3 { font-size: 21px; } .quarter .he-won p { line-height: 1.1; } .quarter .he-msg.result ~ button { font-size: 16px; min-height: 44px; } .quarter .he-below { max-height: 200px; }
 .quarter .he-below:not(.he-end) .he-msg:not(:empty) { padding: 0; border: 0; font-size: 23px; } .quarter .he-sign { padding: 16px 34px 20px; } .quarter .he-sign h2 { font-size: 50px; } .quarter .he-sign p { font-size: 25px; }
 .quarter .he-muck .gtc + .gtc { translate: 3.6px 1.4px; }

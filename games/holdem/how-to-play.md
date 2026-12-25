@@ -13,18 +13,17 @@ This is Texas Hold'em in the saloon car of a night train, for 2 to 8 players. Po
 
 ## What you see
 
-- **The board** shows the five shared cards, the pot, each player's points and bet as chips, the dealer button **D**, and whose turn it is. Beside every name is the player's place in the ranking.
+- **The board** shows the five shared cards, the pot, each player's points (on their left) and bet of this round (on their right) as chips, the dealer button **D**, whose turn it is, and what it costs to stay in or to raise. The bets go into the pot when the round is over. The picture and the chips of whoever has to act glow. Beside every name is the player's place in the ranking.
 - **Your phone** shows your two private cards, face down.
 
 ## Your cards on the phone
 
 | Do this | And this happens |
 |---|---|
-| Hold a finger on them | Their near edge comes up, for you only. Let go, and they are down again |
-| Tap them | They turn over, and stay open until the next tap |
-| Push them up, off the phone | You fold. When the hand is over and folded cards stay secret, you show them to everybody |
+| Tap them | They turn over, for you only, and stay open until the next tap. The board shows that you look, never what you have |
+| Push them up, off the phone | They turn face down and you fold, if there is something to pay; if not, they come back, as you can check. When the hand is over and folded cards stay secret, you show them to everybody |
 
-Your cards and the shared ones lie in one row, low to high. **Sort** by *Best hand* (the five that make your hand first, in their order), by value or by suit. The five always stand out.
+Your cards and the shared ones lie in one row, the highest on the left. **Sort** by *Best hand* (the five that make your hand first), by value or by suit; you may choose it while your cards lie face down, too. The five always stand out.
 
 With *Phones help with the chances* on, the phone also tells you what you have, how many of all hands it beats now, what it may still become and how likely that is, and which cards would help next. It knows only your cards and the shared ones, nothing about the others.
 
@@ -66,9 +65,9 @@ An all-in that is too small for a full raise (with fixed bets: less than half a 
 5. **River:** a fifth shared card. Last betting round.
 6. **Showdown:** the remaining hands are turned over and the best one wins the pot. The board says who won, with what, and why; the five winning cards are lit.
 
-After the flop, betting starts with the first player after the dealer. The dealer button moves one player clockwise each hand.
+After the flop, betting starts with the first player after the dealer. Everything goes clockwise around the table: the cards, the blinds, the turns, and the dealer button, one player each hand.
 
-The winner may drag the pot home; after a few seconds it goes by itself. **Next hand** goes on: when everybody has tapped it on their phone, or at once with one tap on the table's board. A setting lets the table go on by itself after a while. Somebody whose phone is away holds nobody up.
+The winner may drag the pot home; after a few seconds it goes by itself. The corners of the board say how much was in it. **Next hand** goes on: when everybody has tapped it on their phone (it lists who is still missing), or at once with one tap on the table's board. A setting lets the table go on by itself after a while. Somebody whose phone is away holds nobody up.
 
 Folded cards go to a pile beside the shared ones. When the hand is over, everybody's cards are shown, the folded ones marked, so you can see who bluffed. With *Show folded hands after a round* off they stay secret, as at a card table.
 
@@ -85,7 +84,7 @@ Folded cards go to a pile beside the shared ones. When the hand is over, everybo
 
 ## The journey
 
-The evening is a journey with up to six parts, about four hands each. At every station between them the bet goes up: to twice the first one, then 3, 4, 6 and 8 times. A sign shows the bets that count at the start and at every station and waits until everybody has tapped **Continue** on their phone, or somebody taps it on the table's board (a setting gives it a time); and two corners of the board show the bet and when it goes up next. With *Bets go up at the stations* off, the train does not stop and the bet stays.
+The evening is a journey with up to six parts, about four hands each. At every station between them the bet goes up: to twice the first one, then 3, 4, 6 and 8 times. A sign shows the bets that count at the start and at every station and waits until everybody has tapped **Continue** on their phone, or somebody taps it on the table's board (a setting gives it a time). On the phones it lists the whole journey: all stations, with their hands and bets. Two corners of the board show the bet and when it goes up next. With *Bets go up at the stations* off, the train does not stop and the bet stays.
 
 ## AI players
 
@@ -102,7 +101,7 @@ AI players fill free seats. For each you choose a way of playing, or leave it to
 | Easygoing | Plays many hands, and calls rather than raises |
 | Unpredictable | Varies the most: hard to read |
 
-They see only their own two cards and what everybody sees. If you like, the characters move now and then (*Characters move now and then* in the board's settings). A tap on one makes it move, too. It means nothing: it comes by chance.
+They see only their own two cards and what everybody sees. If you like, the characters move now and then (*Characters move now and then* in the board's settings). A tap on one makes it move, too, and so does a fold. It means nothing: it comes by chance. When a hand is over, everybody still in it reacts to the end.
 
 ## Time limit
 
