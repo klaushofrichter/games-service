@@ -36,6 +36,7 @@
 .f-travel .hc-rays { position: absolute; inset: 0; background: radial-gradient(circle at 50% 100%, #fff3cf 0 16%, transparent 16.5%), repeating-conic-gradient(from -90deg at 50% 100%, color-mix(in srgb, var(--a) 88%, #fff) 0 9deg, var(--a) 9deg 18deg); }
 .f-travel .hc-rays::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -6%; height: 24%; border-radius: 50% 50% 0 0/90% 60% 0 0; background: var(--b); }
 .f-travel .hc-num { position: absolute; left: 0; right: 0; top: 25%; text-align: center; font: 700 calc(var(--u) * 62)/1 var(--display); text-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 rgba(0,0,0,.3); }
+.f-travel .hc-num.line { text-decoration: underline; text-decoration-thickness: calc(var(--u) * 5); text-underline-offset: calc(var(--u) * 6); }
 .f-travel .hc-court i { inset: 0; background-image: url(cards/travel.webp); }
 .f-travel .hc-ix { left: 0; top: 0; width: calc(var(--u) * 33); padding: calc(var(--u) * 5) 0 calc(var(--u) * 4); border-radius: 0 0 calc(var(--u) * 9) 0; background: #fff6df; color: var(--a); font-size: calc(var(--u) * 31); }
 .f-travel .hc-ix.turned { left: auto; top: auto; right: 0; bottom: 0; }

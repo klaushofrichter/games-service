@@ -109,9 +109,11 @@ export function mount(root, ctx = {}) {
     $(".he-pot").classList.toggle("drag", over && !homed);
 
     // Who won, with what, and why: said to both long sides of the table.
-    const verdict = over ? v.result.winners.slice(0, 2).map((w) => `<div class="he-won" style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(short(w.seat))}</b> wins ${w.amount}${w.says ? ` <span>with ${esc(w.says)}</span>` : ""}</h3>${w.why ? `<p>${esc(w.why)}</p>` : ""}</div>`).join("") : "";
+    const wins = over ? v.result.winners : [], alike = wins.length > 1 && wins.every((w) => w.says === wins[0].says), names = wins.map((w) => `<b style="color:${playerColor(info, w.seat)}">${esc(short(w.seat))}</b>`);
+    const verdict = alike ? `<div class="he-won"><h3>${names.slice(0, -1).join(", ")} and ${names.at(-1)} share ${wins.reduce((n, w) => n + w.amount, 0)} <span>with ${esc(wins[0].says)}</span></h3><p>their hands are equal</p></div>` : wins.slice(0, 2).map((w) => `<div class="he-won" style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(short(w.seat))}</b> wins ${w.amount}${w.says ? ` <span>with ${esc(w.says)}</span>` : ""}</h3>${w.why ? `<p>${esc(w.why)}</p>` : ""}</div>`).join("");
     const far = $(".he-verdict.far");
     far.hidden = !over;
+    center.classList.toggle("two", wins.length > 1 && !alike);
     set(far, verdict);
     const msg = $(".he-msg");
     msg.classList.toggle("result", over);

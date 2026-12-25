@@ -38,7 +38,7 @@ function field(c, face) {
     const at = `background-position:${(COLUMN[s] * 100) / 3}% ${ROW[r] * 50}%`;
     return face === "classic" ? `<span class="hc-court"><i style="${at}"></i><i style="${at}"></i></span>` : `<span class="hc-court"><i style="${at}"></i></span>`;
   }
-  if (face === "travel") return `<span class="hc-rays"></span><span class="hc-num">${r === "T" ? "10" : r}</span>`;
+  if (face === "travel") return `<span class="hc-rays"></span><span class="hc-num${r === "6" || r === "9" ? " line" : ""}">${r === "T" ? "10" : r}</span>`;
   const p = PIPS[r];
   // The night sky joins its lights to a figure.
   const lines = face === "sky" && p.length > 1 ? `<svg class="hc-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${p.map(([x, y]) => `${x * 100},${y * 100}`).join(" ")}"/></svg>` : "";
