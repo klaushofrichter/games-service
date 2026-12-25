@@ -19,13 +19,24 @@ export const DESIGNS = [
   { id: "sky", name: "Night sky", hint: "Constellations on a dark sky." },
 ];
 
+/** The library's backs: the quiet one in each design's colour, and pictures (`art`, for a game that draws a back itself). */
+export const BACKS = [
+  { id: "plain", name: "Plain", hint: "One quiet colour that goes with the cards." },
+  { id: "lattice", name: "Blue lattice", hint: "A blue ornamental lattice.", art: "/shared/cards/backs/lattice.webp" },
+  { id: "skylar", name: "Skylar Technology", hint: "An ornament round the Skylar Technology S mark.", art: "/shared/cards/backs/skylar.webp" },
+];
+
 /** The ranks of a usual deck: 52 cards, 36 (from the six), 32 (from the seven), 24 (from the nine), 20 (from the ten). */
 const FROM = { 52: "2", 36: "6", 32: "7", 24: "9", 20: "T" };
-/** The cards of a deck, as the SDK's `newDeck` makes them: its number of cards, or its ranks ("A23456"). */
-export function deckOf(size = 52) {
+/**
+ * The cards of a deck, as the SDK's `newDeck` makes them: its number of cards, or its ranks ("A23456"), `without` some: ranks
+ * ("2") or single cards ("Qs").
+ */
+export function deckOf(size = 52, without = []) {
   const ranks = typeof size === "string" ? [...size] : Object.hasOwn(FROM, size) ? [...RANKS.slice(RANKS.indexOf(FROM[size]))] : null;
   if (!ranks?.length || ranks.some((r) => !RANKS.includes(r)) || new Set(ranks).size !== ranks.length) throw new Error(`no such deck: ${size}`);
-  return [...SUITS].flatMap((s) => ranks.map((r) => r + s));
+  for (const x of without) if (!RANKS.includes(x) && !isUsual(x)) throw new Error(`no such card or rank: ${x}`);
+  return [...SUITS].flatMap((s) => ranks.map((r) => r + s)).filter((c) => !without.includes(c) && !without.includes(c[0]));
 }
 
 /** The suits, 100 × 100. */
@@ -72,35 +83,44 @@ function field(c, face) {
  * The cards of one game.
  * - `designs`: the ids of the designs the game offers, its own standard first. There is no default: a game picks.
  * - `deck` (52): how many cards (52, 36, 32, 24, 20), or its ranks ("A23456").
+ * - `without`: ranks ("2") or cards ("Qs") that are left out of it.
  * - `ratio` (1.4): a card's height for a width of 1.
  * - `extras`: the game's own cards by name, e.g. `{ joker: { name: "Joker", sign: "★", art: url, ink: "#6a2c91" } }`. They have
  *   the frame of the chosen design: `sign` (a letter or two) stands in the corners, `art` (a picture's address) or `mark`
- *   (markup, such as an SVG) in the middle, `ink` is their colour.
- * - `backs`: the game's own backs by name, addresses of pictures; without one a card has the quiet back of its design.
+ *   (markup, such as an SVG) in the middle, `ink` is their colour. `face` (a picture's address) is a whole card without a frame.
+ * - `replace`: other looks for usual cards, described like `extras`: `{ Qh: { art: url } }` puts another picture on the queen of
+ *   hearts. It stays the queen of hearts: its corners and its name are its own unless `sign` or `name` say otherwise.
+ * - `backs` (["plain"]): the backs the game offers, its standard first: ids of the library's, or its own, `{ id, name, art }`.
  * - `read`: turns the game's own names of cards into the library's, for a game that has others.
  */
-export function cardSet({ designs, deck = 52, ratio = 1.4, extras = {}, backs = {}, read = (c) => c }) {
+export function cardSet({ designs, deck = 52, without = [], ratio = 1.4, extras = {}, replace = {}, backs = ["plain"], read = (c) => c }) {
   if (!designs?.length) throw new Error("cardSet: pick the designs the game offers");
   const offered = designs.map((id) => DESIGNS.find((d) => d.id === id) ?? fail(`cardSet: no design "${id}"`));
   for (const x of Object.keys(extras)) if (isUsual(x) || x === "back") fail(`cardSet: "${x}" is a card already`);
-  const cards = [...deckOf(deck), ...Object.keys(extras)], known = new Set(cards);
+  const cards = [...deckOf(deck, without), ...Object.keys(extras)], known = new Set(cards), special = { ...extras, ...replace };
+  for (const x of Object.keys(replace)) if (!isUsual(x) || !known.has(x)) fail(`cardSet: "${x}" is not in the deck`);
+  const rear = backs.map((b) => (typeof b === "string" ? BACKS.find((x) => x.id === b) ?? fail(`cardSet: no back "${b}"`) : b));
+  if (!rear.length || rear.some((b) => !b.id || (!b.art && b.id !== "plain"))) fail("cardSet: a back needs an id and a picture");
+  const back = (id) => (rear.some((b) => b.id === id) ? id : rear[0].id);
   const design = (id) => (offered.some((d) => d.id === id) ? id : offered[0].id);
   const style = (more = "") => (ratio === 1.4 && !more ? "" : ` style="${ratio === 1.4 ? "" : `--ratio:${ratio};`}${more}"`);
 
-  /** A card as markup. `design`: one of the offered ones, else the standard; `back`: one of `backs`; `cls`: more classes. */
+  /** A card as markup. `design`: one of the offered ones, else the standard; `back`: the same for the backs; `cls`: more classes. */
   function card(c, opts = {}) {
     const cls = opts.cls ? ` ${opts.cls}` : "", look = design(opts.design);
     if (c === null || c === undefined || c === "") return `<div class="gtc empty${cls}"${style()}></div>`;
     const id = c === "back" ? c : read(c);
     // Anything that is not one of the game's cards is drawn as a back: a name from another phone never becomes markup.
     if (id === "back" || !known.has(id)) {
-      const art = Object.hasOwn(backs, opts.back ?? "") ? backs[opts.back] : null;
-      return `<div class="gtc back ${art ? "art" : `b-${look}`}${cls}"${style(art ? `--art:url('${art}')` : "")}></div>`;
+      const b = rear.find((x) => x.id === back(opts.back));
+      return `<div class="gtc back ${b.art ? "art" : `b-${look}`}${cls}"${style(b.art ? `--art:url('${esc(b.art)}')` : "")}></div>`;
     }
-    const own = Object.hasOwn(extras, id) ? extras[id] : null;
-    const [r, s] = own ? [own.sign ?? "", "x"] : id, ten = r === "T" && !own ? " ten" : "", index = own ? esc(r) : `${r === "T" ? "10" : r}${suit(s)}`;
-    const middle = own ? `${look === "travel" ? `<span class="gtc-rays"></span>` : ""}<span class="gtc-own">${own.mark ?? (own.art ? `<img src="${esc(own.art)}" alt="" draggable="false">` : "")}</span>` : field(id, look);
-    return `<div class="gtc gtc-${look} s-${s}${cls}" role="img" aria-label="${esc(own ? own.name ?? id : cardName(id))}"${style(own?.ink ? `--own-ink:${own.ink}` : "")}>${middle}<b class="gtc-ix${ten}">${index}</b><b class="gtc-ix turned${ten}">${index}</b></div>`;
+    const own = Object.hasOwn(special, id) ? special[id] : null, usual = isUsual(id), says = esc(own?.name ?? (usual ? cardName(id) : id));
+    if (own?.face) return `<div class="gtc whole${cls}" role="img" aria-label="${says}"${style(`--art:url('${esc(own.face)}')`)}></div>`;
+    const [r, s] = usual ? id : ["", "x"], sign = own?.sign ?? null, ten = r === "T" && sign === null ? " ten" : "";
+    const index = sign !== null || !usual ? esc(sign ?? "") : `${r === "T" ? "10" : r}${suit(s)}`;
+    const middle = own && (own.art || own.mark || !usual) ? `${look === "travel" ? `<span class="gtc-rays"></span>` : ""}<span class="gtc-own">${own.mark ?? (own.art ? `<img src="${esc(own.art)}" alt="" draggable="false">` : "")}</span>` : field(id, look);
+    return `<div class="gtc gtc-${look} s-${s}${cls}" role="img" aria-label="${says}"${style(own?.ink ? `--own-ink:${own.ink}` : "")}>${middle}<b class="gtc-ix${ten}">${index}</b><b class="gtc-ix turned${ten}">${index}</b></div>`;
   }
   return {
     /** The names of all the game's cards, its own ones last. */
@@ -110,8 +130,13 @@ export function cardSet({ designs, deck = 52, ratio = 1.4, extras = {}, backs = 
     /** The design to use for a saved or foreign id: it, if the game offers it, else the standard. */
     design,
     /** The offered designs as options of a board's setting (type "choice"). */
-    options: () => offered.map((d) => ({ value: d.id, label: d.name, hint: d.hint })),
+    options: () => choices(offered),
+    /** The backs it offers, `{ id, name, hint, art }`, the one to use for an id, and their options: as for the designs. */
+    backs: rear,
+    back,
+    backOptions: () => choices(rear),
     card,
   };
 }
+const choices = (list) => list.map((d) => ({ value: d.id, label: d.name ?? d.id, ...(d.hint ? { hint: d.hint } : {}) }));
 const fail = (why) => { throw new Error(why); };

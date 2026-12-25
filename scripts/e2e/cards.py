@@ -1,4 +1,5 @@
-"""Check of the card library (D-469): every card of every design, in the two usual shapes and with a game's own card.
+"""Check of the card library (D-469): every card of every design, in the two usual shapes with a game's own
+card, an exchanged one, and the backs.
   python3 scripts/e2e/cards.py out/
 
 Draws them without a table and checks that every picture is there, no two cards look alike, the signs in the corners are
@@ -29,13 +30,14 @@ def serve(route):
 
 
 DRAW = """async ([design, ratio, W, GAP]) => {
-  const { cardSet } = await import('/shared/cards.js');
+  const { cardSet, BACKS } = await import('/shared/cards.js');
   const star = '<svg viewBox="0 0 100 100"><path d="M50 4 62 38 98 38 69 59 80 94 50 73 20 94 31 59 2 38 38 38z"/></svg>';
-  const set = cardSet({ designs: [design], ratio, extras: { joker: { name: 'Joker', sign: '★', mark: star } } });
+  const set = cardSet({ designs: [design], ratio, extras: { joker: { name: 'Joker', sign: '★', mark: star } }, replace: { Qh: { mark: star, name: 'another queen of hearts' } }, backs: BACKS.map((b) => b.id) });
+  const usual = cardSet({ designs: [design], ratio });
   document.body.style.cssText = `margin:0;padding:${GAP}px;background:#2d5a48;display:grid;grid-template-columns:repeat(13,${W}px);gap:${GAP}px;--w:${W}px;width:max-content`;
-  document.body.innerHTML = [...set.cards, 'back', null].map((c) => set.card(c)).join('');
+  document.body.innerHTML = [...set.cards.map((c) => (c === 'joker' ? set : usual).card(c)), set.card('Qh'), ...BACKS.map((b) => set.card('back', { back: b.id })), set.card(null)].join('');
   // The pictures are there before anybody looks.
-  const urls = new Set([...document.querySelectorAll('.gtc *')].map((e) => getComputedStyle(e).backgroundImage.match(/url\\("(.+?)"\\)/)?.[1]).filter(Boolean));
+  const urls = new Set([...document.querySelectorAll('.gtc, .gtc *')].map((e) => getComputedStyle(e).backgroundImage.match(/url\\("(.+?)"\\)/)?.[1]).filter(Boolean));
   await Promise.all([...urls].map((u) => { const i = new Image(); i.src = u; return i.decode().catch(() => {}); }));
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const bad = [];
@@ -63,7 +65,7 @@ with sync_playwright() as p:
         for ratio in (1.4, 1.5):
             r = g.evaluate(DRAW, [design, ratio, W, GAP])
             failed += [f"{design} {ratio}: {x}" for x in r["bad"]]
-            if len(r["names"]) != 53:
+            if len(r["names"]) != 54:
                 failed.append(f"{design}: {len(r['names'])} cards")
             sheet = g.screenshot(full_page=True, path=os.path.join(OUT, f"cards-{design}-{ratio}.png"))
             img = Image.open(io.BytesIO(sheet)).convert("RGB")
@@ -77,4 +79,4 @@ failed += [f"no picture {m}" for m in sorted(set(missing))]
 for f in failed:
     print("  " + f)
 assert not failed, f"{len(failed)} problems"
-print(f"PASS cards: {len(designs)} designs, 52 cards and an own one each, in two shapes")
+print(f"PASS cards: {len(designs)} designs, 52 cards, an own and an exchanged one each, and the backs, in two shapes")

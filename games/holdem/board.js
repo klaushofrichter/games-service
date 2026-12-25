@@ -684,7 +684,7 @@ export function mount(root, ctx = {}) {
         ...rule("turnSeconds", "Automatic fold after seconds (0 = wait)", 120),
         ...rule("showdownSeconds", "Next hand after seconds (0 = wait)", 60),
         { type: "choice", label: "Cards", value: CARDS.design(i.prefs?.cards), options: CARDS.options(), onChange: (cards) => setPrefs({ cards }) },
-        { type: "choice", label: "Card backs", value: i.prefs?.back === "train" ? "train" : "plain", options: [{ value: "plain", label: "Plain", hint: "One quiet colour that goes with the cards." }, { value: "train", label: "Night train" }], onChange: (b) => setPrefs({ back: b }) },
+        { type: "choice", label: "Card backs", value: CARDS.back(i.prefs?.back), options: CARDS.backOptions(), onChange: (b) => setPrefs({ back: b }) },
         { type: "choice", label: "Pace", value: i.prefs?.pace ?? "normal", options: [{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "quick", label: "Quick" }], onChange: (pace) => setPrefs({ pace }) },
         { type: "choice", label: "Train sound", value: trainLevel(i.prefs), options: TRAIN.map(([value, label]) => ({ value, label })), onChange: (train) => setPrefs({ train }) },
         { type: "toggle", label: "Characters move now and then", value: !!i.prefs?.gestures, hint: "By chance: it never says anything about their cards.", onChange: (gestures) => setPrefs({ gestures }) },

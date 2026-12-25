@@ -472,9 +472,11 @@ useStyles("/shared/cards.css");
 const CARDS = cardSet({
   deck: 32,                          // 52, 36, 32, 24, 20, or the ranks: "A23456"
   designs: ["classic", "travel"],    // the ones your game offers, its standard first; you always pick
+  without: ["7"],                    // ranks or cards your game plays without
   ratio: 1.5,                        // height for a width of 1 (1.4)
   extras: { joker: { name: "Joker", sign: "★", art: ctx.assetUrl("joker.webp"), ink: "#6a2c91" } },
-  backs: { mine: ctx.assetUrl("back.webp") },
+  replace: { Qh: { art: ctx.assetUrl("anna.webp") } },   // another picture on a usual card
+  backs: ["plain", "lattice", { id: "mine", name: "Ours", art: ctx.assetUrl("back.webp") }],
 });
 el.innerHTML = CARDS.card("Qh", { design: info.prefs?.cards });   // its width is the style --w of what it lies in
 ```
@@ -482,7 +484,12 @@ el.innerHTML = CARDS.card("Qh", { design: info.prefs?.cards });   // its width i
 - Cards have the SDK's names (`"Td"`, section 5); `read` turns a game's own names into them. `card("back")` lies face down,
   `card(null)` is an empty place, and anything that is not one of the game's cards is drawn as a back.
 - **Your own cards** (`extras`) get the frame of the design: `sign` in the corners, `art` (a picture) or `mark` (markup) in the
-  middle. Add them to the deck in your rules under the same name.
+  middle; `face` is a whole card's picture instead. Add them to the deck in your rules under the same name.
+- **Other cards:** `replace` gives a usual card another look; it keeps its place in the deck, its corners and its name. `without`
+  leaves out ranks or single cards; in the rules `newDeck(52, ["2", "3"])` does the same.
+- **Backs** are offered like designs, your standard first: the library's `plain` (a quiet colour that goes with the design),
+  `lattice` and `skylar`, or your own. `CARDS.card("back", { back: info.prefs?.back })` draws one, `CARDS.backOptions()` is for the
+  board's settings, `CARDS.backs` has their pictures' addresses (`art`).
 - **The design is a look, not a rule:** offer it in the board's settings with `CARDS.options()` as a pref. Older or foreign ids
   become your standard (`CARDS.design(id)`).
 - The designs are `classic`, `modern`, `travel` and `sky`; `scripts/e2e/cards.py` draws a sheet of each. A new design goes into the
