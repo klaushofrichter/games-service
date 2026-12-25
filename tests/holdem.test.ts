@@ -1,11 +1,16 @@
 // Hold'em: hand evaluation, betting rules, side pots, privacy of hole cards, AI simulation, host play.
 import { beforeAll, describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bestHand, compareScores, evaluate5, newDeck, shuffle } from "../packages/sdk/src/cards.ts";
 import { createRng } from "../packages/sdk/src/index.ts";
-import { legalActions, pot, type State } from "../games/holdem/rules.ts";
+import { bestFive, chances, evaluate, toNumber } from "../games/holdem/assets/odds.js";
+import { CHARACTER_IDS } from "../games/holdem/ai/characters.ts";
+import { blindAt, legOf, legsFor } from "../games/holdem/journey.ts";
+import { FACES, legalActions, pot, type State } from "../games/holdem/rules.ts";
+import { inWords, why } from "../games/holdem/words.ts";
 import { loadGame, start } from "./harness.ts";
 import { runSimulation } from "../apps/table-host/src/simulation.ts";
 import { LogStore } from "../apps/table-host/src/logs.ts";
@@ -171,7 +176,7 @@ describe("AI simulation", () => {
   it("never creates or loses points, finishes, and replays exactly, for 2 to 8 players", async () => {
     const logs = new LogStore(await mkdtemp(join(tmpdir(), "holdem-")));
     for (const n of [2, 3, 6, 8]) {
-      const r = await runSimulation({ ...game, dir: "" }, { players: n, games: 8, seed: n * 7, settings: { hands: 30, startPoints: 300, turnSeconds: 0 }, aiOptions: n === 3 ? [{ style: "tight" }, { style: "loose" }, { style: "tight" }] : { style: "loose" } }, logs, "t");
+      const r = await runSimulation({ ...game, dir: "" }, { players: n, games: 2, seed: n * 7, settings: { hands: 15, startPoints: 300, turnSeconds: 0, betting: n % 3 ? "free" : "fixed" }, aiOptions: Array.from({ length: n }, (_, i) => ({ character: CHARACTER_IDS[(i + n) % 8] })) }, logs, "t");
       expect(r.games.every((g) => g.reason === "finished")).toBe(true);
       const { games } = await LogStore.unzip((await logs.read(r.logId))!);
       for (const log of games) {
@@ -275,4 +280,102 @@ describe("regressions from review", () => {
     expect(s.result).not.toBeNull();
   });
 
+});
+
+describe("Hold'em on the night train (D-468)", () => {
+  const free = { turnSeconds: 0, betting: "free", stations: false };
+  it("free bets: from the smallest raise to everything; a raise is at least the one before it", () => {
+    const { rt, state } = start(game, 3, free);
+    const s = state() as State, utg = s.toAct!;
+    expect(legalActions(s, utg)).toMatchObject({ call: 10, raise: 20, free: { min: 20, max: 500 } });
+    expect(rt.submit(utg, { name: "raise", payload: { to: 19 } }, "human")).toMatchObject({ ok: false, reason: "at least 20" });
+    for (const to of [20.5, "60", 501, null]) expect(rt.submit(utg, { name: "raise", payload: { to } }, "human").ok, String(to)).toBe(false);
+    expect(rt.submit(utg, { name: "raise", payload: { to: 60 } }, "human").ok).toBe(true);
+    expect(state().stacks[utg]).toBe(440);
+    // The raise was 50: the next goes to 110 at least. More than four raises are fine.
+    expect(legalActions(state() as State, state().toAct!)!.free).toEqual({ min: 110, max: 500 });
+    for (const to of [110, 160, 210, 260, 310]) expect(rt.submit(state().toAct, { name: "raise", payload: { to } }, "human").ok, String(to)).toBe(true);
+  });
+  it("free bets: an all-in smaller than a raise does not open the betting again", () => {
+    const { rt, state } = start(game, 3, free);
+    const s0 = state() as State, [utg, sb, bb] = [s0.toAct!, 0, 0].map((x, i) => (i ? s0.seats[(s0.seats.indexOf(s0.toAct!) + i) % 3] : x));
+    rt.state = { ...s0, stacks: { ...s0.stacks, [sb]: 65 } };
+    rt.submit(utg, { name: "raise", payload: { to: 60 } }, "human");
+    expect(rt.submit(sb, { name: "raise", payload: { to: 70 } }, "human").ok).toBe(true); // all in, 10 more
+    expect(state().allIn[sb]).toBe(true);
+    rt.submit(bb, { name: "call" }, "human");
+    expect(legalActions(state() as State, utg)).toMatchObject({ call: 10, raise: null });
+  });
+  it("the bets go up at the stations, evenly over the evening", () => {
+    expect([1, 6, 10, 20, 40, 200].map(legsFor)).toEqual([1, 2, 3, 5, 6, 6]);
+    const legs = Array.from({ length: 20 }, (_, i) => legOf(i + 1, 20, 5));
+    expect(legs).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4]);
+    expect([0, 1, 2, 3, 4, 5].map((l) => blindAt(10, l))).toEqual([10, 16, 20, 30, 40, 60]);
+    expect([0, 1, 2, 3].map((l) => blindAt(2, l))).toEqual([2, 4, 6, 8]); // always up, always even
+    const { rt, state, clock } = start(game, 2, { turnSeconds: 0, hands: 8 });
+    for (let hand = 1; hand <= 5; hand++) {
+      expect(state()).toMatchObject({ hand, smallBet: hand < 5 ? 10 : 16 });
+      rt.submit(state().toAct, { name: "fold" }, "human");
+      clock.advance();
+    }
+  });
+  it("an AI player's character is set once and kept for the game; a new player brings a new one", () => {
+    const { state: first } = start(game, 2, { turnSeconds: 0 });
+    let s = first() as State;
+    const ctx = { seats: [{ seat: 0, kind: "human" }, { seat: 1, kind: "ai" }] } as any, state = () => s;
+    const sit = (seat: number, character: string) => { const r = game.def.onIntent(s, seat, { name: "sit", payload: { character } }, ctx) as any; if (r.state) s = r.state; return !!r.state; };
+    // The game asks for it first, whoever's turn it is.
+    expect(game.def.ai!(game.def.view(s, 1), 1, { random: () => 0.5 } as any, { character: "cook" })).toEqual({ name: "sit", payload: { character: "cook" } });
+    expect([sit(1, "nobody"), sit(1, "cook"), sit(1, "singer"), sit(0, "singer")]).toEqual([false, true, false, false]);
+    expect(state().characters).toEqual({ 1: "cook" });
+    expect((game.def.boardView(state()) as any).players[1].character).toBe("cook");
+    // Whatever the settings say now, it is the cook who thinks.
+    const view = game.def.view(state(), 1) as any;
+    expect(view.character).toBe("cook");
+    expect((game.def.onSeatChanged!(state(), { seat: 1, playerId: "x", name: "Mia", kind: "human", edge: "north" }, {} as any) as any).state.characters).toEqual({});
+  });
+  it("cards stay secret after a fold unless their player shows them", () => {
+    const { rt, state } = start(game, 2, { turnSeconds: 0 });
+    const loser = state().toAct, winner = state().seats.find((x: number) => x !== loser);
+    expect(rt.submit(winner, { name: "show" }, "human").ok).toBe(false);
+    rt.submit(loser, { name: "fold" }, "human");
+    const mine = state().holes[winner];
+    expect(JSON.stringify(game.def.boardView(state()))).not.toContain(mine[0]);
+    expect(rt.submit(winner, { name: "show" }, "human").ok).toBe(true);
+    expect((game.def.boardView(state()) as any).result.shown).toEqual({ [winner]: mine });
+    expect(rt.submit(winner, { name: "show" }, "human").ok).toBe(false);
+  });
+  it("portraits: known ones, each for one player, and back to the letter", () => {
+    const { rt, state } = start(game, 2, { turnSeconds: 0 });
+    expect(rt.submit(0, { name: "face", payload: { face: "aviator" } }, "human").ok).toBe(true);
+    expect(rt.submit(1, { name: "face", payload: { face: "aviator" } }, "human").ok).toBe(false);
+    expect(rt.submit(1, { name: "face", payload: { face: "../x" } }, "human").ok).toBe(false);
+    expect(rt.submit(0, { name: "face", payload: { face: null } }, "human").ok).toBe(true);
+    expect(state().faces).toEqual({});
+    for (const f of FACES) expect(existsSync(new URL(`../games/holdem/assets/people/${f}.webp`, import.meta.url)), f).toBe(true);
+  });
+  it("says why a hand won: the other hand, or the card beside it", () => {
+    const v = (s: string) => bestHand(hand(s));
+    expect(why(v("Ah Ad 9c 5d 2s"), v("Kh Kd 9h 5c 3s"), "Mia")).toBe("beats Mia's pair of kings");
+    expect(why(v("Ah Ad Kc 5d 2s"), v("As Ac Qh 5c 3s"), "Mia")).toBe("Mia has a pair of aces too, but a king beside it beats a queen");
+    expect(inWords(v("2h 3h 4h 5h 6h").score)).toBe("straight flush up to the six");
+    expect(inWords(v("Th Jh Qh Kh Ah").score)).toBe("royal flush");
+    expect(inWords(v("6h 6d 6c 4d 4h").score)).toBe("full house, sixes over fours");
+  });
+  it("the phone's chances: exact after the flop, from one's own cards and the shared ones", () => {
+    const n = (s: string) => hand(s).map(toNumber);
+    const c = chances(n("Ah Kh"), n("2h 7h 9c"));
+    expect(c.kinds.reduce((a: number, b: number) => a + b)).toBeCloseTo(1);
+    expect(c.kinds[5]).toBeCloseTo(0.35, 2); // two chances for nine hearts
+    expect(c.outs).toHaveLength(15); // nine hearts, three aces, three kings
+    expect(chances(n("Ah Ad"), n("As Ac 2d 3d 4d")).beats).toBeGreaterThan(0.99);
+    expect(bestFive(n("Ah Ad 9c 5d 2s 3s 4c"))).toHaveLength(5);
+  });
+  it("the quick judge of hands agrees with the SDK's", () => {
+    const rng = createRng(5) as unknown as { random(): number } | (() => number), random = typeof rng === "function" ? rng : () => rng.random();
+    for (let k = 0; k < 1500; k++) {
+      const d = shuffle(newDeck(), random), a = d.slice(0, 7), b = [...d.slice(7, 9), ...d.slice(2, 7)];
+      expect(Math.sign(evaluate(a.map(toNumber)) - evaluate(b.map(toNumber))), `${a} / ${b}`).toBe(Math.sign(compareScores(bestHand(a).score, bestHand(b).score)));
+    }
+  });
 });

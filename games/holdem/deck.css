@@ -3,7 +3,7 @@
   background: radial-gradient(ellipse at 50% 40%, #2c5c86, #143150 75%); color: #f7f0de; user-select: none; -webkit-user-select: none; touch-action: none; }
 .hed-top { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .hed-me { flex: none; width: 40px; height: 40px; min-height: 0; padding: 0; border: 2px solid var(--seat); border-radius: 50%; font-size: 20px; background: none; overflow: hidden; }
-.hed-facts { flex: 1; min-width: 0; line-height: 1.2; } .he-head { font-weight: 700; font-size: 15px; } .he-status { font-size: 13.5px; color: #cfdcea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .he-status.mine { color: #ffd76e; font-weight: 700; font-size: 16px; }
+.hed-facts { flex: 1; min-width: 0; line-height: 1.2; } .he-head { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .he-status { font-size: 13.5px; color: #cfdcea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .he-status.mine { color: #ffd76e; font-weight: 700; font-size: 16px; }
 .hed-points { flex: none; text-align: right; font: 700 21px/1 var(--display); color: #f2c65c; } .hed-points small { display: block; font: 12px/1.2 var(--text); color: #cfdcea; }
 .hed-strip { border-radius: 12px; padding: 7px; background: rgba(6,18,34,.42); }
 .he-board { display: flex; justify-content: center; gap: 5px; container-type: inline-size; }
@@ -12,7 +12,7 @@
 .he-board .hc.own { outline: 2px solid var(--seat); outline-offset: -1px; } .he-board .hc.off { filter: brightness(.6); } .he-board .hc.best { translate: 0 -3px; }
 .hed-row { display: flex; align-items: center; justify-content: space-between; min-height: 36px; margin-top: 6px; }
 .he-pot { display: flex; align-items: center; gap: 7px; font: 700 19px/1 var(--display); color: #f2c65c; } .he-pot .he-pile { --c: 24px; }
-.hed-sort { display: flex; align-items: center; gap: 4px; margin-left: auto; } .hed-sort small { font-size: 13px; color: #cfdcea; margin-right: 3px; } .hed-sort button { min-height: 34px; padding: 0 10px; border: 1px solid rgba(255,255,255,.28); border-radius: 9px; background: rgba(6,18,34,.42); color: #dce6f0; font-size: 13.5px; } .hed-sort button.on { background: #f2c65c; color: #1b1407; font-weight: 700; }
+.hed-sort { display: flex; align-items: center; gap: 4px; margin-left: auto; } .hed-sort small { font-size: 13px; color: #cfdcea; margin-right: 3px; } .hed-sort button { min-height: 40px; min-width: 44px; padding: 0 10px; border: 1px solid rgba(255,255,255,.28); border-radius: 9px; background: rgba(6,18,34,.42); color: #dce6f0; font-size: 13.5px; } .hed-sort button.on { background: #f2c65c; color: #1b1407; font-weight: 700; }
 .hed-help { min-height: 74px; box-sizing: border-box; border-radius: 12px; padding: 7px 10px; background: rgba(6,18,34,.42); font-size: 13.5px; line-height: 1.3; } .hed-help[hidden] { display: none; }
 .hed-help h4 { margin: 0; font: 700 16px/1.2 var(--display); color: #ffe3a0; display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; } .hed-help h4 small { font: 12.5px/1.5 var(--text); color: #cfdcea; white-space: nowrap; }
 .hed-may { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 4px; } .hed-may span { display: block; } .hed-may i { display: block; height: 5px; border-radius: 3px; margin-top: 2px; background: linear-gradient(90deg, #f2c65c var(--p), rgba(255,255,255,.16) var(--p)); } .hed-may b { float: right; }
@@ -45,3 +45,5 @@
 .hed-list span { width: 48px; height: 48px; box-sizing: border-box; border: 3px solid var(--seat); border-radius: 50%; overflow: hidden; font-size: 24px; } .hed-list b { display: block; font-size: 17px; line-height: 1.2; } .hed-list small { display: block; font-size: 13.5px; color: #cfdcea; } .hed-list .n { text-align: right; } .hed-list .n b { font: 700 20px/1.1 var(--display); color: #f2c65c; }
 @container (max-height: 545px) { .hed-outs, .hed-tip { display: none; } .hed-help { min-height: 56px; } }
 @container (max-width: 345px) { .hed-sort small { display: none; } }
+/* Held sideways: the table on the left, one's own cards and buttons on the right. */
+@container (min-width: 560px) and (max-height: 460px) { .hed-top, .hed-strip, .hed-help, .he-result { width: calc(50% - 6px); box-sizing: border-box; } .hed-mine { position: absolute; right: 10px; top: 8px; bottom: 90px; width: calc(50% - 6px); } .hed:has(.hed-amount:not([hidden])) .hed-mine { bottom: 134px; } .he-actions { position: absolute; right: 10px; bottom: 8px; width: calc(50% - 6px); } .hed-amount { position: absolute; right: 10px; bottom: 86px; width: calc(50% - 6px); } .hed-tip { display: none; } .hed-outs { display: block; } .he-result .won { display: none; } }

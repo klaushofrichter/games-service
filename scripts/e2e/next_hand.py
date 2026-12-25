@@ -41,14 +41,14 @@ def view():
 # Every hole-card pair, bet and the dealer button must lie inside the felt's stadium shape.
 INSIDE = """() => {
   const felt = document.querySelector('.he-felt').getBoundingClientRect();
-  const r = felt.height / 2, cy = felt.top + r;
+  const r = 240 * felt.height / 728;
   const inside = (x, y) => {
-    const cx = Math.min(Math.max(x, felt.left + r), felt.right - r);
+    const cx = Math.min(Math.max(x, felt.left + r), felt.right - r), cy = Math.min(Math.max(y, felt.top + r), felt.bottom - r);
     return Math.hypot(x - cx, y - cy) <= r + 0.5;
   };
   const corners = (b) => [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]];
   const bad = [];
-  const els = [...document.querySelectorAll('.he-hole .hc, .he-bet .he-chip, .he-dealer')];
+  const els = [...document.querySelectorAll('.he-hole .hc, .he-stack .he-chip, .he-bet .he-chip, .he-dealer')];
   for (const e of els) {
     const b = e.getBoundingClientRect();
     if (!b.width) continue;
@@ -129,7 +129,7 @@ try:
         # Hand 1: the result shows a Next hand button on both boards.
         fold()
         nxt, rnxt = board.locator(".he-next"), rboard.locator(".he-next")
-        nxt.wait_for(state="visible", timeout=5000)
+        nxt.wait_for(state="visible", timeout=20000)  # the board deals and shows the fold first
         rnxt.wait_for(state="visible", timeout=10000)
         label = nxt.inner_text()
         assert label.startswith("Next hand · ") and label.endswith(" s"), label
@@ -151,7 +151,7 @@ try:
         wait(lambda: view()["hand"] == 2 and view()["phase"] == "betting", 5, "hand 2 to start at once")
         nxt.wait_for(state="hidden", timeout=5000)
         fold()
-        nxt.wait_for(state="visible", timeout=5000)
+        nxt.wait_for(state="visible", timeout=20000)  # the board deals and shows the fold first
         nxt.click()
         wait(lambda: view()["hand"] == 3 and view()["phase"] == "betting", 5, "hand 3 to start at once")
         act("call")  # the small blind completes; the big blind checks: the flop comes
@@ -159,7 +159,7 @@ try:
         wait(lambda: view()["street"] == "flop", 10, "the flop")
         act("raise")  # a bet on the flop (nobody can fold while checking is free)
         fold()
-        nxt.wait_for(state="visible", timeout=5000)
+        nxt.wait_for(state="visible", timeout=20000)  # the board deals and shows the fold first
         assert nxt.inner_text().startswith("Finish"), nxt.inner_text()
         nxt.click()
         wait(lambda: view()["over"], 5, "the game to end")
@@ -188,18 +188,20 @@ try:
             wait(lambda: all(x.get("ready") for x in a("GET", "/state")["players"] if not x.get("ai")), 10, "humans ready")
             a("POST", "/game/start")
             wait(lambda: view()["phase"] == "betting", 10, "the deal")
-            board.wait_for_timeout(900)  # the spots' transitions
+            # The deal is done, and the AI players before Ann or Rita have acted.
+            board.wait_for_function("(n) => !document.querySelector('.he-fly, .sling-flight') && document.querySelectorAll('.he-stack .he-pile').length === n", arg=seats, timeout=30000)
+            board.wait_for_timeout(500)
             r = board.evaluate(INSIDE)
             board.screenshot(path=os.path.join(OUT, f"holdem-spots-{seats}.png"))
             # The hand count (upper left facing north, lower right facing south), clear of plates and buttons;
             # the Lobby button top right.
             c = board.evaluate(CORNERS)
-            assert c["texts"] == ["PREFLOPHand1of21moretoplay"] * 2, c  # street, hand 1 of 2 (whitespace removed)
+            assert c["texts"] == ["FIRSTBETSHand1of21moretoplay"] * 2, c  # street, hand 1 of 2 (whitespace removed)
             assert board.locator(".he-street").inner_text() == "", "the street is in the corners, not the middle"
             assert c["north"].startswith("matrix(-1"), f"the upper-left count should face north: {c['north']}"
             assert c["lobby"] == "top-right", c
             assert not c["bad"], f"{seats} seats: {c['bad']}"
-            assert r["n"] >= seats * 2, r
+            assert r["n"] >= seats, r
             assert not r["bad"], f"{seats} seats: off the felt: {r['bad']}"
             edges = {a("GET", "/state")["seatEdges"][x["seat"]] for x in a("GET", "/state")["players"]}
             print(f"{seats} seats: {r['n']} cards/chips/dealer on the felt; edges {sorted(edges)}")

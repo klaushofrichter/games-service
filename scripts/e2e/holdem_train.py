@@ -1,0 +1,225 @@
+"""Browser check of Hold'em on the night train (D-468): what fingers do on the phone and on the board.
+  python3 scripts/e2e/holdem_train.py out/
+
+A Table Host of its own (port 8152): Ann and Ben with a phone each, nobody else, so that the cards never decide what happens.
+- Cards lie face down; a finger held on them lifts them for this phone only, a tap turns them over; the order can be chosen.
+- Chips pushed over the edge call; two knocks on the phone's table check; cards pushed over the edge fold.
+- On the board: chips dragged to the middle call, two taps on one's cards check, cards dragged to the middle fold.
+- The result says who won and why to both sides of the table; the pot goes home; a player shows cards after a fold.
+- The players' window has the ranking; a portrait chosen on the phone is on the board; the card design goes to the phones.
+"""
+import os, sys, time
+from playwright.sync_api import sync_playwright
+from common import errors, join_phone, start_game, start_table, table_api, wait, watch
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
+os.makedirs(OUT, exist_ok=True)
+TABLE = "http://127.0.0.1:8152"
+host = start_table(8152, PUBLIC_URL=TABLE, TABLE_KEY="k", CLOUD_URL="", AI_DELAY_MS="100")
+a = table_api(TABLE)
+view = lambda: a("GET", "/game/board")["view"]
+
+
+def drag(page, x, y, to_x, to_y, steps=8):
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for i in range(1, steps + 1):
+        page.mouse.move(x + (to_x - x) * i / steps, y + (to_y - y) * i / steps)
+        page.wait_for_timeout(16)
+    page.mouse.up()
+
+
+def still(page):
+    """The phone's cards have settled (a tap lifts them a little, too)."""
+    page.wait_for_function("() => { const e = document.querySelector('.he-mine'); return !e.style.transform && !e.classList.contains('sling-drag'); }")
+
+
+def middle(loc):
+    b = loc.bounding_box()
+    return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+        board = b.new_page(viewport={"width": 1920, "height": 1080})
+        watch(board, "board")
+        board.goto(TABLE + "/board/")
+        board.wait_for_selector("text=Pick a game")
+        a("POST", "/layout", {"seats": 2})
+        decks = {}
+        for name in ("Ann", "Ben"):
+            d = b.new_context(viewport={"width": 390, "height": 760}, has_touch=True).new_page()
+            watch(d, name)
+            join_phone(d, name, base=TABLE, key="k")
+            decks[name] = d
+        a("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 6, "turnSeconds": 0, "showdownSeconds": 30}})
+        start_game(list(decks.values()), a)
+        for d in decks.values():
+            d.locator(".hed-card").nth(1).wait_for(timeout=10000)
+        who = lambda seat: next(x["name"] for x in view()["players"] if x["seat"] == seat)
+        turn = lambda: decks[who(view()["toAct"])]
+        settled = lambda: board.wait_for_function("() => !document.querySelector('.he-fly, .sling-flight')", timeout=20000)
+        acted = lambda before: wait(lambda: len(view()["log"]) != before[0] or view()["street"] != before[1] or view()["phase"] != before[2], 8, "the move to count")
+        now = lambda: (len(view()["log"]), view()["street"], view()["phase"])
+        ready = lambda d: d.locator(".he-actions:not([hidden])").wait_for(timeout=15000)
+
+        # Face down; held, the near edge comes up; let go, it is down again.
+        d = turn()
+        ready(d)
+        settled()
+        x, y = middle(d.locator(".he-mine"))
+        assert "Lift your cards" in d.inner_text(".hed-help")
+        d.mouse.move(x, y)
+        d.mouse.down()
+        d.locator(".he-mine.lift").wait_for()
+        assert "Lift your cards" not in d.inner_text(".hed-help")
+        d.wait_for_timeout(400)
+        d.screenshot(path=os.path.join(OUT, "holdem-phone-lift.png"))
+        d.mouse.up()
+        d.wait_for_timeout(50)
+        assert not d.locator(".he-mine.lift, .he-mine.open").count(), "the cards stayed up"
+        d.mouse.click(x, y)
+        d.locator(".he-mine.open").wait_for()
+
+        still(d)
+
+        # Hand 1. Chips over the phone's edge: a call. Then two knocks on the phone's table: a check, and the flop.
+        before = now()
+        cx, cy = middle(d.locator(".he-call .hed-chips"))
+        drag(d, cx, cy, cx, 40)
+        acted(before)
+        assert view()["log"][-1]["action"] == "call", view()["log"]
+        d = turn()
+        ready(d)
+        settled()
+        before = now()
+        sx, sy = middle(d.locator(".hed-strip"))
+        d.mouse.click(sx, sy)
+        d.mouse.click(sx, sy)
+        acted(before)
+        assert view()["street"] == "flop", view()["street"]
+        settled()
+
+        # The order of the cards: with the cards open, one row of five to seven, high to low.
+        d = turn()
+        ready(d)
+        if not d.locator(".he-mine.open").count():
+            d.mouse.click(*middle(d.locator(".he-mine")))
+            still(d)
+        d.click("[data-sort=value]")
+        names = d.eval_on_selector_all(".he-board .hc", "els => els.map((e) => e.getAttribute('aria-label').split(' of ')[0])")
+        rank = {**{str(n): n for n in range(2, 11)}, "jack": 11, "queen": 12, "king": 13, "ace": 14}
+        assert len(names) == 5 and [rank[n] for n in names] == sorted((rank[n] for n in names), reverse=True), names
+        assert d.locator(".he-board .own").count() == 2
+        d.click("[data-sort=dealt]")
+
+        # On the board: two taps on one's own cards check; chips to the middle bet; chips to the middle call.
+        seat = view()["toAct"]
+        spot = board.locator(f'.he-spot[data-seat="{seat}"]')
+        before = now()
+        hx, hy = middle(spot.locator(".he-hole"))
+        board.mouse.click(hx, hy)
+        board.mouse.click(hx, hy)
+        acted(before)
+        assert view()["log"][-1]["action"] == "check", view()["log"]
+        for want in ("bet", "call"):
+            settled()
+            seat = view()["toAct"]
+            board.locator(f'.he-spot[data-seat="{seat}"] .he-stack.mine').wait_for(timeout=8000)
+            before = now()
+            drag(board, *middle(board.locator(f'.he-spot[data-seat="{seat}"] .he-stack .he-pile')), 960, 540, 12)
+            acted(before)
+            assert want == "call" or view()["log"][-1]["action"] == want, view()["log"]
+        assert view()["street"] == "turn", view()["street"]
+        settled()
+
+        # One's chips laid out by a tap: dragged onto the pile, then the button says what they do.
+        seat = view()["toAct"]
+        board.locator(f'.he-spot[data-seat="{seat}"] .he-stack.mine').wait_for(timeout=8000)
+        board.mouse.click(*middle(board.locator(f'.he-spot[data-seat="{seat}"] .he-stack .he-pile')))
+        board.locator(".he-tray:not([hidden]) .he-coin").first.wait_for()
+        assert board.locator("[data-tray=go]").is_disabled()
+        drag(board, *middle(board.locator(".he-coin").first), *middle(board.locator(".he-lay")))
+        board.wait_for_timeout(100)
+        assert "20" in board.locator("[data-tray=go]").inner_text(), board.locator("[data-tray=go]").inner_text()
+        board.screenshot(path=os.path.join(OUT, "holdem-tray.png"))
+        before = now()
+        board.click("[data-tray=go]")
+        acted(before)
+        assert view()["log"][-1]["action"] == "bet" and view()["log"][-1]["to"] == 20, view()["log"]
+        assert board.locator(".he-tray").is_hidden()
+
+        # To the end with the buttons: who won and why, readable from both sides; the winner's plate has the badge.
+        while view()["phase"] == "betting":
+            d = turn()
+            ready(d)
+            before = now()
+            d.click(".he-call")
+            acted(before)
+        board.locator(".he-verdict.far:not([hidden]) h3").first.wait_for(timeout=15000)
+        r = view()["result"]
+        says = board.eval_on_selector_all(".he-verdict", "els => els.map((e) => [e.innerText, e.getBoundingClientRect().top < 540])")
+        assert len(says) == 2 and says[0][1] != says[1][1], says
+        for text, _ in says:
+            assert who(r["winners"][0]["seat"]) in text and r["winners"][0]["why"] and r["winners"][0]["why"] in text, (text, r)
+        assert board.locator(".he-badge").count() == len(r["winners"])
+        assert board.locator(".he-board .win, .he-hole .win").count() >= 5
+        board.wait_for_timeout(600)
+        board.screenshot(path=os.path.join(OUT, "holdem-result.png"))
+        d = decks[who(r["winners"][0]["seat"])]
+        assert "You win" in d.inner_text(".he-result")
+        d.screenshot(path=os.path.join(OUT, "holdem-phone-result.png"))
+        # The pot goes home by itself.
+        board.wait_for_function("() => !document.querySelector('.he-pot').innerText", timeout=12000)
+
+        # Hand 2: cards over the phone's edge fold; whoever won shows theirs the same way.
+        board.click(".he-next")
+        wait(lambda: view()["hand"] == 2, 5, "hand 2")
+        d = turn()
+        ready(d)
+        settled()
+        before = now()
+        x, y = middle(d.locator(".he-mine"))
+        drag(d, x, y, x, 30)
+        acted(before)
+        assert view()["phase"] == "handOver" and view()["result"]["byFold"]
+        winner = view()["result"]["winners"][0]["seat"]
+        d = decks[who(winner)]
+        d.locator(".he-result:not([hidden])").wait_for()
+        assert not view()["result"]["shown"]
+        d.wait_for_timeout(300)
+        x, y = middle(d.locator(".he-mine"))
+        drag(d, x, y, x, 30)
+        wait(lambda: str(winner) in view()["result"]["shown"], 5, "the cards to be shown")
+        board.locator(f'.he-spot[data-seat="{winner}"] .he-hole .hc:not(.back)').first.wait_for(timeout=8000)
+
+        # Hand 3: cards dragged to the board's middle fold.
+        board.click(".he-next")
+        wait(lambda: view()["hand"] == 3, 5, "hand 3")
+        ready(turn())
+        settled()
+        seat = view()["toAct"]
+        board.locator(f'.he-spot[data-seat="{seat}"] .he-hole.mine .hc').first.wait_for(timeout=8000)
+        before = now()
+        drag(board, *middle(board.locator(f'.he-spot[data-seat="{seat}"] .he-hole')), 960, 540, 12)
+        acted(before)
+        assert view()["phase"] == "handOver", view()["phase"]
+
+        # The players' window: the ranking. A portrait and a card design.
+        d = decks["Ann"]
+        d.click(".hed-who")
+        assert d.locator(".hed-list li").count() == 2 and d.locator(".hed-list .place").first.inner_text() == "1"
+        d.click("[data-close]")
+        d.click(".hed-me")
+        d.click("[data-design=modern]")
+        d.screenshot(path=os.path.join(OUT, "holdem-phone-sheet.png"))
+        d.click("[data-face=aviator]")
+        ann = next(x["seat"] for x in view()["players"] if x["name"] == "Ann")
+        wait(lambda: "aviator" in (board.locator(f'.he-face[data-seat="{ann}"] .he-pic').get_attribute("style") or ""), 6, "the portrait on the board")
+        assert d.locator(".he-mine .f-modern").count() == 2
+        b.close()
+    assert not errors, errors
+    print("PASS holdem_train")
+finally:
+    host.terminate()

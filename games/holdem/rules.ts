@@ -583,6 +583,8 @@ function publicView(s: State) {
     lastAction: s.lastAction,
     log: s.log,
     free: s.free,
+    // What everybody at the table can see that the player to act may do: the board lets them bet with their chips.
+    may: s.toAct === null ? null : legalActions(s, s.toAct),
     journey: { leg: legOf(s.hand, s.hands, s.legs), legs: s.legs, left: legLeft(s.hand, s.hands, s.legs), next: blindAt(s.baseBet, legOf(s.hand, s.hands, s.legs) + 1) },
     result: s.result,
     over: s.over,

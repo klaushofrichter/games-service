@@ -14,6 +14,9 @@ export function chipsOf(n, piles = 3, high = 6) {
   for (let i = 0; i < all.length; i += high) out.push(all.slice(i, i + high));
   return out;
 }
+/** One chip by its worth, for a finger to take. */
+export const COINS = CHIPS.map(([worth]) => worth);
+export const coin = (worth) => `<i class="he-chip one" style="--k:${CHIPS.find(([w]) => w === worth)?.[1] ?? 0};--i:0"></i>`;
 export const pile = (n, piles, high) => `<span class="he-pile">${chipsOf(n, piles, high).map((p) => `<span class="he-column">${p.map((k, i) => `<i class="he-chip" style="--k:${k};--i:${i}"></i>`).join("")}</span>`).join("")}</span>`;
 
 /** 1st, 2nd, 3rd … */

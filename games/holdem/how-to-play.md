@@ -2,54 +2,71 @@
 
 Win the most points by making the best poker hand, or by getting everyone else to fold.
 
-This is fixed-limit Texas Hold'em: every bet and raise has a set size. For 2 to 8 players. Points have no real-world value.
+This is Texas Hold'em in the saloon car of a night train, for 2 to 8 players. Points have no real-world value.
 
 ## In short
 
 - Your two cards are on your phone; five shared cards come out on the board.
-- Four betting rounds: before the flop, flop, turn and river. On your turn: fold, check or call, or bet or raise. Bets have fixed sizes.
+- Four betting rounds: before the flop, flop, turn and river. On your turn: fold, check or call, or bet or raise.
 - The best five-card hand at the showdown wins the pot, or the last player who has not folded.
-- Most points at the end wins.
+- The train stops at stations on the way, and there the bets go up. Most points at the last stop wins.
 
 ## What you see
 
-- **The board** shows the five shared cards, the pot, each player's bet, the dealer button **D**, and whose turn it is. Other players' cards stay face down until the showdown.
-- **Your phone** shows your two private cards, the shared cards, the pot, your points and your best hand so far. On your turn, the buttons appear.
+- **The board** shows the five shared cards, the pot, each player's points and bet as chips, the dealer button **D**, and whose turn it is. Beside every name is the player's place in the ranking.
+- **Your phone** shows your two private cards, face down.
 
-Never show your phone to the others: your two cards are only there.
+## Your cards on the phone
+
+| Do this | And this happens |
+|---|---|
+| Hold a finger on them | Their near edge comes up, for you only. Let go, and they are down again |
+| Tap them | They turn over, and stay open until the next tap |
+| Push them up, off the phone | You fold. When the hand is over, you show them to everybody |
+
+**Sort** puts your cards and the shared ones into one row, by value or by suit. The five that make your hand stand out.
+
+With *Phones help with the chances* on, the phone also tells you what you have, how many of all hands it beats now, what it may still become and how likely that is, and which cards would help next. It knows only your cards and the shared ones, nothing about the others.
+
+The button with the three people shows all players in order of their points. A tap on your portrait lets you choose another one, and the design of the cards on your phone.
+
+## Betting
+
+Use whatever you like best:
+
+| | On the phone | On the board |
+|---|---|---|
+| Check | **Check**, or knock twice on the shared cards | Two taps on your cards |
+| Call | **Call**, or push its chips up onto the table | Drag your chips to the middle |
+| Bet or raise | **Bet** or **Raise**, or push its chips up | Tap your chips, drag as many as you like onto your bet, and confirm |
+| Fold | **Fold**, or push your cards up | Drag your cards to the middle |
+
+On the board you can act only while it is your turn: your chips glow then.
+
+### How much
+
+With **fixed** bets every bet and raise has a set size: the bet of this part of the journey before the flop and on the flop, twice as much on the turn and river. There are at most four bets in a round (the big blind counts as the first one before the flop).
+
+With **free** bets (no limit) you choose: at least the big blind, a raise at least as large as the one before it, at most all your points. On the phone **−** and **+** change the amount, or take *½ pot*, *Pot* or *All in*.
+
+### All-in and side pots
+
+If you do not have enough points to call, you can call with everything you have. You are then **all in**: you stay in the hand but bet no more. You can only win as much from each player as you put in. The rest goes to side pots for the others.
+
+An all-in that is too small for a full raise (with fixed bets: less than half a bet) does not let players who already acted raise again.
 
 ## How a hand works
 
-1. The two players after the dealer post the **blinds**: half the small bet (rounded down), then one small bet. With two players, the dealer posts the smaller blind.
+1. The two players after the dealer post the **blinds**: half the bet (rounded down), then one bet. With two players, the dealer posts the smaller blind.
 2. Everyone gets two private cards. The first betting round starts with the player after the big blind.
 3. **Flop:** three shared cards. Betting round.
 4. **Turn:** a fourth shared card. Betting round.
 5. **River:** a fifth shared card. Last betting round.
-6. **Showdown:** all remaining hands are shown on the board and the best hand wins the pot. The next hand starts after a few seconds, or at once when someone taps **Next hand** on the board (**Finish** after the last hand).
+6. **Showdown:** the remaining hands are turned over and the best one wins the pot. The board says who won, with what, and why; the five winning cards are lit.
 
 After the flop, betting starts with the first player after the dealer. The dealer button moves one player clockwise each hand.
 
-## Your turn
-
-| Button | What it does |
-|---|---|
-| Fold | Give up this hand |
-| Check / Call | Pass, or match the current bet |
-| Bet / Raise | Put in one more bet |
-
-The button shows the exact amount you will pay now. **Fold** is greyed out when you can check for free.
-
-### Bet sizes and the cap
-
-- Before the flop and on the flop, a bet is the **small bet**.
-- On the turn and river, a bet is **twice the small bet**.
-- At most four bets per round (the big blind counts as the first one before the flop). Then, or when you can only call, the raise button says **Capped**.
-
-### All-in and side pots
-
-If you do not have enough points to call, you can call with everything you have. You are then **all-in**: you stay in the hand but bet no more. You can only win as much from each player as you put in. The rest goes to side pots for the others.
-
-An all-in that adds less than half a bet does not count as a raise: players who already acted have to match it, and may still raise.
+The winner may drag the pot home; after a few seconds it goes by itself. The next hand starts after a short pause, or at once with **Next hand** on the board.
 
 ## Winning a hand
 
@@ -58,23 +75,47 @@ An all-in that adds less than half a bet does not count as a raise: players who 
 - Your hand is the best five cards out of your two and the five shared cards.
 - If hands are the same kind, the higher cards win. If they are equal, the pot is split. An odd point goes to the first winner after the dealer.
 - An ace counts high, or low in A-2-3-4-5.
-- If everyone else folds, you win the pot and your cards are not shown.
+- If everyone else folds, you win the pot, and your cards stay secret unless you show them.
+
+## The journey
+
+The evening is a journey with up to six parts, about four hands each. At every station between them the bet goes up: to one and a half times the first one, then 2, 3, 4 and 6 times. A corner of the board shows how far the next stop is. With *Bets go up at the stations* off, the train does not stop and the bet stays.
+
+## AI players
+
+AI players fill free seats. Each is one of eight travellers. You choose who, or leave it to chance; it stays the same person for the whole game. They all play as well as they can, and each leans a little their own way:
+
+| Traveller | |
+|---|---|
+| The Colonel | Few hands, and those with force |
+| The Opera Singer | Loves the big scene: bets and bluffs a little more |
+| The Inventor | Counts everything, takes only risks that pay |
+| The Grandmother | Seems harmless, and waits with her good hands |
+| The Card Sharp | Likes the pots that nobody wants |
+| The Detective | No habits of his own: he watches how you play |
+| The Cook | Loves company and likes to see the cards |
+| The Countess | Nobody knows what comes next |
+
+They see only their own two cards and what everybody sees. What they do with their hands and faces while they play means nothing: it comes by chance.
 
 ## Time limit
 
-With a time limit, a countdown runs on your turn. When it runs out, you check if that is free; otherwise you fold.
+With a time limit, the ring around your portrait on the board runs down on your turn. When it runs out, you check if that is free; otherwise you fold.
 
 ## Settings
 
 | Setting | Default | What it does |
 |---|---|---|
+| Bets | Fixed | Fixed sizes, or free (no limit) |
+| Bets go up at the stations | on | See *The journey* |
 | Starting points | 500 | Points each player starts with |
-| Small bet (big blind) | 10 | Bet size; doubles on turn and river |
+| Small bet (big blind) | 10 | The first part's bet |
 | Hands to play | 20 | Number of hands (1–200) |
 | Seconds per decision (0 = no limit) | 30 | Time for each decision |
-| Seconds to show each result | 8 | Pause before the next hand (**Next hand** on the board skips it) |
+| Seconds to show each result | 10 | Pause before the next hand (**Next hand** on the board skips it) |
+| Phones help with the chances | on | See *Your cards on the phone* |
 
-AI players can be *tight* (plays only good hands) or *loose* (plays more hands and raises more often).
+While you play, the board's settings also have the **cards** (Classic, Modern, Travel posters, Night sky), the pace, the train's sound and the window blinds.
 
 ## Players out and leaving
 
@@ -84,7 +125,3 @@ AI players can be *tight* (plays only good hands) or *loose* (plays more hands a
 ## End of the game
 
 The game ends after the last hand, or when fewer than two players have points. The player with the most points wins. Players with the same top score share the win.
-
-## Tips
-
-> Folding weak starting hands saves points. Pairs and two high cards are worth playing.
