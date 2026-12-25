@@ -112,7 +112,7 @@ The board page and the deck page are the platform's. When a game starts they imp
 `update(view, events, info)` with every change. `info` carries what the platform knows and the game may use: the
 players and their seats, colours and where each sits on the board (`seatPositions`), timers, which seats this board
 may act for, the table's sound setting, the game's preferences. Both UIs are plain browser modules: no build step,
-no framework required; the board kit (`/shared/board-kit.js`) and the sling (`/shared/sling.js`) are there to use.
+no framework required; the board kit (`/shared/board-kit.js`) the sling (`/shared/sling.js`) and the card library (`/shared/cards.js`) are there to use.
 
 A remote player's browser gets the same pages and modules from the table, through the WebRTC data channel, so a game
 needs nothing special for remote play.

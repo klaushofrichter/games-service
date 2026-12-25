@@ -7,9 +7,9 @@
 .hed-points { flex: none; text-align: right; font: 700 21px/1 var(--display); color: #f2c65c; } .hed-points small { display: block; font: 12px/1.2 var(--text); color: #cfdcea; }
 .hed-strip { border-radius: 12px; padding: 7px; background: rgba(6,18,34,.42); }
 .he-board { display: flex; justify-content: center; gap: 5px; container-type: inline-size; }
-.he-board > * { --w: calc((100cqi - 20px) / 5); max-width: 72px; } .he-board .hc { --w: min(72px, calc((100cqi - 20px) / 5)); }
-.he-board.seven { gap: 3px; } .he-board.seven .hc { --w: min(60px, calc((100cqi - 18px) / 7)); }
-.he-board .hc.own { outline: 2px solid var(--seat); outline-offset: -1px; } .he-board .hc.off { filter: brightness(.6); } .he-board .hc.best { translate: 0 -3px; }
+.he-board > * { --w: calc((100cqi - 20px) / 5); max-width: 72px; } .he-board .gtc { --w: min(72px, calc((100cqi - 20px) / 5)); }
+.he-board.seven { gap: 3px; } .he-board.seven .gtc { --w: min(60px, calc((100cqi - 18px) / 7)); }
+.he-board .gtc.own { outline: 2px solid var(--seat); outline-offset: -1px; } .he-board .gtc.off { filter: brightness(.6); } .he-board .gtc.best { translate: 0 -3px; }
 .hed-row { display: flex; align-items: center; justify-content: space-between; min-height: 36px; margin-top: 6px; }
 .he-pot { display: flex; align-items: center; gap: 7px; font: 700 19px/1 var(--display); color: #f2c65c; } .he-pot .he-pile { --c: 24px; }
 .hed-sort { display: flex; align-items: center; gap: 4px; margin-left: auto; } .hed-sort small { font-size: 13px; color: #cfdcea; margin-right: 3px; } .hed-sort button { min-height: 40px; min-width: 44px; padding: 0 10px; border: 1px solid rgba(255,255,255,.28); border-radius: 9px; background: rgba(6,18,34,.42); color: #dce6f0; font-size: 13.5px; } .hed-sort button.on { background: #f2c65c; color: #1b1407; font-weight: 700; }
@@ -22,7 +22,7 @@
 .he-mine { --w: min(calc((100cqi - 14px) / 2), calc((100cqb - 4px) / 1.4), 210px); display: flex; gap: 10px; touch-action: none; cursor: grab; }
 .he-mine.gone { opacity: .28; }
 .hed-card { position: relative; width: var(--w); height: calc(var(--w) * 1.4); }
-.hed-card > .hc { position: absolute; inset: 0; } .hed-card .cover { transition: clip-path .16s; clip-path: inset(0); } .hed-card .flap { clip-path: inset(0 0 100% 0); transition: clip-path .16s, transform .16s; transform: translateY(100%); box-shadow: none; }
+.hed-card > .gtc { position: absolute; inset: 0; } .hed-card .cover { transition: clip-path .16s; clip-path: inset(0); } .hed-card .flap { clip-path: inset(0 0 100% 0); transition: clip-path .16s, transform .16s; transform: translateY(100%); box-shadow: none; }
 /* Lifted at the near edge: the back ends at the fold, and the underside looks over it. */
 .he-mine.lift .cover { clip-path: inset(0 0 47% 0); } .he-mine.lift .flap { clip-path: inset(0 0 53% 0 round 8px 8px 0 0); transform: translateY(6%); filter: drop-shadow(0 -3px 6px rgba(0,0,0,.5)); }
 .he-mine.open .cover { visibility: hidden; } .he-mine.open .flap { clip-path: none; transform: none; box-shadow: 0 5px 12px rgba(0,0,0,.45); }

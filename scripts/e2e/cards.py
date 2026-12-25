@@ -1,0 +1,80 @@
+"""Check of the card library (D-469): every card of every design, in the two usual shapes and with a game's own card.
+  python3 scripts/e2e/cards.py out/
+
+Draws them without a table and checks that every picture is there, no two cards look alike, the signs in the corners are
+whole. One sheet of each design goes to OUT, for a look at them all.
+"""
+import io, os, sys
+from PIL import Image, ImageChops
+from playwright.sync_api import sync_playwright
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
+os.makedirs(OUT, exist_ok=True)
+PUBLIC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "apps", "table-host", "public"))
+MIME = {".js": "text/javascript", ".css": "text/css", ".webp": "image/webp"}
+W, GAP = 120, 10
+missing, failed = [], []
+
+
+def serve(route):
+    path = route.request.url.split("x.test")[1]
+    file = PUBLIC + path
+    if path == "/":
+        route.fulfill(body="<!doctype html><link rel=stylesheet href=/shared/theme.css><link rel=stylesheet href=/shared/cards.css><body>", content_type="text/html")
+    elif os.path.isfile(file):
+        route.fulfill(path=file, content_type=MIME.get(os.path.splitext(file)[1], "text/plain"))
+    else:
+        missing.append(path)
+        route.fulfill(status=404, body="")
+
+
+DRAW = """async ([design, ratio, W, GAP]) => {
+  const { cardSet } = await import('/shared/cards.js');
+  const star = '<svg viewBox="0 0 100 100"><path d="M50 4 62 38 98 38 69 59 80 94 50 73 20 94 31 59 2 38 38 38z"/></svg>';
+  const set = cardSet({ designs: [design], ratio, extras: { joker: { name: 'Joker', sign: '★', mark: star } } });
+  document.body.style.cssText = `margin:0;padding:${GAP}px;background:#2d5a48;display:grid;grid-template-columns:repeat(13,${W}px);gap:${GAP}px;--w:${W}px;width:max-content`;
+  document.body.innerHTML = [...set.cards, 'back', null].map((c) => set.card(c)).join('');
+  // The pictures are there before anybody looks.
+  const urls = new Set([...document.querySelectorAll('.gtc *')].map((e) => getComputedStyle(e).backgroundImage.match(/url\\("(.+?)"\\)/)?.[1]).filter(Boolean));
+  await Promise.all([...urls].map((u) => { const i = new Image(); i.src = u; return i.decode().catch(() => {}); }));
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const bad = [];
+  for (const e of document.querySelectorAll('.gtc[role]')) {
+    const box = e.getBoundingClientRect(), name = e.getAttribute('aria-label');
+    if (Math.abs(box.height / box.width - ratio) > 0.01) bad.push(`${name}: ${box.width} x ${box.height}`);
+    for (const ix of e.querySelectorAll('.gtc-ix, .gtc-num')) {
+      if (getComputedStyle(ix).display === 'none') continue;
+      const range = document.createRange(); range.selectNodeContents(ix);
+      const r = range.getBoundingClientRect(), line = ix.getBoundingClientRect(); // a letter's own box is higher than what one sees of it
+      if (!r.width || r.left < box.left - 1 || r.right > box.right + 1 || line.top < box.top - 1 || line.bottom > box.bottom + 1) bad.push(`${name}: ${ix.className} is cut`);
+    }
+  }
+  return { bad, names: [...document.querySelectorAll('.gtc[role]')].map((e) => e.getAttribute('aria-label')), boxes: [...document.querySelectorAll('.gtc[role]')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }) };
+}"""
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    g = b.new_page(viewport={"width": 13 * (W + GAP) + GAP, "height": 960})
+    g.on("pageerror", lambda e: failed.append(str(e)))
+    g.route("http://x.test/**", serve)
+    g.goto("http://x.test/")
+    designs = g.evaluate("async () => (await import('/shared/cards.js')).DESIGNS.map((d) => d.id)")
+    for design in designs:
+        for ratio in (1.4, 1.5):
+            r = g.evaluate(DRAW, [design, ratio, W, GAP])
+            failed += [f"{design} {ratio}: {x}" for x in r["bad"]]
+            if len(r["names"]) != 53:
+                failed.append(f"{design}: {len(r['names'])} cards")
+            sheet = g.screenshot(full_page=True, path=os.path.join(OUT, f"cards-{design}-{ratio}.png"))
+            img = Image.open(io.BytesIO(sheet)).convert("RGB")
+            cut = [img.crop(tuple(round(v) for v in (x, y, x + w, y + h))) for x, y, w, h in r["boxes"]]
+            for i, one in enumerate(cut):
+                for j in range(i):
+                    if one.size == cut[j].size and ImageChops.difference(one, cut[j]).convert("L").point(lambda v: 255 if v > 60 else 0).histogram()[255] < 60:
+                        failed.append(f"{design} {ratio}: {r['names'][i]} looks like {r['names'][j]}")
+    b.close()
+failed += [f"no picture {m}" for m in sorted(set(missing))]
+for f in failed:
+    print("  " + f)
+assert not failed, f"{len(failed)} problems"
+print(f"PASS cards: {len(designs)} designs, 52 cards and an own one each, in two shapes")

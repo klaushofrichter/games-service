@@ -48,7 +48,7 @@ INSIDE = """() => {
   };
   const corners = (b) => [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]];
   const bad = [];
-  const els = [...document.querySelectorAll('.he-hole .hc, .he-stack .he-chip, .he-bet .he-chip, .he-dealer')];
+  const els = [...document.querySelectorAll('.he-hole .gtc, .he-stack .he-chip, .he-bet .he-chip, .he-dealer')];
   for (const e of els) {
     const b = e.getBoundingClientRect();
     if (!b.width) continue;
@@ -58,7 +58,7 @@ INSIDE = """() => {
   const hit = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
   const mid = [...document.querySelectorAll('.he-center .he-board, .he-center .he-pot, .he-center .he-msg, .he-center .he-next')]
     .filter((e) => !e.hidden && e.getBoundingClientRect().height).map((e) => [e.className, e.getBoundingClientRect()]);
-  for (const h of document.querySelectorAll('.he-hole .hc'))
+  for (const h of document.querySelectorAll('.he-hole .gtc'))
     for (const [c, r] of mid) if (hit(h.getBoundingClientRect(), r)) bad.push(c + ` covers a seat's cards`);
   return { n: els.length, bad };
 }"""
@@ -126,7 +126,7 @@ try:
           const push = list.push; list.push = function (...a) { all.push(...a); return push.apply(this, a); }; }""")
         start_game([ann, rdeck], a)
         # the board shows hand 1 before anyone acts (on a slow machine its module may still be loading)
-        board.locator(".he-hole .hc").first.wait_for(timeout=15000)
+        board.locator(".he-hole .gtc").first.wait_for(timeout=15000)
         seat = {x["seat"]: x["name"] for x in a("GET", "/state")["players"]}
 
         def act(name):

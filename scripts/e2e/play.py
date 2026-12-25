@@ -246,7 +246,7 @@ def holdem(browser, board):
         d.click("#ready")
     time.sleep(0.4)
     api("POST", "/game/start")
-    decks[0].wait_for_selector(".he-mine .hc")
+    decks[0].wait_for_selector(".he-mine .gtc")
     took = set()
     for step in range(60):
         v = api("GET", "/game/board")["view"]

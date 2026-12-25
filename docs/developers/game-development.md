@@ -273,7 +273,8 @@ in the SDK types until the next release, so a game that still has it keeps compi
 `@game-table/sdk` (`packages/sdk/src/index.ts`): `defineGame`, the types above, `createRng(seed)` (the same generator
 for tests and AI search), `count(n, "die", "dice")` → "one die", "three dice", `list(["Ann", "Bob", "Cleo"])` →
 "Ann, Bob and Cleo", `isReject(result)`, `mostAward`, `leastAward` (section 8).
-`@game-table/sdk/cards` (`packages/sdk/src/cards.ts`): a 52-card deck, a seeded `shuffle(items, ctx.random)`, poker
+`@game-table/sdk/cards` (`packages/sdk/src/cards.ts`): a deck of 52, 36, 32, 24 or 20 cards or of chosen ranks (`newDeck(32)`; how they
+look: *Playing cards*, section 9), a seeded `shuffle(items, ctx.random)`, poker
 hand evaluation (`bestHand`, `compareScores`, `HAND_NAMES`).
 
 ## 6. Players and seats
@@ -458,6 +459,35 @@ export function mount(root, ctx) {
 - **Performance:** the board may be a modest PC driving a large screen. Avoid endless CSS animations on large layers
   and rebuilding big SVG or DOM trees per frame; split static and moving layers, update only what changed, and move
   pieces with transforms or the Web Animations API (one animation along the whole path, not a step per frame).
+
+### Playing cards
+
+A game with playing cards need not draw them: the card library (`/shared/cards.js` and `/shared/cards.css`, D-469) has several
+designs, each with all 52 cards, for the board and the phones.
+
+```js
+import { useStyles } from "/shared/board-kit.js";
+import { cardSet } from "/shared/cards.js";
+useStyles("/shared/cards.css");
+const CARDS = cardSet({
+  deck: 32,                          // 52, 36, 32, 24, 20, or the ranks: "A23456"
+  designs: ["classic", "travel"],    // the ones your game offers, its standard first; you always pick
+  ratio: 1.5,                        // height for a width of 1 (1.4)
+  extras: { joker: { name: "Joker", sign: "★", art: ctx.assetUrl("joker.webp"), ink: "#6a2c91" } },
+  backs: { mine: ctx.assetUrl("back.webp") },
+});
+el.innerHTML = CARDS.card("Qh", { design: info.prefs?.cards });   // its width is the style --w of what it lies in
+```
+
+- Cards have the SDK's names (`"Td"`, section 5); `read` turns a game's own names into them. `card("back")` lies face down,
+  `card(null)` is an empty place, and anything that is not one of the game's cards is drawn as a back.
+- **Your own cards** (`extras`) get the frame of the design: `sign` in the corners, `art` (a picture) or `mark` (markup) in the
+  middle. Add them to the deck in your rules under the same name.
+- **The design is a look, not a rule:** offer it in the board's settings with `CARDS.options()` as a pref. Older or foreign ids
+  become your standard (`CARDS.design(id)`).
+- The designs are `classic`, `modern`, `travel` and `sky`; `scripts/e2e/cards.py` draws a sheet of each. A new design goes into the
+  library with all 52 cards. A change there shows in every game that offers the design, whatever the game's version.
+- The library is part of the platform: a game that uses it needs a table that has it.
 
 ### Settings: the table's and the game's
 

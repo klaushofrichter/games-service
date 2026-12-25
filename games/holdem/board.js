@@ -3,7 +3,7 @@
 // view at the end of a step. The travellers' little habits come by chance: they never say anything about their cards.
 import { esc, html, playerColor, playSound, remainingMs, ROT, seatPlates, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
-import { card, FACES, faceId } from "/games/holdem/assets/cards.js";
+import { CARDS } from "/games/holdem/assets/cards.js";
 import { CAST, coin, COINS, DISMAY, JOY, nth, pile, portrait } from "/games/holdem/assets/table.js";
 import { betsNow, betsNext, placeAt, sceneAt, upIn } from "/games/holdem/assets/journey.js";
 import { loadSounds, sounds as S, TRAIN, trainLevel, trainSound } from "/games/holdem/assets/sounds.js";
@@ -16,7 +16,7 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function mount(root, ctx = {}) {
-  for (const f of ["assets/cards.css", "assets/table.css", "board.css"]) useStyles(`/games/holdem/${f}`);
+  for (const f of ["/shared/cards.css", "/games/holdem/assets/table.css", "/games/holdem/board.css"]) useStyles(f);
   const url = ctx.assetUrl ?? ((p) => `/games/holdem/assets/${p}`);
   const box = html(`<div class="he-table">
     <div class="he-view north"><div class="he-scene a"></div><div class="he-scene b"></div><div class="he-poles"></div></div>
@@ -30,8 +30,8 @@ export function mount(root, ctx = {}) {
   root.appendChild(box);
   const $ = (s) => box.querySelector(s);
   let info = null, view = null, gone = false;
-  const face = () => faceId(info?.prefs?.cards);
-  const C = (c, cls = "") => card(c, { cls, face: face() }), back = () => card("back", { face: face(), picture: info?.prefs?.back === "train" });
+  const design = () => info?.prefs?.cards;
+  const C = (c, cls = "") => CARDS.card(c, { cls, design: design() }), back = () => CARDS.card("back", { design: design(), back: info?.prefs?.back });
   loadSounds(url);
 
   // ---------- places ----------
@@ -424,7 +424,7 @@ export function mount(root, ctx = {}) {
     draw(v);
   }
   async function steps(v, events) {
-    const seen = $(".he-board").querySelectorAll(".hc:not(.empty)").length;
+    const seen = $(".he-board").querySelectorAll(".gtc:not(.empty)").length;
     for (const e of events) {
       if (gone) return;
       if (e.name === "handStarted") {
@@ -683,7 +683,7 @@ export function mount(root, ctx = {}) {
       return [
         ...rule("turnSeconds", "Automatic fold after seconds (0 = wait)", 120),
         ...rule("showdownSeconds", "Next hand after seconds (0 = wait)", 60),
-        { type: "choice", label: "Cards", value: faceId(i.prefs?.cards), options: FACES.map((f) => ({ value: f.id, label: f.name, hint: f.hint })), onChange: (cards) => setPrefs({ cards }) },
+        { type: "choice", label: "Cards", value: CARDS.design(i.prefs?.cards), options: CARDS.options(), onChange: (cards) => setPrefs({ cards }) },
         { type: "choice", label: "Card backs", value: i.prefs?.back === "train" ? "train" : "plain", options: [{ value: "plain", label: "Plain", hint: "One quiet colour that goes with the cards." }, { value: "train", label: "Night train" }], onChange: (b) => setPrefs({ back: b }) },
         { type: "choice", label: "Pace", value: i.prefs?.pace ?? "normal", options: [{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "quick", label: "Quick" }], onChange: (pace) => setPrefs({ pace }) },
         { type: "choice", label: "Train sound", value: trainLevel(i.prefs), options: TRAIN.map(([value, label]) => ({ value, label })), onChange: (train) => setPrefs({ train }) },

@@ -1,0 +1,65 @@
+/* The card library's cards (cards.js, D-469). Everything is in parts of the width --w (--u: a hundredth of it), so a card looks
+   the same at every size; --ratio is its height for a width of 1. A game sets --w where it puts cards. */
+.gtc { --u: calc(var(--w, 96px) / 100); position: relative; flex: none; box-sizing: border-box; width: var(--w, 96px); height: calc(var(--w, 96px) * var(--ratio, 1.4)); border-radius: calc(var(--u) * 8);
+  overflow: hidden; background: #fbf7ea; color: #17191c; box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0,0,0,.45), inset 0 0 0 calc(var(--u) * 1) rgba(0,0,0,.18); font-family: var(--display); }
+.gtc svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.gtc-ix { position: absolute; z-index: 2; left: calc(var(--u) * 4); top: calc(var(--u) * 4); width: calc(var(--u) * 25); text-align: center; font: 700 calc(var(--u) * 34)/.95 var(--display); }
+.gtc-ix.ten { letter-spacing: -.12em; text-indent: -.1em; font-size: calc(var(--u) * 28); line-height: 1.12; }
+.gtc-ix svg { width: calc(var(--u) * 20); height: calc(var(--u) * 20); margin: calc(var(--u) * 1) auto 0; }
+.gtc-ix.turned { left: auto; top: auto; right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); transform: rotate(180deg); }
+.gtc.back { --back: #5c2230; background: var(--back); box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0,0,0,.4), inset 0 0 0 calc(var(--u) * 4) #efe6d2, inset 0 0 0 calc(var(--u) * 5.5) var(--back), inset 0 0 0 calc(var(--u) * 6.5) rgba(239,230,210,.35); }
+.gtc.back.b-modern { --back: #39434f; } .gtc.back.b-travel { --back: #1f5c5a; } .gtc.back.b-sky { --back: #232a55; }
+.gtc.back.art { background: var(--art) center/cover; box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0,0,0,.45); }
+.gtc.empty { background: rgba(255,255,255,.03); border: 2px dashed rgba(255,255,255,.18); box-shadow: none; }
+.gtc.win { box-shadow: 0 0 0 calc(var(--u) * 4) #f2c65c, 0 0 calc(var(--u) * 30) rgba(242,198,92,.85); }
+.gtc-pips { position: absolute; left: 39%; right: 39%; top: 14%; bottom: 14%; }
+.gtc-pips i { position: absolute; width: calc(var(--u) * 16); height: calc(var(--u) * 16); transform: translate(-50%,-50%); }
+.gtc-pips i.down { transform: translate(-50%,-50%) rotate(180deg); }
+.gtc-pips.ace i { width: calc(var(--u) * 52); height: calc(var(--u) * 52); }
+.gtc-court i { position: absolute; background-size: 400% 300%; }
+
+/* Classic */
+.gtc-classic.s-d, .gtc-classic.s-h { color: #b4161b; }
+.gtc-classic .gtc-court { position: absolute; left: 29%; right: 29%; top: calc((var(--ratio, 1.4) * 100 - 120.4) / 2 * var(--u)); bottom: calc((var(--ratio, 1.4) * 100 - 120.4) / 2 * var(--u)); border: calc(var(--u) * .8) solid #b08a45; border-radius: calc(var(--u) * 2); overflow: hidden; }
+.gtc-classic .gtc-court i { left: 0; right: 0; height: 50%; top: 0; background-image: url(cards/classic.webp); background-size: 730% 300%; }
+.gtc-classic .gtc-court i + i { top: 50%; transform: rotate(180deg); }
+
+/* Modern: signs to be read across the table, four colours */
+.gtc-modern { background: #fff; font-family: var(--text); }
+.gtc-modern.s-c { color: #0b8f4d; } .gtc-modern.s-d { color: #1464d8; } .gtc-modern.s-h { color: #dd1f34; } .gtc-modern.s-s { color: #14161a; }
+.gtc-modern .gtc-ix.gtc-ix { left: calc(var(--u) * 6); top: calc(var(--u) * 5); width: auto; font: 800 calc(var(--u) * 58)/.9 var(--text); letter-spacing: -.05em; }
+.gtc-modern .gtc-ix svg, .gtc-modern .gtc-ix.turned { display: none; }
+.gtc-modern .gtc-big { position: absolute; right: calc(var(--u) * 6); bottom: calc(var(--u) * 6); width: calc(var(--u) * 58); height: calc(var(--u) * 58); }
+.gtc-modern .gtc-crown { position: absolute; right: calc(var(--u) * 7); top: calc(var(--u) * 10); width: calc(var(--u) * 32); }
+
+/* Travel posters */
+.gtc-travel { color: #fff6df; box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0,0,0,.45), inset 0 0 0 calc(var(--u) * 3) #fff6df; }
+.gtc-travel.s-c { --a: #1f7a52; --b: #a9d8a1; } .gtc-travel.s-d { --a: #d9620f; --b: #ffd08a; } .gtc-travel.s-h { --a: #b81f45; --b: #ffb3bb; } .gtc-travel.s-s { --a: #12305f; --b: #6fa3dc; }
+.gtc-travel::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; box-shadow: inset 0 0 0 calc(var(--u) * 3) #fff6df; }
+.gtc-travel .gtc-rays { position: absolute; inset: 0; background: radial-gradient(circle at 50% 100%, #fff3cf 0 16%, transparent 16.5%), repeating-conic-gradient(from -90deg at 50% 100%, color-mix(in srgb, var(--a) 88%, #fff) 0 9deg, var(--a) 9deg 18deg); }
+.gtc-travel .gtc-rays::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -6%; height: 24%; border-radius: 50% 50% 0 0/90% 60% 0 0; background: var(--b); }
+.gtc-travel .gtc-num { position: absolute; left: 0; right: 0; top: 25%; text-align: center; font: 700 calc(var(--u) * 62)/1 var(--display); /* Over the corners, with a rim of the suit's colour: both are the same ivory. */ z-index: 2; text-shadow: calc(var(--u) * 2.6) calc(var(--u) * 0) 0 var(--a), calc(var(--u) * -2.6) calc(var(--u) * 0) 0 var(--a), calc(var(--u) * 0) calc(var(--u) * 2.6) 0 var(--a), calc(var(--u) * 0) calc(var(--u) * -2.6) 0 var(--a), calc(var(--u) * 1.9) calc(var(--u) * 1.9) 0 var(--a), calc(var(--u) * -1.9) calc(var(--u) * 1.9) 0 var(--a), calc(var(--u) * 1.9) calc(var(--u) * -1.9) 0 var(--a), calc(var(--u) * -1.9) calc(var(--u) * -1.9) 0 var(--a); }
+.gtc-travel .gtc-num.ten { top: 31%; font-size: calc(var(--u) * 54); letter-spacing: -.07em; text-indent: -.07em; }
+.gtc-travel .gtc-num.line { text-decoration: underline; text-decoration-thickness: calc(var(--u) * 5); text-underline-offset: calc(var(--u) * 6); }
+.gtc-travel .gtc-court i { inset: 0; background-image: url(cards/travel.webp); }
+.gtc-travel .gtc-ix { z-index: 1; left: 0; top: 0; width: calc(var(--u) * 33); padding: calc(var(--u) * 5) 0 calc(var(--u) * 4); border-radius: 0 0 calc(var(--u) * 9) 0; background: #fff6df; color: var(--a); font-size: calc(var(--u) * 31); }
+.gtc-travel .gtc-ix.turned { left: auto; top: auto; right: 0; bottom: 0; }
+.gtc-travel .gtc-ix.ten { font-size: calc(var(--u) * 27); }
+
+/* Night sky */
+.gtc-sky { background: radial-gradient(circle at 22% 68%, #fff 0 .5%, transparent 1%), radial-gradient(circle at 78% 22%, #fff 0 .7%, transparent 1.2%), radial-gradient(circle at 64% 84%, #cfe0ff 0 .5%, transparent 1%), radial-gradient(circle at 34% 30%, #cfe0ff 0 .4%, transparent .9%), radial-gradient(circle at 88% 60%, #fff 0 .4%, transparent .9%), radial-gradient(ellipse at 50% 50%, color-mix(in srgb, currentColor 34%, #0b1030), #0a0e28 75%);
+  box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0,0,0,.45), inset 0 0 0 calc(var(--u) * 1.6) color-mix(in srgb, currentColor 70%, #fff); }
+.gtc-sky.s-c { color: #5df0a5; } .gtc-sky.s-d { color: #ffc861; } .gtc-sky.s-h { color: #ff8aa8; } .gtc-sky.s-s { color: #9fd0ff; }
+.gtc-sky .gtc-ix { text-shadow: 0 0 calc(var(--u) * 5) #0a0e28, 0 0 calc(var(--u) * 9) #0a0e28; }
+.gtc-sky .gtc-ix svg, .gtc-sky .gtc-pips i { filter: drop-shadow(0 0 calc(var(--u) * 3) currentColor); }
+.gtc-sky .gtc-pips i { width: calc(var(--u) * 14); height: calc(var(--u) * 14); color: color-mix(in srgb, currentColor 45%, #fff); }
+.gtc-sky .gtc-pips.ace i { width: calc(var(--u) * 48); height: calc(var(--u) * 48); }
+.gtc-sky .gtc-lines { position: absolute; inset: 0; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1; opacity: .55; }
+.gtc-sky .gtc-lines polyline { vector-effect: non-scaling-stroke; fill: none; }
+.gtc-sky .gtc-court i { inset: 0; background-image: url(cards/sky.webp); }
+.gtc.win.gtc { box-shadow: 0 0 0 calc(var(--u) * 4) #f2c65c, 0 0 calc(var(--u) * 30) rgba(242,198,92,.85); }
+/* A game's own cards (extras): its picture in the middle, its sign in the corners, both in the design's frame. */
+.gtc-own { position: absolute; z-index: 1; left: 24%; right: 24%; top: 24%; bottom: 24%; display: grid; place-items: center; } .gtc-own img { max-width: 100%; max-height: 100%; }
+.gtc.s-x { color: var(--own-ink, #6a2c91); } .gtc-travel.s-x { color: #fff6df; --a: var(--own-ink, #6a2c91); --b: color-mix(in srgb, var(--a) 35%, #fff); }
+.gtc-sky.s-x { color: color-mix(in srgb, var(--own-ink, #6a2c91) 45%, #fff); }
+.gtc-modern.s-x .gtc-own { left: 36%; right: 6%; top: 46%; bottom: 6%; }

@@ -19,7 +19,7 @@ SCREENS = {"hd": (1280, 720), "laptop": (1366, 768), "fullhd": (1920, 1080), "4k
 GAMES = {
     "roulette": {"settings": {"rounds": 1, "bettingSeconds": 60}, "deck": ".rd-balance", "simultaneous": True},
     "pachisi": {"settings": {"turnSeconds": 60, "tokens": 2}, "deck": ".pc-what"},
-    "holdem": {"settings": {}, "deck": ".he-mine .hc"},
+    "holdem": {"settings": {}, "deck": ".he-mine .gtc"},
 }
 
 

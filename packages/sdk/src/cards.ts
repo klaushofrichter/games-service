@@ -8,9 +8,16 @@ export type Card = string;
 export const rankOf = (c: Card) => RANKS.indexOf(c[0]) + 2; // 2..14
 export const suitOf = (c: Card) => c[1];
 
-export function newDeck(): Card[] {
+/** The lowest rank of the usual decks: 36 cards from the six, 32 from the seven, 24 from the nine, 20 from the ten. */
+const LOWEST = { 52: "2", 36: "6", 32: "7", 24: "9", 20: "T" } as const;
+/**
+ * A deck, not shuffled: its number of cards (52, 36, 32, 24, 20), or its ranks ("A23456"). A game's own cards (a joker) are
+ * added by the game, with names that are no card's. The UI's card library (/shared/cards.js) draws the same decks.
+ */
+export function newDeck(size: keyof typeof LOWEST | string = 52): Card[] {
+  const ranks = typeof size === "string" ? size : RANKS.slice(RANKS.indexOf(LOWEST[size]));
   const d: Card[] = [];
-  for (const s of SUITS) for (const r of RANKS) d.push(r + s);
+  for (const s of SUITS) for (const r of ranks) d.push(r + s);
   return d;
 }
 

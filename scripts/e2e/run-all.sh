@@ -78,6 +78,7 @@ CHECKS=(
   "2    8  stick_cover.py"
   "3   30  holdem_train.py"
   "4   25  holdem_turned.py"
+  "3   10  cards.py"
 )
 SHARDS=4
 

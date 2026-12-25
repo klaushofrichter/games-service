@@ -60,10 +60,10 @@ CHECK = """(rot) => {
   const name = (e) => `${e.className} "${e.textContent.trim().slice(0, 24)}"`;
   const texts = see('.he-pot span:not([class]), .he-says.far, .he-msg, .he-verdict.far, .he-next, .he-pause, .he-bet > span:last-child, .he-act, .kit-plate, .he-count, .he-dealer').filter((e) => e.textContent.trim());
   texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { if (!a.contains(b) && !b.contains(a) && over(words(a), words(b))) bad.push(name(a) + ' on ' + name(b)); }));
-  const things = see('.he-hole .hc, .he-stack .he-pile, .he-bet .he-pile, .he-face'), middle = see('.he-board .hc, .he-says.far, .he-msg, .he-verdict.far, .he-pot, .he-next, .he-pause, .he-count');
-  for (const t of things) for (const m of middle) if (over(t.getBoundingClientRect(), m.classList.contains('hc') || m.tagName === 'BUTTON' ? m.getBoundingClientRect() : words(m), 2)) bad.push(name(m) + ' covers ' + t.className);
-  for (const m of see('.he-board .hc')) for (const t of texts) if (over(m.getBoundingClientRect(), words(t), 2)) bad.push(name(t) + ' on a shared card');
-  for (const e of [...texts, ...things, ...see('.he-board .hc')]) { const b = e.getBoundingClientRect(); if (b.left < 0 || b.top < 0 || b.right > 1920 || b.bottom > 1080) bad.push(name(e) + ' off the board'); }
+  const things = see('.he-hole .gtc, .he-stack .he-pile, .he-bet .he-pile, .he-face'), middle = see('.he-board .gtc, .he-says.far, .he-msg, .he-verdict.far, .he-pot, .he-next, .he-pause, .he-count');
+  for (const t of things) for (const m of middle) if (over(t.getBoundingClientRect(), m.classList.contains('gtc') || m.tagName === 'BUTTON' ? m.getBoundingClientRect() : words(m), 2)) bad.push(name(m) + ' covers ' + t.className);
+  for (const m of see('.he-board .gtc')) for (const t of texts) if (over(m.getBoundingClientRect(), words(t), 2)) bad.push(name(t) + ' on a shared card');
+  for (const e of [...texts, ...things, ...see('.he-board .gtc')]) { const b = e.getBoundingClientRect(); if (b.left < 0 || b.top < 0 || b.right > 1920 || b.bottom > 1080) bad.push(name(e) + ' off the board'); }
   // Turned to the reader: the way "down" goes on the shared cards.
   const a = Math.round(Math.atan2(...(([m]) => [m.b, m.a])([new DOMMatrix(getComputedStyle(document.querySelector('.he-center')).transform)])) * 180 / Math.PI);
   if (((a - rot) % 360 + 360) % 360) bad.push(`turned ${a}, not ${rot}`);

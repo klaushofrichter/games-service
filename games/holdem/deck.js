@@ -4,7 +4,7 @@
 // table are a check. What a hand is, and may become, is worked out here from your own cards and the shared ones.
 import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
-import { card, FACES, faceId, suit } from "/games/holdem/assets/cards.js";
+import { CARDS, suit } from "/games/holdem/assets/cards.js";
 import { CAST, nth, STYLES, PEOPLE, pile, portrait } from "/games/holdem/assets/table.js";
 import { upIn } from "/games/holdem/assets/journey.js";
 import { bestFive, chances, KINDS, RANKS, SUITS, toNumber } from "/games/holdem/assets/odds.js";
@@ -16,7 +16,7 @@ const HAND = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 40V20a4 4
 const WHO = `<svg viewBox="0 0 48 34" aria-hidden="true"><circle cx="24" cy="10" r="7"/><path d="M11 33c0-9 5-13 13-13s13 4 13 13z"/><circle cx="8" cy="13" r="5"/><circle cx="40" cy="13" r="5"/><path d="M0 31c0-7 3-10 8-10l3 1c-3 3-4 6-4 9zM48 31c0-7-3-10-8-10l-3 1c3 3 4 6 4 9z"/></svg>`;
 
 export function mount(root, ctx) {
-  for (const f of ["assets/cards.css", "assets/table.css", "deck.css"]) useStyles(`/games/holdem/${f}`);
+  for (const f of ["/shared/cards.css", "/games/holdem/assets/table.css", "/games/holdem/deck.css"]) useStyles(f);
   const url = ctx.assetUrl ?? ((p) => `/games/holdem/assets/${p}`);
   root.innerHTML = `<div class="hed">
     <header class="hed-top"><button type="button" class="hed-me" aria-label="Your picture and card design"></button><div class="hed-facts"><div class="he-head"></div><div class="he-status" role="status"></div></div><button type="button" class="hed-who" aria-label="Players">${WHO}</button><div class="hed-points he-stack"></div></header>
@@ -30,8 +30,8 @@ export function mount(root, ctx) {
   const box = root.querySelector(".hed"), $ = (s) => box.querySelector(s);
   let view = null, info = null, gone = false, open = recall("open") === "1", lift = false, sort = recall("sort") ?? "dealt", to = null, sending = false, tour = 0;
   const me = () => view.players.find((p) => p.seat === info.seat);
-  const design = () => faceId(recall("cards") ?? info?.prefs?.cards);
-  const C = (c, cls = "") => card(c, { cls, face: design() });
+  const design = () => CARDS.design(recall("cards") ?? info?.prefs?.cards);
+  const C = (c, cls = "") => CARDS.card(c, { cls, design: design() });
   const written = new WeakMap(), set = (el, m) => { if (written.get(el) !== m) (written.set(el, m), (el.innerHTML = m)); };
   /** One's own cards may be seen on this screen now. */
   const seen = () => open || lift || !!view?.result?.shown?.[info.seat];
@@ -146,7 +146,7 @@ export function mount(root, ctx) {
   }
   function drawCards() {
     const el = $(".he-mine"), p = me(), cards = sort === "dealt" ? view.myCards : [...view.myCards].sort(order[sort]);
-    if (!sling.busy()) set(el, cards.map((c) => `<div class="hed-card">${card("back", { cls: "cover", face: design(), picture: info.prefs?.back === "train" })}${C(c, "flap")}</div>`).join(""));
+    if (!sling.busy()) set(el, cards.map((c) => `<div class="hed-card">${CARDS.card("back", { cls: "cover", design: design(), back: info.prefs?.back })}${C(c, "flap")}</div>`).join(""));
     el.classList.toggle("open", open || !!view.result?.shown?.[info.seat]);
     el.classList.toggle("lift", lift);
     el.classList.toggle("gone", !!p?.folded && view.phase === "betting");
@@ -227,7 +227,7 @@ export function mount(root, ctx) {
     el.hidden = !show;
     if (!show) return;
     const taken = new Set(view.players.filter((p) => p.seat !== info.seat && !p.character).map((p) => p.face)), own = me()?.face ?? null, mine = recall("cards");
-    el.innerHTML = `<h3>Cards on this phone</h3><div class="hed-designs">${FACES.map((f) => `<button type="button" data-design="${f.id}" class="${design() === f.id ? "on" : ""}"><span>${card("Ks", { face: f.id })}${card("7h", { face: f.id })}</span>${f.name}</button>`).join("")}</div>
+    el.innerHTML = `<h3>Cards on this phone</h3><div class="hed-designs">${CARDS.designs.map((f) => `<button type="button" data-design="${f.id}" class="${design() === f.id ? "on" : ""}"><span>${CARDS.card("Ks", { design: f.id })}${CARDS.card("7h", { design: f.id })}</span>${f.name}</button>`).join("")}</div>
       ${mine ? `<button type="button" data-design="" style="width:100%;margin-bottom:14px">As on the table</button>` : ""}
       <h3>Your picture</h3><div class="hed-faces"><button type="button" data-face="" class="${own ? "" : "on"}" aria-label="Your first letter">${portrait({ name: me()?.name }, url)}</button>${Object.entries({ ...CAST, ...PEOPLE }).map(([id, n]) => `<button type="button" data-face="${id}" class="${own === id ? "on" : ""}" ${taken.has(id) ? "disabled" : ""} aria-label="${n}">${portrait({ face: id }, url)}</button>`).join("")}</div>
       <button type="button" class="primary" data-close style="width:100%;margin-top:18px">Done</button>`;

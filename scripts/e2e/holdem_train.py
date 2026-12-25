@@ -118,7 +118,7 @@ try:
             d.mouse.click(*middle(d.locator(".he-mine")))
             still(d)
         d.click("[data-sort=value]")
-        names = d.eval_on_selector_all(".he-board .hc", "els => els.map((e) => e.getAttribute('aria-label').split(' of ')[0])")
+        names = d.eval_on_selector_all(".he-board .gtc", "els => els.map((e) => e.getAttribute('aria-label').split(' of ')[0])")
         rank = {**{str(n): n for n in range(2, 11)}, "jack": 11, "queen": 12, "king": 13, "ace": 14}
         assert len(names) == 5 and [rank[n] for n in names] == sorted((rank[n] for n in names), reverse=True), names
         assert d.locator(".he-board .own").count() == 2
@@ -147,7 +147,7 @@ try:
             acted(before)
             assert view()["street"] == "turn" if want == "call" else view()["log"][-1]["action"] == want and len(view()["log"]) == logged + 1, view()["log"]
         assert view()["street"] == "turn", view()["street"]
-        board.wait_for_function("() => document.querySelectorAll('.he-board .hc:not(.empty)').length === 4", timeout=15000)
+        board.wait_for_function("() => document.querySelectorAll('.he-board .gtc:not(.empty)').length === 4", timeout=15000)
         settled()
 
         # A tap on one's chips shows where they may go; dropped elsewhere they come back, in the middle they bet.
@@ -222,7 +222,7 @@ try:
         x, y = middle(d.locator(".he-mine"))
         drag(d, x, y, x, 30)
         wait(lambda: str(winner) in view()["result"]["shown"], 5, "the cards to be shown")
-        board.locator(f'.he-spot[data-seat="{winner}"] .he-hole .hc:not(.back)').first.wait_for(timeout=8000)
+        board.locator(f'.he-spot[data-seat="{winner}"] .he-hole .gtc:not(.back)').first.wait_for(timeout=8000)
 
         # Hand 3: cards dragged to the board's middle fold.
         board.click(".he-next")
@@ -236,7 +236,7 @@ try:
         ready(turn())
         settled()
         seat = view()["toAct"]
-        board.locator(f'.he-spot[data-seat="{seat}"] .he-hole.mine .hc').first.wait_for(timeout=8000)
+        board.locator(f'.he-spot[data-seat="{seat}"] .he-hole.mine .gtc').first.wait_for(timeout=8000)
         before = now()
         drag(board, *middle(board.locator(f'.he-spot[data-seat="{seat}"] .he-hole')), 960, 540, 12)
         acted(before)
@@ -253,7 +253,7 @@ try:
         d.click("[data-face=aviator]")
         ann = next(x["seat"] for x in view()["players"] if x["name"] == "Ann")
         wait(lambda: "aviator" in (board.locator(f'.he-face[data-seat="{ann}"] .he-pic').get_attribute("style") or ""), 6, "the portrait on the board")
-        assert d.locator(".he-mine .f-modern").count() == 2
+        assert d.locator(".he-mine .gtc-modern").count() == 2
         # A tap on a character (a person may be one, too) brings out one of its habits; otherwise it stands still.
         d.click(".hed-me")
         d.click("[data-face=cook]")
