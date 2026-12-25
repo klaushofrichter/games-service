@@ -1,8 +1,9 @@
 // Game Table's USB stick (D-414): the page of this computer that the board links to (Advanced › This computer,
 // TABLE_COMPUTER_PAGE): choose a Wi-Fi network and type its password once (NetworkManager keeps it on the stick's memory
 // partition), the keyboard's layout, power off and restart, and back to the board.
-//   node computer-page.mjs --port 8090 --board http://localhost:8080/board/ [--progress FILE]
-// (--progress: the session's progress file of this start, for the starting page, D-442.)
+//   node computer-page.mjs --port 8090 --board http://localhost:8080/board/ [--progress FILE] [--drawn FILE]
+// (--progress: the session's progress file of this start, for the starting page, D-442; --drawn: written once that page
+// is drawn, for the cover over the browser, D-467.)
 // Only on 127.0.0.1, for the board's own browser: requests must name this page as their host, and a form sent to it
 // must come from it (Origin), so no other page, in this browser or on the network, can use it. No dependencies: the
 // Node.js of the table's package runs it; NetworkManager does the work through nmcli (its polkit rule allows the
@@ -550,7 +551,7 @@ async function restartTableDefault(file) {
   await run("pkill", ["-TERM", "-f", "launch.ts --kiosk"]);
 }
 
-export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile), zones = timeZones(), progress = null, publicRepos = String(env.GAME_TABLE_PUBLIC_REPOS ?? "").split(/[\s,]+/).filter(Boolean) } = {}) {
+export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile), zones = timeZones(), progress = null, drawn = null, publicRepos = String(env.GAME_TABLE_PUBLIC_REPOS ?? "").split(/[\s,]+/).filter(Boolean) } = {}) {
   let statusAsked = false;
   const tokens = phoneTokens();
   // Before a key's download, the clock set from the network (D-417), for at most 20 s.
@@ -580,6 +581,7 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
       // The page is a file (its origin "null"), so this one answer allows any origin: it holds only the start's steps.
       if (req.method === "GET" && url.pathname === "/boot-status.json") {
         if (!statusAsked) (statusAsked = true), console.log("starting page: on the screen, asking for the start's progress");
+        if (drawn && url.searchParams.has("drawn")) await writeFile(drawn, `${(Number(url.searchParams.get("drawn")) || 0) / 1000} s\n`).catch((e) => console.log(`starting page: ${e.message}`));
         return send(200, "application/json", await bootStatusJson(progress, publicRepos), { "access-control-allow-origin": "*" });
       }
       if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? "", url.searchParams.get("confirm") ?? ""));
@@ -698,7 +700,7 @@ if (import.meta.main) {
     const i = process.argv.indexOf(`--${n}`);
     return i > 0 ? process.argv[i + 1] : d;
   };
-  start(Number(arg("port", "8090")), arg("board", "http://localhost:8080/board/"), { starter: arg("starter", STARTER_DEFAULT), phonePort: Number(arg("phone-port", String(PHONE_PORT_DEFAULT))), progress: arg("progress", null) });
+  start(Number(arg("port", "8090")), arg("board", "http://localhost:8080/board/"), { starter: arg("starter", STARTER_DEFAULT), phonePort: Number(arg("phone-port", String(PHONE_PORT_DEFAULT))), progress: arg("progress", null), drawn: arg("drawn", null) });
   console.log(`computer page on http://127.0.0.1:${arg("port", "8090")}/`);
   try {
     qrcode();

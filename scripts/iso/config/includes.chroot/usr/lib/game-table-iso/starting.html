@@ -63,9 +63,15 @@ const local = (u, d) => {
 const BOARD = local(q.get("board"), "http://localhost:8080/board/");
 const STATUS = local(q.get("status"), "http://127.0.0.1:8090/boot-status.json");
 const HEALTH = new URL("/health", BOARD).href;
-const t0 = Date.now();
 const $ = (id) => document.getElementById(id);
 let leaving = false;
+
+// Drawn (D-467): two frames after the first, the computer page hears it, and the dark cover over the browser goes. Not
+// later than 3 s, whatever the browser says about its frames.
+const drawn = new Promise((done) => {
+  setTimeout(done, 3000);
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150)));
+}).then(() => fetch(`${STATUS}?drawn=${Math.round(performance.now())}`, { cache: "no-store", keepalive: true })).catch(() => {});
 
 // What the computer page says (boot-progress.mjs bootStatus): the line of what happens now, the steps, a note.
 const show = (s) => {
@@ -106,6 +112,7 @@ async function askTable() {
     $("now").textContent = "Opening the board…";
     document.querySelectorAll("li").forEach((li) => (li.className = "done"));
     document.body.dataset.state = "board";
+    await Promise.race([drawn, new Promise((r) => setTimeout(r, 4000))]);
     return location.replace(BOARD);
   } catch {
   } finally {
@@ -114,7 +121,7 @@ async function askTable() {
   setTimeout(askTable, 500);
 }
 
-setInterval(() => ($("time").textContent = Math.round((Date.now() - t0) / 1000) + " s"), 1000);
+setInterval(() => ($("time").textContent = Math.round(performance.now() / 1000) + " s"), 1000);
 askStatus();
 askTable();
 </script>

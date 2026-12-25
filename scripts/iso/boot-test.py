@@ -405,6 +405,9 @@ if b and a:
     # The clock (D-417): set from the network, the RTC left alone.
     sess = b.get("home/rw/table/.local/share/game-table-iso/session.log", "")
     sess = sess[sess.rfind("=== "):]
+    # The cover over the browser (D-467): on the screen, and gone because the page was drawn, not by its time limit.
+    print("  " + "\n  ".join(line for line in sess.splitlines() if "cover:" in line), flush=True)
+    expect("cover: on the screen" in sess and "(the starting page is drawn)" in sess, "B: the cover went when the starting page was drawn (D-467)")
     said = re.findall(r"clock: date -u: (\S+)", sess)
     if said:
         t = datetime.datetime.fromisoformat(said[-1].replace("Z", "+00:00"))
