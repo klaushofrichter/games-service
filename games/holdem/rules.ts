@@ -91,8 +91,10 @@ export interface Habits {
   bets: number; // of these, a bet or a raise
   faced: number; // bets they had to answer, on any street
   gave: number; // of these, folded
+  facedLate: number; // bets they had to answer after the flop
+  gaveLate: number; // of these, folded
 }
-const noHabits = (): Habits => ({ hands: 0, played: 0, raised: 0, turns: 0, bets: 0, faced: 0, gave: 0 });
+const noHabits = (): Habits => ({ hands: 0, played: 0, raised: 0, turns: 0, bets: 0, faced: 0, gave: 0, facedLate: 0, gaveLate: 0 });
 const noStats = (points: number): SeatStats => ({ peak: points, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null });
 
 const sum = (r: Record<number, number>) => Object.values(r).reduce((a, b) => a + b, 0);
@@ -388,6 +390,7 @@ function act(prev: State, seat: number, action: string, ctx: GameContext, to?: u
   s.lastAction = { seat, action: action === "raise" && prev.currentBet === 0 ? "bet" : action === "bet" && prev.currentBet > 0 ? "raise" : action, amount };
   const h = s.habits[seat];
   if (h && toCall > 0) h.faced++, action === "fold" && h.gave++;
+  if (h && toCall > 0 && s.street > 0) h.facedLate++, action === "fold" && h.gaveLate++;
   if (h && s.street > 0) h.turns++, (action === "bet" || action === "raise") && h.bets++;
   if (s.street === 0 && h) {
     const did = (what: (a: string) => boolean) => s.log.some((l) => l.seat === seat && what(l.action));
