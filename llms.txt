@@ -12,20 +12,23 @@
 
 Read the developer guide before writing or changing a game. It is the contract between games and the platform, written for language models as much as for people. The platform's code is the final word: `packages/sdk/src/index.ts` (the rules API) and `packages/protocol/src/index.ts` (the manifest schema and lobby types) in the public repository https://github.com/klaushofrichter/games-service. For a complete game repository of its own to copy (eight games, tests against the platform, CI), see the public example https://github.com/klaushofrichter/extra-games.
 
-Key rules for every game: rules are pure and deterministic (randomness only from `ctx.random()`, time only from `ctx.now()`, never mutate the given state); a seat's view never contains another seat's secrets; a running game always keeps all its players, and the platform owns joining, leaving, away phones and exchanging players (a game only reacts in `onSeatChanged`; `onSeatLeft` is never called); AI players read only their seat's view; a game needs no code for logs or saves from before 30 November 2026, which are no longer replayed (D-355); a game's version changes with every change in its folder.
+**The short way to a new game:** put it in a folder `my-games/games/<id>/` with `manifest.json`, `rules.ts`, `board.js`, `deck.js` and `how-to-play.md` (copy section 17 of the guide), clone games-service beside it, and run `scripts/local-table.sh --offline --no-pull --extra ../my-games` there (macOS or Linux, Node 26). There is no build step, and a game uses no npm packages.
+
+Key rules for every game: rules are pure and deterministic (randomness only from `ctx.random()`, time only from `ctx.now()`, never mutate the given state); a seat's view never contains another seat's secrets, nor does an event, which everyone gets; a running game always keeps all its players, and the platform owns joining, leaving, away phones and exchanging players (a game only reacts in `onSeatChanged`; `onSeatLeft` is never called); AI players read only their seat's view; a game needs no code for logs or saves from before 30 November 2026, which are no longer replayed (D-355); a game's version changes with every change in its folder.
 
 ## Developer guide
 
 - [Writing a game for Game Table](https://games.skylar.technology/docs/game-development.md): the full contract, with a checklist (the same file in the repository: https://raw.githubusercontent.com/klaushofrichter/games-service/main/docs/developers/game-development.md)
 - [Talking to the game without a move](https://github.com/klaushofrichter/games-service/blob/main/docs/developers/game-development.md#talking-to-the-game-without-a-move): quiet intents (`"quietIntents": [...]` in the manifest), for what the phone tells the game without making a move, such as the player's selection (Copper Pipes lays the picked fitting when the time runs out) or a tap that lights something on the board; handled, logged and replayed like any intent, never counted as moves (D-403)
-- [Everything in one file](https://games.skylar.technology/llms-full.txt): this index followed by the whole guide and the Docker runbook
+- [A complete small game](https://games.skylar.technology/docs/game-development.md) (the guide's section 17): every file of a card game with secret hands, a turn timer, an AI player, a board and a phone, with a test and how to play it; start from it
+- [Everything in one file](https://games.skylar.technology/llms-full.txt): this index followed by the whole guide, the rules SDK's source and the Docker runbook
 
 ## API reference (source)
 
 - [Rules SDK](https://raw.githubusercontent.com/klaushofrichter/games-service/main/packages/sdk/src/index.ts): `defineGame`, `GameDefinition` with every hook, `GameContext`, `SeatInfo`, `count`, `list`, `mostAward`, `leastAward`
-- [Cards helpers](https://raw.githubusercontent.com/klaushofrichter/games-service/main/packages/sdk/src/cards.ts): deck, seeded shuffle, poker hand evaluation
+- [Cards helpers](https://raw.githubusercontent.com/klaushofrichter/games-service/main/packages/sdk/src/cards.ts): 52-card deck, seeded shuffle of any list, poker hand evaluation
 - [Manifest schema and lobby types](https://raw.githubusercontent.com/klaushofrichter/games-service/main/packages/protocol/src/index.ts): `manifestSchema`, `GameSummary`, `GameAward`, `PlayerInfo`, `LobbyState`
-- [Board kit for UI modules](https://raw.githubusercontent.com/klaushofrichter/games-service/main/apps/table-host/public/shared/board-kit.js): seat plates, player colours, rotation, countdowns, sounds, styles
+- [Board kit for UI modules](https://raw.githubusercontent.com/klaushofrichter/games-service/main/apps/table-host/public/shared/board-kit.js): seat plates, player colours, countdowns, sounds, styles, scrolling and dragging on a turned board (developer guide, section 9, *The board kit*)
 - [Sling](https://raw.githubusercontent.com/klaushofrichter/games-service/main/apps/table-host/public/shared/sling.js): a card (or die, token) pushed off the top of a phone comes onto the board at the player's seat and flies to its place; drawn cards fly back (developer guide, section 10)
 - [Game log format](https://raw.githubusercontent.com/klaushofrichter/games-service/main/apps/table-host/src/log-format.md): records, move lists, replay
 

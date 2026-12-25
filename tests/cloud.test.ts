@@ -60,6 +60,7 @@ describe("cloud service", () => {
     expect((await fetch(`${base}/docs/cloud-state-reset.md`)).status).toBe(404); // the cluster runbooks stay unpublished
     const full = await (await fetch(`${base}/llms-full.txt`)).text();
     expect(full.startsWith(text) && full.includes(guide) && full.includes(local)).toBe(true);
+    expect(full).toContain("export interface GameDefinition"); // the SDK's source, for a reader who gets this file only
     // The install guides of the packages for one computer (D-257): served, linked from llms.txt and the website, each
     // with a section for an agent.
     const guides: string[] = [];

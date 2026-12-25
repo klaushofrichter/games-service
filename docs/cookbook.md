@@ -34,7 +34,7 @@ The agent follows the [local runbook](runbooks/local-docker.md): Part A (the tab
 extra games). No cloud service, no DNS entry, no HTTPS. With Node 26 instead of Docker, it can also run
 `CLOUD_URL= scripts/local-table.sh --extra ../extra-games` (README, *A table on your computer*).
 
-**It worked when** the board shows *Pick a game* with ten games (three to a page), and a phone that scans the QR code gets a seat.
+**It worked when** the board shows *Pick a game* with the built-in games and those of extra-games (three to a page), and a phone that scans the QR code gets a seat.
 Without a phone at hand, turn on *Advanced* (hammer and wrench) › *Developer* › *Games without a player at the table*,
 add AI players and press *Start game*; or turn on *Play from the board*; or ask the agent to run a simulation.
 
@@ -184,7 +184,7 @@ where a player acts, unless moves are made by touching the board (`boardIntents`
 
 - **For the computer:** `rules.ts`, pure functions on a JSON state. Randomness only from `ctx.random()` and time from
   `ctx.now()`, so every game can be replayed and checked.
-- **For players:** `how-to-play.md`, shown on the phones and the board, with the table's settings; an illustration
+- **For players:** `how-to-play.md`, shown on the phones, with the table's settings; an illustration
   helps.
 
 > Write the rules for players in how-to-play.md: short, with an example turn and a picture of the board.
@@ -215,7 +215,7 @@ about a player for a while. Every game draws them the same way (D-235), so ask f
 
 ### Player placement
 
-- `players` (how many), `seatLayouts` (2, 4, 6 or 8 seats) and `edges` (which edges of the table may have seats).
+- `players` (how many), `seatLayouts` (1, 2, 4, 6 or 8 seats; 1 for a solo game) and `edges` (which edges of the table may have seats).
 - `localSeat`: for a game with a front, like chess, where a single person at the table sits.
 - `dynamicPlayers`: whether people can join during a game.
 - Which way the board faces, and that text faces the player it is for. The seat names: glossary, *Seats and their
@@ -305,8 +305,8 @@ feature branch ──PR (squash)──▶ main ──release PR (merge commit)�
   `node .games-service/scripts/check-game-versions.ts --base origin/main --fix`).
 - Every decision goes into `docs/decisions.md` (D-nnn in games-service, E-nnn in extra-games) in the same pull
   request; release notes for games-service under `## [Unreleased]` in `CHANGELOG.md`.
-- **extra-games is tested on every pull request against the games-service ref in its `games-service.ref` (now
-  `main`), and every Monday against games-service `main`**, so a platform change that breaks a game shows up within a
+- **extra-games is tested on every pull request against the games-service ref in its `games-service.ref` (a commit of a
+  release, moved forward by a daily pull request), and every Monday against games-service `main`**, so a platform change that breaks a game shows up within a
   week. A game change that needs a platform change waits until the platform's pull request is merged.
 - A release: a pull request from `main` to `production`, merged when green. games-service then deploys by itself,
   with the release's version, and publishes a GitHub release; extra-games' `production` is picked up by the game

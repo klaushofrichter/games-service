@@ -9,6 +9,7 @@ export type { GameAward, GameSummary, Manifest };
 export interface SeatInfo {
   seat: number;
   playerId: string;
+  /** The player's name as shown everywhere; an AI player's ends in "(AI)". */
   name: string;
   kind: "human" | "ai";
   /** Board edge the seat is on; games use it to orient a player's area. */
@@ -20,6 +21,7 @@ export interface Intent {
   payload?: unknown;
 }
 
+/** What just happened, for the UIs to animate. Every board and every phone gets all of them: never put a secret in one. */
 export interface GameEvent {
   name: string;
   data?: unknown;
@@ -108,7 +110,9 @@ export interface StepDescription {
 }
 
 export interface GameDefinition<S = unknown> {
+  /** The first state. `settings` has every manifest setting, its default filled in; seat numbers (`ctx.seats`) may have gaps. */
   setup(ctx: GameContext, settings: Record<string, unknown>): S;
+  /** A player's move, checked in full: return a new state (never change the given one) or a reason to refuse, for people. */
   onIntent(state: S, seat: number, intent: Intent, ctx: GameContext): StepResult<S>;
   /** What one seat may see. Never include other seats' private data. */
   view(state: S, seat: number): unknown;
@@ -116,7 +120,9 @@ export interface GameDefinition<S = unknown> {
   boardView(state: S): unknown;
   /** Return a summary once the game is over, otherwise null. */
   isOver(state: S): GameSummary | null;
+  /** A timer the game set has run out. Return `{ state }` for one that no longer matters. */
   onTimer?(state: S, id: string, ctx: GameContext): StepResult<S>;
+  /** Someone took a free seat during the game; only with `dynamicPlayers: true` in the manifest. */
   onSeatJoined?(state: S, seat: SeatInfo, ctx: GameContext): StepResult<S>;
   /**
    * Another player took over a seat during the game (D-159): the board exchanged them for a person at the table, a

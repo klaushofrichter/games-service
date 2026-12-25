@@ -54,8 +54,9 @@ export function audio() {
 }
 
 /**
- * Play a game's sound effect if the table has sound on (`info.sound`). `make(ctx, t0)` schedules the Web Audio
- * nodes for it, starting at time t0; output goes through one gain node so effects share a sensible volume.
+ * Play a game's sound effect if the table has sound on (`info.sound`). `make(ctx, t0, out)` schedules the Web
+ * Audio nodes for it, starting at time t0, and connects them to `out`, one gain node, so effects share a sensible volume.
+ * Phones have no `info.sound`: there it always plays.
  */
 export function playSound(info, name, make) {
   if (info?.sound === false) return;
@@ -218,7 +219,8 @@ export function remainingMs(info, id) {
 
 /**
  * Standard player plates at each seat, rotated to face their edge. `extra(seat, player)` may return
- * HTML for a second line (score, balance, cards left). Returns the container for re-use.
+ * HTML for a second line (score, balance, cards left); `opts.active` is the seat whose plate glows. Returns the container
+ * for re-use.
  */
 export function seatPlates(layer, info, extra = () => "", opts = {}) {
   let box = layer.querySelector(":scope > .kit-plates");

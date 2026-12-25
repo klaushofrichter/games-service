@@ -133,6 +133,7 @@ const settingSchema = z.object({
   min: z.number().optional(),
   max: z.number().optional(),
   values: z.array(z.string()).optional(),
+  /** Give every setting one: without it a number can't be chosen, and any other value reaches the rules as undefined. */
   default: z.unknown().optional(),
   label: z.string().optional(),
   /** How far one tap on − or + moves a number in the board's settings (D-090). */
@@ -258,6 +259,7 @@ export const manifestSchema = z.object({
     (e) => e.includes("north") && e.includes("south"),
     "every game must support north and south",
   ),
+  /** Reserved: nothing reads it. */
   seatConstraints: z.unknown().nullable().optional(),
   /**
    * Where a single player at the table sits (D-128b): when exactly one human plays at the table (the others remote or
@@ -266,13 +268,16 @@ export const manifestSchema = z.object({
    * front side, e.g. Chess, where the remote players' boards turn to them by themselves (D-059).
    */
   localSeat: z.enum(["north", "east", "south", "west"]).optional(),
+  /** People who join during a game take a free seat (`onSeatJoined`); otherwise they wait for the next game. */
   dynamicPlayers: z.boolean().default(false),
+  /** The board control API may save the running game and end it (`POST /game/save`). Resuming a save doesn't exist yet. */
   saveGame: z.boolean().default(false),
   settings: z.array(settingSchema).superRefine(checkPictures).superRefine(checkGroups).transform(resolveSettingGroups).default([]),
   ai: z
     .object({
       supported: z.boolean(),
       options: z.array(aiOptionSchema).superRefine(checkPictures).default([]),
+      /** Reserved: nothing reads it. */
       hostConfig: z.array(z.unknown()).default([]),
       /**
        * Time an AI player may think about one move before the game pauses and the board offers "Play now" (D-112).
@@ -288,7 +293,9 @@ export const manifestSchema = z.object({
       notice: z.string().max(600).optional(),
     })
     .default({ supported: false, options: [], hostConfig: [], timeoutSeconds: 20, worker: false }),
+  /** AI-only games without a board (needs `ai.supported` and an `ai()`). Only `supported` is read. */
   simulation: z.object({ supported: z.boolean(), headless: z.boolean() }).default({ supported: false, headless: false }),
+  /** `false`: while the game runs, remote boards may not use the table's controls; their player's own moves still work. */
   remoteBoardControl: z.boolean().default(true),
   /**
    * Intents a player may also send by touching the board (D-102), e.g. Pachisi's "move": tapping a token on the table's
@@ -316,6 +323,7 @@ export const manifestSchema = z.object({
    * it toward any edge, without the turn button, and the Lobby button moves beside its corner to make room.
    */
   facing: z.enum(["north-south", "any"]).default("north-south"),
+  /** Reserved, like `permissions`: nothing reads them. */
   deck: z.object({ minWidth: z.number().optional(), orientation: z.string().optional() }).optional(),
   permissions: z.array(z.string()).default([]),
   /**

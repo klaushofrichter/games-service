@@ -112,7 +112,7 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 | **Event** | What just happened, sent with a view for the UIs to animate (a card played, a die rolled). | `events` | — |
 | **View** | What one seat may see, drawn by its deck. | `view` | state (the state is everything) |
 | **Board view** | What everyone may see, drawn by the board. | `boardView` | public state |
-| **Rules for players** | The game's how-to-play, shown on the phones and the board. | `how-to-play.md` | manual, help |
+| **Rules for players** | The game's how-to-play, shown on the phones. | `how-to-play.md` | manual, help |
 | **Awards** | The cards at the end of a game: who did the most (or least) of something. | `mostAward`, `leastAward` | achievements, badges |
 | **Version** | A game's (and a release's) calendar version, `YYYY.MM.DD.N`. | `version` | — |
 

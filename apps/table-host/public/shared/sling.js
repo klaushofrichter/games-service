@@ -37,7 +37,7 @@ export const SLING_MS = { flyMin: 390, flyPerPx: 0.68, flyMax: 840, toSeat: 630,
  * - `line()`: optional, a height on the page (clientY, e.g. the bottom of a status box): let go with the thing's
  *   middle above it and it is played toward the middle, without pushing it all the way off (D-193). While it is above
  *   the line, it and `area` have the class `sling-armed`. Off the top, left, middle or right still count.
- * - `speed()`: the board's animation speed (1 = normal), for `receive`.
+ * - `speed()`: the board's `speed()` (a factor on durations, 1 = normal), for `receive`.
  * - `tilt` (true): the thing leans with sideways movement, and the board shows the same angle.
  */
 export function slingDeck(area, ctx, opts = {}) {
@@ -172,7 +172,7 @@ export function slingDeck(area, ctx, opts = {}) {
   for (const [type, fn] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up]]) area.addEventListener(type, fn, { signal: listening.signal });
 
   return {
-    /** True while something is being dragged or slung: re-render the hand after it (`whenFree`). */
+    /** True while something is being dragged or slung: re-render the hand after it. */
     busy: () => !!drag,
     /**
      * Let `el` (just drawn, already in place) come in at the top of the area, after the board has thrown it this
@@ -205,7 +205,7 @@ export function slingDeck(area, ctx, opts = {}) {
  * opts:
  * - `render(item, { back })`: the thing's markup, `size.w` × `size.h` board pixels; `item` is null for the back.
  * - `size`: `{ w, h }` on the board (default 120 × 180, a playing card).
- * - `speed()`: 1 = normal; 1.5 is half as fast again.
+ * - `speed()`: multiplies every duration: 1 = normal, 2 = twice as slow.
  * - `spread` (160): how far the phone's left-right position moves the thing along the edge.
  */
 export function slingBoard(root, opts = {}) {

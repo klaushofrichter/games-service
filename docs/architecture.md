@@ -48,7 +48,7 @@ games/<id>/
   rules.ts          the rules: pure functions on a JSON state (runs on the Table Host)
   board.js          the board UI: draws the board view, animates events (runs in the board's browser)
   deck.js           the phone UI: draws one player's view, sends their moves (runs in each phone's browser)
-  how-to-play.md    the rules for players, shown on the phones and the board
+  how-to-play.md    the rules for players, shown on the phones
   assets/           images, sounds, shared code for both UIs
 ```
 
@@ -96,10 +96,10 @@ import the SDK by name (`@game-table/sdk`), and the host provides it.
 | --- | --- |
 | Lobby, seats, seat layouts, names, colours, the QR code, joining | Which seat layouts and edges suit it (`manifest.json`) |
 | Phones going away and coming back, *Leave*, exchanging a player, watchers | `onSeatChanged` (names and a person-or-AI flag kept in the state), `canContinueWithout` (only if the game truly cannot go on), `onSeatJoined` (with `dynamicPlayers`) |
-| Remote players and watchers (invites, WebRTC), the remote board's turning | Nothing: it draws for `info.frontEdge` like any board |
+| Remote players and watchers (invites, WebRTC), the remote board's turning | Nothing special: it turns its drawing to `info.rotation` as on any board |
 | AI scheduling, its time limit, pausing when something is wrong | `ai()`: one intent for one seat, from that seat's view |
 | Timers' clock, pauses, the turn countdown in `info.timers` | Which timers exist and what happens when they fire |
-| Seat plates, the board's settings window, sound on or off, rules window | The board UI inside: the game's look, its preferences, its sounds |
+| Seat plates (a kit function the game calls), the board's settings window, sound on or off, the phones' rules sheet | The board UI inside: the game's look, its preferences, its sounds |
 | Logs, replay checks, the Game Viewer, simulations, statistics | `describe` (readable moves), `isOver` (result, table, awards) |
 | The sling: dragging on the phone, live gestures, flights on the board | What can be slung, what it means (an intent), what it looks like |
 
