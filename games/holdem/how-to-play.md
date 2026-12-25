@@ -36,10 +36,10 @@ Use whatever you like best:
 
 | | On the phone | On the board |
 |---|---|---|
-| Check | **Check**, or knock twice on the shared cards | Two taps on your cards |
+| Check | **Check**, or knock twice on the shared cards | Two taps on your cards, or drag your chips to the right of them |
 | Call | **Call**, or push its chips up onto the table | Drag your chips to the right of your cards |
 | Bet or raise | **Bet** or **Raise**, or push its chips up | Drag your chips to the middle |
-| Fold | **Fold**, or push your cards up | Drag your cards to the middle |
+| Fold | **Fold**, or push your cards up | Drag your cards to the middle, or onto the folded ones |
 
 On the board you can act only while it is your turn: your chips glow then. While you drag them, the places they may go to light up and say what they do. Let go anywhere else, and they go back. A tap on your chips shows the places, too.
 
@@ -68,7 +68,7 @@ An all-in that is too small for a full raise (with fixed bets: less than half a 
 
 After the flop, betting starts with the first player after the dealer. The dealer button moves one player clockwise each hand.
 
-The winner may drag the pot home; after a few seconds it goes by itself. **Next hand** goes on; a setting lets the table go on by itself after a while.
+The winner may drag the pot home; after a few seconds it goes by itself. **Next hand** goes on: when everybody has tapped it on their phone, or at once with one tap on the table's board. A setting lets the table go on by itself after a while. Somebody whose phone is away holds nobody up.
 
 Folded cards go to a pile beside the shared ones. When the hand is over, everybody's cards are shown, the folded ones marked, so you can see who bluffed. With *Show folded hands after a round* off they stay secret, as at a card table.
 
@@ -85,7 +85,7 @@ Folded cards go to a pile beside the shared ones. When the hand is over, everybo
 
 ## The journey
 
-The evening is a journey with up to six parts, about four hands each. At every station between them the bet goes up: to twice the first one, then 3, 4, 6 and 8 times. A sign shows the bets that count at the start and at every station and waits until somebody taps it, on the board or with **Continue** on a phone (a setting gives it a time); and two corners of the board show the bet and when it goes up next. With *Bets go up at the stations* off, the train does not stop and the bet stays.
+The evening is a journey with up to six parts, about four hands each. At every station between them the bet goes up: to twice the first one, then 3, 4, 6 and 8 times. A sign shows the bets that count at the start and at every station and waits until everybody has tapped **Continue** on their phone, or somebody taps it on the table's board (a setting gives it a time); and two corners of the board show the bet and when it goes up next. With *Bets go up at the stations* off, the train does not stop and the bet stays.
 
 ## AI players
 

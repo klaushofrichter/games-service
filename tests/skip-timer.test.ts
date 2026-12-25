@@ -19,7 +19,7 @@ async function toResult() {
   await t.ok("POST", "/game/start");
   const seats = Object.fromEntries(t.host.table.state().players.map((p) => [p.seat!, p.name === "Ann" ? ann : ben]));
   decks = seats;
-  expect((await ann.request("game", "intent", { name: "go" })).type).toBe("ack"); // the sign with the bets
+  for (const d of [ann, ben]) expect((await d.request("game", "intent", { name: "go" })).type).toBe("ack"); // the sign with the bets
   const v = view();
   const r = await decks[v.toAct!].request("game", "intent", { name: "fold" });
   expect(r.type).toBe("ack");

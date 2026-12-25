@@ -19,9 +19,10 @@
 .he-board .gtc.dim, .he-hole .gtc.dim, .he-two .gtc.dim { filter: brightness(.55); }
 /* Between the cards and the brass line on the felt there is room for one line of words; none may lie on it. */
 .he-below { position: absolute; left: 0; right: 0; top: 334px; height: 68px; display: flex; align-items: center; justify-content: center; gap: 18px; }
-.he-below:not(.he-end) .he-msg:not(:empty), .he-says .he-msg:not(:empty) { padding-left: 20px; border-left: 2px solid rgba(242,198,92,.45); } .aiming .he-below > *, .aiming .he-says { opacity: 0; }
+.he-below:not(.he-end) .he-msg:not(:empty), .he-says .he-msg:not(:empty) { padding-left: 20px; border-left: 2px solid rgba(242,198,92,.45); }
 /* Folded cards, face down in a pile beside the shared ones. */
 .he-muck { position: absolute; left: 92px; top: 108px; width: 160px; height: 224px; --w: 160px; } .he-muck > div { position: absolute; inset: 0; } .he-muck .gtc { position: absolute; left: 0; top: 0; } .he-muck .gtc + .gtc { rotate: 5deg; translate: 5px 2px; }
+.he-pair { position: relative; width: 160px; height: 224px; --w: 160px; } .he-pair .gtc { position: absolute; left: 0; top: 0; } .he-pair .gtc + .gtc { rotate: 5deg; translate: 5px 2px; } .he-hole.carried .gtc { visibility: hidden; }
 .he-says.far { position: absolute; left: 0; right: 0; top: 38px; height: 68px; display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 18px; transform: rotate(180deg); } .he-says[hidden] { display: none; } .he-potsays { font: 30px/1 var(--display); color: var(--ink); } .he-potsays b { color: #f2c65c; }
 .he-pot { display: flex; align-items: center; gap: 14px; font: 30px/1 var(--display); color: var(--ink); white-space: nowrap; touch-action: none; }
 .he-pot b { color: #f2c65c; font-size: 36px; }
@@ -29,15 +30,15 @@
 .he-pot.drag { cursor: grab; } .he-pot.drag .he-pile { filter: drop-shadow(0 0 12px #f2c65c); }
 .he-msg { text-align: center; font-size: 28px; line-height: 1.2; color: var(--ink); text-shadow: 0 2px 4px rgba(0,0,0,.6); }
 .he-msg b { font-weight: 700; }
-.he-msg.result { flex: 1; }
+.he-below.he-end { gap: 22px; }
 .he-clock { font-family: var(--mono); color: #f2c65c; }
-.he-next { flex: none; min-width: 220px; min-height: 56px; font-size: 22px; }
+.he-next { flex: none; min-width: 190px; min-height: 46px; padding: 0 20px; font-size: 21px; }
 /* The buttons: brass and burgundy, as the train's doors; the platform's Lobby button and its neighbours too (looks only). */
 .he-table button, body:has(.he-table) :is(#lobby-button, #result-button, #stats-button) { border: 2px solid #b98a43; border-radius: 10px; background: linear-gradient(180deg, #5c1f2b, #3a0f1a); color: #f6dfae; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 700; letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0,0,0,.6); box-shadow: inset 0 0 0 3px #3a0f1a, inset 0 0 0 4px rgba(242,198,92,.45), 0 4px 12px rgba(0,0,0,.5); }
 .he-table button.primary { background: linear-gradient(180deg, #f6d98c, #c8923a 55%, #a87526); border-color: #ffe9b4; color: #2a0b12; text-shadow: 0 1px 0 rgba(255,240,200,.6); box-shadow: inset 0 0 0 3px #d9a94e, inset 0 0 0 4px rgba(58,15,26,.5), 0 4px 14px rgba(0,0,0,.55); }
 .he-table button:disabled { opacity: .5; }
 .he-next[hidden], .he-pause[hidden] { display: none; }
-.he-pause { flex: none; min-height: 56px; padding: 0 20px; font-size: 20px; }
+.he-pause { flex: none; min-height: 46px; padding: 0 18px; font-size: 19px; }
 
 /* A place at the table: points, cards, bet; turned to its player. */
 .he-spot { position: absolute; width: 0; height: 0; }
@@ -55,6 +56,7 @@
 .he-bet .he-pile { --c: 35px; }
 /* On the cards, not beside them: there the pot and the message have their line. */
 .he-act { position: absolute; z-index: 2; pointer-events: none; left: 0; top: 0; transform: translate(-50%,-50%); padding: 5px 16px; border-radius: 14px; background: rgba(12,7,8,.86); border: 1px solid #b98a43; color: #ffe3a0; font: 700 24px/1.1 var(--text); white-space: nowrap; } .he-act.after { top: 52px; font-size: 20px; }
+.he-knock { left: 0; top: -58px; transform: translate(-50%,-50%); padding: 4px 14px; border-radius: 10px; background: rgba(12,7,8,.72); color: #ffe3a0; font: 700 19px/1.15 var(--display); white-space: nowrap; pointer-events: none; z-index: 2; } .he-knock[hidden] { display: none; }
 .he-dealer { position: absolute; z-index: 2; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffdf4, #e2d6b8); color: #1b1a17; display: grid; place-items: center; font: 800 22px var(--text);
   box-shadow: 0 0 0 3px #b98a43, 0 5px 12px rgba(0,0,0,.55); transform: translate(-50%,-50%); transition: left .7s, top .7s; }
 
@@ -84,13 +86,12 @@
 .he-sign { position: absolute; z-index: 8; left: 50%; top: 50%; padding: 20px 54px 24px; border-radius: 10px; background: #14284a; border: 5px solid #f4ead2; box-shadow: 0 0 0 5px #14284a, 0 24px 70px rgba(0,0,0,.7); color: #f4ead2; text-align: center; white-space: nowrap; cursor: pointer; }
 .he-sign > div:first-child { transform: rotate(180deg); border-top: 2px solid rgba(244,234,210,.45); padding-top: 20px; margin-bottom: 20px; }
 .he-sign small { font-size: 26px; letter-spacing: .1em; text-transform: uppercase; color: #f2c65c; } .he-sign h2 { margin: 2px 0 0; font: 700 58px/1.1 var(--display); } .he-sign p { margin: 8px 0 0; font-size: 29px; } .he-sign .next { color: #f2c65c; } .he-sign .tap { min-height: 1.2em; margin-top: 12px; font-size: 24px; opacity: .85; }
-/* Where one's chips may go while they are in the finger: the felt glows there, as under the lamp, hardly to be seen until they are over it. */
-.he-zones { position: absolute; inset: 0; z-index: 4; pointer-events: none; } .he-zones[hidden], .he-hint[hidden] { display: none; }
-.he-zone { position: absolute; box-sizing: border-box; background: radial-gradient(closest-side, rgba(255,214,140,.13), rgba(255,214,140,.05) 70%, transparent); transition: background-color .2s, box-shadow .2s; } .he-zone:not(.call) + .he-zone:not(.call) { box-shadow: -1px 0 0 rgba(242,198,92,.22), 1px 0 0 rgba(242,198,92,.22); }
-.he-zone.call { border: 2px solid rgba(242,198,92,.35); }
-.he-zone.on { background-color: rgba(255,214,140,.2); } .he-zone.call.on { border-color: #f2c65c; }
-.he-zone span { position: absolute; left: 50%; top: 50%; font: 700 25px/1 var(--display); color: rgba(255,227,160,.85); text-shadow: 0 1px 4px #000; white-space: nowrap; } .he-zone.on span { opacity: 0; }
-.he-zone:not(.call) .e0 { top: calc(100% - 38px); } .he-zone:not(.call) .e180 { top: 38px; } .he-zone:not(.call) .e90 { left: 70px; } .he-zone:not(.call) .e270 { left: calc(100% - 70px); }
+/* What may be done with what is in the finger. The light lies on the felt, under cards, chips and the table's rim, and fades out to nothing
+   (closest-side: at the edge of its box); brighter where it is held over. Small plates say what each place does. */
+.he-glows { position: absolute; inset: 0; } .he-glows[hidden], .he-zones[hidden], .he-hint[hidden] { display: none; }
+.he-glows i { position: absolute; background: radial-gradient(closest-side, rgba(255,220,150,.34), rgba(255,216,145,.2) 55%, rgba(255,214,140,.06) 82%, transparent); opacity: .5; transition: opacity .2s; } .he-glows i.on { opacity: 1; }
+.he-zones { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.he-zone { position: absolute; padding: 7px 20px 8px; border-radius: 10px; background: rgba(12,7,8,.78); color: #ffe3a0; font: 700 27px/1.1 var(--display); white-space: nowrap; transition: opacity .15s; } .he-zone.on { opacity: 0; }
 .he-fly { position: absolute; left: 0; top: 0; z-index: 7; pointer-events: none; will-change: transform; }
 /* What letting go would do: an enamel sign of the railway, as the one with the bets. */
 .he-hint { position: absolute; z-index: 9; transform: translate(-50%,-50%); padding: 9px 26px 10px; border-radius: 8px; background: #14284a; border: 3px solid #f4ead2; box-shadow: 0 0 0 3px #14284a, 0 10px 26px rgba(0,0,0,.6); color: #f4ead2; font: 700 30px/1.1 var(--display); white-space: nowrap; pointer-events: none; }
@@ -101,7 +102,8 @@
 /* Who won, and why: below the cards for the side the board faces, above them for the other one. */
 .he-verdict { display: flex; gap: 26px; justify-content: center; text-align: center; }
 .he-verdict[hidden] { display: none; }
-.he-verdict.far { position: absolute; left: 0; right: 0; top: 38px; height: 68px; align-items: center; transform: rotate(180deg); }
+.he-after.far { position: absolute; left: 0; right: 0; top: 38px; height: 68px; display: flex; align-items: center; justify-content: center; gap: 22px; transform: rotate(180deg); } .he-after[hidden] { display: none; }
+.he-after .he-next, .he-after .he-pause, .he-below .he-next, .he-below .he-pause { margin-top: 10px; }
 .he-won h3 { margin: 0; font: 700 30px/1.1 var(--display); color: #fff3d6; } .he-won h3 b { color: var(--seat); } .he-won h3 span { color: #f2c65c; }
 .he-won p { margin: 1px 0 0; font-size: 22px; line-height: 1.12; color: #dfe6ee; }
 .he-place { font-weight: 700; } .he-place.first { color: #f2c65c; }
@@ -130,10 +132,11 @@
 .quarter .he-muck { left: 13px; top: 126px; width: 115px; height: 161px; --w: 115px; }
 .quarter .he-board { left: 50%; right: auto; top: 50px; width: 136px; margin-left: -68px; flex-direction: column; gap: 11.6px; --w: 136px; }
 .quarter .he-below { left: 20px; right: 20px; top: 1066px; height: 200px; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px 14px; } .quarter .he-msg { order: -1; text-align: center; font-size: 25px; } .quarter .he-msg.result { flex: 0 0 100%; } .quarter .he-pot { font-size: 28px; } .quarter .he-pot b { font-size: 34px; } .quarter .he-says.far { display: none; } .quarter .he-below { flex-flow: column nowrap; } .quarter .he-potsays { font-size: 26px; } .quarter .he-below.he-end { flex-flow: row wrap; } .quarter .he-pot .he-pile { --c: 36px; }
-.quarter .he-verdict { flex-direction: column; gap: 2px; } .quarter .he-verdict.far { display: none; } .quarter .he-won h3 { font-size: 24px; } .quarter .he-won p { font-size: 19px; } .quarter.he-table .two .he-won h3 { font-size: 20px; } .quarter .two .he-won p { display: none; }
+.quarter .he-verdict { flex-direction: column; gap: 2px; } .quarter .he-after.far { display: none; } .quarter .he-won h3 { font-size: 24px; } .quarter .he-won p { font-size: 19px; } .quarter.he-table .two .he-won h3 { font-size: 20px; } .quarter .two .he-won p { display: none; }
 .quarter .he-next { min-width: 0; min-height: 50px; padding: 0 16px; font-size: 18px; } .quarter .he-pause { min-height: 50px; padding: 0 14px; font-size: 18px; }
 .quarter .he-count { transform: none; } .quarter .he-count { width: 270px; } .quarter .he-count-v { font-size: 24px; } .quarter .he-count-v span { font-size: 16px; } .quarter .he-count-r { white-space: normal; font-size: 15px; line-height: 1.15; min-height: 35px; } .quarter .he-count-north { left: -46px; top: 98px; } .quarter .he-count-south { right: -46px; bottom: 98px; }
 .quarter .he-look, .quarter .he-look.many { width: 1040px; max-height: 1880px; } .quarter .he-look.many .he-hands { grid-template-columns: 1fr; }
 .he-center.long .he-won h3 { font-size: 26px; } .he-face .cast { cursor: pointer; }
 .quarter .he-center.long .he-won h3 { font-size: 21px; } .quarter .he-won p { line-height: 1.1; } .quarter .he-msg.result ~ button { font-size: 16px; min-height: 44px; } .quarter .he-below { max-height: 200px; }
 .quarter .he-below:not(.he-end) .he-msg:not(:empty) { padding: 0; border: 0; font-size: 23px; } .quarter .he-sign { padding: 16px 34px 20px; } .quarter .he-sign h2 { font-size: 50px; } .quarter .he-sign p { font-size: 25px; }
+.quarter .he-muck .gtc + .gtc { translate: 3.6px 1.4px; }

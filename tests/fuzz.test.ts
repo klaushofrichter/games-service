@@ -24,7 +24,7 @@ const NASTY: unknown[] = [
 ];
 const NAMES = [
   "", "x", "__proto__", "constructor", "toString", "hasOwnProperty",
-  "placeBet", "clearBets", "done", "roll", "move", "fold", "check", "call", "raise", "bet", "guess", "go",
+  "placeBet", "clearBets", "done", "roll", "move", "fold", "check", "call", "raise", "bet", "guess", "go", "next", "onward",
 ];
 const BET_TYPES = ["straight", "red", "black", "odd", "even", "low", "high", "dozen", "column", "split", "", "__proto__"];
 

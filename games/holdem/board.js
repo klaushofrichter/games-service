@@ -28,10 +28,10 @@ export function mount(root, ctx = {}) {
   const box = html(`<div class="he-table">
     <div class="he-view north"><div class="he-scene a"></div><div class="he-scene b"></div><div class="he-poles"></div></div>
     <div class="he-view south"><div class="he-scene a"></div><div class="he-scene b"></div><div class="he-poles"></div></div>
-    <div class="he-car"></div><div class="he-felt"><div class="he-lamp"></div><div class="he-dawn"></div></div>
+    <div class="he-car"></div><div class="he-felt"><div class="he-lamp"></div><div class="he-dawn"></div><div class="he-glows"></div></div>
     <div class="he-spots"></div><div class="he-dealer" hidden>D</div>
-    <div class="he-center"><div class="he-verdict far" hidden></div><div class="he-says far"></div><div class="he-street"></div><div class="he-muck"></div><div class="he-board"></div>
-      <div class="he-below"><div class="he-pot"></div><div class="he-msg"></div><button type="button" class="he-pause" hidden>Closer look</button><button class="primary he-next" hidden></button></div></div>
+    <div class="he-center"><div class="he-after far" hidden><div class="he-verdict far"></div><button type="button" class="he-pause" hidden>Closer look</button><button type="button" class="primary he-next" hidden></button></div><div class="he-says far"></div><div class="he-street"></div><div class="he-muck"></div><div class="he-board"></div>
+      <div class="he-below"><div class="he-pot"></div><div class="he-msg"></div><button type="button" class="he-pause" hidden>Closer look</button><button type="button" class="primary he-next" hidden></button></div></div>
     <div class="he-faces"></div><div class="he-zones" hidden></div><div class="he-tray" hidden></div><div class="he-look" hidden></div>
     <div class="he-count he-count-north" hidden></div><div class="he-count he-count-south" hidden></div></div>`);
   root.appendChild(box);
@@ -72,7 +72,12 @@ export function mount(root, ctx = {}) {
   };
   const cardAt = (k) => (quarter() ? { ...turned(0, -492 + k * 202), scale: SMALL } : turned((k - 2) * 174 + EVEN, 0));
   /** Folded cards lie face down beside the shared ones. */
-  const muckAt = () => (quarter() ? { ...turned(-136, -400), scale: 0.72 } : turned(-448, 0));
+  const muckAt = () => (quarter() ? { ...turned(-138.5, -431.5), scale: 115 / 160 } : { ...turned(-448, 0), scale: 1 });
+  /** How the k-th folded hand lies there: a little askew, and exactly there it stays. The second card lies on the first. */
+  const askew = (k) => ({ turn: [-3, 4, -7, 2, 6, -5, 1][k % 7], x: (k % 3) * 3 - 3, y: (k % 2) * 4 - 2 });
+  const PAIR = { turn: 5, x: 5, y: 2 };
+  const step2 = (p, d) => { const a = (p.angle * Math.PI) / 180, k = p.scale ?? 1; return { x: p.x + k * (d.x * Math.cos(a) - d.y * Math.sin(a)), y: p.y + k * (d.x * Math.sin(a) + d.y * Math.cos(a)), angle: p.angle + d.turn, scale: k }; };
+  const pairAt = (k) => step2(muckAt(), askew(k));
   const DECK = () => (quarter() ? turned(0, 440) : turned(620, 0));
 
   // ---------- things in flight ----------
@@ -96,6 +101,19 @@ export function mount(root, ctx = {}) {
     return new Promise((done) => (anim.onfinish = anim.oncancel = () => (el.remove(), done())));
   }
   const pause = (ms) => wait(ms * speed());
+  /** The seats that folded this hand, one after another. */
+  const foldedIn = (v) => v.log.filter((l) => l.action === "fold").map((l) => l.seat);
+  const PAIRED = () => `<div class="he-pair">${back()}${back()}</div>`;
+  /** What was let go on this board, and what a phone pushes over just now: the move goes on from there. */
+  let dropped = null;
+  const slinging = new Map();
+  const comes = (seat, id) => { const g = slinging.get(seat); return g?.id === id && performance.now() - g.t < 1500; };
+  const from = (seat, what) => { const d = dropped; dropped = null; d?.el.remove(); return d?.seat === seat && d.what === what && performance.now() - d.t < 4000 ? d : null; };
+  /** One's cards (drawn 160 wide) are as large as on their place there, as the big ones on the pile, and in between on the way. */
+  const cardsAt = (seat, at) => {
+    const pile = muckAt(), s = spotAt(seat), end = pile.scale, start = 106 / 160, way = Math.hypot(pile.x - s.x, pile.y - s.y);
+    return start + (end - start) * Math.max(0, Math.min(1, 1 - Math.hypot(pile.x - at.x, pile.y - at.y) / way));
+  };
   const sound = (name, make) => playSound(info, name, make);
 
   // ---------- drawing the view ----------
@@ -124,8 +142,9 @@ export function mount(root, ctx = {}) {
         <div class="he-count-r">${up ? `${up}${esc(there)}` : v.hand === v.hands ? "The last hand" : "The same bet to the end"}</div>
         ${j.legs > 1 ? `<div class="he-line">${Array.from({ length: j.legs }, (_, i) => `<b class="${i <= j.leg ? "done" : ""}"></b><i class="${i < j.leg ? "done" : i === j.leg ? "now" : ""}" style="--at:${Math.round((100 * (legHands - j.left)) / legHands)}%"></i>`).join("")}<b></b></div>` : ""}`;
     }
-    const folded = v.phase === "betting" || !hold.result || !Object.keys(v.rest).length ? v.players.filter((p) => p.folded && !hold.hidden.has(p.seat)) : [];
-    set($(".he-muck"), folded.map((p, k) => `<div style="rotate:${[-3, 4, -7, 2, 6, -5, 1][k % 7]}deg;translate:${(k % 3) * 3 - 3}px ${(k % 2) * 4 - 2}px">${back()}${back()}</div>`).join(""));
+    // In the order they were folded, so that no hand moves when another one comes.
+    const folded = v.phase === "betting" || !hold.result || !Object.keys(v.rest).length ? foldedIn(v).filter((x) => !hold.hidden.has(x)) : [];
+    set($(".he-muck"), folded.map((x) => { const d = askew(foldedIn(v).indexOf(x)), u = 160 / (quarter() ? 115 : 160); return `<div style="rotate:${d.turn}deg;translate:${d.x / u}px ${d.y / u}px">${back()}${back()}</div>`; }).join(""));
     $(".he-street").textContent = v.over ? "End of the line" : "";
     set($(".he-board"), Array.from({ length: 5 }, (_, k) => (k < hold.board && v.board[k] ? C(v.board[k], mark(v.board[k])) : C(null))).join(""));
     const collected = v.players.reduce((n, p) => n - (hold.bets ? p.bet : 0), v.pot);
@@ -136,11 +155,10 @@ export function mount(root, ctx = {}) {
     // Who won, with what, and why: said to both long sides of the table.
     const wins = over ? v.result.winners : [], alike = wins.length > 1 && wins.every((w) => w.says === wins[0].says), names = wins.map((w) => `<b style="color:${playerColor(info, w.seat)}">${esc(short(w.seat))}</b>`);
     const verdict = alike ? `<div class="he-won"><h3>${names.slice(0, -1).join(", ")} and ${names.at(-1)} share ${wins.reduce((n, w) => n + w.amount, 0)} <span>with ${esc(wins[0].says)}</span></h3><p>their hands are equal</p></div>` : wins.slice(0, 2).map((w) => `<div class="he-won" style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(short(w.seat))}</b> wins ${w.amount}${w.says ? ` <span>with ${esc(w.says)}</span>` : ""}</h3>${w.why ? `<p>${esc(w.why)}</p>` : ""}</div>`).join("");
-    const far = $(".he-verdict.far");
-    far.hidden = !over;
+    $(".he-after.far").hidden = !over;
     center.classList.toggle("two", wins.length > 1 && !alike);
     center.classList.toggle("long", alike);
-    set(far, verdict);
+    set($(".he-verdict.far"), verdict);
     const msg = $(".he-below .he-msg");
     msg.classList.toggle("result", over);
     // Whose turn it is, and what it costs: in the middle, to both long sides as well.
@@ -156,7 +174,7 @@ export function mount(root, ctx = {}) {
       const at = spotAt(p.seat);
       if (!at) continue;
       let el = spots.querySelector(`[data-seat="${p.seat}"]`);
-      if (!el) spots.appendChild((el = html(`<div class="he-spot" data-seat="${p.seat}"><div class="he-stack"></div><div class="he-hole"></div><div class="he-bet"></div><div class="he-act" hidden></div></div>`)));
+      if (!el) spots.appendChild((el = html(`<div class="he-spot" data-seat="${p.seat}"><div class="he-stack"></div><div class="he-hole"></div><div class="he-bet"></div><div class="he-act" hidden></div><div class="he-knock" hidden>Knock twice to check</div></div>`)));
       el.style.cssText = `left:${at.x}px;top:${at.y}px;transform:rotate(${at.rot}deg)`;
       const open = hold.result ? v.result?.shown?.[p.seat] : null, rest = hold.result && !open ? v.rest[p.seat] : null, shown = open ?? rest, hole = el.querySelector(".he-hole"), mine = mayAct(p.seat);
       const cards = !p.dealt || hold.hidden.has(p.seat) || (p.folded && !shown) ? "" : shown ? shown.map((c) => C(c, winners.has(p.seat) ? mark(c) : lit.size || p.folded ? "dim" : "")).join("") : back() + back();
@@ -169,10 +187,11 @@ export function mount(root, ctx = {}) {
       stack.classList.toggle("mine", mine);
       set(el.querySelector(".he-bet"), hold.bets && p.bet && v.phase === "betting" ? `${pile(p.bet, 2, 5)}<span>${p.bet}</span>` : "");
       const act = el.querySelector(".he-act"), last = v.lastAction?.seat === p.seat && v.phase === "betting" ? v.lastAction.action : "";
-      act.hidden = !last && !p.allIn;
+      act.hidden = (!last || mine) && !p.allIn; // not on the cards of who moves now
       act.textContent = p.allIn && !v.result ? "all in" : { call: "calls", check: "checks", bet: "bets", raise: "raises", fold: "folds" }[last] ?? last;
       if (v.result) { act.hidden = !(rest && p.folded); act.textContent = "folded"; }
       act.classList.toggle("after", !!v.result);
+      el.querySelector(".he-knock").hidden = !(mine && v.may?.check);
     }
     const d = $(".he-dealer"), dp = beside(v.dealer, -SIDE, 40);
     d.hidden = !dp || v.over;
@@ -192,7 +211,7 @@ export function mount(root, ctx = {}) {
     if (zones && !carry && (v.toAct !== zones.seat || v.phase !== "betting" || v.log.length !== zones.at)) aimAt(null);
   }
 
-  // ---------- betting with chips on the board ----------
+  // ---------- betting with chips on the board, and folding ----------
   /** The chips of the player to act, laid out: { seat, at (the log's length then), sum } while it is open. */
   let tray = null;
   const sizes = () => { const has = p0(tray.seat).stack; return COINS.filter((w) => w <= has && w >= Math.max(1, Math.floor(view.smallBet / 5))).slice(0, 4).reverse(); };
@@ -205,14 +224,17 @@ export function mount(root, ctx = {}) {
     return to >= m.free.min && to <= m.free.max ? { name: "raise", payload: { to }, says: to === m.free.max ? `All in: ${tray.sum}` : m.raiseKind === "bet" ? `Bet ${to}` : `Raise to ${to}` } : null;
   }
   /**
-   * Where one's chips may go while they are in the finger: beside the cards, where one's bet lies, to call; into the middle,
-   * all of what the brass line holds, to bet or raise. With free bets the middle has a few sizes side by side (any other: a tap
+   * Where one's chips may go while they are in the finger: beside the cards, where one's bet lies, to call (or check); into
+   * the middle, all of what the brass line holds, to bet or raise. With free bets the middle has a few sizes side by side (any other: a tap
    * on the chips). Each place: { box: { left, top, width, height } on the board, … what it does and says }.
+   * One's cards go into the middle to fold; the folded ones' pile glows.
    */
-  function spotsFor(seat) {
+  function spotsFor(seat, cards) {
+    if (cards) return view.may?.fold ? [{ box: { left: RING.left, top: RING.top, width: RING.right - RING.left, height: RING.bottom - RING.top }, light: around(muckAt(), 420, 460), at: muckAt(), name: "fold", payload: {}, says: "Fold" }] : [];
     const m = view.may, me = p0(seat), out = [], across = beside(seat, 1).x !== beside(seat, 0).x && Math.abs(beside(seat, 1).x - beside(seat, 0).x) > 0.5;
     if (!m) return out;
     if (m.call) out.push({ box: around(beside(seat, SIDE + 8, 0), across ? 210 : 176, across ? 176 : 210), call: true, name: "call", payload: {}, says: m.call >= me.stack ? `All in ${m.call}` : `Call ${m.call}` });
+    else if (m.check) out.push({ box: around(beside(seat, SIDE + 8, 0), across ? 210 : 176, across ? 176 : 210), call: true, name: "check", payload: {}, says: "Check" });
     if (m.raise === null) return out;
     const word = m.raiseKind === "bet" ? "Bet" : "Raise to", W = RING.right - RING.left, H = RING.bottom - RING.top;
     // Side by side as the player sees them, the smallest on their left.
@@ -223,23 +245,21 @@ export function mount(root, ctx = {}) {
     const tos = [...new Set([m.free.min, size(0.5), size(1), m.free.max])].sort((x, y) => x - y);
     return [...out, ...tos.map((to, i) => ({ box: share(i, tos.length), name: m.raiseKind, payload: { to }, says: to === m.free.max ? `All in ${to - me.bet}` : `${word} ${to}`}))];
   }
-  /** The outer ones follow the brass line's round ends. */
-  const round = (b) => { const l = b.left <= RING.left + 1, r = b.left + b.width >= RING.right - 1, t = b.top <= RING.top + 1, u = b.top + b.height >= RING.bottom - 1; return [l && t, r && t, r && u, l && u].map((x) => (x ? "190px" : "0")).join(" "); };
   const around = (p, width, height) => ({ left: p.x - width / 2, top: p.y - height / 2, width, height });
-  /** The place under the finger. */
-  const under = (at) => zones.spots.find(({ box: b }) => at.x >= b.left && at.x < b.left + b.width && at.y >= b.top && at.y < b.top + b.height) ?? null;
+  /** The place under the finger. One's cards may be let go anywhere on the way there, too. */
+  const under = (at, c) => zones.spots.find(({ box: b }) => at.x >= b.left && at.x < b.left + b.width && at.y >= b.top && at.y < b.top + b.height) ?? (c?.what === "cards" && deals(c) ? zones.spots[0] ?? null : null);
+  /** What may be done while something is in the finger: a soft light on the felt, under everything, and a small plate with words. */
   let zones = null, zoned = 0;
-  function aimAt(seat, on = null) {
-    const el = $(".he-zones");
+  function aimAt(seat, on = null, cards = false) {
+    const el = $(".he-zones"), lights = $(".he-glows");
     clearTimeout(zoned);
-    box.classList.toggle("aiming", seat !== null && !!on);
-    if (seat === null) { zones = null; el.hidden = true; return; }
-    if (zones?.seat !== seat || zones.at !== view.log.length) zones = { seat, at: view.log.length, spots: spotsFor(seat) };
-    el.hidden = false;
-    el.style.setProperty("--seat", playerColor(info, seat));
-    const rot = spotAt(seat).rot
-    set(el, zones.spots.map((z) => `<div class="he-zone${z.call ? " call" : ""}" style="left:${z.box.left}px;top:${z.box.top}px;width:${z.box.width}px;height:${z.box.height}px;border-radius:${z.call ? "50%" : round(z.box)}"><span style="transform:translate(-50%,-50%) rotate(${rot}deg)" class="e${((rot % 360) + 360) % 360}">${!z.call && rot % 180 && zones.spots.length > 2 ? z.says.replace(/^(Raise to|Bet) /, "") : z.says}</span></div>`).join(""));
-    zones.spots.forEach((z, i) => el.children[i].classList.toggle("on", z === on));
+    if (seat === null) { zones = null; el.hidden = lights.hidden = true; return; }
+    if (zones?.seat !== seat || zones.at !== view.log.length || zones.cards !== cards) zones = { seat, cards, at: view.log.length, spots: spotsFor(seat, cards) };
+    el.hidden = lights.hidden = false;
+    const { rot } = spotAt(seat), many = zones.spots.length > 2;
+    set(lights, zones.spots.map(({ box, light: l = box }) => `<i style="left:${l.left - FELT.left}px;top:${l.top - FELT.top}px;width:${l.width}px;height:${l.height}px"></i>`).join(""));
+    set(el, zones.spots.map((z) => { const at = z.at ?? { x: z.box.left + z.box.width / 2 + (many && rot % 180 && !z.call ? (zones.spots.indexOf(z) % 2 ? 30 : -30) : 0), y: z.box.top + z.box.height / 2 }; return `<div class="he-zone" style="left:${at.x}px;top:${at.y}px;transform:translate(-50%,-50%) rotate(${rot}deg)">${many && rot % 180 && !z.call ? z.says.replace(/^(Raise to|Bet) /, "") : z.says}</div>`; }).join(""));
+    zones.spots.forEach((z, k) => { for (const layer of [el, lights]) layer.children[k].classList.toggle("on", z === on); });
   }
   function add(n) { tray.sum = Math.min(p0(tray.seat).stack, tray.sum + n); drawTray(); }
   function drawTray() {
@@ -379,7 +399,7 @@ export function mount(root, ctx = {}) {
     box.appendChild(el);
     tellSign();
     el.animate([{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }], { duration: 300 });
-    el.addEventListener("click", () => { if (view.sign && voice() !== undefined) ctx.act(voice(), "go", {}); });
+    el.addEventListener("click", () => { if (view.sign) goOn(); });
   }
   async function dropSign() {
     const el = sign;
@@ -388,10 +408,10 @@ export function mount(root, ctx = {}) {
     await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" }).finished.catch(() => {});
     el.remove();
   }
-  /** How it goes away: a tap here, or on a phone if this board speaks for nobody. */
+  /** How it goes away: a tap here, or everybody on their phones. */
   function tellSign() {
     const ms = view?.sign ? remainingMs(info, "sign") : null;
-    for (const el of sign?.querySelectorAll(".tap") ?? []) el.textContent = `${!view?.sign ? "" : voice() !== undefined ? "Tap to continue" : "Continue on a phone"}${ms === null ? "" : ` · ${Math.ceil(ms / 1000)} s`}`;
+    for (const el of sign?.querySelectorAll(".tap") ?? []) el.textContent = `${!view?.sign ? "" : voice() === undefined ? "Continue on a phone" : mineIsReady() ? "Waiting for the others" : "Tap to continue"}${view?.sign ? told() : ""}${ms === null ? "" : ` · ${Math.ceil(ms / 1000)} s`}`;
   }
   /** The train stops for the sign, and goes on when it is gone. */
   let stopped = false;
@@ -494,11 +514,19 @@ export function mount(root, ctx = {}) {
         const { seat, action, amount } = e.data, spot = box.querySelector(`.he-spot[data-seat="${seat}"]`);
         if (action === "fold") {
           sound("holdem-fold", S.fold);
-          const pile = muckAt(), gone2 = { ...pile, scale: (160 / 78) * (pile.scale ?? 1) };
+          // They go straight to where they will lie, growing on the way, and stay there: from where they were let go, from the
+          // phone's edge, or one after the other from the player's place.
+          const lies = pairAt(foldedIn(v).indexOf(seat)), let_ = from(seat, "cards"), slid = !let_ && comes(seat, "cards") && slinging.get(seat);
           hold.hidden.add(seat);
-          const live = sling.fly(seat, { id: "cards", item: { k: "cards" }, to: { ...gone2 } });
-          if (spot) { written.delete(spot.querySelector(".he-hole")); spot.querySelector(".he-hole").innerHTML = ""; }
-          await live;
+          if (spot) { written.delete(spot.querySelector(".he-hole")); spot.querySelector(".he-hole").innerHTML = ""; spot.querySelector(".he-hole").classList.remove("carried"); }
+          if (slid) sling.gesture(seat, { id: "cards", end: true });
+          if (let_ || slid) {
+            const edge = beside(seat, (slid?.x ?? 0) * 180, -157 * (1 - (slid?.f ?? 1)) - 70);
+            await fly(PAIRED(), let_ ?? { ...edge, scale: 106 / 160 }, lies, let_ ? 340 : 560, { lift: 1 });
+          } else {
+            const one = `<div style="--w:160px">${back()}</div>`, small = (right) => ({ ...beside(seat, right), scale: 106 / 160 });
+            await Promise.all([fly(one, small(-56), lies, 560, { lift: 1 }), fly(one, small(56), step2(lies, PAIR), 560, { lift: 1, delay: 60 })]);
+          }
           hold.hidden.delete(seat);
         } else if (action === "check") {
           sound("holdem-check", S.check);
@@ -507,7 +535,8 @@ export function mount(root, ctx = {}) {
         } else {
           const p = v.players.find((x) => x.seat === seat);
           sound("holdem-chips", S.chips(p?.allIn ? 9 : action === "call" ? 3 : 5));
-          await sling.fly(seat, { id: action === "call" ? "call" : "raise", item: { k: "chips", n: amount }, to: { ...beside(seat, SIDE), scale: 0.8 } });
+          const id = action === "call" ? "call" : "raise", let_ = from(seat, "chips"), to = { ...beside(seat, SIDE), scale: 0.8 };
+          await (!let_ && comes(seat, id) ? sling.fly(seat, { id, item: { k: "chips", n: amount }, to }) : fly(chips(amount), let_ ?? { ...beside(seat, -SIDE), scale: 0.8 }, to, 380));
         }
       } else if (e.name === "street") {
         await bets(v);
@@ -590,7 +619,7 @@ export function mount(root, ctx = {}) {
     if (!pot && !mine) return;
     e.preventDefault();
     const seat = mine ? Number(mine.closest(".he-spot").dataset.seat) : null, what = pot ? "pot" : mine.classList.contains("he-stack") ? "chips" : "cards";
-    const p = place(e), el = html(`<div class="he-fly">${what === "cards" ? slung(null) : chips(what === "pot" ? view.pot : Math.max(view.currentBet - (view.players.find((x) => x.seat === seat)?.bet ?? 0), view.smallBet))}</div>`);
+    const p = place(e), el = html(`<div class="he-fly">${what === "cards" ? PAIRED() : chips(what === "pot" ? view.pot : Math.max(view.currentBet - (view.players.find((x) => x.seat === seat)?.bet ?? 0), view.smallBet))}</div>`);
     carry = { id: e.pointerId, what, seat, el, from: p, at: p, moved: false, angle: seat === null ? info.rotation : info.seatPositions[seat].rot };
     try { box.setPointerCapture(e.pointerId); } catch {}
   });
@@ -601,23 +630,30 @@ export function mount(root, ctx = {}) {
     if (!carry || e.pointerId !== carry.id) return;
     carry.at = place(e);
     if (!carry.moved && Math.hypot(carry.at.x - carry.from.x, carry.at.y - carry.from.y) < 14) return;
-    if (!carry.moved) { carry.moved = true; box.appendChild(carry.el); clearTimeout(home); carry.hint = html(`<div class="he-hint"></div>`); box.appendChild(carry.hint); }
+    if (!carry.moved) { carry.moved = true; box.appendChild(carry.el); if (carry.what === "cards") box.querySelector(`.he-spot[data-seat="${carry.seat}"] .he-hole`).classList.add("carried"); clearTimeout(home); carry.hint = html(`<div class="he-hint"></div>`); box.appendChild(carry.hint); }
     const { x, y } = carry.at;
-    carry.el.style.transform = `translate(${x - carry.el.offsetWidth / 2}px,${y - carry.el.offsetHeight / 2}px) rotate(${carry.angle}deg) scale(1.15)`;
+    carry.el.style.transform = `translate(${x - carry.el.offsetWidth / 2}px,${y - carry.el.offsetHeight / 2}px) rotate(${carry.angle}deg) scale(${(carry.scale = carry.what === "cards" ? cardsAt(carry.seat, carry.at) : 1.15)})`;
     // Chips: the places they may go to light up and say what they do.
     let spot = null;
-    if (carry.what === "chips" && view.toAct === carry.seat) { aimAt(carry.seat); spot = under(carry.at); aimAt(carry.seat, spot); }
-    carry.hint.hidden = carry.what === "chips" && !spot;
+    const cards = carry.what === "cards", mine = cards || carry.what === "chips";
+    if (mine && view.toAct === carry.seat) { aimAt(carry.seat, null, cards); spot = under(carry.at, carry); aimAt(carry.seat, spot, cards); }
+    const stays = cards && !view.may?.fold;
+    carry.hint.hidden = mine && !spot && !stays;
     // Above the finger, which covers the place itself.
-    carry.hint.textContent = carry.what === "chips" ? spot?.says ?? "" : carry.what === "coin" ? `+${carry.n}` : carry.what === "pot" ? (target(carry) !== undefined ? "Yours!" : "To whoever won it") : deals(carry) ? "Let go to fold" : "To the middle: fold";
-    const a = (carry.angle * Math.PI) / 180;
-    carry.hint.style.cssText = `left:${x + 90 * Math.sin(a)}px;top:${y - 90 * Math.cos(a)}px;rotate:${carry.angle}deg`;
+    carry.hint.textContent = mine ? spot?.says ?? (stays ? "Nothing to pay: you can check" : "") : carry.what === "coin" ? `+${carry.n}` : target(carry) !== undefined ? "Yours!" : "To whoever won it";
+    const a = (carry.angle * Math.PI) / 180, up = cards ? 50 + 60 * carry.scale : 90;
+    carry.hint.style.cssText = `left:${x + up * Math.sin(a)}px;top:${y - up * Math.cos(a)}px;rotate:${carry.angle}deg`;
   });
   const drop = (e) => {
     if (!carry || e.pointerId !== carry.id) return;
     const c = carry;
     carry = null;
-    c.el.remove(); c.hint?.remove();
+    c.hint?.remove();
+    // What is let go for a move lies there until the move comes back from the rules.
+    const keep = () => { c.kept = true; };
+    try { letGo(c, e, keep); } finally { if (!c.kept) { c.el.remove(); if (c.what === "cards") box.querySelector(`.he-spot[data-seat="${c.seat}"] .he-hole`)?.classList.remove("carried"); } }
+  };
+  function letGo(c, e, keep) {
     if (c.what === "coin") {
       if (!tray || e.type !== "pointerup") return;
       // Put back where it was taken: no.
@@ -630,41 +666,77 @@ export function mount(root, ctx = {}) {
       else if (!homed) home = setTimeout(() => goHome(), 2500);
       return;
     }
-    const spot = c.what === "chips" && c.moved && zones?.seat === c.seat && zones.at === view.log.length ? under(c.at) : null;
-    if (c.what === "chips") aimAt(null);
+    const spot = c.moved && zones?.seat === c.seat && zones.at === view.log.length ? under(c.at, c) : null;
+    aimAt(null);
     if (e.type !== "pointerup" || view.toAct !== c.seat) return;
     if (!c.moved) {
       // Two knocks on one's own cards: check.
       const now = e.timeStamp; // when the finger was there, however busy the board is
       if (c.what === "cards" && lastTap?.seat === c.seat && now - lastTap.t < 600) (lastTap = null), ctx.act(c.seat, "check", {});
-      else lastTap = { seat: c.seat, t: now };
+      else {
+        lastTap = { seat: c.seat, t: now };
+        // The first knock is felt.
+        if (c.what === "cards") box.querySelector(`.he-spot[data-seat="${c.seat}"] .he-hole`)?.animate([{ translate: "0 0" }, { translate: "0 6px" }, { translate: "0 0" }], { duration: 160 });
+      }
       if (c.what !== "chips") return;
       // A tap on one's own chips: with free bets it lays them out, for any size; with fixed ones it shows where they may go.
       if (view.free) { tray = tray ? null : { seat: c.seat, at: view.log.length, sum: 0 }; drawTray(); }
       else { aimAt(c.seat); zoned = setTimeout(() => aimAt(null), 2600); }
       return;
     }
-    if (c.what === "chips") return void (spot && ctx.act(c.seat, spot.name, spot.payload));
-    if (deals(c)) ctx.act(c.seat, "fold", {});
-  };
+    const here = { ...c.at, angle: c.angle, scale: c.scale };
+    // Let go anywhere else (or to check), they go back.
+    const goBack = () => c.what === "chips" && fly(c.el.innerHTML, here, { ...beside(c.seat, -SIDE), scale: 0.8 }, 240, { lift: 1 });
+    if (!spot || spot.name === "check") goBack();
+    if (!spot) return;
+    const mine = spot.name === "check" ? null : (dropped = { seat: c.seat, what: c.what, t: performance.now(), el: c.el, ...here });
+    if (mine) keep();
+    const undo = () => { if (dropped === mine && mine) (dropped = null), c.el.remove(), box.querySelector(`.he-spot[data-seat="${c.seat}"] .he-hole`)?.classList.remove("carried"); };
+    Promise.resolve(ctx.act(c.seat, spot.name, spot.payload)).then((r) => { if (r?.ok === false) undo(); }, undo);
+    setTimeout(undo, 4000);
+  }
   for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, drop);
 
   // ---------- the result's pause ----------
-  const next = $(".he-next");
-  const nextLabel = () => { const ms = remainingMs(info, "next"), what = view && view.hand >= view.hands ? "Finish" : "Next hand"; return ms === null ? what : `${what} · ${Math.ceil(ms / 1000)} s`; };
-  next.addEventListener("click", async () => {
-    if (next.disabled) return;
-    next.disabled = true; // until the next view: one tap is one skip
-    if (!(await goOn()).ok) next.disabled = false;
+  // Both long sides have the buttons. On the table's board one tap is enough for everybody; a remote player's own board speaks for them alone.
+  const nexts = [...box.querySelectorAll(".he-next")], pauses = [...box.querySelectorAll(".he-pause")];
+  const nameless = (p) => p.name.replace(/ \(AI\)$/, "");
+  /** The people the table waits for: everybody who is here. `ready`: how many of them are. */
+  const crowd = () => { const all = info.players.filter((p) => p.kind === "human" && p.seat !== null), here = all.filter((p) => p.connected !== false); return { all, here, ready: here.filter((p) => view.ready.includes(p.seat)) }; };
+  const distant = () => { const seat = voice(); return seat !== undefined && info.players.find((p) => p.seat === seat)?.location === "remote"; };
+  const told = () => { const { here, ready } = crowd(); return here.length > 1 && ready.length ? ` · ${ready.length} of ${here.length} ready` : ""; };
+  const mineIsReady = () => distant() && view.ready.includes(voice());
+  const nextLabel = () => { const ms = remainingMs(info, "next"), what = mineIsReady() ? "Waiting" : view && view.hand >= view.hands ? "Finish" : "Next hand"; return `${what}${told()}${ms === null ? "" : ` · ${Math.ceil(ms / 1000)} s`}`; };
+  /** On with it: the sign, or the next hand. */
+  const goOn = async () => {
+    if (distant()) return mineIsReady() ? { ok: false } : ctx.act(voice(), view.sign ? "go" : "next", {});
+    if (!view.sign && remainingMs(info, "next") !== null && ctx.skipTimer) return ctx.skipTimer("next");
+    return voice() === undefined ? { ok: false } : ctx.act(voice(), "onward", {});
+  };
+  let asked = "";
+  /** Somebody whose phone is away holds nobody up: when all the others are ready, the table's board goes on (a remote one if nobody sits here). */
+  function dontWait() {
+    if (!view || view.over || (!view.sign && view.phase !== "handOver") || voice() === undefined) return;
+    if (distant() && info.players.some((p) => p.kind === "human" && p.location === "local")) return;
+    const { all, here, ready } = crowd(), now = `${view.hand}${view.sign}`;
+    if (here.length < all.length && here.length && ready.length === here.length && asked !== now) (asked = now), ctx.act(voice(), "onward", {});
+  }
+  box.addEventListener("click", async (e) => {
+    const b = e.target.closest(".he-next, .he-pause");
+    if (!b || b.disabled) return;
+    if (b.classList.contains("he-pause")) {
+      looking = true; turn = info.rotation + (b.closest(".far") ? 180 : 0);
+      if (!view.held && voice() !== undefined) ctx.act(voice(), "pause", {});
+      return drawLook(view);
+    }
+    for (const x of nexts) x.disabled = true; // until the next view: one tap is one skip
+    if (!(await goOn()).ok) for (const x of nexts) x.disabled = false;
   });
-  /** On to the next hand: the pause's timer, or if it waits for a word, that word. */
-  const goOn = async () => (remainingMs(info, "next") !== null && ctx.skipTimer ? ctx.skipTimer("next") : view?.held && voice() !== undefined ? ctx.act(voice(), "next", {}) : { ok: false });
   /** Somebody this board may speak for. */
   const voice = () => info?.controlSeats?.find((x) => p0(x));
 
   // ---------- a closer look at the hands ----------
   let looking = false, turn = 0;
-  $(".he-pause").addEventListener("click", () => { looking = true; turn = info.rotation; if (!view.held && voice() !== undefined) ctx.act(voice(), "pause", {}); drawLook(view); });
   function drawLook(v) {
     const el = $(".he-look");
     if (v.phase !== "handOver" || v.over) looking = false;
@@ -677,7 +749,7 @@ export function mount(root, ctx = {}) {
     const row = (h) => { const { five, rest } = lineUp([...h.cards, ...v.board]), own = (c) => (h.cards.includes(c) ? "own" : ""); return five.map((c) => C(c, own(c))).join("") + rest.map((c) => C(c, `${own(c)}${five.length ? " dim" : ""}`)).join(""); };
     const hand = (h) => {
       const w = wins.get(h.seat), says = h.says ? h.says[0].toUpperCase() + h.says.slice(1) : "";
-      return `<section class="${w ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="he-two">${h.cards.map((c) => C(c)).join("")}</div><div class="he-tell"><b>${esc(short(h.seat))}</b><span>${esc(says)}</span>${w ? `<em>wins ${w.amount}</em>` : h.folded ? "<em>folded</em>" : ""}</div><div class="he-five">${v.board.length ? row(h) : ""}</div></section>`;
+      return `<section class="${w ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="he-two">${lineUp(h.cards).rest.map((c) => C(c)).join("")}</div><div class="he-tell"><b>${esc(short(h.seat))}</b><span>${esc(says)}</span>${w ? `<em>wins ${w.amount}</em>` : h.folded ? "<em>folded</em>" : ""}</div><div class="he-five">${v.board.length ? row(h) : ""}</div></section>`;
     };
     set(el, `<header><h2>${esc(v.result.byFold ? "Everybody else folded" : "The hands")}</h2><button type="button" data-look="turn" aria-label="Turn to the other side">⟲ Turn</button><button type="button" data-look="close">Close</button><button type="button" class="primary" data-look="next">${v.hand >= v.hands ? "Finish" : "Next hand"}</button></header>
       <div class="he-hands">${v.showing.map(hand).join("")}</div>${n ? "" : "<p>Nobody has shown any cards.</p>"}`);
@@ -693,15 +765,15 @@ export function mount(root, ctx = {}) {
     // The table's board, and remote boards with board control (D-136); not before the result is on the table.
     const over = v.phase === "handOver" && hold.result && !v.over && info.boardControl !== false;
     const can = over && ((!!ctx.skipTimer && remainingMs(info, "next") !== null) || (v.held && voice() !== undefined));
-    $(".he-pause").hidden = !over || voice() === undefined || !v.showing.length;
+    for (const b of pauses) b.hidden = !over || voice() === undefined || !v.showing.length;
     drawLook(v);
-    if (can && next.hidden) next.disabled = false;
-    next.hidden = !can;
-    if (can) next.textContent = nextLabel();
+    for (const b of nexts) { if (can) (b.disabled = mineIsReady()), (b.textContent = nextLabel()); b.hidden = !can; }
+    dontWait();
   }
   const tick = setInterval(() => {
     if (!view || !info) return;
-    if (!next.hidden) next.textContent = nextLabel();
+    if (!nexts[0].hidden) for (const b of nexts) b.textContent = nextLabel();
+    dontWait();
     if (sign) tellSign();
     const ms = view.phase === "betting" ? remainingMs(info, "turn") : null, all = view.turnSeconds * 1000;
     for (const el of box.querySelectorAll(".he-face")) el.style.setProperty("--left", ms !== null && all && Number(el.dataset.seat) === view.toAct ? Math.max(0, ms / all).toFixed(3) : 1);
@@ -733,7 +805,7 @@ export function mount(root, ctx = {}) {
       }).catch((e) => { console.error(e); free(); draw(v); }).finally(() => { waiting--; });
     },
     whenIdle: () => queue,
-    gesture(seat, data) { sling.gesture(seat, data); },
+    gesture(seat, data) { data?.end ? slinging.delete(seat) : slinging.set(seat, { id: data?.id, t: performance.now() }); sling.gesture(seat, data); },
     settings({ info: i, setPrefs, remember }) {
       const seat = i.controlSeats?.find((x) => view?.players.some((p) => p.seat === x));
       // Rules that may change during the game: they count at once, and the next game begins with them.

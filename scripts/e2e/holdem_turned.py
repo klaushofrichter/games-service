@@ -32,7 +32,7 @@ NAMES = ["Alexandra", "Emma (AI)", "Maximilian", "Leo (AI)", "Ida (AI)", "Tom (A
 def view(**more):
     players = [dict(seat=i, name=n, stack=1200 + 35 * i, bet=0, dealt=True, folded=False, allIn=False, place=i + 1, character=None, face=None, habits={}) for i, n in enumerate(NAMES)]
     v = dict(phase="betting", street="turn", hand=19, hands=20, smallBet=40, dealer=2, board=["Th", "Jd", "Qh", "Ks"], pot=1240, toAct=2, currentBet=160, may=None, lastAction=None, log=[1], free=False,
-             journey=dict(leg=4, legs=5, left=1, next=60), over=False, players=players, result=None, held=False, turnSeconds=0, showdownSeconds=10, showing=[], sign=False, signSeconds=0, showFolded=True, rest={})
+             journey=dict(leg=4, legs=5, left=1, next=60), over=False, players=players, result=None, held=False, turnSeconds=0, showdownSeconds=10, showing=[], sign=False, signSeconds=0, showFolded=True, rest={}, ready=[])
     v.update(more)
     return v
 
@@ -66,7 +66,7 @@ CHECK = """(rot) => {
   const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const see = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
   const name = (e) => `${e.className} "${e.textContent.trim().slice(0, 24)}"`;
-  const texts = see('.he-pot span:not([class]), .he-potsays, .he-msg, .he-verdict.far, .he-next, .he-pause, .he-bet > span:last-child, .he-act, .kit-plate, .he-count, .he-dealer').filter((e) => e.textContent.trim());
+  const texts = see('.he-pot span:not([class]), .he-potsays, .he-msg, .he-verdict.far, .he-next, .he-pause, .he-knock, .he-bet > span:last-child, .he-act, .kit-plate, .he-count, .he-dealer').filter((e) => e.textContent.trim());
   texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { if (!a.contains(b) && !b.contains(a) && over(words(a), words(b))) bad.push(name(a) + ' on ' + name(b)); }));
   const things = see('.he-hole .gtc, .he-stack .he-pile, .he-bet .he-pile, .he-face'), middle = see('.he-board .gtc, .he-muck, .he-potsays, .he-msg, .he-verdict.far, .he-pot, .he-next, .he-pause, .he-count');
   for (const t of things) for (const m of middle) if (over(t.getBoundingClientRect(), m.matches('.gtc, .he-muck') || m.tagName === 'BUTTON' ? m.getBoundingClientRect() : words(m), 2)) bad.push(name(m) + ' covers ' + t.className);
@@ -98,7 +98,7 @@ with sync_playwright() as p:
             if what != "shared":
                 g.screenshot(path=os.path.join(OUT, f"holdem-{side}-{what}.png"))
             if what == "result":
-                g.click(".he-pause")
+                g.locator(".he-below .he-pause").click()
                 g.wait_for_timeout(700)
                 r = g.evaluate("(() => { const e = document.querySelector('.he-look'), r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth]; })()")
                 if r[0] < 0 or r[1] < 0 or r[2] > 1920 or r[3] > 1080 or r[4] > 1 or r[5] > 1:
@@ -126,23 +126,31 @@ with sync_playwright() as p:
                 says = says or g.locator(".he-zone").all_text_contents()
                 at = mid(f".he-zone:nth-child({k + 1})")
                 g.mouse.move(at[0], at[1], steps=6)
-                if g.locator(".he-zone.on").all_text_contents() != [says[k]] or not g.inner_text(".he-hint").endswith(says[k]):
+                if g.locator(".he-zone.on").all_text_contents() != [says[k]] or not g.inner_text(".he-hint").endswith(says[k]) or g.locator(".he-glows .on").count() != 1:
                     failed.append(f"chips {seat}: over {says[k]}, lit {g.locator('.he-zone.on').all_text_contents()}")
                 if k == 1:
                     g.screenshot(path=os.path.join(OUT, f"holdem-chips-{'free' if free else 'fixed'}-{seat}.png"))
-                    words = [q.bounding_box() for q in g.locator(".he-zone:not(.on) span").all()]
+                    words = [q.bounding_box() for q in g.locator(".he-zone:not(.on)").all()]
                     for i, q in enumerate(words):
                         if any(q["x"] < o["x"] + o["width"] and o["x"] < q["x"] + q["width"] and q["y"] < o["y"] + o["height"] and o["y"] < q["y"] + q["height"] for o in words[i + 1:]):
                             failed.append(f"chips {seat}: words over words")
-                    boxes = [q.bounding_box() for q in g.locator(".he-zone").all()]
-                    for i, q in enumerate(boxes):
-                        if q["x"] < 0 or q["y"] < 0 or q["x"] + q["width"] > 1920 or q["y"] + q["height"] > 1080:
-                            failed.append(f"chips {seat}: {says[i]} off the board")
-                        if any(q["x"] < o["x"] + o["width"] and o["x"] < q["x"] + q["width"] and q["y"] < o["y"] + o["height"] and o["y"] < q["y"] + q["height"] for o in boxes[i + 1:]):
-                            failed.append(f"chips {seat}: {says[i]} on another place")
+                g.mouse.up()
+            # One's cards: into the middle, or onto the folded ones, to fold; they grow on the way.
+            x, y = mid(f'.he-spot[data-seat="{seat}"] .he-hole')
+            for to in ("middle", "pile"):
+                g.mouse.move(x, y)
+                g.mouse.down()
+                g.mouse.move(x + 20, y + 20, steps=3)
+                small = g.locator(".he-fly .gtc").last.bounding_box()["height"]
+                at = (960, 560) if to == "middle" else mid(".he-zone")
+                g.mouse.move(*at, steps=6)
+                if g.inner_text(".he-hint") != "Fold" or g.locator(".he-fly .gtc").last.bounding_box()["height"] <= small:
+                    failed.append(f"cards {seat} to the {to}: {g.inner_text('.he-hint')}")
+                g.screenshot(path=os.path.join(OUT, f"holdem-fold-{seat}.png"))
                 g.mouse.up()
             acts = g.evaluate("window.acts")
             want = [[seat, "call", {}]] + [[seat, "raise", dict(to=to) if to else {}] for to in ((320, 880, 1560, 3200) if free else (0,))]
+            want += [[seat, "fold", {}]] * 2
             if acts != want:
                 failed.append(f"chips {seat}: did {acts}, not {want}")
             g.close()

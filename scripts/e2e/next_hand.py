@@ -125,10 +125,13 @@ try:
         board.evaluate("""() => { const all = (window.allSounds = []); const list = (window.gameTableSounds = []);
           const push = list.push; list.push = function (...a) { all.push(...a); return push.apply(this, a); }; }""")
         start_game([ann, rdeck], a)
-        # The sign with the bets: the remote player's tap takes it away on both boards.
+        # The sign with the bets: a remote player's tap speaks for them alone; with Ann's phone everybody is ready.
         rboard.locator(".he-sign").wait_for(timeout=20000)
         board.locator(".he-sign").wait_for(timeout=15000)
         rboard.locator(".he-sign").click()
+        board.locator(".he-sign :text('1 of 2 ready')").first.wait_for(timeout=8000)
+        assert view()["sign"]
+        ann.locator("[data-go]").click()
         board.locator(".he-sign").wait_for(state="detached", timeout=10000)
         rboard.locator(".he-sign").wait_for(state="detached", timeout=10000)
         # the board shows hand 1 before anyone acts (on a slow machine its module may still be loading)
@@ -149,7 +152,7 @@ try:
 
         # Hand 1: the result shows a Next hand button on both boards.
         fold()
-        nxt, rnxt = board.locator(".he-next"), rboard.locator(".he-next")
+        nxt, rnxt = board.locator(".he-below .he-next"), rboard.locator(".he-below .he-next")
         nxt.wait_for(state="visible", timeout=20000)  # the board deals and shows the fold first
         rnxt.wait_for(state="visible", timeout=10000)
         label = nxt.inner_text()
@@ -162,13 +165,17 @@ try:
 
         # Board control off: only the table's board keeps the button; on again: back on Rita's board.
         a("POST", "/remote", {"boardControl": False})  # the invite window's checkbox
-        rboard.locator(".he-next").wait_for(state="hidden", timeout=10000)
+        rnxt.wait_for(state="hidden", timeout=10000)
         assert nxt.is_visible(), "the table's board keeps Next hand without remote board control"
         a("POST", "/remote", {"boardControl": True})
         rnxt.wait_for(state="visible", timeout=10000)
 
-        # A tap on Rita's board starts hand 2 at once; on the table's board, hand 3.
+        # A tap on Rita's board: she is ready, and hand 2 waits for Ann. A tap on the table's board starts hand 3 for both.
         rnxt.click()
+        rboard.locator(".he-below .he-next[disabled]:text('Waiting')").wait_for(timeout=5000)
+        board.locator(".he-below .he-next:text('1 of 2 ready')").wait_for(timeout=5000)
+        assert view()["hand"] == 1
+        ann.click("[data-after=next]")
         wait(lambda: view()["hand"] == 2 and view()["phase"] == "betting", 5, "hand 2 to start at once")
         nxt.wait_for(state="hidden", timeout=5000)
         fold()

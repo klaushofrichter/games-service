@@ -64,6 +64,8 @@ export interface State {
   sign: boolean;
   /** How long it stays (0: until somebody takes it away). */
   signMs: number;
+  /** People who are ready to go on, while the sign or the result waits: with all of them it does. */
+  ready: number[];
   /** The big blind's seat this hand. */
   bb: number;
   /** After the hand everybody's cards are shown, folded ones too (a setting). */
@@ -174,6 +176,7 @@ function startHand(prev: State, ctx: GameContext): { state: State; events: GameE
   s.result = null;
   s.held = false;
   s.sign = false;
+  s.ready = [];
   s.toAct = null;
   s.lastAction = null;
   s.phase = "betting";
@@ -216,6 +219,7 @@ function startHand(prev: State, ctx: GameContext): { state: State; events: GameE
 /** The cards are dealt and the betting begins (`s` is this move's own copy). */
 function begin(s: State, ctx: GameContext, events: GameEvent[]): { state: State; events: GameEvent[] } {
   s.sign = false;
+  s.ready = [];
   events = [...events, { name: "dealt" }];
   // Blinds can put everyone (or all but one, already matched) all-in: deal the board and show down.
   const open = s.needToAct.filter((x) => (s.roundBet[x] ?? 0) < s.currentBet || s.needToAct.length > 1);
@@ -228,6 +232,12 @@ function begin(s: State, ctx: GameContext, events: GameEvent[]): { state: State;
   return { state: s, events };
 }
 
+const people = (ctx: GameContext) => ctx.seats.filter((x) => x.kind === "human").map((x) => x.seat);
+/** What waits goes on: the sign to the deal, the result to the next hand. */
+function onward(s: State, ctx: GameContext) {
+  ctx.clearTimer(s.sign ? "sign" : "next");
+  return s.sign ? begin(clone(s), ctx, []) : startHand(s, ctx);
+}
 const someone = (ctx: GameContext) => ctx.seats.some((x) => x.kind === "human");
 
 function awardPots(s: State): Winner[] {
@@ -292,6 +302,7 @@ function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State
     st.biggestPot = Math.max(st.biggestPot, w.amount);
   }
   for (const x of s.seats) if (s.stats[x]) s.stats[x].peak = Math.max(s.stats[x].peak, s.stacks[x]);
+  s.ready = [];
   s.phase = "handOver";
   s.toAct = null;
   s.needToAct = [];
@@ -444,6 +455,7 @@ export default defineGame<State>({
       nextMs: Number(settings.showdownSeconds ?? 8) * 1000,
       signMs: Number(settings.signSeconds ?? 0) * 1000,
       sign: false,
+      ready: [],
       bb: seats[0],
       reveal: settings.showFolded !== false,
       seats,
@@ -506,16 +518,19 @@ export default defineGame<State>({
       }
       return { state: { ...s, faces: p.face === null ? others : { ...others, [seat]: p.face as string } } };
     }
-    if (intent.name === "pause" || intent.name === "next") {
+    // "go" (the sign) and "next" (the result): one person is ready, on their phone or their own remote board; it goes on when
+    // all are. "onward": a tap on the table's board, for everybody.
+    if (intent.name === "go" || intent.name === "next" || intent.name === "onward") {
+      if (intent.name === "go" ? !s.sign : intent.name === "next" ? s.phase !== "handOver" : !s.sign && s.phase !== "handOver") return { reject: intent.name === "go" ? "the hand has begun already" : "the hand is not over yet" };
+      if (intent.name === "onward") return onward(s, ctx);
+      if (s.ready.includes(seat)) return { reject: "you are ready already" };
+      const ready = [...s.ready, seat];
+      return people(ctx).every((x) => ready.includes(x)) ? onward(s, ctx) : { state: { ...s, ready } };
+    }
+    if (intent.name === "pause") {
       if (s.phase !== "handOver") return { reject: "the hand is not over yet" };
-      if (intent.name === "next") { ctx.clearTimer("next"); return startHand(s, ctx); }
       ctx.clearTimer("next");
       return { state: { ...s, held: true } };
-    }
-    if (intent.name === "go") {
-      if (!s.sign) return { reject: "the hand has begun already" };
-      ctx.clearTimer("sign");
-      return begin(clone(s), ctx, []);
     }
     if (intent.name === "rule") {
       // Some settings may change while the game runs (the board's settings): how long a decision, a result and the sign may
@@ -570,11 +585,14 @@ export default defineGame<State>({
       if (prev.phase === "handOver" && prev.held) ctx.setTimer("next", 5000);
       if (prev.sign && !prev.signMs) ctx.setTimer("sign", 5000);
     }
+    // Everybody still here was only waiting for the one who left.
+    const left = people(ctx).filter((x) => x !== seat.seat || seat.kind === "human"), ready = prev.ready.filter((x) => x !== seat.seat);
+    if (!prev.over && ready.length && left.every((x) => ready.includes(x))) ctx.setTimer(prev.sign ? "sign" : "next", 500);
     const { [seat.seat]: _c, ...characters } = prev.characters;
     const { [seat.seat]: _f, ...faces } = prev.faces;
     if (seat.kind === "human") faces[seat.seat] = portraitFor(Object.values(faces), ctx.random);
     const habits = { ...prev.habits, [seat.seat]: noHabits() };
-    return { state: { ...prev, names: { ...prev.names, [seat.seat]: seat.name }, characters, faces, habits } };
+    return { state: { ...prev, names: { ...prev.names, [seat.seat]: seat.name }, characters, faces, habits, ready } };
   },
 
   view(s, seat) {
@@ -684,6 +702,7 @@ function publicView(s: State) {
     result: s.result,
     held: s.held,
     sign: s.sign,
+    ready: s.ready,
     signSeconds: s.signMs / 1000,
     showFolded: s.reveal,
     // Cards that were not shown at the end of the hand (folded, or the winner's when all others folded), for everybody to see.

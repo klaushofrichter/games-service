@@ -75,6 +75,11 @@ try:
         d.screenshot(path=os.path.join(OUT, "holdem-phone-sign.png"))
         board.wait_for_timeout(6000)
         assert sign.is_visible(), "without a time the sign waits"
+        # One phone is ready: it waits for the other one, and the board says so. A tap on the board goes on.
+        d.click("[data-go]")
+        d.locator("[data-go][disabled]:text('Waiting for')").wait_for(timeout=5000)
+        sign.locator(":text('1 of 2 ready')").first.wait_for(timeout=5000)
+        assert view()["sign"]
         sign.click()
         sign.wait_for(state="detached")
         for d in decks.values():
@@ -163,7 +168,7 @@ try:
         x, y = middle(board.locator(f'.he-spot[data-seat="{seat}"] .he-stack .he-pile'))
         board.mouse.click(x, y)
         board.locator(".he-zones:not([hidden]) .he-zone").first.wait_for()
-        assert board.locator(".he-zone").all_inner_texts() == ["Bet 20"], board.locator(".he-zone").all_inner_texts()
+        assert board.locator(".he-zone").all_inner_texts() == ["Check", "Bet 20"], board.locator(".he-zone").all_inner_texts()
         board.screenshot(path=os.path.join(OUT, "holdem-zones.png"))
         before = now()
         drag(board, x, y, x + 40, y, 5)
@@ -194,7 +199,7 @@ try:
         assert "You win" in d.inner_text(".he-result")
         d.screenshot(path=os.path.join(OUT, "holdem-phone-result.png"))
         # A closer look: the pause stops, both hands are listed with the winner first; it turns to the other side.
-        board.click(".he-pause")
+        board.locator(".he-below .he-pause").click()
         board.locator(".he-look:not([hidden]) .he-hands section.won").first.wait_for()
         wait(lambda: view()["held"], 5, "the result to be held")
         assert board.locator(".he-hands section").count() == 2
@@ -211,7 +216,7 @@ try:
         board.wait_for_function("() => !document.querySelector('.he-pot').innerText", timeout=12000)
 
         # Hand 2: cards over the phone's edge fold; whoever won shows theirs the same way.
-        board.click(".he-next")
+        board.locator(".he-after.far .he-next").click()
         wait(lambda: view()["hand"] == 2, 5, "hand 2")
         d = turn()
         ready(d)
@@ -232,7 +237,7 @@ try:
         board.locator(f'.he-spot[data-seat="{winner}"] .he-hole .gtc:not(.back)').first.wait_for(timeout=8000)
 
         # Hand 3: cards dragged to the board's middle fold.
-        board.click(".he-next")
+        board.locator(".he-after.far .he-next").click()
         wait(lambda: view()["hand"] == 3, 5, "hand 3")
         # What was pushed over the edge is back: the new cards of both, and the chips on the buttons.
         for name, d in decks.items():
@@ -245,9 +250,17 @@ try:
         seat = view()["toAct"]
         board.locator(f'.he-spot[data-seat="{seat}"] .he-hole.mine .gtc').first.wait_for(timeout=8000)
         before = now()
+        # Folded cards fly to the pile and stay there: where the flight ends the pile has them, and nothing moves after that.
+        board.evaluate("""() => { const at = (sel) => [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
+          window.pile = []; let last = null; const look = () => { const fly = at('.he-fly .gtc'), lies = at('.he-muck .gtc'); if (lies.length) window.pile.push({ last, lies }); if (fly.length) last = fly; if (window.pile.length < 40) requestAnimationFrame(look); }; look(); }""")
         drag(board, *middle(board.locator(f'.he-spot[data-seat="{seat}"] .he-hole')), 960, 540, 12)
         acted(before)
         assert view()["phase"] == "handOver", view()["phase"]
+        board.wait_for_function("() => window.pile.length >= 40", timeout=15000)
+        pile = board.evaluate("window.pile")
+        assert all(p["lies"] == pile[0]["lies"] for p in pile), pile
+        gap = max(abs(x - y) for one, two in zip(pile[0]["last"], pile[0]["lies"]) for x, y in zip(one, two))
+        assert len(pile[0]["last"]) == 2 and gap <= 6, (gap, pile[0])
 
         # The players' window: the ranking. A portrait and a card design.
         d = decks["Ann"]
@@ -277,6 +290,13 @@ try:
         assert float(over.evaluate("(e) => getComputedStyle(e).opacity")) == 1
         board.wait_for_timeout(1500)
         assert float(over.evaluate("(e) => getComputedStyle(e).opacity")) == 0
+        # Ben's phone goes away: Ann alone is everybody who is here, and the table goes on when she is ready.
+        assert view()["phase"] == "handOver"
+        hand = view()["hand"]
+        decks["Ben"].context.close()
+        wait(lambda: not next(x for x in a("GET", "/state")["players"] if x["name"] == "Ben")["connected"], 30, "Ben to be away")
+        decks["Ann"].locator("[data-after=next]").first.click()
+        wait(lambda: view()["hand"] == hand + 1, 10, "the next hand without Ben")
         b.close()
     assert not errors, errors
     print("PASS holdem_train")

@@ -32,6 +32,10 @@ export function mount(root, ctx) {
   const me = () => view.players.find((p) => p.seat === info.seat);
   const design = () => info?.prefs?.cards;
   const C = (c, cls = "") => CARDS.card(c, { cls, design: design() });
+  // The sign and a result wait until everybody who is here is ready, or somebody taps the table's board.
+  const missing = () => (info.players ?? []).filter((p) => p.kind === "human" && p.seat !== null && p.connected !== false && p.seat !== info.seat && !view.ready.includes(p.seat)).map((p) => p.name);
+  const isReady = () => view.ready.includes(info.seat);
+  const waits = () => { const m = missing(); return m.length === 1 ? `Waiting for ${m[0]}` : m.length ? `Waiting for ${m.length} others` : "Ready"; };
   const written = new WeakMap(), set = (el, m) => { if (written.get(el) !== m) (written.set(el, m), (el.innerHTML = m)); };
   /** One's own cards may be seen on this screen now. */
   const seen = () => open || lift || !!view?.result?.shown?.[info.seat];
@@ -196,14 +200,14 @@ export function mount(root, ctx) {
     el.hidden = !r;
     if (!r) return;
     const name = (seat) => (seat === info.seat ? "You" : view.players.find((p) => p.seat === seat)?.name ?? "?");
-    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${lineUp(w.best).five.map((c) => C(c)).join("")}</div>` : ""}</div>`).join("") + (view.over ? "" : `<div class="hed-after"><button type="button" data-after="look" ${view.showing.length ? "" : "disabled"}>All hands</button><button type="button" class="primary" data-after="next">${view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`));
+    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${lineUp(w.best).five.map((c) => C(c)).join("")}</div>` : ""}</div>`).join("") + (view.over ? "" : `<div class="hed-after"><button type="button" data-after="look" ${view.showing.length ? "" : "disabled"}>All hands</button><button type="button" class="primary" data-after="next" ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`));
   }
   /** The bets that count from now on, as on the board's sign; anybody may go on. */
   function drawSign() {
     const el = $(".hed-sign"), { leg, legs } = view.journey;
     el.hidden = !view.sign;
     box.classList.toggle("signed", !!view.sign);
-    if (view.sign) set(el, `<small>${view.hand > 1 ? `Station: ${esc(placeAt(leg, legs))}` : "All aboard"}</small><h3>${view.hand > 1 ? `The bets go up to ${view.smallBet}` : `The first bet is ${view.smallBet}`}</h3><p>${esc(betsNow(view))}</p><p>${esc(betsNext(view))}</p><button type="button" class="primary" data-go>Continue</button>`);
+    if (view.sign) set(el, `<small>${view.hand > 1 ? `Station: ${esc(placeAt(leg, legs))}` : "All aboard"}</small><h3>${view.hand > 1 ? `The bets go up to ${view.smallBet}` : `The first bet is ${view.smallBet}`}</h3><p>${esc(betsNow(view))}</p><p>${esc(betsNext(view))}</p><button type="button" class="primary" data-go ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : "Continue"}</button>`);
   }
   /** Every hand that was shown, the best first; the table waits meanwhile. */
   function look() {
@@ -211,7 +215,7 @@ export function mount(root, ctx) {
     listed = false;
     el.hidden = false;
     el.dataset.look = "";
-    el.innerHTML = `<h3>All hands</h3><ul class="hed-all">${view.showing.map((h) => { const { five, rest } = lineUp([...h.cards, ...view.board]), own = (c) => (h.cards.includes(c) ? "own" : ""); return `<li class="${won.has(h.seat) ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="two">${h.cards.map((c) => C(c)).join("")}</div><div><b>${esc(h.seat === info.seat ? "You" : view.players.find((p) => p.seat === h.seat)?.name ?? "?")}</b><small>${esc([h.says, h.folded ? "folded" : ""].filter(Boolean).join(" · "))}</small></div><div class="five">${view.board.length ? five.map((c) => C(c, own(c))).join("") + rest.map((c) => C(c, `${own(c)}${five.length ? " off" : ""}`)).join("") : ""}</div></li>`; }).join("")}</ul><div class="hed-after"><button type="button" data-close>Close</button><button type="button" class="primary" data-after="next">${view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`;
+    el.innerHTML = `<h3>All hands</h3><ul class="hed-all">${view.showing.map((h) => { const { five, rest } = lineUp([...h.cards, ...view.board]), own = (c) => (h.cards.includes(c) ? "own" : ""); return `<li class="${won.has(h.seat) ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="two">${lineUp(h.cards).rest.map((c) => C(c)).join("")}</div><div><b>${esc(h.seat === info.seat ? "You" : view.players.find((p) => p.seat === h.seat)?.name ?? "?")}</b><small>${esc([h.says, h.folded ? "folded" : ""].filter(Boolean).join(" · "))}</small></div><div class="five">${view.board.length ? five.map((c) => C(c, own(c))).join("") + rest.map((c) => C(c, `${own(c)}${five.length ? " off" : ""}`)).join("") : ""}</div></li>`; }).join("")}</ul><div class="hed-after"><button type="button" data-close>Close</button><button type="button" class="primary" data-after="next" ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`;
   }
   function draw() {
     if (gone || !view) return;
@@ -223,7 +227,7 @@ export function mount(root, ctx) {
     $(".he-head").textContent = view.over ? "End of the line" : `Hand ${view.hand} of ${view.hands} · ${view.phase === "handOver" ? "result" : view.street === "preflop" ? "before the flop" : view.street}`;
     where = `Bet ${view.smallBet}${up ? ` · ${up}` : ""}`;
     set($(".he-stack"), `${p?.stack ?? 0}<small>${p && !view.players.every((x) => x.place === 1) ? nth(p.place) : "points"}</small>`);
-    drawStrip(); drawCards(); drawHelp(); drawActions(); drawResult(); drawSign(); status(); if (listed) people(true);
+    drawStrip(); drawCards(); drawHelp(); drawActions(); drawResult(); drawSign(); status(); if (listed) people(true); if ("look" in $(".hed-sheet").dataset && !$(".hed-sheet").hidden) { const b = $(".hed-sheet [data-after=next]"); if (b && isReady()) (b.disabled = true), (b.textContent = waits()); }
   }
   function status() {
     const el = $(".he-status"), ms = view.myTurn ? remainingMs(info, "turn") : null;

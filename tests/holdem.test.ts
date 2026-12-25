@@ -26,7 +26,7 @@ beforeAll(async () => {
 /** A game past its first sign, with folded cards kept secret unless a test says otherwise. */
 function start(...[g, n, settings, seed, ai]: Parameters<typeof begin>) {
   const t = begin(g, n, { showFolded: false, ...settings }, seed, ai);
-  if (t.state().sign) t.rt.submit(0, { name: "go" }, "human");
+  if (t.state().sign) t.rt.submit(0, { name: "onward" }, "human");
   return t;
 }
 const hand = (s: string) => s.split(" ");
@@ -208,6 +208,8 @@ describe("through the table host", () => {
       await t.ok("POST", "/game/start");
       await a.waitView((v) => v.view.sign);
       await a.request("game", "intent", { name: "go" });
+      expect((await a.waitView((v) => v.view.ready.length === 1)).view.sign).toBe(true); // Ben has not read it yet
+      await b.request("game", "intent", { name: "go" });
       const va = await a.waitView((v) => v.view.myCards.length === 2);
       const vb = await b.waitView((v) => v.view.myCards.length === 2);
       const annCards: string[] = va.view.myCards;
@@ -364,7 +366,10 @@ describe("Hold'em on the night train (D-468)", () => {
     expect(clock.advance()).toBe(false);
     expect(state()).toMatchObject({ hand: 1, held: true });
     expect(rt.submit(0, { name: "next" }, "human").ok).toBe(true);
-    expect(state()).toMatchObject({ hand: 2, held: false, phase: "betting" });
+    expect(state()).toMatchObject({ hand: 1, ready: [0] });
+    expect(rt.submit(0, { name: "next" }, "human").ok).toBe(false);
+    expect(rt.submit(1, { name: "next" }, "human").ok).toBe(true);
+    expect(state()).toMatchObject({ hand: 2, ready: [], held: false, phase: "betting" });
     // Changed during the game: a decision's limit counts at once, a result's 0 waits.
     expect(rt.submit(0, { name: "rule", payload: { turnSeconds: 121 } }, "human").ok).toBe(false);
     expect(rt.submit(0, { name: "rule", payload: { turnSeconds: 20 } }, "human").ok).toBe(true);
@@ -380,7 +385,9 @@ describe("Hold'em on the night train (D-468)", () => {
     expect([view(0).myCards, view(0).legal, view(0).sign]).toEqual([[], null, true]);
     expect(clock.advance()).toBe(false);
     for (const name of ["call", "fold", "peek"]) expect(rt.submit(0, { name }, "human").ok, name).toBe(false);
-    expect(rt.submit(1, { name: "go" }, "human").ok).toBe(true); // anybody may
+    expect(rt.submit(1, { name: "go" }, "human").ok).toBe(true); // on their phone: everybody
+    expect(state()).toMatchObject({ sign: true, ready: [1] });
+    expect(rt.submit(0, { name: "go" }, "human").ok).toBe(true);
     expect(view(0).myCards).toHaveLength(2);
     expect(state().toAct).not.toBeNull();
     expect(rt.submit(1, { name: "go" }, "human").ok).toBe(false);
@@ -392,6 +399,18 @@ describe("Hold'em on the night train (D-468)", () => {
     expect(later.rt.submit(0, { name: "rule", payload: { signSeconds: 5 } }, "human").ok).toBe(true);
     expect(later.clock.advance()).toBe(true);
     expect(later.state().sign).toBe(false);
+  });
+  it("goes on when every person is ready, at once from the table's board, and never waits for AI players or somebody who left", () => {
+    const seats = [{ seat: 0, kind: "human" }, { seat: 1, kind: "human" }, { seat: 2, kind: "ai" }] as any, timers: string[] = [];
+    const ctx = { seats, random: () => 0.3, setTimer: (id: string) => timers.push(id), clearTimer: () => {} } as any;
+    const s = begin(game, 3, {}).state() as State, does = (x: State, seat: number, name: string) => (game.def.onIntent(x, seat, { name }, ctx) as any).state as State;
+    expect(does(s, 1, "go")).toMatchObject({ sign: true, ready: [1] });
+    expect(does(does(s, 1, "go"), 0, "go").sign).toBe(false);
+    expect(does(s, 0, "onward").sign).toBe(false);
+    // Ann leaves for an AI player while only she is missing.
+    const left = game.def.onSeatChanged!(does(s, 1, "go"), { seat: 0, playerId: "x", name: "Leo (AI)", kind: "ai", edge: "south" }, { ...ctx, seats: [{ seat: 0, kind: "ai" }, seats[1], seats[2]] }) as any;
+    expect([left.state.ready, timers.at(-1)]).toEqual([[1], "sign"]);
+    expect((game.def.onTimer!(left.state, "sign", ctx) as any).state.sign).toBe(false);
   });
   it("shows everybody's cards after a round unless the table keeps folded ones secret, and nothing before", () => {
     const { rt, state } = start(game, 3, { showFolded: true });
