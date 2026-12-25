@@ -353,6 +353,11 @@ describe("Hold'em on the night train (D-468)", () => {
     expect(rt.submit(1, { name: "face", payload: { face: "../x" } }, "human").ok).toBe(false);
     expect(rt.submit(0, { name: "face", payload: { face: null } }, "human").ok).toBe(true);
     expect(state().faces).toEqual({});
+    // An AI player gives way and gets another picture.
+    rt.state = { ...state(), names: { 0: "Ann", 1: "Ben (AI)" }, characters: { 1: "cook" }, faces: { 1: "cook" } };
+    expect(rt.submit(0, { name: "face", payload: { face: "cook" } }, "human").ok).toBe(true);
+    expect(state().faces).toMatchObject({ 0: "cook" });
+    expect(state().faces[1]).toBe("colonel");
     const cast = Object.values(CAST).flat();
     expect(new Set(FACES).size).toBe(32);
     for (const f of FACES) expect(existsSync(new URL(`../games/holdem/assets/${cast.includes(f) ? "cast" : "people"}/${f}.webp`, import.meta.url)), f).toBe(true);

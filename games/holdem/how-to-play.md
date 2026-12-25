@@ -28,7 +28,7 @@ This is Texas Hold'em in the saloon car of a night train, for 2 to 8 players. Po
 
 With *Phones help with the chances* on, the phone also tells you what you have, how many of all hands it beats now, what it may still become and how likely that is, and which cards would help next. It knows only your cards and the shared ones, nothing about the others.
 
-The button with the three people shows all players in order of their points. A tap on your picture lets you choose another one, and the design of the cards on your phone. Each picture is used once at the table.
+The button with the three people shows all players in order of their points. A tap on your picture lets you choose another one, and the design of the cards on your phone. Each picture is used once at the table: an AI player gives its picture up if you want it, another person does not have to.
 
 ## Betting
 

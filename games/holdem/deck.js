@@ -209,7 +209,7 @@ export function mount(root, ctx) {
     const el = $(".hed-sheet");
     el.hidden = !show;
     if (!show) return;
-    const taken = new Set(view.players.filter((p) => p.seat !== info.seat).map((p) => p.face)), own = me()?.face ?? null, mine = recall("cards");
+    const taken = new Set(view.players.filter((p) => p.seat !== info.seat && !p.character).map((p) => p.face)), own = me()?.face ?? null, mine = recall("cards");
     el.innerHTML = `<h3>Cards on this phone</h3><div class="hed-designs">${FACES.map((f) => `<button type="button" data-design="${f.id}" class="${design() === f.id ? "on" : ""}"><span>${card("Ks", { face: f.id })}${card("7h", { face: f.id })}</span>${f.name}</button>`).join("")}</div>
       ${mine ? `<button type="button" data-design="" style="width:100%;margin-bottom:14px">As on the table</button>` : ""}
       <h3>Your picture</h3><div class="hed-faces"><button type="button" data-face="" class="${own ? "" : "on"}" aria-label="Your first letter">${portrait({ name: me()?.name }, url)}</button>${Object.entries({ ...CAST, ...PEOPLE }).map(([id, n]) => `<button type="button" data-face="${id}" class="${own === id ? "on" : ""}" ${taken.has(id) ? "disabled" : ""} aria-label="${n}">${portrait({ face: id }, url)}</button>`).join("")}</div>
@@ -248,9 +248,9 @@ export function mount(root, ctx) {
       if (v.myTurn && !was?.myTurn) { if (listed) people(false); ctx.vibrate?.(70); to = null; }
       if (was && was.hand !== v.hand) { tour++; $(".hed-income")?.remove(); if (!recall("open")) open = false; }
       draw();
-      // The picture chosen last time, if it is still free.
+      // The picture chosen last time, if no other person has it.
       const face = recall("face");
-      if (!was && face && !me()?.face && !v.players.some((p) => p.face === face)) ctx.send("face", { face });
+      if (!was && face && !me()?.face && !v.players.some((p) => p.face === face && !p.character)) ctx.send("face", { face });
       // The cards come in at the top as the board deals them; points won come home.
       if (events.some((e) => e.name === "handStarted") && v.myCards.length) sling.receive($(".he-mine"), { delay: 1100 });
       const won = v.phase === "handOver" && was?.phase === "betting" ? v.result?.winners.find((w) => w.seat === i.seat) : null;

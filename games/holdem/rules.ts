@@ -455,8 +455,14 @@ export default defineGame<State>({
     if (intent.name === "face") {
       if (s.characters[seat]) return { reject: "an AI player keeps its picture" };
       if (p.face !== null && !FACES.includes(p.face as string)) return { reject: "there is no such picture" };
-      if (Object.entries(s.faces).some(([x, f]) => Number(x) !== seat && f === p.face)) return { reject: "somebody else has this picture" };
       const { [seat]: _old, ...others } = s.faces;
+      const holder = Object.entries(others).find(([, f]) => f === p.face)?.[0];
+      if (holder !== undefined) {
+        // An AI player gives its picture up to a person and takes another one; people keep theirs.
+        const x = Number(holder), who = s.characters[x];
+        if (!who) return { reject: "somebody else has this picture" };
+        others[x] = pictureFor(who, s.names[x], x, Object.values(others));
+      }
       return { state: { ...s, faces: p.face === null ? others : { ...others, [seat]: p.face as string } } };
     }
     if (intent.name === "peek") {
