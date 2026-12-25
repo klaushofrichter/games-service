@@ -16,7 +16,7 @@
 .he-street { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-size: 26px; letter-spacing: .2em; text-transform: uppercase; color: var(--brass); }
 .he-street:empty { display: none; }
 .he-board { position: absolute; left: 0; right: 0; top: 108px; display: flex; gap: 14px; justify-content: center; --w: 160px; }
-.he-board .hc.dim, .he-hole .hc.dim { filter: brightness(.55); }
+.he-board .hc.dim, .he-hole .hc.dim, .he-two .hc.dim { filter: brightness(.55); }
 .he-below { position: absolute; left: 0; right: 0; top: 336px; height: 88px; display: flex; align-items: center; gap: 18px; }
 .he-pot { display: flex; align-items: center; gap: 14px; font: 36px/1 var(--display); color: var(--ink); white-space: nowrap; touch-action: none; }
 .he-pot b { color: #f2c65c; font-size: 44px; }
@@ -27,7 +27,8 @@
 .he-msg.result { text-align: center; }
 .he-clock { font-family: var(--mono); color: #f2c65c; }
 .he-next { flex: none; min-width: 220px; min-height: 56px; font-size: 22px; }
-.he-next[hidden] { display: none; }
+.he-next[hidden], .he-pause[hidden] { display: none; }
+.he-pause { flex: none; min-height: 56px; padding: 0 20px; font-size: 20px; }
 
 /* A place at the table: points, cards, bet; turned to its player. */
 .he-spot { position: absolute; width: 0; height: 0; }
@@ -43,7 +44,8 @@
 @keyframes he-glow { to { filter: drop-shadow(0 0 10px #f2c65c) brightness(1.15); } }
 .he-bet { left: 172px; font: 800 30px/1 var(--text); color: #ffe3a0; text-shadow: 0 2px 4px #000; gap: 5px; }
 .he-bet .he-pile { --c: 42px; }
-.he-act { position: absolute; left: 0; top: -104px; transform: translate(-50%,-50%); padding: 5px 16px; border-radius: 14px; background: rgba(12,7,8,.86); border: 1px solid #b98a43; color: #ffe3a0; font: 700 24px/1.1 var(--text); white-space: nowrap; }
+/* On the cards, not beside them: there the pot and the message have their line. */
+.he-act { position: absolute; z-index: 2; pointer-events: none; left: 0; top: 0; transform: translate(-50%,-50%); padding: 5px 16px; border-radius: 14px; background: rgba(12,7,8,.86); border: 1px solid #b98a43; color: #ffe3a0; font: 700 24px/1.1 var(--text); white-space: nowrap; }
 .he-dealer { position: absolute; z-index: 2; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffdf4, #e2d6b8); color: #1b1a17; display: grid; place-items: center; font: 800 22px var(--text);
   box-shadow: 0 0 0 3px #b98a43, 0 5px 12px rgba(0,0,0,.55); transform: translate(-50%,-50%); transition: left .7s, top .7s; }
 
@@ -94,3 +96,13 @@
 .he-coin { display: grid; justify-items: center; align-content: end; gap: 5px; min-width: 78px; height: 98px; cursor: grab; touch-action: none; color: #ffe3a0; font: 800 21px/1 var(--text); white-space: nowrap; } .he-coin > * { pointer-events: none; } .he-coin .he-chip.one { --c: 62px; } .he-coin .he-pile { --c: 46px; }
 .he-does { display: flex; gap: 12px; margin-top: 10px; } .he-does button { flex: 1; min-height: 56px; font-size: 24px; } .he-does button.primary { flex: 1.8; }
 .he-center.two .he-won h3 { font-size: 24px; } .he-center.two .he-won p { font-size: 19px; }
+/* A closer look at the hands. */
+.he-look { position: absolute; z-index: 9; left: 960px; top: 540px; box-sizing: border-box; width: 1420px; max-height: 1000px; padding: 20px 26px 24px; border-radius: 24px; background: rgba(16,30,50,.98); border: 3px solid #b98a43; box-shadow: 0 24px 90px #000; transition: transform .5s; }
+.he-look[hidden] { display: none; } .he-look header { display: flex; align-items: center; gap: 12px; } .he-look h2 { flex: 1; margin: 0; font: 700 38px/1.1 var(--display); color: #ffe3a0; } .he-look header button { min-height: 56px; padding: 0 24px; font-size: 21px; } .he-look > p { font-size: 26px; }
+.he-shared { display: flex; align-items: center; gap: 12px; margin: 14px 0; --w: 96px; font-size: 22px; color: #cfdcea; } .he-shared > span { width: 150px; }
+.he-hands { display: grid; gap: 10px; } .he-hands section { display: grid; grid-template-columns: 232px 1fr auto; gap: 22px; align-items: center; padding: 10px 16px; border-radius: 16px; background: rgba(255,255,255,.06); border-left: 8px solid var(--seat); } .he-hands section.won { background: rgba(242,198,92,.2); }
+.he-two { display: flex; gap: 8px; --w: 108px; } .he-five { display: flex; gap: 7px; --w: 88px; } .he-five .own { box-shadow: 0 0 0 4px var(--seat); }
+.he-tell b { display: block; font: 700 32px/1.15 var(--display); color: #fff3d6; } .he-tell > span { display: block; font-size: 25px; line-height: 1.2; color: #f2c65c; } .he-tell em { display: inline-block; margin-top: 4px; font: 700 22px/1.2 var(--text); color: #fff; }
+/* Five hands and more: two columns, the words above the five cards. */
+.he-look.many { width: 1660px; } .he-look.many .he-shared { margin: 10px 0; --w: 86px; } .he-look.many .he-hands { grid-template-columns: 1fr 1fr; } .he-look.many section { grid-template: auto auto / auto 1fr; padding: 8px 14px; gap: 5px 18px; } .he-look.many .he-two { grid-row: 1 / 3; --w: 104px; } .he-look.many .he-five { --w: 64px; }
+.he-look.many .he-tell { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; } .he-look.many .he-tell b { font-size: 25px; } .he-look.many .he-tell > span { font-size: 20px; } .he-look.many .he-tell em { margin: 0; font-size: 20px; }

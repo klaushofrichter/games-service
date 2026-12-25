@@ -98,6 +98,8 @@ export function mount(root, ctx) {
   box.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || b.disabled || !view) return;
+    if (b.dataset.after === "look") { if (!view.held) ctx.send("pause"); return look(); }
+    if (b.dataset.after === "next") return void send("next");
     if (b.dataset.sort) { sort = b.dataset.sort; keep("sort", sort); return drawStrip(), drawCards(); }
     if (b.classList.contains("hed-me")) return sheet(true);
     if (b.classList.contains("hed-who")) return people(true);
@@ -186,7 +188,15 @@ export function mount(root, ctx) {
     el.hidden = !r;
     if (!r) return;
     const name = (seat) => (seat === info.seat ? "You" : view.players.find((p) => p.seat === seat)?.name ?? "?");
-    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${w.best.map((c) => C(c)).join("")}</div>` : ""}</div>`).join(""));
+    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${w.best.map((c) => C(c)).join("")}</div>` : ""}</div>`).join("") + (view.over ? "" : `<div class="hed-after"><button type="button" data-after="look" ${view.showing.length ? "" : "disabled"}>All hands</button><button type="button" class="primary" data-after="next">${view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`));
+  }
+  /** Every hand that was shown, the best first; the table waits meanwhile. */
+  function look() {
+    const el = $(".hed-sheet"), won = new Set(view.result.winners.map((w) => w.seat));
+    listed = false;
+    el.hidden = false;
+    el.dataset.look = "";
+    el.innerHTML = `<h3>All hands</h3><div class="hed-seen">${view.board.map((c) => C(c)).join("")}</div><ul class="hed-all">${view.showing.map((h) => `<li class="${won.has(h.seat) ? "won" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="two">${h.cards.map((c) => C(c, h.best.length && !h.best.includes(c) ? "off" : "")).join("")}</div><div><b>${esc(h.seat === info.seat ? "You" : view.players.find((p) => p.seat === h.seat)?.name ?? "?")}</b><small>${esc(h.says)}</small><div class="five">${h.best.map((c) => C(c, h.cards.includes(c) ? "own" : "")).join("")}</div></div></li>`).join("")}</ul><div class="hed-after"><button type="button" data-close>Close</button><button type="button" class="primary" data-after="next">${view.hand >= view.hands ? "Finish" : "Next hand"}</button></div>`;
   }
   function draw() {
     if (gone || !view) return;
@@ -234,6 +244,7 @@ export function mount(root, ctx) {
     const b = e.target.closest("button");
     if (!b) return;
     e.stopPropagation();
+    if (b.dataset.after === "next") send("next");
     if ("design" in b.dataset) { keep("cards", b.dataset.design || null); draw(); return sheet(true); }
     if ("face" in b.dataset) { if ((await ctx.send("face", { face: b.dataset.face || null })).ok) keep("face", b.dataset.face || null); return sheet(false); }
     listed = false;
@@ -246,7 +257,7 @@ export function mount(root, ctx) {
       const was = view;
       view = v; info = i;
       if (v.myTurn && !was?.myTurn) { if (listed) people(false); ctx.vibrate?.(70); to = null; }
-      if (was && was.hand !== v.hand) { tour++; $(".hed-income")?.remove(); if (!recall("open")) open = false; }
+      if (was && was.hand !== v.hand) { tour++; if ("look" in $(".hed-sheet").dataset) { delete $(".hed-sheet").dataset.look; sheet(false); } $(".hed-income")?.remove(); if (!recall("open")) open = false; }
       draw();
       // The picture chosen last time, if no other person has it.
       const face = recall("face");

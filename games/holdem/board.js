@@ -6,7 +6,7 @@ import { slingBoard } from "/shared/sling.js";
 import { card, FACES, faceId } from "/games/holdem/assets/cards.js";
 import { CAST, coin, COINS, DISMAY, JOY, nth, pile, portrait } from "/games/holdem/assets/table.js";
 import { placeAt, sceneAt } from "/games/holdem/assets/journey.js";
-import { loadSounds, sounds as S, trainSound } from "/games/holdem/assets/sounds.js";
+import { loadSounds, sounds as S, TRAIN, trainLevel, trainSound } from "/games/holdem/assets/sounds.js";
 
 const CX = 960, CY = 540;
 // board.css draws the felt here.
@@ -24,8 +24,8 @@ export function mount(root, ctx = {}) {
     <div class="he-car"></div><div class="he-felt"><div class="he-lamp"></div><div class="he-dawn"></div></div>
     <div class="he-spots"></div><div class="he-dealer" hidden>D</div>
     <div class="he-center"><div class="he-verdict far" hidden></div><div class="he-street"></div><div class="he-board"></div>
-      <div class="he-below"><div class="he-pot"></div><div class="he-msg"></div><button class="primary he-next" hidden></button></div></div>
-    <div class="he-faces"></div><div class="he-tray" hidden></div>
+      <div class="he-below"><div class="he-pot"></div><div class="he-msg"></div><button type="button" class="he-pause" hidden>Closer look</button><button class="primary he-next" hidden></button></div></div>
+    <div class="he-faces"></div><div class="he-tray" hidden></div><div class="he-look" hidden></div>
     <div class="he-count he-count-north" hidden></div><div class="he-count he-count-south" hidden></div></div>`);
   root.appendChild(box);
   const $ = (s) => box.querySelector(s);
@@ -512,8 +512,8 @@ export function mount(root, ctx = {}) {
     if (e.type !== "pointerup" || view.toAct !== c.seat) return;
     if (!c.moved) {
       // Two knocks on one's own cards: check.
-      const now = performance.now();
-      if (c.what === "cards" && lastTap?.seat === c.seat && now - lastTap.t < 450) (lastTap = null), ctx.act(c.seat, "check", {});
+      const now = e.timeStamp; // when the finger was there, however busy the board is
+      if (c.what === "cards" && lastTap?.seat === c.seat && now - lastTap.t < 600) (lastTap = null), ctx.act(c.seat, "check", {});
       else lastTap = { seat: c.seat, t: now };
       // A tap on one's own chips lays them out.
       if (c.what === "chips") { tray = tray ? null : { seat: c.seat, at: view.log.length, sum: 0 }; drawTray(); }
@@ -528,13 +528,43 @@ export function mount(root, ctx = {}) {
   const next = $(".he-next");
   const nextLabel = () => { const ms = remainingMs(info, "next"), what = view && view.hand >= view.hands ? "Finish" : "Next hand"; return ms === null ? what : `${what} · ${Math.ceil(ms / 1000)} s`; };
   next.addEventListener("click", async () => {
-    if (next.disabled || !ctx.skipTimer) return;
+    if (next.disabled) return;
     next.disabled = true; // until the next view: one tap is one skip
-    if (!(await ctx.skipTimer("next")).ok) next.disabled = false;
+    if (!(await goOn()).ok) next.disabled = false;
+  });
+  /** On to the next hand: the pause's timer, or if it waits for a word, that word. */
+  const goOn = async () => (remainingMs(info, "next") !== null && ctx.skipTimer ? ctx.skipTimer("next") : view?.held && voice() !== undefined ? ctx.act(voice(), "next", {}) : { ok: false });
+  /** Somebody this board may speak for. */
+  const voice = () => info?.controlSeats?.find((x) => p0(x));
+
+  // ---------- a closer look at the hands ----------
+  let looking = false, turn = 0;
+  $(".he-pause").addEventListener("click", () => { looking = true; turn = info.rotation; if (!view.held && voice() !== undefined) ctx.act(voice(), "pause", {}); drawLook(view); });
+  function drawLook(v) {
+    const el = $(".he-look");
+    if (v.phase !== "handOver" || v.over) looking = false;
+    el.hidden = !looking;
+    if (!looking) return;
+    const wins = new Map(v.result.winners.map((w) => [w.seat, w])), n = v.showing.length;
+    el.style.transform = `translate(-50%,-50%) rotate(${turn}deg)`;
+    el.classList.toggle("many", n > 4);
+    set(el, `<header><h2>${esc(v.result.byFold ? "Everybody else folded" : "The hands")}</h2><button type="button" data-look="turn" aria-label="Turn to the other side">⟲ Turn</button><button type="button" data-look="close">Close</button><button type="button" class="primary" data-look="next">${v.hand >= v.hands ? "Finish" : "Next hand"}</button></header>
+      <div class="he-shared"><span>On the table</span>${v.board.map((c) => C(c)).join("") || "no cards"}</div>
+      <div class="he-hands">${v.showing.map((h) => { const w = wins.get(h.seat); return `<section class="${w ? "won" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="he-two">${h.cards.map((c) => C(c, h.best.length && !h.best.includes(c) ? "dim" : "")).join("")}</div><div class="he-tell"><b>${esc(short(h.seat))}</b><span>${esc(h.says ? h.says[0].toUpperCase() + h.says.slice(1) : "")}</span>${w ? `<em>wins ${w.amount}</em>` : ""}</div><div class="he-five">${h.best.map((c) => C(c, h.cards.includes(c) ? "own" : "")).join("")}</div></section>`; }).join("")}</div>${n ? "" : "<p>Nobody has shown any cards.</p>"}`);
+  }
+  $(".he-look").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-look]");
+    if (!b) return;
+    if (b.dataset.look === "turn") turn += 180;
+    else { looking = false; if (b.dataset.look === "next") goOn(); }
+    drawLook(view);
   });
   function drawNext(v) {
     // The table's board, and remote boards with board control (D-136); not before the result is on the table.
-    const can = v.phase === "handOver" && hold.result && !v.over && !!ctx.skipTimer && info.boardControl !== false && remainingMs(info, "next") !== null;
+    const over = v.phase === "handOver" && hold.result && !v.over && info.boardControl !== false;
+    const can = over && ((!!ctx.skipTimer && remainingMs(info, "next") !== null) || (v.held && voice() !== undefined));
+    $(".he-pause").hidden = !over || voice() === undefined || !v.showing.length;
+    drawLook(v);
     if (can && next.hidden) next.disabled = false;
     next.hidden = !can;
     if (can) next.textContent = nextLabel();
@@ -542,7 +572,7 @@ export function mount(root, ctx = {}) {
   const tick = setInterval(() => {
     if (!view || !info) return;
     if (!next.hidden) next.textContent = nextLabel();
-    const ms = view.phase === "betting" ? remainingMs(info, "turn") : null, all = (info.settings?.turnSeconds ?? 0) * 1000;
+    const ms = view.phase === "betting" ? remainingMs(info, "turn") : null, all = view.turnSeconds * 1000;
     for (const el of box.querySelectorAll(".he-face")) el.style.setProperty("--left", ms !== null && all && Number(el.dataset.seat) === view.toAct ? Math.max(0, ms / all).toFixed(3) : 1);
   }, 250);
 
@@ -571,11 +601,16 @@ export function mount(root, ctx = {}) {
     },
     whenIdle: () => queue,
     gesture(seat, data) { sling.gesture(seat, data); },
-    settings({ info: i, setPrefs }) {
+    settings({ info: i, setPrefs, remember }) {
+      const seat = i.controlSeats?.find((x) => view?.players.some((p) => p.seat === x));
+      // Rules that may change during the game: they count at once, and the next game begins with them.
+      const rule = (key, label, max) => (seat === undefined || !view || view.over ? [] : [{ type: "number", setting: key, label, value: view[key], min: 0, max, onChange: async (n) => { if ((await ctx.act(seat, "rule", { [key]: n })).ok) remember?.({ [key]: n }); } }]);
       return [
+        ...rule("turnSeconds", "Automatic fold after seconds (0 = wait)", 120),
+        ...rule("showdownSeconds", "Next hand after seconds (0 = wait)", 60),
         { type: "choice", label: "Cards", value: faceId(i.prefs?.cards), options: FACES.map((f) => ({ value: f.id, label: f.name, hint: f.hint })), onChange: (cards) => setPrefs({ cards }) },
         { type: "choice", label: "Pace", value: i.prefs?.pace ?? "normal", options: [{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "quick", label: "Quick" }], onChange: (pace) => setPrefs({ pace }) },
-        { type: "toggle", label: "The train's sound", value: i.prefs?.train !== false, onChange: (train) => setPrefs({ train }) },
+        { type: "choice", label: "Train sound", value: trainLevel(i.prefs), options: TRAIN.map(([value, label]) => ({ value, label })), onChange: (train) => setPrefs({ train }) },
         { type: "toggle", label: "Close the window blinds", value: !!i.prefs?.blinds, onChange: (blinds) => setPrefs({ blinds }) },
       ];
     },

@@ -58,6 +58,8 @@ export interface State {
   lastAction: { seat: number; action: string; amount: number } | null;
   result: { winners: Winner[]; shown: Record<number, Card[]>; byFold: boolean } | null;
   over: boolean;
+  /** The result stays until somebody asks for the next hand (paused at the table, or the setting says wait). */
+  held: boolean;
   /** What everybody saw this hand, in order: the AI players read it as people do, and the phones show it. */
   log: { seat: number; street: number; action: string; to: number; pot: number }[];
   /** What everybody could count so far (the Detective does). */
@@ -160,6 +162,7 @@ function startHand(prev: State, ctx: GameContext): { state: State; events: GameE
   s.roundBet = {};
   s.street = 0;
   s.result = null;
+  s.held = false;
   s.lastAction = null;
   s.phase = "betting";
   // Deal two cards each, starting left of the dealer.
@@ -198,6 +201,8 @@ function startHand(prev: State, ctx: GameContext): { state: State; events: GameE
   if (s.turnMs > 0) ctx.setTimer("turn", s.turnMs);
   return { state: s, events: [started] };
 }
+
+const someone = (ctx: GameContext) => ctx.seats.some((x) => x.kind === "human");
 
 function awardPots(s: State): Winner[] {
   // Side pots: one layer per distinct contribution level.
@@ -264,7 +269,9 @@ function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State
   s.phase = "handOver";
   s.toAct = null;
   s.needToAct = [];
-  ctx.setTimer("next", s.nextMs);
+  // With a person at the table the result may wait for them; AI players alone go on.
+  s.held = s.nextMs === 0 && someone(ctx);
+  if (!s.held) ctx.setTimer("next", s.nextMs || 5000);
   return { state: s, events: [{ name: byFold ? "wonByFold" : "showdown", data: { winners, board: s.board } }] };
 }
 
@@ -429,6 +436,7 @@ export default defineGame<State>({
       lastAction: null,
       result: null,
       over: false,
+      held: false,
       log: [],
       habits: Object.fromEntries(seats.map((x) => [x, noHabits()])),
       showed: [],
@@ -465,6 +473,24 @@ export default defineGame<State>({
       }
       return { state: { ...s, faces: p.face === null ? others : { ...others, [seat]: p.face as string } } };
     }
+    if (intent.name === "pause" || intent.name === "next") {
+      if (s.phase !== "handOver") return { reject: "the hand is not over yet" };
+      if (intent.name === "next") { ctx.clearTimer("next"); return startHand(s, ctx); }
+      ctx.clearTimer("next");
+      return { state: { ...s, held: true } };
+    }
+    if (intent.name === "rule") {
+      // Two of the settings may change while the game runs (the board's settings): how long a decision and a result may take.
+      const whole = (v: unknown, max: number) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max;
+      if (p.turnSeconds !== undefined) {
+        if (!whole(p.turnSeconds, 120)) return { reject: "0 to 120 seconds" };
+        const turnMs = (p.turnSeconds as number) * 1000;
+        if (s.phase === "betting") turnMs ? ctx.setTimer("turn", turnMs) : ctx.clearTimer("turn");
+        return { state: { ...s, turnMs } };
+      }
+      if (!whole(p.showdownSeconds, 60)) return { reject: "0 to 60 seconds" };
+      return { state: { ...s, nextMs: (p.showdownSeconds as number) * 1000 } };
+    }
     if (intent.name === "peek") {
       if (!s.inHand.includes(seat) || s.phase !== "betting") return { reject: "no cards to look at" };
       return { state: s, events: [{ name: "peek", data: { seat } }] };
@@ -491,7 +517,9 @@ export default defineGame<State>({
 
   // Another player took over the seat (D-159): the seat's chips and cards stay, the name changes.
   // Their portrait goes with them; a new AI player says who it is.
-  onSeatChanged(prev, seat) {
+  onSeatChanged(prev, seat, ctx) {
+    // Nobody is left who could ask for the next hand.
+    if (prev.phase === "handOver" && prev.held && !prev.over && !ctx.seats.some((x) => x.kind === "human" && x.seat !== seat.seat) && seat.kind === "ai") ctx.setTimer("next", 5000);
     const { [seat.seat]: _c, ...characters } = prev.characters;
     const { [seat.seat]: _f, ...faces } = prev.faces;
     const habits = { ...prev.habits, [seat.seat]: noHabits() };
@@ -555,6 +583,13 @@ function bestHandName(cards: Card[], board: Card[]) {
   return inWords(bestHand([...cards, ...board]).score);
 }
 
+/** A shown hand in words; fewer than three shared cards make no hand of five yet. */
+function told(cards: Card[], board: Card[]): { says: string; best: Card[]; score: number[] } {
+  if (board.length < 3) return { says: cards[0][0] === cards[1][0] ? inWords([1, RANKS.indexOf(cards[0][0]) + 2]) : "", best: [], score: [0] };
+  const h = bestHand([...cards, ...board]);
+  return { says: inWords(h.score), best: h.cards, score: h.score };
+}
+
 /** Where a player stands (1: the most points); points in a pot still count as the player's until the hand is over. */
 function placeOf(s: State, seat: number): number {
   const has = (x: number) => s.stacks[x] + (s.phase === "betting" ? s.contrib[x] ?? 0 : 0);
@@ -593,6 +628,11 @@ function publicView(s: State) {
     may: s.toAct === null ? null : legalActions(s, s.toAct),
     journey: { leg: legOf(s.hand, s.hands, s.legs), legs: s.legs, left: legLeft(s.hand, s.hands, s.legs), next: blindAt(s.baseBet, legOf(s.hand, s.hands, s.legs) + 1) },
     result: s.result,
+    held: s.held,
+    turnSeconds: s.turnMs / 1000,
+    showdownSeconds: s.nextMs / 1000,
+    // A closer look: the hands that were shown, the best first, each with its words and the five cards that make it.
+    showing: s.result ? s.seats.filter((x) => s.result!.shown[x]).map((x) => ({ seat: x, cards: s.result!.shown[x], ...told(s.result!.shown[x], s.board) })).sort((a, b) => compareScores(b.score, a.score)) : [],
     over: s.over,
   };
 }

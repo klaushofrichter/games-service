@@ -63,6 +63,21 @@ INSIDE = """() => {
   return { n: els.length, bad };
 }"""
 
+# Words and numbers never lie on each other: the pot, the message, bets, plates, counts, what each player just did.
+WORDS = """() => {
+  const say = [...document.querySelectorAll('.he-spot')].map((s) => { const a = s.querySelector('.he-act'), was = [a.hidden, a.textContent]; a.hidden = false; a.textContent = 'checks'; return () => { [a.hidden, a.textContent] = was; }; });
+  const box = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+  const all = [...document.querySelectorAll('.he-pot, .he-msg, .he-bet, .he-act, .kit-plate, .he-count, .he-dealer, .he-next, .he-verdict')].filter((e) => !e.hidden && e.getClientRects().length && e.textContent.trim());
+  const bad = [];
+  all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+    if (a.contains(b) || b.contains(a)) return;
+    const p = box(a), q = box(b);
+    if (p.width && q.width && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad.push(`${a.className} "${a.textContent.trim().slice(0, 20)}" / ${b.className} "${b.textContent.trim().slice(0, 20)}"`);
+  }));
+  say.forEach((f) => f());
+  return bad;
+}"""
+
 # The hand counts' text, the north one's turn, where Lobby sits, and anything the counts cover.
 CORNERS = """() => {
   const hit = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
@@ -202,6 +217,8 @@ try:
             assert c["lobby"] == "top-right", c
             assert not c["bad"], f"{seats} seats: {c['bad']}"
             assert r["n"] >= seats, r
+            words = board.evaluate(WORDS)
+            assert not words, f"{seats} seats: words over words: {words}"
             assert not r["bad"], f"{seats} seats: off the felt: {r['bad']}"
             edges = {a("GET", "/state")["seatEdges"][x["seat"]] for x in a("GET", "/state")["players"]}
             print(f"{seats} seats: {r['n']} cards/chips/dealer on the felt; edges {sorted(edges)}")

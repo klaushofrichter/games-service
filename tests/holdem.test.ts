@@ -346,6 +346,33 @@ describe("Hold'em on the night train (D-468)", () => {
     expect((game.def.boardView(state()) as any).result.shown).toEqual({ [winner]: mine });
     expect(rt.submit(winner, { name: "show" }, "human").ok).toBe(false);
   });
+  it("a result can be held for a closer look, and waits when the setting says so", () => {
+    const { rt, state, clock } = start(game, 2, { showdownSeconds: 10 });
+    expect(rt.submit(0, { name: "pause" }, "human").ok).toBe(false);
+    expect(clock.advance()).toBe(false); // no time limit by default: nothing folds by itself
+    rt.submit(state().toAct, { name: "fold" }, "human");
+    expect(rt.submit(1, { name: "pause" }, "human").ok).toBe(true);
+    expect(clock.advance()).toBe(false);
+    expect(state()).toMatchObject({ hand: 1, held: true });
+    expect(rt.submit(0, { name: "next" }, "human").ok).toBe(true);
+    expect(state()).toMatchObject({ hand: 2, held: false, phase: "betting" });
+    // Changed during the game: a decision's limit counts at once, a result's 0 waits.
+    expect(rt.submit(0, { name: "rule", payload: { turnSeconds: 121 } }, "human").ok).toBe(false);
+    expect(rt.submit(0, { name: "rule", payload: { turnSeconds: 20 } }, "human").ok).toBe(true);
+    expect(rt.submit(0, { name: "rule", payload: { showdownSeconds: 0 } }, "human").ok).toBe(true);
+    while (state().phase === "betting" && clock.advance()); // the 20 seconds are over: a fold
+    expect(state()).toMatchObject({ phase: "handOver", held: true });
+    expect(clock.advance()).toBe(false);
+  });
+  it("lists the shown hands, the best first", () => {
+    const { rt, state } = start(game, 3, {});
+    const base = state() as State;
+    rt.state = fixed(base, { street: 3, currentBet: 0, roundBet: {}, bets: 0, contrib: { 0: 20, 1: 20, 2: 20 }, inHand: [0, 1, 2], needToAct: [0, 1, 2], toAct: 0, board: hand("2c 7d 9h Jc Ks"), holes: { 0: hand("3h 4d"), 1: hand("Qh Qd"), 2: hand("Ah Ad") } });
+    for (const x of [0, 1, 2]) rt.submit(x, { name: "check" }, "human");
+    const v = game.def.boardView(state()) as any;
+    expect(v.showing.map((h: any) => [h.seat, h.says])).toEqual([[2, "pair of aces"], [1, "pair of queens"], [0, "king high"]]);
+    expect(v.showing[0].best).toEqual(expect.arrayContaining(["Ah", "Ad", "Ks", "Jc", "9h"]));
+  });
   it("pictures: known ones, each for one player, and back to the letter", () => {
     const { rt, state } = start(game, 2, { turnSeconds: 0 });
     expect(rt.submit(0, { name: "face", payload: { face: "aviator" } }, "human").ok).toBe(true);

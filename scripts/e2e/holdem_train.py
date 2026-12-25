@@ -171,6 +171,20 @@ try:
         d = decks[who(r["winners"][0]["seat"])]
         assert "You win" in d.inner_text(".he-result")
         d.screenshot(path=os.path.join(OUT, "holdem-phone-result.png"))
+        # A closer look: the pause stops, both hands are listed with the winner first; it turns to the other side.
+        board.click(".he-pause")
+        board.locator(".he-look:not([hidden]) .he-hands section.won").first.wait_for()
+        wait(lambda: view()["held"], 5, "the result to be held")
+        assert board.locator(".he-hands section").count() == 2
+        board.wait_for_timeout(600)
+        board.screenshot(path=os.path.join(OUT, "holdem-look.png"))
+        board.click("[data-look=turn]")
+        board.wait_for_timeout(600)
+        board.click("[data-look=close]")
+        d.click("[data-after=look]")
+        assert d.locator(".hed-all li").count() == 2
+        d.screenshot(path=os.path.join(OUT, "holdem-phone-look.png"))
+        d.click(".hed-sheet [data-close]")
         # The pot goes home by itself.
         board.wait_for_function("() => !document.querySelector('.he-pot').innerText", timeout=12000)
 

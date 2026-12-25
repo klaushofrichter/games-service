@@ -66,7 +66,9 @@ An all-in that is too small for a full raise (with fixed bets: less than half a 
 
 After the flop, betting starts with the first player after the dealer. The dealer button moves one player clockwise each hand.
 
-The winner may drag the pot home; after a few seconds it goes by itself. The next hand starts after a short pause, or at once with **Next hand** on the board.
+The winner may drag the pot home; after a few seconds it goes by itself. The next hand starts after a short pause, or at once with **Next hand**.
+
+**Closer look** on the board, or **All hands** on a phone, stops that pause and lists every hand that was shown, the best first, with the five cards that make it. The table waits until somebody asks for the next hand.
 
 ## Winning a hand
 
@@ -100,7 +102,7 @@ They see only their own two cards and what everybody sees. What they do with the
 
 ## Time limit
 
-With a time limit, the ring around your picture on the board runs down on your turn. When it runs out, you check if that is free; otherwise you fold.
+There is none unless you set one. With a time limit, the ring around your picture on the board runs down on your turn. When it runs out, you check if that is free; otherwise you fold.
 
 ## Settings
 
@@ -111,11 +113,11 @@ With a time limit, the ring around your picture on the board runs down on your t
 | Starting points | 500 | Points each player starts with |
 | Small bet (big blind) | 10 | The first part's bet |
 | Hands to play | 20 | Number of hands (1–200) |
-| Seconds per decision (0 = no limit) | 30 | Time for each decision |
-| Seconds to show each result | 10 | Pause before the next hand (**Next hand** on the board skips it) |
+| Automatic fold after seconds (0 = wait) | 0 | A time limit for each decision |
+| Next hand after seconds (0 = wait) | 10 | How long each result stays; with 0 until somebody taps **Next hand** |
 | Phones help with the chances | on | See *Your cards on the phone* |
 
-While you play, the board's settings also have the **cards** (Classic, Modern, Travel posters, Night sky), the pace, the train's sound and the window blinds.
+While you play, the board's settings also have the **cards** (Classic, Modern, Travel posters, Night sky), the pace, how loud the train is, and the window blinds. The automatic fold and the time until the next hand can be changed there too.
 
 ## Players out and leaving
 

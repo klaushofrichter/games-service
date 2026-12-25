@@ -47,10 +47,15 @@ export const sounds = {
   brakes: (ac, t, out) => { play(ac, out, t, "brakes") || burst(ac, out, t, 3000, 500, 1.4, 0.12); },
 };
 
+/** How loud the train is: a choice in the board's settings. */
+export const TRAIN = [["off", "Off"], ["faint", "Very soft"], ["soft", "Soft"], ["normal", "Normal"], ["loud", "Loud"]];
+const LOUD = { off: 0, faint: 0.03, soft: 0.065, normal: 0.11, loud: 0.22 };
+export const trainLevel = (prefs) => (prefs?.train === false ? "off" : prefs?.train in LOUD ? prefs.train : "soft");
+
 /** The wheels on the rails: a soft loop that follows the train's speed. It stops with the sound, the setting or the game. */
 export function trainSound(info) {
   let src = null, gain = null, speed = 1, gone = false;
-  const level = () => (info()?.sound === false || info()?.prefs?.train === false ? 0 : 0.11 * Math.min(1, speed * 1.4));
+  const level = () => (info()?.sound === false ? 0 : LOUD[trainLevel(info()?.prefs)] * Math.min(1, speed * 1.4));
   const update = () => {
     if (gone) return;
     const ac = audio(), buf = buffers.get("train");

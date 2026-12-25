@@ -78,16 +78,16 @@
       "type": "int",
       "min": 0,
       "max": 120,
-      "default": 30,
-      "label": "Seconds per decision (0 = no limit)"
+      "default": 0,
+      "label": "Automatic fold after seconds (0 = wait)"
     },
     {
       "key": "showdownSeconds",
       "type": "int",
-      "min": 2,
-      "max": 30,
+      "min": 0,
+      "max": 60,
       "default": 10,
-      "label": "Seconds to show each result"
+      "label": "Next hand after seconds (0 = wait)"
     },
     {
       "key": "help",
@@ -157,14 +157,18 @@
     "sit",
     "face",
     "peek",
-    "show"
+    "show",
+    "rule"
   ],
   "boardIntents": [
     "fold",
     "check",
     "call",
     "bet",
-    "raise"
+    "raise",
+    "rule",
+    "pause",
+    "next"
   ],
   "viewer": {
     "columns": []

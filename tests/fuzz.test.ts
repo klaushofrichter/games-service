@@ -12,7 +12,7 @@ import { expectReplay, loadGame, start } from "./harness.ts";
 const GAMES: { id: string; players: number[]; settings: Record<string, unknown> }[] = [
   { id: "roulette", players: [1, 3, 6], settings: { rounds: 3 } },
   { id: "pachisi", players: [2, 4], settings: { tokens: 2 } },
-  { id: "holdem", players: [2, 4, 6], settings: {} },
+  { id: "holdem", players: [2, 4, 6], settings: { turnSeconds: 30 } },
   { id: "coin-flip", players: [1, 5], settings: { rounds: 3 } },
 ];
 
