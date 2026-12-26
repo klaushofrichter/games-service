@@ -69,7 +69,7 @@ describe("how new AI players start (D-392)", () => {
 
     t = await testHost({ dataDir });
     expect((await gameEntry("pachisi")).newAiOptions).toEqual({ level: "beginner" });
-    expect((await gameEntry("holdem")).newAiOptions).toEqual({ style: "tight" }); // a game the table never set: its default
+    expect((await gameEntry("holdem")).newAiOptions).toEqual({ character: { random: true } }); // a game the table never set: its default
     expect((await gameEntry("roulette")).newAiOptions).toEqual({ style: "erratic" });
     await t.ok("POST", "/game/select", { gameId: "roulette" }); // chosen without them (Play again): they stay
     expect(await optionsOf(await addAi())).toEqual({ style: "erratic" });

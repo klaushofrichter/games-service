@@ -1,0 +1,11 @@
+/* Shared by the board and the phones. */
+.he-pile { display: inline-flex; align-items: flex-end; --c: 44px; gap: calc(var(--c) * .06); }
+.he-column { position: relative; display: block; width: var(--c); height: calc(var(--c) * 1.55); }
+.he-chip { position: absolute; left: 0; bottom: calc(var(--i) * var(--c) * .11); width: var(--c); height: var(--c); border-radius: 50%; background: url(train/chips.webp) calc(var(--k) * 20%) 0/600% 100%;
+  box-shadow: 0 calc(var(--c) * .05) 0 rgba(20,10,6,.75), 0 calc(var(--c) * .1) calc(var(--c) * .14) rgba(0,0,0,.4); }
+.he-chip.one { position: static; display: block; }
+.he-pic { display: block; width: 100%; height: 100%; border-radius: 50%; background-size: cover; background-position: 0 0; }
+.he-pic.cast { background-size: 600% 100%; }
+.he-pic.letter { display: grid; place-items: center; background: radial-gradient(circle at 40% 30%, #6b2533, #3a0f1a); color: #f1cf8b; font: 700 1em/1 var(--display); font-style: normal; }
+/* What somebody owns: a loose heap around its own middle. */
+.he-pile.he-heaped { position: relative; display: block; width: 0; height: 0; --c: 32px; } .he-heaped .he-chip { bottom: auto; box-shadow: 0 1px 0 1px rgba(20,10,6,.55), 0 3px 5px rgba(0,0,0,.45); }

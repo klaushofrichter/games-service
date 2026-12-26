@@ -239,13 +239,13 @@ describe("on the table", () => {
 describe("Hold'em awards", () => {
   it("counts during the game without touching earlier states, and awards the standouts", async () => {
     const game = await loadGame("holdem");
-    const { rt, clock } = start(game, 3, { hands: 6, turnSeconds: 0, showdownSeconds: 2 }, 7);
+    const { rt, clock } = start(game, 3, { hands: 6, turnSeconds: 0, showdownSeconds: 2, signSeconds: "5" }, 7);
     const states: string[] = [];
     let guard = 0;
     while (!rt.over && guard++ < 2000) {
       const s = rt.state as any;
       if (s.toAct === null) {
-        clock.advance(); // the next hand after the showdown
+        clock.advance(); // the sign with the bets, and the next hand after the showdown
         continue;
       }
       states.push(JSON.stringify(s.stats));
@@ -264,6 +264,6 @@ describe("Hold'em awards", () => {
     const rich = sum.awards!.find((a) => a.id === "rich");
     if (rich) expect(rich.seats.every((x) => peak[x].peak === Math.max(...Object.values(peak).map((p: any) => p.peak)))).toBe(true);
     // the first recorded counters were not changed by later moves (the rules stay pure)
-    expect(JSON.parse(states[0])).toEqual(Object.fromEntries([0, 1, 2].map((x) => [x, { peak: 500, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null }])));
+    expect(JSON.parse(states[0])).toEqual(Object.fromEntries([0, 1, 2].map((x) => [x, { peak: 500, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null, low: 500, rise: 0, badLuck: null, river: 0, unasked: 0, called: 0 }])));
   });
 });

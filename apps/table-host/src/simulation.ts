@@ -88,7 +88,7 @@ export async function runSimulation(game: InstalledGame, req: SimulationRequest,
       const aiRngs = seats.map((s) => createRng(gameSeed ^ (s.seat + 1) * 0x9e3779b1));
       let steps = 0;
       while (!rt.over && steps < MAX_STEPS) {
-        if ((steps & 63) === 0) await breathe();
+        await breathe(); // every round of moves: some games' AI players take milliseconds each
         let acted = false;
         for (const s of seats) {
           if (rt.over) break;

@@ -76,6 +76,9 @@ CHECKS=(
   "4    8  setting_groups.py"
   "4    6  stick_starting.py"
   "2    8  stick_cover.py"
+  "3   30  holdem_train.py"
+  "4   25  holdem_turned.py"
+  "3   10  cards.py"
 )
 SHARDS=4
 

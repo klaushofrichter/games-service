@@ -273,7 +273,8 @@ in the SDK types until the next release, so a game that still has it keeps compi
 `@game-table/sdk` (`packages/sdk/src/index.ts`): `defineGame`, the types above, `createRng(seed)` (the same generator
 for tests and AI search), `count(n, "die", "dice")` → "one die", "three dice", `list(["Ann", "Bob", "Cleo"])` →
 "Ann, Bob and Cleo", `isReject(result)`, `mostAward`, `leastAward` (section 8).
-`@game-table/sdk/cards` (`packages/sdk/src/cards.ts`): a 52-card deck, a seeded `shuffle(items, ctx.random)`, poker
+`@game-table/sdk/cards` (`packages/sdk/src/cards.ts`): a deck of 52, 36, 32, 24 or 20 cards or of chosen ranks (`newDeck(32)`; how they
+look: *Playing cards*, section 9), a seeded `shuffle(items, ctx.random)`, poker
 hand evaluation (`bestHand`, `compareScores`, `HAND_NAMES`).
 
 ## 6. Players and seats
@@ -368,6 +369,11 @@ What this means for a game:
 }
 ```
 
+**On the phones** the result page shows the text and the table. A game may put something of its own above them (D-470): its
+`deck.js` exports `result(summary, { seat, name, color, assetUrl })` beside `mount` and returns markup, or `""`. It gets the
+same summary (put what it needs into `highlights`), draws for the player of `seat`, loads its styles with `useStyles`, and is
+called again whenever the page is drawn, so it keeps no state. Hold'em shows the player's place and how their points went.
+
 - **`text`** is the result screen's headline and the log's result. Use `count` and `list` for natural texts.
 - **`table`** (optional): per-player statistics, shown on the result screen and in the Awards and Results window. Put the
   player's name in the first column, so the platform can mark a seat that changed hands.
@@ -458,6 +464,47 @@ export function mount(root, ctx) {
 - **Performance:** the board may be a modest PC driving a large screen. Avoid endless CSS animations on large layers
   and rebuilding big SVG or DOM trees per frame; split static and moving layers, update only what changed, and move
   pieces with transforms or the Web Animations API (one animation along the whole path, not a step per frame).
+
+### Playing cards
+
+A game with playing cards need not draw them: the card library (`/shared/cards.js` and `/shared/cards.css`, D-469) has several
+designs, each with all 52 cards, for the board and the phones.
+
+```js
+import { useStyles } from "/shared/board-kit.js";
+import { cardSet } from "/shared/cards.js";
+useStyles("/shared/cards.css");
+const CARDS = cardSet({
+  deck: 32,                          // 52, 36, 32, 24, 20, or the ranks: "A23456"
+  designs: ["classic", "travel"],    // the ones your game offers, its standard first; you always pick
+  without: ["7"],                    // ranks or cards your game plays without
+  ratio: 1.5,                        // height for a width of 1: 1.4 (poker, the standard), 1.5 (Skat) or 1.56 (bridge)
+  jokers: 2,                         // "X1", "X2": each design has its own picture for them
+  extras: { wild: { name: "Wild card", sign: "★", art: ctx.assetUrl("wild.webp"), ink: "#6a2c91" } },
+  replace: { Qh: { art: ctx.assetUrl("anna.webp") } },   // another picture on a usual card
+  backs: ["plain", "lattice", { id: "mine", name: "Ours", art: ctx.assetUrl("back.webp") }],
+});
+el.innerHTML = CARDS.card("Qh", { design: info.prefs?.cards });   // its width is the style --w of what it lies in
+```
+
+- Cards have the SDK's names (`"Td"`, section 5); `read` turns a game's own names into them. `card("back")` lies face down,
+  `card(null)` is an empty place, and anything that is not one of the game's cards is drawn as a back.
+- **Jokers** are `"X1"` to `"X4"`, every second one black; in the rules `newDeck(52, [], 2)`. They have no rank or suit: ask `isJoker(card)` first.
+- **Your own cards** (`extras`) get the frame of the design: `sign` in the corners, `art` (a picture) or `mark` (markup) in the
+  middle; `face` is a whole card's picture instead. Add them to the deck in your rules under the same name.
+- **Other cards:** `replace` gives a usual card another look; it keeps its place in the deck, its corners and its name. `without`
+  leaves out ranks or single cards; in the rules `newDeck(52, ["2", "3"])` does the same.
+- **Backs** are offered like designs, your standard first: the library's `plain` (a quiet colour that goes with the design),
+  `lattice` and `skylar`, or your own. `CARDS.card("back", { back: info.prefs?.back })` draws one, `CARDS.backOptions()` is for the
+  board's settings, `CARDS.backs` has their pictures' addresses (`art`).
+- **The design is a look, not a rule:** offer it in the board's settings with `CARDS.options()` as a pref. Older or foreign ids
+  become your standard (`CARDS.design(id)`).
+- The designs, with pictures of all cards: [the card library](../cards/README.md) (`classic`, `modern`, `travel`, `sky`, `english`,
+  `berlin`, `mosaic`, `botanical`, `linea`, `speakeasy`). A new one goes into the library with all 52 cards and a joker; then run
+  `scripts/card-pages.py` for its pages. `scripts/e2e/cards.py` checks them all. A change there shows in every game that offers the design, whatever the game's version.
+- **Pictures keep their proportions.** Only the three shapes above exist; in a higher card a picture loses a little at its sides, and
+  it is never squeezed or stretched. Your own art and backs are cut to fit, too, so leave some room at their edges.
+- The library is part of the platform: a game that uses it needs a table that has it.
 
 ### Settings: the table's and the game's
 
@@ -627,7 +674,9 @@ the move means. The test game `games/card-sling` is the smallest example; Last C
   (`tilt`), and the board shows the same angle. `reveal: "move"` (default) shows the board only the back while
   dragging; `"drag"` sends `item(id)`, so the board shows the face at once. `receive(el, { delay? })` lets a drawn
   thing come in at the top, after the board has thrown it (timed by `speed()`); `busy()` is true while something is
-  dragged or on its way out (re-render after); call `sling.destroy()` in your own `destroy()`.
+  dragged or on its way out (re-render after); `push(id)` does the same for a button (D-470): the thing goes up and off the
+  phone by itself, comes in on the board and calls `onSling`; it resolves `true` if the move counted, `false` if it was
+  refused, and `undefined` if it can't go now (then send the intent without the movement); call `sling.destroy()` in your own `destroy()`.
 - **On the board,** `slingBoard(root, { render, size, speed, spread })` draws what comes in at each seat's edge of the board,
   above the seat plates, and the flights. Pass gestures on with `sling.gesture(seat, data)` and keep `sling.info(info)`
   current in `update`. When the move's event arrives, `sling.fly(seat, { id, item, to })` flies the thing face up from

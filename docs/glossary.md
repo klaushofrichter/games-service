@@ -120,6 +120,7 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 
 | Term | What it is | In the code | Avoid |
 | --- | --- | --- | --- |
+| **Card library** | The platform's playing cards in several designs (`/shared/cards.js`), each with all 52 cards. A game picks its deck and the designs it offers, and adds cards of its own. | `cardSet` |
 | **Sling** | Pushing a card (or anything) up and off the top of the deck onto the board; the board shows it coming in at the player's seat while the finger is down, then it flies to where it goes (D-189). Also the platform module that does it. | `/shared/sling.js`, `slingDeck`, `slingBoard` | swipe, throw, flick (a flick is one way to sling) |
 | **Gesture** | The live, unlogged message a deck sends to the boards while something is being dragged. | `ctx.gesture`, `gesture(seat, data)` | — |
 | **Release line** | A line under the deck's status: let go of a card above it and it is slung toward the middle (D-193). | `line()`, `sling-armed` | — |

@@ -77,6 +77,7 @@ export const GUIDE: Record<string, string> = {
   "#8-the-end-of-a-game": "The end of a game",
   "#9-the-board-ui-boardjs": "The board UI",
   "#settings-the-tables-and-the-games": "Settings: the table's and the game's",
+  "#playing-cards": "Playing cards",
   "#slinging-things-from-the-phone-to-the-board": "Slinging things from the phone to the board",
   "#data-the-game-keeps-on-the-table": "Data the game keeps on the table",
   "#12-logs-replay-and-the-game-viewer": "Logs, replay and the Game Viewer",
@@ -87,14 +88,16 @@ const W = "https://en.wikipedia.org/wiki/";
 export const GAME_PAGES: GamePage[] = [
   {
     id: "holdem", from: "built-in",
-    line: "Fixed-limit Texas Hold'em: two private cards on your phone, five shared on the board.",
-    lede: "Fixed-limit Texas Hold'em for two to eight. Your two cards stay on your phone; the board shows the shared cards, the pot and every bet, turned toward each seat. AI players in two styles fill the empty seats, side pots are handled, and the game ends with its awards. Points only, never money.",
+    line: "Poker on a night train: push your chips and cards from your phone onto the table.",
+    lede: "Texas Hold'em in the saloon car of a night train, for two to eight. Your two cards lie face down on your phone, and a tap turns them over. Push your chips up and off the phone, and they arrive on the table; push your cards away, and they land on the folded ones. The board says who won, with what, and why, and a heap of chips shows who is ahead. While you play, the train runs from dusk to sunrise, and at every station the bets go up. Your phone can tell you what your cards may become. Eight kinds of AI players fill the empty seats, from the patient one to the bluffer, and one that studies how you play. Fixed bets or free ones, four card designs, and awards at the end of the line. Points only, never money. The art and the sounds are AI generated, made with Higgsfield.",
+    video: { youtubeId: "pz2sNI6OlaE", title: "Hold'em on the night train, on the Game Table" },
     links: [{ href: `${W}Texas_hold_%27em`, label: "Texas hold 'em on Wikipedia", note: "The game's history, the betting rounds and the hand rankings." }],
     dev: [
-      { text: "Side pots: when players are all in for different amounts, the pot is split in layers by what each put in; odd chips go to the first winner left of the dealer.", links: ["games/holdem/rules.ts"] },
-      { text: "Secret and shared cards: each phone's view holds only its own two cards, the board's view the shared cards, the pot and the bets; hands are shown only at a showdown.", links: ["games/holdem/rules.ts", "#5-the-rules-rulests"] },
-      { text: "Seven awards for Awards and Results, made with the SDK's `mostAward`.", links: ["#8-the-end-of-a-game"] },
-      { text: "*Next hand* on the board ends the pause after a hand at once and shows the seconds left (`skipTimers`).", links: ["games/holdem/board.js", "#9-the-board-ui-boardjs"] },
+      { text: "North and south at once: whatever the board says, it says twice, once for each long side of the table. Whose turn it is, the pot, the winner with the reason, the corner signs and even the buttons can be read from both sides, so nobody has to look for *Rotate*. People at the short sides still have their cards, chips and name plate turned toward them, and turning the board by half changes very little.", links: ["games/holdem/board.js", "games/holdem/board.css", "#9-the-board-ui-boardjs"] },
+      { text: "The first game with the platform's card library: ten designs with all 52 cards and jokers, card backs, and three shapes that never distort a picture. A game says which cards it plays with and which designs it offers, and the board and the phones draw the same ones at any size. Any game can use it.", links: ["apps/table-host/public/shared/cards.js", "games/holdem/assets/cards.js", "docs/cards/", "#playing-cards"] },
+      { text: "From the phone onto the table: chips and cards leave the phone where the finger lets go and come in at the same place on the board. A button makes the same journey (`sling.push`), so tapping and pushing look alike to everybody else.", links: ["games/holdem/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { text: "AI players who see only what a person in their seat sees. They weigh what the others may hold, play the rest of the hand out many times, and add a small leaning of their own; how they think and how strong they are is written down.", links: ["docs/holdem-ai.md", "games/holdem/ai/", "#7-ai-players"] },
+      { text: "The end in the game's own look: an announcement on the board, everybody's points from station to station on the phones (`result` in `deck.js`), and twelve awards in the platform's Awards and Results window.", links: ["games/holdem/assets/finale.js", "games/holdem/deck.js", "#8-the-end-of-a-game"] },
     ],
   },
   {
@@ -326,7 +329,7 @@ export const GAME_PAGES: GamePage[] = [
     // An original game (extra-games E-230 on): no other game is named or linked (D-462).
     id: "orbit-burn", from: "extra",
     line: "A space race with no manners: secret cards, narrow lanes, one stop for fuel.",
-    lede: "Worn-out ships race around a dead world. Every round everybody picks one of three movement cards on their phone, in secret. Then all are shown, and the ships fly one after another, the leader first, exactly as far as the card says. Nobody flies over another ship: block the narrows, look for a way past, and stop once for fuel before the last lap. Everybody also has one modifier, a trick for the race: borrow the leader's speed, jump over a ship, slip over a wall. Three tracks, for up to four, six and eight ships, each in both directions; one race or a series; AI pilots at two levels for the empty seats. The art and the sounds are AI generated, made with Higgsfield.",
+    lede: "Worn-out ships race around a dead world. Every round everybody picks one of three movement cards on their phone, in secret. Then all are shown, and the ships fly one after another, the leader first, exactly as far as the card says. Nobody flies over another ship: block the narrows, look for a way past, and stop once for fuel before the last lap. Everybody also has a modifier, a trick for the race, and draws a new one after using it: borrow the leader's speed, jump over a ship, slip over a wall. Three tracks, for up to four, six and eight ships, each in both directions; one race or a series; AI pilots at two levels for the empty seats. The art and the sounds are AI generated, made with Higgsfield.",
     links: [],
     video: [
       { youtubeId: "NcUQeGGW5jk", title: "Orbit Burn: a space race with no manners, on the Game Table" },

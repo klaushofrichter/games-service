@@ -13,12 +13,13 @@ const view = () => t.host.table.runtime!.boardView() as { phase: string; hand: n
 async function toResult() {
   const ann = await t.joinDeck("Ann");
   const ben = await t.joinDeck("Ben");
-  await t.ok("POST", "/game/select", { gameId: "holdem", settings: { hands: 3, turnSeconds: 0, showdownSeconds: 30 } });
+  await t.ok("POST", "/game/select", { gameId: "holdem", settings: { hands: 3, turnSeconds: 0, showdownSeconds: 30, stations: false } });
   await ann.request("lobby", "ready", { ready: true });
   await ben.request("lobby", "ready", { ready: true });
   await t.ok("POST", "/game/start");
   const seats = Object.fromEntries(t.host.table.state().players.map((p) => [p.seat!, p.name === "Ann" ? ann : ben]));
   decks = seats;
+  for (const d of [ann, ben]) expect((await d.request("game", "intent", { name: "go" })).type).toBe("ack"); // the sign with the bets
   const v = view();
   const r = await decks[v.toAct!].request("game", "intent", { name: "fold" });
   expect(r.type).toBe("ack");
