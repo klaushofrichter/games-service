@@ -423,7 +423,8 @@ export function mount(root, ctx = {}) {
 
   // ---------- outside the windows ----------
   const HEIGHT = 124, TILE = { dusk: 2186, snow: 1914, city: 1856, sunrise: 1914, station: 1612 };
-  const rolling = [];
+  /** Everything that moves outside, on both sides: landscapes until they are replaced, the poles always. */
+  const rolling = new Set();
   let scene = null, rate = 1;
   function show(name) {
     if (scene === name) return;
@@ -433,20 +434,19 @@ export function mount(root, ctx = {}) {
       const [a, b] = w.querySelector(".he-scene.b").dataset.on ? [w.querySelector(".b"), w.querySelector(".a")] : [w.querySelector(".a"), w.querySelector(".b")];
       const tile = (TILE[name] * HEIGHT) / 200, back = w.classList.contains("south");
       b.style.backgroundImage = `url("${url(`train/${name}.webp`)}")`;
-      b.getAnimations().forEach((x) => x.cancel());
+      b.getAnimations().forEach((x) => { x.cancel(); rolling.delete(x); });
       if (!calm()) {
         const run = b.animate(back ? [{ transform: `translateX(${-tile}px)` }, { transform: "none" }] : [{ transform: "none" }, { transform: `translateX(${-tile}px)` }], { duration: tile * (name === "station" ? 11 : 17), iterations: Infinity });
         run.playbackRate = rate || 0.001;
-        rolling.push(run);
+        rolling.add(run);
       }
       a.style.opacity = 0; b.style.opacity = 1;
       delete a.dataset.on; b.dataset.on = "1";
       if (first && !calm()) {
         const p = w.querySelector(".he-poles").animate(back ? [{ transform: "translateX(-1800px)" }, { transform: "none" }] : [{ transform: "none" }, { transform: "translateX(-1800px)" }], { duration: 5200, iterations: Infinity });
-        rolling.push(p);
+        rolling.add(p);
       }
     }
-    while (rolling.length > 8) rolling.splice(2, 1);
   }
   /** The train changes its speed, 1 being full. */
   async function pull(to, ms) {

@@ -155,6 +155,27 @@ with sync_playwright() as p:
             if what == "result" and g.locator("[data-look=explain]").count():
                 failed.append(f"{side}: a plain result offers an explanation")
             g.close()
+    # At every station and at the end of the line nothing moves outside the windows, on either side, however many landscapes came by.
+    g = b.new_page(viewport={"width": 1920, "height": 1080})
+    g.on("pageerror", lambda e: failed.append(f"stations: {e}"))
+    g.route("http://x.test/**", serve)
+    g.goto("http://x.test/")
+    g.evaluate(MOUNT.replace("d.update(", "window.next = (v) => d.update("), [json.loads(json.dumps(view(hand=1, journey=dict(leg=0, legs=5, left=1, next=20)))), 0, EDGES])
+    MOVES = "(() => [...document.querySelectorAll('.he-view')].flatMap((w) => [...w.querySelectorAll('div')].flatMap((e) => e.getAnimations().filter((x) => !(x instanceof CSSTransition)).map((x) => [w.classList.contains('south') ? 'south' : 'north', e.className, Math.round(x.playbackRate * 100) / 100]))))()"
+    def told(**more):
+        g.evaluate("(v) => window.next(v)", json.loads(json.dumps(view(**more))))
+    told(hand=1, journey=dict(leg=0, legs=5, left=1, next=20))
+    for leg in range(1, 5):
+        told(hand=1 + 4 * leg, sign=True, toAct=None, board=[], journey=dict(leg=leg, legs=5, left=4, next=20), events=[dict(name="handStarted", data=dict(hand=1 + 4 * leg, station=2))])
+        g.wait_for_timeout(3000)
+        moving = [m for m in g.evaluate(MOVES) if m[2] > 0]
+        if moving:
+            failed.append(f"station {leg}: still moving outside: {moving}")
+        told(hand=1 + 4 * leg, journey=dict(leg=leg, legs=5, left=4, next=20), events=[dict(name="dealt")])
+        g.wait_for_timeout(5200)
+        if not all(m[2] > 0.9 for m in g.evaluate(MOVES)) or len(g.evaluate(MOVES)) < 4:
+            failed.append(f"after station {leg} not everything moves: {g.evaluate(MOVES)}")
+    g.close()
     # The phone's page of all hands has the same explanation (D-480), and none after a plain hand.
     PHONE = """async (v) => {
       document.getElementById('b').style.cssText = 'position:absolute;inset:0';
