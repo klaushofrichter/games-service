@@ -25,7 +25,7 @@ export interface GameRepo {
   ref: string;
   addedAt: number;
   /** The last bundle that fetched and checked out cleanly. A failed refresh keeps it. */
-  bundle: { hash: string; payload: Buffer; games: BundleGame[]; commit: string; bytes: number; fetchedAt: number; private?: boolean } | null;
+  bundle: { hash: string; payload: Buffer; games: BundleGame[]; commit: string; bytes: number; fetchedAt: number; private?: boolean; /** GitHub's mark of this version. */ etag?: string | null } | null;
   /** Why the last fetch failed, or null. */
   error: string | null;
   lastAttempt: number | null;
@@ -43,7 +43,7 @@ export function parseRepoSpec(spec: string): { repo: string; ref: string } {
 }
 
 /** Fetch a repository's games/ folder and pack it. Throws with a message fit for the console. */
-async function fetchRepoBundle(repo: string, ref: string, o: GameRepoOptions) {
+async function fetchRepoBundle(repo: string, ref: string, o: GameRepoOptions, etag?: string | null) {
   const api = (o.apiUrl ?? "https://api.github.com").replace(/\/$/, "");
   const r = await fetch(`${api}/repos/${repo}/tarball/${encodeURIComponent(ref)}`, {
     headers: {
@@ -51,10 +51,12 @@ async function fetchRepoBundle(repo: string, ref: string, o: GameRepoOptions) {
       "user-agent": "games-service",
       "x-github-api-version": "2022-11-28",
       ...(o.token ? { authorization: `Bearer ${o.token}` } : {}),
+      ...(etag ? { "if-none-match": etag } : {}), // unchanged since the last fetch: GitHub sends nothing (304)
     },
     redirect: "follow",
     signal: AbortSignal.timeout(o.fetchTimeoutMs ?? 60_000),
   });
+  if (r.status === 304) return { ...(await isPrivate(repo, o)), etag };
   if (r.status === 404) throw new Error(o.token ? `GitHub says ${repo}@${ref} does not exist, or GAME_REPO_TOKEN cannot read it` : `GitHub says ${repo}@${ref} does not exist (a private repository needs GAME_REPO_TOKEN)`);
   if (r.status === 401 || r.status === 403) throw new Error(`GitHub refused access to ${repo} (${r.status}); check GAME_REPO_TOKEN`);
   if (!r.ok) throw new Error(`GitHub answered ${r.status} for ${repo}@${ref}`);
@@ -69,7 +71,7 @@ async function fetchRepoBundle(repo: string, ref: string, o: GameRepoOptions) {
     chunks.push(Buffer.from(c as Uint8Array));
   }
   const gz = Buffer.concat(chunks);
-  return { ...packRepoTarball(gz, repo, ref), ...(await isPrivate(repo, o)) };
+  return { ...packRepoTarball(gz, repo, ref), ...(await isPrivate(repo, o)), etag: r.headers.get("etag") };
 }
 
 /**
@@ -199,8 +201,8 @@ export class GameRepoStore {
     const p = (async () => {
       r.lastAttempt = Date.now();
       try {
-        const b = await fetchRepoBundle(r.repo, r.ref, this.o);
-        r.bundle = { ...b, fetchedAt: Date.now() };
+        const b = await fetchRepoBundle(r.repo, r.ref, this.o, r.bundle?.etag);
+        r.bundle = "payload" in b ? { ...b, fetchedAt: Date.now() } : { ...r.bundle!, ...b, fetchedAt: Date.now() };
         r.error = null;
       } catch (e) {
         r.error = (e as Error).message;
@@ -231,6 +233,12 @@ export class GameRepoStore {
       bundle: r.bundle ? { hash: r.bundle.hash, games: r.bundle.games, commit: r.bundle.commit, bytes: r.bundle.bytes, fetchedAt: r.bundle.fetchedAt, ...(typeof r.bundle.private === "boolean" ? { private: r.bundle.private } : {}) } : null,
       clashes: (r.bundle?.games ?? []).filter((g) => (owners.get(g.id)?.length ?? 0) > 1).map((g) => g.id),
     }));
+  }
+
+  /** Those of these repositories without a bundle here, and whether one of them is being fetched for the first time (D-483). */
+  pending(ids: string[]) {
+    const without = ids.filter((id) => this.repos.has(id) && !this.repos.get(id)!.bundle);
+    return { ids: without, fetching: without.some((id) => this.inflight.has(id) && !this.repos.get(id)!.error) };
   }
 
   /** What a table with these repositories should have installed: one entry per repository with a bundle. */

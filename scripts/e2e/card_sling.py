@@ -8,7 +8,7 @@ phone, in place of one that leaves for the pile.
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, start_table, watch
+from common import errors, join_deck, start_table, table_api, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -16,10 +16,7 @@ PORT = 8133
 BASE = f"http://127.0.0.1:{PORT}"
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 
-
-def a(m, p, b=None):
-    return api(m, p, b, base=BASE, key="k")
-
+a = table_api(BASE, "k")
 
 proc = start_table(PORT, TABLE_KEY="k", PUBLIC_URL=BASE, AI_DELAY_MS="150", SHOW_TEST_GAMES="1")
 try:
@@ -54,6 +51,16 @@ export function mount(root, ctx) {
         assert phone.locator("[data-sling]").count() == 7
         board.wait_for_selector(".cs-root .kit-plate")
         time.sleep(0.8)
+
+        # The system takes the finger away while a card is all the way out (D-483): nobody let go, so nothing is played.
+        phone.evaluate("""() => {
+          const el = document.querySelectorAll('.csd-card')[2], r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+          const say = (type, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 77, clientX: x, clientY: y }));
+          el.setPointerCapture = () => {};
+          say('pointerdown', y); say('pointermove', y - 300); say('pointermove', -r.height); say('pointercancel', 0);
+        }""")
+        time.sleep(0.8)
+        assert phone.locator("[data-sling]").count() == 7 and not phone.locator(".sling-drag").count(), "a drag that was cancelled played the card"
 
         card = phone.locator(".csd-card").nth(3)
         b = card.bounding_box()

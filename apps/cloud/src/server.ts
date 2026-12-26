@@ -4,6 +4,7 @@
 // repository ticks, logs and invites survive restarts. One process owns the database and the table sockets, so the
 // service still runs as exactly one replica (D-071).
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { Duplex } from "node:stream";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
@@ -34,7 +35,7 @@ const LOCAL_RUNBOOK = fileURLToPath(new URL("../../../docs/runbooks/local-docker
 // The install guides of the packages for one computer, which the website and llms.txt point to (D-256, D-257).
 const INSTALL_GUIDES: Record<string, string> = Object.fromEntries(
   // (and private-games.md: private games with a game key, D-362; usb-stick.md: the USB stick, D-414, D-419)
-  ["windows", "macos", "linux", "private-games", "usb-stick"].map((os) => [`/docs/install/${os}.md`, fileURLToPath(new URL(`../../../docs/install/${os}.md`, import.meta.url))]),
+  ["windows", "macos", "linux", "private-games", "usb-stick", "write-usb-stick"].map((os) => [`/docs/install/${os}.md`, fileURLToPath(new URL(`../../../docs/install/${os}.md`, import.meta.url))]),
 );
 const REMOTE_SW = fileURLToPath(new URL("../public/remote-sw.js", import.meta.url));
 /** The page behind the board's QR code on a connected table (D-405): it brings a phone to its table. */
@@ -285,6 +286,8 @@ interface TableRecord {
   pairingCode: string;
   /** sha256 of the table's bearer token: the plain token is handed to the table once and never kept (D-114). */
   tokenHash: string | null;
+  /** The token was handed out, and the table has not used it yet: the answer may have been lost (D-483). */
+  tokenUnused?: true;
   lastSeen: number | null;
   /** Last hello while pending: waiting tables poll every 5 s; one gone quiet for 10 minutes is dropped. */
   lastHello?: number;
@@ -638,7 +641,13 @@ export function startCloud(o: CloudOptions) {
   const createdBy = (who: { via: "google"; email: string } | { via: "token" }) => (who.via === "google" ? who.email : "admin token");
 
   /** What the table should run besides its built-in games: its repositories' current bundles. */
-  const tableConfig = (t: TableRecord) => ({ ...settings, gameBundles: gameRepos.forTable(reposFor(t)), accessCode: codeValidity(t) });
+  const tableConfig = (t: TableRecord) => {
+    const ids = reposFor(t);
+    // Repositories whose games this service doesn't have (D-483: just started, or GitHub doesn't answer): the table keeps
+    // what it has of them. While the first fetch runs there is no list at all, so a table from before keeps all of it too.
+    const pending = gameRepos.pending(ids);
+    return { ...settings, ...(pending.fetching ? {} : { gameBundles: gameRepos.forTable(ids), gameBundlesPending: pending.ids }), accessCode: codeValidity(t) };
+  };
   /**
    * The validity of the code that approved this table, for its board (D-112): its hint, and the time left in ms
    * (null = forever, 0 or less = past its validity, while the table keeps working). Relative, so the table's clock
@@ -804,7 +813,10 @@ export function startCloud(o: CloudOptions) {
     const key = tokenKey(bearer(req));
     const id = tokenIndex.get(key);
     const x = id ? tables.get(id) : undefined;
-    return x && x.status === "approved" && x.tokenHash && same(x.tokenHash, key) ? x : undefined;
+    if (!x || x.status !== "approved" || !x.tokenHash || !same(x.tokenHash, key)) return undefined;
+    // The table has its token: from now on nobody else gets one (D-483).
+    if (x.tokenUnused) (delete x.tokenUnused, saveTable(x));
+    return x;
   };
   /** The approved table a request comes from, by its token; else the request fails with 401. */
   const requireTable = (req: IncomingMessage) => tableFor(req) ?? fail(401, "unknown or revoked table");
@@ -1126,9 +1138,12 @@ export function startCloud(o: CloudOptions) {
           const gone = removedTables.get(tableId);
           return json(res, 202, withCode({ status: "pending", pairingCode: t.pairingCode, ...(gone ? { removed: { days: gone.days, removedAt: gone.removedAt } } : {}) }));
         }
-        // Approved: the token is handed out once, on the first hello after approval. Only its hash is kept.
-        if (!t.tokenHash) {
+        // Approved: the token is handed out on the first hello after approval, and only its hash is kept. A table that
+        // never used it and asks again didn't get the answer (D-483): it gets a new one, and the old one ends.
+        if (!t.tokenHash || (t.tokenUnused && !bearer(req))) {
+          if (t.tokenHash) tokenIndex.delete(t.tokenHash);
           const token = randomToken();
+          t.tokenUnused = true;
           t.tokenHash = tokenKey(token);
           tokenIndex.set(t.tokenHash, t.tableId);
           saveTable(t);
@@ -1672,7 +1687,13 @@ export function startCloud(o: CloudOptions) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
   const sendJson = (ws: WebSocket | null | undefined, v: unknown) => ws && ws.readyState === ws.OPEN && ws.send(JSON.stringify(v));
 
+  // A connection that breaks, or a message that is no WebSocket frame, ends that connection only (D-483): without a
+  // listener its "error" would end the service. (ws closes the socket itself.)
+  wss.on("connection", (ws) => ws.on("error", () => {}));
+  const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer, then: (ws: WebSocket) => void) =>
+    wss.handleUpgrade(req, socket, head, (ws) => (wss.emit("connection", ws, req), then(ws)));
   server.on("upgrade", (req, socket, head) => {
+    socket.on("error", () => {});
     const reject = (code: number) => {
       socket.write(`HTTP/1.1 ${code} No\r\n\r\n`);
       socket.destroy();
@@ -1682,7 +1703,7 @@ export function startCloud(o: CloudOptions) {
     if (url.pathname === "/api/tables/ws") {
       const t = tableFor(req as IncomingMessage);
       if (!t) return reject(401);
-      return wss.handleUpgrade(req, socket, head, (ws) => onTableSocket(ws, t));
+      return upgrade(req, socket, head, (ws) => onTableSocket(ws, t));
     }
     if (url.pathname === "/api/remote/ws") {
       // Invites count per address (D-202); a phone with a board's QR code by joining's own limits below (D-408).
@@ -1697,7 +1718,7 @@ export function startCloud(o: CloudOptions) {
         // that is switched off for a moment.
         const now = clock();
         const refuse = (code: string, message: string) =>
-          wss.handleUpgrade(req, socket, head, (ws) => {
+          upgrade(req, socket, head, (ws) => {
             sendJson(ws, { type: "error", code, message });
             ws.close(4004, code);
           });
@@ -1732,7 +1753,7 @@ export function startCloud(o: CloudOptions) {
         } else session.expiresAt = now + JOIN_SESSION_MS;
         saveRemote(tokenKey(id), session);
         const s = session;
-        return wss.handleUpgrade(req, socket, head, (ws) => onRemoteSocket(ws, id, s));
+        return upgrade(req, socket, head, (ws) => onRemoteSocket(ws, id, s));
       }
       if (!session || session.expiresAt < clock()) {
         const key = tokenKey((url.searchParams.get("invite") ?? "").toUpperCase());
@@ -1747,7 +1768,7 @@ export function startCloud(o: CloudOptions) {
         saveRemote(tokenKey(id), session);
       }
       const s = session;
-      return wss.handleUpgrade(req, socket, head, (ws) => onRemoteSocket(ws, id, s));
+      return upgrade(req, socket, head, (ws) => onRemoteSocket(ws, id, s));
     }
     reject(404);
   });

@@ -35,7 +35,7 @@ import { JoinRequests, type JoinRequestAnswer } from "./join-requests.ts";
 import { baseMeta, countRecords, rebuild, verifyGame, verifySummary } from "./game-log.ts";
 import { AiCancelled, AiWorker, aiMove, isPromise, usesWorker } from "./ai.ts";
 import { isCurrentMeta, type LogStore, type PlayerMeta, type RunningLog } from "./logs.ts";
-import type { ComputerTimeZone } from "./time-zone.ts";
+import { localPage, type ComputerTimeZone } from "./time-zone.ts";
 
 /** The URL a deck fetches a game's rules from (D-099), or null. */
 const howToPlayUrl = (g: InstalledGame) => (g.howToPlay ? `/games/${g.manifest.id}/${HOW_TO_PLAY}` : null);
@@ -113,15 +113,9 @@ export interface ComputerPage {
  */
 export function computerPageOf(url: string | undefined, label: string | undefined): ComputerPage | undefined {
   if (!url) return undefined;
-  let u: URL;
-  try {
-    u = new URL(url);
-  } catch {
-    throw new Error(`TABLE_COMPUTER_PAGE is not an address: ${url}`);
-  }
-  if (u.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(u.hostname) || u.username || u.password) throw new Error(`TABLE_COMPUTER_PAGE must be a page on this computer (http://localhost:PORT/ or http://127.0.0.1:PORT/), not ${url}`);
+  const page = localPage("TABLE_COMPUTER_PAGE", url, "http://localhost:PORT/ or http://127.0.0.1:PORT/");
   const words = (label ?? "").trim().slice(0, 60);
-  return { url: u.toString(), label: words || "Settings of this computer" };
+  return { url: page, label: words || "Settings of this computer" };
 }
 
 export interface TableConfig {
@@ -254,7 +248,7 @@ const BOARD_DECK_NO_PHONES =
  * one person at the table, the one on the board.
  */
 function boardDeckPhonesText(names: string[]): string {
-  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const who = list(names);
   const them = names.length === 1 ? names[0] : "them";
   return `${who} ${names.length === 1 ? "is" : "are"} at the table with ${names.length === 1 ? "a phone" : "phones"}. Play from the board is for a single player at the table, the one on the board: remove ${them} first.`;
 }
@@ -389,7 +383,7 @@ export class Table extends EventEmitter {
 
   /** A pause record for the board and phones; `extra` adds the reason's details (who is waited for). */
   private pauseOf<R extends PauseReason>(reason: R, extra: Partial<NonNullable<LobbyState["pause"]>> = {}) {
-    return { reason, since: Date.now(), canSave: !!this.selected?.game.manifest.saveGame, ...extra };
+    return { reason, since: Date.now(), ...extra };
   }
 
   /** The game goes on after a pause: its timers run again. */
@@ -2495,6 +2489,10 @@ export class Table extends EventEmitter {
     if (this.closed || !running) return;
     const end = rt.log.at(-1) as Extract<LogRecord, { t: "end" }>;
     const game = this.runningGame;
+    // One replay for both: the move list's own ends in a state too, and only without it the log is replayed again.
+    const moves = movesFor(game ?? undefined, rt.log);
+    const same = moves?.endHash !== undefined && end.stateHash === moves.endHash;
+    const check = !game ? null : same ? { ok: true, expected: moves!.endHash!, got: moves!.endHash! } : verifyGame(game, rt.log);
     const meta = {
       ...running.meta,
       endedAt: new Date().toISOString(),
@@ -2502,10 +2500,10 @@ export class Table extends EventEmitter {
       endReason: end.reason,
       result: rt.summary?.text ?? null,
       counts: { ...countRecords(rt.log), errors: rt.errors },
-      verify: game ? verifySummary([verifyGame(game, rt.log)]) : { checked: 0, ok: 0, failed: [], skipped: "game not installed" },
+      verify: game ? verifySummary([check]) : { checked: 0, ok: 0, failed: [], skipped: "game not installed" },
     };
     const id = running.log.id;
-    const saving = this.logs.finish(running.log, meta, rt.log, rt.state, movesFor(game ?? undefined, rt.log));
+    const saving = this.logs.finish(running.log, meta, rt.log, rt.state, moves?.rows);
     this.pendingSaves.add(saving);
     try {
       await saving;
@@ -3071,7 +3069,7 @@ export class Table extends EventEmitter {
         verify: { checked: 0, ok: 0, failed: [], skipped: old ? OLD_LOG_NOTE : rebuilt ? "interrupted: the state was rebuilt by replay, there is no end state to compare with" : "interrupted, and the game could not be replayed on this table" },
       };
       try {
-        await this.logs.saveInterrupted(dir, full, log, rebuilt?.state, movesFor(same, log));
+        await this.logs.saveInterrupted(dir, full, log, rebuilt?.state, movesFor(same, log)?.rows);
         ids.push(meta.id);
         this.emit("logSaved", meta.id);
       } catch (err) {
@@ -3192,15 +3190,6 @@ export function fillAiOptions<P extends { aiOptions?: Record<string, unknown> }>
     } else if (s !== undefined && explicit.has(o.key)) p.aiOptions = { ...(p.aiOptions ?? {}), [o.key]: s };
   }
   return p;
-}
-
-/**
- * Options the manifest marks `random` (D-226) that this AI player doesn't have yet get a random value, kept on the
- * player, so the board shows it and it stays until changed. Values `others` (the other AI players' options) have are
- * left out while any remain (D-237). Returns the player. (The table uses its own starting values, fillAiOptions.)
- */
-export function pickRandomAiOptions<P extends { aiOptions?: Record<string, unknown> }>(m: InstalledGame["manifest"], p: P, others: Record<string, unknown>[] = []): P {
-  return fillAiOptions(m, p, newAiStart(m), others);
 }
 
 /** AI options with manifest defaults; a seat's own choices (setAiOptions, the board's AI window) win where valid. */

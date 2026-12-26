@@ -2289,7 +2289,7 @@ const roomTile = (g) => !g.selectable && g.room && !REMOTE;
 const PLACE_MARK = { featured: "Featured", example: "Developer example", preview: "Local Preview" };
 // A test game (D-437) says so, whatever its place: a game for checking the platform, not for playing.
 const placeMark = (g) => (g.test ? "Test game" : PLACE_MARK[g.lobby]);
-const tileHtml = (g) => `<button class="tile ${g.lobby && g.lobby !== "standard" ? g.lobby : ""} ${g.test ? "test-game" : ""} ${g.selectable ? "selectable" : ""} ${roomTile(g) ? "room" : ""} ${g.private ? "private" : ""} ${viewOnly() ? "view-only" : ""}" ${roomTile(g) ? "data-room" : "data-game"}="${g.id}" ${g.selectable || roomTile(g) ? (viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "") : viewOnly() ? 'tabindex="-1" aria-disabled="true"' : "disabled"}>
+const tileHtml = (g) => `<button class="tile ${g.lobby && g.lobby !== "standard" ? g.lobby : ""} ${g.test ? "test-game" : ""} ${g.selectable ? "selectable" : ""} ${roomTile(g) ? "room" : ""} ${g.private ? "private" : ""} ${viewOnly() ? "view-only" : ""}" ${roomTile(g) ? "data-room" : "data-game"}="${g.id}" ${viewOnly() ? 'tabindex="-1" aria-disabled="true"' : g.selectable || roomTile(g) ? "" : "disabled"}>
           ${placeMark(g) ? `<span class="place eyebrow">${placeMark(g)}</span>` : ""}<span class="title">${esc(g.name)}</span><span class="desc">${esc(withSettings(g.description, g.settings, {}, { hints: false }))}</span>
           <span class="faint" style="font-size:.66em">${playersLabel(g.players)}${g.ai ? " · AI" : ""}</span>${g.extra ? `<span class="repo" style="font-size:.66em">${esc(g.repo ?? "added")}${g.private ? " · private" : ""}</span>` : ""}
           ${g.selectable ? `<span class="hint">${esc(tileHint(g))}</span>` : `<span class="why">${esc(g.reasons[0][0].toUpperCase() + g.reasons[0].slice(1))}${roomTile(g) ? " · tap to make room" : ""}</span>`}</button>`;
@@ -3211,18 +3211,6 @@ function openAdvanced() {
   const unsubTick = onTick(draw); // the access code's "valid for …" counts down while Advanced is open
   api("GET", "/version").then((v) => ((platform = v), draw())).catch(() => {});
   const close = () => (unsub(), unsubTick(), o.remove());
-  // Choices with more options than fit as buttons are pulldowns (D-129b).
-  o.addEventListener("change", (e) => {
-    const sel = e.target.closest("select");
-    if (!sel) return;
-    if (sel.dataset.settingSelect) {
-      const f = gameFields().find((x) => x.key === sel.dataset.settingSelect);
-      if (f && sel.value !== String(state.game.settings?.[f.key] ?? f.default)) act("POST", "/game/settings", { settings: settingPatch(f.key, sel.value) });
-    } else if (sel.dataset.itemSelect !== undefined) {
-      const it = items[Number(sel.dataset.itemSelect)];
-      it?.onChange?.(it.options[Number(sel.value)].value);
-    }
-  });
   o.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (e.target === o || b?.dataset.closeOverlay !== undefined) return close();
@@ -3719,7 +3707,7 @@ function showSaver() {
   const clock = saverEl.firstElementChild;
   const fill = saverClockFiller(clock);
   const rot = state ? ROT[overlayEdge()] : 0;
-  const pos = { x: window.innerWidth / 2, y: window.innerHeight / 2, vx: 2, vy: 1.5 };
+  let pos = { x: window.innerWidth / 2, y: window.innerHeight / 2, vx: 2, vy: 1.5 };
   const tick = () => {
     fill();
     // Drift, turning back at the window's edges; a quarter turn swaps the clock's width and height.
@@ -3728,12 +3716,7 @@ function showSaver() {
     const hh = (side ? clock.offsetWidth : clock.offsetHeight) / 2;
     const maxX = Math.max(hw, window.innerWidth - hw);
     const maxY = Math.max(hh, window.innerHeight - hh);
-    pos.x += pos.vx;
-    pos.y += pos.vy;
-    if (pos.x <= hw || pos.x >= maxX) pos.vx = -pos.vx;
-    if (pos.y <= hh || pos.y >= maxY) pos.vy = -pos.vy;
-    pos.x = Math.min(maxX, Math.max(hw, pos.x));
-    pos.y = Math.min(maxY, Math.max(hh, pos.y));
+    pos = driftStep(pos, { x0: hw, y0: hh, x1: maxX, y1: maxY });
     clock.style.transform = `translate(${Math.round(pos.x)}px, ${Math.round(pos.y)}px) translate(-50%, -50%) rotate(${rot}deg)`;
   };
   tick();

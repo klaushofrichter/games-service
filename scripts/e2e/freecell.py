@@ -17,7 +17,7 @@ A Table Host of its own (port 8154).
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, open_board, start_table, wait, watch
+from common import errors, join_deck, open_board, start_table, table_api, wait, watch
 
 HOME_PACE = 125  # ms between two cards going home by themselves (games/freecell/assets/pace.js)
 
@@ -27,10 +27,7 @@ PORT = 8154
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "freecell-e2e"
 
-
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
+a = table_api(BASE, KEY)
 
 proc = start_table(PORT, TABLE_KEY=KEY, PUBLIC_URL=BASE)
 try:

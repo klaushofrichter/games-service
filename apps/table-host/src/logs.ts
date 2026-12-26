@@ -1,7 +1,7 @@
 // Game logs on the table (D-008, D-116): a game's records are written to a running file as it is played; when it
 // ends (or, if the table stopped, at the next start) they are packed into one zip with run.json, a README and the final
 // state, and queued for upload until the service has them. Simulations are packed at the end of the run.
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, fsync, fsyncSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import JSZip from "jszip";
@@ -129,18 +129,18 @@ export class RunningLog {
     this.syncTimer = null;
     if (this.fd === null || !this.dirty) return;
     this.dirty = false;
-    try {
-      fsyncSync(this.fd);
-    } catch {
-      // the next write tries again
-    }
+    fsync(this.fd, () => {}); // not waited for: a slow SD card must not hold up the table (an error: the next one tries again)
   }
 
   close() {
     if (this.syncTimer) clearTimeout(this.syncTimer);
     this.syncTimer = null;
-    this.sync();
-    if (this.fd !== null) closeSync(this.fd);
+    if (this.fd !== null) {
+      try {
+        fsyncSync(this.fd);
+      } catch {}
+      closeSync(this.fd);
+    }
     this.fd = null;
   }
 }

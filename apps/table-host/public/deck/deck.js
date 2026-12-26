@@ -103,6 +103,7 @@ const ownName = {
   get: () => { try { return REMOTE || BOARD ? "" : (localStorage.getItem(NAME_KEY) ?? ""); } catch { return ""; } },
   set: (v) => { try { if (!REMOTE && !BOARD && v && !PROPOSED.test(v)) localStorage.setItem(NAME_KEY, v); } catch {} },
 };
+let joinedAt = 0; // when Take a seat was tapped last
 let keepName = false; // the player typed or changed their name: the one the table takes is kept
 let seatTimer = null;
 /** The code this page was opened with is not the table's current one (D-309): ask for the current one. */
@@ -931,6 +932,10 @@ function renderJoin() {
   }
   body.querySelector("#join").addEventListener("submit", (e) => {
     e.preventDefault();
+    // A second tap while the first one's answer is on its way (D-483): two joins would take the name from oneself.
+    if (ws && ws.readyState <= 1 && Date.now() - joinedAt < 8000) return;
+    joinedAt = Date.now();
+    ws?.close();
     banner = "";
     joinError = "";
     body.querySelector("#join-error").textContent = "";

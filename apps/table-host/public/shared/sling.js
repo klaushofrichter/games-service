@@ -147,6 +147,12 @@ export function slingDeck(area, ctx, opts = {}) {
     const lean = x + vx * 0.6;
     leave(d, { pushed, vx, ms: pushed ? Math.max(70, 160 * (1 - d.f)) : 220, direction: !pushed ? "middle" : lean < -0.35 ? "left" : lean > 0.35 ? "right" : "middle" });
   };
+  /** The system took the finger away (a gesture from the edge, a call): nobody let go, so nothing is played (D-483). */
+  const cancel = (e) => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    drag.held = false;
+    back(drag, "");
+  };
   /** Off the top edge, and then the move. Resolves true if the game took it. */
   function leave(d, { pushed = false, vx = 0, ms, direction = "middle" }) {
     const round = (v) => Math.round(clamp(v, -1, 1) * 100) / 100;
@@ -189,7 +195,7 @@ export function slingDeck(area, ctx, opts = {}) {
     return leave(drag, { ms });
   }
   const listening = new AbortController();
-  for (const [type, fn] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up]]) area.addEventListener(type, fn, { signal: listening.signal });
+  for (const [type, fn] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", cancel]]) area.addEventListener(type, fn, { signal: listening.signal });
 
   return {
     /** True while something is being dragged or slung: re-render the hand after it (`whenFree`). */

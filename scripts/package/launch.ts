@@ -24,11 +24,11 @@ import { homedir, userInfo, platform as osPlatform, arch as osArch } from "node:
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
+import { constants, gunzipSync } from "node:zlib";
 import JSZip from "jszip";
 import { readTarGz } from "../../packages/protocol/src/bundle.ts";
 import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, type ScreenOptionsGiven } from "../../apps/table-host/src/screen-options.ts";
-import { downloadExit, EXIT, forgetGameKey, installedPackages, removeKeyPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
+import { downloadExit, EXIT, forgetGameKey, installedPackages, removeKeyPackages, restoreSwap, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
 
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, minor-games, and synth-game (FM-1 Synth, a solo game). */
@@ -62,6 +62,8 @@ interface Download {
   via?: "game-key";
   service?: string;
   hash?: string;
+  /** GitHub's mark of the version downloaded: the same one isn't sent again. */
+  etag?: string;
 }
 
 const isWin = osPlatform() === "win32";
@@ -256,13 +258,18 @@ function defaultHome(): string {
 
 // --- Downloads ---------------------------------------------------------------------------------------------------
 async function get(url: string, headers: Record<string, string> = {}): Promise<Buffer> {
+  return (await getNew(url, headers))!.data;
+}
+/** The same with the server's mark of this version (its ETag); null when it is the one in `etag` still. */
+async function getNew(url: string, headers: Record<string, string> = {}, etag?: string): Promise<{ data: Buffer; etag?: string } | null> {
   let last: unknown;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const r = await fetch(url, { headers: { ...UA, ...headers }, redirect: "follow" });
+      const r = await fetch(url, { headers: { ...UA, ...headers, ...(etag ? { "if-none-match": etag } : {}) }, redirect: "follow" });
+      if (etag && r.status === 304) return null;
       if (r.status === 401 || r.status === 403 || r.status === 404) throw Object.assign(new Error(`HTTP ${r.status}`), { final: true });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return Buffer.from(await r.arrayBuffer());
+      return { data: Buffer.from(await r.arrayBuffer()), etag: r.headers.get("etag") ?? undefined };
     } catch (e) {
       last = e;
       if ((e as { final?: boolean }).final) break;
@@ -460,19 +467,27 @@ async function moveOldLayout(reposDir: string, repo: string) {
 
 /** The commit a GitHub tarball was made from: its first entry, a pax global header, says "comment=<sha>". */
 function tarCommit(gz: Buffer): string {
-  const head = gunzipSync(gz).subarray(0, 2048);
+  const head = gunzipSync(gz.subarray(0, 65536), { finishFlush: constants.Z_SYNC_FLUSH }).subarray(0, 2048); // (its start is enough)
   if (String.fromCharCode(head[156]) !== "g") return "";
   return head.subarray(512, 1024).toString("utf8").match(/comment=([0-9a-f]{40})/)?.[1] ?? "";
 }
 
 /** Downloads a repository's branch and keeps its games/ folder: <reposDir>/<owner>/<name>/games, and <name>.json. */
-async function fetchGames(repo: string, branch: string, reposDir: string, token: string | null) {
+export async function fetchGames(repo: string, branch: string, reposDir: string, token: string | null) {
   // With a token through the API; without one from codeload, which anonymous API limits don't count.
-  const gz = token
-    ? await get(`https://api.github.com/repos/${repo}/tarball/${encodeURIComponent(branch)}`, { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` })
-    : await get(`https://codeload.github.com/${repo}/tar.gz/refs/heads/${encodeURIComponent(branch)}`);
-  const entries = readTarGz(gz, 2 * 1024 * 1024 * 1024);
+  // Unchanged since the last download, nothing comes and the folder stays.
   const at = repoDir(reposDir, repo);
+  const had = existsSync(join(at.dir, "games")) ? await readJson<Download>(at.info) : null;
+  const etag = had?.repository === repo && had.branch === branch && !had.via ? had.etag : undefined;
+  const got = token
+    ? await getNew(`https://api.github.com/repos/${repo}/tarball/${encodeURIComponent(branch)}`, { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` }, etag)
+    : await getNew(`https://codeload.github.com/${repo}/tar.gz/refs/heads/${encodeURIComponent(branch)}`, {}, etag);
+  if (!got) {
+    await writeFile(at.info, JSON.stringify({ ...had, downloaded: new Date().toISOString().replace(/\.\d+Z$/, "Z") }, null, 2) + "\n");
+    return had!.commit.slice(0, 7) || "an unknown commit";
+  }
+  const gz = got.data;
+  const entries = readTarGz(gz, 2 * 1024 * 1024 * 1024);
   const staging = `${at.dir}.new`;
   await rm(staging, { recursive: true, force: true });
   let top = "";
@@ -494,7 +509,7 @@ async function fetchGames(repo: string, branch: string, reposDir: string, token:
   await swapIn(staging, at.dir);
   // The API names the folder <owner>-<name>-<sha>; both keep the full commit in the global header.
   const commit = tarCommit(gz) || (token ? (top.split("-").at(-1) ?? "") : "");
-  const info: Download = { repository: repo, branch, commit, downloaded: new Date().toISOString().replace(/\.\d+Z$/, "Z") };
+  const info: Download = { repository: repo, branch, commit, downloaded: new Date().toISOString().replace(/\.\d+Z$/, "Z"), ...(got.etag ? { etag: got.etag } : {}) };
   await writeFile(at.info, JSON.stringify(info, null, 2) + "\n");
   return commit.slice(0, 7) || "an unknown commit";
 }
@@ -813,6 +828,7 @@ async function fetchRepos(o: Options, home: string, tools: string, reposDir: str
   const missing: string[] = [];
   for (const [i, r] of repos.entries()) {
     await moveOldLayout(reposDir, r);
+    await restoreSwap(repoDir(reposDir, r).dir);
     const present = existsSync(join(repoDir(reposDir, r).dir, "games"));
     if (o.noUpdate) {
       if (present) have.push(r);
@@ -1030,10 +1046,20 @@ async function buildGamesFolder(home: string, runtime: string, reposDir: string,
   return { gamesDir, gamesList };
 }
 
+/** The table's key, made at the first start; a file left empty by a power cut gets a new one (D-483). */
+export async function tableKeyOf(dataDir: string): Promise<string> {
+  const f = join(dataDir, "table-key");
+  const kept = (await readFile(f, "utf8").catch(() => "")).trim();
+  if (kept) return kept;
+  const key = randomBytes(16).toString("hex");
+  await writeFile(`${f}.new`, key + "\n", { mode: 0o600 });
+  await rename(`${f}.new`, f);
+  return key;
+}
+
 /** The table host's environment for this start. */
 async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: string): Promise<{ env: NodeJS.ProcessEnv; phones: string }> {
-  const keyFile = join(dataDir, "table-key");
-  if (!existsSync(keyFile)) await writeFile(keyFile, randomBytes(16).toString("hex") + "\n", { mode: 0o600 });
+  const tableKey = await tableKeyOf(dataDir);
   const ip = await routeAddress();
 
   const env: NodeJS.ProcessEnv = {
@@ -1041,7 +1067,7 @@ async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: 
     PORT: String(o.port),
     DATA_DIR: dataDir,
     GAMES_DIR: gamesDir,
-    TABLE_KEY: (await readFile(keyFile, "utf8")).trim(),
+    TABLE_KEY: tableKey,
     TABLE_NAME: process.env.TABLE_NAME || (isWin ? process.env.COMPUTERNAME : undefined) || "Game Table",
     SHOW_TEST_GAMES: "0",
     SHOW_PREVIEW_GAMES: "0", // experiments are for scripts/local-table.sh only, never the packages (D-426)

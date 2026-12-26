@@ -8,7 +8,7 @@ Exchange (no Remove) for Ben, and an AI player takes his seat; the game goes on 
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, REPO, start_table, table_down, wait, watch
+from common import REPO, errors, join_deck, start_table, table_api, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -16,10 +16,7 @@ BASE = "http://127.0.0.1:8095"
 KEY = "seatk"
 REASON = "Partners can't go on without a full team."
 
-
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
+a = table_api(BASE, KEY)
 
 proc = start_table(8095, TABLE_KEY=KEY, PUBLIC_URL=BASE, GAMES_DIR=os.path.join(REPO, "tests", "fixtures", "seat-games"),
                    SHOW_TEST_GAMES="1", GRACE_MS="1500", AI_DELAY_MS="50")
