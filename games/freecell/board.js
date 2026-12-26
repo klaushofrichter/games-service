@@ -3,7 +3,7 @@
 // go where it fits best. The 52 cards are 52 elements that stay: a move only changes where they lie, so every move,
 // undo and card going home slides there by itself.
 import { html, localFrame, ping, playSound, seatPlates, useStyles } from "/shared/board-kit.js";
-import { DEFAULT_DESIGN, DESIGNS, RANKS, SUITS, cardClass, face, isDesign, rank, suit } from "/games/freecell/assets/cards.js";
+import { RANKS, SUITS, designOf, face, rank, suit } from "/games/freecell/assets/cards.js";
 import { SLIDE, schedule, writes } from "/games/freecell/assets/pace.js";
 
 const W = 140, H = 196, GAP = 22; // a card, and the gap between columns
@@ -31,7 +31,7 @@ function winSound(ctx, t, out) {
 const SOUNDS = { "fc-move": tick, "fc-home": homeSound, "fc-won": winSound };
 
 export function mount(root, ctx) {
-  useStyles("/games/freecell/assets/cards.css");
+  useStyles("/shared/cards.css");
   useStyles("/games/freecell/board.css");
   const box = html(`<div class="fc-root">
     <div class="fc-slots"></div>
@@ -66,7 +66,7 @@ export function mount(root, ctx) {
 
   const cards = [];
   for (let c = 0; c < 52; c++) {
-    const el = html(`<div class="${cardClass(c)}" data-card="${c}">${face(c, DEFAULT_DESIGN)}</div>`);
+    const el = html(`<div class="fc-card" data-card="${c}"></div>`);
     layer.appendChild(el);
     cards.push(el);
   }
@@ -93,16 +93,13 @@ export function mount(root, ctx) {
 
   // The cards' design (D-310): chosen on the phone, kept on the table (`design` in the game's data), changed at any
   // time. This screen reads it at the start and hears of every change.
-  let design = DEFAULT_DESIGN;
   function setDesign(id) {
-    const next = isDesign(id) ? id : DEFAULT_DESIGN;
-    if (next === design && box.dataset.design) return;
-    design = next;
+    const design = designOf(id);
+    if (design === box.dataset.design) return;
     box.dataset.design = design;
-    for (const d of DESIGNS) box.classList.toggle(`fc-d-${d.id}`, d.id === design);
     for (let c = 0; c < 52; c++) cards[c].innerHTML = face(c, design);
   }
-  setDesign(DEFAULT_DESIGN);
+  setDesign();
   let designRetry = null;
   const readDesign = () => ctx.store?.get("design").then(setDesign, () => { if (!gone) designRetry = setTimeout(readDesign, 3000); });
   readDesign();

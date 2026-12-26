@@ -88,25 +88,26 @@ try:
 
         # The cards' design (D-310) is chosen on the phone, each shown with a few of its cards; the board changes at
         # once, in the middle of a game, and the table keeps the choice: a board loaded anew shows it again.
+        designs = phone.evaluate("async () => (await import('/shared/cards.js')).DESIGNS.map((d) => d.id)")
         phone.wait_for_selector(".fcd-design[data-design=classic].on")
-        assert phone.locator(".fcd-design").count() == 6 and phone.locator(".fcd-preview .fc-card").count() == 24
-        loaded = "() => [...document.querySelectorAll('.fc-card img')].every((i) => i.complete && i.naturalWidth > 0)"
+        assert phone.locator(".fcd-design").count() == len(designs) == 10 and phone.locator(".fcd-preview .gtc").count() == 40
+        loaded = "() => [...document.querySelectorAll('.gtc img')].every((i) => i.complete && i.naturalWidth > 0)"
         phone.wait_for_function(loaded)
         wide = phone.evaluate("() => document.documentElement.scrollWidth - innerWidth")
         assert wide <= 0, f"the phone's page is {wide} px wider than the screen"
         phone.screenshot(path=os.path.join(OUT, "freecell-phone-designs.png"), full_page=True)
-        for d in ("plain", "mosaic", "botanical", "linea", "speakeasy"):
+        for d in designs[1:]:
             phone.click(f".fcd-design[data-design={d}]")
-            board.wait_for_selector(f".fc-root.fc-d-{d}")
+            board.wait_for_selector(f".fc-root[data-design={d}]")
             board.wait_for_function(loaded)
-            assert board.locator(".fc-root .fc-card .fc-ix").count() == 52, f"{d}: a card lost its corner"
+            assert board.locator(f".fc-root .fc-card .gtc-{d}.strip .gtc-ix:not(.turned)").count() == 52, f"{d}: a card lost its corner"
             board.wait_for_timeout(300)
             board.screenshot(path=os.path.join(OUT, f"freecell-design-{d}.png"))
-        assert board.locator(".fc-d-botanical").count() == 0 and board.locator(".fc-card img.fc-scene").count() == 12, "the speakeasy court cards"
+        assert board.locator(".fc-card .gtc-botanical").count() == 0 and board.locator(".fc-card img.gtc-scene").count() == 12, "the speakeasy court cards"
         board.reload()
-        board.wait_for_selector(".fc-root.fc-d-speakeasy")
+        board.wait_for_selector(".fc-root[data-design=speakeasy]")
         phone.click(".fcd-design[data-design=classic]")
-        board.wait_for_selector(".fc-root.fc-d-classic")
+        board.wait_for_selector(".fc-root[data-design=classic]")
         phone.wait_for_selector(".fcd-design[data-design=classic].on")
         board.wait_for_timeout(1800)
 

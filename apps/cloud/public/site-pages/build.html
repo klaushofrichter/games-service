@@ -84,7 +84,7 @@ description: Build your own game for Game Table with your AI agent: a game is a 
 .show-shot .cap { transition: opacity .6s; }
 .show-shot .cap.alt, .show-shot.alt .cap:not(.alt) { display: none; }
 .show-shot.alt .cap.alt { display: inline; }
-/* FreeCell's card designs (D-311): six pictures in one place; the one that is on fades and settles in softly. */
+/* The card library's designs (D-311): their pictures in one place; the one that is on fades and settles in softly. */
 .cards-fig { background: radial-gradient(ellipse at 50% 60%, rgba(47, 100, 87, .35), transparent 70%); border-radius: 20px; }
 .cards-stage { position: relative; aspect-ratio: 1100 / 560; }
 .cards-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transform: translateY(14px) scale(.965) rotate(-1.2deg);
@@ -425,33 +425,38 @@ gesture(seat, data) { sling.gesture(seat, data); }</code>
       </div>
     </div>
 
-    <!-- FreeCell's card designs (D-311): the six designs fade into each other; ask your AI for a seventh. -->
+    <!-- The card library's designs (D-311, D-469, D-472): they fade into each other; ask your AI for one more. -->
     <div class="showcase" id="cards">
       <div class="dbg-head">
         <p class="eyebrow rv">Make it yours</p>
-        <h3 class="rv" style="--d:.06s">Customized card designs can be selected in <a href="/games/freecell">FreeCell</a>.</h3>
-        <p class="rv" style="--d:.1s">The same game, six decks: the table's own cards, a plain one that is easy to read from across the room, and four with a character of their own. A game on Game Table is ordinary web code, so its look is as open as its rules.</p>
+        <h3 class="rv" style="--d:.06s">Ten decks of cards, ready for your game.</h3>
+        <p class="rv" style="--d:.1s">Game Table has a library of playing cards: ten designs, each with all 52 cards and jokers, and backs to go with them. A game says which cards it plays with and which designs it offers, and the board and the phones draw the same ones. See them at work in <a href="/games/freecell">FreeCell</a> and <a href="/games/holdem">Hold'em</a>.</p>
       </div>
       <div class="show-grid">
         <figure class="dbg-shot rv cards-fig" style="--d:.05s">
           <div class="cards-stage" id="cards-stage">
-            <img data-design="Classic" src="/site/freecell-cards-classic.webp" alt="Five FreeCell cards in the Classic design: cream cards with serif letters" loading="lazy" width="1100" height="560">
-            <img data-design="Plain" src="/site/freecell-cards-plain.webp" alt="The same five cards in the Plain design: white, with large letters without serifs" loading="lazy" width="1100" height="560">
-            <img data-design="Mosaic" src="/site/freecell-cards-mosaic.webp" alt="The same five cards in the Mosaic design: green and gold court figures made of small tiles" loading="lazy" width="1100" height="560">
-            <img class="on" data-design="Botanical" src="/site/freecell-cards-botanical.webp" alt="The same five cards in the Botanical design: a hand-coloured flower on each, with its name" loading="lazy" width="1100" height="560">
-            <img data-design="Linea" src="/site/freecell-cards-linea.webp" alt="The same five cards in the Linea design: line drawings, each suit in its own colour" loading="lazy" width="1100" height="560">
-            <img data-design="Speakeasy" src="/site/freecell-cards-speakeasy.webp" alt="The same five cards in the Speakeasy design: sketched figures of the twenties on old paper" loading="lazy" width="1100" height="560">
+            <img data-design="Classic" src="/site/cards-classic.webp" alt="Five playing cards in the Classic design: ivory cards with painted kings, queens and pages" loading="lazy" width="1100" height="560">
+            <img data-design="Modern" src="/site/cards-modern.webp" alt="The same five cards in the Modern design: white cards with very large signs, a colour for each suit" loading="lazy" width="1100" height="560">
+            <img data-design="Travel posters" src="/site/cards-travel.webp" alt="The same five cards in the Travel posters design: every suit a journey, drawn like an old travel poster" loading="lazy" width="1100" height="560">
+            <img data-design="Night sky" src="/site/cards-sky.webp" alt="The same five cards in the Night sky design: constellations on a dark sky" loading="lazy" width="1100" height="560">
+            <img data-design="English pattern" src="/site/cards-english.webp" alt="The same five cards in the English pattern design: the kings, queens and jacks most of the world plays with" loading="lazy" width="1100" height="560">
+            <img data-design="Berlin pattern" src="/site/cards-berlin.webp" alt="The same five cards in the Berlin pattern design: the German court cards, marked B, D and K" loading="lazy" width="1100" height="560">
+            <img data-design="Mosaic" src="/site/cards-mosaic.webp" alt="The same five cards in the Mosaic design: green and gold court figures made of small tiles" loading="lazy" width="1100" height="560">
+            <img class="on" data-design="Botanical" src="/site/cards-botanical.webp" alt="The same five cards in the Botanical design: a hand-coloured flower on each, with its name" loading="lazy" width="1100" height="560">
+            <img data-design="Linea" src="/site/cards-linea.webp" alt="The same five cards in the Linea design: line drawings, each suit in its own colour" loading="lazy" width="1100" height="560">
+            <img data-design="Speakeasy" src="/site/cards-speakeasy.webp" alt="The same five cards in the Speakeasy design: sketched figures of the twenties on old paper" loading="lazy" width="1100" height="560">
           </div>
           <figcaption><div class="cards-pick" id="cards-pick" role="tablist" aria-label="Card design"></div></figcaption>
         </figure>
         <ul class="show-list rv" style="--d:.1s">
-          <li><b>Chosen on the phone.</b> The six designs are listed there, each with a few of its cards. Tap one and the board changes at once, also in the middle of a game.</li>
-          <li><b>The table remembers.</b> The design is kept with the game's data on the table's own computer, and is there again for the next game.</li>
-          <li><b>Ask your AI for more.</b> A design is a short stylesheet and, if you like, pictures for the court cards. Tell your AI what you have in mind, a deck for the holidays or one in your club's colours, and it adds a seventh.</li>
-          <li><b>Drawn by an image model.</b> The flowers and the court figures of Mosaic, Linea and Speakeasy were generated with GPT Image 2.6, then trimmed for the table. The number cards are drawn by the page.</li>
-          <li><b>Open source.</b> The designs are part of <a href="https://github.com/klaushofrichter/games-service/tree/main/games/freecell" target="_blank" rel="noopener noreferrer">FreeCell</a> in the platform's repository.</li>
+          <li><b>One line in your game.</b> Name the designs you offer and draw a card by its name. The number of cards, jokers, backs and three shapes are options, and you can add cards of your own in the frame of every design.</li>
+          <li><b>Chosen by the players.</b> In FreeCell all ten are listed on the phone, each with a few of its cards. Tap one and the board changes at once, also in the middle of a game, and the table remembers it.</li>
+          <li><b>Made for the table.</b> Cards look the same at every size, no picture is squeezed or stretched, and where cards lie in columns, number and suit stand side by side in the part that shows.</li>
+          <li><b>Drawn by image models.</b> The flowers, the court figures and the jokers were generated, then trimmed for the table. The number cards are drawn by the page.</li>
+          <li><b>Open source.</b> All cards of all designs are <a href="https://github.com/klaushofrichter/games-service/blob/main/docs/cards/README.md" target="_blank" rel="noopener noreferrer">on GitHub</a> to look through. Ask your AI for one more: a deck for the holidays, or one in your club's colours.</li>
         </ul>
       </div>
+    </div>
     </div>
 
     <!-- Test and debug with your AI (D-180): AI-only simulations, logs an AI can read, references to a move. -->
@@ -547,7 +552,7 @@ node scripts/soak.ts 100</pre>
   };
   new IntersectionObserver(([e], obs) => { if (e.isIntersecting) { obs.disconnect(); play(); } }, { threshold: 0.45 }).observe(agent);
 
-  // FreeCell's card designs (D-311): one after the other every 3 s while the decks are in view, the flowers first.
+  // The card library's designs (D-311): one after the other every 3 s while the decks are in view, the flowers first.
   // Where the round stands is kept for this visit (sessionStorage): whoever comes to the section again, by scrolling
   // back or after loading the page anew, sees the next deck, not the first one again. A tap on a name shows that one
   // and stops the round. Without motion (reduced motion) nothing moves by itself.

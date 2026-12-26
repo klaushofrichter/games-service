@@ -265,6 +265,10 @@ def freecell(g):
     g.shot("deal", "A new deal in the Speakeasy design, chosen on the phone.")
     g.shot("phone", "The phone picks the cards' design; the game itself is played on the board.", ph, "phone")
     g.reuse("freecell.webp", "Halfway through a deal, Classic design, a hint on show.")
+    for d, says in (("sky", "The same deal in Night sky: constellations on a dark sky."), ("travel", "And in Travel posters: every suit is another journey.")):
+        ph.locator(f".fcd-design[data-design={d}]").click()
+        time.sleep(1.5)
+        g.shot(d, says)
     ph.locator(".fcd-design[data-design=botanical]").click()
     time.sleep(1.5)
     for k in range(160):

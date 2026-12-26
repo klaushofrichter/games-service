@@ -189,6 +189,20 @@
    "caption": "The phone picks the cards' design; the game itself is played on the board."
   },
   {
+   "src": "/site/games/freecell/sky.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The same deal in Night sky: constellations on a dark sky."
+  },
+  {
+   "src": "/site/games/freecell/travel.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "And in Travel posters: every suit is another journey."
+  },
+  {
    "src": "/site/games/freecell/botanical.webp",
    "width": 1600,
    "height": 900,
