@@ -746,7 +746,8 @@ describe("the deploy-time repository list", () => {
   /** Start the real entry point (main.ts) and return its exit code, or the repos it lists once it answers. */
   async function runMain(env: Record<string, string>): Promise<{ code: number | null; out: string; repos?: { repo: string; ref: string; origin: string }[] }> {
     // A port that is free now, asked of the system: a number picked at random was now and then another test's server,
-    // whose /health then answered for a service that had refused to start.
+    // whose /health then answered for a service that had refused to start. Another test can still take the port in the
+    // moment before this service does, so it is asked with an admin token of its own: only this one knows it.
     const port = await new Promise<number>((ok, fail) => {
       const probe = createSocketServer();
       probe.once("error", fail);
@@ -755,9 +756,11 @@ describe("the deploy-time repository list", () => {
         probe.close(() => ok(port));
       });
     });
+    const token = `${ADMIN}-${port}-${Date.now()}`;
+    const repos = () => fetch(`http://127.0.0.1:${port}/admin/api/repos`, { headers: { authorization: `Bearer ${token}` } });
     const child = spawn(process.execPath, ["apps/cloud/src/main.ts"], {
       cwd: new URL("..", import.meta.url).pathname,
-      env: { ...process.env, PORT: String(port), PUBLIC_URL: `http://127.0.0.1:${port}`, ADMIN_TOKEN: ADMIN, GAME_REPO_API_URL: githubUrl, GAME_REPOS: "", ...env },
+      env: { ...process.env, PORT: String(port), PUBLIC_URL: `http://127.0.0.1:${port}`, ADMIN_TOKEN: token, GAME_REPO_API_URL: githubUrl, GAME_REPOS: "", ...env },
     });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
@@ -767,10 +770,10 @@ describe("the deploy-time repository list", () => {
     try {
       const up = await Promise.race([
         exited.then(() => false),
-        until(async () => (await fetch(`http://127.0.0.1:${port}/health`).catch(() => null))?.ok, 10000).then(() => true),
+        until(async () => (await repos().catch(() => null))?.ok, 10000).then(() => true),
       ]);
       if (!up) return { code: await exited, out };
-      const r = await (await fetch(`http://127.0.0.1:${port}/admin/api/repos`, { headers: { authorization: `Bearer ${ADMIN}` } })).json();
+      const r = await (await repos()).json();
       return { code: null, out, repos: r.repos };
     } finally {
       child.kill();
