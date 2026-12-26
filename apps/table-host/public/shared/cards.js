@@ -88,8 +88,11 @@ const LETTERS = { berlin: { J: "B", Q: "D" } };
 /** Designs whose jacks, queens and kings are one sheet (cards/<id>.webp, four suits by three ranks): the upper half, shown twice, or a whole picture. */
 const HALVES = ["classic", "english", "berlin"];
 
+/** Designs that also have the four colours of tournament cards: clubs black, spades green, hearts red, diamonds orange (D-481). */
+const FOUR = ["classic", "english", "berlin"];
+
 /** What lies between a card's corners. */
-function field(c, face) {
+function field(c, face, four = false) {
   const [r, s] = c, court = r in ROW;
   if (face === "modern") return court ? `<span class="gtc-crown"><svg viewBox="0 0 100 82" aria-hidden="true"><path d="${CROWN[r]}"/></svg></span><span class="gtc-big">${suit(s)}</span>` : `<span class="gtc-big">${suit(s)}</span>`;
   if (face === "botanical") return `${picture(`botanical-${file(r)}`, "gtc-flower")}<span class="gtc-caption">${FLOWERS[r]}</span>`;
@@ -99,6 +102,8 @@ function field(c, face) {
     return face === "linea" ? `<span class="gtc-mask" style="--art:url(${ART}linea-${file(r)}.webp)"></span>` : picture(`${face}-${file(r)}`, "gtc-scene");
   }
   if (court) {
+    // The English figures carry their suit: green spades and orange diamonds are a sheet of their own, of these two columns.
+    if (four && face === "english" && (s === "d" || s === "s")) { const at = `background-position:${s === "d" ? 0 : 100}% ${ROW[r] * 50}%`; return `<span class="gtc-court recolored"><i style="${at}"></i><i style="${at}"></i></span>`; }
     // Classic shows the middle of its half figures, which are wider than its narrow frame; the others all of a picture.
     const across = face === "classic" ? [7.4, 35.8, 64.2, 92.6][COLUMN[s]] : (COLUMN[s] * 100) / 3, at = `background-position:${across}% ${ROW[r] * 50}%`;
     return HALVES.includes(face) ? `<span class="gtc-court"><i style="${at}"></i><i style="${at}"></i></span>` : `<span class="gtc-court"><i style="${at}"></i></span>`;
@@ -152,9 +157,10 @@ export function cardSet({ designs, deck = 52, jokers = 0, without = [], ratio = 
   const design = (id) => (offered.some((d) => d.id === id) ? id : offered[0].id);
   const style = (more = "") => (ratio === 1.4 && !more ? "" : ` style="${ratio === 1.4 ? "" : `--ratio:${ratio};`}${more}"`);
 
-  /** A card as markup. `design`: one of the offered ones, else the standard; `back`: the same for the backs; `cls`: more classes. */
+  /** A card as markup. `design`: one of the offered ones, else the standard; `back`: the same for the backs; `four`: suits in four
+   * colours, as on tournament cards, in the designs that have them (Classic, English, Berlin); `cls`: more classes. */
   function card(c, opts = {}) {
-    const cls = `${strip ? " strip" : ""}${opts.cls ? ` ${opts.cls}` : ""}`, look = design(opts.design);
+    const look = design(opts.design), four = !!opts.four && FOUR.includes(look), cls = `${strip ? " strip" : ""}${opts.cls ? ` ${opts.cls}` : ""}`;
     if (c === null || c === undefined || c === "") return `<div class="gtc empty${cls}"${style()}></div>`;
     const id = c === "back" ? c : read(c);
     // Anything that is not one of the game's cards is drawn as a back: a name from another phone never becomes markup.
@@ -167,8 +173,8 @@ export function cardSet({ designs, deck = 52, jokers = 0, without = [], ratio = 
     const [r, s] = usual ? id : ["", joker ? (id === "X1" || id === "X3" ? "j" : "k") : "x"], sign = own?.sign ?? null, ten = r === "T" && sign === null ? " ten" : "";
     const word = joker && sign === null ? " word" : "";
     const index = word ? [..."JOKER"].map((x) => `<i>${x}</i>`).join("") : sign !== null || !usual ? esc(sign ?? "") : `${r === "T" ? "10" : LETTERS[look]?.[r] ?? r}${suit(s)}`;
-    const middle = own && (own.art || own.mark || !(usual || joker)) ? `${look === "travel" ? `<span class="gtc-rays"></span>` : ""}<span class="gtc-own">${own.mark ?? (own.art ? `<img src="${esc(own.art)}" alt="" draggable="false">` : "")}</span>` : joker ? fool(look) : field(id, look);
-    return `<div class="gtc gtc-${look} s-${s}${cls}" role="img" aria-label="${says}"${style(own?.ink ? `--own-ink:${own.ink}` : "")}>${middle}<b class="gtc-ix${ten}${word}">${index}</b><b class="gtc-ix turned${ten}${word}">${index}</b></div>`;
+    const middle = own && (own.art || own.mark || !(usual || joker)) ? `${look === "travel" ? `<span class="gtc-rays"></span>` : ""}<span class="gtc-own">${own.mark ?? (own.art ? `<img src="${esc(own.art)}" alt="" draggable="false">` : "")}</span>` : joker ? fool(look) : field(id, look, four);
+    return `<div class="gtc gtc-${look} s-${s}${four ? " four" : ""}${cls}" role="img" aria-label="${says}"${style(own?.ink ? `--own-ink:${own.ink}` : "")}>${middle}<b class="gtc-ix${ten}${word}">${index}</b><b class="gtc-ix turned${ten}${word}">${index}</b></div>`;
   }
   return {
     /** The names of all the game's cards, its own ones last. */

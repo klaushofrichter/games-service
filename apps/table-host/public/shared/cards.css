@@ -120,3 +120,9 @@
 .gtc-sky.strip .gtc-ix.gtc-ix { color: #e6eeff; } .gtc-sky:is(.s-d, .s-h).strip .gtc-ix.gtc-ix { color: #ff7a7a; }
 .gtc-travel.strip .gtc-ix.gtc-ix { left: 0; top: 0; padding: calc(var(--u) * 4) calc(var(--u) * 5) calc(var(--u) * 2.5) calc(var(--u) * 6.5); }
 .gtc-travel.strip .gtc-num { top: 29%; }
+/* Four colours, as on tournament cards (D-481): for the designs with a white or ivory card (FOUR in cards.js). */
+.gtc.four.s-s { color: #1e8c3c; } .gtc.four.s-d { color: #f58c00; }
+.gtc-english .gtc-court.recolored i { background-image: url(cards/english-four.webp); }
+/* Where both halves of a figure meet, a part of a pixel may stay open, and the sheet's next row may shine in: no pale line there. */
+:is(.gtc-english, .gtc-berlin) .gtc-court:not(.gtc-jk) { background: linear-gradient(transparent 48%, #5b4a24 48% 52%, transparent 52%); }
+:is(.gtc-english, .gtc-berlin) .gtc-court i { background-size: 400% 302.4%; } .gtc-english .gtc-court.recolored i { background-size: 200% 302.4%; }
