@@ -2875,6 +2875,8 @@ function gameInfo() {
     // Whether this board may use the game's table controls (Next hand, D-136): always on the table's board, on a
     // remote board only while the table gives remote players board control.
     boardControl: !REMOTE || !!state.remote?.boardControl,
+    // A remote player's or watcher's own board, not the table's (D-487).
+    remote: REMOTE,
     players: state.players,
     seatColors: state.seatColors ?? {}, // always empty since D-159 (no seat loses its player); kept for the game UI contract
     seatEdges: state.seatEdges,

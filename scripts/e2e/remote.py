@@ -5,7 +5,7 @@ data channel to the table. Also checks the board-control switch and reconnecting
 """
 import os, re, sys, time
 from playwright.sync_api import sync_playwright
-from common import errors, join_deck, open_invite, pair_table, pick_game, start_cloud, start_game, start_table, table_api, wait, watch
+from common import errors, games_with, join_deck, open_invite, pair_table, pick_game, start_cloud, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -13,7 +13,9 @@ ADMIN = "admin-token-for-e2e-0001"
 CLOUD, TABLE = "http://127.0.0.1:8095", "http://127.0.0.1:8096"
 
 cloud = start_cloud(8095, ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]")
-host = start_table(8096, PUBLIC_URL=TABLE, TABLE_KEY="k", TABLE_NAME="Living room", CLOUD_URL=CLOUD)
+# Coin Flip notes on its board whether that is a remote one (`info.remote`, D-487), in a copy made for this check.
+GAMES = games_with({"coin-flip/board.js": lambda s: s.replace("    update(v, events, i) {\n", "    update(v, events, i) {\n      document.body.dataset.remote = String(i.remote);\n", 1)})
+host = start_table(8096, GAMES_DIR=GAMES, PUBLIC_URL=TABLE, TABLE_KEY="k", TABLE_NAME="Living room", CLOUD_URL=CLOUD)
 
 
 a = table_api(TABLE)
@@ -268,6 +270,8 @@ try:
         wait(lambda: "rotate(-180deg)" in bframe.evaluate("() => document.getElementById('surface').style.transform"), 10)
         start_game([local, deck], a)
         wait(lambda: state()["phase"] == "active")
+        wait(lambda: bframe.evaluate("() => document.body.dataset.remote") == "true", 10, "the remote board to know that it is one")
+        assert board.evaluate("() => document.body.dataset.remote") == "false", "the table's board takes itself for a remote one"
         local.locator("[data-guess=heads]").click()
         deck.locator("[data-guess=tails]").click()
         wait(lambda: state()["phase"] == "finished", 20, "the end of Coin Flip")
