@@ -65,7 +65,7 @@ export interface HostOptions extends Partial<TableConfig> {
 export async function startHost(o: HostOptions = {}) {
   const gamesDir = resolve(o.gamesDir ?? join(here, "../../../games"));
   const dataDir = resolve(o.dataDir ?? join(here, "../../../data"));
-  const tableKey = o.tableKey ?? randomBytes(16).toString("hex");
+  const tableKey = o.tableKey || randomBytes(16).toString("hex"); // (an empty key is none, D-483)
   const games = await loadGames(gamesDir);
   const logs = new LogStore(join(dataDir, "logs"), o.logRetentionDays ?? 90);
   const config: TableConfig = {

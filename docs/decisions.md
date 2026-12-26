@@ -6550,3 +6550,10 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - The licence notice of the English figures lives here now: Skat's own copies of the cards go.
   - Seen on the way, and mended: a pale line across the figures of the Berlin pattern, where their halves meet.
 - **D-482 · 2026-12-26 · Klaus** — **Hold'em: at a station everything outside the windows stands still.** Klaus, at the last station: "in the south side, I still have a black bar moving". From the second station on, the board forgot the poles on the south side, so they went on at half speed. `scripts/e2e/holdem_turned.py` goes through four stations now and looks at both sides.
+- **D-483 · 2026-12-26 · Klaus** — **What the code review of the platform found is fixed.** Klaus: "Fix issues that are identified". Each has a test (`tests/review-fixes.test.ts`; the phone's two in `scripts/e2e/names.py` and `card_sling.py`):
+  - A message that is no WebSocket frame, or a connection that breaks, ends that connection only. It ended the whole service or table, and nobody had to sign in for it.
+  - A remote board never gets the table's join code or the QR code's link, in no answer of the API: they were in the answers to actions, and in the one a watcher may send.
+  - An empty table key is none: the starter and the table make a new one. After a power cut the file could stay empty, and an empty key was then the right one.
+  - A table keeps the extra games it has while the service can't say what they are (it has just started, or GitHub doesn't answer; `gameBundlesPending`), and the version it has until a newer one is there. Games whose new folder can't take its place in the packages stay too.
+  - A table whose approval got lost on the way gets another token with its next hello, as long as it has never used one. Until now the token was handed out exactly once. An answer to a hello that is no approval is a missed beat, not "disconnected by an admin".
+  - On the phone, a second tap on *Take a seat* does nothing while the first is on its way, and a card whose drag the system ends (a gesture from the edge, a call) comes back instead of being played.

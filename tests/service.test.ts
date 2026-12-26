@@ -47,6 +47,7 @@ async function pairedTable(id = "table-0001") {
 describe("table authentication", () => {
   it("hands the table token out once; a second hello without it gets no token", async () => {
     const t = await pairedTable();
+    expect((await t.as("POST", "/api/tables/heartbeat", {})).status).toBe(200); // it has its token (until then: D-483, review-fixes.test.ts)
     const again = await call("POST", "/api/tables/hello", { tableId: t.id });
     expect(again.body).toEqual({ status: "approved", tokenIssued: true });
     const withToken = await call("POST", "/api/tables/hello", { tableId: t.id }, { authorization: `Bearer ${t.token}` });

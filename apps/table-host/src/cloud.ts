@@ -19,6 +19,8 @@ interface TableConfigMsg {
   logRetentionDays: number;
   /** Extra-game bundles this table gets (D-097); absent from services older than that. */
   gameBundles?: BundleRef[];
+  /** Repositories (ids) whose games the service doesn't have right now (D-483): the table keeps what it has of them. */
+  gameBundlesPending?: string[];
   /** The validity of the code that approved this table (D-112); absent from older services, null without a code. */
   accessCode?: { hint: string; expiresInMs: number | null } | null;
 }
@@ -299,7 +301,7 @@ export class CloudLink {
     try {
       if (!this.identity.tableToken) {
         const r = await this.req("POST", "/api/tables/hello", { tableId: this.identity.tableId, name: this.table.config.tableName, ...(code ? { accessCode: code } : {}) });
-        const b = (await r.json()) as { status: string; pairingCode?: string; tableToken?: string; config?: TableConfigMsg; code?: unknown; removed?: { days?: unknown } };
+        const b = (await r.json()) as { status: string; pairingCode?: string; tableToken?: string; tokenIssued?: boolean; config?: TableConfigMsg; code?: unknown; removed?: { days?: unknown } };
         if (code) this.noteCode(b.code, code);
         if (r.status === 429) {
           this.publish({ status: "pending", pairingCode: this.table.cloud.pairingCode, removed: this.table.cloud.removed });
@@ -315,10 +317,15 @@ export class CloudLink {
           this.publish({ status: "revoked" });
           return this.schedule((this.o.pollMs ?? 5000) * 2); // an admin may reconnect it
         }
-        if (b.tableToken) {
-          this.identity.tableToken = b.tableToken;
-          await this.save();
+        if (b.tokenIssued) {
+          // Approved, but the token this table once used is gone here: only Disconnect and Reconnect in the console help.
+          this.publish({ status: "revoked" });
+          return this.schedule((this.o.pollMs ?? 5000) * 2);
         }
+        // An answer without a token (the service is full, or a proxy's error page) is a missed beat (D-483), never "revoked".
+        if (!b.tableToken) throw new Error(`hello ${r.status}`);
+        this.identity.tableToken = b.tableToken;
+        await this.save();
         if (b.config) this.applyConfig(b.config);
       }
       // An approved table presents a code only until the service has accepted it (say, one typed on the board later).
@@ -374,7 +381,7 @@ export class CloudLink {
   private applyConfig(c: TableConfigMsg) {
     this.noteValidity(c.accessCode);
     // Old services send no gameBundles: leave whatever is installed alone.
-    if (Array.isArray(c.gameBundles)) void this.extras?.sync(c.gameBundles);
+    if (Array.isArray(c.gameBundles)) void this.extras?.sync(c.gameBundles, Array.isArray(c.gameBundlesPending) ? c.gameBundlesPending : []);
     if (!Number.isInteger(c.logRetentionDays) || c.logRetentionDays === this.logs.retentionDays) return;
     const shorter = c.logRetentionDays < this.logs.retentionDays;
     this.logs.retentionDays = c.logRetentionDays;

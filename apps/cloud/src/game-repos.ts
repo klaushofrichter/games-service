@@ -233,6 +233,12 @@ export class GameRepoStore {
     }));
   }
 
+  /** Those of these repositories without a bundle here, and whether one of them is being fetched for the first time (D-483). */
+  pending(ids: string[]) {
+    const without = ids.filter((id) => this.repos.has(id) && !this.repos.get(id)!.bundle);
+    return { ids: without, fetching: without.some((id) => this.inflight.has(id) && !this.repos.get(id)!.error) };
+  }
+
   /** What a table with these repositories should have installed: one entry per repository with a bundle. */
   forTable(ids: string[]) {
     return ids

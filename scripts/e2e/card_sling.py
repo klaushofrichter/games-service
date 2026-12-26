@@ -55,6 +55,16 @@ export function mount(root, ctx) {
         board.wait_for_selector(".cs-root .kit-plate")
         time.sleep(0.8)
 
+        # The system takes the finger away while a card is all the way out (D-483): nobody let go, so nothing is played.
+        phone.evaluate("""() => {
+          const el = document.querySelectorAll('.csd-card')[2], r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+          const say = (type, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 77, clientX: x, clientY: y }));
+          el.setPointerCapture = () => {};
+          say('pointerdown', y); say('pointermove', y - 300); say('pointermove', -r.height); say('pointercancel', 0);
+        }""")
+        time.sleep(0.8)
+        assert phone.locator("[data-sling]").count() == 7 and not phone.locator(".sling-drag").count(), "a drag that was cancelled played the card"
+
         card = phone.locator(".csd-card").nth(3)
         b = card.bounding_box()
         x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2

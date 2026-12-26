@@ -29,6 +29,8 @@ export class ExtraGames {
   /** Bundles loaded in this process, by hash. Node caches modules by path, so a hash folder is loaded once. */
   private loaded = new Map<string, Map<string, InstalledGame>>();
   private lastKey: string | null = null;
+  /** The bundles the table has now, as last applied. */
+  private installed: BundleRef[] = [];
   private queue: Promise<void> = Promise.resolve();
   /** The last error per repository, for the log and the tests. */
   readonly errors = new Map<string, string>();
@@ -57,12 +59,15 @@ export class ExtraGames {
     }
   }
 
-  /** Bring the table to exactly these bundles. Calls are queued; a list equal to the last one is a no-op. */
-  sync(refs: BundleRef[]): Promise<void> {
-    const key = refs.map((r) => r.hash).sort().join(",");
+  /**
+   * Bring the table to exactly these bundles; of the repositories in `pending`, whose games the service doesn't have
+   * right now (D-483), what is installed stays. Calls are queued; a list equal to the last one is a no-op.
+   */
+  sync(refs: BundleRef[], pending: string[] = []): Promise<void> {
+    const key = [...refs.map((r) => r.hash), ...pending].sort().join(",");
     if (key === this.lastKey) return this.queue;
     this.lastKey = key;
-    this.queue = this.queue.then(() => this.apply(refs, true)).catch((e) => console.error(`[extra-games] ${(e as Error).message}`));
+    this.queue = this.queue.then(() => this.apply([...refs, ...this.installed.filter((r) => pending.includes(r.repo) && !refs.some((x) => x.repo === r.repo))], true)).catch((e) => console.error(`[extra-games] ${(e as Error).message}`));
     return this.queue;
   }
 
@@ -70,27 +75,34 @@ export class ExtraGames {
     await mkdir(this.dir, { recursive: true });
     const games = new Map<string, InstalledGame>();
     const kept: BundleRef[] = [];
+    const take = async (ref: BundleRef, download: boolean) => {
+      const bundleGames = await this.ensure(ref, download);
+      if (!bundleGames) return;
+      for (const [id, g] of bundleGames) {
+        if (games.has(id)) {
+          console.error(`[extra-games] "${id}" is in more than one repository; ${games.get(id)!.source?.repo} wins over ${ref.source}`);
+          continue;
+        }
+        games.set(id, g);
+      }
+      kept.push(ref);
+    };
     for (const ref of refs) {
       if (!HASH_RE.test(ref.hash)) continue;
       try {
-        const bundleGames = await this.ensure(ref, fetchMissing);
-        if (!bundleGames) continue;
-        for (const [id, g] of bundleGames) {
-          if (games.has(id)) {
-            console.error(`[extra-games] "${id}" is in more than one repository; ${games.get(id)!.source?.repo} wins over ${ref.source}`);
-            continue;
-          }
-          games.set(id, g);
-        }
-        kept.push(ref);
+        await take(ref, fetchMissing);
         this.errors.delete(ref.repo);
       } catch (e) {
         // A bad download keeps nothing from this bundle; the next heartbeat tries again.
         this.errors.set(ref.repo, (e as Error).message);
         this.lastKey = null;
         console.error(`[extra-games] ${ref.source}: ${(e as Error).message}`);
+        // Until then the version installed before stays (D-483).
+        const before = this.installed.find((r) => r.repo === ref.repo && r.hash !== ref.hash);
+        if (before) await take(before, false).catch(() => {});
       }
     }
+    this.installed = kept;
     this.wanted = new Set(kept.map((r) => r.hash));
     const now = this.table.setExtraGames(games);
     if (fetchMissing) await writeFile(this.listFile, JSON.stringify(kept, null, 2));
