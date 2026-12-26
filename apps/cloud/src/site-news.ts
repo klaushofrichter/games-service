@@ -58,6 +58,24 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-04-card-library",
+    date: "2027-01-04",
+    title: "Ten decks of cards for every game",
+    image: { src: "/site/news/card-library.webp", alt: "Five playing cards, a seven, an ace, a king, a queen and a jack, in each of the ten designs: Classic, Modern, Travel posters, Night sky and English pattern above; Berlin pattern, Mosaic, Botanical, Linea and Speakeasy below", width: 1600, height: 640 },
+    body: [
+      "Game Table has a library of playing cards now: <b>ten designs</b>, each with all fifty-two cards and jokers, and backs to go with them. It began when Hold'em got new cards and Klaus asked whether other games could have them, too. Until then every card game had drawn its own.",
+      "Some decks are the ones you know, like the <b>English pattern</b> and the <b>Berlin pattern</b> with Bube, Dame and König. <b>Modern</b> has very large signs, to be read from across the table. In <b>Travel posters</b> every suit is another journey, <b>Night sky</b> draws its cards as constellations, <b>Botanical</b> has a flower for every rank, and <b>Speakeasy</b> takes you to the twenties.",
+      "Two games play with the library so far. In FreeCell you choose among all ten on your phone, and the board changes at once, also in the middle of a game. Hold'em offers four of them in the board's settings, and the phones show the same cards as the table.",
+      "<b>For developers</b> a card is one line of code: a game names the designs it offers and asks for a card by its name. The number of cards, jokers, backs and three shapes are options, and a game can add cards of its own, in the frame of every design. Where cards lie in columns, as in a solitaire, number and suit stand side by side in the part that shows. No picture is ever squeezed or stretched; a check looks at every card of every design.",
+      "The flowers, the court figures and the jokers were made with image generators and then trimmed for the table. All cards are on GitHub to look through, and if you are missing a deck, your AI can add one.",
+    ],
+    links: [
+      { href: `${GS}/blob/main/docs/cards/README.md`, text: "All cards of all designs" },
+      { href: "/build#cards", text: "The cards on Build a game" },
+      { href: `${GS}/blob/main/docs/developers/game-development.md#playing-cards`, text: "Playing cards in the developer guide" },
+    ],
+  },
+  {
     id: "2026-12-31-holdem-night-train",
     date: "2026-12-31",
     title: "All aboard: Texas Hold'em on a night train",

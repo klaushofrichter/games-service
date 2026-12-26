@@ -65,7 +65,7 @@ try:
     p = cover("--until", drawn)
     with sync_playwright() as pw:
         chrome = os.environ.get("E2E_CHROME") or pw.chromium.executable_path
-    url = "file://" + os.path.join(ISO, "starting.html") + f"?status=http://127.0.0.1:{PORT}/boot-status.json&board=http://127.0.0.1:8250/board/"
+    url = "file://" + os.path.join(ISO, "starting.html") + f"?status=http://127.0.0.1:{PORT}/boot-status.json&board=http://127.0.0.1:8250/board/&longest=20000"
     # The session's browser: its window opens over the cover, and the cover comes to the top again.
     procs.append(subprocess.Popen([chrome, "--no-sandbox", "--kiosk", "--window-position=0,0", "--window-size=1280,800", f"--user-data-dir={work}/profile", "--no-first-run", "--password-store=basic", "--force-dark-mode", "--disable-backgrounding-occluded-windows", url], env=env, stdout=log, stderr=log))
     t0, frames, gone = time.time(), [], None
@@ -83,10 +83,11 @@ try:
     assert gone - t0 < 30, "the cover stayed too long"
     colours = im.convert("RGB").getcolors(1 << 24)
     assert len(colours) > 50, "the starting page is not on the screen"
-    # It went because the page's frames came, not after the page's longest wait of 3 s.
+    # It went because the page's frames came under the cover, not because the page had waited long enough: that wait is 20 s
+    # here (3 s on the stick), so that a slow computer, whose first frame may take 3 s, is no failure and no excuse.
     waited = float(open(drawn).read().split()[0])
-    assert waited < 2.5, f"the page drew no frame under the cover ({waited} s)"
-    print(f"stick cover: gone after {gone - t0:.1f} s, {len(frames)} looks at the screen, never white")
+    assert waited < 15, f"the page drew no frame under the cover ({waited} s)"
+    print(f"stick cover: gone after {gone - t0:.1f} s, the page's frames came after {waited:.1f} s, {len(frames)} looks at the screen, never white")
     print("PASS stick_cover")
 finally:
     for p in reversed(procs):

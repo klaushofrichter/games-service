@@ -52,6 +52,8 @@ li.skipped .mark::before{content:"–"}
 "use strict";
 // Addresses on this computer only (the stick's defaults; a check of this page gives its own).
 const q = new URLSearchParams(location.search);
+// The longest wait for the page's own frames (below); a check may ask for a longer one.
+const LONGEST = Math.min(Math.max(Number(q.get("longest")) || 3000, 3000), 30000);
 const local = (u, d) => {
   try {
     const x = new URL(u);
@@ -67,9 +69,9 @@ const $ = (id) => document.getElementById(id);
 let leaving = false;
 
 // Drawn (D-467): two frames after the first, the computer page hears it, and the dark cover over the browser goes. Not
-// later than 3 s, whatever the browser says about its frames.
+// later than LONGEST, whatever the browser says about its frames.
 const drawn = new Promise((done) => {
-  setTimeout(done, 3000);
+  setTimeout(done, LONGEST);
   requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150)));
 }).then(() => fetch(`${STATUS}?drawn=${Math.round(performance.now())}`, { cache: "no-store", keepalive: true })).catch(() => {});
 
