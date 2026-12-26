@@ -22,7 +22,7 @@ export interface CardSet {
   backs: CardBack[];
   back(id?: string | null): string;
   backOptions(): { value: string; label: string; hint?: string }[];
-  card(card: unknown, opts?: { design?: string | null; back?: string | null; cls?: string }): string;
+  card(card: unknown, opts?: { design?: string | null; back?: string | null; four?: boolean; cls?: string }): string;
 }
 export const RATIOS: number[];
 export const RANKS: string;

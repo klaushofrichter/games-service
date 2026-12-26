@@ -29,13 +29,13 @@ def serve(route):
         route.fulfill(status=404, body="")
 
 
-DRAW = """async ([design, ratio, W, GAP, strip]) => {
+DRAW = """async ([design, ratio, W, GAP, strip, four]) => {
   const { cardSet, BACKS } = await import('/shared/cards.js');
   const star = '<svg viewBox="0 0 100 100"><path d="M50 4 62 38 98 38 69 59 80 94 50 73 20 94 31 59 2 38 38 38z"/></svg>';
   const set = cardSet({ designs: [design], ratio, strip, jokers: 2, extras: { wild: { name: 'Wild card', sign: '★', mark: star } }, replace: { Qh: { mark: star, name: 'another queen of hearts' } }, backs: BACKS.map((b) => b.id) });
   const usual = cardSet({ designs: [design], ratio, strip, jokers: 2 });
   document.body.style.cssText = `margin:0;padding:${GAP}px;background:#2d5a48;display:grid;grid-template-columns:repeat(13,${W}px);gap:${GAP}px;--w:${W}px;width:max-content`;
-  document.body.innerHTML = [...set.cards.map((c) => (c === 'wild' ? set : usual).card(c)), set.card('Qh'), ...BACKS.map((b) => set.card('back', { back: b.id })), set.card(null)].join('');
+  document.body.innerHTML = [...set.cards.map((c) => (c === 'wild' ? set : usual).card(c, { four })), set.card('Qh'), ...BACKS.map((b) => set.card('back', { back: b.id })), set.card(null)].join('');
   // The pictures are there before anybody looks.
   const urls = new Set([...document.querySelectorAll('.gtc, .gtc *')].map((e) => (getComputedStyle(e).backgroundImage.match(/url\\("(.+?)"\\)/)?.[1] ?? getComputedStyle(e).maskImage?.match(/url\\("(.+?)"\\)/)?.[1] ?? e.currentSrc)).filter(Boolean));
   await Promise.all([...urls].map((u) => { const i = new Image(); i.src = u; return i.decode().catch(() => {}); }));
@@ -53,6 +53,8 @@ DRAW = """async ([design, ratio, W, GAP, strip]) => {
     if (css.backgroundSize.startsWith('auto')) drawn = own;
     if (Math.abs(drawn / own - 1) > 0.015) bad.push(`${e.closest('.gtc').getAttribute('aria-label') ?? e.className}: ${url.split('/').at(-1)} is drawn ${(drawn / own).toFixed(2)} times as wide as it is`);
   }
+  if (four) for (const [s, ink] of [['c', null], ['d', 'rgb(245, 140, 0)'], ['h', null], ['s', 'rgb(30, 140, 60)']]) for (const e of document.querySelectorAll(`.gtc.s-${s}.four`)) if ((getComputedStyle(e).color === ink) !== !!ink) bad.push(`${e.getAttribute('aria-label')}: not in its tournament color`);
+  if (four && document.querySelectorAll('.gtc.four').length < 52) bad.push('not all cards have the four colors');
   for (const e of document.querySelectorAll('.gtc[role]')) {
     const box = e.getBoundingClientRect(), name = e.getAttribute('aria-label');
     if (Math.abs(box.height / box.width - ratio) > 0.01) bad.push(`${name}: ${box.width} x ${box.height}`);
@@ -84,12 +86,14 @@ with sync_playwright() as p:
     designs = g.evaluate("async () => (await import('/shared/cards.js')).DESIGNS.map((d) => d.id)")
     ratios = g.evaluate("async () => (await import('/shared/cards.js')).RATIOS")
     for design in designs:
-        for ratio, strip in [(x, False) for x in ratios] + [(ratios[0], True)]:
-            r = g.evaluate(DRAW, [design, ratio, W, GAP, strip])
-            failed += [f"{design} {'strip' if strip else ratio}: {x}" for x in r["bad"]]
+        # The last one: with four suit colors, where the design has them (D-481).
+        for ratio, strip, four in [(x, False, False) for x in ratios] + [(ratios[0], True, False)] + [(1.5, False, True)] * (design in ("classic", "english", "berlin")):
+            kind = "four" if four else "strip" if strip else ratio
+            r = g.evaluate(DRAW, [design, ratio, W, GAP, strip, four])
+            failed += [f"{design} {kind}: {x}" for x in r["bad"]]
             if len(r["names"]) != 56:
                 failed.append(f"{design}: {len(r['names'])} cards")
-            sheet = g.screenshot(full_page=True, path=os.path.join(OUT, f"cards-{design}-{'strip' if strip else ratio}.png"))
+            sheet = g.screenshot(full_page=True, path=os.path.join(OUT, f"cards-{design}-{kind}.png"))
             img = Image.open(io.BytesIO(sheet)).convert("RGB")
             cut = [img.crop(tuple(round(v) for v in (x, y, x + w, y + h))) for x, y, w, h in r["boxes"]]
             for i, one in enumerate(cut):
@@ -97,7 +101,7 @@ with sync_playwright() as p:
                     # Number cards of some designs differ by the sign in the corner alone.
                     seen = max(ImageChops.difference(one, cut[j]).getchannel(k).point(lambda v: 255 if v > 45 else 0).histogram()[255] for k in "RGB") if one.size == cut[j].size else 99
                     if seen < 16:
-                        failed.append(f"{design} {'strip' if strip else ratio}: {r['names'][i]} looks like {r['names'][j]}")
+                        failed.append(f"{design} {kind}: {r['names'][i]} looks like {r['names'][j]}")
     b.close()
 failed += [f"no picture {m}" for m in sorted(set(missing))]
 for f in failed:
