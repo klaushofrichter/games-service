@@ -7,6 +7,7 @@ import { slingDeck } from "/shared/sling.js";
 import { CARDS, suit } from "/games/holdem/assets/cards.js";
 import { CAST, nth, STYLES, PEOPLE, pile, portrait } from "/games/holdem/assets/table.js";
 import { betsNext, betsNow, journeyOf, placeAt, upIn } from "/games/holdem/assets/journey.js";
+import { explained, puzzling } from "/games/holdem/assets/explain.js";
 import { bestFive, chances, gather, highFirst, KINDS, lineUp, RANKS, SUITS, toNumber } from "/games/holdem/assets/odds.js";
 
 import { curves, headline, mood, pictured } from "/games/holdem/assets/finale.js";
@@ -261,13 +262,14 @@ export function mount(root, ctx) {
     const way = journeyOf(view);
     set(el, `<small>${view.hand > 1 ? `Station: ${esc(placeAt(leg, legs))}` : "All aboard"}</small><h3>${view.hand > 1 ? `The bets go up to ${view.smallBet}` : `The first bet is ${view.smallBet}`}</h3><p>${esc(betsNow(view))}</p>${way.parts.length ? `<p>${esc(way.says)}</p><ol>${way.parts.map((p) => `<li class="${p.now ? "now" : p.done ? "done" : ""}"><span>${p.hands}</span><span>${esc(p.place)}</span><b>${p.bet}</b></li>`).join("")}</ol>` : `<p>${esc(betsNext(view))}</p>`}${watching() ? `<p class="hed-missing">You are out of points. You can go on watching.</p>` : `<button type="button" class="primary" data-go ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : "Continue"}</button>${names()}`}`);
   }
-  /** Every hand that was shown, the best first; the table waits meanwhile. */
-  function look() {
+  /** Every hand that was shown, the best first, or pot by pot who won and why (D-480); the table waits meanwhile. */
+  function look(why = false) {
     const el = $(".hed-sheet"), won = new Set(view.result.winners.map((w) => w.seat));
     listed = false;
     el.hidden = false;
     el.dataset.look = "";
-    el.innerHTML = `<h3>All hands</h3><ul class="hed-all">${view.showing.map((h) => { const { five, rest } = lineUp([...h.cards, ...view.board]), own = (c) => (h.cards.includes(c) ? "own" : ""); return `<li class="${won.has(h.seat) ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="two">${lineUp(h.cards).rest.map((c) => C(c)).join("")}</div><div><b>${esc(h.seat === info.seat ? "You" : view.players.find((p) => p.seat === h.seat)?.name ?? "?")}</b><small>${esc([h.says, h.folded ? "folded" : ""].filter(Boolean).join(" · "))}</small></div><div class="five">${view.board.length ? five.map((c) => C(c, own(c))).join("") + rest.map((c) => C(c, `${own(c)}${five.length ? " off" : ""}`)).join("") : ""}</div></li>`; }).join("")}</ul><div class="hed-after"><button type="button" data-close>Close</button><button type="button" class="primary" data-after="next" ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : view.hand >= view.hands ? "Finish" : "Next hand"}</button></div><div class="hed-still">${names()}</div>`;
+    const other = puzzling(view.result) ? `<button type="button" data-explain="${why ? "" : "why"}">${why ? "All hands" : "Explanation"}</button>` : "", name = (x) => view.players.find((p) => p.seat === x)?.name.replace(/ \(AI\)$/, "") ?? "?";
+    el.innerHTML = `<div class="hed-title"><h3>${why ? "Who won what, and why" : "All hands"}</h3>${other}</div>${why ? `<div class="hed-why">${explained(view.result, (x) => `<b style="color:${playerColor(info, x)}">${esc(name(x))}</b>`)}</div>` : `<ul class="hed-all">${view.showing.map((h) => { const { five, rest } = lineUp([...h.cards, ...view.board]), own = (c) => (h.cards.includes(c) ? "own" : ""); return `<li class="${won.has(h.seat) ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="two">${lineUp(h.cards).rest.map((c) => C(c)).join("")}</div><div><b>${esc(h.seat === info.seat ? "You" : view.players.find((p) => p.seat === h.seat)?.name ?? "?")}</b><small>${esc([h.says, h.folded ? "folded" : ""].filter(Boolean).join(" · "))}</small></div><div class="five">${view.board.length ? five.map((c) => C(c, own(c))).join("") + rest.map((c) => C(c, `${own(c)}${five.length ? " off" : ""}`)).join("") : ""}</div></li>`; }).join("")}</ul>`}<div class="hed-after"><button type="button" data-close>Close</button><button type="button" class="primary" data-after="next" ${isReady() ? "disabled" : ""}>${isReady() ? esc(waits()) : view.hand >= view.hands ? "Finish" : "Next hand"}</button></div><div class="hed-still">${names()}</div>`;
   }
   function draw() {
     if (gone || !view) return;
@@ -315,6 +317,7 @@ export function mount(root, ctx) {
     const b = e.target.closest("button");
     if (!b) return;
     e.stopPropagation();
+    if ("explain" in b.dataset) return (look(b.dataset.explain === "why"), void ($(".hed-sheet").scrollTop = 0));
     if (b.dataset.after === "next") send("next");
     if ("face" in b.dataset) { if ((await ctx.send("face", { face: b.dataset.face || null })).ok) keep("face", b.dataset.face || "letter"); return sheet(false); }
     listed = false;

@@ -155,6 +155,35 @@ with sync_playwright() as p:
             if what == "result" and g.locator("[data-look=explain]").count():
                 failed.append(f"{side}: a plain result offers an explanation")
             g.close()
+    # The phone's page of all hands has the same explanation (D-480), and none after a plain hand.
+    PHONE = """async (v) => {
+      document.getElementById('b').style.cssText = 'position:absolute;inset:0';
+      const kit = await import('/shared/board-kit.js'), m = await import('/games/holdem/deck.js');
+      const d = m.mount(document.getElementById('b'), { send: async () => ({ ok: true }), assetUrl: (p) => '/games/holdem/assets/' + p });
+      d.update({ ...v, myCards: ['7c', '9h'], myTurn: false }, [], { seat: 0, me: { name: 'Alexandra' }, players: v.players.map((p) => ({ ...p, connected: true, kind: p.seat ? 'ai' : 'human', color: kit.SEAT_COLORS[p.seat] })), prefs: {}, settings: {}, timers: {}, now: 0, receivedAt: performance.now() });
+    }"""
+    for what in ("same-name", "result"):
+        for size in ((390, 844), (320, 568)):
+            g = b.new_page(viewport=dict(width=size[0], height=size[1]))
+            g.on("pageerror", lambda e: failed.append(f"phone {what}: {e}"))
+            g.route("http://x.test/**", serve)
+            g.goto("http://x.test/")
+            g.evaluate(PHONE, json.loads(json.dumps(VIEWS[what])))
+            g.locator("[data-after=look]").click()
+            n = g.locator("[data-explain]").count()
+            if n != (what == "same-name"):
+                failed.append(f"phone {what}: {n} buttons for an explanation")
+            if n:
+                g.locator("[data-explain]").click()
+                says = g.inner_text(".hed-why")
+                wide = g.evaluate("(() => { const e = document.querySelector('.hed-sheet'); return e.scrollWidth - e.clientWidth; })()")
+                if g.locator(".hed-why section").count() != 3 or "Maximilian was all in with 215" not in says or wide > 0:
+                    failed.append(f"phone {size}: the explanation is wrong or too wide ({wide}): {says}")
+                g.screenshot(path=os.path.join(OUT, f"holdem-phone-explained-{size[0]}.png"))
+                g.locator("[data-explain]").click()
+                if not g.locator(".hed-all li").count():
+                    failed.append("phone: no way back from the explanation to the hands")
+            g.close()
     # Whoever has nearly everything: at each seat the largest heap there is, while everybody bets and with the blinds named.
     for rich in range(8):
         v = json.loads(json.dumps(betting)) | dict(blinds={"0": "small", "1": "big"}, dealer=rich)
