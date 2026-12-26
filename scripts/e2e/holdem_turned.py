@@ -54,7 +54,13 @@ result = lambda winners: view(phase="handOver", street="river", toAct=None, boar
 rest = {"1": ["Js", "4c"], "3": ["Tc", "8s"], "5": ["As", "5d"], "6": ["Qc", "6s"]}
 folded = lambda v: v | dict(players=[p | dict(folded=str(p["seat"]) in rest) for p in v["players"]])
 sign = view(sign=True, phase="betting", street="preflop", hand=5, smallBet=20, toAct=None, board=[], currentBet=20, pot=30, journey=dict(leg=1, legs=5, left=3, next=30))
-VIEWS = {"betting": betting, "sign": sign, "result": result([won]), "shared": result([won | dict(amount=620), won | dict(seat=0, amount=620)]), "side-pot": result([won, won | dict(seat=7, amount=80, says="a pair of aces", why="beats Ida's pair of twos")])}
+VIEWS = {"betting": betting, "sign": sign, "result": result([won]), "shared": result([won | dict(amount=620, equal=True), won | dict(seat=0, amount=620, equal=True)]), "side-pot": result([won, won | dict(seat=7, amount=80, side=True, says="a pair of aces", why="beats Ida's pair of twos")])}
+# The same words for two hands that are not equal: each names the card that makes the difference (D-478).
+VIEWS["same-name"] = result([won | dict(amount=645, says="a pair of eights", beside="a ten", why="Alexandra has a pair of eights too, but a ten beside it beats a seven"), won | dict(seat=0, amount=170, side=True, says="a pair of eights", beside="a seven", why="Paul has a pair of eights too, but a queen beside it beats a jack")])
+VIEWS["same-name"]["result"]["pots"] = [
+    dict(amount=660, paid={"2": 215, "0": 215, "7": 215, "3": 15}, upTo=215, allIn=[2], can=[2, 0, 7], won={"2": 660}, says="a pair of eights", why="Alexandra has a pair of eights too, but a ten beside it beats a seven"),
+    dict(amount=170, paid={"0": 85, "7": 85}, upTo=300, allIn=[], can=[0, 7], won={"0": 170}, says="a pair of eights", why="Paul has a pair of eights too, but a queen beside it beats a jack")]
+VIEWS["same-name"]["result"]["back"] = dict(seat=0, amount=20)
 VIEWS["result"] = folded(VIEWS["result"])
 # What nobody matched went back (D-477), and two hands that win are two lines.
 VIEWS["result"]["result"]["back"] = dict(seat=0, amount=20)
@@ -122,7 +128,9 @@ with sync_playwright() as p:
             words = [r for r in g.evaluate("[...document.querySelectorAll('.he-below .he-won h3')].map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, parseFloat(getComputedStyle(e).fontSize)]; })")]
             if what == "result" and "20 back to Alexandra" not in g.inner_text(".he-below"):
                 failed.append(f"{side}: what went back is not said")
-            if what == "side-pot" and (len(words) != 2 or abs(words[0][0 if rot % 180 == 0 else 1] - words[1][0 if rot % 180 == 0 else 1]) > 3 or rot % 180 == 0 and words[0][2] < 24):
+            if what == "same-name" and ("share" in g.inner_text(".he-below") or "a pair of eights and a ten" not in g.inner_text(".he-below") or "the side pot of 170" not in g.inner_text(".he-below")):
+                failed.append(f"{side}: two hands of one name are told wrongly: {g.inner_text('.he-below')}")
+            if what in ("side-pot", "same-name") and (len(words) != 2 or abs(words[0][0 if rot % 180 == 0 else 1] - words[1][0 if rot % 180 == 0 else 1]) > 3 or rot % 180 == 0 and words[0][2] < 24):
                 failed.append(f"{side}: two winners are not two lines of a good size: {words}")
             if what != "shared":
                 g.screenshot(path=os.path.join(OUT, f"holdem-{side}-{what}.png"))
@@ -133,6 +141,19 @@ with sync_playwright() as p:
                 if r[0] < 0 or r[1] < 0 or r[2] > 1920 or r[3] > 1080 or r[4] > 1 or r[5] > 1:
                     failed.append(f"{side}: the closer look does not fit: {r}")
                 g.screenshot(path=os.path.join(OUT, f"holdem-{side}-look.png"))
+            if what == "same-name":
+                g.locator(".he-below .he-pause").click()
+                g.locator("[data-look=explain]").click()
+                g.wait_for_timeout(700)
+                r = g.evaluate("(() => { const e = document.querySelector('.he-look'), w = e.querySelector('.he-why'), r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, w.scrollHeight - w.clientHeight, e.scrollWidth - e.clientWidth, w.children.length]; })()")
+                if r[0] < 0 or r[1] < 0 or r[2] > 1920 or r[3] > 1080 or r[4] > 1 or r[5] > 1 or r[6] != 3:
+                    failed.append(f"{side}: the explanation does not fit: {r}")
+                g.screenshot(path=os.path.join(OUT, f"holdem-{side}-explained.png"))
+                g.locator("[data-look=explain]").click()
+                if not g.locator(".he-hands section").count():
+                    failed.append(f"{side}: no way back from the explanation to the hands")
+            if what == "result" and g.locator("[data-look=explain]").count():
+                failed.append(f"{side}: a plain result offers an explanation")
             g.close()
     # Whoever has nearly everything: at each seat the largest heap there is, while everybody bets and with the blinds named.
     for rich in range(8):

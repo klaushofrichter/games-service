@@ -198,6 +198,29 @@ describe("betting rules", () => {
     expect(state().result.back).toBeUndefined();
   });
 
+  it("tells two hands of the same name apart: no equal hands, a side pot, and why", () => {
+    const { rt, state } = start(game, 3, { turnSeconds: 0, startPoints: 1000 });
+    const base = state() as State;
+    const [a, b, c] = base.seats;
+    // a is all-in for 215 with a ten beside the king and the queen; b beats c for what they put in beyond that.
+    rt.state = fixed(base, {
+      street: 3, currentBet: 0, roundBet: {}, bets: 0, toAct: b, needToAct: [b, c], inHand: [a, b, c],
+      contrib: { [a]: 215, [b]: 300, [c]: 300 }, stacks: { [a]: 0, [b]: 700, [c]: 700 }, allIn: { [a]: true },
+      board: hand("7h 2s 8d Kh 8c"), holes: { [a]: hand("Qh Tc"), [b]: hand("Qc 5d"), [c]: hand("Jh 9s") },
+    });
+    rt.submit(b, { name: "check" }, "human");
+    rt.submit(c, { name: "check" }, "human");
+    const [first, second] = state().result.winners, short = (x: number) => base.names[x].replace(/ \(AI\)$/, "");
+    expect(first).toMatchObject({ seat: a, amount: 645, says: "a pair of eights", beside: "a ten", why: `${short(b)} has a pair of eights too, but a ten beside it beats a seven` });
+    expect(second).toMatchObject({ seat: b, amount: 170, side: true, beside: "a seven", why: `${short(c)} has a pair of eights too, but a queen beside it beats a jack` });
+    expect(first.equal ?? first.side ?? second.equal).toBeUndefined();
+    // And the explanation, pot by pot.
+    expect(state().result.pots).toEqual([
+      { amount: 645, paid: { [a]: 215, [b]: 215, [c]: 215 }, upTo: 215, allIn: [a], can: [a, b, c], won: { [a]: 645 }, says: "a pair of eights", why: first.why },
+      { amount: 170, paid: { [b]: 85, [c]: 85 }, upTo: 300, allIn: [], can: [b, c], won: { [b]: 170 }, says: "a pair of eights", why: second.why },
+    ]);
+  });
+
   it("checks or folds for a player whose time runs out", () => {
     const { rt, clock, state } = start(game, 2, { turnSeconds: 5 });
     const first = state().toAct;
