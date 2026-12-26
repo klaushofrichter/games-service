@@ -6524,3 +6524,4 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *Website:* "Build a game" shows the ten designs of the library, FreeCell's page has pictures in more of them.
   - The library's news article can be written now: a second game uses it (D-471).
   *Checks:* `scripts/e2e/cards.py` looks at every card in a column, too; `scripts/e2e/freecell.py` tries every design.
+- **D-473 · 2026-12-26 · Klaus** — **Travel posters: every face can be seen.** After playing FreeCell with them: the heads of the king of clubs, the jack of hearts and the queen of diamonds lay under the signs in the corner, the queen of spades' partly. "perhaps flip left/right?" Those four pictures are turned around, in the library's sheet itself, so they are right in every game. A picture for a whole card keeps its upper left corner free of faces: number and suit side by side cover about half of the width there and a third of it in height.
