@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
+import { esc } from "../apps/cloud/src/auth.ts";
 import { devLinkHref, faqPath, GAME_PAGES, gameCounts, gameRoute, pictureSize, sizedPictures, youtubeUrl, youtubeThumb, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
 import { licenceOf, missingDevLinks, PUBLIC_GAMES, siteGame, siteGameJson, SITE_GAMES_DIR } from "../scripts/site-games.ts";
 
@@ -277,7 +278,7 @@ describe("the games' pages (D-344)", () => {
       // The page's own name and "on the Game Table"; a game with two kinds of play may name the one shown (D-440:
       // "Mahjong solitaire on the Game Table"), and Lights On's says "A game for the Game Table" (D-452).
       const name = html.match(/<h1[^>]*>([^<]+)<\/h1>/)![1]!.trim();
-      const title = video.title;
+      const title = esc(video.title); // as the page has it ("Hold'em")
       expect((title.startsWith(`${name} `) || title.startsWith(`${name}: `)) && title.endsWith(" the Game Table"), `${page.id}: ${title}`).toBe(true);
       expect(a).toContain(`aria-label="Watch ${title} on YouTube"`);
       expect(a).toContain(`>${title}</span>`);
