@@ -129,7 +129,7 @@ try:
         rboard.locator(".he-sign").wait_for(timeout=20000)
         board.locator(".he-sign").wait_for(timeout=15000)
         rboard.locator(".he-sign").click()
-        board.locator(".he-sign :text('1 of 2 ready')").first.wait_for(timeout=8000)
+        board.locator(".he-sign .tap:visible", has_text="1 of 2 ready").wait_for(timeout=8000)
         assert view()["sign"]
         ann.locator("[data-go]").click()
         board.locator(".he-sign").wait_for(state="detached", timeout=10000)
@@ -222,8 +222,14 @@ try:
             board.wait_for_timeout(500)
             r = board.evaluate(INSIDE)
             board.screenshot(path=os.path.join(OUT, f"holdem-spots-{seats}.png"))
-            # The hand count (upper left facing north, lower right facing south), clear of plates and buttons;
-            # the Lobby button top right.
+            # The board speaks to one side first: nothing on anything else there either. Then to both long sides: the hand
+            # count (upper left facing north, lower right facing south), clear of plates and buttons; the Lobby button top right.
+            words = board.evaluate(WORDS)
+            assert not words and board.locator(".he-count:visible").count() == 1, f"{seats} seats, one side: {words}"
+            a("POST", "/game/prefs", {"prefs": {"bothSides": True}})
+            board.locator(".he-count-north:visible").wait_for(timeout=5000)
+            board.wait_for_timeout(900)
+            r = board.evaluate(INSIDE)
             c = board.evaluate(CORNERS)
             assert c["texts"] == ["BEFORETHEFLOPHand1of2·Bet10Thesamebettotheend"] * 2, c  # street, hand 1 of 2 (whitespace removed)
             assert board.locator(".he-street").inner_text() == "", "the street is in the corners, not the middle"
@@ -237,6 +243,7 @@ try:
             edges = {a("GET", "/state")["seatEdges"][x["seat"]] for x in a("GET", "/state")["players"]}
             print(f"{seats} seats: {r['n']} cards/chips/dealer on the felt; edges {sorted(edges)}")
             covered |= edges
+            a("POST", "/game/prefs", {"prefs": {"bothSides": False}})
             to_lobby()
         assert {"north", "south", "east", "west"} <= covered, covered
         # AI players bet, call and check, and the flop comes: their sounds too

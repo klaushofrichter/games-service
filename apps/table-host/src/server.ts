@@ -143,6 +143,7 @@ const MIME: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
+  ".woff2": "font/woff2",
   ".gif": "image/gif",
   ".ico": "image/x-icon",
   ".md": "text/markdown; charset=utf-8",

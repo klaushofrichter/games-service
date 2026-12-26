@@ -29,3 +29,10 @@ export function why(won: HandValue, lost: HandValue, name: string): string {
   const at = won.score.findIndex((v, i) => v !== (lost.score[i] ?? 0));
   return at < 0 ? `the same as ${name}'s` : `${name} has ${withA(theirs)} too, but ${a(won.score[at])} beside it beats ${a(lost.score[at])}`;
 }
+
+/** The card that tells this hand from another one of the same name ("a ten"); nothing if the names differ or both are equal. */
+export function beside(mine: HandValue, other: HandValue): string | undefined {
+  if (inWords(mine.score) !== inWords(other.score)) return undefined;
+  const at = mine.score.findIndex((v, i) => v !== (other.score[i] ?? 0));
+  return at < 0 ? undefined : a(mine.score[at]);
+}

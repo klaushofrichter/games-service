@@ -14,7 +14,7 @@ import { journeyOf } from "../games/holdem/assets/journey.js";
 import { seatPositions } from "../apps/table-host/public/shared/board-kit.js";
 import { seatEdges, type SeatLayout } from "../packages/protocol/src/index.ts";
 // @ts-expect-error plain JS
-import { HEAP, heapOf, heapSize } from "../games/holdem/assets/chips.js";
+import { HEAP, heapOf, heapSize, owned } from "../games/holdem/assets/chips.js";
 import { blindAt, legOf, legsFor, partsOf } from "../games/holdem/journey.ts";
 import { legalActions, pot, type State } from "../games/holdem/rules.ts";
 import { CAST, FACES, hers, pictureFor, portraitFor } from "../games/holdem/people.ts";
@@ -173,6 +173,52 @@ describe("betting rules", () => {
     const won = Object.fromEntries(state().result.winners.map((w: any) => [w.seat, w.amount]));
     expect(won).toEqual({ [a]: 90, [c]: 140 });
     expect(Object.values(state().stacks).reduce((x: number, y: any) => x + y, 0)).toBe(1800 + 230); // stacks plus the pot, nothing lost
+  });
+
+  it("gives back what nobody matched, and does not call it a win", () => {
+    const { rt, state } = start(game, 3, { turnSeconds: 0, startPoints: 1000 });
+    const base = state() as State;
+    const [a, b, c] = base.seats;
+    const deal = (more: object) => (rt.state = fixed(base, {
+      street: 3, currentBet: 0, roundBet: {}, bets: 0, toAct: b, needToAct: [b], inHand: [a, b],
+      stacks: { [a]: 0, [b]: 900, [c]: 900 }, allIn: { [a]: true },
+      board: hand("5s 8s 7d 8c 7c"), holes: { [a]: hand("6d 4d"), [b]: hand("3s Kd"), [c]: hand("2h 9d") }, ...more,
+    }));
+    // a is all-in for 80 and wins; b had put in 100, c folded after 55.
+    deal({ contrib: { [a]: 80, [b]: 100, [c]: 55 } });
+    rt.submit(b, { name: "check" }, "human");
+    expect(state().result.winners.map((w: any) => [w.seat, w.amount])).toEqual([[a, 215]]);
+    expect(state().result.back).toEqual({ seat: b, amount: 20 });
+    expect(state().stacks).toMatchObject({ [a]: 215, [b]: 920 });
+    expect(state().stats[b]).toMatchObject({ handsWon: 0, biggestPot: 0 });
+    // The folded player had matched ten of them: a side pot, and b wins it.
+    deal({ contrib: { [a]: 80, [b]: 90, [c]: 90 } });
+    rt.submit(b, { name: "check" }, "human");
+    expect(state().result.winners.map((w: any) => [w.seat, w.amount])).toEqual([[a, 240], [b, 20]]);
+    expect(state().result.back).toBeUndefined();
+  });
+
+  it("tells two hands of the same name apart: no equal hands, a side pot, and why", () => {
+    const { rt, state } = start(game, 3, { turnSeconds: 0, startPoints: 1000 });
+    const base = state() as State;
+    const [a, b, c] = base.seats;
+    // a is all-in for 215 with a ten beside the king and the queen; b beats c for what they put in beyond that.
+    rt.state = fixed(base, {
+      street: 3, currentBet: 0, roundBet: {}, bets: 0, toAct: b, needToAct: [b, c], inHand: [a, b, c],
+      contrib: { [a]: 215, [b]: 300, [c]: 300 }, stacks: { [a]: 0, [b]: 700, [c]: 700 }, allIn: { [a]: true },
+      board: hand("7h 2s 8d Kh 8c"), holes: { [a]: hand("Qh Tc"), [b]: hand("Qc 5d"), [c]: hand("Jh 9s") },
+    });
+    rt.submit(b, { name: "check" }, "human");
+    rt.submit(c, { name: "check" }, "human");
+    const [first, second] = state().result.winners, short = (x: number) => base.names[x].replace(/ \(AI\)$/, "");
+    expect(first).toMatchObject({ seat: a, amount: 645, says: "a pair of eights", beside: "a ten", why: `${short(b)} has a pair of eights too, but a ten beside it beats a seven` });
+    expect(second).toMatchObject({ seat: b, amount: 170, side: true, beside: "a seven", why: `${short(c)} has a pair of eights too, but a queen beside it beats a jack` });
+    expect(first.equal ?? first.side ?? second.equal).toBeUndefined();
+    // And the explanation, pot by pot.
+    expect(state().result.pots).toEqual([
+      { amount: 645, paid: { [a]: 215, [b]: 215, [c]: 215 }, upTo: 215, allIn: [a], can: [a, b, c], won: { [a]: 645 }, says: "a pair of eights", why: first.why },
+      { amount: 170, paid: { [b]: 85, [c]: 85 }, upTo: 300, allIn: [], can: [b, c], won: { [b]: 170 }, says: "a pair of eights", why: second.why },
+    ]);
   });
 
   it("checks or folds for a player whose time runs out", () => {
@@ -492,17 +538,24 @@ describe("Hold'em on the night train (D-468)", () => {
     while (state().phase === "betting") if (!rt.submit(state().toAct, { name: "fold" }, "human").ok) rt.submit(state().toAct, { name: "check" }, "human");
     expect(Object.values(state().stats as State["stats"]).reduce((n, x) => n + x.unasked, 0)).toBe(1);
   });
-  it("a heap of chips grows with the points, and stays within its place", () => {
-    let last = 0;
-    for (const points of [1, 20, 60, 150, 300, 500, 700, 1000, 1500, 2700, 4000]) {
-      const chips = heapOf(points, 500);
-      expect(chips.length).toBe(heapSize(points, 500));
-      expect(chips.length).toBeGreaterThanOrEqual(last);
-      last = chips.length;
+  it("a heap of chips is worth its points, grows with them, and stays within its place", () => {
+    const worth = [1, 5, 10, 50, 100, 500];
+    let last = 0, wide = 0;
+    for (const points of [1, 4, 20, 55, 60, 85, 100, 150, 235, 300, 495, 500, 505, 600, 700, 1000, 1005, 1500, 2700, 4000]) {
+      const chips = heapOf(points, 500), size = heapSize(points, 500);
+      expect(owned(points, 500).reduce((n: number, k: number) => n + worth[k]!, 0), String(points)).toBe(points);
+      expect(chips.length).toBe(owned(points, 500).length);
+      expect(chips.length, String(points)).toBeLessThanOrEqual(50);
+      expect(size).toBeGreaterThanOrEqual(last);
+      last = size;
       expect(heapOf(points, 500)).toEqual(chips);
-      for (const c of chips) { expect(Math.abs(c.x) + HEAP.chip / 2).toBeLessThanOrEqual(60); expect(c.y + HEAP.chip / 2).toBeLessThanOrEqual(46); expect(c.y - HEAP.chip / 2).toBeGreaterThanOrEqual(-56); }
+      for (const c of chips) { expect(Math.abs(c.x) + HEAP.chip / 2).toBeLessThanOrEqual(HEAP.wide); expect(c.y + HEAP.chip / 2).toBeLessThanOrEqual(HEAP.below); expect(c.y - HEAP.chip / 2).toBeGreaterThanOrEqual(-HEAP.above); }
+      // The higher chips lie on top, and a heap twice as rich is wider.
+      expect(Math.max(...chips.map((c: { k: number }) => c.k))).toBe(chips.at(-1)!.k);
+      if ([100, 500, 1000, 4000].includes(points)) { const w = Math.max(...chips.map((c: { x: number }) => Math.abs(c.x))); expect(w).toBeGreaterThan(wide * 1.1); wide = w; }
     }
-    expect([heapSize(0, 500), heapSize(500, 500), heapSize(1000, 500) > 1.4 * heapSize(500, 500), last]).toEqual([0, 26, true, 72]);
+    expect([0, 100, 500, 1000, 2000, 4000].map((n) => owned(n, 500).length)).toEqual([0, 6, 16, 24, 32, 47]);
+    expect(owned(90000, 500).length).toBeLessThanOrEqual(50);
   });
   it("tells the whole journey", () => {
     expect(partsOf(20, 5, 10)).toEqual([[1, 4, 10], [5, 8, 20], [9, 12, 30], [13, 16, 40], [17, 20, 60]].map(([from, to, bet]) => ({ from, to, bet })));

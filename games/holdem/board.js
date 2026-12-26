@@ -69,23 +69,26 @@ export function mount(root, ctx = {}) {
    */
   const quarter = () => Math.abs(info?.rotation ?? 0) === 90;
   const SMALL = 0.85;
+  /** The board speaks to the side it faces, unless the table wants its words for both long sides; then the middle lies a little higher. */
+  const one = () => !info?.prefs?.bothSides;
+  const up = () => (one() && !quarter() ? -35 : 0);
   /** Where the pot's chips lie, wherever the words beside them put them. */
   const potAt = () => {
     if (view?.phase === "handOver" && gathered) return muckAt();
-    const at = quarter() ? turned(-60, 470) : turned(-250, 146), pile = box.querySelector(".he-pot .he-pile .he-column") && box.querySelector(".he-pot .he-pile");
+    const at = quarter() ? turned(-60, 470) : turned(-250, 146 + up()), pile = box.querySelector(".he-pot .he-pile .he-column") && box.querySelector(".he-pot .he-pile");
     if (!pile) return at;
     const r = pile.getBoundingClientRect(), all = box.getBoundingClientRect(), k = all.width / 1920;
     return r.width ? { x: (r.left + r.width / 2 - all.left) / k, y: (r.top + r.height / 2 - all.top) / k, angle: at.angle } : at;
   };
-  const cardAt = (k) => (quarter() ? { ...turned(0, -492 + k * 202), scale: SMALL } : turned((k - 2) * 174 + EVEN, 0));
+  const cardAt = (k) => (quarter() ? { ...turned(0, -492 + k * 202), scale: SMALL } : turned((k - 2) * 174 + EVEN, up()));
   /** Folded cards lie face down beside the shared ones. */
-  const muckAt = () => (quarter() ? { ...turned(-138.5, -431.5), scale: 115 / 160 } : { ...turned(-448, 0), scale: 1 });
+  const muckAt = () => (quarter() ? { ...turned(-138.5, -431.5), scale: 115 / 160 } : { ...turned(-448, up()), scale: 1 });
   /** How the k-th folded hand lies there: a little askew, and exactly there it stays. The second card lies on the first. */
   const askew = (k) => ({ turn: [-3, 4, -7, 2, 6, -5, 1][k % 7], x: (k % 3) * 3 - 3, y: (k % 2) * 4 - 2 });
   const PAIR = { turn: 5, x: 5, y: 2 };
   const step2 = (p, d) => { const a = (p.angle * Math.PI) / 180, k = p.scale ?? 1; return { x: p.x + k * (d.x * Math.cos(a) - d.y * Math.sin(a)), y: p.y + k * (d.x * Math.sin(a) + d.y * Math.cos(a)), angle: p.angle + d.turn, scale: k }; };
   const pairAt = (k) => step2(muckAt(), askew(k));
-  const DECK = () => (quarter() ? turned(0, 440) : turned(620, 0));
+  const DECK = () => (quarter() ? turned(0, 440) : turned(620, up()));
 
   // ---------- things in flight ----------
   const speed = () => ({ slow: 1.5, quick: 0.6 })[info?.prefs?.pace] ?? 1;
@@ -170,8 +173,10 @@ export function mount(root, ctx = {}) {
     const usual = (v.players.reduce((n, p) => n + p.stack, v.phase === "betting" ? v.pot : 0) || 1) / v.players.length;
     box.classList.toggle("ended", v.over);
     const center = $(".he-center");
-    center.style.transform = `translate(-50%,-50%) rotate(${info.rotation}deg)`;
+    center.style.transform = `translate(-50%,-50%) rotate(${info.rotation}deg) translateY(${up()}px)`;
     box.classList.toggle("quarter", quarter());
+    box.classList.toggle("one", one());
+    box.classList.toggle("facing-north", info.rotation === 180);
     for (const el of box.querySelectorAll(".he-count")) {
       el.hidden = v.over || !v.hand;
       el.style.rotate = quarter() ? `${info.rotation}deg` : "";
@@ -192,8 +197,11 @@ export function mount(root, ctx = {}) {
     set(pot, pot.hidden ? "" : heap(v.pot, usual));
 
     // Who won, with what, and why: said to both long sides of the table.
-    const wins = over ? v.result.winners : [], alike = wins.length > 1 && wins.every((w) => w.says === wins[0].says), names = wins.map((w) => `<b style="color:${playerColor(info, w.seat)}">${esc(short(w.seat))}</b>`);
-    const verdict = alike ? `<div class="he-won"><h3>${names.slice(0, -1).join(", ")} and ${names.at(-1)} share ${wins.reduce((n, w) => n + w.amount, 0)} <span>with ${esc(wins[0].says)}</span></h3><p>their hands are equal</p></div>` : wins.slice(0, 2).map((w) => `<div class="he-won" style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(short(w.seat))}</b> wins ${w.amount}${w.says ? ` <span>with ${esc(w.says)}</span>` : ""}</h3>${w.why ? `<p>${esc(w.why)}</p>` : ""}</div>`).join("");
+    const wins = over ? v.result.winners : [], alike = wins.length > 1 && wins.every((w) => w.equal), names = wins.map((w) => `<b style="color:${playerColor(info, w.seat)}">${esc(short(w.seat))}</b>`);
+    // Two hands of the same name need not be equal: then each names the card that makes the difference (D-478).
+    // What nobody matched went back: said where there is room for it, so that nobody wonders about the points.
+    const returned = over && !v.result.byFold && v.result.back ? `${v.result.back.amount} back to ${esc(short(v.result.back.seat))}: nobody matched them` : "", and = (why) => [esc(why ?? ""), returned].filter(Boolean).join(" · ");
+    const verdict = alike ? `<div class="he-won"><h3>${names.slice(0, -1).join(", ")} and ${names.at(-1)} share ${wins.reduce((n, w) => n + w.amount, 0)} <span>with ${esc(wins[0].says)}</span></h3><p>${and("their hands are equal")}</p></div>` : wins.slice(0, 2).map((w) => `<div class="he-won" style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(short(w.seat))}</b> wins ${w.side ? "the side pot of " : ""}${w.amount}${w.says ? ` <span>with ${esc(w.says)}${w.beside ? ` and ${esc(w.beside)}` : ""}</span>` : ""}</h3>${wins.length === 1 && and(w.why) ? `<p>${and(w.why)}</p>` : ""}</div>`).join("");
     $(".he-after.far").hidden = !over;
     center.classList.toggle("two", wins.length > 1 && !alike);
     center.classList.toggle("long", alike);
@@ -262,6 +270,8 @@ export function mount(root, ctx = {}) {
       const says = row.querySelector(".he-verdict"), lines = says ? [...says.querySelectorAll("h3, p")] : [];
       for (const x of lines) x.style.fontSize = "";
       if (!lines.length || quarter()) continue;
+      // The page may be so new that its styles are still on their way: measured then, the words would become tiny.
+      if (getComputedStyle(says).whiteSpace !== "nowrap") { if (!gone) setTimeout(fitWords, 120); return; }
       const room = 1190 - [...row.querySelectorAll("button")].reduce((n, b) => n + (b.offsetWidth ? b.offsetWidth + 22 : 0), 0), k = room / says.scrollWidth;
       if (k < 1) for (const x of lines) x.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(x).fontSize) * k * 10) / 10}px`;
     }
@@ -904,28 +914,49 @@ export function mount(root, ctx = {}) {
   const voice = () => info?.controlSeats?.find((x) => p0(x));
 
   // ---------- a closer look at the hands ----------
-  let looking = false, turn = 0;
+  let looking = false, turn = 0, explaining = false;
+  const and = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "");
+  /** More than one pot, more than one winner, or points that went back: worth an explanation (D-479). */
+  const puzzling = (r) => !!r.pots && (r.pots.length > 1 || r.winners.length > 1 || !!r.back);
+  /** Pot by pot: who paid what, who could win it, who did and why. */
+  function explained(v) {
+    const { pots, back } = v.result, named = (x) => `<b style="color:${playerColor(info, x)}">${esc(short(x))}</b>`;
+    const paid = (p) => {
+      const sums = [...new Set(Object.values(p.paid))].sort((a, b) => b - a);
+      return sums.map((n) => { const who = Object.keys(p.paid).map(Number).filter((x) => p.paid[x] === n); return `${n}${who.length > 1 ? " each" : ""} from ${and(who.map((x) => named(x) + (p.can.includes(x) ? "" : " (folded)")))}`; }).join(", ");
+    };
+    const part = (p, k) => {
+      const winners = Object.keys(p.won).map(Number), more = k < pots.length - 1;
+      const who = k ? (p.can.length > 1 ? `Only ${and(p.can.map(named))} had put in more than ${pots[k - 1].upTo}, so only they could win it.` : `Of those who had put in more than ${pots[k - 1].upTo}, only ${named(p.can[0])} did not fold.`) : "";
+      const cap = more && p.allIn.length ? `${and(p.allIn.map(named))} ${p.allIn.length > 1 ? "were" : "was"} all in with ${p.upTo} and can win no more than that from anybody. What the others bet beyond it is a pot of its own.` : "";
+      const won = p.can.length < 2 ? `${named(winners[0])} wins it.` : winners.length > 1 ? `${and(winners.map(named))} share it with equal hands, ${esc(p.says)}: ${and(winners.map((x) => String(p.won[x])))}.` : `${named(winners[0])} wins it with ${esc(p.says)}${p.why ? `: ${esc(p.why)}` : ""}.`;
+      return `<section><h3>${pots.length < 2 ? "The pot" : k ? `Side pot${pots.length > 2 ? ` ${k}` : ""}` : "Main pot"}<em>${p.amount}</em></h3><div><p>${paid(p)}.</p>${who || cap ? `<p>${[who, cap].filter(Boolean).join(" ")}</p>` : ""}<p class="who">${won}</p></div></section>`;
+    };
+    return pots.map(part).join("") + (back ? `<section><h3>Back<em>${back.amount}</em></h3><div><p>${named(back.seat)} had put in ${back.amount} more than anybody else. Nobody matched that, so it was never at stake.</p></div></section>` : "");
+  }
   function drawLook(v) {
     const el = $(".he-look");
     if (v.phase !== "handOver" || v.over) looking = false;
+    if (!looking || !puzzling(v.result)) explaining = false;
     el.hidden = !looking;
     if (!looking) return;
     const wins = new Map(v.result.winners.map((w) => [w.seat, w])), n = v.showing.length;
     el.style.transform = `translate(-50%,-50%) rotate(${turn}deg)`;
-    el.classList.toggle("many", n > 4);
+    el.classList.toggle("many", n > 4 && !explaining);
     // The player's two cards, and all of their cards in a row: the five that make the hand, then the others.
     const row = (h) => { const { five, rest } = lineUp([...h.cards, ...v.board]), own = (c) => (h.cards.includes(c) ? "own" : ""); return five.map((c) => C(c, own(c))).join("") + rest.map((c) => C(c, `${own(c)}${five.length ? " dim" : ""}`)).join(""); };
     const hand = (h) => {
       const w = wins.get(h.seat), says = h.says ? h.says[0].toUpperCase() + h.says.slice(1) : "";
-      return `<section class="${w ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="he-two">${lineUp(h.cards).rest.map((c) => C(c)).join("")}</div><div class="he-tell"><b>${esc(short(h.seat))}</b><span>${esc(says)}</span>${w ? `<em>wins ${w.amount}</em>` : h.folded ? "<em>folded</em>" : ""}</div><div class="he-five">${v.board.length ? row(h) : ""}</div></section>`;
+      return `<section class="${w ? "won" : h.folded ? "folded" : ""}" style="--seat:${playerColor(info, h.seat)}"><div class="he-two">${lineUp(h.cards).rest.map((c) => C(c)).join("")}</div><div class="he-tell"><b>${esc(short(h.seat))}</b><span>${esc(says)}</span>${w ? `<em>wins ${w.side ? "the side pot of " : ""}${w.amount}</em>` : h.folded ? "<em>folded</em>" : ""}</div><div class="he-five">${v.board.length ? row(h) : ""}</div></section>`;
     };
-    set(el, `<header><h2>${esc(v.result.byFold ? "Everybody else folded" : "The hands")}</h2><button type="button" data-look="turn" aria-label="Turn to the other side">⟲ Turn</button><button type="button" data-look="close">Close</button><button type="button" class="primary" data-look="next">${v.hand >= v.hands ? "Finish" : "Next hand"}</button></header>
-      <div class="he-hands">${v.showing.map(hand).join("")}</div>${n ? "" : "<p>Nobody has shown any cards.</p>"}`);
+    set(el, `<header><h2>${esc(explaining ? "Who won what, and why" : v.result.byFold ? "Everybody else folded" : "The hands")}</h2>${puzzling(v.result) ? `<button type="button" data-look="explain">${explaining ? "The hands" : "Explanation"}</button>` : ""}<button type="button" data-look="turn" aria-label="Turn to the other side">⟲ Turn</button><button type="button" data-look="close">Close</button><button type="button" class="primary" data-look="next">${v.hand >= v.hands ? "Finish" : "Next hand"}</button></header>
+      ${explaining ? `<div class="he-why">${explained(v)}</div>` : `<div class="he-hands">${v.showing.map(hand).join("")}</div>`}${n ? "" : "<p>Nobody has shown any cards.</p>"}`);
   }
   $(".he-look").addEventListener("click", (e) => {
     const b = e.target.closest("[data-look]");
     if (!b) return;
     if (b.dataset.look === "turn") turn += 180;
+    else if (b.dataset.look === "explain") explaining = !explaining;
     else { looking = false; if (b.dataset.look === "next") goOn(); }
     drawLook(view);
   });
@@ -988,6 +1019,7 @@ export function mount(root, ctx = {}) {
           { type: "choice", label: "Sign with the bets stays", value: String(view.signSeconds), options: STAYS, onChange: async (n) => { if ((await ctx.act(seat, "rule", { signSeconds: Number(n) })).ok) remember?.({ signSeconds: n }); } },
           { type: "toggle", label: "Show folded hands after a round", value: view.showFolded, onChange: async (on) => { if ((await ctx.act(seat, "rule", { showFolded: on })).ok) remember?.({ showFolded: on }); } },
         ]),
+        { type: "toggle", label: "Words to both long sides", value: !!i.prefs?.bothSides, hint: "For people in the south and in the north. Otherwise only to the side the board faces.", onChange: (bothSides) => setPrefs({ bothSides }) },
         { type: "choice", label: "Cards", value: CARDS.design(i.prefs?.cards), options: CARDS.options(), onChange: (cards) => setPrefs({ cards }) },
         { type: "choice", label: "Card backs", value: CARDS.back(i.prefs?.back), options: CARDS.backOptions(), onChange: (b) => setPrefs({ back: b }) },
         { type: "choice", label: "Pace", value: i.prefs?.pace ?? "normal", options: [{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "quick", label: "Quick" }], onChange: (pace) => setPrefs({ pace }) },
