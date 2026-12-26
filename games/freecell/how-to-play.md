@@ -12,7 +12,7 @@ Sort all 52 cards onto the four foundations. A solitaire for 1 player, played on
 ## What you see
 
 - **The board** is where you play: four free cells top left, four foundations top right, eight columns below. All cards lie face up.
-- **Your phone** says that the game is on the board, and lets you choose how the cards look: six designs, each shown with a few of its cards. Tap one and the board changes at once, also in the middle of a game. The table remembers it.
+- **Your phone** says that the game is on the board, and lets you choose how the cards look: ten designs, each shown with a few of its cards. Tap one and the board changes at once, also in the middle of a game. The table remembers it.
 
 ## Moving cards
 
