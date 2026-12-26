@@ -58,6 +58,25 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-31-holdem-night-train",
+    date: "2026-12-31",
+    title: "All aboard: Texas Hold'em on a night train",
+    image: { src: "/site/holdem.webp", alt: "Texas Hold'em on the board, a blue poker table in the wooden saloon car of a train: Clara wins 340 with a royal flush and beats Otto's three kings, said once for each long side; the winning cards are lit, heaps of chips lie before the eight players, and their painted portraits sit beside the names", width: 1600, height: 900 },
+    body: [
+      "Texas Hold'em was one of the first games on Game Table, built in October together with the table itself. Many games later we went back to it with all we had learned. It is the same poker, for two to eight and for points only, but nearly everything around the cards is new, and it is on every table now.",
+      "You play in <b>the saloon car of a night train</b>. Behind the windows the evening passes from dusk to sunrise, and at every station the bets go up. You choose who you are tonight from thirty-two painted pictures, and AI players take the empty seats, in eight kinds, from the patient one to the bluffer.",
+      "<b>Phone and board work as one.</b> Your two cards lie face down on your phone until you tap them. Push your chips off the top of the phone, and they arrive on the table, right where they left your screen. Push your cards away to fold, and they land on the pile. If you like, the phone tells you what your cards may still become, and there are buttons for everything, too.",
+      "<b>The board explains itself.</b> It says who won, with what, and which hand was beaten, and it says so twice: once for the south side of the table and once for the north, so there is hardly a reason to turn it. A heap of chips shows who is ahead. At the end of the line come the winner's announcement, everybody's points from hand to hand on the phones, and twelve awards.",
+      'Two short videos show it: <a href="https://youtu.be/pz2sNI6OlaE">On the night train</a> tells the story in a minute, and <a href="https://youtu.be/zT2q1bIIjDM">How a game grows up</a> plays the same hand in the first version and in the new one. The pictures and sounds are AI generated, made with Higgsfield.',
+    ],
+    links: [
+      { href: "/games/holdem", text: "Hold'em" },
+      { href: "https://youtu.be/pz2sNI6OlaE", text: "Texas Hold'em on the night train (video)" },
+      { href: "https://youtu.be/zT2q1bIIjDM", text: "Texas Hold'em: how a game grows up (video)" },
+      { href: `${GS}/blob/main/docs/holdem-ai.md`, text: "How the AI players think" },
+    ],
+  },
+  {
     id: "2026-12-30-simulations",
     date: "2026-12-30",
     title: "How simulated games make our games fairer",
