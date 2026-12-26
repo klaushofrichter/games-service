@@ -28,7 +28,7 @@ import { gunzipSync } from "node:zlib";
 import JSZip from "jszip";
 import { readTarGz } from "../../packages/protocol/src/bundle.ts";
 import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, type ScreenOptionsGiven } from "../../apps/table-host/src/screen-options.ts";
-import { downloadExit, EXIT, forgetGameKey, installedPackages, removeKeyPackages, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
+import { downloadExit, EXIT, forgetGameKey, installedPackages, removeKeyPackages, restoreSwap, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
 
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, minor-games, and synth-game (FM-1 Synth, a solo game). */
@@ -813,6 +813,7 @@ async function fetchRepos(o: Options, home: string, tools: string, reposDir: str
   const missing: string[] = [];
   for (const [i, r] of repos.entries()) {
     await moveOldLayout(reposDir, r);
+    await restoreSwap(repoDir(reposDir, r).dir);
     const present = existsSync(join(repoDir(reposDir, r).dir, "games"));
     if (o.noUpdate) {
       if (present) have.push(r);
@@ -1030,10 +1031,20 @@ async function buildGamesFolder(home: string, runtime: string, reposDir: string,
   return { gamesDir, gamesList };
 }
 
+/** The table's key, made at the first start; a file left empty by a power cut gets a new one (D-483). */
+export async function tableKeyOf(dataDir: string): Promise<string> {
+  const f = join(dataDir, "table-key");
+  const kept = (await readFile(f, "utf8").catch(() => "")).trim();
+  if (kept) return kept;
+  const key = randomBytes(16).toString("hex");
+  await writeFile(`${f}.new`, key + "\n", { mode: 0o600 });
+  await rename(`${f}.new`, f);
+  return key;
+}
+
 /** The table host's environment for this start. */
 async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: string): Promise<{ env: NodeJS.ProcessEnv; phones: string }> {
-  const keyFile = join(dataDir, "table-key");
-  if (!existsSync(keyFile)) await writeFile(keyFile, randomBytes(16).toString("hex") + "\n", { mode: 0o600 });
+  const tableKey = await tableKeyOf(dataDir);
   const ip = await routeAddress();
 
   const env: NodeJS.ProcessEnv = {
@@ -1041,7 +1052,7 @@ async function buildEnv(o: Options, version: string, dataDir: string, gamesDir: 
     PORT: String(o.port),
     DATA_DIR: dataDir,
     GAMES_DIR: gamesDir,
-    TABLE_KEY: (await readFile(keyFile, "utf8")).trim(),
+    TABLE_KEY: tableKey,
     TABLE_NAME: process.env.TABLE_NAME || (isWin ? process.env.COMPUTERNAME : undefined) || "Game Table",
     SHOW_TEST_GAMES: "0",
     SHOW_PREVIEW_GAMES: "0", // experiments are for scripts/local-table.sh only, never the packages (D-426)

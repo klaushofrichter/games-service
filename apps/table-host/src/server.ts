@@ -459,11 +459,13 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   const api = async (req: IncomingMessage, res: ServerResponse, path: string, qs: URLSearchParams) => {
     const remote = remoteOf(req);
     const m = req.method ?? "GET";
+    /** The lobby state as this board may see it: a remote one never gets the join code or the QR code's link (D-483). */
+    const shown = () => forClient(!!remote, table.state(), remote?.session);
     if (remote) {
       // A watcher names themselves (D-221): only their own name, so it needs no board control.
       if (m === "POST" && path === "/watching/name") {
         table.renameWatcher(remote.session, (await readBody(req)).name);
-        return json(res, 200, forClient(true, table.state(), remote.session));
+        return json(res, 200, shown());
       }
       // Remote boards are authorised by their invite (checked by the cloud), not by the table key.
       // The Game Viewer (D-120): finished games, read-only, for remote players the table gives board control.
@@ -479,7 +481,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
           if (m !== "POST" || path !== "/exchange/hold") return json(res, 403, { error: noControl(remote.session) });
           const b = await readBody(req);
           if (b.open !== false) return json(res, 403, { error: noControl(remote.session) });
-          return (table.holdForExchange(b.id, false, remote.session), json(res, 200, table.state()));
+          return (table.holdForExchange(b.id, false, remote.session), json(res, 200, shown()));
         }
       }
     } else if (!keyOk(req.headers["x-table-key"])) return json(res, 401, { error: "missing or wrong X-Table-Key" });
@@ -487,9 +489,9 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     const body = m === "GET" || m === "DELETE" ? {} : await readBody(req, path.startsWith("/game-data/") ? 2 * GAME_DATA_LIMITS.bytes : undefined);
     let match: RegExpMatchArray | null;
     /** The answer to most actions: the lobby state after them. */
-    const ok = () => json(res, 200, table.state());
+    const ok = () => json(res, 200, shown());
 
-    if (m === "GET" && path === "/state") return json(res, 200, forClient(!!remote, table.state(), remote?.session));
+    if (m === "GET" && path === "/state") return json(res, 200, shown());
     if (m === "GET" && path === "/connections" && !remote) return json(res, 200, connections());
     // Live status for finding problems (D-157): AI players, the board's pacing, what each phone is held back.
     if (m === "GET" && path === "/debug" && !remote) {
@@ -577,7 +579,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       // developer setting is the table's own board's to change, not a remote one's; a refused exchange leaves it.
       const lastLocalOk = body.allowNoLocalPlayer === true && !remote;
       // How the incoming AI player plays (D-352), chosen in the exchange window; checked like /players/{id}/ai-options.
-      return json(res, 200, { ...table.exchange(seat, kind, url, body.watcher, { lastLocalOk, aiOptions: body.aiOptions }), state: table.state() });
+      return json(res, 200, { ...table.exchange(seat, kind, url, body.watcher, { lastLocalOk, aiOptions: body.aiOptions }), state: shown() });
     }
     // The board's exchange window is open (D-352): the running game holds until it closes ({id, open: false}), its
     // board goes, or its lease runs out (the window renews it while open). The table's own board names its connection
@@ -849,6 +851,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   };
 
   const onConnection = (ws: WebSocket, req: IncomingMessage) => {
+    // A message that is no WebSocket frame, or a connection that breaks, ends that connection only (D-483).
+    ws.on("error", () => {});
     const remoteCtx = remoteOf(req);
     const remote = !!remoteCtx;
     const client: Client = { ws, role: "pending", alive: true, remote };

@@ -170,6 +170,7 @@ export async function installedPackages(reposDir: string): Promise<InstalledPack
       if (!f.endsWith(".json")) continue;
       try {
         const d = JSON.parse(await readFile(join(reposDir, owner.name, f), "utf8")) as InstalledPackage;
+        await restoreSwap(join(reposDir, owner.name, f.slice(0, -5)));
         if (d.via === "game-key" && existsSync(join(reposDir, owner.name, f.slice(0, -5), "games"))) out.push(d);
       } catch {}
     }
@@ -221,14 +222,26 @@ export function pickBundles(offered: OfferedBundle[], branch: string): OfferedBu
  * Put a staged folder in place of `dir` (D-368). The old folder is moved aside in one rename and deleted afterwards,
  * never deleted in place: a deletion that stops half way (a file another program holds open on Windows, a crash) left
  * a half-deleted games folder that the next start took for the installed one. If moving it aside fails, nothing has
- * changed; a crash between the two renames leaves no folder, which the next download fills.
+ * changed; if the new one can't take its place (a virus scanner on Windows holds one of its files), the old one comes
+ * back (D-483), and after a crash between the two renames `restoreSwap` brings it back at the next start.
  */
 export async function swapIn(staging: string, dir: string) {
   const old = `${dir}.old`;
+  await restoreSwap(dir);
   await rm(old, { recursive: true, force: true });
   if (existsSync(dir)) await rename(dir, old);
-  await rename(staging, dir);
+  try {
+    await rename(staging, dir);
+  } catch (e) {
+    await restoreSwap(dir);
+    throw e;
+  }
   await rm(old, { recursive: true, force: true }).catch(() => {}); // a held file: it goes at the next install
+}
+
+/** The folder moved aside comes back where nothing took its place (D-483). */
+export async function restoreSwap(dir: string) {
+  if (!existsSync(dir) && existsSync(`${dir}.old`)) await rename(`${dir}.old`, dir).catch(() => {});
 }
 
 /** Unpack one bundle into <reposDir>/<owner>/<name>/games (through a staging folder) and write its <name>.json. */

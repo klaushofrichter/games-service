@@ -6,7 +6,7 @@ stays; with a long name it joins, cut to 12 characters. Ann opens Change name on
 in the sheet, a free one is taken and the board shows it. The phones keep the names their players gave (D-307): the
 next time the field has it instead of "Player N"; the table's proposal is never kept.
 """
-import os, sys
+import os, re, sys, time
 from playwright.sync_api import sync_playwright
 from common import api, errors, join_deck, start_table, wait, watch
 
@@ -55,6 +55,23 @@ try:
         ben.click("button[type=submit]")
         ben.wait_for_selector(".who h1")
         wait(lambda: "Bartholomew" in names(), 5, "Ben joined")
+
+        # Two taps on Take a seat, the second before the table's answer is there (D-483): one join, no refusal.
+        cat = phone()
+        watch(cat, "Cat")
+
+        def slow(ws):
+            server = ws.connect_to_server()
+            ws.on_message(server.send)
+            server.on_message(lambda m: (time.sleep(0.4), ws.send(m)))
+        cat.route_web_socket(re.compile("/ws$"), slow)
+        cat.goto(url)
+        cat.fill("input[name=name]", "Cat")
+        cat.evaluate("const b = document.querySelector('#join button[type=submit]'); b.click(); setTimeout(() => b.click(), 250)")
+        cat.wait_for_selector(".who h1")
+        assert cat.inner_text(".who h1") == "Cat" and names().count("Cat") == 1, names()
+        a("DELETE", "/players/" + next(p["id"] for p in a("GET", "/state")["players"] if p["name"] == "Cat"))
+        cat.context.close()
 
         # Change name on Ann's phone: a taken name is refused in the sheet, a free one is taken.
         ann.click("button[data-rename]")
