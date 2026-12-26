@@ -116,7 +116,7 @@ A game is one folder; the folder name is the game's id (`a-z`, `0-9`, `-`).
 | `deck.js` | no | The phone UI module. Without it the phone shows the seat's view as JSON. |
 | `board.css`, `deck.css` | no | Styles; load them from the module with `useStyles("/games/<id>/board.css")`. |
 | `how-to-play.md` | yes, in practice | Rules for players, opened from **Rules** on every phone (section 11). |
-| `assets/` | no | Images, SVG, sounds, extra CSS or JS the UIs load, at `/games/<id>/assets/…`. `ctx.assetUrl(path)` takes the path inside `assets/`: `assetUrl("img/hex.svg")` is `/games/<id>/assets/img/hex.svg` (not `assetUrl("assets/img/hex.svg")`). Sounds and WebAssembly are sent without a type of their own (`application/octet-stream`): `fetch` them and use the bytes (`decodeAudioData`, `WebAssembly.instantiate`, not `instantiateStreaming`). |
+| `assets/` | no | Images, SVG, sounds, extra CSS or JS the UIs load, at `/games/<id>/assets/…`. A cover picture is optional: the lobby's tiles show text only, so it goes at the top of `how-to-play.md` (`![…](assets/cover.webp)`, about 1200 px wide and under 200 KB, since phones load it) and into your repository's README. `ctx.assetUrl(path)` takes the path inside `assets/`: `assetUrl("img/hex.svg")` is `/games/<id>/assets/img/hex.svg` (not `assetUrl("assets/img/hex.svg")`). Sounds and WebAssembly are sent without a type of their own (`application/octet-stream`): `fetch` them and use the bytes (`decodeAudioData`, `WebAssembly.instantiate`, not `instantiateStreaming`). |
 
 The host serves exactly `board.js`, `deck.js`, their CSS, `how-to-play.md` and `assets/` to browsers, never `rules.ts` or the manifest. Built-in games import
 the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories import it by name
@@ -154,7 +154,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `id`, `name`, `description` | Id (= folder name), the name shown everywhere, one sentence for the game menu. `{key}` in the description names a setting and shows its value: the default on the game's tile, and the value being chosen in the window that chooses the game ("be the first to {target} points", D-238). |
 | `version` | Calendar version `YYYY.MM.DD.N` (section 13). |
 | `sdk` | The SDK version range the game is written for (`"^0.1"` today). The table doesn't check it yet. |
-| `players` | `{ "min", "max" }` or a list of allowed counts, 1–8. |
+| `players` | `{ "min", "max" }` or a list of allowed counts, 1–8. AI players count: a game for two that one person can play against an AI player has `"players": [2]` and `"ai": { "supported": true }`; with `"min": 1` it could start with one player and no opponent. |
 | `turnModel` | `"sequential"` or `"simultaneous"`. The rules decide who may act; the platform uses it to schedule AI players (in a simultaneous game an AI waiting out its pause keeps its place when someone else moves). |
 | `seatLayouts` | Table layouts (1, 2, 4, 6, 8 seats) the game can be played in. `1` is one seat at the south, for solo games (D-282). |
 | `edges` | Edges seats may be on; must include `north` and `south`. |
@@ -187,8 +187,8 @@ export default defineGame<State>({
   boardView(state) { … },             // what everyone may see
   isOver(state) { … },                // null while playing; a summary at the end
   onTimer(state, id, ctx) { … },      // optional
-  onSeatChanged(state, seat, ctx) { … }, // optional: another player plays this seat now
-  onSeatJoined(state, seat, ctx) { … },  // optional: only with "dynamicPlayers": true
+  onSeatChanged(state, seatInfo, ctx) { … }, // optional: another player plays this seat now
+  onSeatJoined(state, seatInfo, ctx) { … },  // optional: only with "dynamicPlayers": true
   canContinueWithout(state, seat) { … }, // optional: can the game go on while this player's phone is away?
   ai(view, seat, ctx, options) { … },     // optional: an AI player's move
   aiFallback(view, seat, ctx, options) { … }, // optional: a quick move when an AI is out of time
@@ -286,7 +286,7 @@ The platform owns everything about players. A game must not reimplement any of t
 | Someone joins during a game | Seated only if the manifest says `"dynamicPlayers": true` and a seat is free; else they wait for the next game. | `onSeatJoined`. |
 | A player's phone goes away (locked, out of range, closed) | Their seat **waits, with no time limit**; the game goes on and simply waits when it is their move. After 15 s the board shows "… is away" at their seat with **Exchange …**. The phone rejoins by itself when it is back. With the table rule *A player away this long is replaced by an AI player* (3 or 5 minutes; off by default, D-236), an AI player takes the seat once that time is up, as an exchange would. | Nothing (the state does not change). If the game answers `{ wait }` in `canContinueWithout`, the game pauses meanwhile. |
 | A player taps **Leave the game** on their phone | Their phone is done with this game. The seat is handled like an away player's at once: "… left the game" with **Exchange …**. Scanning the join code again with the same name brings a player at the table back to their seat; a remote player's browser keeps watching. | Nothing until the seat is exchanged. |
-| The board exchanges a player (Settings › Players › tap the name, **Exchange …** on the away card, the in-game Lobby) | For anyone, away or connected: a person at the table (a QR code for this seat), a remote player (an invite; only with a remote place free), a watcher or an AI player (in games with AI players, with the play style or level chosen in the window from the manifest's `ai.options`, preset as for a new AI player; for a seat an AI already plays, its options change instead) takes the seat, with its colour. Whoever had it goes; their phone is told, and a remote player's browser keeps watching. **While the exchange window is open the game holds** (D-352): no moves, no AI moves, timers stopped, game time stands still; board and phones say so. It goes on when the window closes (exchanged, cancelled or closed; an exchange for a person who hasn't come yet stays open, and the seat waits for them), when that board disconnects or another window takes the board over, when a remote board can no longer act (its player exchanged or gone, board control off), or a minute after it stops answering; a board ends only its own windows' holds (D-357). An away player is not handed to an AI player (the table's rule) while an exchange is open or held for their seat. If the game's `onSeatChanged` throws, the new player has the seat all the same: the error is logged with the input, as for any rules error. One exchange is open at a time; a new one replaces it, and it ends with the game. | `onSeatChanged(state, { seat, playerId, name, kind })`; nothing for the hold (like any pause). |
+| The board exchanges a player (Settings › Players › tap the name, **Exchange …** on the away card, the in-game Lobby) | For anyone, away or connected: a person at the table (a QR code for this seat), a remote player (an invite; only with a remote place free), a watcher or an AI player (in games with AI players, with the play style or level chosen in the window from the manifest's `ai.options`, preset as for a new AI player; for a seat an AI already plays, its options change instead) takes the seat, with its colour. Whoever had it goes; their phone is told, and a remote player's browser keeps watching. **While the exchange window is open the game holds** (D-352): no moves, no AI moves, timers stopped, game time stands still; board and phones say so. It goes on when the window closes (exchanged, cancelled or closed; an exchange for a person who hasn't come yet stays open, and the seat waits for them), when that board disconnects or another window takes the board over, when a remote board can no longer act (its player exchanged or gone, board control off), or a minute after it stops answering; a board ends only its own windows' holds (D-357). An away player is not handed to an AI player (the table's rule) while an exchange is open or held for their seat. If the game's `onSeatChanged` throws, the new player has the seat all the same: the error is logged with the input, as for any rules error. One exchange is open at a time; a new one replaces it, and it ends with the game. | `onSeatChanged(state, { seat, playerId, name, kind, edge }, ctx)`; nothing for the hold (like any pause). |
 | A phone scans the board's QR code from outside the table's network (a table connected to the game service, D-405) | The QR code is a link on the service that brings the phone to the table; its player is a player at the table like any other phone's (`location: "local"`), with the same deck: no remote board, no remote place. A game can't tell, and needn't. | Nothing: `onSeatChanged` as for any phone. |
 | A phone without the join code taps **Request to join** (in the lobby, with a free seat; D-379) | The board asks "Let *name* join the board?" over its QR code. Yes seats the player exactly as the join code (4 digits) would; No, no answer within 2 minutes, a game starting or the seats filling end the request, and the phone says why. Remote players come with an invite (8 letters) instead. | The same as any player joining in the lobby: `ctx.seats` in `setup`. |
 | Every seat is taken | Nobody else joins: phones with the join code, + AI player and player invites are refused with the reason. During a game the way in is an exchange; someone remote can still come as a watcher. | — |
@@ -652,7 +652,11 @@ export function mount(root, ctx) {
   // ctx: { gameId, seat, send(name, payload) → Promise<{ ok, reason? }>, gesture(data), toast(text), vibrate(ms), assetUrl(path), store? }
   return { update(view, events, info) { … }, destroy() { … } };
 }
+export function result(summary, { seat, name, color, assetUrl }) { return "…"; } // optional: the end's own look (section 8)
 ```
+
+- **When the game ends** the phone goes to the platform's result page by itself; `result()` puts the game's own card at
+  its top. What `mount`'s deck draws for a finished game shows only until then.
 
 - **The phone during a game** has a slim tab bar at the top (the player's own tab and the game's tab, about 60 px);
   the game's module gets the rest of the screen. Design for 360 px wide and for short screens (an iPhone with its
@@ -886,18 +890,26 @@ Tests use Vitest and run against the real host code.
 - **Rules:** `tests/harness.ts` in this repository loads a game folder and runs it on the real runtime with virtual
   time: `const { rt, clock } = start(await loadGame("my-game"), 3, settings, seed)` (three seats: Ann, Ben, Cleo); drive it with `rt.submit(seat, intent, "human")`,
   `clock.advance()` (fires due timers) and `rt.seatChanged(seatInfo)`, read `rt.view(seat)`, `rt.boardView()`,
-  `rt.state` and `rt.over`, and check `expect(expectReplay(game, rt)).toBe(true)` once the game has ended.
+  `rt.state`, `rt.over` (true once the game has ended) and `rt.summary` (what `isOver` returned), and check
+  `expect(expectReplay(game, rt)).toBe(true)` at the end. `rt.submit` returns `{ ok: true }` or `{ ok: false, reason }`.
 - **Host:** `tests/helpers.ts` starts a real Table Host (`testHost()`) with fake phones (`joinDeck(name)`,
   `deck.request("game", "intent", …)`, `deck.waitView(…)`) and the board API (`t.ok("POST", "/game/start")`).
+  `waitView(pred)` looks at the latest view first, then waits for new ones: after a move, ask for something that only
+  the next view has (a move count), or the old view matches again. A move made on the board (`boardIntents`):
+
+  ```ts
+  const board = await Deck.connect(t.base, { role: "board", key: "test-key" });
+  const ack = await board.request("game", "intent", { playerId, name: "mark", payload: { cell: 4 } }); // ack.type: "ack" or "reject"
+  ```
 - **A table on your computer:** `scripts/local-table.sh` (macOS or Linux, Node 26, no containers) starts a Table
   Host from this repository and opens the board; phones join with the QR code (D-188): from anywhere while the table
-  is connected to the live service (D-405), on the same WiFi only with `--offline` or `CLOUD_URL=` (the board then
+  is connected to the live service (D-405), on the same WiFi only with `--offline` (the board then
   says "Local network only"). It first
   brings the checkout up to the latest `main`; `--branch NAME` runs another branch (`production`, a feature branch),
   `--no-pull` runs the checkout as it is. `--extra ../my-games` adds the games of another checkout, so you can play a
-  game from your own repository before it is released; start it with `CLOUD_URL=` to leave the live service out (it
+  game from your own repository before it is released; start it with `--offline` to leave the live service out (it
   would otherwise also install its own extra games). `--all-games` adds every checkout with games beside this one
-  (updated like it unless `--no-pull`), and `--offline` leaves the service and its console out: `--offline --all-games`
+  (updated like it unless `--no-pull`): `--offline --all-games`
   plays every game you have checked out at a table of its own (D-247). `--code ABCD-EFGH` connects the table to a game service with an
   access code. The table keeps its identity and key in `~/.gametable-local`. To see the board on an iPad or a TV
   while the table runs on your computer, use the board's settings › *Board on another screen…* (a QR code and link
@@ -911,7 +923,7 @@ Tests use Vitest and run against the real host code.
   ```
   scripts/local-table.sh                                   # latest main, against the live service
   scripts/local-table.sh --branch my-feature               # a branch
-  CLOUD_URL= scripts/local-table.sh --extra ../my-games    # your own games, no service
+  scripts/local-table.sh --offline --extra ../my-games     # your own games, no service
   scripts/local-table.sh --offline --all-games             # every checked-out game beside this one, no service;
                                                            # the board says once which checkouts and branches (D-251)
   scripts/local-table.sh --force-port                      # stop what holds port 8080 (or PORT) and use it; without
@@ -943,7 +955,7 @@ files are left out. One file or manifest that breaks these rules refuses the who
 my-games/
   games/<id>/…              one folder per game, exactly as in section 3
   games-service.ref         the games-service branch, tag or commit the games are tested against (e.g. "main")
-  scripts/games-service.sh  clones games-service at that ref into .games-service/ (git-ignored) and installs it
+  scripts/games-service.sh  clones games-service at that ref into .games-service (in .gitignore without a slash at the end: it may be a link) and installs it
   tsconfig.json, vitest.config.ts   map "@game-table/sdk" to .games-service/packages/sdk/src/index.ts
   tests/                    helpers from .games-service/tests/helpers.ts, and a small harness.ts of your own that
                             loads your games/ on .games-service's runtime (copy extra-games' tests/harness.ts)

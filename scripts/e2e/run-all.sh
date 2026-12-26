@@ -63,6 +63,7 @@ CHECKS=(
   "2    5  viewer.py"
   "4   10  one_board.py"
   "2    4  settings_choice.py"
+  "3    4  choosing.py"
   "2   17  picture_choice.py"
   "4   18  next_hand.py"
   "3    3  join_restart.py"
