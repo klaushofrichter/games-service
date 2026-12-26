@@ -370,8 +370,9 @@ What this means for a game:
 ```
 
 **On the phones** the result page shows the text and the table. A game may put something of its own above them (D-470): its
-`deck.js` exports `result(summary, { seat, name, color, assetUrl })` beside `mount` and returns markup, or `""`. `color(seat)`
-is a function that gives a seat's colour; `seat` is `null` on a phone without a seat. It gets the
+`deck.js` exports `result(summary, { seat, name, color, prefs, assetUrl })` beside `mount` and returns markup, or `""`. `color(seat)`
+is a function that gives a seat's colour; `seat` is `null` on a phone without a seat; `prefs` are the
+game's display choices, as in `info` (D-487). It gets the
 same summary (put what it needs into `highlights`), draws for the player of `seat`, loads its styles with `useStyles`, and is
 called again whenever the page is drawn, so it keeps no state. Hold'em shows the player's place and how their points went.
 
@@ -435,7 +436,9 @@ export function mount(root, ctx) {
 - **Facing:** a game on the table's board faces `north` or `south` (the turn button switches), or any of the four
   edges with `"facing": "any"` (the corner arrows, D-227); remote boards turn to
   their player. Draw for `info.frontEdge` / `info.rotation` (degrees: south 0, west 90, north 180, east −90). Text
-  should face the reader it is for.
+  should face the reader it is for. A game that turns its field itself, to whoever is to move, does so on the table's
+  board only (`info.remote` is `false`) and only while two people sit there (`info.controlSeats`); offer a switch for
+  it in `settings()`, and keep to `info.rotation` when it is off.
 - **Platform buttons:** the gear, the turn button, the *Advanced* button and (while anyone watches) the watchers'
   eye sit along the bottom edge from the bottom-left corner, up to about 300 px (when `lobbyButton` is
   bottom-left: from the bottom-right corner, up to about 370 px). While a table has lost the game service, a note up to
@@ -639,6 +642,7 @@ places itself on the plate.
 | `seatEdges`, `seatPositions` | Each seat's edge; each seat's position on the surface. |
 | `frontEdge`, `rotation` | Which way the game faces on this board. |
 | `controlSeats`, `boardControl` | Seats this board may act for; whether it may use table controls. |
+| `remote` | `true` on a remote player's or watcher's own board, `false` on the table's (D-487). A remote player's `controlSeats` holds their seat, a watcher's is empty. |
 | `settings`, `prefs` | The game's settings for this game; display choices. |
 | `timers`, `now`, `receivedAt` | Timer deadlines in host time, the host's clock when the message went out and when it arrived: `remainingMs(info, id)` gives a countdown. A timer waiting for the board (D-396) is not listed; `update` is called again (`events` empty) when it starts. |
 | `over` | The game has ended. |
@@ -652,7 +656,7 @@ export function mount(root, ctx) {
   // ctx: { gameId, seat, send(name, payload) → Promise<{ ok, reason? }>, gesture(data), toast(text), vibrate(ms), assetUrl(path), store? }
   return { update(view, events, info) { … }, destroy() { … } };
 }
-export function result(summary, { seat, name, color, assetUrl }) { return "…"; } // optional: the end's own look (section 8)
+export function result(summary, { seat, name, color, prefs, assetUrl }) { return "…"; } // optional: the end's own look (section 8)
 ```
 
 - **When the game ends** the phone goes to the platform's result page by itself; `result()` puts the game's own card at
