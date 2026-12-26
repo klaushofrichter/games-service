@@ -503,6 +503,8 @@ el.innerHTML = CARDS.card("Qh", { design: info.prefs?.cards });   // its width i
 - The designs, with pictures of all cards: [the card library](../cards/README.md) (`classic`, `modern`, `travel`, `sky`, `english`,
   `berlin`, `mosaic`, `botanical`, `linea`, `speakeasy`). A new one goes into the library with all 52 cards and a joker; then run
   `scripts/card-pages.py` for its pages. `scripts/e2e/cards.py` checks them all. A change there shows in every game that offers the design, whatever the game's version.
+- **Four suit colors**, as on tournament cards (clubs black, spades green, hearts red, diamonds orange): `CARDS.card(c, { design, four: true })`,
+  in Classic, English and Berlin; the other designs stay as they are. Skat offers it as a setting.
 - **Cards in columns** (`strip: true`): number and suit stand side by side in the top quarter of the card, in red or black in every
   design, and the middle keeps clear of them. A column may then show as little as a third of a card's width of each covered card. FreeCell does it.
 - **Pictures keep their proportions.** Only the three shapes above exist; in a higher card a picture loses a little at its sides, and

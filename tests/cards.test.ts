@@ -31,6 +31,18 @@ describe("the card library (D-469)", () => {
       for (const f of [".md", ".webp", "-large.webp"]) expect(existsSync(new URL(`../docs/cards/${d.id}${f}`, import.meta.url)), d.id + f).toBe(true);
     }
   });
+  it("has the four colours of tournament cards in the designs that take them (D-481)", () => {
+    const set = cardSet({ designs: ["classic", "english", "berlin", "modern"], deck: 32, ratio: 1.5 });
+    for (const design of ["classic", "english", "berlin"]) for (const c of ["7s", "Qd", "Ac", "Kh"]) {
+      expect(set.card(c, { design, four: true })).toMatch(new RegExp(`class="gtc gtc-${design} s-${c[1]} four"`));
+      expect(set.card(c, { design })).not.toContain("four");
+    }
+    expect(set.card("7s", { design: "modern", four: true })).toBe(set.card("7s", { design: "modern" }));
+    // The English figures carry the sign of their suit: those of spades and diamonds come from another sheet.
+    expect(set.card("Ks", { design: "english", four: true })).toContain("recolored");
+    for (const c of ["Kh", "Jc", "7s"]) expect(set.card(c, { design: "english", four: true })).not.toContain("recolored");
+    expect(existsSync(new URL("../apps/table-host/public/shared/cards/english-four.webp", import.meta.url))).toBe(true);
+  });
   it("offers only what the game picked, its standard first", () => {
     const set = cardSet({ designs: ["travel", "classic"] });
     expect(set.options().map((o) => o.value)).toEqual(["travel", "classic"]);
