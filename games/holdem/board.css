@@ -158,6 +158,13 @@
 .he-final .words button { min-height: 40px; margin-top: 7px; padding: 0 20px; font-size: 17px; }
 /* Seen from a short side: upright and for one reader, between what the others own. */
 .quarter .he-final { width: 486px; height: 1150px; } .quarter .he-final .half.far { display: none; } .quarter .he-final > .won { top: 130px; } .quarter .he-final > .won .pic { width: 150px; height: 150px; } .quarter .he-final .words { left: 20px; right: 20px; top: 232px; bottom: auto; } .quarter .he-final h2 { font-size: 31px; } .quarter .he-final ol { left: 50px; right: 50px; width: auto; top: 560px; bottom: auto; }
+/* The words for one side only, the one the board faces (the setting "Words to both long sides" is off): one corner, one line, one
+   half of the sign and of the end, which then has the picture on top and the others on both sides of the words. */
+.one :is(.he-says, .he-after).far, .one .he-sign > div:first-child, .one .he-final .half.far, .one:not(.facing-north) .he-count-north, .one.facing-north .he-count-south { display: none; }
+.one:not(.quarter) .he-final { height: 430px; } .one:not(.quarter) .he-final > .won { top: 100px; } .one:not(.quarter) .he-final > .won .pic { width: 150px; height: 150px; }
+.one:not(.quarter) .he-final .words { top: 188px; bottom: auto; }
+.one:not(.quarter) .he-final ol { right: 34px; width: auto; top: 50%; bottom: auto; translate: 0 -50%; grid-template: repeat(4, 54px) / 290px 290px; grid-auto-flow: column; justify-content: space-between; row-gap: 8px; pointer-events: none; }
+.one:not(.quarter) .he-final ol:not(:has(li:nth-child(7))) { grid-template-rows: repeat(3, 54px); } .one:not(.quarter) .he-final ol:not(:has(li:nth-child(5))) { grid-template-rows: repeat(2, 54px); } .one:not(.quarter) .he-final ol:not(:has(li:nth-child(3))) { grid-template-rows: 54px; }
 /* Awards & Results: the platform's window in the look of the saloon car, only while this game is on the board. Its layout stays the platform's. */
 body:has(.he-table) .overlay.statistics.of-game { --felt: #3a121b; --felt-deep: #2a0b12; --felt-line: #7a4a34; --brass: #f2c65c; --brass-deep: #b98a43; --ink: #f7ecd2; --ink-soft: #d3bd95; --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
 body:has(.he-table) .overlay.statistics.of-game .stats-panel { border: 6px solid #d9a94e; border-radius: 26px; background: radial-gradient(ellipse at 50% 0, rgba(255,190,110,.2), transparent 60%), linear-gradient(165deg, #43141f, #22080f); box-shadow: inset 0 0 0 5px #22080f, inset 0 0 0 7px rgba(242,198,92,.5), 0 0 0 10px #4a2a16, 0 0 0 13px #1c0d08, 0 30px 100px #000; }

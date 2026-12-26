@@ -65,9 +65,18 @@ try:
         now = lambda: (len(view()["log"]), view()["street"], view()["phase"])
         ready = lambda d: d.locator(".he-actions:not([hidden])").wait_for(timeout=15000)
 
-        # The bets that count, for both sides of the table; a tap closes it.
+        # The bets that count. The board speaks to the side it faces: one half of the sign, one corner; the table may have both sides.
         sign = board.locator(".he-sign")
         sign.wait_for(timeout=15000)
+        seen = lambda s: board.locator(f"{s}:visible").count()
+        assert seen(".he-sign h2") == 1 and seen(".he-count") == 1 and board.locator(".he-count-south").is_visible(), "one side"
+        cards = lambda: board.evaluate("document.querySelector('.he-board').getBoundingClientRect().top")
+        high = cards()
+        board.screenshot(path=os.path.join(OUT, "holdem-sign-one.png"))
+        a("POST", "/game/prefs", {"prefs": {"bothSides": True}})
+        wait(lambda: seen(".he-sign h2") == 2 and seen(".he-count") == 2, 5, "the words for both sides")
+        wait(lambda: 25 < cards() - high < 45, 5, "the middle in its place between both lines")
+        # A tap closes it.
         assert sign.locator("h2").count() == 2 and "Blinds 5 and 10" in sign.inner_text(), sign.inner_text()
         board.wait_for_timeout(400)
         board.screenshot(path=os.path.join(OUT, "holdem-sign.png"))

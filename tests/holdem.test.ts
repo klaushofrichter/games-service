@@ -14,7 +14,7 @@ import { journeyOf } from "../games/holdem/assets/journey.js";
 import { seatPositions } from "../apps/table-host/public/shared/board-kit.js";
 import { seatEdges, type SeatLayout } from "../packages/protocol/src/index.ts";
 // @ts-expect-error plain JS
-import { HEAP, heapOf, heapSize } from "../games/holdem/assets/chips.js";
+import { HEAP, heapOf, owned } from "../games/holdem/assets/chips.js";
 import { blindAt, legOf, legsFor, partsOf } from "../games/holdem/journey.ts";
 import { legalActions, pot, type State } from "../games/holdem/rules.ts";
 import { CAST, FACES, hers, pictureFor, portraitFor } from "../games/holdem/people.ts";
@@ -492,17 +492,18 @@ describe("Hold'em on the night train (D-468)", () => {
     while (state().phase === "betting") if (!rt.submit(state().toAct, { name: "fold" }, "human").ok) rt.submit(state().toAct, { name: "check" }, "human");
     expect(Object.values(state().stats as State["stats"]).reduce((n, x) => n + x.unasked, 0)).toBe(1);
   });
-  it("a heap of chips grows with the points, and stays within its place", () => {
-    let last = 0;
-    for (const points of [1, 20, 60, 150, 300, 500, 700, 1000, 1500, 2700, 4000]) {
-      const chips = heapOf(points, 500);
-      expect(chips.length).toBe(heapSize(points, 500));
-      expect(chips.length).toBeGreaterThanOrEqual(last);
-      last = chips.length;
-      expect(heapOf(points, 500)).toEqual(chips);
-      for (const c of chips) { expect(Math.abs(c.x) + HEAP.chip / 2).toBeLessThanOrEqual(60); expect(c.y + HEAP.chip / 2).toBeLessThanOrEqual(46); expect(c.y - HEAP.chip / 2).toBeGreaterThanOrEqual(-56); }
+  it("a heap of chips is worth its points, higher chips on top, and stays within its place", () => {
+    const worth = [1, 5, 10, 50, 100, 500], kinds = (n: number) => [...new Set(owned(n))];
+    for (const points of [1, 4, 20, 55, 60, 85, 100, 150, 235, 300, 495, 500, 505, 700, 1000, 1005, 1500, 2700, 4000]) {
+      const chips = heapOf(points);
+      expect(owned(points).reduce((n: number, k: number) => n + worth[k]!, 0), String(points)).toBe(points);
+      expect(chips.length).toBe(owned(points).length);
+      expect(chips.length, String(points)).toBeLessThanOrEqual(36);
+      expect(heapOf(points)).toEqual(chips);
+      for (const c of chips) { expect(Math.abs(c.x) + HEAP.chip / 2).toBeLessThanOrEqual(HEAP.wide); expect(c.y + HEAP.chip / 2).toBeLessThanOrEqual(HEAP.below); expect(c.y - HEAP.chip / 2).toBeGreaterThanOrEqual(-HEAP.above); }
     }
-    expect([heapSize(0, 500), heapSize(500, 500), heapSize(1000, 500) > 1.4 * heapSize(500, 500), last]).toEqual([0, 26, true, 72]);
+    expect([0, 100, 500, 600, 1000, 1500, 4000].map((n) => owned(n).length)).toEqual([0, 12, 20, 21, 25, 26, 31]);
+    expect([kinds(100), kinds(500), kinds(600), kinds(1500)]).toEqual([[1, 2], [1, 2, 3], [1, 2, 3, 4], [1, 2, 3, 4, 5]]);
   });
   it("tells the whole journey", () => {
     expect(partsOf(20, 5, 10)).toEqual([[1, 4, 10], [5, 8, 20], [9, 12, 30], [13, 16, 40], [17, 20, 60]].map(([from, to, bet]) => ({ from, to, bet })));

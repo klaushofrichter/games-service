@@ -19,23 +19,36 @@ export const coin = (worth) => `<i class="he-chip one" style="--k:${CHIPS.find((
 export const pile = (n, piles, high) => `<span class="he-pile">${chipsOf(n, piles, high).map((p) => `<span class="he-column">${p.map((k, i) => `<i class="he-chip" style="--k:${k};--i:${i}"></i>`).join("")}</span>`).join("")}</span>`;
 
 /**
- * What somebody owns, as a loose heap (Klaus: "the amount itself should also be represented"): the number of chips follows the
- * points, about twenty-six for what everybody begins with, never the fewest that would do. The same points always make the same heap.
- * Chips { k, x, y, a, t }: kind, middle in pixels from the heap's own, turn, tilt; none is further out than HEAP says.
+ * The chips somebody owns, worth just as much as their points (Klaus: "if it's then go higher, you also add in more of the higher
+ * value chips"): change for a bet or two, at most twelve small chips; greens (50) up to 500, then blacks (100) up to 1000, and
+ * purples (500) above. 100 points are 12 chips, 500 are 20, 1000 are 25, 4000 are 31.
  */
-export const HEAP = { chip: 32, x: 44, y: 30, lift: 4, layers: [26, 20, 15, 11] };
-export const heapSize = (points, usual) => (points > 0 ? Math.max(1, Math.min(HEAP.layers.reduce((a, b) => a + b, 0), Math.round(26 * (points / Math.max(1, usual)) ** 0.65))) : 0);
-export function heapOf(points, usual) {
-  const n = heapSize(points, usual), chips = [], worth = points / Math.max(1, n), odd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
-  const near = CHIPS.length - 1 - Math.max(0, CHIPS.findIndex(([w]) => w <= Math.max(1, worth)));
-  // More than half of them lie on the cloth, the others on those, closer to the middle: it grows wider and higher.
-  const left = [...HEAP.layers], lies = left.map(() => 0);
-  for (let i = 0; i < n; i++) {
-    let on = [0, 1, 0, 0, 2, 0, 1, 0, 1, 3][i % 10];
-    while (lies[on] >= left[on]) on = (on + 1) % left.length;
-    const j = lies[on]++, far = Math.sqrt((j + 0.4) / left[on]) * [1, 0.76, 0.52, 0.3][on], turn = j * 2.39996 + on * 1.3, kind = odd(i, 1);
-    chips.push({ on, k: Math.max(0, Math.min(5, near + (kind < 0.45 ? 0 : kind < 0.7 ? 1 : kind < 0.9 ? -1 : 2))), x: far * HEAP.x * Math.cos(turn), y: far * HEAP.y * Math.sin(turn) - on * HEAP.lift, a: Math.round(odd(i, 2) * 360), t: odd(i, 3) < 0.25 ? 0.84 : 1 });
-  }
-  return chips.sort((a, b) => a.on - b.on || a.y - b.y);
+export function owned(points) {
+  let left = Math.max(0, Math.floor(points));
+  const out = [], take = (worth, kind, n) => { for (; n > 0 && left >= worth; n--) (left -= worth), out.push(kind); };
+  const base = left > 50 ? 50 + (left % 50 || 50) : left, high = left - base;
+  // Reds as far as twelve chips allow, and as many as leave a sum that blues can make.
+  let reds = Math.min(10, Math.floor(base / 5), Math.max(0, 24 - Math.floor(base / 5)));
+  if ((Math.floor(base / 5) - reds) % 2) reds--;
+  left = base;
+  take(5, 1, reds), take(10, 2, 12), take(1, 0, 4);
+  left = high;
+  take(500, 5, Math.min(24, Math.ceil(Math.max(0, left - 900) / 500)));
+  take(100, 4, Math.min(5, Math.ceil(Math.max(0, left - 400) / 100)));
+  take(50, 3, 8);
+  return out.sort((a, b) => a - b);
 }
-export const heap = (points, usual) => `<span class="he-pile he-heaped">${heapOf(points, usual).map((c) => `<i class="he-chip" style="--k:${c.k};left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px;transform:translate(-50%,-50%) rotate(${c.a}deg) scaleY(${c.t})"></i>`).join("")}</span>`;
+
+/** The room of a heap around its own point, in pixels: no chip is further out. */
+export const HEAP = { chip: 32, wide: 60, above: 56, below: 46 };
+/** How each worth lies: small ones on the cloth, higher ones on top of them, so that one sees what a heap is worth. */
+const LIE = [{ of: [0, 1, 2], n: 15, x: 41, y: 24, up: -4, from: 0.4 }, { of: [3], n: 9, x: 34, y: 21, up: 2, from: 1.1 }, { of: [4], n: 6, x: 25, y: 15, up: 8, from: 0.9 }, { of: [5], n: 8, x: 27, y: 16, up: 14, from: 0.25 }];
+/** A loose heap of them: chips { k, x, y, a }, kind, middle and turn. The same points always make the same heap; those that lie there stay when more come. */
+export function heapOf(points) {
+  const all = owned(points), odd = (i) => { const v = Math.sin(i * 127.1 + 623.4) * 43758.5453; return v - Math.floor(v); };
+  return LIE.flatMap((f, on) => all.filter((k) => f.of.includes(k)).map((k, j) => {
+    const far = Math.min(1.05, Math.sqrt((j + f.from) / f.n)), turn = j * 2.39996 + on * 1.9;
+    return { k, x: far * f.x * Math.cos(turn), y: far * f.y * Math.sin(turn) - f.up, a: Math.round(odd(on * 40 + j) * 360) };
+  }));
+}
+export const heap = (points) => `<span class="he-pile he-heaped">${heapOf(points).map((c) => `<i class="he-chip" style="--k:${c.k};left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px;transform:translate(-50%,-50%) rotate(${c.a}deg)"></i>`).join("")}</span>`;

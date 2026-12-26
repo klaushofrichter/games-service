@@ -69,23 +69,26 @@ export function mount(root, ctx = {}) {
    */
   const quarter = () => Math.abs(info?.rotation ?? 0) === 90;
   const SMALL = 0.85;
+  /** The board speaks to the side it faces, unless the table wants its words for both long sides; then the middle lies a little higher. */
+  const one = () => !info?.prefs?.bothSides;
+  const up = () => (one() && !quarter() ? -35 : 0);
   /** Where the pot's chips lie, wherever the words beside them put them. */
   const potAt = () => {
     if (view?.phase === "handOver" && gathered) return muckAt();
-    const at = quarter() ? turned(-60, 470) : turned(-250, 146), pile = box.querySelector(".he-pot .he-pile .he-column") && box.querySelector(".he-pot .he-pile");
+    const at = quarter() ? turned(-60, 470) : turned(-250, 146 + up()), pile = box.querySelector(".he-pot .he-pile .he-column") && box.querySelector(".he-pot .he-pile");
     if (!pile) return at;
     const r = pile.getBoundingClientRect(), all = box.getBoundingClientRect(), k = all.width / 1920;
     return r.width ? { x: (r.left + r.width / 2 - all.left) / k, y: (r.top + r.height / 2 - all.top) / k, angle: at.angle } : at;
   };
-  const cardAt = (k) => (quarter() ? { ...turned(0, -492 + k * 202), scale: SMALL } : turned((k - 2) * 174 + EVEN, 0));
+  const cardAt = (k) => (quarter() ? { ...turned(0, -492 + k * 202), scale: SMALL } : turned((k - 2) * 174 + EVEN, up()));
   /** Folded cards lie face down beside the shared ones. */
-  const muckAt = () => (quarter() ? { ...turned(-138.5, -431.5), scale: 115 / 160 } : { ...turned(-448, 0), scale: 1 });
+  const muckAt = () => (quarter() ? { ...turned(-138.5, -431.5), scale: 115 / 160 } : { ...turned(-448, up()), scale: 1 });
   /** How the k-th folded hand lies there: a little askew, and exactly there it stays. The second card lies on the first. */
   const askew = (k) => ({ turn: [-3, 4, -7, 2, 6, -5, 1][k % 7], x: (k % 3) * 3 - 3, y: (k % 2) * 4 - 2 });
   const PAIR = { turn: 5, x: 5, y: 2 };
   const step2 = (p, d) => { const a = (p.angle * Math.PI) / 180, k = p.scale ?? 1; return { x: p.x + k * (d.x * Math.cos(a) - d.y * Math.sin(a)), y: p.y + k * (d.x * Math.sin(a) + d.y * Math.cos(a)), angle: p.angle + d.turn, scale: k }; };
   const pairAt = (k) => step2(muckAt(), askew(k));
-  const DECK = () => (quarter() ? turned(0, 440) : turned(620, 0));
+  const DECK = () => (quarter() ? turned(0, 440) : turned(620, up()));
 
   // ---------- things in flight ----------
   const speed = () => ({ slow: 1.5, quick: 0.6 })[info?.prefs?.pace] ?? 1;
@@ -166,12 +169,12 @@ export function mount(root, ctx = {}) {
     const over = v.phase === "handOver" && !!v.result && hold.result, winners = new Map((over ? v.result.winners : []).map((w) => [w.seat, w]));
     const lit = new Set(over && !v.result.byFold ? v.result.winners.flatMap((w) => w.best ?? []) : []);
     const mark = (c) => (!lit.size ? "" : lit.has(c) ? "win" : "dim");
-    // What everybody begins with, more or less: all points at the table, shared out evenly.
-    const usual = (v.players.reduce((n, p) => n + p.stack, v.phase === "betting" ? v.pot : 0) || 1) / v.players.length;
     box.classList.toggle("ended", v.over);
     const center = $(".he-center");
-    center.style.transform = `translate(-50%,-50%) rotate(${info.rotation}deg)`;
+    center.style.transform = `translate(-50%,-50%) rotate(${info.rotation}deg) translateY(${up()}px)`;
     box.classList.toggle("quarter", quarter());
+    box.classList.toggle("one", one());
+    box.classList.toggle("facing-north", info.rotation === 180);
     for (const el of box.querySelectorAll(".he-count")) {
       el.hidden = v.over || !v.hand;
       el.style.rotate = quarter() ? `${info.rotation}deg` : "";
@@ -189,7 +192,7 @@ export function mount(root, ctx = {}) {
     set($(".he-pot"), quiet ? "" : `${pile(chipsNow.pot, 3, 6)}<span>${inPot}</span>`);
     const pot = $(".he-heap");
     pot.hidden = v.phase !== "handOver" || !gathered || homed;
-    set(pot, pot.hidden ? "" : heap(v.pot, usual));
+    set(pot, pot.hidden ? "" : heap(v.pot));
 
     // Who won, with what, and why: said to both long sides of the table.
     const wins = over ? v.result.winners : [], alike = wins.length > 1 && wins.every((w) => w.says === wins[0].says), names = wins.map((w) => `<b style="color:${playerColor(info, w.seat)}">${esc(short(w.seat))}</b>`);
@@ -222,7 +225,7 @@ export function mount(root, ctx = {}) {
       set(hole, one || cards);
       hole.classList.toggle("mine", mine);
       const stack = el.querySelector(".he-stack");
-      set(stack, heap(has(p), usual));
+      set(stack, heap(has(p)));
       stack.classList.toggle("mine", mine);
       const lies = chipsNow.bets.get(p.seat), blind = lies && v.blinds?.[p.seat];
       set(el.querySelector(".he-bet"), lies ? `${blind ? `<small>${blind}<br>blind</small>` : ""}${pile(lies, 2, 5)}<span>${lies}</span>` : "");
@@ -262,6 +265,8 @@ export function mount(root, ctx = {}) {
       const says = row.querySelector(".he-verdict"), lines = says ? [...says.querySelectorAll("h3, p")] : [];
       for (const x of lines) x.style.fontSize = "";
       if (!lines.length || quarter()) continue;
+      // The page may be so new that its styles are still on their way: measured then, the words would become tiny.
+      if (getComputedStyle(says).whiteSpace !== "nowrap") { if (!gone) setTimeout(fitWords, 120); return; }
       const room = 1190 - [...row.querySelectorAll("button")].reduce((n, b) => n + (b.offsetWidth ? b.offsetWidth + 22 : 0), 0), k = room / says.scrollWidth;
       if (k < 1) for (const x of lines) x.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(x).fontSize) * k * 10) / 10}px`;
     }
@@ -693,8 +698,7 @@ export function mount(root, ctx = {}) {
     // It stays on the board: onto the winner's heap, which grows when it lands.
     homed = "going";
     sound("holdem-chips", S.chips(8));
-    const usual = v.players.reduce((n, p) => n + p.stack, 0) / v.players.length;
-    Promise.all(v.result.winners.map((w) => fly(heap(w.amount, usual), from ?? potAt(), own(w.seat), 760, { lift: 1.15 }))).then(() => {
+    Promise.all(v.result.winners.map((w) => fly(heap(w.amount), from ?? potAt(), own(w.seat), 760, { lift: 1.15 }))).then(() => {
       if (gone || homed !== "going") return;
       homed = true;
       if (view.hand !== v.hand || view.phase !== "handOver") return;
@@ -988,6 +992,7 @@ export function mount(root, ctx = {}) {
           { type: "choice", label: "Sign with the bets stays", value: String(view.signSeconds), options: STAYS, onChange: async (n) => { if ((await ctx.act(seat, "rule", { signSeconds: Number(n) })).ok) remember?.({ signSeconds: n }); } },
           { type: "toggle", label: "Show folded hands after a round", value: view.showFolded, onChange: async (on) => { if ((await ctx.act(seat, "rule", { showFolded: on })).ok) remember?.({ showFolded: on }); } },
         ]),
+        { type: "toggle", label: "Words to both long sides", value: !!i.prefs?.bothSides, hint: "For people in the south and in the north. Otherwise only to the side the board faces.", onChange: (bothSides) => setPrefs({ bothSides }) },
         { type: "choice", label: "Cards", value: CARDS.design(i.prefs?.cards), options: CARDS.options(), onChange: (cards) => setPrefs({ cards }) },
         { type: "choice", label: "Card backs", value: CARDS.back(i.prefs?.back), options: CARDS.backOptions(), onChange: (b) => setPrefs({ back: b }) },
         { type: "choice", label: "Pace", value: i.prefs?.pace ?? "normal", options: [{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "quick", label: "Quick" }], onChange: (pace) => setPrefs({ pace }) },

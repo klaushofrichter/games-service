@@ -122,6 +122,8 @@ There is none unless you set one. With a time limit, the ring around your pictur
 | Show folded hands after a round | off | On: after each hand everybody sees the folded cards, too |
 | Phones help with the chances | on | See *Your cards on the phone* |
 
+The board's words (whose turn it is, who won, the bets) face one side, the one the board is turned to. For people on both long sides of the table, *Words to both long sides* in the board's settings shows them twice, south and north.
+
 While you play, the board's settings also have the **cards** (Classic, Modern, Travel posters, Night sky) and their backs, the pace, how loud the train is, and the window blinds. The phones show the same cards. The times and whether folded hands are shown can be changed there too.
 
 ## Players out and leaving
