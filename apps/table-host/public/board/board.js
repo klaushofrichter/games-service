@@ -748,7 +748,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
   const pictureGame = game ?? games.find((x) => x.id === state?.game?.id) ?? null;
   return new Promise((resolve) => {
     const d = document.createElement("div");
-    d.className = "dialog-backdrop";
+    d.className = `dialog-backdrop ${game ? "choosing" : ""}`;
     const now = { ...values };
     const inIntro = hintsInText(intro);
     // A heading where the fields change group (D-436): the game's setting groups, then "New AI players" (D-392).
@@ -944,7 +944,7 @@ const inWords = (n) => NUMBER_WORDS[n] ?? String(n);
  */
 function makeRoom(id) {
   const d = document.createElement("div");
-  d.className = "dialog-backdrop";
+  d.className = "dialog-backdrop choosing";
   const close = () => {
     d.remove();
     state && render();
@@ -1958,6 +1958,9 @@ function render() {
   center.classList.toggle("sideways", front === "east" || front === "west");
 
   const playing = !lobbyPhase();
+  // A game started from elsewhere (the board control API, another board): a window still choosing one closes, as Cancel
+  // does (D-486).
+  if (playing) for (const d of overlayRoot.querySelectorAll(".dialog-backdrop.choosing")) d.click();
   // A game that ends by itself keeps its last screen until someone taps Show result (D-091); one ended from the
   // lobby goes straight to the result. This is per screen: each board (and remote board) moves on by itself.
   if (state.phase === "finished" && (lastPhase === "active" || lastPhase === "paused") && game) {
