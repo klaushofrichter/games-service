@@ -1,6 +1,6 @@
 // Automated lobby tests: drive the board control API and fake decks against a real Table Host.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { pickRandomAiOptions } from "../apps/table-host/src/table.ts";
+import { fillAiOptions, newAiStart } from "../apps/table-host/src/table.ts";
 import { Deck, sleep, testHost, until } from "./helpers.ts";
 import { LogStore } from "../apps/table-host/src/logs.ts";
 import { replay } from "../apps/table-host/src/runtime.ts";
@@ -747,8 +747,8 @@ describe("the table's rules (D-236, D-237)", () => {
       // With every value taken, a new one gets any of them; without other AI players, any too.
       const m = t.host.table.games.get("roulette")!.manifest;
       const taken = style.values!.map((v) => ({ style: v }));
-      expect(style.values).toContain(pickRandomAiOptions(m, {} as { aiOptions?: Record<string, unknown> }, taken).aiOptions!.style);
-      const left = pickRandomAiOptions(m, {} as { aiOptions?: Record<string, unknown> }, taken.slice(1)).aiOptions!.style;
+      expect(style.values).toContain(fillAiOptions(m, {} as { aiOptions?: Record<string, unknown> }, newAiStart(m), taken).aiOptions!.style);
+      const left = fillAiOptions(m, {} as { aiOptions?: Record<string, unknown> }, newAiStart(m), taken.slice(1)).aiOptions!.style;
       expect(left).toBe(style.values![0]);
     } finally {
       delete style.random;

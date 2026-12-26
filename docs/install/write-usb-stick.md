@@ -16,7 +16,7 @@ of Etcher, not of the image). Use the Raspberry Pi Imager or the Terminal instea
 
 Download the image and the checksums from the
 [release page](https://github.com/klaushofrichter/games-service/releases/tag/local-table):
-`game-table-usb-stick.iso` (about 850 MB) and `game-table-SHA256SUMS.txt`. The check proves the download is complete
+`game-table-usb-stick.iso` (about 900 MB) and `game-table-SHA256SUMS.txt`. The check proves the download is complete
 and unchanged; its result must be the line for `game-table-usb-stick.iso` in `game-table-SHA256SUMS.txt`.
 
 | System | Check (in the download folder) |

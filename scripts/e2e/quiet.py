@@ -6,7 +6,7 @@ Viewer's log shows the quiet intents as unnumbered rows and counts only the move
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, start_table, wait, watch
+from common import errors, join_deck, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -15,10 +15,7 @@ BASE = f"http://127.0.0.1:{PORT}"
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 GREEN = "#7fd18b"
 
-
-def a(m, p, b=None):
-    return api(m, p, b, base=BASE, key="k")
-
+a = table_api(BASE, "k")
 
 proc = start_table(PORT, TABLE_KEY="k", PUBLIC_URL=BASE, AI_DELAY_MS="300", SHOW_TEST_GAMES="1")
 try:

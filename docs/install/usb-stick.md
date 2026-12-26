@@ -27,11 +27,11 @@ computer is as it was (D-414).
 
 ## What you need
 
-- A USB stick of **2 GB or more**: the image is about 835 MB, and the memory needs at least 256 MB after it; a bigger
+- A USB stick of **2 GB or more**: the image is about 900 MB, and the memory needs at least 256 MB after it; a bigger
   stick leaves more room for the table's data and game updates. Everything on it is replaced. A USB stick that the
   computer counts as *removable* is best: only on such a stick does the table keep its memory (see
   [What is kept](#what-is-kept-and-where)). Almost all USB sticks are; some USB SSDs and card readers aren't.
-- The image, about 850 MB, on the release page beside the installers:
+- The image, about 900 MB, on the release page beside the installers:
   [game-table-usb-stick.iso](https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-usb-stick.iso), and the checksums of all downloads,
   [game-table-SHA256SUMS.txt](https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-SHA256SUMS.txt).
 - A network for the phones: the computer's Ethernet cable to the router, or a Wi-Fi network you choose on the board.
@@ -167,7 +167,6 @@ At the first start, the stick makes a second partition, labelled `persistence`, 
 | The keyboard's layout, the stick's own logs | `/home/table/.config/game-table-iso`, `/home/table/.local/share/game-table-iso` |
 | Wi-Fi networks and their passwords | `/etc/NetworkManager/system-connections` |
 | A game key, and the private games it downloaded | `/home/table/.local/share/game-table` (`game-key`, `repos/`) |
-
 | The system's journal (at most 64 MB), to find out what went wrong at a start | `/var/log/journal` |
 
 That is all (`persistence.conf`: `/home union`, `/etc/NetworkManager/system-connections union` and

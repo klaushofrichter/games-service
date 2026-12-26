@@ -115,7 +115,7 @@ The log names the board URL, the join URL with your LAN address, the games, and
 set -a; . deploy/local/.env; set +a
 curl -s "$PUBLIC_URL/health"                                          # the same answer as above
 curl -s -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/join"        # {"token":"…","url":"http://<LAN address>:8080/j/…"}
-curl -s -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/games" | grep -o '"id":"[a-z-]*"'
+curl -s -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/games" | grep -o '"id":"[a-z0-9-]*"'
 ```
 
 **Check:** the games include `coin-flip`, `holdem`, `pachisi` and `roulette`, and the join URL starts with
@@ -129,7 +129,8 @@ curl -s -H "X-Table-Key: $TABLE_KEY" -X POST "$PUBLIC_URL/api/v1/simulation" \
 ```
 
 **Check:** `"endReasons":{"finished":20},"verified":true`: twenty AI-only games ran to the end, and each one replayed
-from its log to the same result. Every built-in game id works the same way.
+from its log to the same result. `holdem`, `pachisi` and `roulette` work the same way; FreeCell is a game
+for one without AI players and can't be simulated.
 
 ### A6. Open the board and join with a phone
 
@@ -183,7 +184,7 @@ folders next to the built-in ones, and point the table at that folder. A **priva
 ### B1. Games from a public repository
 
 The example is the public [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) (Chess,
-Liar's Dice, Backgammon, Mexican Train, Last Card). Use its `production` branch, the one tables run. Put all game folders, the built-in ones included, into one folder and point the table at it:
+Backgammon, Skat, Copper Pipes, Nebula Express, Mahjong, Lights On, Orbit Burn). Use its `production` branch, the one tables run. Put all game folders, the built-in ones included, into one folder and point the table at it:
 
 ```sh
 git clone -b production https://github.com/klaushofrichter/extra-games ../extra-games
@@ -193,7 +194,7 @@ grep -q '^GAMES=' deploy/local/.env || echo "GAMES=\"$(cd ../table-games && pwd)
 docker compose -f deploy/local/docker-compose.yml up -d
 ```
 
-**Check** (in a new shell, load `.env` first as in A4; wait for `/health` as in A3): `curl -s -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/games" | grep -o '"id":"[a-z-]*"'` also lists
+**Check** (in a new shell, load `.env` first as in A4; wait for `/health` as in A3): `curl -s -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/games" | grep -o '"id":"[a-z0-9-]*"'` also lists
 `backgammon`, `chess`, `lights-on`, `mahjong` and `skat` (and the games of every repository you copied).
 
 - `GAMES` must be an absolute path; the folder is mounted read-only at `/app/games` (there, the games find the SDK).

@@ -3,7 +3,7 @@
 // own `describe` can say what each step meant and the state before and after any step can be shown.
 import type { GameDefinition, GameEvent, Intent, StepDescription, StepInfo } from "../../../packages/sdk/src/index.ts";
 import { OLD_LOG_NOTE, type Manifest } from "../../../packages/protocol/src/index.ts";
-import { assertCurrentLog, feedInput, GameRuntime, isCurrentLog, isInput, VirtualClock, type AiMoveMeta, type InputRecord, type LogRecord } from "./runtime.ts";
+import { assertCurrentLog, feedInput, GameRuntime, isCurrentLog, isInput, stateHash, VirtualClock, type AiMoveMeta, type InputRecord, type LogRecord } from "./runtime.ts";
 
 type RowKind = "start" | "move" | "quiet" | "timer" | "seatJoined" | "disconnected" | "reconnected" | "seatChanged" | "aiOptions" | "pause" | "resume" | "error" | "snapshot" | "gap" | "end";
 
@@ -43,6 +43,8 @@ export interface MoveList {
   described: boolean;
   /** Why the rules could not be used, if they could not. */
   note?: string;
+  /** The hash of the state the replay ended in, when the rules were used. */
+  endHash?: string;
 }
 
 /** No record for this long, and no pause to explain it: the list shows a gap row. */
@@ -254,7 +256,7 @@ export function buildMoves(log: LogRecord[], game?: Game): MoveList {
     }
     rows.push(row);
   });
-  return { rows, moves: n, described, ...(note ? { note } : {}) };
+  return { rows, moves: n, described, ...(note ? { note } : {}), ...(stepper ? { endHash: stateHash((stepper as Stepper).rt.state) } : {}) };
 }
 
 /**
@@ -327,10 +329,10 @@ export function pageMoves(list: MoveList, q: MoveQuery = {}) {
  * The move list packed into a finished game's zip (D-120): described by the game when its rules are given, generic
  * otherwise. Never fails the packing: if the list cannot be built, the zip goes without it.
  */
-export function movesFor(game: Game | undefined, log: LogRecord[]): MoveRow[] | undefined {
+export function movesFor(game: Game | undefined, log: LogRecord[]): MoveList | undefined {
   if (!isCurrentLog(log)) return undefined;
   try {
-    return buildMoves(log, game).rows;
+    return buildMoves(log, game);
   } catch (e) {
     console.error(`[moves] could not build the move list: ${(e as Error).message}`);
     return undefined;

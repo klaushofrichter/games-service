@@ -8,7 +8,7 @@ phone, in place of one that leaves for the pile.
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, start_table, watch
+from common import errors, join_deck, start_table, table_api, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -16,10 +16,7 @@ PORT = 8133
 BASE = f"http://127.0.0.1:{PORT}"
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 
-
-def a(m, p, b=None):
-    return api(m, p, b, base=BASE, key="k")
-
+a = table_api(BASE, "k")
 
 proc = start_table(PORT, TABLE_KEY="k", PUBLIC_URL=BASE, AI_DELAY_MS="150", SHOW_TEST_GAMES="1")
 try:

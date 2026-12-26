@@ -12,7 +12,7 @@ A Table Host of its own on port 8093 with the test games. A board and one phone;
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import REPO, api, errors, join_deck, start_table, wait, watch
+from common import REPO, errors, join_deck, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -20,10 +20,7 @@ PORT = 8093
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
 
-
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
+a = table_api(BASE, KEY)
 
 def shot(page, name):
     page.screenshot(path=os.path.join(OUT, f"ai-wait-{name}.png"))

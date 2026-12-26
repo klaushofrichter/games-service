@@ -188,7 +188,7 @@ replay; a game never reimplements them. Start from `games/coin-flip`.
 ## Extra-game repositories
 
 Games can also come from other GitHub repositories, private ones included (D-097), for private games and early
-releases. The repositories the service lists are in `deploy/game-repos.json`. The public example is [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games): five
+releases. The repositories the service lists are in `deploy/game-repos.json`. The public example is [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games): eight
 complete games, tested against this repository, with CI and browser checks; copy its layout for a repository of your
 own.
 

@@ -35,7 +35,7 @@ const LOCAL_RUNBOOK = fileURLToPath(new URL("../../../docs/runbooks/local-docker
 // The install guides of the packages for one computer, which the website and llms.txt point to (D-256, D-257).
 const INSTALL_GUIDES: Record<string, string> = Object.fromEntries(
   // (and private-games.md: private games with a game key, D-362; usb-stick.md: the USB stick, D-414, D-419)
-  ["windows", "macos", "linux", "private-games", "usb-stick"].map((os) => [`/docs/install/${os}.md`, fileURLToPath(new URL(`../../../docs/install/${os}.md`, import.meta.url))]),
+  ["windows", "macos", "linux", "private-games", "usb-stick", "write-usb-stick"].map((os) => [`/docs/install/${os}.md`, fileURLToPath(new URL(`../../../docs/install/${os}.md`, import.meta.url))]),
 );
 const REMOTE_SW = fileURLToPath(new URL("../public/remote-sw.js", import.meta.url));
 /** The page behind the board's QR code on a connected table (D-405): it brings a phone to its table. */
