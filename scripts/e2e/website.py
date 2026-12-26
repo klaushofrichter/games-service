@@ -443,13 +443,13 @@ try:
                 assert page.title().startswith("Build a game") and page.locator("#hero, #games-grid, #demo").count() == 0
                 assert page.get_attribute("nav.main a.on", "href") == "/build" and page.get_attribute("nav.main a >> text=Games", "href") == "/#games"
                 # The demo game (D-185): Mexican Train, its board and what it customises.
-                # FreeCell's card designs (D-311): six pictures, one on at a time, the flowers first; the round moves on
+                # FreeCell's card designs (D-311): ten pictures, one on at a time, the flowers first; the round moves on
                 # by itself every 3 s while they are in view, and stands still while they are not. Coming back to the
                 # section shows another deck at once. A tap on a name shows that design and stops the round.
                 on = lambda: page.locator("#cards-pick button.on").inner_text()
                 # (read before the decks come into view: from then on the round runs, however slow this computer is)
                 assert page.locator("#cards-stage img.on").count() == 1 and on() == "Botanical", on()
-                assert page.locator("#cards-stage img").count() == 6 and page.locator("#cards-pick button").count() == 6
+                assert page.locator("#cards-stage img").count() == 10 and page.locator("#cards-pick button").count() == 10
                 page.locator("#cards").scroll_into_view_if_needed()
                 page.wait_for_function("document.querySelector('#cards-stage img.on').complete && document.querySelector('#cards-stage img.on').naturalWidth > 0")
                 wait(lambda: on() != "Botanical", 8, "the card designs to move on by themselves")

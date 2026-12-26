@@ -129,6 +129,8 @@ function fool(face) {
  * - `jokers` (0): how many jokers ("X1", "X2", …, up to 4) come to it. Every second one is black.
  * - `without`: ranks ("2") or cards ("Qs") that are left out of it.
  * - `ratio` (1.4): a card's height for a width of 1, one of RATIOS: 1.4, 1.5 or 1.56.
+ * - `strip` (false): for cards that lie on one another from above, as in the columns of a solitaire: number and suit stand side by
+ *   side in the top quarter of the card, in every design, and always in red or black (light or red on a dark card).
  * - `extras`: the game's own cards by name, e.g. `{ wild: { name: "Wild card", sign: "★", art: url, ink: "#6a2c91" } }`. They have
  *   the frame of the chosen design: `sign` (a letter or two) stands in the corners, `art` (a picture's address) or `mark`
  *   (markup, such as an SVG) in the middle, `ink` is their colour. `face` (a picture's address) is a whole card without a frame.
@@ -137,7 +139,7 @@ function fool(face) {
  * - `backs` (["plain"]): the backs the game offers, its standard first: ids of the library's, or its own, `{ id, name, art }`.
  * - `read`: turns the game's own names of cards into the library's, for a game that has others.
  */
-export function cardSet({ designs, deck = 52, jokers = 0, without = [], ratio = 1.4, extras = {}, replace = {}, backs = ["plain"], read = (c) => c }) {
+export function cardSet({ designs, deck = 52, jokers = 0, without = [], ratio = 1.4, strip = false, extras = {}, replace = {}, backs = ["plain"], read = (c) => c }) {
   if (!designs?.length) throw new Error("cardSet: pick the designs the game offers");
   if (!RATIOS.includes(ratio)) throw new Error(`cardSet: cards are ${RATIOS.join(", ")} times as high as wide, not ${ratio}`);
   const offered = designs.map((id) => DESIGNS.find((d) => d.id === id) ?? fail(`cardSet: no design "${id}"`));
@@ -152,7 +154,7 @@ export function cardSet({ designs, deck = 52, jokers = 0, without = [], ratio = 
 
   /** A card as markup. `design`: one of the offered ones, else the standard; `back`: the same for the backs; `cls`: more classes. */
   function card(c, opts = {}) {
-    const cls = opts.cls ? ` ${opts.cls}` : "", look = design(opts.design);
+    const cls = `${strip ? " strip" : ""}${opts.cls ? ` ${opts.cls}` : ""}`, look = design(opts.design);
     if (c === null || c === undefined || c === "") return `<div class="gtc empty${cls}"${style()}></div>`;
     const id = c === "back" ? c : read(c);
     // Anything that is not one of the game's cards is drawn as a back: a name from another phone never becomes markup.

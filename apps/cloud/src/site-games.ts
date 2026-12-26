@@ -356,12 +356,12 @@ export const GAME_PAGES: GamePage[] = [
     // Klaus's own video (D-366), like Skat's.
     video: { youtubeId: "DbE1e7w6mkA", title: "FreeCell on the Game Table" },
     line: "Solitaire for one, played on the board: every deal can be solved.",
-    lede: "A solitaire for one, played on the board itself: drag the cards with a finger, or tap them. Every deal can be solved, a hint shows the way, and undo takes anything back. Six card designs, chosen on the phone. It is the example of a game for one player on the board.",
+    lede: "A solitaire for one, played on the board itself: drag the cards with a finger, or tap them. Every deal can be solved, a hint shows the way, and undo takes anything back. Ten card designs, chosen on the phone. It is the example of a game for one player on the board.",
     keeps: "The card design you chose.",
     links: [{ href: `${W}FreeCell`, label: "FreeCell on Wikipedia", note: "The game's rules, its history and why nearly every deal can be won." }],
     dev: [
       { text: "A game for one, played on the board: every move is a board intent, and cards are dragged with pointer events whichever way the board faces.", links: ["games/freecell/board.js", "#9-the-board-ui-boardjs"] },
-      { text: "Card designs chosen on the phone during the game and kept in the table's game data: the board changes at once, and the next game starts with them.", links: ["games/freecell/deck.js", "#data-the-game-keeps-on-the-table"] },
+      { text: "All ten designs of the platform's card library, chosen on the phone during the game and kept in the table's game data: the board changes at once, and the next game starts with them. Number and suit stand side by side, so a column can be read from the strips that show (`strip`).", links: ["games/freecell/deck.js", "games/freecell/assets/cards.js", "#playing-cards", "#data-the-game-keeps-on-the-table"] },
       { text: "Numbered deals and a solver: only deals that can be solved, a hint, and any deal played again by its number.", links: ["games/freecell/engine.ts"] },
       { text: "A house rule that can change during the game: an item in the board's settings that the rules take and the table remembers.", links: ["games/freecell/board.js", "#settings-the-tables-and-the-games"] },
     ],

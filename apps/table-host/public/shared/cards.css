@@ -103,3 +103,20 @@
 .gtc-speakeasy.s-d, .gtc-speakeasy.s-h, .gtc-speakeasy.s-j { color: #9c3526; } .gtc-speakeasy .gtc-pip { opacity: .88; } /* The figures stand to the right of the signs: no face lies under them. */ .gtc-speakeasy .gtc-scene { left: 5%; top: 3.6%; width: 90%; height: 92.8%; object-fit: cover; object-position: calc(var(--u) * 10.5) 0; border-radius: calc(var(--u) * 3); -webkit-mask-image: linear-gradient(97deg, transparent 14%, #000 34%); mask-image: linear-gradient(97deg, transparent 14%, #000 34%); } .gtc-speakeasy .gtc-scene.gtc-jk { object-position: 50% 0; }
 .gtc.back.b-english { --back: #1f3f7a; } .gtc.back.b-berlin { --back: #7a1f24; } .gtc.back.b-mosaic { --back: #2f4a35; } .gtc.back.b-botanical { --back: #5b6b4a; } .gtc.back.b-linea { --back: #16806c; } .gtc.back.b-speakeasy { --back: #5a3e1e; }
 .gtc.win.gtc { box-shadow: 0 0 0 calc(var(--u) * 4) #f2c65c, 0 0 calc(var(--u) * 30) rgba(242,198,92,.85); }
+
+/* Cards on one another from above (`strip`): of a covered card only the top quarter shows, so number and suit stand side by side in
+   it, in red or black, and what is below keeps clear of them. Mosaic, Botanical, Linea and Speakeasy are always like that. */
+:is(.gtc-classic, .gtc-modern, .gtc-travel, .gtc-sky, .gtc-english, .gtc-berlin).strip .gtc-ix.gtc-ix { display: flex; align-items: center; gap: calc(var(--u) * 2); width: auto; left: calc(var(--u) * 6); top: calc(var(--u) * 4); font-size: calc(var(--u) * 26); line-height: 1; letter-spacing: 0; text-indent: 0; }
+:is(.gtc-classic, .gtc-modern, .gtc-travel, .gtc-sky, .gtc-english, .gtc-berlin).strip .gtc-ix.gtc-ix svg { display: block; width: calc(var(--u) * 20); height: calc(var(--u) * 20); margin: 0; }
+:is(.gtc-classic, .gtc-modern, .gtc-travel, .gtc-sky, .gtc-english, .gtc-berlin).strip .gtc-ix.ten { letter-spacing: -.06em; }
+.gtc.strip .gtc-ix.turned.turned { display: none; }
+.gtc.strip .gtc-ix.word.word.word { font-size: calc(var(--u) * 15); gap: calc(var(--u) * 1.5); }
+.gtc.strip .gtc-pips:not(.ace) { top: 30%; bottom: 11%; }
+:is(.gtc-classic, .gtc-english, .gtc-berlin).strip :is(.gtc-court, .gtc-figure) { transform: scale(.82); transform-origin: 50% 100%; }
+.gtc-modern.strip .gtc-ix.gtc-ix { font-size: calc(var(--u) * 28); } .gtc-modern.strip .gtc-crown { right: calc(var(--u) * 6); top: calc(var(--u) * 38); }
+/* Modern has two colours here instead of four: a blue diamond beside a red one would mislead. */
+.gtc-modern.strip.s-c { color: #14161a; } .gtc-modern.strip.s-d { color: #dd1f34; }
+.gtc-travel.strip .gtc-ix.gtc-ix { color: #14161a; } .gtc-travel:is(.s-d, .s-h).strip .gtc-ix.gtc-ix { color: #d3202f; }
+.gtc-sky.strip .gtc-ix.gtc-ix { color: #e6eeff; } .gtc-sky:is(.s-d, .s-h).strip .gtc-ix.gtc-ix { color: #ff7a7a; }
+.gtc-travel.strip .gtc-ix.gtc-ix { left: 0; top: 0; padding: calc(var(--u) * 4) calc(var(--u) * 5) calc(var(--u) * 2.5) calc(var(--u) * 6.5); }
+.gtc-travel.strip .gtc-num { top: 29%; }

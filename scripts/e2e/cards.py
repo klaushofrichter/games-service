@@ -1,5 +1,5 @@
 """Check of the card library (D-469): every card of every design, in every shape the library has with a game's own
-card, an exchanged one, and the backs.
+card, an exchanged one, and the backs; and as they lie in columns, number and suit side by side (`strip`).
   python3 scripts/e2e/cards.py out/
 
 Draws them without a table and checks that every picture is there, no two cards look alike, the signs in the corners are
@@ -29,11 +29,11 @@ def serve(route):
         route.fulfill(status=404, body="")
 
 
-DRAW = """async ([design, ratio, W, GAP]) => {
+DRAW = """async ([design, ratio, W, GAP, strip]) => {
   const { cardSet, BACKS } = await import('/shared/cards.js');
   const star = '<svg viewBox="0 0 100 100"><path d="M50 4 62 38 98 38 69 59 80 94 50 73 20 94 31 59 2 38 38 38z"/></svg>';
-  const set = cardSet({ designs: [design], ratio, jokers: 2, extras: { wild: { name: 'Wild card', sign: '★', mark: star } }, replace: { Qh: { mark: star, name: 'another queen of hearts' } }, backs: BACKS.map((b) => b.id) });
-  const usual = cardSet({ designs: [design], ratio, jokers: 2 });
+  const set = cardSet({ designs: [design], ratio, strip, jokers: 2, extras: { wild: { name: 'Wild card', sign: '★', mark: star } }, replace: { Qh: { mark: star, name: 'another queen of hearts' } }, backs: BACKS.map((b) => b.id) });
+  const usual = cardSet({ designs: [design], ratio, strip, jokers: 2 });
   document.body.style.cssText = `margin:0;padding:${GAP}px;background:#2d5a48;display:grid;grid-template-columns:repeat(13,${W}px);gap:${GAP}px;--w:${W}px;width:max-content`;
   document.body.innerHTML = [...set.cards.map((c) => (c === 'wild' ? set : usual).card(c)), set.card('Qh'), ...BACKS.map((b) => set.card('back', { back: b.id })), set.card(null)].join('');
   // The pictures are there before anybody looks.
@@ -58,6 +58,13 @@ DRAW = """async ([design, ratio, W, GAP]) => {
     if (Math.abs(box.height / box.width - ratio) > 0.01) bad.push(`${name}: ${box.width} x ${box.height}`);
     // A joker's picture is there: large, and not nothing.
     if (/joker/.test(name)) { const j = e.querySelector('.gtc-jk')?.getBoundingClientRect(); if (!j || j.width < box.width * 0.4 || j.height < box.height * 0.3) bad.push(`${name}: no picture`); }
+    if (strip && !/joker|Wild/.test(name)) {
+      // Of a covered card only the top quarter shows: number and suit are in it, side by side, and nothing lies on them.
+      const ix = e.querySelector('.gtc-ix'), at = ix.getBoundingClientRect(), sign = ix.querySelector('svg').getBoundingClientRect(), low = box.top + box.width * 0.33;
+      if (!sign.width || sign.bottom > low || at.bottom > low || sign.left < at.left + box.width * 0.1) bad.push(`${name}: number and suit are not side by side at the top`);
+      if (![...document.elementsFromPoint(sign.x + sign.width / 2, sign.y + sign.height / 2)].slice(0, 3).some((x) => ix.contains(x))) bad.push(`${name}: something lies on the suit`);
+      for (const pip of e.querySelectorAll('.gtc-pips i, .gtc-court, .gtc-pip svg')) { const q = pip.getBoundingClientRect(); if (!/travel|sky/.test(design) || pip.matches('.gtc-pips i')) if (q.left < at.right && q.right > at.left && q.top < at.bottom - 2 && q.bottom > at.top) { bad.push(`${name}: the middle lies under the signs`); break; } }
+    }
     for (const ix of e.querySelectorAll('.gtc-ix, .gtc-num')) {
       if (getComputedStyle(ix).display === 'none') continue;
       const range = document.createRange(); range.selectNodeContents(ix);
@@ -77,12 +84,12 @@ with sync_playwright() as p:
     designs = g.evaluate("async () => (await import('/shared/cards.js')).DESIGNS.map((d) => d.id)")
     ratios = g.evaluate("async () => (await import('/shared/cards.js')).RATIOS")
     for design in designs:
-        for ratio in ratios:
-            r = g.evaluate(DRAW, [design, ratio, W, GAP])
-            failed += [f"{design} {ratio}: {x}" for x in r["bad"]]
+        for ratio, strip in [(x, False) for x in ratios] + [(ratios[0], True)]:
+            r = g.evaluate(DRAW, [design, ratio, W, GAP, strip])
+            failed += [f"{design} {'strip' if strip else ratio}: {x}" for x in r["bad"]]
             if len(r["names"]) != 56:
                 failed.append(f"{design}: {len(r['names'])} cards")
-            sheet = g.screenshot(full_page=True, path=os.path.join(OUT, f"cards-{design}-{ratio}.png"))
+            sheet = g.screenshot(full_page=True, path=os.path.join(OUT, f"cards-{design}-{'strip' if strip else ratio}.png"))
             img = Image.open(io.BytesIO(sheet)).convert("RGB")
             cut = [img.crop(tuple(round(v) for v in (x, y, x + w, y + h))) for x, y, w, h in r["boxes"]]
             for i, one in enumerate(cut):
@@ -90,10 +97,10 @@ with sync_playwright() as p:
                     # Number cards of some designs differ by the sign in the corner alone.
                     seen = max(ImageChops.difference(one, cut[j]).getchannel(k).point(lambda v: 255 if v > 45 else 0).histogram()[255] for k in "RGB") if one.size == cut[j].size else 99
                     if seen < 16:
-                        failed.append(f"{design} {ratio}: {r['names'][i]} looks like {r['names'][j]}")
+                        failed.append(f"{design} {'strip' if strip else ratio}: {r['names'][i]} looks like {r['names'][j]}")
     b.close()
 failed += [f"no picture {m}" for m in sorted(set(missing))]
 for f in failed:
     print("  " + f)
 assert not failed, f"{len(failed)} problems"
-print(f"PASS cards: {len(designs)} designs, 52 cards, two jokers, an own and an exchanged card each, and the backs, in the shapes {ratios}")
+print(f"PASS cards: {len(designs)} designs, 52 cards, two jokers, an own and an exchanged card each, and the backs, in the shapes {ratios} and for columns")

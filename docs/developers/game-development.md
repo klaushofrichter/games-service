@@ -479,6 +479,7 @@ const CARDS = cardSet({
   designs: ["classic", "travel"],    // the ones your game offers, its standard first; you always pick
   without: ["7"],                    // ranks or cards your game plays without
   ratio: 1.5,                        // height for a width of 1: 1.4 (poker, the standard), 1.5 (Skat) or 1.56 (bridge)
+  strip: false,                      // true: cards lie in columns, and only the top quarter of a covered one shows
   jokers: 2,                         // "X1", "X2": each design has its own picture for them
   extras: { wild: { name: "Wild card", sign: "★", art: ctx.assetUrl("wild.webp"), ink: "#6a2c91" } },
   replace: { Qh: { art: ctx.assetUrl("anna.webp") } },   // another picture on a usual card
@@ -502,6 +503,8 @@ el.innerHTML = CARDS.card("Qh", { design: info.prefs?.cards });   // its width i
 - The designs, with pictures of all cards: [the card library](../cards/README.md) (`classic`, `modern`, `travel`, `sky`, `english`,
   `berlin`, `mosaic`, `botanical`, `linea`, `speakeasy`). A new one goes into the library with all 52 cards and a joker; then run
   `scripts/card-pages.py` for its pages. `scripts/e2e/cards.py` checks them all. A change there shows in every game that offers the design, whatever the game's version.
+- **Cards in columns** (`strip: true`): number and suit stand side by side in the top quarter of the card, in red or black in every
+  design, and the middle keeps clear of them. A column may then show as little as a third of a card's width of each covered card. FreeCell does it.
 - **Pictures keep their proportions.** Only the three shapes above exist; in a higher card a picture loses a little at its sides, and
   it is never squeezed or stretched. Your own art and backs are cut to fit, too, so leave some room at their edges.
 - The library is part of the platform: a game that uses it needs a table that has it.

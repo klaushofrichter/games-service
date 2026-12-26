@@ -6517,3 +6517,10 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *The card library* is another one, "even when it's not used elsewhere yet". Its news article waits for a second game that uses it (Klaus).
   - Most pictures come from a game with chosen cards, so that they show what the page tells; `site_game_pages.py` keeps them (`keep`) and takes the lobby and the settings window.
   - Seen while filming, and mended: the best hand of all is called "royal flush" at the end, too, and not "straight flush"; turning one's cards over no longer says that one may check; the pot keeps its distance from *Sort* on the phone.
+- **D-472 · 2026-12-26 · Klaus** — **FreeCell plays with the card library.** Klaus: "You can start to use the card face library for freecell. We can use all of the cards faces, to be selectable in the phone." It is the second game with the library (D-469).
+  - All ten designs are on the phone, each with a king, a queen, an ace and a seven; a new design of the library comes to FreeCell by itself. A table that had chosen one keeps it. FreeCell's own Classic is the library's Classic now, with painted court cards, and its Plain is Modern (D-469 left both out).
+  - *Cards in columns* (Claude): of a covered card only its top strip shows. `cardSet({ strip: true })` puts number and suit side by side there in every design, always in red or black, as FreeCell needs it read at a glance (D-310). Modern has two colours then instead of four.
+  - FreeCell's own card drawings are gone from the game (0.7 MB); they live in the library.
+  - *Website:* "Build a game" shows the ten designs of the library, FreeCell's page has pictures in more of them.
+  - The library's news article can be written now: a second game uses it (D-471).
+  *Checks:* `scripts/e2e/cards.py` looks at every card in a column, too; `scripts/e2e/freecell.py` tries every design.
