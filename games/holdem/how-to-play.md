@@ -71,7 +71,7 @@ The winner may drag the pot home; after a few seconds it goes to their heap by i
 
 Folded cards go to a pile beside the shared ones and stay secret, as at a card table. Whoever likes may show theirs when the hand is over: push them up. With *Show folded hands after a round* on, everybody's cards are shown then, the folded ones marked, so you can see who bluffed.
 
-When several players win, there is more than one pot, or points go back, the closer look on the board has an **Explanation**: pot by pot, who paid how much, who could win it, and why somebody did.
+When several players win, there is more than one pot, or points go back, **Closer look** on the board and **All hands** on a phone have an **Explanation**: pot by pot, who paid how much, who could win it, and why somebody did.
 
 **Closer look** on the board, or **All hands** on a phone, lists every hand that was shown, the best first: the two cards, and all seven in a row with the five that count first and lit. Folded hands come last. The table waits meanwhile.
 

@@ -47,7 +47,22 @@ FAILED = []
 
 def sh(cmd, check=True, **kw):
     print("+", cmd, flush=True)
-    return subprocess.run(cmd, shell=True, check=check, text=True, capture_output=True, **kw)
+    r = subprocess.run(cmd, shell=True, text=True, capture_output=True, **kw)
+    if check and r.returncode:
+        print(r.stdout + r.stderr, flush=True)  # what it said, or nobody knows why it failed
+        r.check_returncode()
+    return r
+
+
+def attach(image, options=""):
+    """The image as a loop device, once its third partition is there: the kernel and udev take a moment to make them."""
+    loop = sh(f"losetup -P {options} --show -f {image}").stdout.strip()
+    sh("udevadm settle --timeout=10", check=False)
+    for _ in range(50):
+        if os.path.exists(f"{loop}p3"):
+            break
+        time.sleep(0.2)
+    return loop
 
 
 def sha(path):
@@ -247,7 +262,7 @@ class Vm:
 internal = os.path.join(WORK, "internal-disk.img")
 sh(f"rm -f {internal} && truncate -s 1G {internal}")
 sh(f"printf 'label: gpt\\nsize=600MiB, type=L, name=data\\nsize=200MiB, type=S, name=swap\\ntype=U, name=esp\\n' | sfdisk -q {internal}")
-loop = sh(f"losetup -P --show -f {internal}").stdout.strip()
+loop = attach(internal)
 sh(f"mkfs.ext4 -q -L pc-data {loop}p1 && mkswap -L pc-swap {loop}p2 && mkfs.vfat -n PCESP {loop}p3")
 sh(f"mkdir -p {WORK}/m && mount {loop}p1 {WORK}/m && echo the-pc-owners-file > {WORK}/m/marker.txt && umount {WORK}/m")
 sh(f"debugfs -w -R 'feature needs_recovery' {loop}p1")  # any mount now writes: the journal is "recovered"
@@ -273,7 +288,7 @@ ONLINE = ["-netdev", f"user,id=n0,hostfwd=tcp:127.0.0.1:{PORT}-:8080", "-device"
 
 def stick_files(label):
     """The stick's memory partition, read-only from outside: its files, copied to OUT."""
-    loop = sh(f"losetup -P -r --show -f {stick}").stdout.strip()
+    loop = attach(stick, "-r")
     try:
         table = sh(f"sfdisk -d {loop}", check=False).stdout
         print(table, flush=True)
@@ -336,7 +351,7 @@ if a:
 # certificates look not yet valid. The stick must set its system clock from the network, never the RTC. A made-up
 # game key (no real key) is saved on the stick, so the start asks the service: a refusal, not a TLS error.
 FAKE_KEY = "gtk_" + "QemuCheckOnlyNotARealKey000000000000000000x"
-loop = sh(f"losetup -P --show -f {stick}").stdout.strip()
+loop = attach(stick)
 m = os.path.join(WORK, "p")
 os.makedirs(m, exist_ok=True)
 sh(f"mount {loop}p3 {m}")
@@ -475,7 +490,7 @@ else:
 # --- E: the same stick, its memory lost half way (D-445) -----------------------------------------------------------
 # A first start switched off while the memory partition was being made: the partition entry is there, its file system
 # not. The next start makes it again, and restarts once; then the table answers and the memory is there.
-loop = sh(f"losetup -P --show -f {stick}").stdout.strip()
+loop = attach(stick)
 try:
     sh(f"wipefs -a {loop}p3")
     sh(f"dd if=/dev/zero of={loop}p3 bs=1M count=16 conv=fsync status=none")
