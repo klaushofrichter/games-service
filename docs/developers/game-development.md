@@ -374,7 +374,8 @@ What this means for a game:
 is a function that gives a seat's colour; `seat` is `null` on a phone without a seat; `prefs` are the
 game's display choices, as in `info` (D-487). It gets the
 same summary (put what it needs into `highlights`), draws for the player of `seat`, loads its styles with `useStyles`, and is
-called again whenever the page is drawn, so it keeps no state. Hold'em shows the player's place and how their points went.
+called again whenever the page is drawn, so it keeps no state. This page is 20 px narrower than the game's own (*How wide
+a game is on the phone*, section 10), so a picture of the board scales here too. Hold'em shows the player's place and how their points went.
 
 - **`text`** is the result screen's headline and the log's result. Use `count` and `list` for natural texts.
 - **`table`** (optional): per-player statistics, shown on the result screen and in the Awards and Results window. Put the
@@ -665,6 +666,29 @@ export function result(summary, { seat, name, color, prefs, assetUrl }) { return
 - **The phone during a game** has a slim tab bar at the top (the player's own tab and the game's tab, about 60 px);
   the game's module gets the rest of the screen. Design for 360 px wide and for short screens (an iPhone with its
   toolbars shows about 400 × 680). Large touch targets.
+- **How wide a game is on the phone** (D-488). The platform sets the margins to the edge of the screen and keeps clear of
+  the notch and the home bar, so a game adds no page margin of its own. What is left is less than the phone's width:
+
+  | Phone | During the game | in a `.card` | Result page (`result()`) | in a `.card` |
+  | --- | --- | --- | --- | --- |
+  | 320 px | 300 | 262 | 280 | 242 |
+  | 360 px | 340 | 302 | 320 | 282 |
+  | 390 px | 370 | 332 | 350 | 312 |
+  | 430 px | 410 | 372 | 390 | 352 |
+  | wider | up to 420 | 382 | up to 400 | 362 |
+
+  Give nothing a fixed width: a field 300 px wide fits a 390 px phone and runs over the edge of a 360 px one. Let it
+  scale, its padding and border included, and size what is in it in percent or `fr`:
+
+  ```css
+  .field { box-sizing: border-box; width: 100%; max-width: 340px; margin: 0 auto; aspect-ratio: 7 / 6;
+    display: grid; grid-template: repeat(6, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)); gap: 2%; padding: 3%; }
+  ```
+
+  A canvas or a drawing in pixels takes its size from `root.clientWidth`, again when it changes (`ResizeObserver`). Look at
+  the game and its result page at 320, 360, 390 and 430 px: nothing reaches over its card, and the page doesn't scroll
+  sideways (`document.documentElement.scrollWidth <= innerWidth`). What a finger taps is at least 44 px
+  high; where the cells get smaller, let it tap the whole column or row.
 - **`ctx.send(name, payload)`** submits an intent and resolves with `{ ok, reason }`; a rejection is shown to the
   player as a toast by the platform. For the manifest's `quietIntents` it sends the newest of each name only (*Talking
   to the game without a move* below), and any other intent goes after the quiet ones still waiting (D-408).
@@ -985,6 +1009,7 @@ my-games/
       implemented by the game.
 - [ ] AI players answer `null` quickly when it is not their turn and only read their view.
 - [ ] The board UI animates events, keeps the corners clear, and implements `whenIdle()` if it replays moves.
-- [ ] The phone UI fits 360 px wide and about 400 × 680, sends intents with `ctx.send`, and uses `myTurn`.
+- [ ] The phone UI and `result()` fit phones 320 to 430 px wide (no fixed widths) and about 400 × 680; it
+      sends intents with `ctx.send` and uses `myTurn`.
 - [ ] `how-to-play.md` starts with the goal and `## In short`, and names settings by their labels.
 - [ ] Tests: a whole game, exact replay, private views, rejections, an exchange mid-game.
