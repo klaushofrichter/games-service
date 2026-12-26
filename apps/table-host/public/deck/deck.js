@@ -1046,7 +1046,7 @@ function ownResult() {
   }
   try {
     const p = self(), seat = p?.seat ?? null;
-    return results.get(key)?.(state.summary, { seat, name: p?.name ?? "", color: colorOf, assetUrl: (x) => `/games/${g.id}/assets/${x}` }) ?? "";
+    return results.get(key)?.(state.summary, { seat, name: p?.name ?? "", color: colorOf, prefs: g.prefs ?? {}, assetUrl: (x) => `/games/${g.id}/assets/${x}` }) ?? "";
   } catch (e) {
     console.error(e);
     return "";

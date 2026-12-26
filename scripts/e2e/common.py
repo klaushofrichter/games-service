@@ -1,7 +1,7 @@
 """Helpers shared by the browser end-to-end checks (play.py, layout.py, admin.py, remote.py, …) and the website's
 screenshot scripts. The scripts run as `python3 scripts/e2e/<name>.py`, so this module is importable as `common`.
 """
-import contextlib, json, os, socket, subprocess, tempfile, threading, time, urllib.request
+import contextlib, json, os, re, shutil, socket, subprocess, tempfile, threading, time, urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # the dev Table Host that run-all.sh starts for play.py and layout.py
@@ -140,6 +140,25 @@ def start_cloud(port, **env):
     proc = subprocess.Popen(["node", "apps/cloud/src/main.ts"], cwd=REPO, env=dict(os.environ, PORT=str(port), **env))
     wait_http(f"http://127.0.0.1:{port}/health")
     return proc
+
+
+def games_with(edits):
+    """A copy of the built-in games with some files changed, for GAMES_DIR: {"coin-flip/deck.js": text -> text}. A copy
+    outside this repository imports the SDK by its name, not by its path."""
+    root = os.path.join(tempfile.mkdtemp(prefix="e2e-games-"), "games")
+    shutil.copytree(os.path.join(REPO, "games"), root)
+    for folder, _, files in os.walk(root):
+        for f in files:
+            path = os.path.join(folder, f)
+            edit = edits.get(os.path.relpath(path, root))
+            if not (edit or f.endswith(".ts")):
+                continue
+            with open(path, encoding="utf-8") as h:
+                text = re.sub(r"[./]*/packages/sdk/src/index\.ts", "@game-table/sdk", h.read())
+            text = re.sub(r"[./]*/packages/sdk/src/cards\.ts", "@game-table/sdk/cards", text)
+            with open(path, "w", encoding="utf-8") as h:
+                h.write(edit(text) if edit else text)
+    return root
 
 
 def start_table(port, **env):
