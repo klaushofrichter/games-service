@@ -68,7 +68,7 @@ export class Deck {
   private seq = 0;
   ws!: WebSocket;
 
-  static async connect(base: string, hello: { joinToken?: string; name?: string; sessionToken?: string }): Promise<Deck> {
+  static async connect(base: string, hello: { joinToken?: string; name?: string; sessionToken?: string; role?: string; key?: string }): Promise<Deck> {
     const d = new Deck();
     await d.open(base, hello);
     return d;

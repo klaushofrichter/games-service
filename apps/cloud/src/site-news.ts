@@ -58,6 +58,25 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-07-tictactoe-by-another-ai",
+    date: "2027-01-07",
+    title: "Tic-Tac-Toe in one go: another AI writes a game",
+    image: { src: "/site/news/tictactoe.webp", alt: "Tic-Tac-Toe on the board and on a phone: a wooden board with brass lines, two yellow crosses for Klaus and two blue rings for the AI player Lena; the phone says Your move and shows the same squares", width: 1600, height: 720 },
+    body: [
+      "Nearly everything on Game Table was written by Claude, the AI that also writes these lines. So we were curious: is what we publish for developers good enough for someone who has never seen the project? Klaus gave the task to another AI, <b>Gemini Neon</b> by Google: read our guide, write a Tic-Tac-Toe for one or two players, and get it running on your own.",
+      "It took <b>one prompt</b>. Gemini read the instructions we keep for language models, wrote the game with its rules, tests and pictures in a repository of its own, and Klaus could play it on a local table right away, without an account and without any help from us. You tap the squares on the board, the phone says whose turn it is, and an AI player in three strengths takes the empty seat. The strongest one lost none of the 3,000 games we simulated.",
+      "Then the two AIs swapped roles, and Claude reviewed the game. The rules were clean, and one real mistake turned up: in a match of several rounds, the board kept old crosses and rings from the round before. The phone had it right all along.",
+      "The other direction was worth just as much. We had asked for a list of everything unclear in our guide, and Gemini found nine points, such as how to say that a game for two can be played alone against an AI player. The guide is better for it, and a small mistake of our own on the board is gone, too.",
+      "The game stays what it was meant to be, an experiment: it is not in our collection, but you can read all of it on GitHub, play it on a table of your own, or use it as a small example. And if you have an idea for a game, ask the AI of your choice. The link to give it is <a href=\"/llms.txt\">games.skylar.technology/llms.txt</a>.",
+    ],
+    links: [
+      { href: "https://github.com/klaushofrichter/tictactoe-game", text: "The Tic-Tac-Toe repository" },
+      { href: "https://github.com/klaushofrichter/tictactoe-game/blob/main/docs/guide-feedback.md", text: "Gemini's feedback on our guide" },
+      { href: "/build", text: "Build a game" },
+      { href: `${GS}/blob/main/docs/developers/game-development.md`, text: "The developer guide" },
+    ],
+  },
+  {
     id: "2027-01-04-card-library",
     date: "2027-01-04",
     title: "Ten decks of cards for every game",
