@@ -227,7 +227,9 @@ try:
         says = board.eval_on_selector_all(".he-verdict", "els => els.map((e) => [e.innerText, e.getBoundingClientRect().top < 540])")
         assert len(says) == 2 and says[0][1] != says[1][1], says
         for text, _ in says:
-            assert who(r["winners"][0]["seat"]) in text and r["winners"][0]["why"] and r["winners"][0]["why"] in text, (text, r)
+            # Chance deals the cards: equal hands share the pot, and one line says so for both.
+            why = r["winners"][0]["why"] if len(r["winners"]) == 1 else "their hands are equal"
+            assert all(who(w["seat"]) in text for w in r["winners"]) and why and why in text, (text, r)
         assert board.locator(".he-badge").count() == len(r["winners"])
         assert board.locator(".he-board .win, .he-hole .win").count() >= 5
         board.wait_for_timeout(600)

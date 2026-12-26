@@ -58,6 +58,43 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-04-card-library",
+    date: "2027-01-04",
+    title: "Ten decks of cards for every game",
+    image: { src: "/site/news/card-library.webp", alt: "Five playing cards, a seven, an ace, a king, a queen and a jack, in each of the ten designs: Classic, Modern, Travel posters, Night sky and English pattern above; Berlin pattern, Mosaic, Botanical, Linea and Speakeasy below", width: 1600, height: 640 },
+    body: [
+      "Game Table has a library of playing cards now: <b>ten designs</b>, each with all fifty-two cards and jokers, and backs to go with them. It began when Hold'em got new cards and Klaus asked whether other games could have them, too. Until then every card game had drawn its own.",
+      "Some decks are the ones you know, like the <b>English pattern</b> and the <b>Berlin pattern</b> with Bube, Dame and König. <b>Modern</b> has very large signs, to be read from across the table. In <b>Travel posters</b> every suit is another journey, <b>Night sky</b> draws its cards as constellations, <b>Botanical</b> has a flower for every rank, and <b>Speakeasy</b> takes you to the twenties.",
+      "Two games play with the library so far. In FreeCell you choose among all ten on your phone, and the board changes at once, also in the middle of a game. Hold'em offers four of them in the board's settings, and the phones show the same cards as the table.",
+      "<b>For developers</b> a card is one line of code: a game names the designs it offers and asks for a card by its name. The number of cards, jokers, backs and three shapes are options, and a game can add cards of its own, in the frame of every design. Where cards lie in columns, as in a solitaire, number and suit stand side by side in the part that shows. No picture is ever squeezed or stretched; a check looks at every card of every design.",
+      "The flowers, the court figures and the jokers were made with image generators and then trimmed for the table. All cards are on GitHub to look through, and if you are missing a deck, your AI can add one.",
+    ],
+    links: [
+      { href: `${GS}/blob/main/docs/cards/README.md`, text: "All cards of all designs" },
+      { href: "/build#cards", text: "The cards on Build a game" },
+      { href: `${GS}/blob/main/docs/developers/game-development.md#playing-cards`, text: "Playing cards in the developer guide" },
+    ],
+  },
+  {
+    id: "2026-12-31-holdem-night-train",
+    date: "2026-12-31",
+    title: "All aboard: Texas Hold'em on a night train",
+    image: { src: "/site/holdem.webp", alt: "Texas Hold'em on the board, a blue poker table in the wooden saloon car of a train: Clara wins 340 with a royal flush and beats Otto's three kings, said once for each long side; the winning cards are lit, heaps of chips lie before the eight players, and their painted portraits sit beside the names", width: 1600, height: 900 },
+    body: [
+      "Texas Hold'em was one of the first games on Game Table, built in October together with the table itself. Many games later we went back to it with all we had learned. It is the same poker, for two to eight and for points only, but nearly everything around the cards is new, and it is on every table now.",
+      "You play in <b>the saloon car of a night train</b>. Behind the windows the evening passes from dusk to sunrise, and at every station the bets go up. You choose who you are tonight from thirty-two painted pictures, and AI players take the empty seats, in eight kinds, from the patient one to the bluffer.",
+      "<b>Phone and board work as one.</b> Your two cards lie face down on your phone until you tap them. Push your chips off the top of the phone, and they arrive on the table, right where they left your screen. Push your cards away to fold, and they land on the pile. If you like, the phone tells you what your cards may still become, and there are buttons for everything, too.",
+      "<b>The board explains itself.</b> It says who won, with what, and which hand was beaten, and it says so twice: once for the south side of the table and once for the north, so there is hardly a reason to turn it. A heap of chips shows who is ahead. At the end of the line come the winner's announcement, everybody's points from hand to hand on the phones, and twelve awards.",
+      'Two short videos show it: <a href="https://youtu.be/pz2sNI6OlaE">On the night train</a> tells the story in a minute, and <a href="https://youtu.be/zT2q1bIIjDM">How a game grows up</a> plays the same hand in the first version and in the new one. The pictures and sounds are AI generated, made with Higgsfield.',
+    ],
+    links: [
+      { href: "/games/holdem", text: "Hold'em" },
+      { href: "https://youtu.be/pz2sNI6OlaE", text: "Texas Hold'em on the night train (video)" },
+      { href: "https://youtu.be/zT2q1bIIjDM", text: "Texas Hold'em: how a game grows up (video)" },
+      { href: `${GS}/blob/main/docs/holdem-ai.md`, text: "How the AI players think" },
+    ],
+  },
+  {
     id: "2026-12-30-simulations",
     date: "2026-12-30",
     title: "How simulated games make our games fairer",
