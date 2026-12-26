@@ -1,7 +1,7 @@
 {
  "id": "holdem",
  "name": "Hold'em",
- "version": "2026.12.25.4",
+ "version": "2026.12.25.5",
  "repo": "klaushofrichter/games-service",
  "path": "games/holdem",
  "licence": "MIT",

@@ -169,6 +169,8 @@ export function mount(root, ctx = {}) {
     const over = v.phase === "handOver" && !!v.result && hold.result, winners = new Map((over ? v.result.winners : []).map((w) => [w.seat, w]));
     const lit = new Set(over && !v.result.byFold ? v.result.winners.flatMap((w) => w.best ?? []) : []);
     const mark = (c) => (!lit.size ? "" : lit.has(c) ? "win" : "dim");
+    // What everybody begins with, more or less: all points at the table, shared out evenly.
+    const usual = (v.players.reduce((n, p) => n + p.stack, v.phase === "betting" ? v.pot : 0) || 1) / v.players.length;
     box.classList.toggle("ended", v.over);
     const center = $(".he-center");
     center.style.transform = `translate(-50%,-50%) rotate(${info.rotation}deg) translateY(${up()}px)`;
@@ -192,7 +194,7 @@ export function mount(root, ctx = {}) {
     set($(".he-pot"), quiet ? "" : `${pile(chipsNow.pot, 3, 6)}<span>${inPot}</span>`);
     const pot = $(".he-heap");
     pot.hidden = v.phase !== "handOver" || !gathered || homed;
-    set(pot, pot.hidden ? "" : heap(v.pot));
+    set(pot, pot.hidden ? "" : heap(v.pot, usual));
 
     // Who won, with what, and why: said to both long sides of the table.
     const wins = over ? v.result.winners : [], alike = wins.length > 1 && wins.every((w) => w.says === wins[0].says), names = wins.map((w) => `<b style="color:${playerColor(info, w.seat)}">${esc(short(w.seat))}</b>`);
@@ -225,7 +227,7 @@ export function mount(root, ctx = {}) {
       set(hole, one || cards);
       hole.classList.toggle("mine", mine);
       const stack = el.querySelector(".he-stack");
-      set(stack, heap(has(p)));
+      set(stack, heap(has(p), usual));
       stack.classList.toggle("mine", mine);
       const lies = chipsNow.bets.get(p.seat), blind = lies && v.blinds?.[p.seat];
       set(el.querySelector(".he-bet"), lies ? `${blind ? `<small>${blind}<br>blind</small>` : ""}${pile(lies, 2, 5)}<span>${lies}</span>` : "");
@@ -698,7 +700,8 @@ export function mount(root, ctx = {}) {
     // It stays on the board: onto the winner's heap, which grows when it lands.
     homed = "going";
     sound("holdem-chips", S.chips(8));
-    Promise.all(v.result.winners.map((w) => fly(heap(w.amount), from ?? potAt(), own(w.seat), 760, { lift: 1.15 }))).then(() => {
+    const usual = v.players.reduce((n, p) => n + p.stack, 0) / v.players.length;
+    Promise.all(v.result.winners.map((w) => fly(heap(w.amount, usual), from ?? potAt(), own(w.seat), 760, { lift: 1.15 }))).then(() => {
       if (gone || homed !== "going") return;
       homed = true;
       if (view.hand !== v.hand || view.phase !== "handOver") return;

@@ -1,4 +1,14 @@
 html, body { overflow: hidden; }
+/* Pictures among the letters (emoji: the awards' and the games' symbols). A table's Linux may have no font for them; then the
+   platform's own is loaded (Noto Color Emoji, fonts/LICENSE), once and only where one is shown. "Table Symbols" leaves alone what
+   text fonts draw in the colour of the words, such as suits and arrows; the awards' symbols are always pictures. */
+@font-face { font-family: "Table Symbols"; src: local("Noto Color Emoji"), local("Apple Color Emoji"), local("Segoe UI Emoji"), url(/shared/fonts/symbols.woff2) format("woff2");
+  unicode-range: U+200D, U+FE0F, U+2602, U+2614, U+261D, U+2668, U+2696, U+26A1, U+26CF, U+26FD, U+270B, U+1F000-1FAFF; }
+@font-face { font-family: "Table Pictures"; src: local("Noto Color Emoji"), local("Apple Color Emoji"), local("Segoe UI Emoji"), url(/shared/fonts/symbols.woff2) format("woff2"); }
+:root {
+  --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Table Symbols", serif;
+  --text: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Table Symbols", sans-serif;
+}
 /* A touch screen at a table (D-438): a long press or a drag never selects text, not on a card, a title or a game's
    own board; fields that take typing keep it. */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -627,7 +637,7 @@ button.copy:hover, button.copy.done { color: var(--brass); border-color: var(--b
 .stats-panel h4 { margin: 22px 0 10px; font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); font-weight: 500; }
 .awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
 .award { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 14px; text-align: center; background: var(--felt-deep); border: 1px solid var(--felt-line); border-radius: 14px; }
-.award-icon { font-size: 44px; line-height: 1.1; }
+.award-icon { font-family: "Table Pictures", var(--text); font-size: 44px; line-height: 1.1; }
 .award h3 { margin: 4px 0 0; font-family: var(--display); font-size: 22px; }
 /* The names in brass, or in their players' colours (D-239); the "," and "and" between them in white (D-242). */
 .award-holders { margin: 0; font-size: 19px; color: var(--ink); font-weight: 600; }
