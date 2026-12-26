@@ -118,7 +118,8 @@
 .he-coins { flex: 1; display: flex; justify-content: space-around; align-items: flex-end; }
 .he-coin { display: grid; justify-items: center; align-content: end; gap: 5px; min-width: 78px; height: 98px; cursor: grab; touch-action: none; color: #ffe3a0; font: 800 21px/1 var(--text); white-space: nowrap; } .he-coin > * { pointer-events: none; } .he-coin .he-chip.one { --c: 62px; } .he-coin .he-pile { --c: 46px; }
 .he-does { display: flex; gap: 12px; margin-top: 10px; } .he-does button { flex: 1; min-height: 56px; font-size: 24px; } .he-does button.primary { flex: 1.8; }
-.he-center.two .he-won h3 { font-size: 24px; } .he-center.two .he-won p { font-size: 19px; }
+/* Two pots, two winners: a line for each. */
+.he-center.two .he-verdict { flex-direction: column; gap: 3px; } .he-center.two .he-won h3 { font-size: 28px; }
 /* A closer look at the hands. */
 .he-hands .folded { opacity: .72; } .he-hands .folded em { color: #cfdcea; }
 .he-look { position: absolute; z-index: 9; left: 960px; top: 540px; box-sizing: border-box; width: 1420px; max-height: 1000px; padding: 20px 26px 24px; border-radius: 24px; background: rgba(16,30,50,.98); border: 3px solid #b98a43; box-shadow: 0 24px 90px #000; transition: transform .5s; }
@@ -127,6 +128,9 @@
 .he-hands { display: grid; gap: 10px; } .he-hands section { display: grid; grid-template-columns: 232px 1fr auto; gap: 22px; align-items: center; padding: 10px 16px; border-radius: 16px; background: rgba(255,255,255,.06); border-left: 8px solid var(--seat); } .he-hands section.won { background: rgba(242,198,92,.2); }
 .he-two { display: flex; gap: 8px; --w: 108px; } .he-five { display: flex; gap: 7px; --w: 88px; } .he-five .gtc.dim { filter: brightness(.5); } .he-five .own { box-shadow: 0 0 0 4px var(--seat); }
 .he-tell b { display: block; font: 700 32px/1.15 var(--display); color: #fff3d6; } .he-tell > span { display: block; font-size: 25px; line-height: 1.2; color: #f2c65c; } .he-tell em { display: inline-block; margin-top: 4px; font: 700 22px/1.2 var(--text); color: #fff; }
+/* The explanation: a row for each pot. */
+.he-why { display: grid; gap: 12px; margin-top: 16px; max-height: 860px; overflow-y: auto; } .he-why section { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: center; padding: 14px 20px; border-radius: 16px; background: rgba(255,255,255,.06); }
+.he-why h3 { margin: 0; font: 700 28px/1.15 var(--display); color: #ffe3a0; } .he-why h3 em { display: block; font: 800 44px/1.1 var(--text); color: #fff; } .he-why p { margin: 0; font-size: 25px; line-height: 1.32; color: #dfe6ee; } .he-why p + p { margin-top: 6px; } .he-why .who { color: #f2c65c; }
 /* Five hands and more: two columns, the words above the five cards. */
 .he-look.many { width: 1660px; } .he-look.many .he-shared { margin: 10px 0; --w: 86px; } .he-look.many .he-hands { grid-template-columns: 1fr 1fr; } .he-look.many section { grid-template: auto auto / auto 1fr; padding: 8px 14px; gap: 5px 18px; } .he-look.many .he-two { grid-row: 1 / 3; --w: 104px; } .he-look.many .he-five { --w: 64px; }
 .he-look.many .he-tell { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; } .he-look.many .he-tell b { font-size: 25px; } .he-look.many .he-tell > span { font-size: 20px; } .he-look.many .he-tell em { margin: 0; font-size: 20px; }
@@ -135,7 +139,7 @@
 .quarter .he-muck { left: 13px; top: 126px; width: 115px; height: 161px; --w: 115px; } .quarter .he-heap { left: 13px; top: 126px; width: 115px; height: 161px; }
 .quarter .he-board { left: 50%; right: auto; top: 50px; width: 136px; margin-left: -68px; flex-direction: column; gap: 11.6px; --w: 136px; }
 .quarter .he-below { left: 20px; right: 20px; top: 1066px; height: 200px; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px 14px; } .quarter .he-msg { order: -1; text-align: center; font-size: 25px; } .quarter .he-msg.result { flex: 0 0 100%; } .quarter .he-pot { font-size: 28px; } .quarter .he-pot b { font-size: 34px; } .quarter .he-says.far { display: none; } .quarter .he-below { flex-flow: column nowrap; } .quarter .he-potsays { font-size: 26px; } .quarter .he-below.he-end { flex-flow: row wrap; } .quarter .he-pot .he-pile { --c: 36px; }
-.quarter .he-verdict { flex-direction: column; gap: 2px; } .quarter .he-after.far { display: none; } .quarter .he-won h3 { font-size: 24px; } .quarter .he-won p { font-size: 19px; } .quarter.he-table .two .he-won h3 { font-size: 20px; } .quarter .two .he-won p { display: none; }
+.quarter .he-verdict { flex-direction: column; gap: 2px; } .quarter .he-after.far { display: none; } .quarter .he-won h3 { font-size: 24px; } .quarter .he-won p { font-size: 19px; } .quarter.he-table .two .he-won h3 { font-size: 20px; }
 .quarter .he-next { width: 176px; padding: 0 6px; font-size: 18px; } .quarter .he-verdict { white-space: normal; } .quarter .he-pause { min-height: 50px; padding: 0 14px; font-size: 18px; }
 .quarter .he-count { transform: none; } .quarter .he-count { width: 270px; } .quarter .he-count-v { font-size: 24px; } .quarter .he-count-v span { font-size: 16px; } .quarter .he-count-r { white-space: normal; font-size: 15px; line-height: 1.15; min-height: 35px; } .quarter .he-count-north { left: -46px; top: 98px; } .quarter .he-count-south { right: -46px; bottom: 98px; }
 .quarter .he-look, .quarter .he-look.many { width: 1040px; max-height: 1880px; } .quarter .he-look.many .he-hands { grid-template-columns: 1fr; }
@@ -158,6 +162,15 @@
 .he-final .words button { min-height: 40px; margin-top: 7px; padding: 0 20px; font-size: 17px; }
 /* Seen from a short side: upright and for one reader, between what the others own. */
 .quarter .he-final { width: 486px; height: 1150px; } .quarter .he-final .half.far { display: none; } .quarter .he-final > .won { top: 130px; } .quarter .he-final > .won .pic { width: 150px; height: 150px; } .quarter .he-final .words { left: 20px; right: 20px; top: 232px; bottom: auto; } .quarter .he-final h2 { font-size: 31px; } .quarter .he-final ol { left: 50px; right: 50px; width: auto; top: 560px; bottom: auto; }
+/* The words for one side only, the one the board faces (the setting "Words to both long sides" is off): one corner, one line, one
+   half of the sign and of the end, which then has the picture on top and the others on both sides of the words. */
+.one :is(.he-says, .he-after).far, .one .he-sign > div:first-child, .one .he-final .half.far, .one:not(.facing-north) .he-count-north, .one.facing-north .he-count-south { display: none; }
+/* The middle lies higher then (board.js): its words take the middle of the room down to the brass line. */
+.one:not(.quarter) .he-below { top: 350px; }
+.one:not(.quarter) .he-final { height: 430px; } .one:not(.quarter) .he-final > .won { top: 100px; } .one:not(.quarter) .he-final > .won .pic { width: 150px; height: 150px; }
+.one:not(.quarter) .he-final .words { top: 188px; bottom: auto; }
+.one:not(.quarter) .he-final ol { right: 34px; width: auto; top: 50%; bottom: auto; translate: 0 -50%; grid-template: repeat(4, 54px) / 290px 290px; grid-auto-flow: column; justify-content: space-between; row-gap: 8px; pointer-events: none; }
+.one:not(.quarter) .he-final ol:not(:has(li:nth-child(7))) { grid-template-rows: repeat(3, 54px); } .one:not(.quarter) .he-final ol:not(:has(li:nth-child(5))) { grid-template-rows: repeat(2, 54px); } .one:not(.quarter) .he-final ol:not(:has(li:nth-child(3))) { grid-template-rows: 54px; }
 /* Awards & Results: the platform's window in the look of the saloon car, only while this game is on the board. Its layout stays the platform's. */
 body:has(.he-table) .overlay.statistics.of-game { --felt: #3a121b; --felt-deep: #2a0b12; --felt-line: #7a4a34; --brass: #f2c65c; --brass-deep: #b98a43; --ink: #f7ecd2; --ink-soft: #d3bd95; --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
 body:has(.he-table) .overlay.statistics.of-game .stats-panel { border: 6px solid #d9a94e; border-radius: 26px; background: radial-gradient(ellipse at 50% 0, rgba(255,190,110,.2), transparent 60%), linear-gradient(165deg, #43141f, #22080f); box-shadow: inset 0 0 0 5px #22080f, inset 0 0 0 7px rgba(242,198,92,.5), 0 0 0 10px #4a2a16, 0 0 0 13px #1c0d08, 0 30px 100px #000; }

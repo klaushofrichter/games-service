@@ -5,7 +5,7 @@ import { bestHand, compareScores, newDeck, RANKS, shuffle, type Card } from "../
 import { think } from "./ai/agent.ts";
 import { CHARACTER_IDS, type CharacterId } from "./ai/characters.ts";
 import { FACES, pictureFor, portraitFor } from "./people.ts";
-import { inWords, why, withA } from "./words.ts";
+import { beside, inWords, why, withA } from "./words.ts";
 import { blindAt, legLeft, legOf, legsFor, partsOf } from "./journey.ts";
 
 export const STREETS = ["preflop", "flop", "turn", "river"] as const;
@@ -19,6 +19,24 @@ export interface Winner {
   why?: string;
   /** The five cards that won, for the board to light up. */
   best?: Card[];
+  /** Has the best hand of all with others, who share with them; or a better hand than theirs had no part in this pot. */
+  equal?: boolean;
+  side?: boolean;
+  /** What tells the hand from another winner's of the same name ("a ten"). */
+  beside?: string;
+}
+
+/** One pot of a showdown, for the explanation: who paid what into it, who could win it, and who did. */
+export interface Pot {
+  amount: number;
+  paid: Record<number, number>;
+  /** What a player had to put in altogether to take part, and who was all in with exactly that. */
+  upTo: number;
+  allIn: number[];
+  can: number[]; // did not fold and paid enough, the best hand first
+  won: Record<number, number>;
+  says: string;
+  why: string;
 }
 
 export interface State {
@@ -56,7 +74,7 @@ export interface State {
   callOnly: number[];
   toAct: number | null;
   lastAction: { seat: number; action: string; amount: number } | null;
-  result: { winners: Winner[]; shown: Record<number, Card[]>; byFold: boolean } | null;
+  result: { winners: Winner[]; shown: Record<number, Card[]>; byFold: boolean; back?: { seat: number; amount: number }; pots?: Pot[] } | null; // back: what nobody matched
   over: boolean;
   /** The result stays until somebody asks for the next hand (paused at the table, or the setting says wait). */
   held: boolean;
@@ -267,7 +285,21 @@ function onward(s: State, ctx: GameContext) {
 }
 const someone = (ctx: GameContext) => ctx.seats.some((x) => x.kind === "human");
 
-function awardPots(s: State): Winner[] {
+/**
+ * What a player bet beyond what anybody else put in was never at stake: it goes back before the pot is shared out, and
+ * counts neither as won nor as part of the pot (D-477).
+ */
+function giveBack(s: State): { seat: number; amount: number } | undefined {
+  const [most, next] = Object.entries(s.contrib).map(([k, amount]) => ({ seat: Number(k), amount })).sort((a, b) => b.amount - a.amount);
+  if (!most || !s.inHand.includes(most.seat)) return undefined;
+  const amount = most.amount - (next?.amount ?? 0);
+  if (amount <= 0) return undefined;
+  s.contrib[most.seat] -= amount;
+  s.stacks[most.seat] += amount;
+  return { seat: most.seat, amount };
+}
+
+function awardPots(s: State): { winners: Winner[]; pots: Pot[] } {
   // Side pots: one layer per distinct contribution level.
   const levels = [...new Set(Object.values(s.contrib))].filter((x) => x > 0).sort((a, b) => a - b);
   const won: Record<number, number> = {};
@@ -279,6 +311,7 @@ function awardPots(s: State): Winner[] {
   }
   let prev = 0;
   let lastWinners: number[] = [];
+  const pots: Pot[] = [], short = (x: number) => s.names[x].replace(/ \(AI\)$/, "");
   for (const level of levels) {
     let amount = 0;
     for (const c of Object.values(s.contrib)) amount += Math.max(0, Math.min(c, level) - prev);
@@ -293,23 +326,38 @@ function awardPots(s: State): Winner[] {
     const leftOfDealer = (x: number) => (s.seats.indexOf(x) - s.seats.indexOf(s.dealer) - 1 + 2 * n) % n;
     const ordered = [...winners].sort((a, b) => leftOfDealer(a) - leftOfDealer(b));
     const share = Math.floor(amount / winners.length);
-    ordered.forEach((w, i) => (won[w] = (won[w] ?? 0) + share + (i < amount - share * winners.length ? 1 : 0)));
+    // The same players can win it as the layer before (or none): it belongs to that pot.
+    let p = pots.at(-1);
+    if (!p || (eligible.length && eligible.length !== p.can.length)) {
+      const can = [...eligible].sort((x, y) => compareScores(hands[y].score, hands[x].score)), best = hands[can[0]], next = can.find((x) => compareScores(best.score, hands[x].score) > 0);
+      pots.push((p = { amount: 0, paid: {}, upTo: level, allIn: [], can, won: {}, says: withA(inWords(best.score)), why: next === undefined ? "" : why(best, hands[next], short(next)) }));
+    }
+    p.amount += amount;
+    if (eligible.length) (p.upTo = level), (p.allIn = eligible.filter((x) => s.allIn[x] && s.contrib[x] === level));
+    for (const [k, c] of Object.entries(s.contrib)) if (c > prev) p.paid[Number(k)] = (p.paid[Number(k)] ?? 0) + Math.min(c, level) - prev;
+    for (const [i, w] of ordered.entries()) {
+      const gets = share + (i < amount - share * winners.length ? 1 : 0);
+      won[w] = (won[w] ?? 0) + gets;
+      p.won[w] = (p.won[w] ?? 0) + gets;
+    }
     lastWinners = winners;
     prev = level;
   }
   for (const [seat, amount] of Object.entries(won)) s.stacks[Number(seat)] += amount;
-  // The most first; why: against the best hand that won nothing.
-  const lost = s.inHand.filter((x) => !(won[x] > 0)).sort((x, y) => compareScores(hands[y].score, hands[x].score))[0];
+  // The most first; why: against the best hand that is worse, whether it won a side pot or nothing.
+  const byHand = [...s.inHand].sort((x, y) => compareScores(hands[y].score, hands[x].score));
   const top = s.inHand.filter((x) => s.inHand.every((y) => compareScores(hands[x].score, hands[y].score) >= 0));
-  return Object.entries(won).map(([k, amount]) => {
-    const seat = Number(k), h = hands[seat], equal = top.length > 1 && top.includes(seat);
-    return { seat, amount, hand: h.name, best: h.cards, says: withA(inWords(h.score)), why: equal ? "equal hands share the pot" : lost !== undefined && compareScores(h.score, hands[lost].score) > 0 ? why(h, hands[lost], s.names[lost].replace(/ \(AI\)$/, "")) : "" };
+  const winners = Object.entries(won).map(([k, amount]) => {
+    const seat = Number(k), h = hands[seat], card = Object.keys(won).map((x) => beside(h, hands[Number(x)])).find(Boolean), equal = top.length > 1 && top.includes(seat), lost = byHand.find((x) => compareScores(h.score, hands[x].score) > 0);
+    return { seat, amount, hand: h.name, best: h.cards, says: withA(inWords(h.score)), ...(card && { beside: card }), ...(equal && { equal }), ...(!top.includes(seat) && { side: true }), why: equal ? "equal hands share the pot" : lost !== undefined ? why(h, hands[lost], short(lost)) : "" };
   }).sort((x, y) => y.amount - x.amount);
+  return { winners, pots };
 }
 
 function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State; events: GameEvent[] } {
   ctx.clearTimer("turn");
-  let winners: Winner[];
+  const back = giveBack(s);
+  let winners: Winner[], pots: Pot[] | undefined;
   const shown: Record<number, Card[]> = {};
   if (byFold) {
     const w = s.inHand[0];
@@ -318,10 +366,10 @@ function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State
     winners = [{ seat: w, amount, hand: null, why: "everybody else folded" }];
   } else {
     while (s.board.length < 5) s.board.push(s.deck.shift()!);
-    winners = awardPots(s);
+    ({ winners, pots } = awardPots(s));
     for (const x of s.inHand) shown[x] = s.holes[x];
   }
-  s.result = { winners, shown, byFold };
+  s.result = { winners, shown, byFold, ...(back && { back }), ...(pots && { pots }) };
   tally(s, winners, byFold);
   for (const w of winners) {
     const st = s.stats[w.seat];
