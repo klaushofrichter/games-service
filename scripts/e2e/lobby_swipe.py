@@ -15,7 +15,7 @@ Screenshots: lobby-swipe-mid.png (mid-drag), lobby-swipe-button.png (an arrow's 
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import api, errors, start_table, wait, watch
+from common import errors, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -24,10 +24,7 @@ BASE = f"http://127.0.0.1:{PORT}"
 KEY = "swipek"
 GAP = 6  # games-pager.js PAGE_GAP
 
-
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
+a = table_api(BASE, KEY)
 
 DOT = "() => document.querySelector('.pager .dot.on').dataset.pageTo"
 # The strip's state: the track's x, the pages beside it, the first tile shown, and every title in sight in the view.

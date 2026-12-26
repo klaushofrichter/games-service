@@ -326,7 +326,9 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   // The game's clock went on after waiting for the board (D-396): boards and the phones that have everything get the
   // timers' new deadlines; a phone with messages still held gets them with those.
   table.on("timers", () => {
-    const text = JSON.stringify(envelope("game", "timers", timingNow()));
+    const timing = timingNow();
+    if (!Object.keys(timing.timers).length) return; // none runs, as the last message said: nothing to draw again
+    const text = JSON.stringify(envelope("game", "timers", timing));
     for (const c of clients) if (c.role === "board" || (c.role === "deck" && !held.has(c))) sendText(c.ws, text);
   });
   // A game's data on the table changed (D-302): its board and its players' phones keep their copies in step.

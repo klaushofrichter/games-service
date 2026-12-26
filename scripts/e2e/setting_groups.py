@@ -15,7 +15,7 @@ Screenshots (device scale 2) of each, with groups, into OUT.
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import REPO, api, errors, join_phone, start_table, wait, watch
+from common import REPO, errors, join_phone, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -23,10 +23,7 @@ PORT = 8167
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "groups"
 
-
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
+a = table_api(BASE, KEY)
 
 def shown(page, sel):
     """The texts of the visible elements matching sel, in order."""

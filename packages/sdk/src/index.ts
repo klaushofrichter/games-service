@@ -61,21 +61,12 @@ export interface AiContext {
 export type StepResult<S> = { state: S; events?: GameEvent[] } | { reject: string };
 
 /**
- * onSeatLeft's way of ending the game with its own reason (D-119).
- * @deprecated Unused since D-355, like onSeatLeft; removed in the next release.
- */
-export interface SeatLeftEnd {
-  end: { text: string; highlights?: Record<string, unknown> };
-}
-
-/**
  * One step of a game as the Game Viewer and log readers see it (D-120): a player's move (`intent`, refused ones too), a
  * timer, a player joining, or another player taking over a seat, with the game's state before and after it. Only for
  * finished games, so it may reveal everything. `names` maps seats to player names.
  */
 export interface StepInfo<S = unknown> {
-  /** `seatLeft` is never given since D-355 (only logs from before the log change had it); it goes in the next release. */
-  kind: "intent" | "timer" | "seatJoined" | "seatLeft" | "seatChanged";
+  kind: "intent" | "timer" | "seatJoined" | "seatChanged";
   /** The seat that moved, joined or was taken over; null for a timer. */
   seat: number | null;
   intent?: Intent;
@@ -125,13 +116,6 @@ export interface GameDefinition<S = unknown> {
    * the name it started with. An input like any other: logged and replayed.
    */
   onSeatChanged?(state: S, seat: SeatInfo, ctx: GameContext): StepResult<S>;
-  /**
-   * Never called (D-355): a running game never loses a player (D-159; the board exchanges players instead,
-   * onSeatChanged), and logs from before the log change, the only ones that had players leave, are no longer replayed.
-   * Games drop it; it stays in the type for one release so that a game still defining it keeps compiling.
-   * @deprecated Never called since D-355; removed in the next release.
-   */
-  onSeatLeft?(state: S, seat: number, ctx: GameContext): StepResult<S> | "end" | SeatLeftEnd;
   /**
    * Can the game go on without this seat (D-119)? Asked when its player's phone goes away. `true`: go on; the seat
    * waits for them, and the board offers to exchange them (D-144, D-159). `{ wait: text }`: the game needs this player:

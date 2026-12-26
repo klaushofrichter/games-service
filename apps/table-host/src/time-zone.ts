@@ -38,13 +38,18 @@ export interface ComputerTimeZone {
  */
 export function timeZoneUrlOf(url: string | undefined): string | undefined {
   if (!url) return undefined;
+  return localPage("TABLE_TIME_ZONE_URL", url, "http://127.0.0.1:PORT/…");
+}
+
+/** `url` as the address of a page on this computer; else an Error that names the variable it came from. */
+export function localPage(name: string, url: string, example: string): string {
   let u: URL;
   try {
     u = new URL(url);
   } catch {
-    throw new Error(`TABLE_TIME_ZONE_URL is not an address: ${url}`);
+    throw new Error(`${name} is not an address: ${url}`);
   }
-  if (u.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(u.hostname) || u.username || u.password) throw new Error(`TABLE_TIME_ZONE_URL must be a page on this computer (http://127.0.0.1:PORT/…), not ${url}`);
+  if (u.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(u.hostname) || u.username || u.password) throw new Error(`${name} must be a page on this computer (${example}), not ${url}`);
   return u.toString();
 }
 

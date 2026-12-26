@@ -13,7 +13,7 @@ A Table Host of its own (port 8153).
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import api, errors, open_board, start_table, wait, watch
+from common import errors, open_board, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -21,10 +21,7 @@ PORT = int(os.environ.get("PORT", "8153"))
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "touch-scroll-e2e"
 
-
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
+a = table_api(BASE, KEY)
 
 # Scenarios of a scroller drawn anew (D-377), run in the board's page with the board kit's touchScroll; returns what went
 # wrong. The bar may hide only when there is really less to scroll, and then within two frames.

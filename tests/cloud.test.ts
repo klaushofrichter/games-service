@@ -77,6 +77,7 @@ describe("cloud service", () => {
     // The USB stick's guide (D-414, D-419): served too, since the Linux guide links it relatively, and the download
     // section's box links it here.
     const stick = await fetch(`${base}/docs/install/usb-stick.md`);
+    expect((await fetch(`${base}/docs/install/write-usb-stick.md`)).status).toBe(200); // linked from it (D-484)
     expect(stick.status).toBe(200);
     expect(stick.headers.get("content-type")).toMatch(/^text\/markdown/);
     expect(await stick.text()).toMatch(/^# Game Table on a USB stick\n[\s\S]*## Write the stick/);

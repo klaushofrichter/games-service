@@ -15,7 +15,7 @@ only for a harvest (D-245); once the game starts the window goes and the row is 
 """
 import math, os, sys
 from playwright.sync_api import sync_playwright
-from common import REPO, api, errors, start_table, wait, watch
+from common import REPO, errors, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -26,10 +26,7 @@ W, H = 1920, 1080
 ROT = {"south": 0, "west": 90, "north": 180, "east": -90}
 ORCHARDS = 20
 
-
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
+a = table_api(BASE, KEY)
 
 def box(page, sel):
     return page.evaluate("(s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }", sel)

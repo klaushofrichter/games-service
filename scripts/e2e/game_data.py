@@ -13,7 +13,7 @@ A Table Host of its own (port 8152), without the cloud service.
 """
 import json, os, re, sys, tempfile
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, open_board, REPO, start_table, table_down, wait, watch
+from common import REPO, errors, join_deck, open_board, start_table, table_api, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -23,10 +23,7 @@ KEY = "game-data-e2e"
 DATA = tempfile.mkdtemp(prefix="e2e-game-data-")
 GAMES = os.path.join(REPO, "tests", "fixtures", "store-games")
 
-
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
+a = table_api(BASE, KEY)
 
 def start():
     return start_table(PORT, TABLE_KEY=KEY, PUBLIC_URL=BASE, GAMES_DIR=GAMES, SHOW_TEST_GAMES="1", DATA_DIR=DATA)

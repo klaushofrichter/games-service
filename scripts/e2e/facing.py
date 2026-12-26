@@ -8,17 +8,14 @@ The east arrow faces the game east: the table's facing and the game's `info.fron
 """
 import os, sys, re
 from playwright.sync_api import sync_playwright
-from common import REPO, api, errors, join_deck, start_table, wait, watch
+from common import REPO, errors, join_deck, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
 BASE = "http://127.0.0.1:8141"
 KEY = "facek"
 
-
-def a(method, path, body=None):
-    return api(method, path, body, base=BASE, key=KEY)
-
+a = table_api(BASE, KEY)
 
 OVERLAPS = """() => {
   const els = [...document.querySelectorAll('#corners .corner, #lobby-button, #settings-button, #tools-button, #flip-button')]

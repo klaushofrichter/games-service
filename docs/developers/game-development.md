@@ -8,7 +8,9 @@ request.
 - **Platform:** this repository, `games-service` (public): the Table Host that runs games, the board and phone pages,
   the SDK, the cloud service at `https://games.skylar.technology`.
 - **Short index for language models:** [`/llms.txt`](../../llms.txt), also served at
-  `https://games.skylar.technology/llms.txt`; this whole page at `https://games.skylar.technology/llms-full.txt`.
+  `https://games.skylar.technology/llms.txt`; this page at
+  `https://games.skylar.technology/docs/game-development.md`, and with the index and the Docker runbook in one file at
+  `https://games.skylar.technology/llms-full.txt`.
 - **Example game repository:** [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) (public): Chess, Backgammon, Skat and others in a repository of their own, with
   the test setup and CI against this repository (section 15).
 - **Reference games in this repository:** `games/coin-flip` (the smallest complete game: simultaneous turns, timers,
@@ -114,7 +116,7 @@ A game is one folder; the folder name is the game's id (`a-z`, `0-9`, `-`).
 | `deck.js` | no | The phone UI module. Without it the phone shows the seat's view as JSON. |
 | `board.css`, `deck.css` | no | Styles; load them from the module with `useStyles("/games/<id>/board.css")`. |
 | `how-to-play.md` | yes, in practice | Rules for players, opened from **Rules** on every phone (section 11). |
-| `assets/` | no | Images, SVG, sounds, extra CSS or JS the UIs load, at `/games/<id>/assets/…`. `ctx.assetUrl(path)` takes the path inside `assets/`: `assetUrl("img/hex.svg")` is `/games/<id>/assets/img/hex.svg` (not `assetUrl("assets/img/hex.svg")`). |
+| `assets/` | no | Images, SVG, sounds, extra CSS or JS the UIs load, at `/games/<id>/assets/…`. `ctx.assetUrl(path)` takes the path inside `assets/`: `assetUrl("img/hex.svg")` is `/games/<id>/assets/img/hex.svg` (not `assetUrl("assets/img/hex.svg")`). Sounds and WebAssembly are sent without a type of their own (`application/octet-stream`): `fetch` them and use the bytes (`decodeAudioData`, `WebAssembly.instantiate`, not `instantiateStreaming`). |
 
 The host serves exactly `board.js`, `deck.js`, their CSS, `how-to-play.md` and `assets/` to browsers, never `rules.ts` or the manifest. Built-in games import
 the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories import it by name
@@ -140,6 +142,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
   ],
   "ai": { "supported": true, "options": [] },
   "simulation": { "supported": true, "headless": true },
+  "lobby": "example",
   "viewer": { "columns": [{ "key": "round", "label": "Round" }, { "key": "guess", "label": "Guess" }, { "key": "coin", "label": "Coin" }, { "key": "score", "label": "Score" }] }
 }
 ```
@@ -150,14 +153,14 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | --- | --- |
 | `id`, `name`, `description` | Id (= folder name), the name shown everywhere, one sentence for the game menu. `{key}` in the description names a setting and shows its value: the default on the game's tile, and the value being chosen in the window that chooses the game ("be the first to {target} points", D-238). |
 | `version` | Calendar version `YYYY.MM.DD.N` (section 13). |
-| `sdk` | The SDK version range the game is written for (`"^0.1"` today). |
+| `sdk` | The SDK version range the game is written for (`"^0.1"` today). The table doesn't check it yet. |
 | `players` | `{ "min", "max" }` or a list of allowed counts, 1–8. |
 | `turnModel` | `"sequential"` or `"simultaneous"`. The rules decide who may act; the platform uses it to schedule AI players (in a simultaneous game an AI waiting out its pause keeps its place when someone else moves). |
 | `seatLayouts` | Table layouts (1, 2, 4, 6, 8 seats) the game can be played in. `1` is one seat at the south, for solo games (D-282). |
 | `edges` | Edges seats may be on; must include `north` and `south`. |
 | `localSeat` | Optional edge for a single person at the table when everyone else is remote or AI (they are moved there at the start). For games whose board has a front, like chess. |
 | `dynamicPlayers` | `true`: people who join during a game get a free seat and `onSeatJoined` is called. Default `false`: newcomers wait for the next game. |
-| `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default?, label?, when?, random?, hints?, labels?, pictures?, group? }`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. `pictures: { value: { image?, detail? } }` makes a choice a picture choice: a window of cards instead of a pulldown (section 9, *Settings: the table's and the game's*). `group: { id, title, note? }` on a setting starts a group of settings, with a heading and a line between groups; the group runs to the next one, and later settings may name it again by its `id` (section 9, *Groups of settings*). On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
+| `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default, label?, when?, random?, hints?, labels?, pictures?, group? }`. Give every setting a `default`: the schema doesn't ask for it, but without one an `int`, `number` or `enum` setting keeps the game from being chosen, and the others reach the rules as `undefined`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. `pictures: { value: { image?, detail? } }` makes a choice a picture choice: a window of cards instead of a pulldown (section 9, *Settings: the table's and the game's*). `group: { id, title, note? }` on a setting starts a group of settings, with a heading and a line between groups; the group runs to the next one, and later settings may name it again by its `id` (section 9, *Groups of settings*). On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
 | `ai` | `{ supported, options, timeoutSeconds = 20 (1–600), worker = false, hostConfig = [], notice? }`. `options` uses the settings format (e.g. a play style), plus `random: true` on an enum to give each new AI player a random value (D-226); each AI player has its own values, shown beside its name in the board's settings. `notice` (up to 600 characters, plain text, `https://` links become links) shows under the AI player's options on the board: credit and licence for an engine the AI uses (D-224). Section 7. |
 | `simulation` | `{ supported, headless }`: AI-only games for testing, without a board. |
 | `boardIntents` | Intent names players may also send by touching the board (section 9). |
@@ -168,7 +171,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `viewer` | `{ columns: [{ key, label }] }`: up to four extra columns in the Game Viewer, filled by `describe` (section 12). |
 | `storage` | `true`: the game keeps data on the table between games, such as favourites; its board and phones get `ctx.store` (section 10, *Data the game keeps on the table*). |
 | `lobby` | Where the lobby lists the game (D-425): `featured` (first, in a brass frame marked *Featured*: the games people should find first), `standard`, or `example` (last, marked *Developer example*: a game mostly of interest to developers, such as Coin Flip). By name within each; test games come after all of them. `preview` (D-426) is an experiment, not ready to be played elsewhere: listed last, after test games, its tile marked *Local Preview* with a dashed outline, and shown **only on tables started with `scripts/local-table.sh`** (which sets `SHOW_PREVIEW_GAMES=1`). The game's folder may still be checked out or installed anywhere (an extra repository, the mini PC, the packages, the USB stick): every other table hides it and refuses it by id, and the website gives it no page. Without the field the platform's own list decides (`LOBBY_DEFAULTS`: a few showcase games of extra-games are featured), else `standard`. Older tables ignore the field, but not the value `preview`: a table or game service from before D-426 finds such a manifest invalid (the table skips the game; the service refuses the bundle of the whole repository), so keep a preview off a repository's released branch until both know it. |
-| `remoteBoardControl`, `saveGame`, `deck`, `permissions`, `seatConstraints`, `test` | Rarely needed; see the schema. `test: true` hides a game unless the table shows test games; where it shows, its lobby tile is marked *Test game* (D-437). |
+| `remoteBoardControl`, `saveGame`, `deck`, `permissions`, `seatConstraints`, `test` | Rarely needed. `remoteBoardControl: false` keeps remote boards from operating the table during the game (default `true`). `saveGame: true` lets the board control API save and end a running game; nothing resumes a save yet. `deck`, `permissions` and `seatConstraints` (and `ai.hostConfig`, `simulation.headless`) are accepted, but the platform doesn't use them. `test: true` hides a game unless the table shows test games; where it shows, its lobby tile is marked *Test game* (D-437). |
 
 ## 5. The rules (`rules.ts`)
 
@@ -262,10 +265,6 @@ characters, and an error counts as `true`. With `{ wait }` the game pauses until
 the board shows the text (e.g. "Partners can't go on without a full team."). A question about the state: it must not
 change anything.
 
-**`onSeatLeft(state, seat, ctx)`** → deprecated and never called (D-355): a running game never loses a player
-(section 6), and the logs from before 30 November 2026 that had players leave are no longer replayed. Drop it; it stays
-in the SDK types until the next release, so a game that still has it keeps compiling.
-
 **`ai`, `aiFallback`** → section 7. **`describe`** → section 12.
 
 ### The SDK
@@ -349,7 +348,8 @@ What this means for a game:
   AI player's own values in `options` (every option, the manifest's default for one it lacks), and the log's `start`
   record has them. Give every option a `label` and, for a choice, `labels`/`hints` in plain words: the group shows
   them as the AI player's own window does.
-- **Pace:** the platform pauses about 0.8 s before an AI acts (`AI_DELAY_MS`), lets it move only once the table's
+- **Pace:** the platform pauses about 0.8 s before an AI acts (`AI_DELAY_MS`; not when the same AI player moves
+  again right after its own move), lets it move only once the table's
   board has shown everything so far (section 9), and phones get an AI's move once the board has shown it. Do not add
   artificial delays in `ai()`; let the board stage moves.
 - **Simulations** (`"simulation": { "supported": true }`): AI-only games without a board, for testing and AI tuning;
@@ -370,7 +370,8 @@ What this means for a game:
 ```
 
 **On the phones** the result page shows the text and the table. A game may put something of its own above them (D-470): its
-`deck.js` exports `result(summary, { seat, name, color, assetUrl })` beside `mount` and returns markup, or `""`. It gets the
+`deck.js` exports `result(summary, { seat, name, color, assetUrl })` beside `mount` and returns markup, or `""`. `color(seat)`
+is a function that gives a seat's colour; `seat` is `null` on a phone without a seat. It gets the
 same summary (put what it needs into `highlights`), draws for the player of `seat`, loads its styles with `useStyles`, and is
 called again whenever the page is drawn, so it keeps no state. Hold'em shows the player's place and how their points went.
 
@@ -380,6 +381,7 @@ called again whenever the page is drawn, so it keeps no state. Hold'em shows the
 - **`awards`** (optional): the Awards and Results window's trophies. `mostAward(base, scores, value?)` and
   `leastAward(base, scores, value?)` build one from `[{ seat, score }]` and return `null` when nobody stands out: one
   player or everyone tied, and for `mostAward` also a best score of 0 or less. The platform drops awards that nobody or every player holds; in a game for one player an award is what that player earned, and is kept (list only the earned ones, as FreeCell does).
+  Longer texts are cut: title 60 characters, blurb 140, value 40.
   **Offer 12 or more** (D-231): only those where someone stands out are shown, so a game needs many to have a few
   for every player at the end. There is no limit; the window shows them all.
 - **The platform adds** each seat's final player (`players`), a moves-and-thinking-time table (`play`) read from the
@@ -392,8 +394,9 @@ called again whenever the page is drawn, so it keeps no state. Hold'em shows the
   times (a chess clock) keeps them itself with `ctx.now()`. Your game needs no code for this.
 
 The board keeps the game's final screen until someone taps **Awards and Results**, so the end can be seen. That
-opens Awards and Results (`isOver`'s awards and table), whose *Done* leads to the results in the lobby; a game
-without awards or a table shows **Show result** instead, straight to the results (D-216). If the board UI replays
+opens Awards and Results (`isOver`'s awards and table, and the platform's table of moves), whose *Done* leads to the
+results in the lobby. Only a game with none of these, where nobody made a move, shows **Show result** instead, straight
+to the results (D-216). If the board UI replays
 moves (section 9), the button waits for it.
 
 ## 9. The board UI (`board.js`)
@@ -418,26 +421,36 @@ export function mount(root, ctx) {
 ```
 
 - **The surface** is 1920 × 1080 logical pixels, scaled to the screen; `root` covers it. Seats sit around the edges
-  (`info.seatPositions`), so keep the middle for the game and the edges for seat plates (`seatPlates()` draws them
-  with names, colours and whose turn it is).
+  (`info.seatPositions`), so keep the middle for the game and the edges for seat plates (`seatPlates(layer, info,
+  extra, { active })` draws them with names and colours; `extra(seat, player)` returns markup for a second line, and
+  `active` is the seat whose turn it is, which you pass).
 - **Lists that scroll:** the table's screen is touched with fingers, and the browser's thin scrollbar is hard to hit.
   `touchScroll(element)` from the board kit gives an element that scrolls up and down a wide bar of its own and lets
   one finger or two drag the content, whichever way the board is turned; call it once: it follows the content when
   it is drawn anew. The platform's own windows use it.
+- **Also in the kit:** `W`, `H` (1920, 1080), `ROT` (degrees per edge), `svg(tag, attrs, parent)`, `inkOn(color)` (dark
+  or white text for a background), `seatName(edges, seat)` ("southwest"), `audio()` (the page's AudioContext),
+  `noTapAfterDrag(el, wasDrag)`, and `localFrame(el)`, which returns `(dx, dy) => { x, y }`: a finger's movement on the
+  screen in the element's own directions, however the board is turned and scaled. Use it for dragging.
 - **Facing:** a game on the table's board faces `north` or `south` (the turn button switches), or any of the four
   edges with `"facing": "any"` (the corner arrows, D-227); remote boards turn to
   their player. Draw for `info.frontEdge` / `info.rotation` (degrees: south 0, west 90, north 180, east −90). Text
   should face the reader it is for.
 - **Platform buttons:** the gear, the turn button, the *Advanced* button and (while anyone watches) the watchers'
-  eye sit along the bottom edge from the bottom-left corner, up to about 300 px (from the bottom-right when
-  `lobbyButton` is bottom-left); the *Lobby* button is in the manifest's `lobbyButton` corner. With `"facing": "any"`
+  eye sit along the bottom edge from the bottom-left corner, up to about 300 px (when `lobbyButton` is
+  bottom-left: from the bottom-right corner, up to about 370 px). While a table has lost the game service, a note up to
+  430 px wide stands beside them; taps go through it. The *Lobby* button is in the manifest's `lobbyButton` corner. With `"facing": "any"`
   the four corner arrows (58 px, 32 px from each corner) stay too, and the *Lobby* button sits beside its corner,
   about 100–220 px along the edge. Keep those clear.
 - **`update(view, events, info)`** is called with every change (and when `info` changes, with `events` empty). Make
   it cheap and idempotent: redraw from `view`, animate only `events` you have not shown yet.
+  The platform sends two events of its own: `{ name: "paused", data: { reason: "ai" | "player" | "exchange", playerId? } }`
+  and `{ name: "resumed" }`. Ignore names you don't know, and don't use these two.
 - **`whenIdle()`** (strongly recommended if you animate): resolve when every event sent so far has been shown. The
   platform waits for it before an AI player moves, before phones see an AI's move, before the phones say who won (D-461), and before **Awards and Results**; the
-  table's own board paces the game (remote boards don't), and after 20 s without an answer the platform goes on. Without
+  table's own board paces the game (remote boards don't). Without an answer the platform goes on after 20 s
+  for AI moves and the phones, and after 60 s for the phones' result; **Awards and Results** waits without a limit, so a
+  `whenIdle()` that never resolves leaves the board without its way on. Without
   it the platform assumes the board shows everything at once. Never let it wait forever (resolve when nothing is
   queued).
 - **Moves on the board:** list intent names in `boardIntents`; `ctx.act(seat, name, payload)` sends one for a seat in
@@ -461,6 +474,9 @@ export function mount(root, ctx) {
 - **Sound:** `playSound(info, name, make)` from the board kit plays only when the table's sound is on (`info.sound`).
   A browser other than the table's kiosk plays it only after the board has been touched; the platform wakes it on the
   first tap and shows *Tap to turn the sound on* until then (D-195), so a game does nothing about it.
+  `make(audio, t0, out)` schedules Web Audio nodes from time `t0` and connects them to `out`;
+  `ping(audio, out, t, { freq, partials, decay, gain })` is a ready struck tone. A phone's `info` has no `sound`, so
+  `playSound` always plays there.
 - **Performance:** the board may be a modest PC driving a large screen. Avoid endless CSS animations on large layers
   and rebuilding big SVG or DOM trees per frame; split static and moving layers, update only what changed, and move
   pieces with transforms or the Web Animations API (one animation along the whole path, not a step per frame).
@@ -474,6 +490,7 @@ designs, each with all 52 cards, for the board and the phones.
 import { useStyles } from "/shared/board-kit.js";
 import { cardSet } from "/shared/cards.js";
 useStyles("/shared/cards.css");
+// inside mount(root, ctx): your own pictures need ctx.assetUrl
 const CARDS = cardSet({
   deck: 32,                          // 52, 36, 32, 24, 20, or the ranks: "A23456"
   designs: ["classic", "travel"],    // the ones your game offers, its standard first; you always pick
@@ -500,7 +517,7 @@ el.innerHTML = CARDS.card("Qh", { design: info.prefs?.cards });   // its width i
   board's settings, `CARDS.backs` has their pictures' addresses (`art`).
 - **The design is a look, not a rule:** offer it in the board's settings with `CARDS.options()` as a pref. Older or foreign ids
   become your standard (`CARDS.design(id)`).
-- The designs, with pictures of all cards: [the card library](../cards/README.md) (`classic`, `modern`, `travel`, `sky`, `english`,
+- The designs, with pictures of all cards: [the card library](https://github.com/klaushofrichter/games-service/blob/main/docs/cards/README.md) (`classic`, `modern`, `travel`, `sky`, `english`,
   `berlin`, `mosaic`, `botanical`, `linea`, `speakeasy`). A new one goes into the library with all 52 cards and a joker; then run
   `scripts/card-pages.py` for its pages. `scripts/e2e/cards.py` checks them all. A change there shows in every game that offers the design, whatever the game's version.
 - **Four suit colors**, as on tournament cards (clubs black, spades green, hearts red, diamonds orange): `CARDS.card(c, { design, four: true })`,
@@ -643,8 +660,9 @@ export function mount(root, ctx) {
 - **`ctx.send(name, payload)`** submits an intent and resolves with `{ ok, reason }`; a rejection is shown to the
   player as a toast by the platform. For the manifest's `quietIntents` it sends the newest of each name only (*Talking
   to the game without a move* below), and any other intent goes after the quiet ones still waiting (D-408).
-  `ctx.toast(text)` floats a message over the top of the screen for 3 s; `ctx.vibrate(ms = 40)` buzzes (the phone
-  also vibrates by itself when `myTurn` comes).
+  `ctx.toast(text)` floats a message over the top of the screen for 3 s; `ctx.vibrate(ms = 40)` buzzes. The phone
+  vibrates by itself only for a view with `myTurn: true` that comes without events; a turn that starts with someone's
+  move usually has events, so call `ctx.vibrate()` yourself when `myTurn` becomes true.
 - **`update(view, events, info)`** is called with every change, and again when `info` or the lobby changes, then
   with `events` empty (as on the board): each message's events come once.
 - **`myTurn: true`** in the seat's view brings the game's tab forward when it becomes true.
@@ -662,7 +680,7 @@ the move means. The test game `games/card-sling` is the smallest example; Last C
 - **Live gestures:** `ctx.gesture(data)` on the phone sends a small JSON object (at most 512 characters as JSON) to every board,
   local and remote, where the game's `gesture(seat, data)` hook gets it. No rules run, nothing is logged or replayed,
   nothing reaches other phones; only the sling's own fields reach the boards (`id`, `f`, `x`, `a`, `end`, and `item` as a flat object of
-  short strings, numbers and booleans; D-202), so draw an `item` only through code that accepts known values; the
+  at most 12 fields, names up to 20 characters, strings up to 40, numbers and booleans; anything else is dropped; D-202), so draw an `item` only through code that accepts known values; the
   host drops gestures while no game is active (also while paused), from players without a seat, and more
   than one per 8 ms from a phone. The move itself is still an intent.
 - **On the phone,** `slingDeck(area, ctx, opts)` from `/shared/sling.js` makes every element with `data-sling="<id>"`
@@ -687,7 +705,7 @@ the move means. The test game `games/card-sling` is the smallest example; Last C
   current in `update`. When the move's event arrives, `sling.fly(seat, { id, item, to })` flies the thing face up from
   where the drag left it (or from the seat, for AI players) to `to = { x, y, angle, scale? }`, and resolves when it lands;
   `sling.toSeat(seat, { item?, from })` throws one to a seat (a drawn card; no item: its back), where it slips off the
-  edge. `render(item, { back })` returns the thing's markup at `size` (default 120 × 180, a card); `spread` (160 px)
+  edge. `render(item, { back })` returns the thing's markup at `size` (`{ w, h }`, default 120 × 180, a card); `spread` (160 px)
   is how far the phone's sideways position moves it along the edge; `sling.edgeAt(seat)` gives `{ x, y, rot }`; `speed()` slows everything down (1 = normal, offer it as a
   board setting); `sling.flight(markup, from, to)` flies anything between two poses; `sling.destroy()` in `destroy()`.
 
@@ -808,7 +826,8 @@ await ctx.store.keys();  await ctx.store.all();                  // the keys; ev
   `ctx.store?.…` and fall back to doing without, so the game still plays there.
 - **Keep your own format in step:** the store is per game id, across versions. Read old shapes, or keep a version
   number in an entry of your own.
-- The table's people manage it under *Advanced › Game data*: export to a file, import, delete. After an import or a
+- The table's people manage it under *Advanced › Game data*: export to a file, import, delete. Import and delete are
+  refused while the game runs. After an import or a
   delete `onChange` is called with `key` `null`.
 - `localStorage` on a phone is still right for what belongs to that one phone (a hint already shown).
 - The game's display choices (`prefs`, `setPrefs` in the board's settings) are kept in the same file and survive a
@@ -837,11 +856,12 @@ table's settings (by their manifest labels) on top.
   (section 10, *Talking to the game without a move*).
 - Every log records its format (`logFormat` in its start record, `LOG_FORMAT` in `packages/protocol`; D-355). Logs from
   before the log change of 30 November 2026 have none: the table keeps and lists them as files, but never replays,
-  verifies or shows them in the Game Viewer, and games saved before then can't be resumed, with the same note for
-  every game. So a game needs no code for old logs or saves: no stand-ins for state fields that older versions lacked,
-  no settings kept only for old logs, no `onSeatLeft`. Games never read `logFormat`; a change to a game's state shape
+  verifies or shows them in the Game Viewer, and says the same of games saved before then (no saved game can
+  be resumed yet). So a game needs no code for old logs or saves: no stand-ins for state fields that older versions lacked,
+  no settings kept only for old logs. (The old hook `onSeatLeft` is gone from the SDK: delete it where a game still has
+  it, or its typecheck fails.) Games never read `logFormat`; a change to a game's state shape
   needs nothing but a new version.
-- Each log is a zip with `game-001.jsonl` (records), `game-001.moves.jsonl` (readable rows) `run.json`, the final state and a `README.md`
+- Each log is a zip with `game-001.jsonl` (records), `game-001.moves.jsonl` (readable rows; not in simulations), `run.json`, the final state and a `README.md`
   (`apps/table-host/src/log-format.md`). `node scripts/game-log.ts <zip>` reads one from the command line (`info`,
   `moves 40-45`, `move 43` with the state before and after); `--games DIR` adds game folders from other repositories.
 - **`describe(step)`** (optional) says what a step meant, for the Game Viewer on the board, the move list and readers
@@ -915,6 +935,9 @@ Games can live in their own GitHub repository (private or public). The service f
 bundle, and an administrator ticks the repository for the tables that should get its games. [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) is a working
 example of everything below: copy its `scripts/games-service.sh`, `games-service.ref`, `tsconfig.json`,
 `vitest.config.ts`, tests and CI workflow.
+Limits for the `games/` folder of one repository: 1000 files, 5 MB a file, 20 MB in all, paths of at most six parts
+(`games/<id>/assets/img/x.svg` has five). File and folder names use letters, digits, `.`, `-` and `_`, no spaces; hidden
+files are left out. One file or manifest that breaks these rules refuses the whole repository.
 
 ```
 my-games/
