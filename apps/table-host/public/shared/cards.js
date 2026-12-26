@@ -77,6 +77,8 @@ const PIPS = {
   T: [[L, 0], [R, 0], [M, 0.17], [L, 0.33], [R, 0.33], [L, 0.67], [R, 0.67], [M, 0.83], [L, 1], [R, 1]], A: [[M, 0.5]],
 };
 const COLUMN = { c: 0, d: 1, h: 2, s: 3 }, ROW = { J: 0, Q: 1, K: 2 };
+/** Where a row of figures begins in a sheet that is drawn a little higher than its place (302.4 %, cards.css): each loses its last line, which is pale. */
+const BEGINS = { J: 0, Q: 49.8, K: 99.6 };
 const CROWN = { J: "M20 62h60v12H20zM26 56 34 30l16 14 16-14 8 26z", Q: "M18 62h64v12H18zM20 56 16 28l18 14 16-22 16 22 18-14-4 28z", K: "M16 62h68v12H16zM18 56 14 30l20 12 10-18V8h12v16l10 18 20-12-4 26z" };
 
 const ART = "/shared/cards/";
@@ -103,9 +105,9 @@ function field(c, face, four = false) {
   }
   if (court) {
     // The English figures carry their suit: green spades and orange diamonds are a sheet of their own, of these two columns.
-    if (four && face === "english" && (s === "d" || s === "s")) { const at = `background-position:${s === "d" ? 0 : 100}% ${ROW[r] * 50}%`; return `<span class="gtc-court recolored"><i style="${at}"></i><i style="${at}"></i></span>`; }
+    if (four && face === "english" && (s === "d" || s === "s")) { const at = `background-position:${s === "d" ? 0 : 100}% ${BEGINS[r]}%`; return `<span class="gtc-court recolored"><i style="${at}"></i><i style="${at}"></i></span>`; }
     // Classic shows the middle of its half figures, which are wider than its narrow frame; the others all of a picture.
-    const across = face === "classic" ? [7.4, 35.8, 64.2, 92.6][COLUMN[s]] : (COLUMN[s] * 100) / 3, at = `background-position:${across}% ${ROW[r] * 50}%`;
+    const across = face === "classic" ? [7.4, 35.8, 64.2, 92.6][COLUMN[s]] : (COLUMN[s] * 100) / 3, at = `background-position:${across}% ${face === "english" || face === "berlin" ? BEGINS[r] : ROW[r] * 50}%`;
     return HALVES.includes(face) ? `<span class="gtc-court"><i style="${at}"></i><i style="${at}"></i></span>` : `<span class="gtc-court"><i style="${at}"></i></span>`;
   }
   if (face === "travel") return `<span class="gtc-rays"></span><span class="gtc-num${r === "6" || r === "9" ? " line" : r === "T" ? " ten" : ""}">${r === "T" ? "10" : r}</span>`;
