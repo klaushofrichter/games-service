@@ -85,7 +85,7 @@ describe("a table keeps its extra games", () => {
   const bundle = (label: string) => {
     const files = {
       "games/dice-duel/manifest.json": JSON.stringify({ id: "dice-duel", name: "Dice Duel", version: "0.1.0", sdk: "^0.1", description: label, players: { min: 1, max: 2 }, turnModel: "sequential", seatLayouts: [2], edges: ["north", "south", "east", "west"], seatConstraints: null, dynamicPlayers: false, saveGame: false, settings: [], ai: { supported: false, options: [], hostConfig: [] }, simulation: { supported: false, headless: false }, remoteBoardControl: true, lobbyButton: "bottom-right", permissions: [] }),
-      "games/dice-duel/rules.ts": `export default { setup: () => ({ label: ${JSON.stringify(label)} }), onIntent: (s) => ({ state: s }), view: (s) => s, boardView: (s) => s, isOver: () => null };`,
+      "games/dice-duel/rules.ts": `export default { setup: () => ({}), onIntent: (s) => ({ state: s }), view: (s) => s, boardView: (s) => s, isOver: () => null };`,
     };
     const b = encodeBundle({ format: BUNDLE_FORMAT, repo: "o/r", ref: "main", commit: label, games: [{ id: "dice-duel", name: "Dice Duel", version: "0.1.0" }], files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, Buffer.from(v)])) });
     return { payload: b.payload, ref: { repo: "r", source: "o/r@main", hash: b.hash, commit: label, games: [] } as BundleRef };
