@@ -5,56 +5,77 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Six players at the table, the board turned toward each seat."
-  },
-  {
-   "src": "/site/games/holdem/settings.webp",
-   "width": 1280,
-   "height": 720,
-   "kind": "window",
-   "caption": "Hold'em's settings window, as the board opens it: points, bets, hands, time limits, how new AI players play."
-  },
-  {
-   "src": "/site/games/holdem/lobby.webp",
-   "width": 1600,
-   "height": 900,
-   "kind": "board",
-   "caption": "Up next: eight players, Klaus by phone and seven AI players, everyone ready."
-  },
-  {
-   "src": "/site/games/holdem/eight.webp",
-   "width": 1600,
-   "height": 900,
-   "kind": "board",
-   "caption": "A hand with eight players: the shared cards and the pot in the middle, bets at each seat."
+   "caption": "Who won, with what, and why, for both long sides of the table. The five cards of the best hand are lit."
   },
   {
    "src": "/site/holdem-phone.webp",
    "width": 500,
-   "height": 1082,
+   "height": 1080,
    "kind": "phone",
-   "caption": "Your two cards and your buttons stay on your phone."
+   "caption": "Your two cards, what you have, what it may become, and which cards help."
   },
   {
-   "src": "/site/games/holdem/heads-up.webp",
+   "src": "/site/games/holdem/deal.webp",
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Heads-up: two players, Klaus against one AI player."
+   "caption": "Eight players, everybody's cards dealt; the folded ones gather in a pile."
   },
   {
-   "src": "/site/games/holdem/heads-up-phone.webp",
+   "src": "/site/games/holdem/push.webp",
    "width": 500,
-   "height": 1082,
+   "height": 1080,
    "kind": "phone",
-   "caption": "Klaus's phone in the heads-up game: two cards, Call, Raise or Fold."
+   "caption": "Chips on their way: pushed off the top of the phone, they arrive on the table."
+  },
+  {
+   "src": "/site/games/holdem/station.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A station: the bets go up. Signs can be read from the south and from the north."
+  },
+  {
+   "src": "/site/games/holdem/faces.webp",
+   "width": 500,
+   "height": 1080,
+   "kind": "phone",
+   "caption": "Thirty-two pictures to choose from: who are you tonight?"
+  },
+  {
+   "src": "/site/games/holdem/final.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The end of the line: the winner of the journey, and everybody's place."
+  },
+  {
+   "src": "/site/games/holdem/final-phone.webp",
+   "width": 500,
+   "height": 1080,
+   "kind": "phone",
+   "caption": "The same on the phone: your points from hand to hand, and anybody else's at a tap."
   },
   {
    "src": "/site/statistics.webp",
    "width": 1220,
    "height": 1020,
    "kind": "board",
-   "caption": "Awards and Results after eight hands with six AI players."
+   "caption": "Awards and Results, in the look of the train: twelve awards, with the pictures of those who earned them."
+  },
+  {
+   "src": "/site/games/holdem/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Up next: eight players, Clara by phone and seven AI players, everyone ready."
+  },
+  {
+   "src": "/site/games/holdem/settings.webp",
+   "width": 1500,
+   "height": 844,
+   "kind": "window",
+   "caption": "Hold'em's settings window, as the board opens it: fixed or free bets, stations, points, hands, time limits, and how new AI players play."
   }
  ],
  "roulette": [

@@ -240,13 +240,13 @@ def holdem(browser, board):
     api("POST", "/layout", {"seats": 4})
     decks = [join(browser, n) for n in ["Klaus", "Mira", "Jonas"]]
     api("POST", "/ai", {})
-    api("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 3, "turnSeconds": 60, "showdownSeconds": 20}})
+    api("POST", "/game/select", {"gameId": "holdem", "settings": {"hands": 3, "turnSeconds": 60, "showdownSeconds": 20, "signSeconds": "5"}})
     time.sleep(0.4)
     for d in decks:
         d.click("#ready")
     time.sleep(0.4)
     api("POST", "/game/start")
-    decks[0].wait_for_selector(".he-mine .hc")
+    decks[0].wait_for_selector(".he-mine .gtc")
     took = set()
     for step in range(60):
         v = api("GET", "/game/board")["view"]
@@ -259,7 +259,7 @@ def holdem(browser, board):
             time.sleep(0.35)
             continue
         d = decks[v["toAct"]]
-        d.wait_for_selector(".he-actions:not([hidden]) .he-call", timeout=3000)
+        d.wait_for_selector(".he-actions:not([hidden]) .he-call", timeout=12000)  # the first time after the sign with the bets (D-468)
         if v["street"] == "flop" and "flop" not in took:
             time.sleep(0.5)
             shot(board, "board-flop")
@@ -271,7 +271,10 @@ def holdem(browser, board):
             took.add("raise")
         else:
             d.click(".he-call")
-        time.sleep(0.3)
+        for _ in range(40):  # the chips leave the phone first (D-470), then the move counts
+            time.sleep(0.1)
+            if len(api("GET", "/game/board")["view"]["log"]) != len(v["log"]):
+                break
     assert "flop" in took, "never reached the flop"
     v = api("GET", "/game/board")["view"]
     assert v["phase"] == "handOver", v["phase"]

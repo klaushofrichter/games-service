@@ -1136,7 +1136,8 @@ fit();
 function aiPlays(p) {
   const g = games.find((x) => x.id === state.game?.id);
   if (p?.kind !== "ai" || !g?.aiOptions?.length) return null;
-  const value = (o) => p.aiOptions?.[o.key] ?? o.default;
+  // As people read them: the manifest's labels, where it has some.
+  const value = (o) => { const v = p.aiOptions?.[o.key] ?? o.default; return o.labels?.[v] ?? v; };
   return { text: g.aiOptions.map(value).join(" · "), full: g.aiOptions.map((o) => `${o.label ?? o.key}: ${value(o)}`).join(" · ") };
 }
 
@@ -1167,7 +1168,7 @@ function renderSeats() {
         ? "Reconnecting…"
         : state.phase === "ready" // AI players are always ready, and show it like everyone else (D-089)
           ? `<span class="dot"></span>${pl.ready ? "Ready" : "Not ready"}${plays ? `<span class="ai-plays" title="${esc(plays.full)}">${esc(plays.text)}</span>` : ""}`
-          : pl.kind === "ai" ? `AI player${pl.aiOptions ? ` · ${esc(Object.values(pl.aiOptions).join(", "))}` : ""}` : pl.location === "remote" ? "Remote" : "";
+          : pl.kind === "ai" ? `AI player${plays ? ` · ${esc(plays.text)}` : ""}` : pl.location === "remote" ? "Remote" : "";
     el.innerHTML = `<div class="num">${esc(seatName(state.seatEdges, seat))}</div>
       <div class="name${pl && [...pl.name].length > 12 ? " long" : ""}">${pl ? `<span class="pdot" aria-hidden="true"></span>${esc(pl.name)}` : "—"}</div><div class="status">${status}</div>`;
     if (!REMOTE) el.addEventListener("click", () => onSeatTap(seat, pl)); // seating stays with the table

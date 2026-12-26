@@ -1,7 +1,12 @@
-// Fixed-limit Texas Hold'em. Hole cards and the deck never leave the host except to their owner;
+// Texas Hold'em on a night train (D-468), with fixed or free bets. Hole cards and the deck never leave the host except to their owner;
 // the board shows shared cards, bets and the pot, and reveals hands only at showdown.
-import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent } from "../../packages/sdk/src/index.ts";
-import { bestHand, compareScores, newDeck, rankOf, shuffle, suitOf, type Card } from "../../packages/sdk/src/cards.ts";
+import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent, type SeatInfo } from "../../packages/sdk/src/index.ts";
+import { bestHand, compareScores, newDeck, RANKS, shuffle, type Card } from "../../packages/sdk/src/cards.ts";
+import { think } from "./ai/agent.ts";
+import { CHARACTER_IDS, type CharacterId } from "./ai/characters.ts";
+import { FACES, pictureFor, portraitFor } from "./people.ts";
+import { inWords, why, withA } from "./words.ts";
+import { blindAt, legLeft, legOf, legsFor, partsOf } from "./journey.ts";
 
 export const STREETS = ["preflop", "flop", "turn", "river"] as const;
 
@@ -9,6 +14,11 @@ export interface Winner {
   seat: number;
   amount: number;
   hand: string | null;
+  /** The hand in words ("pair of sevens"), and why it won ("beats Mia's pair of sixes"). */
+  says?: string;
+  why?: string;
+  /** The five cards that won, for the board to light up. */
+  best?: Card[];
 }
 
 export interface State {
@@ -16,10 +26,17 @@ export interface State {
   street: number;
   hand: number;
   hands: number;
-  smallBet: number;
+  smallBet: number; // the bet of this leg of the journey: it goes up at the stations
+  baseBet: number; // the setting: the first leg's
+  /** Free bets: any amount up to all one's points; else each bet has the leg's fixed size. */
+  free: boolean;
+  /** The phones show what a hand may become (a setting). */
+  help: boolean;
+  /** The journey's legs (1: the bets never go up). */
+  legs: number;
   turnMs: number;
   nextMs: number;
-  seats: number[]; // seated players, in seat order (clockwise)
+  seats: number[]; // seated players, clockwise around the table (aroundTable), not by seat number
   names: Record<number, string>;
   stacks: Record<number, number>;
   dealer: number;
@@ -32,7 +49,8 @@ export interface State {
   contrib: Record<number, number>; // put into the pot this hand
   roundBet: Record<number, number>; // put in on this street
   currentBet: number;
-  bets: number; // bets and raises on this street (capped at 4)
+  bets: number; // bets and raises on this street (fixed bets: capped at 4)
+  minRaise: number; // free bets: a raise goes up by at least this much
   needToAct: number[];
   /** Seats that may only call on this street: they had acted before a short all-in, which reopens no raising. */
   callOnly: number[];
@@ -40,8 +58,34 @@ export interface State {
   lastAction: { seat: number; action: string; amount: number } | null;
   result: { winners: Winner[]; shown: Record<number, Card[]>; byFold: boolean } | null;
   over: boolean;
+  /** The result stays until somebody asks for the next hand (paused at the table, or the setting says wait). */
+  held: boolean;
+  /** A sign says which bets count from now on, before the first hand and at every station: nobody acts until it is gone. */
+  sign: boolean;
+  /** How long it stays (0: until somebody takes it away). */
+  signMs: number;
+  /** People who are ready to go on, while the sign or the result waits: with all of them it does. */
+  ready: number[];
+  /** The big blind's seat this hand. */
+  bb: number;
+  /** After the hand everybody's cards are shown, folded ones too (a setting). */
+  reveal: boolean;
+  /** What everybody saw this hand, in order: the AI players read it as people do, and the phones show it. */
+  log: { seat: number; street: number; action: string; to: number; pot: number }[];
+  /** What everybody could count so far (the Detective does). */
+  habits: Record<number, Habits>;
+  /** Seats that showed their cards of their own free will after the hand. */
+  showed: number[];
+  /** Each AI player's character, set as it sits down and kept for the whole game (D-468). */
+  characters: Record<number, CharacterId>;
+  /** Everybody's picture (people.ts), each used once: an AI player gets one as it sits down, a person may choose one. */
+  faces: Record<number, string>;
   /** Counted during the game for the statistics window (D-140). */
   stats: Record<number, SeatStats>;
+  /** Everybody's points before the first hand and after each one, in the order of `seats`: the journey's curves at the end. */
+  trail: number[][];
+  /** Who has no points left → after which hand: whoever lasted longer stands higher. */
+  outAfter: Record<number, number>;
 }
 
 export interface SeatStats {
@@ -52,12 +96,39 @@ export interface SeatStats {
   folds: number;
   allIns: number;
   bestHand: { score: number[]; name: string } | null; // the best hand shown at a showdown
+  low: number; // fewest points after a hand
+  rise: number; // the most points won back after being below the points they began with
+  badLuck: { score: number[]; name: string } | null; // the best hand that won nothing
+  river: number; // hands won with the last card: before it somebody else was ahead
+  unasked: number; // hands won because everybody else folded
+  called: number; // showdowns won by calling somebody else's last bet
 }
-const noStats = (points: number): SeatStats => ({ peak: points, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null });
+export interface Habits {
+  hands: number; // dealt in
+  played: number; // of these, played on of their own will before the flop
+  raised: number; // of these, raised before the flop
+  turns: number; // decisions after the flop
+  bets: number; // of these, a bet or a raise
+  faced: number; // bets they had to answer, on any street
+  gave: number; // of these, folded
+  facedLate: number; // bets they had to answer after the flop
+  gaveLate: number; // of these, folded
+}
+const noHabits = (): Habits => ({ hands: 0, played: 0, raised: 0, turns: 0, bets: 0, faced: 0, gave: 0, facedLate: 0, gaveLate: 0 });
+const noStats = (points: number): SeatStats => ({ peak: points, biggestPot: 0, handsWon: 0, raises: 0, folds: 0, allIns: 0, bestHand: null, low: points, rise: 0, badLuck: null, river: 0, unasked: 0, called: 0 });
 
 const sum = (r: Record<number, number>) => Object.values(r).reduce((a, b) => a + b, 0);
-const betSize = (s: State) => (s.street < 2 ? s.smallBet : s.smallBet * 2);
+const betSize = (s: State) => (s.free ? s.smallBet : s.street < 2 ? s.smallBet : s.smallBet * 2);
 export const pot = (s: State) => sum(s.contrib);
+
+/**
+ * The seats clockwise around the table, seen from above: seat numbers do not go around it (with six and eight seats the
+ * short sides come last), and on each side they count the other way.
+ */
+export function aroundTable(seats: Pick<SeatInfo, "seat" | "edge">[]): number[] {
+  const side = (x: Pick<SeatInfo, "edge">) => ["south", "west", "north", "east"].indexOf(x.edge ?? "south");
+  return [...seats].sort((a, b) => side(a) - side(b) || b.seat - a.seat).map((x) => x.seat);
+}
 
 /** Next seat clockwise after `from` that satisfies `ok`. */
 function nextSeat(s: State, from: number, ok: (seat: number) => boolean): number | null {
@@ -95,6 +166,11 @@ const clone = (s: State): State => ({
   inHand: [...s.inHand],
   needToAct: [...s.needToAct],
   callOnly: [...s.callOnly],
+  log: [...s.log],
+  habits: Object.fromEntries(Object.entries(s.habits).map(([k, v]) => [k, { ...v }])),
+  showed: [...s.showed],
+  trail: [...s.trail],
+  outAfter: { ...s.outAfter },
   stats: Object.fromEntries(Object.entries(s.stats).map(([k, v]) => [k, { ...v }])),
 });
 
@@ -103,9 +179,14 @@ function startHand(prev: State, ctx: GameContext): { state: State; events: GameE
   const players = s.seats.filter((x) => s.stacks[x] > 0);
   if (players.length < 2 || s.hand >= s.hands) return { state: { ...s, over: true, phase: "handOver", toAct: null }, events: [{ name: "gameOver" }] };
   s.hand += 1;
+  const legBefore = legOf(s.hand - 1, s.hands, s.legs), leg = legOf(s.hand, s.hands, s.legs);
+  s.smallBet = blindAt(s.baseBet, leg);
+  s.log = [];
+  s.showed = [];
   s.dealer = s.hand === 1 ? players[0] : nextSeat(s, s.dealer, (x) => s.stacks[x] > 0)!;
   s.deck = shuffle(newDeck(), ctx.random);
   s.dealt = players;
+  for (const x of players) if (s.habits[x]) s.habits[x].hands++;
   s.inHand = [...players];
   s.holes = {};
   s.board = [];
@@ -114,6 +195,10 @@ function startHand(prev: State, ctx: GameContext): { state: State; events: GameE
   s.roundBet = {};
   s.street = 0;
   s.result = null;
+  s.held = false;
+  s.sign = false;
+  s.ready = [];
+  s.toAct = null;
   s.lastAction = null;
   s.phase = "betting";
   // Deal two cards each, starting left of the dealer.
@@ -131,6 +216,7 @@ function startHand(prev: State, ctx: GameContext): { state: State; events: GameE
   pay(s, bb, s.smallBet);
   s.currentBet = s.smallBet;
   s.bets = 1;
+  s.minRaise = s.smallBet;
   s.needToAct = players.filter((x) => !s.allIn[x]);
   s.callOnly = [];
   // Only one player can still act, everyone else all-in from the blinds: they only have to match the most anyone else
@@ -140,17 +226,46 @@ function startHand(prev: State, ctx: GameContext): { state: State; events: GameE
     const most = Math.max(0, ...players.filter((y) => y !== x).map((y) => s.roundBet[y] ?? 0));
     s.currentBet = Math.min(s.currentBet, Math.max(most, s.roundBet[x] ?? 0));
   }
-  const started = { name: "handStarted", data: { hand: s.hand, dealer: s.dealer, sb, bb } };
+  s.bb = bb;
+  const station = s.hand > 1 && leg > legBefore, started = { name: "handStarted", data: { hand: s.hand, dealer: s.dealer, sb, bb, ...(station ? { station: leg } : {}) } };
+  // The sign with the bets waits for a person; AI players alone go on.
+  if ((station || s.hand === 1) && someone(ctx)) {
+    s.sign = true;
+    if (s.signMs > 0) ctx.setTimer("sign", s.signMs);
+    return { state: s, events: [started] };
+  }
+  return begin(s, ctx, [started]);
+}
+
+/** The cards are dealt and the betting begins (`s` is this move's own copy). */
+function begin(s: State, ctx: GameContext, events: GameEvent[]): { state: State; events: GameEvent[] } {
+  s.sign = false;
+  s.ready = [];
+  events = [...events, { name: "dealt" }];
   // Blinds can put everyone (or all but one, already matched) all-in: deal the board and show down.
   const open = s.needToAct.filter((x) => (s.roundBet[x] ?? 0) < s.currentBet || s.needToAct.length > 1);
   if (!open.length) {
     const r = finishHand(s, ctx, false);
-    return { state: r.state, events: [started, ...r.events] };
+    return { state: r.state, events: [...events, ...r.events] };
   }
-  s.toAct = nextSeat(s, bb, (x) => s.needToAct.includes(x));
+  s.toAct = nextSeat(s, s.bb, (x) => s.needToAct.includes(x));
   if (s.turnMs > 0) ctx.setTimer("turn", s.turnMs);
-  return { state: s, events: [started] };
+  return { state: s, events };
 }
+
+/** The people the table waits for: those who still play, or everybody if none of them does. */
+function people(s: State, ctx: GameContext): number[] {
+  const all = ctx.seats.filter((x) => x.kind === "human").map((x) => x.seat), playing = all.filter((x) => !isOut(s, x));
+  return playing.length ? playing : all;
+}
+/** No points left and nothing in a pot: known as soon as the hand is over. */
+const isOut = (s: State, seat: number) => s.stacks[seat] === 0 && !(s.phase === "betting" && s.dealt.includes(seat));
+/** What waits goes on: the sign to the deal, the result to the next hand. */
+function onward(s: State, ctx: GameContext) {
+  ctx.clearTimer(s.sign ? "sign" : "next");
+  return s.sign ? begin(clone(s), ctx, []) : startHand(s, ctx);
+}
+const someone = (ctx: GameContext) => ctx.seats.some((x) => x.kind === "human");
 
 function awardPots(s: State): Winner[] {
   // Side pots: one layer per distinct contribution level.
@@ -183,7 +298,13 @@ function awardPots(s: State): Winner[] {
     prev = level;
   }
   for (const [seat, amount] of Object.entries(won)) s.stacks[Number(seat)] += amount;
-  return Object.entries(won).map(([seat, amount]) => ({ seat: Number(seat), amount, hand: hands[Number(seat)]?.name ?? null }));
+  // The most first; why: against the best hand that won nothing.
+  const lost = s.inHand.filter((x) => !(won[x] > 0)).sort((x, y) => compareScores(hands[y].score, hands[x].score))[0];
+  const top = s.inHand.filter((x) => s.inHand.every((y) => compareScores(hands[x].score, hands[y].score) >= 0));
+  return Object.entries(won).map(([k, amount]) => {
+    const seat = Number(k), h = hands[seat], equal = top.length > 1 && top.includes(seat);
+    return { seat, amount, hand: h.name, best: h.cards, says: withA(inWords(h.score)), why: equal ? "equal hands share the pot" : lost !== undefined && compareScores(h.score, hands[lost].score) > 0 ? why(h, hands[lost], s.names[lost].replace(/ \(AI\)$/, "")) : "" };
+  }).sort((x, y) => y.amount - x.amount);
 }
 
 function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State; events: GameEvent[] } {
@@ -194,25 +315,54 @@ function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State
     const w = s.inHand[0];
     const amount = pot(s);
     s.stacks[w] += amount;
-    winners = [{ seat: w, amount, hand: null }];
+    winners = [{ seat: w, amount, hand: null, why: "everybody else folded" }];
   } else {
     while (s.board.length < 5) s.board.push(s.deck.shift()!);
     winners = awardPots(s);
     for (const x of s.inHand) shown[x] = s.holes[x];
   }
   s.result = { winners, shown, byFold };
+  tally(s, winners, byFold);
   for (const w of winners) {
     const st = s.stats[w.seat];
     if (!st) continue;
     st.handsWon++;
     st.biggestPot = Math.max(st.biggestPot, w.amount);
   }
-  for (const x of s.seats) if (s.stats[x]) s.stats[x].peak = Math.max(s.stats[x].peak, s.stacks[x]);
+  for (const x of s.seats) {
+    const st = s.stats[x], has = s.stacks[x];
+    if (has === 0 && s.dealt.includes(x)) s.outAfter[x] = s.hand;
+    if (!st) continue;
+    st.peak = Math.max(st.peak, has);
+    st.low = Math.min(st.low, has);
+    if (st.low < s.trail[0][s.seats.indexOf(x)]) st.rise = Math.max(st.rise, has - st.low);
+  }
+  s.trail.push(s.seats.map((x) => s.stacks[x]));
+  s.ready = [];
   s.phase = "handOver";
   s.toAct = null;
   s.needToAct = [];
-  ctx.setTimer("next", s.nextMs);
+  // With a person at the table the result may wait for them; AI players alone go on.
+  s.held = s.nextMs === 0 && someone(ctx);
+  if (!s.held) ctx.setTimer("next", s.nextMs || 5000);
   return { state: s, events: [{ name: byFold ? "wonByFold" : "showdown", data: { winners, board: s.board } }] };
+}
+
+/** What the awards count at the end of a hand. */
+function tally(s: State, winners: Winner[], byFold: boolean): void {
+  const won = winners.map((w) => w.seat);
+  if (byFold) { for (const x of won) if (s.stats[x]) s.stats[x].unasked++; return; }
+  const best = (x: number, n: number) => bestHand([...s.holes[x], ...s.board.slice(0, n)]).score, ahead = (n: number) => s.inHand.filter((x) => s.inHand.every((y) => compareScores(best(x, n), best(y, n)) >= 0));
+  // Side pots aside: who had the best hand of all, and who had it before the last card.
+  const first = ahead(5), before = ahead(4), last = [...s.log].reverse().find((l) => l.action === "bet" || l.action === "raise");
+  for (const x of s.inHand) {
+    const st = s.stats[x];
+    if (!st) continue;
+    if (first.includes(x) && !before.includes(x)) st.river++;
+    if (won.includes(x)) { if (last && last.seat !== x && s.inHand.includes(last.seat) && !won.includes(last.seat) && s.log.some((l) => l.seat === x && l.action === "call" && l.street === last.street)) st.called++; continue; }
+    const h = bestHand([...s.holes[x], ...s.board]);
+    if (!st.badLuck || compareScores(h.score, st.badLuck.score) > 0) st.badLuck = { score: h.score, name: h.name };
+  }
 }
 
 /** After an action: end the hand, move to the next street, or pass the turn. */
@@ -238,6 +388,7 @@ function advance(s: State, ctx: GameContext, events: GameEvent[]): { state: Stat
   s.roundBet = {};
   s.currentBet = 0;
   s.bets = 0;
+  s.minRaise = s.smallBet;
   s.needToAct = s.inHand.filter((x) => !s.allIn[x]);
   s.callOnly = [];
   s.toAct = nextSeat(s, s.dealer, (x) => s.needToAct.includes(x));
@@ -249,17 +400,22 @@ export function legalActions(s: State, seat: number) {
   if (s.phase !== "betting" || s.toAct !== seat) return null;
   const toCall = s.currentBet - (s.roundBet[seat] ?? 0);
   const stack = s.stacks[seat];
-  const canRaise = s.bets < 4 && stack > toCall && !s.callOnly.includes(seat);
+  // A raise needs somebody who can still answer it.
+  const canRaise = (s.free || s.bets < 4) && stack > toCall && !s.callOnly.includes(seat) && s.inHand.some((x) => x !== seat && !s.allIn[x]);
+  // Free bets: from the smallest raise to everything; `to` counts what lies before the player on this street.
+  const mine = s.roundBet[seat] ?? 0, most = mine + stack;
+  const least = Math.min(s.currentBet + s.minRaise, most);
   return {
     fold: toCall > 0,
     check: toCall === 0,
     call: toCall > 0 ? Math.min(toCall, stack) : null,
-    raise: canRaise ? Math.min(toCall + betSize(s), stack) : null,
+    raise: canRaise ? (s.free ? least - mine : Math.min(toCall + betSize(s), stack)) : null,
+    free: canRaise && s.free ? { min: least, max: most } : null,
     raiseKind: s.currentBet === 0 ? "bet" : "raise",
   };
 }
 
-function act(prev: State, seat: number, action: string, ctx: GameContext) {
+function act(prev: State, seat: number, action: string, ctx: GameContext, to?: unknown) {
   const legal = legalActions(prev, seat);
   if (!legal) return { reject: prev.phase !== "betting" ? "wait for the next hand" : `it is ${prev.names[prev.toAct!]}'s turn` };
   const s = clone(prev);
@@ -280,14 +436,25 @@ function act(prev: State, seat: number, action: string, ctx: GameContext) {
       break;
     case "raise":
     case "bet": {
-      if (legal.raise === null) return { reject: s.bets >= 4 ? "betting is capped this round" : s.callOnly.includes(seat) ? "a short all-in reopens no raising: call or fold" : "not enough points to raise" };
-      amount = pay(s, seat, toCall + betSize(s));
+      if (legal.raise === null) return { reject: !s.free && s.bets >= 4 ? "betting is capped this round" : s.callOnly.includes(seat) ? "a short all-in reopens no raising: call or fold" : "not enough points to raise" };
+      let put = toCall + betSize(s);
+      if (legal.free) {
+        // Without an amount it is the smallest one.
+        const want = to === undefined ? legal.free.min : to;
+        if (typeof want !== "number" || !Number.isInteger(want)) return { reject: "choose a whole number of points" };
+        if (want < legal.free.min) return { reject: `at least ${legal.free.min}` };
+        if (want > legal.free.max) return { reject: `you have ${s.stacks[seat]}` };
+        put = want - (s.roundBet[seat] ?? 0);
+      }
+      amount = pay(s, seat, put);
       if (s.stats[seat]) s.stats[seat].raises++;
       const now = s.roundBet[seat];
       if (now > s.currentBet) {
         const increase = now - s.currentBet;
         s.currentBet = now;
-        if (increase * 2 >= betSize(s)) {
+        // Free bets: only a full raise opens the betting again. Fixed ones: half a bet is enough.
+        if (s.free ? increase >= prev.minRaise : increase * 2 >= betSize(s)) {
+          s.minRaise = Math.max(s.minRaise, increase);
           // A full raise (or an all-in of at least half a bet): it counts toward the cap and
           // everyone else still in the hand must answer it.
           s.bets += 1;
@@ -308,29 +475,24 @@ function act(prev: State, seat: number, action: string, ctx: GameContext) {
   }
   s.needToAct = s.needToAct.filter((x) => x !== seat);
   s.toAct = seat;
-  s.lastAction = { seat, action: action === "raise" && prev.currentBet === 0 ? "bet" : action, amount };
+  s.lastAction = { seat, action: action === "raise" && prev.currentBet === 0 ? "bet" : action === "bet" && prev.currentBet > 0 ? "raise" : action, amount };
+  const h = s.habits[seat];
+  if (h && toCall > 0) h.faced++, action === "fold" && h.gave++;
+  if (h && toCall > 0 && s.street > 0) h.facedLate++, action === "fold" && h.gaveLate++;
+  if (h && s.street > 0) h.turns++, (action === "bet" || action === "raise") && h.bets++;
+  if (s.street === 0 && h) {
+    const did = (what: (a: string) => boolean) => s.log.some((l) => l.seat === seat && what(l.action));
+    const plays = (a: string) => a === "call" || a === "bet" || a === "raise", raises = (a: string) => a === "bet" || a === "raise";
+    if (plays(s.lastAction.action) && !did(plays)) h.played++;
+    if (raises(s.lastAction.action) && !did(raises)) h.raised++;
+  }
+  s.log.push({ seat, street: s.street, action: s.lastAction.action, to: s.roundBet[seat] ?? 0, pot: pot(prev) });
   return advance(s, ctx, [{ name: "action", data: s.lastAction }]);
-}
-
-// Pre-flop strength from the two hole cards (0–1), a light version of common starting-hand charts.
-function preflopStrength(cards: Card[]) {
-  const [a, b] = cards.map(rankOf).sort((x, y) => y - x);
-  let v = a === b ? 0.5 + a / 28 : (a + b) / 40;
-  if (suitOf(cards[0]) === suitOf(cards[1])) v += 0.05;
-  if (a - b === 1) v += 0.04;
-  return Math.min(1, v);
-}
-
-export function handStrength(cards: Card[], board: Card[]) {
-  if (board.length === 0) return preflopStrength(cards);
-  const h = bestHand([...cards, ...board]);
-  const cat = h.score[0];
-  return [0.15 + h.score[1] / 60, 0.45, 0.65, 0.78, 0.85, 0.88, 0.93, 0.97, 1][cat];
 }
 
 export default defineGame<State>({
   setup(ctx, settings) {
-    const seats = ctx.seats.map((x) => x.seat).sort((a, b) => a - b);
+    const seats = aroundTable(ctx.seats);
     const start = Number(settings.startPoints ?? 500);
     const s = {
       phase: "betting",
@@ -338,8 +500,17 @@ export default defineGame<State>({
       hand: 0,
       hands: Number(settings.hands ?? 20),
       smallBet: Number(settings.smallBet ?? 10),
+      baseBet: Number(settings.smallBet ?? 10),
+      free: settings.betting === "free",
+      help: settings.help !== false,
+      legs: settings.stations === false ? 1 : legsFor(Number(settings.hands ?? 20)),
       turnMs: Number(settings.turnSeconds ?? 30) * 1000,
       nextMs: Number(settings.showdownSeconds ?? 8) * 1000,
+      signMs: Number(settings.signSeconds ?? 0) * 1000,
+      sign: false,
+      ready: [],
+      bb: seats[0],
+      reveal: settings.showFolded === true,
       seats,
       names: Object.fromEntries(ctx.seats.map((x) => [x.seat, x.name])),
       stacks: Object.fromEntries(seats.map((x) => [x, start])),
@@ -354,26 +525,105 @@ export default defineGame<State>({
       roundBet: {},
       currentBet: 0,
       bets: 0,
+      minRaise: 0,
       needToAct: [],
       callOnly: [],
       toAct: null,
       lastAction: null,
       result: null,
       over: false,
+      held: false,
+      log: [],
+      habits: Object.fromEntries(seats.map((x) => [x, noHabits()])),
+      showed: [],
+      characters: {},
+      faces: {},
       stats: Object.fromEntries(seats.map((x) => [x, noStats(start)])),
+      trail: [seats.map(() => start)],
+      outAfter: {},
     } as State;
+    // Every person begins with a picture of their own; they may choose another one, or their first letter.
+    for (const x of ctx.seats) if (x.kind === "human") s.faces[x.seat] = portraitFor(Object.values(s.faces), ctx.random, x.name);
     return startHand(s, ctx).state;
   },
 
   onIntent(s, seat, intent, ctx) {
     if (s.over) return { reject: "the game is over" };
     if (!s.seats.includes(seat)) return { reject: "you are not at this table" };
-    return act(s, seat, intent.name, ctx);
+    const p = (intent.payload ?? {}) as Record<string, unknown>;
+    // Not moves (quietIntents): who sits here, a look at one's cards, and cards shown after the hand.
+    if (intent.name === "sit") {
+      // An AI player says which character it is, once: a change in the settings waits for the next game.
+      if (ctx.seats.find((x) => x.seat === seat)?.kind !== "ai") return { reject: "only an AI player has a character" };
+      if (s.characters[seat]) return { reject: "you sit here already" };
+      if (!CHARACTER_IDS.includes(p.character as CharacterId)) return { reject: "nobody of that name is on the train" };
+      const face = pictureFor(p.character as CharacterId, s.names[seat], seat, Object.values(s.faces));
+      return { state: { ...s, characters: { ...s.characters, [seat]: p.character as CharacterId }, faces: { ...s.faces, [seat]: face } } };
+    }
+    if (intent.name === "face") {
+      if (s.characters[seat]) return { reject: "an AI player keeps its picture" };
+      if (p.face !== null && !FACES.includes(p.face as string)) return { reject: "there is no such picture" };
+      const { [seat]: _old, ...others } = s.faces;
+      const holder = Object.entries(others).find(([, f]) => f === p.face)?.[0];
+      if (holder !== undefined) {
+        // An AI player gives its picture up to a person and takes another one; people keep theirs.
+        const x = Number(holder), who = s.characters[x];
+        if (!who) return { reject: "somebody else has this picture" };
+        others[x] = pictureFor(who, s.names[x], x, Object.values(others));
+      }
+      return { state: { ...s, faces: p.face === null ? others : { ...others, [seat]: p.face as string } } };
+    }
+    // "go" (the sign) and "next" (the result): one person is ready, on their phone or their own remote board; it goes on when
+    // all are. "onward": a tap on the table's board, for everybody.
+    if (intent.name === "go" || intent.name === "next" || intent.name === "onward") {
+      if (intent.name === "go" ? !s.sign : intent.name === "next" ? s.phase !== "handOver" : !s.sign && s.phase !== "handOver") return { reject: intent.name === "go" ? "the hand has begun already" : "the hand is not over yet" };
+      if (intent.name === "onward") return onward(s, ctx);
+      if (s.ready.includes(seat)) return { reject: "you are ready already" };
+      const ready = [...s.ready, seat];
+      return people(s, ctx).every((x) => ready.includes(x)) ? onward(s, ctx) : { state: { ...s, ready } };
+    }
+    if (intent.name === "pause") {
+      if (s.phase !== "handOver") return { reject: "the hand is not over yet" };
+      ctx.clearTimer("next");
+      return { state: { ...s, held: true } };
+    }
+    if (intent.name === "rule") {
+      // Some settings may change while the game runs (the board's settings): how long a decision, a result and the sign may
+      // take, and whether folded cards are shown.
+      const whole = (v: unknown, max: number) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max;
+      if (p.turnSeconds !== undefined) {
+        if (!whole(p.turnSeconds, 120)) return { reject: "0 to 120 seconds" };
+        const turnMs = (p.turnSeconds as number) * 1000;
+        if (s.toAct !== null) turnMs ? ctx.setTimer("turn", turnMs) : ctx.clearTimer("turn");
+        return { state: { ...s, turnMs } };
+      }
+      if (p.signSeconds !== undefined) {
+        if (!whole(p.signSeconds, 120)) return { reject: "0 to 120 seconds" };
+        const signMs = (p.signSeconds as number) * 1000;
+        if (s.sign) signMs ? ctx.setTimer("sign", signMs) : ctx.clearTimer("sign");
+        return { state: { ...s, signMs } };
+      }
+      if (p.showFolded !== undefined) return typeof p.showFolded === "boolean" ? { state: { ...s, reveal: p.showFolded } } : { reject: "yes or no" };
+      if (!whole(p.showdownSeconds, 60)) return { reject: "0 to 60 seconds" };
+      return { state: { ...s, nextMs: (p.showdownSeconds as number) * 1000 } };
+    }
+    if (intent.name === "peek") {
+      if (!s.inHand.includes(seat) || s.phase !== "betting" || s.sign) return { reject: "no cards to look at" };
+      return { state: s, events: [{ name: "peek", data: { seat } }] };
+    }
+    if (intent.name === "show") {
+      if (s.phase !== "handOver" || !s.result) return { reject: "you can show your cards when the hand is over" };
+      if (!s.holes[seat]) return { reject: "you had no cards" };
+      if (s.result.shown[seat] || s.reveal) return { reject: "everybody sees your cards already" };
+      return { state: { ...s, showed: [...s.showed, seat], result: { ...s.result, shown: { ...s.result.shown, [seat]: s.holes[seat] } } }, events: [{ name: "shown", data: { seat } }] };
+    }
+    return act(s, seat, intent.name, ctx, p.to);
   },
 
   onTimer(s, id, ctx) {
     if (s.over) return { state: s };
     if (id === "next" && s.phase === "handOver") return startHand(s, ctx);
+    if (id === "sign" && s.sign) return begin(clone(s), ctx, []);
     if (id === "turn" && s.phase === "betting" && s.toAct !== null) {
       const legal = legalActions(s, s.toAct)!;
       const r = act(s, s.toAct, legal.check ? "check" : "fold", ctx);
@@ -383,17 +633,32 @@ export default defineGame<State>({
   },
 
   // Another player took over the seat (D-159): the seat's chips and cards stay, the name changes.
-  onSeatChanged(prev, seat) {
-    return { state: { ...prev, names: { ...prev.names, [seat.seat]: seat.name } } };
+  // Their portrait goes with them; a new AI player says who it is.
+  onSeatChanged(prev, seat, ctx) {
+    // Nobody is left who could ask for the next hand, or take the sign away.
+    if (!prev.over && !ctx.seats.some((x) => x.kind === "human" && x.seat !== seat.seat) && seat.kind === "ai") {
+      if (prev.phase === "handOver" && prev.held) ctx.setTimer("next", 5000);
+      if (prev.sign && !prev.signMs) ctx.setTimer("sign", 5000);
+    }
+    // Everybody still here was only waiting for the one who left.
+    const left = people(prev, ctx).filter((x) => x !== seat.seat || seat.kind === "human"), ready = prev.ready.filter((x) => x !== seat.seat);
+    if (!prev.over && ready.length && left.every((x) => ready.includes(x))) ctx.setTimer(prev.sign ? "sign" : "next", 500);
+    const { [seat.seat]: _c, ...characters } = prev.characters;
+    const { [seat.seat]: _f, ...faces } = prev.faces;
+    if (seat.kind === "human") faces[seat.seat] = portraitFor(Object.values(faces), ctx.random, seat.name);
+    const habits = { ...prev.habits, [seat.seat]: noHabits() };
+    return { state: { ...prev, names: { ...prev.names, [seat.seat]: seat.name }, characters, faces, habits, ready } };
   },
 
   view(s, seat) {
     return {
       ...publicView(s),
-      myCards: s.holes[seat] ?? [],
+      myCards: s.sign ? [] : s.holes[seat] ?? [],
       myTurn: s.toAct === seat && s.phase === "betting",
       legal: legalActions(s, seat),
-      strength: s.holes[seat] && s.inHand.includes(seat) ? bestHandName(s.holes[seat], s.board) : null,
+      character: s.characters[seat] ?? null,
+      strength: !s.sign && s.holes[seat] && s.inHand.includes(seat) ? bestHandName(s.holes[seat], s.board) : null,
+      help: s.help,
     };
   },
 
@@ -403,12 +668,12 @@ export default defineGame<State>({
 
   isOver(s) {
     if (!s.over) return null;
-    const ranked = [...s.seats].sort((a, b) => s.stacks[b] - s.stacks[a]); // players who left do not win
+    const ranked = [...s.seats].sort((a, b) => s.stacks[b] - s.stacks[a] || (s.outAfter[b] ?? 0) - (s.outAfter[a] ?? 0));
     const best = s.stacks[ranked[0]];
     const winners = ranked.filter((x) => s.stacks[x] === best).map((x) => s.names[x]);
     return {
       text: winners.length === 1 ? `${winners[0]} wins with ${count(best, "point")} after ${count(s.hand, "hand")}.` : `${list(winners)} tie with ${count(best, "point")}.`,
-      highlights: { winners, hands: s.hand, stacks: Object.fromEntries(s.seats.map((k) => [s.names[k], s.stacks[k]])) },
+      highlights: { winners, hands: s.hand, stacks: Object.fromEntries(s.seats.map((k) => [s.names[k], s.stacks[k]])), journey: endingOf(s) },
       table: {
         columns: ["Player", "Points", "Peak", "Hands won", "Biggest pot", "Bets & raises", "Folds", "Best hand"],
         rows: ranked.map((x) => {
@@ -420,23 +685,51 @@ export default defineGame<State>({
     };
   },
 
-  ai(view, _seat, ctx, options) {
-    const v = view as ReturnType<typeof publicView> & { myCards: Card[]; myTurn: boolean; legal: ReturnType<typeof legalActions> };
+  ai(view, seat, ctx, options) {
+    const v = view as SeatView;
+    if (!v.character) {
+      const own = options.character as CharacterId;
+      return { name: "sit", payload: { character: CHARACTER_IDS.includes(own) ? own : CHARACTER_IDS[seat % CHARACTER_IDS.length] } };
+    }
     if (!v.myTurn || !v.legal) return null;
-    const loose = options.style === "loose";
-    const st = handStrength(v.myCards, v.board) + (loose ? 0.1 : 0) + (ctx.random() - 0.5) * 0.1;
-    const l = v.legal;
-    if (l.raise !== null && (st > (loose ? 0.62 : 0.72) || (loose && ctx.random() < 0.08))) return { name: "raise" };
-    if (l.check) return { name: "check" };
-    const price = (l.call ?? 0) / Math.max(1, v.pot + (l.call ?? 0));
-    if (st > (loose ? 0.3 : 0.42) || price < 0.12) return { name: "call" };
-    return { name: "fold" };
+    return think(v, seat, () => ctx.random());
+  },
+
+  describe({ intent, events }) {
+    const e = events?.find((x) => x.name === "action")?.data as State["lastAction"] | undefined;
+    if (!e) return intent?.name === "sit" ? { text: `sits down: ${(intent.payload as { character: string }).character}` } : null;
+    return { text: e.amount ? `${e.action} ${e.amount}` : e.action };
   },
 });
 
 function bestHandName(cards: Card[], board: Card[]) {
-  return board.length ? bestHand([...cards, ...board]).name : null;
+  if (!board.length) return cards[0][0] === cards[1][0] ? inWords([1, RANKS.indexOf(cards[0][0]) + 2]) : null;
+  return inWords(bestHand([...cards, ...board]).score);
 }
+
+/** A shown hand in words; fewer than three shared cards make no hand of five yet. */
+function told(cards: Card[], board: Card[]): { says: string; best: Card[]; score: number[] } {
+  if (board.length < 3) return { says: cards[0][0] === cards[1][0] ? inWords([1, RANKS.indexOf(cards[0][0]) + 2]) : "", best: [], score: [0] };
+  const h = bestHand([...cards, ...board]);
+  return { says: inWords(h.score), best: h.cards, score: h.score };
+}
+
+/** Where a player stands (1: the most points); points in a pot still count as the player's until the hand is over. */
+function placeOf(s: State, seat: number): number {
+  const has = (x: number) => s.stacks[x] + (s.phase === "betting" ? s.contrib[x] ?? 0 : 0);
+  // Among those who are out, whoever lasted longer.
+  return 1 + s.seats.filter((x) => has(x) > has(seat) || (isOut(s, x) && isOut(s, seat) && (s.outAfter[x] ?? 0) > (s.outAfter[seat] ?? 0))).length;
+}
+
+/** The blinds of this hand whose players have not acted yet: seat → which one. */
+function unanswered(s: State): Record<number, "small" | "big"> {
+  if (s.phase !== "betting" || s.street > 0) return {};
+  const others = s.dealt.filter((x) => x !== s.bb), sb = s.dealt.length === 2 ? s.dealer : nextSeat(s, s.dealer, (x) => others.includes(x))!;
+  return Object.fromEntries(([[sb, "small"], [s.bb, "big"]] as const).filter(([x]) => !s.log.some((l) => l.seat === x)));
+}
+
+/** The cards nobody has seen when the hand is over, if the table shows them. */
+const unshown = (s: State): Record<number, Card[]> => (s.result && s.reveal ? Object.fromEntries(s.dealt.filter((x) => !s.result!.shown[x]).map((x) => [x, s.holes[x]])) : {});
 
 function publicView(s: State) {
   return {
@@ -446,6 +739,8 @@ function publicView(s: State) {
     hands: s.hands,
     smallBet: s.smallBet,
     dealer: s.dealer,
+    // Who paid a blind and has not acted since.
+    blinds: unanswered(s),
     board: s.board,
     pot: pot(s),
     toAct: s.toAct,
@@ -454,16 +749,55 @@ function publicView(s: State) {
       seat,
       name: s.names[seat],
       stack: s.stacks[seat],
+      place: placeOf(s, seat),
+      out: isOut(s, seat),
       bet: s.roundBet[seat] ?? 0,
       dealt: s.dealt.includes(seat),
       folded: s.dealt.includes(seat) && !s.inHand.includes(seat),
       allIn: !!s.allIn[seat],
+      character: s.characters[seat] ?? null,
+      face: s.faces[seat] ?? null,
+      habits: s.habits[seat],
     })),
     lastAction: s.lastAction,
+    log: s.log,
+    free: s.free,
+    // What everybody at the table can see that the player to act may do: the board lets them bet with their chips.
+    may: s.toAct === null ? null : legalActions(s, s.toAct),
+    journey: { leg: legOf(s.hand, s.hands, s.legs), legs: s.legs, left: legLeft(s.hand, s.hands, s.legs), next: blindAt(s.baseBet, legOf(s.hand, s.hands, s.legs) + 1), parts: partsOf(s.hands, s.legs, s.baseBet) },
     result: s.result,
+    held: s.held,
+    sign: s.sign,
+    ready: s.ready,
+    signSeconds: s.signMs / 1000,
+    showFolded: s.reveal,
+    // Cards that were not shown at the end of the hand (folded, or the winner's when all others folded), for everybody to see.
+    rest: unshown(s),
+    turnSeconds: s.turnMs / 1000,
+    showdownSeconds: s.nextMs / 1000,
+    // A closer look: the hands that were shown, the best first, each with its words and the five cards that make it; then the folded ones.
+    showing: s.result ? s.seats.filter((x) => s.result!.shown[x]).map((x) => ({ seat: x, cards: s.result!.shown[x], ...told(s.result!.shown[x], s.board) })).sort((a, b) => compareScores(b.score, a.score)).concat(Object.entries(unshown(s)).map(([x, cards]) => ({ seat: Number(x), cards, ...told(cards, s.board) })).sort((a, b) => Number(s.inHand.includes(b.seat)) - Number(s.inHand.includes(a.seat)) || compareScores(b.score, a.score))).map((h) => ({ ...h, folded: !s.inHand.includes(h.seat) })) : [],
     over: s.over,
+    // The end of the journey: how everybody's points went, hand by hand, and what is worth telling.
+    ending: s.over ? { trail: s.trail, highlights: highlightsOf(s) } : null,
   };
 }
+
+/** For the phones at the end: everybody's place, picture and points, and the way there. */
+const endingOf = (s: State) => ({ players: s.seats.map((seat) => ({ seat, name: s.names[seat], face: s.faces[seat] ?? null, stack: s.stacks[seat], place: placeOf(s, seat), out: isOut(s, seat) })), trail: s.trail, parts: partsOf(s.hands, s.legs, s.baseBet) });
+
+/** The best hand shown, and the biggest pot. */
+/** The name of a hand's kind, and of the best one of all. */
+const kindOf = (h: { name: string; score: number[] }) => (h.score[0] === 8 && h.score[1] === 14 ? "Royal flush" : h.name);
+function highlightsOf(s: State): { what: string; value: string; seats: number[] }[] {
+  const out: { what: string; value: string; seats: number[] }[] = [], best = s.seats.filter((x) => s.stats[x]?.bestHand).sort((a, b) => compareScores(s.stats[b].bestHand!.score, s.stats[a].bestHand!.score));
+  if (best.length) out.push({ what: "Best hand", value: kindOf(s.stats[best[0]].bestHand!).toLowerCase(), seats: best.filter((x) => compareScores(s.stats[x].bestHand!.score, s.stats[best[0]].bestHand!.score) === 0) });
+  const most = Math.max(0, ...s.seats.map((x) => s.stats[x]?.biggestPot ?? 0));
+  if (most) out.push({ what: "Biggest pot", value: String(most), seats: s.seats.filter((x) => s.stats[x]?.biggestPot === most) });
+  return out;
+}
+
+export type SeatView = ReturnType<typeof publicView> & { myCards: Card[]; myTurn: boolean; legal: ReturnType<typeof legalActions>; character: CharacterId | null };
 
 /** The statistics window's awards (D-140): who stood out; an award nobody or everybody would get is left out. */
 function awardsOf(s: State): GameAward[] {
@@ -473,8 +807,11 @@ function awardsOf(s: State): GameAward[] {
   if (shown.length >= 1) {
     const top = shown.reduce((b, x) => (compareScores(s.stats[x].bestHand!.score, s.stats[b].bestHand!.score) > 0 ? x : b), shown[0]);
     const holders = shown.filter((x) => compareScores(s.stats[x].bestHand!.score, s.stats[top].bestHand!.score) === 0);
-    if (holders.length < s.seats.length) best = { id: "best-of-all", icon: "🃏", title: "Best of All", blurb: "Showed the best hand of the game.", seats: holders, value: s.stats[top].bestHand!.name };
+    if (holders.length < s.seats.length) best = { id: "best-of-all", icon: "🃏", title: "Best of All", blurb: "Showed the best hand of the game.", seats: holders, value: kindOf(s.stats[top].bestHand!) };
   }
+  // The strongest hand that won nothing: from two pair up, or it was no bad luck.
+  const beaten = s.seats.filter((x) => (s.stats[x]?.badLuck?.score[0] ?? 0) >= 2).sort((a, b) => compareScores(s.stats[b].badLuck!.score, s.stats[a].badLuck!.score)), worst = beaten[0] === undefined ? null : s.stats[beaten[0]].badLuck!;
+  const unlucky: GameAward | null = worst && { id: "bad-luck", icon: "☂️", title: "Bad Luck", blurb: "Lost with the strongest hand.", seats: beaten.filter((x) => compareScores(s.stats[x].badLuck!.score, worst.score) === 0), value: worst.name };
   return [
     best,
     mostAward({ id: "rich", icon: "💰", title: "Rich", blurb: "Held the most points at any one time." }, by((st) => st.peak), (n) => `${n} points at the peak`),
@@ -483,5 +820,10 @@ function awardsOf(s: State): GameAward[] {
     mostAward({ id: "firestarter", icon: "🔥", title: "Firestarter", blurb: "Bet and raised the most." }, by((st) => st.raises), (n) => count(n, "bet or raise", "bets and raises")),
     mostAward({ id: "careful", icon: "🐢", title: "Careful", blurb: "Folded the most." }, by((st) => st.folds), (n) => count(n, "fold")),
     mostAward({ id: "all-in", icon: "🎲", title: "All In", blurb: "Went all in the most." }, by((st) => st.allIns), (n) => count(n, "time")),
+    mostAward({ id: "comeback", icon: "🎢", title: "The Comeback", blurb: "Climbed the furthest after a low." }, by((st) => st.rise), (n) => `${n} points won back`),
+    unlucky,
+    mostAward({ id: "river", icon: "🌊", title: "Saved by the River", blurb: "Won with the last card most often." }, by((st) => st.river), (n) => count(n, "hand")),
+    mostAward({ id: "unasked", icon: "🤫", title: "No Questions Asked", blurb: "Won the most because all others folded." }, by((st) => st.unasked), (n) => count(n, "hand")),
+    mostAward({ id: "doubter", icon: "🧐", title: "The Doubter", blurb: "Called the last bet, and was right." }, by((st) => st.called), (n) => count(n, "time")),
   ].filter((a): a is GameAward => a !== null);
 }

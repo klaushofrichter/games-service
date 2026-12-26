@@ -120,6 +120,10 @@ class Game:
         assert os.path.exists(os.path.join(SITE, file)), file
         self.list.append({"reuse": file, "caption": caption, "kind": kind})
 
+    def keep(self, name, caption, kind="board"):
+        """A picture already in the game's folder that no recipe here takes: it stays as it is."""
+        self.list.append({"name": name, "kept": True, "caption": caption, "kind": kind})
+
     def dialog(self, name, caption):
         """The settings window as the board shows it when the game's tile is tapped: the window and the lobby around it."""
         box = self.board.locator(".dialog").bounding_box()
@@ -199,23 +203,20 @@ def phase():
 # ---------- the games ----------
 
 def holdem(g):
-    ids = g.setup(8, ["Klaus"], 7, {"turnSeconds": 0}, dialog="Hold'em's settings window, as the board opens it: points, bets, hands, time limits, how new AI players play.",
-                  ai_options=[{"style": s} for s in ["tight", "loose"] * 4])
-    g.shot("lobby", "Up next: eight players, Klaus by phone and seven AI players, everyone ready.")
-    g.start(10)
-    try:
-        g.phones[0].locator(".he-call:not([disabled])").click(timeout=30000)
-    except Exception as e:
-        print("call", e)
-    time.sleep(5)
-    g.shot("eight", "A hand with eight players: the shared cards and the pot in the middle, bets at each seat.")
-    g.reuse("holdem.webp", "Six players at the table, the board turned toward each seat.")
-    g.reuse("holdem-phone.webp", "Your two cards and your buttons stay on your phone.", "phone")
-    g.setup(2, ["Klaus"], 1, {"turnSeconds": 0})
-    g.start(8)
-    g.shot("heads-up", "Heads-up: two players, Klaus against one AI player.")
-    g.shot("heads-up-phone", "Klaus's phone in the heads-up game: two cards, Call, Raise or Fold.", g.phones[0], "phone")
-    g.reuse("statistics.webp", "Awards and Results after eight hands with six AI players.")
+    g.setup(8, ["Clara"], 7, {}, dialog="Hold'em's settings window, as the board opens it: fixed or free bets, stations, points, hands, time limits, and how new AI players play.")
+    g.shot("lobby", "Up next: eight players, Clara by phone and seven AI players, everyone ready.")
+    # The others were taken from a game with chosen cards (D-471), so that they show what the page tells: kept as they are.
+    g.reuse("holdem.webp", "Who won, with what, and why, for both long sides of the table. The five cards of the best hand are lit.")
+    g.reuse("holdem-phone.webp", "Your two cards, what you have, what it may become, and which cards help.", "phone")
+    g.keep("faces", "Thirty-two pictures to choose from: who are you tonight?", "phone")
+    g.keep("deal", "Eight players, everybody's cards dealt; the folded ones gather in a pile.")
+    g.keep("push", "Chips on their way: pushed off the top of the phone, they arrive on the table.", "phone")
+    g.keep("station", "A station: the bets go up. Signs can be read from the south and from the north.")
+    g.keep("final", "The end of the line: the winner of the journey, and everybody's place.")
+    g.keep("final-phone", "The same on the phone: your points from hand to hand, and anybody else's at a tap.", "phone")
+    g.reuse("statistics.webp", "Awards and Results, in the look of the train: twelve awards, with the pictures of those who earned them.")
+    order = ["holdem.webp", "holdem-phone.webp", "deal", "push", "station", "faces", "final", "final-phone", "statistics.webp", "lobby", "settings"]
+    g.list.sort(key=lambda s: order.index(s.get("name", s.get("reuse"))))
 
 
 def roulette(g):
@@ -1418,14 +1419,18 @@ RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell
 def save(g):
     """The PNGs as WebP in apps/cloud/public/site/games/<id>/, and the list in shots.json."""
     dest = os.path.join(SITE, "games", g.id)
-    shutil.rmtree(dest, ignore_errors=True)
-    os.makedirs(dest)
+    kept = {f"{s['name']}.webp" for s in g.list if s.get("kept")}
+    os.makedirs(dest, exist_ok=True)
+    for f in set(os.listdir(dest)) - kept:
+        os.remove(os.path.join(dest, f))
     out = []
     # The carousel opens on the picture the landing page shows for the game.
     first = [s for s in g.list if s.get("reuse") == f"{g.id}.webp"]
     for s in first + [s for s in g.list if s not in first]:
         if "reuse" in s:
             src = f"/site/{s['reuse']}"
+        elif s.get("kept"):
+            src = f"/site/games/{g.id}/{s['name']}.webp"
         else:
             im = Image.open(os.path.join(g.dir, f"{s['name']}.png")).convert("RGB")
             im.thumbnail((500, 1100) if s["kind"] == "phone" else (1600, 900))

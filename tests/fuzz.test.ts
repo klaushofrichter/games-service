@@ -12,7 +12,7 @@ import { expectReplay, loadGame, start } from "./harness.ts";
 const GAMES: { id: string; players: number[]; settings: Record<string, unknown> }[] = [
   { id: "roulette", players: [1, 3, 6], settings: { rounds: 3 } },
   { id: "pachisi", players: [2, 4], settings: { tokens: 2 } },
-  { id: "holdem", players: [2, 4, 6], settings: {} },
+  { id: "holdem", players: [2, 4, 6], settings: { turnSeconds: 30, showdownSeconds: 10, signSeconds: "5" } },
   { id: "coin-flip", players: [1, 5], settings: { rounds: 3 } },
 ];
 
@@ -24,7 +24,7 @@ const NASTY: unknown[] = [
 ];
 const NAMES = [
   "", "x", "__proto__", "constructor", "toString", "hasOwnProperty",
-  "placeBet", "clearBets", "done", "roll", "move", "fold", "check", "call", "raise", "bet", "guess",
+  "placeBet", "clearBets", "done", "roll", "move", "fold", "check", "call", "raise", "bet", "guess", "go", "next", "onward",
 ];
 const BET_TYPES = ["straight", "red", "black", "odd", "even", "low", "high", "dozen", "column", "split", "", "__proto__"];
 

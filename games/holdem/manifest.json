@@ -1,9 +1,9 @@
 {
   "id": "holdem",
   "name": "Hold'em",
-  "version": "2026.11.30.1",
+  "version": "2026.12.25.3",
   "sdk": "^0.1",
-  "description": "Fixed-limit Texas Hold'em. Your two cards stay on your phone; the board shows the shared cards and the pot. Points only.",
+  "description": "Texas Hold'em in the saloon car of a night train. Your two cards stay on your phone; the board shows the shared cards and the pot. Points only.",
   "players": {
     "min": 2,
     "max": 8
@@ -25,6 +25,30 @@
   "dynamicPlayers": false,
   "saveGame": true,
   "settings": [
+    {
+      "key": "betting",
+      "type": "enum",
+      "values": [
+        "fixed",
+        "free"
+      ],
+      "default": "fixed",
+      "label": "Bets",
+      "labels": {
+        "fixed": "Fixed",
+        "free": "Free (no limit)"
+      },
+      "hints": {
+        "fixed": "Every bet and raise has a set size, and there are at most four in a round.",
+        "free": "Bet as much as you like, up to all your points."
+      }
+    },
+    {
+      "key": "stations",
+      "type": "bool",
+      "default": true,
+      "label": "Bets go up at the stations"
+    },
     {
       "key": "startPoints",
       "type": "int",
@@ -54,30 +78,89 @@
       "type": "int",
       "min": 0,
       "max": 120,
-      "default": 30,
-      "label": "Seconds per decision (0 = no limit)"
+      "default": 0,
+      "label": "Automatic fold after seconds (0 = wait)"
     },
     {
       "key": "showdownSeconds",
       "type": "int",
-      "min": 2,
-      "max": 30,
-      "default": 8,
-      "label": "Seconds to show each result"
+      "min": 0,
+      "max": 60,
+      "default": 0,
+      "label": "Next hand after seconds (0 = wait)"
+    },
+    {
+      "key": "signSeconds",
+      "type": "enum",
+      "values": [
+        "0",
+        "5",
+        "20",
+        "60",
+        "120"
+      ],
+      "default": "0",
+      "label": "Sign with the bets stays",
+      "labels": {
+        "0": "Until tapped",
+        "5": "5 seconds",
+        "20": "20 seconds",
+        "60": "1 minute",
+        "120": "2 minutes"
+      }
+    },
+    {
+      "key": "showFolded",
+      "type": "bool",
+      "default": false,
+      "label": "Show folded hands after a round"
+    },
+    {
+      "key": "help",
+      "type": "bool",
+      "default": true,
+      "label": "Phones help with the chances"
     }
   ],
   "ai": {
     "supported": true,
     "options": [
       {
-        "key": "style",
+        "key": "character",
         "type": "enum",
         "values": [
-          "tight",
-          "loose"
+          "colonel",
+          "singer",
+          "inventor",
+          "grandmother",
+          "sharp",
+          "detective",
+          "cook",
+          "countess"
         ],
-        "default": "tight",
-        "label": "Play style"
+        "default": "colonel",
+        "random": true,
+        "label": "Way of playing",
+        "labels": {
+          "colonel": "Selective",
+          "singer": "Aggressive",
+          "inventor": "Calculating",
+          "grandmother": "Conservative",
+          "sharp": "Bluffer",
+          "detective": "Adaptive",
+          "cook": "Easygoing",
+          "countess": "Unpredictable"
+        },
+        "hints": {
+          "colonel": "Plays few hands, but raises with those.",
+          "singer": "Bets and raises a lot, and likes big bets.",
+          "inventor": "Goes by the numbers, and takes only risks that pay.",
+          "grandmother": "Seldom raises, and waits with very good hands.",
+          "sharp": "Bets with weak hands more often than the others.",
+          "detective": "Watches how each player plays, and answers that.",
+          "cook": "Plays many hands, and calls rather than raises.",
+          "countess": "Varies the most: hard to read."
+        }
       }
     ],
     "hostConfig": []
@@ -95,5 +178,27 @@
     "minWidth": 320,
     "orientation": "portrait"
   },
-  "permissions": []
+  "permissions": [],
+  "quietIntents": [
+    "sit",
+    "face",
+    "peek",
+    "show",
+    "rule"
+  ],
+  "boardIntents": [
+    "fold",
+    "check",
+    "call",
+    "bet",
+    "raise",
+    "rule",
+    "pause",
+    "next",
+    "go",
+    "onward"
+  ],
+  "viewer": {
+    "columns": []
+  }
 }

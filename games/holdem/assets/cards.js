@@ -1,10 +1,6 @@
-// Playing-card rendering shared by the Hold'em board and deck.
-const SUIT = { c: "♣", d: "♦", h: "♥", s: "♠" };
-const RANK = { T: "10" };
+// Hold'em's cards (D-468), from the platform's card library (D-469): the four designs it offers, and the backs: two of the library's
+// pictures beside the plain one, and its own of the train.
+import { cardSet } from "/shared/cards.js";
+export { suit } from "/shared/cards.js";
 
-export function card(c, opts = {}) {
-  if (!c) return `<div class="hc empty"></div>`;
-  if (c === "back") return `<div class="hc back ${opts.cls ?? ""}"></div>`;
-  const red = c[1] === "h" || c[1] === "d";
-  return `<div class="hc ${red ? "red" : ""} ${opts.cls ?? ""}"><span class="r">${RANK[c[0]] ?? c[0]}</span><span class="s">${SUIT[c[1]]}</span></div>`;
-}
+export const CARDS = cardSet({ designs: ["classic", "modern", "travel", "sky"], backs: ["plain", "lattice", "skylar", { id: "train", name: "Night train", art: "/games/holdem/assets/cards/back.webp" }] });
