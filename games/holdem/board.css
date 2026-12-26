@@ -162,6 +162,8 @@
 /* The words for one side only, the one the board faces (the setting "Words to both long sides" is off): one corner, one line, one
    half of the sign and of the end, which then has the picture on top and the others on both sides of the words. */
 .one :is(.he-says, .he-after).far, .one .he-sign > div:first-child, .one .he-final .half.far, .one:not(.facing-north) .he-count-north, .one.facing-north .he-count-south { display: none; }
+/* The middle lies higher then (board.js): its words take the middle of the room down to the brass line. */
+.one:not(.quarter) .he-below { top: 350px; }
 .one:not(.quarter) .he-final { height: 430px; } .one:not(.quarter) .he-final > .won { top: 100px; } .one:not(.quarter) .he-final > .won .pic { width: 150px; height: 150px; }
 .one:not(.quarter) .he-final .words { top: 188px; bottom: auto; }
 .one:not(.quarter) .he-final ol { right: 34px; width: auto; top: 50%; bottom: auto; translate: 0 -50%; grid-template: repeat(4, 54px) / 290px 290px; grid-auto-flow: column; justify-content: space-between; row-gap: 8px; pointer-events: none; }
