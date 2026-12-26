@@ -56,6 +56,8 @@ folded = lambda v: v | dict(players=[p | dict(folded=str(p["seat"]) in rest) for
 sign = view(sign=True, phase="betting", street="preflop", hand=5, smallBet=20, toAct=None, board=[], currentBet=20, pot=30, journey=dict(leg=1, legs=5, left=3, next=30))
 VIEWS = {"betting": betting, "sign": sign, "result": result([won]), "shared": result([won | dict(amount=620), won | dict(seat=0, amount=620)]), "side-pot": result([won, won | dict(seat=7, amount=80, says="a pair of aces", why="beats Ida's pair of twos")])}
 VIEWS["result"] = folded(VIEWS["result"])
+# What nobody matched went back (D-477), and two hands that win are two lines.
+VIEWS["result"]["result"]["back"] = dict(seat=0, amount=20)
 # Somebody is ready: the button says so and is as large as before.
 VIEWS["ready"] = VIEWS["result"] | dict(ready=[0], people=[0, 1, 2])
 ends = [3100, 0, 5400, 260, 900, 0, 0, 340]
@@ -117,6 +119,11 @@ with sync_playwright() as p:
             n = g.evaluate("(q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length).length", ".he-count, .he-says.far, .he-after.far, .he-final .half")
             if not both and n != 1 or both and rot % 180 == 0 and n < 2:
                 failed.append(f"{side} {what}: {n} places with words")
+            words = [r for r in g.evaluate("[...document.querySelectorAll('.he-below .he-won h3')].map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, parseFloat(getComputedStyle(e).fontSize)]; })")]
+            if what == "result" and "20 back to Alexandra" not in g.inner_text(".he-below"):
+                failed.append(f"{side}: what went back is not said")
+            if what == "side-pot" and (len(words) != 2 or abs(words[0][0 if rot % 180 == 0 else 1] - words[1][0 if rot % 180 == 0 else 1]) > 3 or rot % 180 == 0 and words[0][2] < 24):
+                failed.append(f"{side}: two winners are not two lines of a good size: {words}")
             if what != "shared":
                 g.screenshot(path=os.path.join(OUT, f"holdem-{side}-{what}.png"))
             if what == "result":

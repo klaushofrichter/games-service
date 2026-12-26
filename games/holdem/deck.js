@@ -240,7 +240,7 @@ export function mount(root, ctx) {
     el.hidden = !r;
     if (!r) return;
     const name = (seat) => (seat === info.seat ? "You" : view.players.find((p) => p.seat === seat)?.name ?? "?");
-    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${lineUp(w.best).five.map((c) => C(c)).join("")}</div>` : ""}</div>`).join(""));
+    set(el, r.winners.map((w) => `<div style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(name(w.seat))}</b> ${w.seat === info.seat ? "win" : "wins"} ${w.amount}</h3><p>${w.says ? `with ${esc(w.says)}${w.why ? `: ${esc(w.why)}` : ""}` : esc(w.why ?? "")}</p>${w.best && r.winners.length === 1 ? `<div class="won">${lineUp(w.best).five.map((c) => C(c)).join("")}</div>` : ""}</div>`).join("") + (r.back && !r.byFold ? `<p>${r.back.amount} back to ${r.back.seat === info.seat ? "you" : esc(name(r.back.seat))}: nobody matched them</p>` : ""));
   }
   /** After the hand: where the buttons to play with are otherwise. */
   function drawThen() {

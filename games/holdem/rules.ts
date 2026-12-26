@@ -56,7 +56,7 @@ export interface State {
   callOnly: number[];
   toAct: number | null;
   lastAction: { seat: number; action: string; amount: number } | null;
-  result: { winners: Winner[]; shown: Record<number, Card[]>; byFold: boolean } | null;
+  result: { winners: Winner[]; shown: Record<number, Card[]>; byFold: boolean; back?: { seat: number; amount: number } } | null; // back: what nobody matched
   over: boolean;
   /** The result stays until somebody asks for the next hand (paused at the table, or the setting says wait). */
   held: boolean;
@@ -267,6 +267,20 @@ function onward(s: State, ctx: GameContext) {
 }
 const someone = (ctx: GameContext) => ctx.seats.some((x) => x.kind === "human");
 
+/**
+ * What a player bet beyond what anybody else put in was never at stake: it goes back before the pot is shared out, and
+ * counts neither as won nor as part of the pot (D-477).
+ */
+function giveBack(s: State): { seat: number; amount: number } | undefined {
+  const [most, next] = Object.entries(s.contrib).map(([k, amount]) => ({ seat: Number(k), amount })).sort((a, b) => b.amount - a.amount);
+  if (!most || !s.inHand.includes(most.seat)) return undefined;
+  const amount = most.amount - (next?.amount ?? 0);
+  if (amount <= 0) return undefined;
+  s.contrib[most.seat] -= amount;
+  s.stacks[most.seat] += amount;
+  return { seat: most.seat, amount };
+}
+
 function awardPots(s: State): Winner[] {
   // Side pots: one layer per distinct contribution level.
   const levels = [...new Set(Object.values(s.contrib))].filter((x) => x > 0).sort((a, b) => a - b);
@@ -309,6 +323,7 @@ function awardPots(s: State): Winner[] {
 
 function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State; events: GameEvent[] } {
   ctx.clearTimer("turn");
+  const back = giveBack(s);
   let winners: Winner[];
   const shown: Record<number, Card[]> = {};
   if (byFold) {
@@ -321,7 +336,7 @@ function finishHand(s: State, ctx: GameContext, byFold: boolean): { state: State
     winners = awardPots(s);
     for (const x of s.inHand) shown[x] = s.holes[x];
   }
-  s.result = { winners, shown, byFold };
+  s.result = { winners, shown, byFold, ...(back && { back }) };
   tally(s, winners, byFold);
   for (const w of winners) {
     const st = s.stats[w.seat];

@@ -52,7 +52,7 @@ With **free** bets (no limit) you choose: at least the big blind, a raise at lea
 
 ### All-in and side pots
 
-If you do not have enough points to call, you can call with everything you have. You are then **all in**: you stay in the hand but bet no more. You can only win as much from each player as you put in. The rest goes to side pots for the others.
+If you do not have enough points to call, you can call with everything you have. You are then **all in**: you stay in the hand but bet no more. You can only win as much from each player as you put in. The rest goes to side pots for the others. Points that nobody matched go back to you: they are not part of the pot, and you do not win them.
 
 An all-in that is too small for a full raise (with fixed bets: less than half a bet) does not let players who already acted raise again.
 

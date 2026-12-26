@@ -175,6 +175,29 @@ describe("betting rules", () => {
     expect(Object.values(state().stacks).reduce((x: number, y: any) => x + y, 0)).toBe(1800 + 230); // stacks plus the pot, nothing lost
   });
 
+  it("gives back what nobody matched, and does not call it a win", () => {
+    const { rt, state } = start(game, 3, { turnSeconds: 0, startPoints: 1000 });
+    const base = state() as State;
+    const [a, b, c] = base.seats;
+    const deal = (more: object) => (rt.state = fixed(base, {
+      street: 3, currentBet: 0, roundBet: {}, bets: 0, toAct: b, needToAct: [b], inHand: [a, b],
+      stacks: { [a]: 0, [b]: 900, [c]: 900 }, allIn: { [a]: true },
+      board: hand("5s 8s 7d 8c 7c"), holes: { [a]: hand("6d 4d"), [b]: hand("3s Kd"), [c]: hand("2h 9d") }, ...more,
+    }));
+    // a is all-in for 80 and wins; b had put in 100, c folded after 55.
+    deal({ contrib: { [a]: 80, [b]: 100, [c]: 55 } });
+    rt.submit(b, { name: "check" }, "human");
+    expect(state().result.winners.map((w: any) => [w.seat, w.amount])).toEqual([[a, 215]]);
+    expect(state().result.back).toEqual({ seat: b, amount: 20 });
+    expect(state().stacks).toMatchObject({ [a]: 215, [b]: 920 });
+    expect(state().stats[b]).toMatchObject({ handsWon: 0, biggestPot: 0 });
+    // The folded player had matched ten of them: a side pot, and b wins it.
+    deal({ contrib: { [a]: 80, [b]: 90, [c]: 90 } });
+    rt.submit(b, { name: "check" }, "human");
+    expect(state().result.winners.map((w: any) => [w.seat, w.amount])).toEqual([[a, 240], [b, 20]]);
+    expect(state().result.back).toBeUndefined();
+  });
+
   it("checks or folds for a player whose time runs out", () => {
     const { rt, clock, state } = start(game, 2, { turnSeconds: 5 });
     const first = state().toAct;
