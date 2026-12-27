@@ -58,8 +58,26 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
-    id: "2027-01-28-four-in-a-row",
-    date: "2027-01-28",
+    id: "2027-01-11-leeward-players",
+    date: "2027-01-11",
+    title: "Leeward: how many players is best?",
+    image: { src: "/site/news/leeward-players.webp", alt: "The top of the study's picture, Leeward: how many players? Best with three or four, two is a duel, five is lively, six are too many; below, bars for how many tiles everybody lays and how often the leader at half time wins, for two to six players", width: 1200, height: 817 },
+    body: [
+      "How many people should sit down for a game? The box usually has a number, and one rarely learns where it comes from. For <a href=\"/games/leeward\">Leeward</a>, our game about charting a warm sea, we let AI players find out: more than a thousand games by the real rules, with two to six at the table, each seeing only what a player sees.",
+      "<b>Three or four is best.</b> Everybody lays 20 to 27 tiles, enough for a plan, and the waits are short. The game stays open, too: whoever is ahead at half time goes on to win only about half of the games.",
+      "<b>Two is a duel, five is lively.</b> With two players each lays 41 tiles, and the one ahead at half time wins two games out of three. The better player usually wins as well: one clever AI player beat an easy one in 83 of 100 games. With five there are 16 tiles each, more surprises and more close finishes, and planning still pays.",
+      "<b>Six are too many.</b> The table has six places, so we tried. It is fair, but everybody lays only 13 tiles and waits for five others in between. Nearly half of all points come at the last count, when nobody can answer any more. So Leeward stops at five.",
+      "We also looked at who begins. It hardly matters; only with four players the last one seems to be a little better off, by about two points a game. And these are AI players: people bargain, bear grudges and enjoy the view. The whole picture is on the game's page, and the write-up has all numbers and how to run it again.",
+    ],
+    links: [
+      { href: "/games/leeward", text: "Leeward" },
+      { href: "/site/games/leeward/players.webp", text: "The whole picture" },
+      { href: `${EXTRA}/blob/main/docs/leeward-players.md`, text: "The study's write-up in extra-games" },
+    ],
+  },
+  {
+    id: "2027-01-08-four-in-a-row",
+    date: "2027-01-08",
     title: "Four in a Row: written by Gemini, now on every table",
     image: { src: "/site/news/four-in-a-row.webp", alt: "Four in a Row in four pictures: a wooden field on the board with a yellow disc waiting above a column and its landing place marked, the winning diagonal in a silver field, the awards after a game, and the phone, which shows whose turn it is and the same field", width: 1600, height: 1010 },
     body: [
@@ -74,24 +92,6 @@ export const NEWS: NewsEntry[] = [
       { href: "https://github.com/klaushofrichter/four-in-a-row-game", text: "Gemini's repository of the game" },
       { href: `${GS}/tree/main/games/four-in-a-row`, text: "The game in games-service" },
       { href: "/build", text: "Build a game" },
-    ],
-  },
-  {
-    id: "2027-01-08-leeward-players",
-    date: "2027-01-08",
-    title: "Leeward: how many players is best?",
-    image: { src: "/site/news/leeward-players.webp", alt: "The top of the study's picture, Leeward: how many players? Best with three or four, two is a duel, five is lively, six are too many; below, bars for how many tiles everybody lays and how often the leader at half time wins, for two to six players", width: 1200, height: 817 },
-    body: [
-      "How many people should sit down for a game? The box usually has a number, and one rarely learns where it comes from. For <a href=\"/games/leeward\">Leeward</a>, our game about charting a warm sea, we let AI players find out: more than a thousand games by the real rules, with two to six at the table, each seeing only what a player sees.",
-      "<b>Three or four is best.</b> Everybody lays 20 to 27 tiles, enough for a plan, and the waits are short. The game stays open, too: whoever is ahead at half time goes on to win only about half of the games.",
-      "<b>Two is a duel, five is lively.</b> With two players each lays 41 tiles, and the one ahead at half time wins two games out of three. The better player usually wins as well: one clever AI player beat an easy one in 83 of 100 games. With five there are 16 tiles each, more surprises and more close finishes, and planning still pays.",
-      "<b>Six are too many.</b> The table has six places, so we tried. It is fair, but everybody lays only 13 tiles and waits for five others in between. Nearly half of all points come at the last count, when nobody can answer any more. So Leeward stops at five.",
-      "We also looked at who begins. It hardly matters; only with four players the last one seems to be a little better off, by about two points a game. And these are AI players: people bargain, bear grudges and enjoy the view. The whole picture is on the game's page, and the write-up has all numbers and how to run it again.",
-    ],
-    links: [
-      { href: "/games/leeward", text: "Leeward" },
-      { href: "/site/games/leeward/players.webp", text: "The whole picture" },
-      { href: `${EXTRA}/blob/main/docs/leeward-players.md`, text: "The study's write-up in extra-games" },
     ],
   },
   {
