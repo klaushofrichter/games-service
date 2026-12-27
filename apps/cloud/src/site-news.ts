@@ -692,9 +692,10 @@ export function fillNews(html: string, all: NewsEntry[] = NEWS, archive = false)
   return out;
 }
 
-/** An entry's beginning as plain text, for the description of its page. */
+const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"' };
+/** An entry's beginning as plain text, for the description of its page (which escapes it). */
 function summary(e: NewsEntry): string {
-  const text = e.body[0]!.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+  const text = e.body[0]!.split(/<[^<>]*>/).join("").replace(/&(nbsp|amp|lt|gt|quot);/g, (_, name: string) => ENTITIES[name]!).replace(/\s+/g, " ").trim();
   return text.length <= 200 ? text : `${text.slice(0, 200).replace(/\s+\S*$/, "")} …`;
 }
 /** News.html with only `main` in it, and its own title and head lines. */

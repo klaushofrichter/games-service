@@ -296,6 +296,10 @@ describe("the news (D-394)", () => {
     const many: NewsEntry[] = Array.from({ length: 18 }, (_, k) => ({ id: `e-${k}`, date: `2026-11-${String(28 - k).padStart(2, "0")}`, title: `Entry ${k}`, body: ["One."], links: [{ href: "/games", text: "Games" }] }));
     expect(newsEntry("e-17", many)?.title).toBe("Entry 17");
     expect(fillArticle(template, many[17]!, many)).toContain('<a href="/news/e-16">Entry 16</a>');
+    // Its beginning is the page's description: plain text, escaped once.
+    const told = { ...many[0]!, body: ['<b>Salt &amp; pepper</b> on <a href="/games">the table</a>.'] };
+    const shell = template.replace("<style>", '<title>x</title>\n<meta name="description" content="x">\n<style>');
+    expect(fillArticle(shell, told, [told])).toContain('<meta name="description" content="Salt &amp; pepper on the table.">');
   });
   it("names the game in the title of an entry about it; a round-up in its item's heading (D-399)", async () => {
     const name = async (id: string) => (JSON.parse(await readFile(new URL(`../apps/cloud/public/site-games/${id}.json`, import.meta.url), "utf8")) as { name: string }).name;
