@@ -636,6 +636,7 @@ def dialogs(browser, board):
     # The selected card's thicker border is in the player's colour, not brass.
     colour = next(p["color"] for p in st["players"] if p["id"] == ai)
     board.wait_for_selector("#seats .seat.selected")
+    time.sleep(0.4)  # the border fades in: the seat is the same element as before (D-490)
     ring = board.eval_on_selector("#seats .seat.selected", "(e) => getComputedStyle(e).boxShadow")
     assert rgb(colour) in ring and "4px" in ring, f"selected card: {ring}, colour {colour}"
     board.click(f"[data-config='{ai}']")

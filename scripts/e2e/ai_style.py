@@ -47,7 +47,7 @@ PLATES = """() => [...document.querySelectorAll('.seat.taken')].map((seat) => {
   // Layout offsets, not screen rectangles: the plates are turned toward their edges.
   const st = seat.querySelector('.status'), dot = st.querySelector('.dot'), plays = st.querySelector('.ai-plays');
   const mid = (e) => e.offsetTop + e.offsetHeight / 2;
-  return { status: st.textContent.trim(), plays: plays ? plays.textContent : null, title: plays?.title ?? null,
+  return { status: st.textContent.trim(), plays: plays ? plays.textContent : null, title: plays ? seat.title : null,
     oneLine: !!(plays && Math.abs(mid(plays) - mid(dot)) < 4),
     inside: !!(plays && plays.offsetLeft + plays.offsetWidth <= seat.clientWidth) };
 })"""
