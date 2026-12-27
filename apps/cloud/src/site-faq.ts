@@ -174,3 +174,135 @@ export const LIGHTS_ON_FAQ: GameFaq = {
     },
   ],
 };
+
+/** Leeward (extra-games E-284): the numbers come from its study, docs/leeward-players.md there. */
+export const LEEWARD_FAQ: GameFaq = {
+  lede: "What players ask before and while they play: how many should sit down, what the phone and the board show, and what pays.",
+  groups: [
+    {
+      id: "players",
+      title: "How many players?",
+      items: [
+        {
+          id: "how-many",
+          q: "How many players is best?",
+          a: "Three or four. Everybody lays 20 to 27 tiles, the waits are short, and the game stays open: whoever leads at half time wins only about half of the games. Two and five work well, too, and feel different: two is a long duel, five is lively, with fewer turns for each. We let AI players play hundreds of games at every size to find out; the picture on the game's page shows the numbers.",
+        },
+        {
+          id: "two-players",
+          q: "Is it a good game for two?",
+          a: "Yes: a long duel that the better player usually wins, four times out of five in our trials. Each player lays 41 tiles, so there is time for long plans and for spoiling the other's. The price is that a lead is harder to catch: in our trials the player ahead at half time won two games out of three. For a shorter duel, choose the short sea.",
+        },
+        {
+          id: "why-not-six",
+          q: "The table has six seats. Why does Leeward stop at five?",
+          a: "We tried six. It is fair, but everybody lays only 13 tiles and waits for five others in between, and almost half of all points come at the very end, when nobody can do anything about them any more. Planning ahead pays off much less. With five you get 16 tiles, and it still feels like your own sea.",
+        },
+        {
+          id: "who-begins",
+          q: "Does it matter who begins?",
+          a: "Hardly. Everybody lays equally many tiles: a few are kept back so that it works out, and they replace tiles that fit nowhere. In our trials every place in the turn order won about its fair share. Only with four players the last one may be a little better off, by about two points.",
+        },
+        {
+          id: "ai-players",
+          q: "Can AI players fill the empty seats?",
+          a: "Yes, at two strengths, <b>Easy</b> and <b>Clever</b>, and each in a style of its own: some like islands, some bridges, lighthouses or fishing, and the rival likes to spoil what you have. The styles only lean one way, so none of them is weak. They see only what you see, never the tiles to come.",
+        },
+        {
+          id: "best-way",
+          q: "Is there a best way to win?",
+          a: "Not a single one. Islands bring about a third of all points, bridges a quarter, lighthouses and fishing grounds about a fifth each. In our trials a player who cared for only one of them, bridges or fishing, won clearly less often than one who took what the sea offered.",
+        },
+      ],
+    },
+    {
+      id: "phone",
+      title: "On your phone",
+      items: [
+        {
+          id: "open-tile",
+          q: "What is the small tile with the two arrows?",
+          a: "It lies open beside the pile, and on your turn you may take it instead of yours: tap <b>⇄</b>, drag it onto your own tile, or drag it straight to a place on the map. The tile you leave then lies open for the next player, so look at what you give away. While the current is laid at the start, there is none. The game's settings can turn it off.",
+        },
+        {
+          id: "move-again",
+          q: "I laid the tile in the wrong place. Can I take it back?",
+          a: "Yes, until you plant a flag or tap <b>No flag</b>. Tap <b>Move it again</b>, or just drag the tile away. If there was no place for a flag, the turn has ended with the tile, and it stays.",
+        },
+        {
+          id: "no-turn",
+          q: "Why can't I turn my tile?",
+          a: "Because it fits there in one way only, or because it looks the same after a turn. Where there is a choice, <b>Turn</b> goes through the ways it fits, and a tap on the tile does the same.",
+        },
+        {
+          id: "letters",
+          q: "What do the letters on the tile mean?",
+          a: "Each letter is a part of the tile that nobody holds yet: an island, a bridge, a lighthouse or a fishing ground. Tap a letter, on the phone or on the board, and your flag stands there. A part without a letter already belongs to a flag somewhere else, however far away.",
+          picture: { src: "/site/games/leeward/faq/letters.webp", width: 500, height: 1082, kind: "phone", alt: "The phone after a tile was laid: yellow letters on the tile, and a button for each of them below the map." },
+        },
+        {
+          id: "slow-phone",
+          q: "My phone is old and slow. What can I do?",
+          a: "Tap <b>⚙</b> and choose <b>Simple tiles</b>. The map then shows the tiles as they are in your hand instead of painting the sea. There you also set how large the map is, on which side your thumb is, and more. It counts for your phone only, and the phone remembers it.",
+          picture: { src: "/site/games/leeward/faq/settings.webp", width: 500, height: 1082, kind: "phone", alt: "The phone's own settings: size of the map, painted or simple tiles, height, whether the map follows, and the side of the thumb." },
+        },
+      ],
+    },
+    {
+      id: "board",
+      title: "On the board",
+      items: [
+        {
+          id: "mist",
+          q: "What is the mist for?",
+          a: "It lies where nobody has been yet, and lifts where a tile comes to lie. It hides nothing: every place where your tile fits is marked. The board's settings can turn it off.",
+        },
+        {
+          id: "map-smaller",
+          q: "The tiles got smaller. Can I make them larger again?",
+          a: "The sea has no fixed size, so the board makes the tiles smaller, step by step, to show all of it. A long sea often has room for larger tiles when it lies the other way: the two round arrows beside the map turn it by a quarter, for the board and the phones.",
+        },
+        {
+          id: "turn-board",
+          q: "We sit on the other side of the table. Can the board turn to us?",
+          a: "Yes. The small arrows in the four corners turn the panels and the writing to any side of the table; the map stays as it lies. Two round arrows turn the map itself.",
+        },
+        {
+          id: "grown-together",
+          q: "My island grew together with somebody else's. Who gets the points?",
+          a: "Whoever has more flags on it. The others get their flags back, with 1 point for each. With equally many flags you share it, and everybody gets all of its points.",
+        },
+        {
+          id: "fishing-ground",
+          q: "Why does my fishing ground pay nothing yet?",
+          a: "Fishing grounds pay when the last tile lies: 2 points for each lighthouse and each shoal in them. Their size counts for nothing. The flag stays there until the end, so plant the first one with care. Bridges and the current part the water, so look on which side the shoal lies.",
+        },
+        {
+          id: "lighthouse-home",
+          q: "My flag is stuck on a lighthouse that will never see everything.",
+          a: "Take it back. After you have laid a tile, choose <b>Take flag back</b> instead of planting: you get 2 points for each tile the lighthouse sees so far, and the flag is yours again. If you leave it there, it pays the same at the end, with whatever tiles have come by then.",
+        },
+        {
+          id: "lighthouse-sees",
+          q: "What exactly does a lighthouse see?",
+          a: "Up to two tiles straight up, down, left and right, never at a slant: a cross of eight tiles, 16 points at best. It doesn't matter what is on a tile or whose flag stands there, only that it lies there. Behind a gap it sees nothing.",
+        },
+        {
+          id: "what-is-this",
+          q: "How do I see what a tile is worth, and to whom?",
+          a: "Tap it, on the board or on your phone. A small sign says what is on it, how large each place is, what it is worth so far and whose flags are there, and the place lights up. In the <b>Story</b>, a tap on a line shows the place it tells about, with the flags that stood there.",
+        },
+        {
+          id: "sea-grows",
+          q: "At the end the sea grows over the whole board. Do those tiles count?",
+          a: "No. The points are already counted. It is the reward for everybody: your sea, finished, without holes.",
+        },
+        {
+          id: "slow-board",
+          q: "Can the sea stand still?",
+          a: "Yes. In the board's settings, <b>The sea</b> can be <b>Alive</b>, <b>Calm</b> or <b>A picture</b>. A computer that can't keep up goes there by itself.",
+        },
+      ],
+    },
+  ],
+};

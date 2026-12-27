@@ -77,11 +77,11 @@ const EXTERNAL = new Set([
 ]);
 
 describe("the games' pages (D-344)", () => {
-  it("has the landing page's cards in step with GAME_PAGES: the nineteen public games, their names, players and sources", async () => {
+  it("has the landing page's cards in step with GAME_PAGES: the twenty public games, their names, players and sources", async () => {
     const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
     const cards = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)", name: "([^"]+)", players: "([^"]+)", src: "([a-z0-9-]+)"/g)];
     expect(cards.map((m) => m[1])).toEqual(GAME_PAGES.map((g) => g.id));
-    expect(cards).toHaveLength(19);
+    expect(cards).toHaveLength(20);
     for (const [, id, name, players, src] of cards) {
       const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
       const page = GAME_PAGES.find((g) => g.id === id)!;
@@ -143,7 +143,7 @@ describe("the games' pages (D-344)", () => {
     const dir = await (await get("/games")).text();
     expect(dir).toContain("<title>Games · Game Table</title>");
     for (const { id } of GAME_PAGES) expect(dir, id).toContain(`href="/games/${id}"`);
-    expect(dir.match(/class="gcard /g)).toHaveLength(19);
+    expect(dir.match(/class="gcard /g)).toHaveLength(20);
     expect((await get("/games/no-such-game")).status).toBe(404);
     expect((await get("/games/")).status).toBe(404);
     const all = await shots();
@@ -309,7 +309,7 @@ describe("the games' pages (D-344)", () => {
   });
   it("shows a picture box under the video on the pages with a picture: the small copy, a click opens the whole picture here (D-413)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.picture).map((g) => g.id)).toEqual(["copper-pipes", "nebula-express", "lights-on", "orbit-burn"]);
+    expect(GAME_PAGES.filter((g) => g.picture).map((g) => g.id)).toEqual(["copper-pipes", "nebula-express", "lights-on", "orbit-burn", "leeward"]);
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
       const at = html.indexOf('id="picture"');
@@ -375,9 +375,9 @@ describe("the counts and lists of games (D-393)", () => {
   it("says how many games there are, counted from GAME_PAGES", async () => {
     const c = gameCounts();
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
-    expect(c.GameCountWord).toBe("Nineteen");
+    expect(c.GameCountWord).toBe("Twenty");
     expect(c.builtInWord).toBe("five");
-    expect(c.extraWord).toBe("eight");
+    expect(c.extraWord).toBe("nine");
     expect(c.minorWord).toBe("four");
     await start();
     const home = await (await get("/")).text();
@@ -444,7 +444,7 @@ describe("a game's questions and answers (D-430)", () => {
     const faq = GAME_PAGES.find((g) => g.id === "nebula-express")!.faq!;
     expect(faq.groups.map((g) => g.title)).toEqual(["On your phone", "On the board"]);
     expect(faq.groups.map((g) => g.items.length)).toEqual([9, 6]);
-    expect(withFaq.map((g) => g.id)).toEqual(["nebula-express", "lights-on"]);
+    expect(withFaq.map((g) => g.id)).toEqual(["nebula-express", "lights-on", "leeward"]);
     for (const page of withFaq) {
       const ids = [...page.faq!.groups.map((g) => g.id), ...page.faq!.groups.flatMap((g) => g.items.map((i) => i.id))];
       expect(new Set(ids).size, page.id).toBe(ids.length);

@@ -7,7 +7,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { esc } from "./auth.ts";
-import { type GameFaq, LIGHTS_ON_FAQ, NEBULA_EXPRESS_FAQ } from "./site-faq.ts";
+import { type GameFaq, LEEWARD_FAQ, LIGHTS_ON_FAQ, NEBULA_EXPRESS_FAQ } from "./site-faq.ts";
 
 const DATA_DIR = fileURLToPath(new URL("../public/site-games/", import.meta.url));
 const SITE_DIR = fileURLToPath(new URL("../public/site/", import.meta.url));
@@ -84,7 +84,7 @@ export const GUIDE: Record<string, string> = {
 };
 
 const W = "https://en.wikipedia.org/wiki/";
-/** The eighteen public games, in the order of the landing page's list. */
+/** The twenty public games, in the order of the landing page's list. */
 export const GAME_PAGES: GamePage[] = [
   {
     id: "holdem", from: "built-in",
@@ -350,6 +350,28 @@ export const GAME_PAGES: GamePage[] = [
       { text: "A balance found by simulation: AI-only races through the real rules set the start push for the back of the grid, for every track and number of ships, and showed which modifiers to keep.", links: ["scripts/orbit-burn-sim.ts", "games/orbit-burn/engine/race.ts", "games/orbit-burn/ai/agent.ts", "#7-ai-players"] },
       { text: "The platform's Awards and Results window in the game's own look: the game's `board.css` styles it only while its last screen is on the board, so no other game changes.", links: ["games/orbit-burn/board.css", "games/orbit-burn/board.js"] },
     ],
+  },
+  {
+    id: "leeward", from: "extra",
+    line: "Chart a warm sea tile by tile: islands, bridges, lighthouses, and your flags on them.",
+    lede: "A warm sea lies before you, and nobody has charted it. Lay it tile by tile: islands with thatched villages, long wooden bridges, lighthouses and fishing grounds. Plant your flags in the right places, and hold more of the sea than the others. The map has no fixed size and no edge: it grows wherever you take it, and the board shrinks it, turns it and scrolls it along. Laid tiles melt into one picture with waves on the beaches, palms in the wind, and now and then a whale. For two to five players, best with three or four; AI players with styles of their own take the empty seats. An original game; the art and the sounds are AI generated, made with Higgsfield.",
+    links: [],
+    picture: {
+      src: "/site/games/leeward/players-small.webp", width: 720, height: 992,
+      full: "/site/games/leeward/players.webp",
+      head: "How many players?",
+      title: "Leeward with two to six",
+      alt: "Leeward: how many players? Bars for two to six players: how many tiles everybody lays, how often the leader at half time wins, how many games are close, how much comes at the last count, and how often a clever player wins among easy ones.",
+      note: "Three or four is best: more than 1,100 simulated games with two to six players. A click or tap opens the whole picture.",
+    },
+    dev: [
+      { text: "A map larger than the table. The rules know places, not pixels, and the map may grow any way it likes. The board shows all of it as long as it can: the tiles start large and shrink, in seven sizes, as the map grows. When even the smallest don't fit, the map scrolls: drag it with a finger, or tap the small overview in the corner. The players can also turn the map to suit the table. One camera does all of it, on the board and on the phones: moving, shrinking, turning and jumping to a place run together in one motion.", links: ["games/leeward/assets/fit.js", "games/leeward/assets/mapview.js", "#9-the-board-ui-boardjs"] },
+      { text: "Tiles that change when they are laid, which no printed tile can do. In your hand a tile looks the same every time; on the map it transforms to fit its place: coasts bend toward the next tile, huts, palms and bridges run on across the edges, and the neighbours change with it. A village grows when its island is closed, and a bridge gets railings and lanterns when it has both its ends. A painter in a worker draws each tile from what lies on it and round it, and a new tile repaints only its neighbours.", links: ["games/leeward/assets/paint.js", "games/leeward/assets/shape.js", "games/leeward/assets/studio.js"] },
+      { text: "A lot of animation: waves on the beaches, palms in the wind, fish, boats and gulls, mist that clears, a rare whale, lighthouse beams, points that rise, and a sea that fills up at the end. It is drawn with WebGL, watches how fast the screen keeps up, and does less when it doesn't; without WebGL a still sea takes its place.", links: ["games/leeward/assets/life.js", "games/leeward/assets/finale.js"] },
+      { text: "The platform's own parts in the game's look: seat plates, the arrows in the corners, *Show result* and the *Awards and Results* window become teak, brass and sea chart. It takes little more than a style sheet; places, words and what a tap does stay the platform's.", links: ["games/leeward/board.css", "docs/platform-overrides.md", "#8-the-end-of-a-game"] },
+      { text: "The number of players, the points and the turn order were measured with simulated games before they were settled.", links: ["scripts/leeward-fairness.ts", "scripts/leeward-balance.ts", "docs/leeward-players.md", "#7-ai-players"] },
+    ],
+    faq: LEEWARD_FAQ,
   },
   {
     id: "freecell", from: "built-in",

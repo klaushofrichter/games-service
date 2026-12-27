@@ -324,7 +324,8 @@ describe("the public website (D-176)", () => {
     // (31 570 compressed); the compressed bound grows to 31 900, still below the one page for all.
     // The eighteenth game (Orbit Burn, D-462: its card, its awards, its place in the lists) brings it to 117 569 bytes; the bounds grow by
     // 3 000 (800).
-    const most = { "/": { text: 119_000, gzip: 32_700 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 17_000 }, "/news": { text: 66_000, gzip: 20_000 } };
+    // The twentieth (Leeward, D-493) brings it to 119 668 bytes; they grow by 2 000 (600).
+    const most = { "/": { text: 121_000, gzip: 33_300 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 17_000 }, "/news": { text: 66_000, gzip: 20_000 } };
     for (const [path, max] of Object.entries(most)) {
       expect(size[path]!.text, `${path}: bytes`).toBeLessThan(max.text);
       expect(size[path]!.gzip, `${path}: bytes compressed`).toBeLessThan(max.gzip);
