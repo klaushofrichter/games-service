@@ -1495,6 +1495,7 @@ export class Table extends EventEmitter {
       const o = m.ai.options.find((x) => x.key === k);
       if (!o) throw new TableError(400, `${m.name} has no AI option ${k}`);
       if (o.values && !o.values.includes(String(v))) throw new TableError(400, `${k} must be one of ${o.values.join(", ")}`);
+      if (!o.values && !aiValueOk(o, v)) throw new TableError(400, `${k} must be a ${o.type} the option takes`);
     }
   }
 
@@ -1834,7 +1835,7 @@ export class Table extends EventEmitter {
       if (v === null) delete next[k];
       else next[k] = v;
     }
-    if (Object.keys(next).length > 20 || JSON.stringify(next).length > 4096) throw new TableError(413, "prefs are limited to 20 keys and 4 KB");
+    if (Object.keys(next).length > 20 || Buffer.byteLength(JSON.stringify(next)) > 4096) throw new TableError(413, "prefs are limited to 20 keys and 4 KB");
     this.prefs.set(id, JSON.parse(JSON.stringify(next)));
     this.data.setPrefs(this.gameRef(this.selected.game.manifest), this.prefs.get(id)!);
     this.changed();

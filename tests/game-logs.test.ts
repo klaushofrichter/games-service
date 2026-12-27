@@ -134,6 +134,12 @@ describe("game logs reach the service", () => {
     const dl = (await admin("POST", "/admin/api/download-tokens", { gameId: "roulette", tableId: pair.tableId, from: "2026-01-01", expiresInHours: 1 })).body;
     const list = await (await fetch(dl.url.replace("https://games.skylar.technology", base))).json();
     expect(list.map((l: any) => l.gameId)).toEqual(["roulette"]);
+    // Only games played, or only simulations (D-489).
+    for (const [simulation, n] of [[false, 0], [true, 2]] as const) {
+      const only = (await admin("POST", "/admin/api/download-tokens", { simulation, expiresInHours: 1 })).body;
+      expect(await (await fetch(only.url.replace("https://games.skylar.technology", base))).json()).toHaveLength(n);
+      await admin("DELETE", `/admin/api/download-tokens/${only.id}`);
+    }
     const tokens = (await admin("GET", "/admin/api/download-tokens")).body;
     expect(tokens[0]).toMatchObject({ gameId: "roulette", tableId: pair.tableId, from: "2026-01-01" });
   });

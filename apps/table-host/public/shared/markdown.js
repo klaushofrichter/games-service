@@ -10,27 +10,30 @@ import { esc } from "./board-kit.js";
 
 /** An image path a game may use: assets/ plus plain path segments, no "..", no query. */
 const SAFE_ASSET = /^assets\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:svg|png|jpe?g|webp|gif)$/;
-const SAFE_LINK = /^https:\/\/[^\s"'<>]+$/;
+const SAFE_LINK = /^https:\/\/[^\s"'<>\u0000]+$/;
 
 /** Inline markup on one already-escaped line. */
 function inline(s, base) {
-  // Code spans first, kept apart so their content isn't touched by the other rules.
-  const codes = [];
-  s = s.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
+  // Code spans first, then images and links: what is finished is kept apart, so the other rules don't touch it (a "_"
+  // in an address or in target="_blank" is no emphasis, D-489).
+  const kept = [];
+  const keep = (html, text = "") => `\u0000${kept.push({ html, text }) - 1}\u0000`;
+  const back = (x, as = "html") => x.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[Number(i)]?.[as] ?? "");
+  s = s.replace(/`([^`]+)`/g, (_, c) => keep(`<code>${c}</code>`, c));
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
     const raw = src.replace(/&amp;/g, "&");
     if (!SAFE_ASSET.test(raw) || raw.includes("..")) return m;
-    return `<img src="${esc(base + raw)}" alt="${alt}" loading="lazy">`;
+    return keep(`<img src="${esc(base + raw)}" alt="${back(alt, "text")}" loading="lazy">`);
   });
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, href) => {
     const raw = href.replace(/&amp;/g, "&");
     if (!SAFE_LINK.test(raw)) return m;
-    return `<a href="${esc(raw)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+    return `${keep(`<a href="${esc(raw)}" target="_blank" rel="noopener noreferrer">`)}${text}${keep("</a>")}`;
   });
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   s = s.replace(/(^|[^\w*])\*([^*\s][^*]*?)\*(?![\w*])/g, "$1<em>$2</em>");
   s = s.replace(/(^|[^\w])_([^_\s][^_]*?)_(?!\w)/g, "$1<em>$2</em>");
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[Number(i)]}</code>`);
+  return back(s);
 }
 
 const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());

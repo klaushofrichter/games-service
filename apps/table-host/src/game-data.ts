@@ -5,7 +5,8 @@
 // as an intent. The file also keeps the game's display choices (`prefs`, D-088), which used to be lost at a restart.
 // JSON only, small: text and numbers, no audio or images.
 import { mkdirSync, readdirSync, readFileSync, renameSync } from "node:fs";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
+import { writeWhole } from "./write-whole.ts";
 import { join } from "node:path";
 
 /**
@@ -171,9 +172,7 @@ export class GameData {
         if (!f) return await rm(file, { force: true });
         await mkdir(dir, { recursive: true });
         // Whole or not at all: a table switched off in the middle keeps the previous file.
-        const tmp = `${file}.${process.pid}.tmp`;
-        await writeFile(tmp, JSON.stringify(f, null, 2));
-        await rename(tmp, file);
+        await writeWhole(file, JSON.stringify(f, null, 2));
       } catch (err) {
         console.error(`[table-host] game data of ${id} could not be saved: ${(err as Error).message}`);
       }
@@ -226,7 +225,7 @@ export class GameData {
     const before = sizes.entries.get(key);
     const next = { ...f.data };
     if (value === null || value === undefined) {
-      if (!(key in next)) return null;
+      if (!Object.hasOwn(next, key)) return null;
       delete next[key];
       if (before !== undefined) {
         sizes.entries.delete(key);

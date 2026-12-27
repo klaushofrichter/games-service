@@ -64,6 +64,7 @@ CHECKS=(
   "4   10  one_board.py"
   "2    4  settings_choice.py"
   "3    4  choosing.py"
+  "3    5  stale_windows.py"
   "3    9  result_looks.py"
   "2   17  picture_choice.py"
   "4   18  next_hand.py"

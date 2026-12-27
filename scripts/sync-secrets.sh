@@ -81,9 +81,9 @@ do_github() {
 }
 
 do_cluster() {
-  local tmp
+  # Removed however the script ends (D-489): a RETURN trap is skipped when a command fails under set -e.
   tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' RETURN
+  trap 'rm -rf "$tmp"' EXIT
   chmod 700 "$tmp"
   for k in "${OAUTH_KEYS[@]}"; do printf '%s=%s\n' "$k" "${V[$k]}"; done > "$tmp/oauth.env"
   printf '%s' "${V[GITHUB_GAMES_SERVICE_PAT]}" > "$tmp/token"
