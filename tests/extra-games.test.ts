@@ -744,10 +744,10 @@ describe("the deploy-time repository list", () => {
   });
 
   /** Start the real entry point (main.ts) and return its exit code, or the repos it lists once it answers. */
-  async function runMain(env: Record<string, string>): Promise<{ code: number | null; out: string; repos?: { repo: string; ref: string; origin: string }[] }> {
+  async function runMain(env: Record<string, string>, tries = 3): Promise<{ code: number | null; out: string; repos?: { repo: string; ref: string; origin: string }[] }> {
     // A port that is free now, asked of the system: a number picked at random was now and then another test's server,
     // whose /health then answered for a service that had refused to start. Another test can still take the port in the
-    // moment before this service does, so it is asked with an admin token of its own: only this one knows it.
+    // moment before this service does: then it is started again on another one; and it is asked with an admin token of its own: only this one knows it.
     const port = await new Promise<number>((ok, fail) => {
       const probe = createSocketServer();
       probe.once("error", fail);
@@ -772,7 +772,10 @@ describe("the deploy-time repository list", () => {
         exited.then(() => false),
         until(async () => (await repos().catch(() => null))?.ok, 10000).then(() => true),
       ]);
-      if (!up) return { code: await exited, out };
+      if (!up) {
+        const code = await exited;
+        return tries > 1 && out.includes("EADDRINUSE") ? await runMain(env, tries - 1) : { code, out }; // (another test was faster)
+      }
       const r = await (await repos()).json();
       return { code: null, out, repos: r.repos };
     } finally {
