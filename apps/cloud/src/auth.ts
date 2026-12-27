@@ -29,7 +29,6 @@ export interface AdminAuth {
   readonly enabled: boolean;
 }
 
-const STATE_COOKIE = "games_oauth_state";
 /** Admin session lifetime. */
 const SESSION_SECONDS = 7 * 86400;
 
@@ -98,6 +97,7 @@ export function createAdminAuth(o: GoogleAuthOptions | null, consoleUrl: string)
   const secure = consoleUrl.startsWith("https://");
   // __Host- keeps the cookie on this exact host: a sibling *.skylar.technology service can neither read nor overwrite it.
   const SESSION_COOKIE = secure ? "__Host-games_admin" : "games_admin";
+  const STATE_COOKIE = secure ? "__Host-games_oauth_state" : "games_oauth_state";
   const base = ["HttpOnly", "SameSite=Lax", ...(secure ? ["Secure"] : [])];
   const set = (name: string, value: string, path: string, maxAge: number) =>
     `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAge}; ${base.join("; ")}`;
@@ -127,7 +127,7 @@ export function createAdminAuth(o: GoogleAuthOptions | null, consoleUrl: string)
       if (!path.startsWith("/auth/")) return false;
       if (path === "/auth/logout") {
         // GET, like the other services: logging someone out is not a harm worth a CSRF token.
-        res.writeHead(302, { location: "/?signed-out=1", "cache-control": "no-store", "set-cookie": [clear(SESSION_COOKIE, "/"), clear(STATE_COOKIE, "/auth/google")] });
+        res.writeHead(302, { location: "/?signed-out=1", "cache-control": "no-store", "set-cookie": [clear(SESSION_COOKIE, "/"), clear(STATE_COOKIE, "/")] });
         res.end();
         return true;
       }
@@ -139,7 +139,7 @@ export function createAdminAuth(o: GoogleAuthOptions | null, consoleUrl: string)
         const state = randomToken();
         const auth = new URL("https://accounts.google.com/o/oauth2/v2/auth");
         auth.search = new URLSearchParams({ client_id: o.clientId, redirect_uri: o.redirectUri, response_type: "code", scope: "openid email", state, prompt: "select_account" }).toString();
-        res.writeHead(302, { location: auth.toString(), "cache-control": "no-store", "set-cookie": set(STATE_COOKIE, state, "/auth/google", 600) });
+        res.writeHead(302, { location: auth.toString(), "cache-control": "no-store", "set-cookie": set(STATE_COOKIE, state, "/", 600) });
         res.end();
         return true;
       }
@@ -147,7 +147,7 @@ export function createAdminAuth(o: GoogleAuthOptions | null, consoleUrl: string)
         const url = new URL(req.url ?? "/", "http://x");
         const state = url.searchParams.get("state") ?? "";
         const expected = cookies(req).get(STATE_COOKIE) ?? "";
-        const clearState = clear(STATE_COOKIE, "/auth/google");
+        const clearState = clear(STATE_COOKIE, "/");
         const again = `<p><a class="btn" href="/auth/google/login">Sign in with Google</a></p>`;
         if (!state || !expected || !same(state, expected)) {
           sendPage(res, 400, "Sign-in expired", `<p>That sign-in attempt expired or did not start here. Please try again.</p>${again}`, { "set-cookie": clearState });

@@ -235,6 +235,7 @@ EOF
 # not (D-243). A phone on another network, or a firewall, only shows from the phone.
 if [ -n "${PUBLIC_URL:-}" ]; then
   ( for _ in $(seq 1 60); do
+      kill -0 $$ 2>/dev/null || exit 0 # the table (this script's process, below) has stopped
       if curl -fs "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
         curl -fs --max-time 3 "$PUBLIC_URL/health" >/dev/null 2>&1 ||
           echo "WARNING: $PUBLIC_URL (the address in the QR code) does not answer on this computer; set PUBLIC_URL to an address phones can reach." >&2
@@ -250,6 +251,7 @@ opener=""
 if [ "$OPEN" = 1 ] && [ -n "$opener" ]; then
   # Open the board once the host answers (in the background, so the host's log stays in this terminal).
   ( for _ in $(seq 1 60); do
+      kill -0 $$ 2>/dev/null || exit 0 # the table (this script's process, below) has stopped
       curl -fs "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && { "$opener" "http://localhost:$PORT/board/" >/dev/null 2>&1; exit 0; }
       sleep 0.5
     done ) &

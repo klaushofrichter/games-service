@@ -8,9 +8,12 @@ import { INTENT_RATE } from "../apps/table-host/src/server.ts";
 import { fakeRequest, fakeResponse } from "../apps/table-host/src/remote.ts";
 import type { Envelope, LobbyState } from "../packages/protocol/src/index.ts";
 
+/** The built-in games and the tests' own (`games/` here: Coin Flip, for 1 to 8 players, which left the built-in ones with D-491). */
+export const TEST_GAMES = [join(import.meta.dirname, "..", "games"), join(import.meta.dirname, "games")];
+
 export async function testHost(o: HostOptions = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), "gametable-"));
-  const host = await startHost({ port: 0, host: "127.0.0.1", tableKey: "test-key", dataDir, graceMs: 300, aiDelayMs: 5, boardPacing: false, ...o });
+  const host = await startHost({ port: 0, host: "127.0.0.1", tableKey: "test-key", dataDir, graceMs: 300, aiDelayMs: 5, boardPacing: false, gamesDir: TEST_GAMES, ...o });
   const base = `http://127.0.0.1:${host.port}`;
   const decks: Deck[] = [];
 

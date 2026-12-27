@@ -342,7 +342,8 @@ export class LogStore {
     await mkdir(this.savesDir, { recursive: true });
     for (const f of (await readdir(this.savesDir)).filter((f) => f.endsWith(".json"))) {
       const file = join(this.savesDir, f);
-      if (now - (await stat(file)).mtimeMs > limit) await unlink(file).catch(() => {});
+      const s = await stat(file).catch(() => null); // (deleted meanwhile)
+      if (s && now - s.mtimeMs > limit) await unlink(file).catch(() => {});
     }
   }
 

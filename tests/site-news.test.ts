@@ -91,6 +91,8 @@ describe("the news (D-394)", () => {
     // The Copper Pipes entry waited for games-service PR #577 (its page and pictures) as a draft; it is out now.
     expect(publishedNews().map((x) => x.id)).toContain("2026-12-12-copper-pipes");
     expect(rssDate("2026-12-12")).toBe("Sat, 12 Dec 2026 12:00:00 -0600");
+    expect(rssDate("2027-07-04")).toBe("Sun, 04 Jul 2027 12:00:00 -0500"); // summer time (D-490)
+    expect(rssDate("2026-10-31")).toBe("Sat, 31 Oct 2026 12:00:00 -0500");
     expect(rssDate("2026-11-01")).toBe("Sun, 01 Nov 2026 12:00:00 -0600");
   });
 

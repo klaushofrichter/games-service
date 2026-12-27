@@ -262,8 +262,8 @@ describe("game selection gating", () => {
 
   it("lists featured games first, then standard ones, then developer examples, then test games; by name in each (D-425)", async () => {
     const games = await t.ok("GET", "/games");
-    expect(games.map((g: any) => g.id)).toEqual(["freecell", "holdem", "pachisi", "roulette", "coin-flip", "card-sling", "lamps", "quartet"]);
-    expect(games.map((g: any) => g.lobby)).toEqual(["standard", "standard", "standard", "standard", "example", "standard", "standard", "standard"]);
+    expect(games.map((g: any) => g.id)).toEqual(["four-in-a-row", "freecell", "holdem", "pachisi", "roulette", "coin-flip", "card-sling", "lamps", "quartet"]);
+    expect(games.map((g: any) => g.lobby)).toEqual(["standard", "standard", "standard", "standard", "standard", "example", "standard", "standard", "standard"]);
   });
 
   it("marks test games as such and no other game (D-437)", async () => {
@@ -273,11 +273,11 @@ describe("game selection gating", () => {
   });
 
   it("a local preview is listed last, after test games, only on a table that shows previews; elsewhere it can't be chosen (D-426)", async () => {
-    // Copies of Coin Flip beside games/ (its rules import the SDK by relative path): an experiment and a standard game.
+    // Copies of Roulette beside games/ (its rules import the SDK by relative path): an experiment and a standard game.
     const dir = await mkdtemp(join(GAMES, "../.test-games-"));
     try {
       for (const [id, extra] of [["trial", { name: "Aardvark Trial", lobby: "preview" }], ["plain", { name: "Plain", lobby: "standard" }]] as const) {
-        await cp(join(GAMES, "coin-flip"), join(dir, id), { recursive: true });
+        await cp(join(GAMES, "roulette"), join(dir, id), { recursive: true });
         const mf = join(dir, id, "manifest.json");
         await writeFile(mf, JSON.stringify({ ...JSON.parse(await readFile(mf, "utf8")), id, ...extra }));
       }

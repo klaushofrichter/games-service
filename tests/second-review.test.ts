@@ -1,4 +1,4 @@
-// What a second code review found, by another AI (D-489), each as it was reproduced.
+// What a second code review found, by another AI (D-489, D-490), each as it was reproduced.
 import { get } from "node:http";
 import { createServer } from "node:http";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
@@ -9,9 +9,11 @@ import WebSocket, { WebSocketServer } from "ws";
 import { AiCancelled, AiWorker } from "../apps/table-host/src/ai.ts";
 import { CloudLink } from "../apps/table-host/src/cloud.ts";
 import { GameData } from "../apps/table-host/src/game-data.ts";
+import { PhoneTimeZones } from "../apps/table-host/src/time-zone.ts";
 import { writeWhole } from "../apps/table-host/src/write-whole.ts";
 import { GameRepoStore, parseRepoSpec } from "../apps/cloud/src/game-repos.ts";
 import { manifestSchema } from "../packages/protocol/src/index.ts";
+import { bestHand, newDeck } from "../packages/sdk/src/cards.ts";
 import { testHost, until } from "./helpers.ts";
 import { githubTarball } from "./tar.ts";
 
@@ -69,7 +71,7 @@ it("a connection says hello once", async () => {
 });
 
 it("an AI player's worker stopped while it loads ends its move", async () => {
-  const w = new AiWorker(join(import.meta.dirname, "../games/coin-flip/rules.ts"));
+  const w = new AiWorker(join(import.meta.dirname, "games/coin-flip/rules.ts"));
   const move = w.decide({}, 0, {}, 1, Date.now() + 1000);
   w.terminate();
   await expect(move).rejects.toBeInstanceOf(AiCancelled);
@@ -142,4 +144,56 @@ it("a manifest that can never work says why", () => {
   expect(why([{ key: "a", type: "int", min: 5, max: 1 }])).toEqual(["a: min is larger than max"]);
   expect(why([{ key: "a", type: "bool" }, { key: "a", type: "bool" }])).toEqual(["a: the key is used twice"]);
   expect(why([{ key: "a", type: "int", min: 1, max: 5 }])).toBeUndefined();
+});
+
+it("who joins during a game of fixed players gets a seat after it (D-490)", async () => {
+  const t = await testHost({ aiDelayMs: 100_000 });
+  const seats = async () => (await t.ok("GET", "/state")).players.map((p: any) => `${p.name}:${p.seat}`).sort().join(" ");
+  try {
+    await t.ok("POST", "/layout", { seats: 4 });
+    const ann = await t.joinDeck("Ann");
+    await t.ok("POST", "/game/select", { gameId: "lamps" });
+    ann.ws.send(JSON.stringify({ v: 1, ch: "lobby", type: "ready", payload: { ready: true } }));
+    await until(async () => (await t.ok("GET", "/state")).players[0].ready);
+    await t.ok("POST", "/game/start");
+    await t.joinDeck("Bob");
+    expect(await seats()).toBe("Ann:0 Bob:null");
+    await t.ok("POST", "/game/end");
+    await t.ok("POST", "/game/select", { gameId: "lamps" }); // play again
+    expect(await seats()).toBe("Ann:0 Bob:1");
+    await t.ok("POST", "/game/close");
+    expect(await seats()).toBe("Ann:0 Bob:1");
+  } finally {
+    await t.close();
+  }
+});
+
+it("a phone's time zone the computer's page didn't take is sent again (D-490)", async () => {
+  let up = false;
+  const posts: string[] = [];
+  const z = new PhoneTimeZones({
+    url: "http://127.0.0.1:1/time-zone",
+    pollMs: 20,
+    fetch: (async (_u: string, init: RequestInit) => {
+      if (!up) throw new Error("not there");
+      if (init.method === "POST") posts.push(String(init.body));
+      return new Response('{"timeZone":"UTC","source":"none"}');
+    }) as unknown as typeof fetch,
+  });
+  z.start();
+  try {
+    await z.report("Europe/Berlin");
+    expect(posts).toEqual([]);
+    up = true;
+    await until(async () => posts.length > 0);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(posts).toEqual(['{"timeZone":"Europe/Berlin"}']);
+  } finally {
+    z.stop();
+  }
+});
+
+it("the card helpers say what is wrong (D-490)", () => {
+  expect(() => bestHand(["As", "Ks"])).toThrow("at least 5 cards, not 2");
+  expect(() => newDeck(40 as never)).toThrow("no deck of 40 cards");
 });

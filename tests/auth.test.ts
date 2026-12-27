@@ -34,8 +34,8 @@ const cookieValue = (r: Response, name: string) => setCookies(r).find((c) => c.s
 /** Runs login → callback and returns the session cookie header to send. */
 async function signIn(email: string) {
   const login = await get("/auth/google/login");
-  const state = decodeURIComponent(cookieValue(login, "games_oauth_state")!);
-  const cb = await get(`/auth/google/callback?state=${encodeURIComponent(state)}&code=${encodeURIComponent(email)}`, { cookie: `games_oauth_state=${state}` });
+  const state = decodeURIComponent(cookieValue(login, "__Host-games_oauth_state")!);
+  const cb = await get(`/auth/google/callback?state=${encodeURIComponent(state)}&code=${encodeURIComponent(email)}`, { cookie: `__Host-games_oauth_state=${state}` });
   return { cb, session: cookieValue(cb, "__Host-games_admin") };
 }
 
@@ -50,7 +50,7 @@ describe("admin sign-in", () => {
     expect(to.searchParams.get("redirect_uri")).toBe(`${PUBLIC}/auth/google/callback`);
     const state = to.searchParams.get("state")!;
     expect(state.length).toBeGreaterThan(20);
-    const c = setCookies(r).find((x) => x.startsWith("games_oauth_state="))!;
+    const c = setCookies(r).find((x) => x.startsWith("__Host-games_oauth_state="))!;
     expect(decodeURIComponent(c.split(";")[0].split("=")[1])).toBe(state);
     expect(c).toMatch(/HttpOnly/);
     expect(c).toMatch(/Secure/);
@@ -79,8 +79,8 @@ describe("admin sign-in", () => {
     await start();
     for (const [q, cookie] of [
       ["state=abc&code=admin@example.com", ""],
-      ["state=abc&code=admin@example.com", "games_oauth_state=xyz"],
-      ["code=admin@example.com", "games_oauth_state=abc"],
+      ["state=abc&code=admin@example.com", "__Host-games_oauth_state=xyz"],
+      ["code=admin@example.com", "__Host-games_oauth_state=abc"],
     ]) {
       const r = await get(`/auth/google/callback?${q}`, cookie ? { cookie } : {});
       expect(r.status).toBe(400);
@@ -325,7 +325,7 @@ describe("the console on a host of its own (CONSOLE_URL, D-204)", () => {
   async function signInThere(email: string) {
     const login = await at(consoleHost, "/auth/google/login");
     expect(new URL(String(login.headers.location)).searchParams.get("redirect_uri")).toBe(`${CONSOLE}/auth/google/callback`);
-    const stateCookie = (login.headers["set-cookie"] ?? []).find((c) => c.startsWith("games_oauth_state="))!.split(";")[0];
+    const stateCookie = (login.headers["set-cookie"] ?? []).find((c) => c.startsWith("__Host-games_oauth_state="))!.split(";")[0];
     const state = decodeURIComponent(stateCookie.split("=")[1]);
     const cb = await at(consoleHost, `/auth/google/callback?state=${encodeURIComponent(state)}&code=${encodeURIComponent(email)}`, { cookie: stateCookie });
     expect(cb.headers.location).toBe("/admin");

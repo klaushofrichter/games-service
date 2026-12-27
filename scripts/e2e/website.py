@@ -541,7 +541,7 @@ try:
             page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
             assert page.get_attribute("nav.main a.on", "href") == "/#games"
             games = page.eval_on_selector_all(".gcard", "(cs) => cs.map((c) => c.getAttribute('href'))")
-            assert len(games) == 18, games
+            assert len(games) == 19, games
             for y in range(0, page.evaluate("document.body.scrollHeight"), 500):
                 page.evaluate(f"window.scrollTo(0, {y})")
                 page.wait_for_timeout(100)
@@ -729,7 +729,7 @@ try:
         hrefs = page.eval_on_selector_all("a[href]", """(as) => [...new Set(as.map((a) => new URL(a.getAttribute('href'), location.href))
           .filter((u) => u.origin === location.origin && !(u.pathname === '/' && u.hash)).map((u) => u.pathname + u.hash))]""")
         pages = [h for h in hrefs if not h.startswith("/site/") and not h.startswith("/download")]
-        assert any(h == "/games" for h in pages) and sum(h.startswith("/games/") for h in pages) == 18, pages
+        assert any(h == "/games" for h in pages) and sum(h.startswith("/games/") for h in pages) == 19, pages
         for href in pages:
             page.goto("about:blank")  # (a link to a place on the page open already would not load it again)
             r = page.goto(BASE + href)

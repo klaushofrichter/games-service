@@ -1,0 +1,276 @@
+/* Four in a Row phone deck UI (360px+ portrait friendly) */
+.fmd-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+
+.fmd-status-card {
+  border-left: 4px solid var(--accent, var(--brass));
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.fmd-status-card.my-turn {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, var(--brass)) 55%, transparent);
+}
+
+.fmd-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.fmd-game-tag {
+  font: 600 0.78em var(--mono);
+  color: var(--ink-soft);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.fmd-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.fmd-disc-badge {
+  width: 58px;
+  height: 58px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.4));
+}
+
+.fmd-disc-badge svg {
+  width: 100%;
+  height: 100%;
+}
+
+.fmd-draw-sym {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  display: grid;
+  place-items: center;
+  font: 700 1.4em var(--display);
+  color: var(--brass);
+}
+
+.fmd-hero-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.fmd-headline {
+  font-size: 1.45em;
+  line-height: 1.15;
+}
+
+.fmd-sub {
+  font-size: 0.88em;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+
+.fmd-clock {
+  margin-top: 10px;
+  font: 600 0.85em var(--mono);
+  color: var(--brass);
+}
+
+.fmd-sec-title {
+  margin-bottom: 8px;
+}
+
+.fmd-players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fmd-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid transparent;
+}
+
+.fmd-player.active {
+  border-color: var(--pcolor);
+  background: color-mix(in srgb, var(--pcolor) 12%, transparent);
+}
+
+.fmd-pdisc {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+
+.fmd-pdisc svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.fmd-pname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.fmd-pscore {
+  font: 700 1.05em var(--mono);
+  min-width: 1.5ch;
+  text-align: right;
+  color: var(--ink);
+}
+
+.fmd-psym {
+  font-size: 1.05em;
+}
+
+.fmd-board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.fmd-board-note {
+  font-size: 0.82em;
+}
+
+.fmd-board-slot {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+/* Miniature field rendered with the exact chosen table, field, and disc materials (responsive for 320px+ phones) */
+.fmd-stage {
+  width: 100%;
+  max-width: 316px;
+  padding: 10px;
+  border-radius: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.fmd-stage[data-table="emerald"] {
+  background: radial-gradient(circle at 40% 30%, #19453a, #0a1f1a);
+}
+.fmd-stage[data-table="mahogany"] {
+  background: radial-gradient(circle at 40% 30%, #522416, #240d07);
+}
+.fmd-stage[data-table="slate"] {
+  background: radial-gradient(circle at 40% 30%, #2a3544, #121821);
+}
+.fmd-stage[data-table="linen"] {
+  background: radial-gradient(circle at 40% 30%, #dfd5c2, #b8a88e);
+}
+
+.fmd-cabinet {
+  position: relative;
+  width: 100%;
+  max-width: 296px;
+  aspect-ratio: 296 / 260;
+  border-radius: 12px;
+  box-shadow: 5px 9px 20px rgba(0, 0, 0, 0.55);
+}
+
+.fmd-back {
+  position: absolute;
+  inset: 6px;
+  border-radius: 8px;
+  background: rgba(6, 12, 11, 0.72);
+  z-index: 1;
+}
+
+.fmd-stage[data-field="glass"] .fmd-back {
+  background: rgba(10, 26, 36, 0.35);
+}
+
+.fmd-discs {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.fmd-disc {
+  position: absolute;
+}
+
+.fmd-disc svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fmd-front {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.fmd-front svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fmd-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.fmd-win {
+  position: absolute;
+  border-radius: 50%;
+  border: 2.5px solid #ffd23f;
+  box-shadow: 0 0 10px rgba(255, 210, 63, 0.9);
+}
+
+/* Custom result banner on phone end screen */
+.fmd-result-card {
+  margin-bottom: 14px;
+  padding: 16px 12px;
+  border-radius: 16px;
+  background: rgba(8, 22, 19, 0.8);
+  border: 2px solid var(--accent, var(--brass));
+  text-align: center;
+  overflow: hidden;
+}
+
+.fmd-result-title {
+  font-size: 1.6em;
+  margin-top: 4px;
+}
+
+.fmd-result-sub {
+  font-size: 0.92em;
+  margin-top: 4px;
+}
+
+.fmd-result-board {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 12px;
+}

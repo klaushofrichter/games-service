@@ -522,7 +522,7 @@ try:
                 wait(lambda: tb(port, "GET", "/state")["cloud"]["status"] == "online", 20, "the table to be online")
                 wait(lambda: any(g["id"] == "mexican-train" for g in tb(port, "GET", "/games")), 60, "extra-games on the table")
             # A game of AI players on each table, then simulations.
-            for port, game, settings in ((8179, "coin-flip", {"rounds": 3, "roundSeconds": 0}), (8180, "liars-dice", {"startDice": 3, "revealSeconds": 3})):
+            for port, game, settings in ((8179, "roulette", {"rounds": 2, "bettingSeconds": 5, "resultSeconds": 3}), (8180, "liars-dice", {"startDice": 3, "revealSeconds": 3})):
                 tb(port, "POST", "/developer", {"allowNoLocalPlayer": True})
                 for _ in range(4):
                     tb(port, "POST", "/ai", {})

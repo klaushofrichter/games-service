@@ -15,9 +15,9 @@ import { OLD_LOG_NOTE } from "../packages/protocol/src/index.ts";
 import { buildMoves, GAP_MS, pageMoves, stateAt } from "../apps/table-host/src/moves.ts";
 import { GameRuntime, replayLog, type Clock, type LogRecord } from "../apps/table-host/src/runtime.ts";
 import { runSimulation } from "../apps/table-host/src/simulation.ts";
-import { Deck, testHost } from "./helpers.ts";
+import { Deck, TEST_GAMES, testHost } from "./helpers.ts";
 
-const games = await loadGames(join(import.meta.dirname, "..", "games"));
+const games = new Map((await Promise.all(TEST_GAMES.map((d) => loadGames(d)))).flatMap((m) => [...m]));
 const coin = games.get("coin-flip")!;
 const pachisi = games.get("pachisi")!;
 const seats = [

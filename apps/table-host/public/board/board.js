@@ -23,6 +23,16 @@ const seatsEl = document.getElementById("seats");
 const center = document.getElementById("center");
 const lobbyBtn = document.getElementById("lobby-button");
 const overlayRoot = document.getElementById("overlay-root");
+// Every window says that it is one, and its title, to a screen reader (D-490); one that says so itself is left alone.
+new MutationObserver((list) => {
+  for (const o of list.flatMap((m) => [...m.addedNodes])) {
+    if (!o.matches?.(".overlay, .dialog-backdrop") || o.querySelector('[role="dialog"], [role="alertdialog"]')) continue;
+    o.setAttribute("role", "dialog");
+    o.setAttribute("aria-modal", "true");
+    const title = o.querySelector("h1, h2")?.textContent.trim();
+    if (title) o.setAttribute("aria-label", title);
+  }
+}).observe(overlayRoot, { childList: true });
 const gameLayer = document.getElementById("game-layer");
 const pauseLayer = document.getElementById("pause-layer");
 const awayLayer = document.getElementById("away-layer");
@@ -1145,10 +1155,23 @@ function aiPlays(p) {
 function renderSeats() {
   const pos = seatPositions(state.seatEdges);
   const allowed = state.game?.edges;
-  seatsEl.innerHTML = "";
+  // The seats stay the same elements while the lobby changes, so a tap under way is not lost (D-490).
+  while (seatsEl.children.length > pos.length) seatsEl.lastElementChild.remove();
+  while (seatsEl.children.length < pos.length) {
+    const el = document.createElement("div");
+    const seat = seatsEl.children.length;
+    if (!REMOTE) {
+      const tap = () => onSeatTap(seat, state.players.find((x) => x.seat === seat)); // seating stays with the table
+      el.addEventListener("click", tap);
+      el.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), tap()));
+      el.setAttribute("role", "button");
+      el.tabIndex = 0;
+    }
+    seatsEl.appendChild(el);
+  }
   pos.forEach((p, seat) => {
     const pl = state.players.find((x) => x.seat === seat);
-    const el = document.createElement("div");
+    const el = seatsEl.children[seat];
     el.className = "seat";
     if (pl) el.classList.add("taken");
     if (pl?.kind === "ai") el.classList.add("ai");
@@ -1156,7 +1179,7 @@ function renderSeats() {
     if (pl?.ready) el.classList.add("ready");
     if (pl && pl.id === selectedPlayer) el.classList.add("selected");
     if (allowed && !allowed.includes(p.edge)) el.classList.add("unused");
-    if (pl?.color) el.style.setProperty("--pc", pl.color); // the player's colour: card border and name dot (D-106)
+    el.style.setProperty("--pc", pl?.color ?? ""); // the player's colour: card border and name dot (D-106)
     el.style.left = `${p.x}px`;
     el.style.top = `${p.y}px`;
     el.style.transform = `translate(-50%, -50%) rotate(${p.rot}deg)`;
@@ -1167,12 +1190,11 @@ function renderSeats() {
       : !pl.connected
         ? "Reconnecting…"
         : state.phase === "ready" // AI players are always ready, and show it like everyone else (D-089)
-          ? `<span class="dot"></span>${pl.ready ? "Ready" : "Not ready"}${plays ? `<span class="ai-plays" title="${esc(plays.full)}">${esc(plays.text)}</span>` : ""}`
+          ? `<span class="dot"></span>${pl.ready ? "Ready" : "Not ready"}${plays ? `<span class="ai-plays">${esc(plays.text)}</span>` : ""}`
           : pl.kind === "ai" ? `AI player${plays ? ` · ${esc(plays.text)}` : ""}` : pl.location === "remote" ? "Remote" : "";
-    el.innerHTML = `<div class="num">${esc(seatName(state.seatEdges, seat))}</div>
-      <div class="name${pl && [...pl.name].length > 12 ? " long" : ""}">${pl ? `<span class="pdot" aria-hidden="true"></span>${esc(pl.name)}` : "—"}</div><div class="status">${status}</div>`;
-    if (!REMOTE) el.addEventListener("click", () => onSeatTap(seat, pl)); // seating stays with the table
-    seatsEl.appendChild(el);
+    el.title = pl && state.phase === "ready" ? (plays?.full ?? "") : "";
+    putHtml(el, `<div class="num">${esc(seatName(state.seatEdges, seat))}</div>
+      <div class="name${pl && [...pl.name].length > 12 ? " long" : ""}">${pl ? `<span class="pdot" aria-hidden="true"></span>${esc(pl.name)}` : "—"}</div><div class="status">${status}</div>`);
   });
 }
 
@@ -2241,17 +2263,25 @@ function toolbar() {
     <button class="danger" data-remove="${sel.id}">Remove</button></div></div>`}`;
 }
 
+/** Draw the middle of the lobby, only when it changed: a tap or a swipe under way goes on (D-490). True if it did. */
+let centerHtml = "";
+function drawCenter(html) {
+  if (html === centerHtml) return false;
+  center.innerHTML = centerHtml = html;
+  return true;
+}
+
 function renderLobby() {
   const humans = state.players.filter((p) => p.kind === "human").length;
-  center.innerHTML = `<section class="main">
+  const drawn = drawCenter(`<section class="main">
       <div class="title-row"><div class="eyebrow">${esc(state.tableName)}</div><span class="code-warning">${codeWarning()}</span></div>
       ${cloudNotice()}<h1>Pick a game</h1>
       <div class="sub">${humans ? `${humans} at the table${REMOTE ? "" : " · tap a seat, then another to move a player"}` : REMOTE ? "Waiting for players" : "Scan the code to take a seat"}${remoteNote()}</div>
       ${gameTiles()}
       ${toolbar()}
-    </section>${joinPanel()}`;
+    </section>${joinPanel()}`);
   sizeTiles();
-  keepStrip();
+  if (drawn) keepStrip();
 }
 
 // The lobby shows the games a page at a time (three tiles fit beside the join panel), with arrows and dots. The pages
@@ -2522,7 +2552,7 @@ function renderReady() {
   const seated = state.players.filter((p) => p.seat !== null).length;
   const g = games.find((x) => x.id === state.game.id);
   const roomForAi = g?.ai && seated < Math.max(...state.game.players);
-  center.innerHTML = `<section class="main waiting">
+  drawCenter(`<section class="main waiting">
       <div><div class="eyebrow">Up next · ${playersLabel(state.game.players)} · ${seated} seated</div><h1>${esc(state.game.name)}</h1>
       <div class="sub">${needs.length ? `${esc(needs.map((n, i) => (i ? n : n[0].toUpperCase() + n.slice(1))).join(" · "))}.${needs.some((n) => n !== SERVICE_NEED) ? ` Scan the code to join${g?.ai ? " or add an AI player" : ""}.` : " <b>Start game</b> works once it returns."}` : !humans.length ? "AI players only (developer setting): <b>Start game</b> plays it on the board." : !state.players.some((p) => p.seat !== null && p.kind === "human" && p.location === "local") && state.developer?.allowNoLocalPlayer ? "No player at the table (developer setting). Everyone taps <b>Ready</b> on their phone." : "Everyone taps <b>Ready</b> on their phone."}</div></div>
       <div class="ready-list">${state.players.filter((p) => p.seat !== null).map(playerChip).join("")}</div>
@@ -2530,7 +2560,7 @@ function renderReady() {
       <div class="toolbar">${viewOnly() ? "" : `<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button><button data-close>Change game</button>`}
       ${REMOTE ? "" : (() => { const sel = state.players.find((p) => p.id === selectedPlayer); return sel?.kind === "ai" ? `<button data-config="${sel.id}">Configure ${esc(sel.name)}</button>` : state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI seat to configure it</span>` : ""; })()}
       </div>
-    </section>${joinPanel()}`;
+    </section>${joinPanel()}`);
 }
 
 /**
@@ -2547,12 +2577,12 @@ function summaryTable(t, summary) {
 
 function renderFinished() {
   const s = state.summary;
-  center.innerHTML = `<section class="main finished">
+  drawCenter(`<section class="main finished">
       <div class="summary"><div class="eyebrow">${esc(state.game?.name ?? "Game")} · finished</div>
       <div class="big">${esc(s?.text ?? "Game over")}</div>
       ${s?.table ? `<div class="summary-scroll">${summaryTable(s.table, s)}</div>` : ""}
       <div class="toolbar">${viewOnly() ? "" : `<button class="primary" data-again>Play again</button>`}${hasStatistics(s) ? `<button data-stats>Awards &amp; Results</button>` : ""}${viewOnly() ? "" : `<button data-close>Back to lobby</button>`}</div></div>
-    </section>${joinPanel()}`;
+    </section>${joinPanel()}`);
   findScrollers(); // the results table (D-306)
 }
 
@@ -2898,8 +2928,16 @@ function gameInfo() {
   };
 }
 
+const ran = new Map(); // game → the version whose files this page has
 async function showGame() {
   const key = `${state.game.id}@${state.game.version}`;
+  // Another version of a game this page has shown (D-490, as on the phones, D-470): files the two share stay in the
+  // page, and old and new would mix. The page starts anew and shows the game.
+  if ((ran.get(state.game.id) ?? state.game.version) !== state.game.version && !REMOTE) {
+    noteFullscreenForNextPage();
+    return void location.reload();
+  }
+  ran.set(state.game.id, state.game.version);
   if (!game || game.key !== key) {
     closeGame();
     game = { key, inst: null, loading: true };

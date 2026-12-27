@@ -13,10 +13,11 @@ request.
   `https://games.skylar.technology/llms-full.txt`.
 - **Example game repository:** [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) (public): Chess, Backgammon, Skat and others in a repository of their own, with
   the test setup and CI against this repository (section 15).
-- **Reference games in this repository:** `games/coin-flip` (the smallest complete game: simultaneous turns, timers,
-  statistics, players joining mid-game), `games/pachisi` (turns, dice, moves made by touching the board),
-  `games/holdem` (private cards, AI styles, a skippable wait, sounds), `games/roulette` (simultaneous betting, AI
-  styles). Read one of them next to this page.
+- **Reference games:** [Coin Flip](https://github.com/klaushofrichter/minor-games/tree/main/games/coin-flip) in minor-games
+  (the smallest complete game: simultaneous turns, timers, statistics, players joining mid-game); in this repository
+  `games/four-in-a-row` (two players, moves by touch on a board that turns to the next one), `games/pachisi` (turns,
+  dice, moves made by touching the board), `games/holdem` (private cards, AI styles, a skippable wait, sounds),
+  `games/roulette` (simultaneous betting, AI styles). Read one of them next to this page.
 
 ## Contents
 

@@ -38,7 +38,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  EXPECT: holdem,coin-flip,backgammon,chess,fm1-synth
+  EXPECT: holdem,four-in-a-row,backgammon,chess,fm1-synth
 
 jobs:
   build:

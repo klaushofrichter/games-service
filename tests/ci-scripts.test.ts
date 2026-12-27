@@ -24,7 +24,7 @@ function runbook(failUrl = "", extra: Record<string, string> = {}) {
   dirs.push(root);
   const work = join(root, "work");
   const bin = join(root, "bin");
-  for (const d of [join(work, "deploy", "local"), join(work, "games", "coin-flip"), bin]) mkdirSync(d, { recursive: true });
+  for (const d of [join(work, "deploy", "local"), join(work, "games", "four-in-a-row"), bin]) mkdirSync(d, { recursive: true });
   exe(join(work, "deploy", "local", "setup.sh"), `printf 'PUBLIC_URL=http://192.168.1.5:8080\\nTABLE_KEY=k\\n' > deploy/local/.env`);
   exe(join(bin, "docker"), `echo "docker $*" >> "${root}/calls"`);
   exe(join(bin, "sleep"), "true");
@@ -38,7 +38,7 @@ echo "curl $url" >> "${root}/calls"
 if [ -n "$FAIL_URL" ] && [ "$url" = "$FAIL_URL" ]; then exit 22; fi
 case "$url" in
   */api/v1/simulation) echo '{"endReasons":{"finished":20},"verified":true}';;
-  */api/v1/games) for g in coin-flip holdem pachisi roulette backgammon chess skat; do printf '{"id":"%s"},' "$g"; done;;
+  */api/v1/games) for g in four-in-a-row holdem pachisi roulette backgammon chess skat; do printf '{"id":"%s"},' "$g"; done;;
   *) echo ok;;
 esac`,
   );

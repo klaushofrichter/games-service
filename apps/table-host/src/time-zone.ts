@@ -80,6 +80,7 @@ export interface PhoneTimeZonesOptions {
 export class PhoneTimeZones {
   private readonly o: PhoneTimeZonesOptions;
   private readonly told = new Set<string>();
+  private readonly unsent = new Set<string>();
   private current: ComputerTimeZone | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -116,13 +117,21 @@ export class PhoneTimeZones {
       return Promise.resolve();
     }
     // One at a time, in order: the page decides (the first phone's zone wins there).
-    const p = this.queue.then(() => this.call("POST", { timeZone: zone }));
+    const p = this.queue.then(() => this.call("POST", { timeZone: zone })).then(
+      () => void this.unsent.delete(zone),
+      () => void this.unsent.add(zone), // the page didn't take it: again with the next question (D-490)
+    );
     this.queue = p.catch(() => {});
     return p.then(() => {}, () => {});
   }
 
   private async ask() {
     await this.call("GET").catch(() => {});
+    for (const zone of [...this.unsent]) {
+      this.unsent.delete(zone);
+      this.told.delete(zone);
+      await this.report(zone);
+    }
   }
 
   private async call(method: "GET" | "POST", body?: unknown) {

@@ -150,10 +150,10 @@ describe("the host serves rules", () => {
   let dir: string;
   beforeEach(async () => {
     // Coin Flip twice: as itself, and as a copy without rules.
-    // Inside the repository, one level down, so the games' relative SDK imports (../../packages) still resolve.
-    dir = await mkdtemp(join(import.meta.dirname, "..", ".tmp-rules-"));
-    await cp(join(GAMES, "coin-flip"), join(dir, "coin-flip"), { recursive: true });
-    await cp(join(GAMES, "coin-flip"), join(dir, "plain-flip"), { recursive: true });
+    // Inside the repository, one level down in tests/, so its relative SDK import (../../../packages) still resolves.
+    dir = await mkdtemp(join(import.meta.dirname, ".tmp-rules-"));
+    await cp(join(import.meta.dirname, "games", "coin-flip"), join(dir, "coin-flip"), { recursive: true });
+    await cp(join(import.meta.dirname, "games", "coin-flip"), join(dir, "plain-flip"), { recursive: true });
     await rm(join(dir, "plain-flip", "how-to-play.md"));
     const m = JSON.parse(await readFile(join(dir, "plain-flip", "manifest.json"), "utf8"));
     await (await import("node:fs/promises")).writeFile(join(dir, "plain-flip", "manifest.json"), JSON.stringify({ ...m, id: "plain-flip", name: "Plain Flip" }));
