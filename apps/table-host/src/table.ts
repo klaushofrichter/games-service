@@ -1361,6 +1361,15 @@ export class Table extends EventEmitter {
     if (this.phase === "ready" && this.selected) this.revalidateSelection();
   }
 
+  /** Players who joined while a game of fixed players ran waited for it to end (D-490): now they get a seat, too. */
+  private seatWaiting() {
+    const m = this.selected?.game.manifest;
+    for (const p of this.players.values()) {
+      if (p.seat !== null || p.leftGame || (m && this.seated().length >= maxPlayers(m))) continue;
+      p.seat = this.freeSeats()[0] ?? null;
+    }
+  }
+
   private seatInfo(p: Player): SeatInfo {
     return { seat: p.seat!, playerId: p.id, name: p.name, kind: p.kind, edge: seatEdges(this.layout)[p.seat!] };
   }
@@ -1701,6 +1710,7 @@ export class Table extends EventEmitter {
     this.summary = null;
     if (this.phase === "ready" || this.phase === "finished") this.phase = "idle";
     for (const p of this.players.values()) p.ready = p.kind === "ai";
+    this.seatWaiting();
   }
 
   /**
@@ -2361,6 +2371,7 @@ export class Table extends EventEmitter {
     this.selected = { game: g, settings: merged };
     // The table follows the game: a layout it supports, and nobody on an edge it does not use.
     this.applyLayout(layout);
+    this.seatWaiting();
     this.placeLocalPlayer(g.manifest); // and the one player at the table on the game's edge (D-128b)
     this.summary = null;
     for (const p of this.players.values()) p.ready = p.kind === "ai";

@@ -114,7 +114,7 @@ DATA="$(mktemp -d)"
 PORT=8090 TABLE_KEY=devkey AI_DELAY_MS=300 PUBLIC_URL=http://127.0.0.1:8090 SHOW_TEST_GAMES=1 DATA_DIR="$DATA" \
   node apps/table-host/src/main.ts >"$OUT/table-host.log" 2>&1 &
 HOST=$!
-trap 'kill $HOST 2>/dev/null || true' EXIT
+trap 'kill $HOST 2>/dev/null || true; wait $HOST 2>/dev/null || true; rm -rf "$DATA"' EXIT
 for _ in $(seq 1 60); do curl -fs http://127.0.0.1:8090/health >/dev/null && break; sleep 0.5; done
 curl -fs http://127.0.0.1:8090/health >/dev/null || { echo "::error::the dev Table Host did not start"; cat "$OUT/table-host.log"; exit 1; }
 

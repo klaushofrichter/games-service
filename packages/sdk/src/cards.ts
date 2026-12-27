@@ -17,6 +17,7 @@ const LOWEST = { 52: "2", 36: "6", 32: "7", 24: "9", 20: "T" } as const;
  * added by the game, with names that are no card's. Jokers have no rank or suit: ask `isJoker` before `rankOf` and `suitOf`. The UI's card library (/shared/cards.js) draws the same decks.
  */
 export function newDeck(size: keyof typeof LOWEST | string = 52, without: string[] = [], jokers = 0): Card[] {
+  if (typeof size !== "string" && !(size in LOWEST)) throw new Error(`newDeck: no deck of ${size} cards (${Object.keys(LOWEST).reverse().join(", ")}, or the ranks as text)`);
   const ranks = typeof size === "string" ? size : RANKS.slice(RANKS.indexOf(LOWEST[size]));
   const d: Card[] = [];
   for (const s of SUITS) for (const r of ranks) if (!without.includes(r) && !without.includes(r + s)) d.push(r + s);
@@ -93,6 +94,7 @@ export function bestHand(cards: Card[]): HandValue {
   let best: number[] | null = null;
   let bestCards: Card[] = [];
   const n = cards.length;
+  if (n < 5) throw new Error(`bestHand needs at least 5 cards, not ${n}`);
   for (let a = 0; a < n; a++)
     for (let b = a + 1; b < n; b++)
       for (let c = b + 1; c < n; c++)

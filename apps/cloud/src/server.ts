@@ -872,6 +872,7 @@ export function startCloud(o: CloudOptions) {
     for (const [k, d] of downloadTokens) if (d.expiresAt < now) dropDownload(k);
     for (const [k, r] of remoteSessions) if (r.expiresAt < now) (r.ws?.close(4002, "expired"), dropSession(k));
     lookups.prune(now);
+    joins.prune(now);
     codeFailures.prune(now);
     keyFailures.prune(now);
     // Game keys too, by the same rule (D-362).

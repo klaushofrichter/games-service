@@ -192,6 +192,16 @@ toastEl.className = "deck-toast"; // not .toast: that is the board's, at the bot
 toastEl.setAttribute("role", "status");
 toastEl.setAttribute("aria-live", "polite");
 document.body.appendChild(toastEl);
+// A screen reader hears what matters, the turn and a wait, not every change of the page (D-490).
+const sayEl = document.createElement("div");
+sayEl.className = "sr-say";
+sayEl.setAttribute("role", "status");
+document.body.appendChild(sayEl);
+let said = "";
+function say(text) {
+  if (text === said) return;
+  sayEl.textContent = said = text;
+}
 function toast(msg) {
   banner = msg;
   toastEl.textContent = msg;
@@ -343,6 +353,9 @@ function renderTop() {
       ? `<div class="banner">The game holds: ${esc(pause.exchange?.name ?? "a player")} is being exchanged on the board. It goes on when that window is closed.</div>`
       : `<div class="banner">Waiting for ${esc((pause.players ?? []).map((w) => w.name).join(" and ") || "a player")} to come back. ${esc((pause.players ?? [])[0]?.text ?? "")}</div>`; // "player"
   const banners = paused;
+  const plain = document.createElement("template");
+  plain.innerHTML = paused;
+  say(paused ? plain.content.textContent : inGame && gameMsg.view?.myTurn ? "It's your turn." : "");
   if (inGame) {
     const color = p?.seat == null ? null : colorOf(p.seat);
     put(top, `${banners}<div class="tabs" role="tablist" aria-label="Deck">
@@ -894,7 +907,7 @@ function openAsk(back) {
 }
 
 function renderJoin() {
-  put(top, banner ? `<div class="banner">${esc(banner)}</div>` : "");
+  put(top, banner ? `<div class="banner" role="alert">${esc(banner)}</div>` : "");
   const saved = storage.get();
   if (BOARD && againName && !ws) {
     connect({ boardKey: boardKey(), name: againName });

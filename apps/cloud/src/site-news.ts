@@ -560,8 +560,9 @@ export function newsDate(date: string): string {
 /** The feed's pubDate (RFC 822): noon in Chicago on the entry's day. */
 export function rssDate(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
-  const day = new Date(Date.UTC(y!, m! - 1, d!));
-  return `${DAYS[day.getUTCDay()]}, ${String(d).padStart(2, "0")} ${MONTHS[m! - 1]!.slice(0, 3)} ${y} 12:00:00 -0600`;
+  const day = new Date(Date.UTC(y!, m! - 1, d!, 18)); // (noon there is 17:00 or 18:00 UTC: the same side of a clock change)
+  const zone = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", timeZoneName: "longOffset" }).formatToParts(day).find((p) => p.type === "timeZoneName")!.value.replace(/GMT|:/g, "");
+  return `${DAYS[day.getUTCDay()]}, ${String(d).padStart(2, "0")} ${MONTHS[m! - 1]!.slice(0, 3)} ${y} 12:00:00 ${zone}`;
 }
 const linkAttrs = (href: string) => (href.startsWith("/") ? "" : ' target="_blank" rel="noopener noreferrer"');
 /** The body's links that leave the website open apart, as elsewhere on the site. */

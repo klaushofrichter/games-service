@@ -6578,3 +6578,10 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *Service and scripts:* a repository known as private stays so while GitHub can't say; a download token keeps its choice of simulations or games; `sync-secrets.sh` removes its temporary files when it fails, too.
   - *Manifests:* an enum without values, min above max and a key used twice are refused with the reason.
   - *Not done:* hiding the key from games (they are trusted code, and could fetch the page), dropping a slung card's move when the screen changes under it (the player had let go), and splitting the largest files.
+- **D-490 · 2026-12-26 · Klaus** — **The rest of the second review.** Klaus: "Fix remaining findings", after the medium and low ones were checked too.
+  - *Seats:* whoever joins during a game of fixed players, while a seat is free, gets it when the table goes on after that game. They stayed without one until someone tapped a seat for them.
+  - *Another version of a game:* a board that has shown a game loads its page anew for the next version of it, as the phones do (D-470); files shared by both versions stayed the old ones. Remote boards don't, as remote phones.
+  - *Taps:* the lobby's seats stay the same elements, and its middle is drawn only when it changed, so a tap under way is not lost.
+  - *Screen readers:* a phone says the turn and a wait, not every change of the page; windows on the board say that they are windows, with their title; seats are buttons, also by keyboard.
+  - *Small:* the news feed's time in summer, a phone's time zone that could not be handed on, the daily clean-up and a save deleted meanwhile, the join counters, temporary files of three scripts, the sign-in's state cookie (`__Host-`), and what `newDeck` and `bestHand` say about impossible input.
+  - *Left as it is:* claiming an approved table's token needs its secret id in the seconds before its next hello; connection offers and simulations are open only to invited people and to who has the table's key.

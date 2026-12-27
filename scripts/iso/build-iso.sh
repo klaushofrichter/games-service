@@ -31,6 +31,7 @@ apt-get install -y -qq --no-install-recommends live-build debootstrap xorriso sq
 echo "live-build $(dpkg-query -W -f '${Version}' live-build)"
 
 work="$(mktemp -d /var/tmp/game-table-iso.XXXXXX)"
+trap 'cd /; rm -rf "$work"' EXIT # several GB, also when the build fails (D-490)
 cd "$work"
 lb config \
   --mode debian \
@@ -98,5 +99,4 @@ cp live-image-amd64.packages "$out/game-table-usb-stick.packages"
   cat chroot/etc/systemd/system/triggerhappy.service.d/game-table.conf 2>/dev/null || true
 } > "$out/build-notes.txt"
 cd /
-rm -rf "$work"
 ls -l "$out"
