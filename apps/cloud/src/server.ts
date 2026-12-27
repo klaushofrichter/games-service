@@ -17,7 +17,7 @@ import { createAdminAuth, esc, HTML_HEADERS, randomToken, same, sendPage, type G
 import { GameRepoStore, type GameRepo } from "./game-repos.ts";
 import { directoryCards, faqParts, fillGameCounts, gameParts, gameRoute, siteDataFiles } from "./site-games.ts";
 import { fillWallpapers, wallpaperFile, WALLPAPER_README } from "./site-wallpapers.ts";
-import { FEED_PATH, fillNews, fillNewsPreview, newsDay, newsFeed } from "./site-news.ts";
+import { FEED_PATH, fillArticle, fillArticleGone, fillNews, fillNewsPreview, newsDay, newsEntry, newsFeed, newsHref } from "./site-news.ts";
 import { Store, type Kind } from "./store.ts";
 import { filterFrom, matches, readRunMeta, type LogFilter, type LogRecordMeta } from "./log-meta.ts";
 import { RELAY_FREE_GB, RelayUse } from "./relay-use.ts";
@@ -77,9 +77,12 @@ const SITE_NAV: [href: string, label: string][] = [
  * A game's own page (D-344): /games/<id>, from the template site-pages/game.html; and its questions and answers
  * (D-430), /games/<id>/faq, from site-pages/game-faq.html.
  */
-export type SiteRoute = SitePath | `/games/${string}`;
+export type SiteRoute = SitePath | `/games/${string}` | `/news/${string}`;
+/** A news entry's own page, its permalink (D-496): "/news/<id>", whatever stands there; the archive is a page itself. */
+const NEWS_GONE = "/news/gone";
+const newsArticle = (path: string) => (path in SITE_PAGES ? null : (path.match(/^\/news\/([^/]+)\/?$/)?.[1] ?? null));
 /** The file in site-pages/ a page is made from. */
-const sitePageFile = (path: SiteRoute) => (path in SITE_PAGES ? SITE_PAGES[path as SitePath] : gameRoute(path)?.faq ? "game-faq" : "game");
+const sitePageFile = (path: SiteRoute) => (path in SITE_PAGES ? SITE_PAGES[path as SitePath] : newsArticle(path) ? "news" : gameRoute(path)?.faq ? "game-faq" : "game");
 /**
  * The logo and the links as a page shows them: a place is "#x" on the landing page and "/#x" elsewhere; the page
  * itself is marked, and on a game's page the directory it belongs to.
@@ -143,6 +146,11 @@ async function fillSitePage(path: SiteRoute, html: string): Promise<string> {
   if (path === "/games") return fillGameCounts(html.replace("{{directory}}", await directoryCards()));
   if (path === "/desktop-images") return fillWallpapers(html); // (the pictures from docs/install/wallpapers/, D-390)
   if (path === "/news" || path === "/news/archive") return fillNews(html, undefined, path === "/news/archive"); // (the entries of site-news.ts, D-394, D-398)
+  const article = newsArticle(path); // (a permalink, D-496)
+  if (article) {
+    const entry = newsEntry(article);
+    return entry ? fillArticle(html, entry) : fillArticleGone(html);
+  }
   if (!path.startsWith("/games/")) return fillGameCounts(html); // (how many games, from GAME_PAGES, D-393)
   const route = gameRoute(path)!;
   const parts = (await (route.faq ? faqParts : gameParts)(route.page.id))!;
@@ -153,10 +161,10 @@ async function fillSitePage(path: SiteRoute, html: string): Promise<string> {
  * A page of the website, compressed for a browser that takes it (the landing page is 100 KB of text, 28 KB compressed),
  * once per page and `variant`: what the request filled in.
  */
-function sendHtml(req: IncomingMessage, res: ServerResponse, html: string, page: SitePageEntry, variant: string) {
+function sendHtml(req: IncomingMessage, res: ServerResponse, html: string, page: SitePageEntry, variant: string, status = 200) {
   const headers = { ...HTML_HEADERS, "cache-control": "no-cache", vary: "accept-encoding" };
   if (!/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
-    res.writeHead(200, headers);
+    res.writeHead(status, headers);
     return void res.end(html);
   }
   let body = page.zipped.get(variant);
@@ -164,7 +172,7 @@ function sendHtml(req: IncomingMessage, res: ServerResponse, html: string, page:
     if (page.zipped.size >= 16) page.zipped.clear(); // (a page differs by who is signed in and by its notes: a handful at most)
     page.zipped.set(variant, (body = gzipSync(html)));
   }
-  res.writeHead(200, { ...headers, "content-encoding": "gzip" });
+  res.writeHead(status, { ...headers, "content-encoding": "gzip" });
   res.end(body);
 }
 const TERMS_PAGE = fileURLToPath(new URL("../public/terms.html", import.meta.url));
@@ -1031,7 +1039,8 @@ export function startCloud(o: CloudOptions) {
         return res.end();
       }
       if (await auth.handle(req, res, p)) return;
-      if (m === "GET" && (p in SITE_PAGES || gameRoute(p))) {
+      const article = newsArticle(p);
+      if (m === "GET" && (p in SITE_PAGES || gameRoute(p) || article)) {
         // The public website (D-176), its landing page, the developers' page (D-312) and the questions and answers (D-320); "/" is also where logout lands (200, never a bounce to Google) when the console has no
         // host of its own. The admin sign-in is a small link in the top right corner; with CONSOLE_URL this host can't
         // see the session, so it is a plain link to the console's host.
@@ -1046,10 +1055,12 @@ export function startCloud(o: CloudOptions) {
               : `<a id="admin-link" href="/admin">Admin</a>`;
         // The version label is part of the public page (and checked by the deploy's smoke test).
         const preview = o.previewBanner !== true ? "" : `<div class="preview-sash" role="note" aria-label="Preview: Game Table is not live yet"><span>PREVIEW / DRAFT<small>NOT LIVE YET</small></span></div>`;
-        const page = await sitePage(p as SiteRoute);
+        // A permalink that leads nowhere is one kept page, whatever its address says (D-496).
+        const entry = article ? newsEntry(article) : undefined;
+        const page = await sitePage(article ? (entry ? (newsHref(entry) as SiteRoute) : NEWS_GONE) : (p as SiteRoute));
         const version = versionLabel();
-        const html = page.html.replace("{{admin}}", admin).replace("{{note}}", note).replace("{{preview}}", preview).replace("{{version}}", version);
-        return sendHtml(req, res, html, page, [admin, note, preview, version].join("\n"));
+        const html = page.html.replace("{{admin}}", admin).replace("{{note}}", note).replace("{{preview}}", preview).replace("{{version}}", version).replaceAll("{{base}}", o.publicUrl.replace(/\/+$/, ""));
+        return sendHtml(req, res, html, page, [admin, note, preview, version].join("\n"), article && !entry ? 404 : 200);
       }
       // What is not out yet, for whoever has the address (D-454): never kept, never indexed.
       if (m === "GET" && newsPreviewPath && p.startsWith("/news/preview/") && same(p, newsPreviewPath)) {

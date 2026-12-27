@@ -18,7 +18,7 @@ export interface NewsImage {
 }
 export interface NewsLink { href: string; text: string }
 export interface NewsEntry {
-  /** The entry's place on the page ("/news#<id>"), its permalink and the feed item's guid: never changed once out. */
+  /** The entry's permalink ("/news/<id>", D-496), its place on the page and the feed item's guid ("/news#<id>"): never changed once out. */
   id: string;
   /** The day it goes live, YYYY-MM-DD, America/Chicago as the releases' versions; not shown before 9:00 that day (D-454). */
   date: string;
@@ -624,16 +624,23 @@ const linkAttrs = (href: string) => (href.startsWith("/") ? "" : ' target="_blan
 /** The body's links that leave the website open apart, as elsewhere on the site. */
 const pageBody = (html: string) => html.replace(/<a href="(https?:[^"]+)">/g, (_, href: string) => `<a href="${href}"${linkAttrs(href)}>`);
 
-/** One entry as the page shows it. The first picture loads with the page, the others when they come near. */
-function entryHtml(e: NewsEntry, first: boolean, note = ""): string {
+/**
+ * One entry as a page shows it, with its permalink beside the date (D-496; the page's script adds a button that copies it). The first
+ * picture loads with the page, the others when they come near. On its own page (`alone`) the title is the page's heading.
+ */
+function entryHtml(e: NewsEntry, first: boolean, note = "", alone = false): string {
   const author = e.author ?? NEWS_AUTHOR;
   const img = e.image
     ? `\n      <figure class="nw-pic"><img src="${esc(e.image.src)}" alt="${esc(e.image.alt)}" width="${e.image.width}" height="${e.image.height}"${first ? "" : ' loading="lazy"'}></figure>`
     : "";
   const more = e.links.map((l) => `<a href="${esc(l.href)}"${linkAttrs(l.href)}>${esc(l.text)}</a>`).join("");
+  const h = alone ? "h2" : "h3", title = esc(e.title);
+  // (the preview's titles stay on the page: the permalink works from the entry's day on)
+  const heading = alone ? title : `<a href="${note ? `#${esc(e.id)}` : newsHref(e)}">${title}</a>`;
+  const permalink = `<a class="nw-perma" href="${newsHref(e)}">Permalink</a>`;
   return `<article class="nw-entry rv" id="${esc(e.id)}" aria-labelledby="${esc(e.id)}-title">
-      <p class="nw-meta"><time datetime="${e.date}">${newsDate(e.date)}</time> · <span class="nw-author">by ${esc(author)}</span>${note && ` · <b class="nw-wait">${esc(note)}</b>`}</p>
-      <h3 id="${esc(e.id)}-title"><a href="#${esc(e.id)}">${esc(e.title)}</a></h3>${img}
+      <p class="nw-meta"><time datetime="${e.date}">${newsDate(e.date)}</time> · <span class="nw-author">by ${esc(author)}</span>${note && ` · <b class="nw-wait">${esc(note)}</b>`} · ${permalink}</p>
+      <${h} id="${esc(e.id)}-title">${heading}</${h}>${img}
       ${e.body.map((p) => `<p>${pageBody(p)}</p>`).join("\n      ")}
       <p class="nw-more"><span>More:</span>${more}</p>
     </article>`;
@@ -646,10 +653,10 @@ export function newsPages(all: NewsEntry[] = NEWS): { latest: NewsEntry[]; archi
   const published = publishedNews(all);
   return { latest: published.slice(0, NEWS_PAGE_SIZE), archived: published.slice(NEWS_PAGE_SIZE) };
 }
-/** Where an entry lives: "/news#<id>", or "/news/archive#<id>" once it has moved there. */
-export function newsHref(e: NewsEntry, all: NewsEntry[] = NEWS): string {
-  return `${newsPages(all).archived.some((x) => x.id === e.id) ? ARCHIVE_PATH : "/news"}#${e.id}`;
-}
+/** An entry's permalink (D-496): a page of its own, the same while it is on News and once it is in the archive. */
+export const newsHref = (e: NewsEntry): string => `/news/${e.id}`;
+/** The published entry of a permalink; none for an unknown, removed or scheduled one. */
+export const newsEntry = (id: string, all: NewsEntry[] = NEWS): NewsEntry | undefined => publishedNews(all).find((e) => e.id === id);
 const PAGE_TEXT = {
   news: { eyebrow: "News", heading: "What's new on Game Table", lede: "New features of Game Table: new games, new pages of this website and new things on the platform, newest first. Each entry links to more." },
   archive: { eyebrow: "News archive", heading: "Older news", lede: `The entries that left the News page, newest first. The ${NEWS_PAGE_SIZE} latest are on <a href="/news">News</a>.` },
@@ -671,7 +678,7 @@ export function fillNews(html: string, all: NewsEntry[] = NEWS, archive = false)
     : `<div class="nw-older" id="nw-older">
       <h3>Older news</h3>
       <ul>
-        ${archived.map((e) => `<li class="nw-moved" id="${esc(e.id)}"><time datetime="${e.date}">${newsDate(e.date)}</time> <a href="${ARCHIVE_PATH}#${esc(e.id)}">${esc(e.title)}</a></li>`).join("\n        ")}
+        ${archived.map((e) => `<li class="nw-moved" id="${esc(e.id)}"><time datetime="${e.date}">${newsDate(e.date)}</time> <a href="${newsHref(e)}">${esc(e.title)}</a></li>`).join("\n        ")}
       </ul>
       <p><a class="btn" href="${ARCHIVE_PATH}">All older news →</a></p>
     </div>`;
@@ -683,6 +690,57 @@ export function fillNews(html: string, all: NewsEntry[] = NEWS, archive = false)
       .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="The older entries of Game Table's news, newest first: new games, new pages of the website and new features of the platform.">`);
   }
   return out;
+}
+
+/** An entry's beginning as plain text, for the description of its page. */
+function summary(e: NewsEntry): string {
+  const text = e.body[0]!.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+  return text.length <= 200 ? text : `${text.slice(0, 200).replace(/\s+\S*$/, "")} …`;
+}
+/** News.html with only `main` in it, and its own title and head lines. */
+const newsPage = (html: string, title: string, head: string, main: string) =>
+  html
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)} · Game Table</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, () => head)
+    .replace(/(<section class="nw" id="news">\s*<div class="wrap">)[\s\S]*?(<\/div>\s*<\/section>\s*<\/main>)/, (_, open: string, close: string) => `${open}\n    ${main}\n  ${close}`);
+/** A few entries as lines with their permalinks. */
+const newsLines = (heading: string, entries: NewsEntry[]) => `<div class="nw-older">
+      <h3>${heading}</h3>
+      <ul>
+        ${entries.map((e) => `<li><time datetime="${e.date}">${newsDate(e.date)}</time> <a href="${newsHref(e)}">${esc(e.title)}</a></li>`).join("\n        ")}
+      </ul>
+      <p><a class="btn" href="/news">All news →</a></p>
+    </div>`;
+/**
+ * An entry's own page (D-496): the entry, the newer and the older one beside it, and in the head what a shared link
+ * shows (title, beginning, picture). `{{base}}` is the website's own address, put in by the route.
+ */
+export function fillArticle(html: string, e: NewsEntry, all: NewsEntry[] = NEWS): string {
+  const published = publishedNews(all), at = published.findIndex((x) => x.id === e.id);
+  const beside = [published[at - 1], published[at + 1]].filter((x) => x !== undefined);
+  const og = (name: string, value: string) => `<meta property="og:${name}" content="${value}">`;
+  const text = esc(summary(e)), url = `{{base}}${newsHref(e)}`;
+  const head = [
+    `<meta name="description" content="${text}">`,
+    `<link rel="canonical" href="${url}">`,
+    og("type", "article"), og("site_name", "Game Table"), og("title", esc(e.title)), og("description", text), og("url", url),
+    ...(e.image ? [og("image", `{{base}}${esc(e.image.src)}`), og("image:width", String(e.image.width)), og("image:height", String(e.image.height)), og("image:alt", esc(e.image.alt)), `<meta name="twitter:card" content="summary_large_image">`] : []),
+  ].join("\n");
+  return newsPage(html, e.title, head, `<p class="nw-back"><a href="/news">← News</a></p>
+    <div class="nw-list">
+    ${entryHtml(e, true, "", true)}
+    </div>
+    ${beside.length ? newsLines("Before and after", beside) : ""}`);
+}
+/** The answer to a permalink that leads nowhere (D-496): in words, with the latest entries. It never says that one is scheduled. */
+export function fillArticleGone(html: string, all: NewsEntry[] = NEWS): string {
+  const latest = publishedNews(all).slice(0, 5);
+  return newsPage(html, "Article not found", `<meta name="description" content="This article is not available.">\n<meta name="robots" content="noindex">`, `<div class="section-head" id="nw-gone">
+      <p class="eyebrow rv">News</p>
+      <h2 class="rv">This article is not available</h2>
+      <p class="lede rv">It has expired or was removed, or the link is not complete. Every article that is still here is on <a href="/news">News</a> or in the <a href="${ARCHIVE_PATH}">archive</a>.</p>
+    </div>
+    ${latest.length ? newsLines("The latest articles", latest) : ""}`);
 }
 
 /**
@@ -714,19 +772,20 @@ const absolute = (html: string, base: string) => html.replace(/(href|src)="\/(?!
 const cdata = (s: string) => `<![CDATA[${s.replaceAll("]]>", "]]]]><![CDATA[>")}]]>`;
 /**
  * The RSS 2.0 feed of the NEWS_PAGE_SIZE latest entries (D-398), newest first, with absolute links from `publicUrl` (the service's own
- * address). Each item's link and guid are the entry's permalink; its description is the entry as HTML, with its picture.
+ * address). Each item's link is the entry's permalink; its guid is the older "/news#<id>", which works too and
+ * stays, so that no reader shows an entry twice (D-496). Its description is the entry as HTML, with its picture.
  */
 export function newsFeed(publicUrl: string, all: NewsEntry[] = NEWS): string {
   const base = publicUrl.replace(/\/+$/, "");
   const entries = newsPages(all).latest;
   const items = entries.map((e) => {
-    const link = `${base}${newsHref(e, all)}`;
+    const link = `${base}${newsHref(e)}`;
     const img = e.image ? `<p><img src="${e.image.src}" alt="${esc(e.image.alt)}" width="${e.image.width}" height="${e.image.height}"></p>` : "";
     const html = `${img}${e.body.map((p) => `<p>${p}</p>`).join("")}<p>More: ${e.links.map((l) => `<a href="${esc(l.href)}">${esc(l.text)}</a>`).join(" · ")}</p><p><i>Written by ${esc(e.author ?? NEWS_AUTHOR)}.</i></p>`;
     return `    <item>
       <title>${esc(e.title)}</title>
       <link>${esc(link)}</link>
-      <guid isPermaLink="true">${esc(link)}</guid>
+      <guid isPermaLink="true">${esc(`${base}/news#${e.id}`)}</guid>
       <pubDate>${rssDate(e.date)}</pubDate>
       <dc:creator>${esc(e.author ?? NEWS_AUTHOR)}</dc:creator>
       <description>${cdata(absolute(html, base))}</description>

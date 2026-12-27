@@ -14,6 +14,15 @@ description: New features of Game Table: new games, new pages of the website and
 .nw-entry { padding: 44px 0; border-top: 1px solid var(--line-2); scroll-margin-top: 90px; }
 .nw-entry:first-child { border-top: 0; padding-top: 12px; }
 .nw-meta { color: var(--faint); font-size: 14px; letter-spacing: .02em; }
+.nw-perma { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.nw-perma:hover { color: var(--brass-hi); }
+.nw-copy { position: relative; display: inline-flex; vertical-align: middle; align-items: center; gap: 6px; padding: 6px; margin: -6px 0 -6px 2px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.nw-copy:hover, .nw-copy.done { color: var(--brass-hi); }
+.nw-copy span { position: absolute; bottom: 100%; right: 0; z-index: 1; padding: 4px 10px; border: 1px solid var(--brass-deep); border-radius: 8px; background: #12241e; white-space: nowrap; }
+.nw-copy span:empty { display: none; }
+.nw-copy svg { width: 15px; height: 15px; }
+.nw-back { margin-bottom: 8px; font-size: 15px; }
+.nw-entry h2 { font-size: clamp(30px, 4vw, 42px); margin: 8px 0 22px; overflow-wrap: anywhere; }
 .nw-entry h3 { font-size: clamp(26px, 3vw, 32px); margin: 6px 0 18px; overflow-wrap: anywhere; }
 .nw-entry h3 a { color: var(--ink); }
 .nw-entry h3 a:hover { color: var(--brass-hi); text-decoration: none; }
@@ -55,9 +64,26 @@ description: New features of Game Table: new games, new pages of the website and
 <script>
 (() => {
   "use strict";
-  // An entry that moved to the archive (D-398): its old permalink "/news#<id>" lands on its line under Older news,
+  // An entry that moved to the archive (D-398): its old address "/news#<id>" lands on its line under Older news,
   // whose link goes where the entry is now; follow it at once.
   const moved = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
   if (moved && moved.classList.contains("nw-moved")) location.replace(moved.querySelector("a").href);
+  // A button beside each permalink copies it (D-496); where the browser has no clipboard, the link itself is there.
+  if (navigator.clipboard) for (const link of document.querySelectorAll(".nw-perma")) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "nw-copy";
+    b.title = "Copy the link";
+    b.setAttribute("aria-label", "Copy the link to this article");
+    b.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 3.2A1.6 1.6 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5a1.6 1.6 0 0 0 .7 1.5"/></svg><span role="status"></span>';
+    b.addEventListener("click", async () => {
+      const said = b.querySelector("span");
+      const ok = await navigator.clipboard.writeText(link.href).then(() => true, () => false);
+      said.textContent = ok ? "Copied" : "Not copied: use the link";
+      b.classList.add("done");
+      setTimeout(() => { said.textContent = ""; b.classList.remove("done"); }, 2500);
+    });
+    link.after(b);
+  }
 })();
 </script>
