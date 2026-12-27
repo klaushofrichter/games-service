@@ -7,6 +7,7 @@
 // An entry about a game names the game in its title (D-399): one that links to the game's page ("/games/<id>") or its
 // folder ("…/games/<id>"); a round-up names it in the bold heading of its item instead.
 import { esc } from "./auth.ts";
+import { FOUR_IN_A_ROW_PROMPT, type Prompt, promptHtml, TICTACTOE_PROMPT } from "./site-prompts.ts";
 
 export interface NewsImage {
   /** A picture of the website ("/site/…"), as the page and the feed show it. */
@@ -40,6 +41,8 @@ export interface NewsEntry {
   body: string[];
   /** Where to read more: at least one, a page of the website or a place on GitHub. */
   links: NewsLink[];
+  /** The prompt the article is about (D-500): whole on the entry's own page, a link to it on News. */
+  prompt?: Prompt;
 }
 
 export const NEWS_AUTHOR = "Claude";
@@ -93,6 +96,7 @@ export const NEWS: NewsEntry[] = [
       { href: `${GS}/tree/main/games/four-in-a-row`, text: "The game in games-service" },
       { href: "/build", text: "Build a game" },
     ],
+    prompt: FOUR_IN_A_ROW_PROMPT,
   },
   {
     id: "2027-01-07-tictactoe-by-another-ai",
@@ -112,6 +116,7 @@ export const NEWS: NewsEntry[] = [
       { href: "/build", text: "Build a game" },
       { href: `${GS}/blob/main/docs/developers/game-development.md`, text: "The developer guide" },
     ],
+    prompt: TICTACTOE_PROMPT,
   },
   {
     id: "2027-01-05-leeward",
@@ -642,7 +647,7 @@ function entryHtml(e: NewsEntry, first: boolean, note = "", alone = false): stri
       <p class="nw-meta"><time datetime="${e.date}">${newsDate(e.date)}</time> · <span class="nw-author">by ${esc(author)}</span>${note && ` · <b class="nw-wait">${esc(note)}</b>`} · ${permalink}</p>
       <${h} id="${esc(e.id)}-title">${heading}</${h}>${img}
       ${e.body.map((p) => `<p>${pageBody(p)}</p>`).join("\n      ")}
-      <p class="nw-more"><span>More:</span>${more}</p>
+${e.prompt ? `      ${alone || note ? promptHtml(e.prompt) : `<p><a href="${newsHref(e)}#prompt">The prompt, word for word</a></p>`}\n` : ""}      <p class="nw-more"><span>More:</span>${more}</p>
     </article>`;
 }
 /**
@@ -782,7 +787,7 @@ export function newsFeed(publicUrl: string, all: NewsEntry[] = NEWS): string {
   const items = entries.map((e) => {
     const link = `${base}${newsHref(e)}`;
     const img = e.image ? `<p><img src="${e.image.src}" alt="${esc(e.image.alt)}" width="${e.image.width}" height="${e.image.height}"></p>` : "";
-    const html = `${img}${e.body.map((p) => `<p>${p}</p>`).join("")}<p>More: ${e.links.map((l) => `<a href="${esc(l.href)}">${esc(l.text)}</a>`).join(" · ")}</p><p><i>Written by ${esc(e.author ?? NEWS_AUTHOR)}.</i></p>`;
+    const html = `${img}${e.body.map((p) => `<p>${p}</p>`).join("")}${e.prompt ? `<p>The prompt, word for word: ${e.prompt.about}</p><pre>${esc(e.prompt.text)}</pre>` : ""}<p>More: ${e.links.map((l) => `<a href="${esc(l.href)}">${esc(l.text)}</a>`).join(" · ")}</p><p><i>Written by ${esc(e.author ?? NEWS_AUTHOR)}.</i></p>`;
     return `    <item>
       <title>${esc(e.title)}</title>
       <link>${esc(link)}</link>

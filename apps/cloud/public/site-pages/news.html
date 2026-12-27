@@ -68,6 +68,9 @@ description: New features of Game Table: new games, new pages of the website and
   // whose link goes where the entry is now; follow it at once.
   const moved = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
   if (moved && moved.classList.contains("nw-moved")) location.replace(moved.querySelector("a").href);
+  // "…#prompt": the prompt opens (D-500).
+  const prompt = location.hash === "#prompt" && document.getElementById("prompt");
+  if (prompt) prompt.open = true;
   // A button beside each permalink copies it (D-496); where the browser has no clipboard, the link itself is there.
   if (navigator.clipboard) for (const link of document.querySelectorAll(".nw-perma")) {
     const b = document.createElement("button");
