@@ -771,3 +771,6 @@ html.gt-saver-dark body > :not(#gt-saver) { visibility: hidden; }
 #gt-saver.pictures .saver-join img { width: clamp(72px, 11vh, 130px); filter: none; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .5); }
 #gt-saver.pictures .saver-join .scan { font: 500 min(1.1vw, 2vh)/1.2 system-ui, sans-serif; color: #fff; }
 .advanced .mono { font-family: var(--mono); font-size: .9em; }
+/* The grey Start game takes a tap and a long press through its frame (D-499). */
+.hold-start { display: inline-flex; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.hold-start button { pointer-events: none; }

@@ -278,7 +278,9 @@ function connect(hello) {
       // followed at once by the lobby state, which renders. Errors, removals and replacements render below.
       if (resolve && (m.type === "ack" || m.type === "reject" || m.type === "welcome")) return;
     } else if (m.ch === "lobby" && m.type === "state") {
+      const unready = state?.phase === "ready" && self() && self().seat !== null && !self().ready;
       state = m.payload;
+      if (unready && state.phase === "active" && self()) toast("The game was started at the table"); // (D-499)
       if (!removed && self()) myName = self().name;
       // The name the player gave, as the table took it (trimmed, cut to its length).
       if (keepName && !removed && self()) (ownName.set(self().name), (keepName = false));

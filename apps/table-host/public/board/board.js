@@ -2541,6 +2541,35 @@ function playerChip(p) {
       : `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to remove" aria-label="${esc(p.name)}, ${state_}. Remove…">${inner}</button>`;
 }
 
+/** Who has not tapped Ready yet, or is away, in words; none: nobody. */
+const unready = () => (state?.phase === "ready" ? state.players.filter((p) => p.kind === "human" && p.seat !== null && (!p.ready || !p.connected)) : []);
+const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+const waitingWords = () => `Waiting for ${listed(unready().map((p) => p.name))}. Hold the button to start anyway.`;
+/**
+ * The grey Start game (D-499): a tap says who it waits for, a long press asks whether to start without waiting. The
+ * press is on the frame round the button, since a disabled button gets none; the screen may be drawn anew meanwhile.
+ */
+const HOLD_MS = 600;
+center.addEventListener("pointerdown", (e) => {
+  if (e.button > 0 || !e.target.closest?.(".hold-start")) return;
+  const over = new AbortController(), { signal } = over;
+  const timer = setTimeout(() => (over.abort(), void forceStart()), HOLD_MS);
+  const end = (tap) => (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    clearTimeout(timer);
+    over.abort();
+    if (tap && unready().length) toast(waitingWords());
+  };
+  window.addEventListener("pointerup", end(true), { signal });
+  window.addEventListener("pointercancel", end(false), { signal });
+});
+async function forceStart() {
+  const missing = unready(), away = missing.filter((p) => !p.connected).map((p) => p.name), here = missing.filter((p) => p.connected).map((p) => p.name);
+  if (!missing.length) return;
+  const words = [here.length && `${listed(here)} ${here.length > 1 ? "have" : "has"} not tapped Ready.`, away.length && `${listed(away)} ${away.length > 1 ? "are" : "is"} away: the seat waits, and the phone comes back into the game.`].filter(Boolean).join(" ");
+  if (await confirmDialog("Start without waiting?", words, "Start anyway")) act("POST", "/game/start", { force: true });
+}
+
 /** The need of a new game on a table set up with the game service while it is not connected (table.ts, D-432). */
 const SERVICE_NEED = "needs the connection to the game service";
 
@@ -2549,6 +2578,8 @@ function renderReady() {
   const needs = state.game.needs ?? [];
   // AI players only (the developer setting, D-118): nobody needs to tap Ready.
   const all = needs.length === 0 && (humans.length > 0 || state.developer?.allowNoLocalPlayer) && humans.every((p) => p.ready && p.connected);
+  // Only people hold it up, no need of the game itself: a long press starts it all the same (D-499).
+  const held = !all && !REMOTE && needs.length === 0 && humans.length > 0;
   const seated = state.players.filter((p) => p.seat !== null).length;
   const g = games.find((x) => x.id === state.game.id);
   const roomForAi = g?.ai && seated < Math.max(...state.game.players);
@@ -2557,7 +2588,7 @@ function renderReady() {
       <div class="sub">${needs.length ? `${esc(needs.map((n, i) => (i ? n : n[0].toUpperCase() + n.slice(1))).join(" · "))}.${needs.some((n) => n !== SERVICE_NEED) ? ` Scan the code to join${g?.ai ? " or add an AI player" : ""}.` : " <b>Start game</b> works once it returns."}` : !humans.length ? "AI players only (developer setting): <b>Start game</b> plays it on the board." : !state.players.some((p) => p.seat !== null && p.kind === "human" && p.location === "local") && state.developer?.allowNoLocalPlayer ? "No player at the table (developer setting). Everyone taps <b>Ready</b> on their phone." : "Everyone taps <b>Ready</b> on their phone."}</div></div>
       <div class="ready-list">${state.players.filter((p) => p.seat !== null).map(playerChip).join("")}</div>
       ${REMOTE ? "" : `<div class="toolbar">${seatButtons()}${roomForAi ? `<div class="right"><button data-add-ai ${fullAttr()}>+ AI player</button></div>` : ""}</div>`}
-      <div class="toolbar">${viewOnly() ? "" : `<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button><button data-close>Change game</button>`}
+      <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held ? "</span>" : ""}<button data-close>Change game</button>`}
       ${REMOTE ? "" : (() => { const sel = state.players.find((p) => p.id === selectedPlayer); return sel?.kind === "ai" ? `<button data-config="${sel.id}">Configure ${esc(sel.name)}</button>` : state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI seat to configure it</span>` : ""; })()}
       </div>
     </section>${joinPanel()}`);
