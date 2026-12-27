@@ -17,13 +17,13 @@ function inline(s, base) {
   // Code spans first, then images and links: what is finished is kept apart, so the other rules don't touch it (a "_"
   // in an address or in target="_blank" is no emphasis, D-489).
   const kept = [];
-  const keep = (html) => `\u0000${kept.push(html) - 1}\u0000`;
-  const back = (x) => x.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[Number(i)] ?? "");
-  s = s.replace(/`([^`]+)`/g, (_, c) => keep(`<code>${c}</code>`));
+  const keep = (html, text = "") => `\u0000${kept.push({ html, text }) - 1}\u0000`;
+  const back = (x, as = "html") => x.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[Number(i)]?.[as] ?? "");
+  s = s.replace(/`([^`]+)`/g, (_, c) => keep(`<code>${c}</code>`, c));
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
     const raw = src.replace(/&amp;/g, "&");
     if (!SAFE_ASSET.test(raw) || raw.includes("..")) return m;
-    return keep(`<img src="${esc(base + raw)}" alt="${back(alt).replace(/<[^>]*>/g, "")}" loading="lazy">`);
+    return keep(`<img src="${esc(base + raw)}" alt="${back(alt, "text")}" loading="lazy">`);
   });
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, href) => {
     const raw = href.replace(/&amp;/g, "&");
