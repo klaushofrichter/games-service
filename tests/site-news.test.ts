@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
-import { ARCHIVE_PATH, FEED_PATH, fillNews, NEWS, NEWS_AUTHOR, NEWS_PAGE_SIZE, newsDay, newsFeed, newsHref, newsPages, publishedNews, rssDate, type NewsEntry } from "../apps/cloud/src/site-news.ts";
+import { ARCHIVE_PATH, FEED_PATH, fillNews, NEWS, NEWS_AUTHOR, NEWS_PAGE_SIZE, newsDay, fillNewsPreview, newsFeed, newsHref, newsPages, publishedNews, rssDate, type NewsEntry } from "../apps/cloud/src/site-news.ts";
 import { readFile } from "node:fs/promises";
 
 let cloud: Awaited<ReturnType<typeof startCloud>> | null = null;
@@ -129,6 +129,11 @@ describe("the news (D-394)", () => {
       expect([p.headers.get("x-robots-tag"), p.headers.get("cache-control"), p.headers.get("referrer-policy")]).toEqual(["noindex, nofollow", "no-store", "no-referrer"]);
       expect(html).toContain(`id="${last.id}"`);
       expect(html).toContain("9:00 AM US Central");
+      // A list of all that waits stands first, each leading to its entry.
+      const list = html.slice(html.indexOf('id="nw-waiting"'), html.indexOf('class="nw-entry'));
+      expect(list).toContain(`<a href="#${last.id}">`);
+      const shown = fillNewsPreview("{{entries}}", undefined, "2026-12-27"), ids = (re: RegExp) => [...shown.matchAll(re)].map((m) => m[1]!);
+      for (const re of [/<a href="#([^"]+)">[^<]+<\/a><\/li>/g, /<article [^>]*id="([^"]+)"/g]) { expect(ids(re).length).toBeGreaterThan(3); expect(ids(re)).toEqual([...ids(re)].sort().reverse()); }
       expect(html).not.toMatch(/\{\{\w+\}\}/);
       expect(html).not.toContain('id="2026-12-12-copper-pipes"');
       // Any other address is an ordinary 404, and the public pages don't give this one away.

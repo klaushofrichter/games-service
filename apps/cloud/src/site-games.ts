@@ -7,6 +7,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { esc } from "./auth.ts";
+import { newsDate, newsHref, publishedNews } from "./site-news.ts";
 import { type GameFaq, LEEWARD_FAQ, LIGHTS_ON_FAQ, NEBULA_EXPRESS_FAQ } from "./site-faq.ts";
 
 const DATA_DIR = fileURLToPath(new URL("../public/site-games/", import.meta.url));
@@ -57,6 +58,8 @@ export interface GamePage {
   keeps?: string;
   /** Links to other websites about the game, beside its repository. */
   links: GameLink[];
+  /** News articles about it (their ids): linked once they are out, by themselves (D-495). */
+  news?: string[];
   /** Points of interest for developers (D-351), shown at the end of the page; none: no such section. */
   dev?: DevPoint[];
   /** A video about the game (D-356), in a box under the links; none: no box. Several (D-428): one box each, in order. */
@@ -439,10 +442,11 @@ export const GAME_PAGES: GamePage[] = [
   {
     id: "four-in-a-row", from: "built-in",
     line: "Drop discs, line up four. The field turns to whoever plays next.",
-    lede: "Two players drop discs into a field of seven columns and six rows; four in a line wins, across, down or diagonally. You play with a finger on the board: touch a column, see where your disc will land, slide to another one, and lift to drop it. With two people at the table the field turns to the next player. On your own you play against an AI player at one of three strengths.",
-    links: [{ href: `${W}Connect_Four`, label: "Connect Four on Wikipedia", note: "The game this is a version of, and why the first player can always win." }],
+    lede: "Two players drop discs into a field of seven columns and six rows; four in a line wins, across, down or diagonally. You play with a finger on the board: touch a column, see where your disc will land, slide to another one, and lift to drop it. With two people at the table the field turns to the next player. On your own you play against an AI player at one of three strengths. The game was written by another AI, Google's Gemini, from a short prompt and our developer guide. After a review it was taken as it was, and it has been one of the built-in games since December 2026.",
+    news: ["2027-01-28-four-in-a-row", "2027-01-07-tictactoe-by-another-ai"],
+    links: [{ href: `${W}Connect_Four`, label: "Connect Four on Wikipedia", note: "The game this is a version of, and why the first player can always win." }, { href: "https://github.com/klaushofrichter/four-in-a-row-game", label: "Gemini's own repository", note: "The game as Gemini wrote it, with its notes on our developer guide." }],
     dev: [
-      { text: "Written by another AI, Google's Gemini, from a short prompt and the developer guide.", links: ["games/four-in-a-row/"] },
+      { text: "Written by another AI, Google's Gemini, from a short prompt and the developer guide, and taken without changes but for one import. Its own repository keeps the version it came in, with what Gemini found unclear in the guide.", links: ["games/four-in-a-row/"] },
       { text: "Played on the board: touch, slide and lift, with a preview of the move (`boardIntents`).", links: ["games/four-in-a-row/board.js", "#9-the-board-ui-boardjs"] },
       { text: "The field turns to the player to move, and stays put against an AI player and on a remote player's board (`info.remote`).", links: ["games/four-in-a-row/board.js"] },
       { text: "Looks for the table, the field and the discs, on the board and the phone alike (`prefs`).", links: ["games/four-in-a-row/assets/looks.js"] },
@@ -581,7 +585,8 @@ function linkList(d: SiteGameData, page: GamePage): string {
   const repo: GameLink = { href: `${GH}${d.repo}/tree/main/${d.path}`, label: `${d.name} on GitHub`, note: `The game's code, manifest and rules in ${d.repo}${page.id === "fm1-synth" ? ", with the emulator built in" : ""}.` };
   // The game's questions and answers on this website first (D-430): a link of the same tab, without the arrow.
   const faq = page.faq ? [`<li><a href="${faqPath(page.id)}">Questions and answers</a><p>${esc(`What players ask about ${d.name}: what the phone shows, and what happens on the board.`)}</p></li>`] : [];
-  return [...faq, ...[...page.links, repo]
+  const news = publishedNews().filter((e) => page.news?.includes(e.id)).map((e) => `<li><a href="${newsHref(e)}">${esc(e.title)}</a><p>${esc(`An article in the news of ${newsDate(e.date)}.`)}</p></li>`);
+  return [...faq, ...news, ...[...page.links, repo]
     .map((l) => {
       const rel = l.sponsored ? "sponsored noopener noreferrer" : "noopener noreferrer";
       return `<li${l.sponsored ? ' class="sponsored"' : ""}><a href="${esc(l.href)}" target="_blank" rel="${rel}">${esc(l.label)} <span aria-hidden="true">↗</span></a><p>${esc(l.note)}</p></li>`;

@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startCloud } from "../apps/cloud/src/server.ts";
 import { esc } from "../apps/cloud/src/auth.ts";
 import { devLinkHref, faqPath, GAME_PAGES, gameCounts, gameRoute, pictureSize, sizedPictures, youtubeUrl, youtubeThumb, GUIDE, GUIDE_URL, playersText, SOURCE, type Shot } from "../apps/cloud/src/site-games.ts";
@@ -289,6 +289,18 @@ describe("the games' pages (D-344)", () => {
       expect(a.replace(/<svg[^]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe(`Video ${title}${video.note ? ` ${video.note}` : ""}`);
       // A note only where the video needs one (D-370): GE150 Pro's says what the video does not show.
       expect(!!video.note, page.id).toBe(page.id === "ge150-pro");
+    }
+  });
+  it("links a game's news articles once they are out, and not before (D-495)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-20T18:00:00Z") });
+    try {
+      await start();
+      const links = async () => { const html = await (await get("/games/four-in-a-row")).text(); return [...html.matchAll(/href="\/news(?:\/archive)?#([^"]+)"/g)].map((m) => m[1]); };
+      expect(await links()).toEqual(["2027-01-07-tictactoe-by-another-ai"]);
+      vi.setSystemTime(new Date("2027-01-28T15:00:00Z"));
+      expect(await links()).toEqual(["2027-01-28-four-in-a-row", "2027-01-07-tictactoe-by-another-ai"]);
+    } finally {
+      vi.useRealTimers();
     }
   });
   it("shows a second video box after the first where a game has two videos (D-428)", async () => {
