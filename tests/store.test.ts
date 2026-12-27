@@ -1,7 +1,7 @@
 // The service's persistent store (D-114): state in DATA_DIR survives a restart, a damaged database is replaced by the
 // snapshot, and no usable secret is ever written to disk.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -120,6 +120,16 @@ describe("persistent store", () => {
     await start();
     expect((await admin("GET", "/admin/api/codes")).body).toMatchObject([{ id: code.id, label: "survivor" }]);
     expect(readdirSync(dir).some((f) => f.startsWith("state.db.damaged-"))).toBe(true);
+  });
+
+  it("starts from the snapshot before when the newest is damaged too (D-489)", async () => {
+    await start();
+    const code = (await admin("POST", "/admin/api/codes", { label: "survivor", validity: "forever" })).body;
+    await stop();
+    copyFileSync(join(dir, "snapshots/state.db"), join(dir, "snapshots/state.prev.db"));
+    for (const f of ["state.db", "snapshots/state.db"]) writeFileSync(join(dir, f), Buffer.alloc(8192, 0x41));
+    await start();
+    expect((await admin("GET", "/admin/api/codes")).body).toMatchObject([{ id: code.id, label: "survivor" }]);
   });
 
   it("starts from the snapshot when the database is missing (a restore that copied only the snapshot)", async () => {

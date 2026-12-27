@@ -7,7 +7,11 @@ import { lobbyPlace, type Manifest } from "../../../packages/protocol/src/index.
 
 const env = process.env;
 // Unset values fall back to the defaults in host.ts.
-const num = (v: string | undefined) => (v ? Number(v) : undefined);
+const num = (v: string | undefined) => {
+  if (!v || Number.isFinite(Number(v))) return v ? Number(v) : undefined;
+  console.warn(`[table-host] "${v}" is not a number; using the default`);
+  return undefined;
+};
 // A pre-approved access code from the Game Table console (D-113): the table is approved at once, without a pairing
 // code. The environment wins over the command line, and both win over a code typed on the board (Advanced).
 const accessCode = env.TABLE_CODE || argValue(process.argv.slice(2), "code") || undefined;

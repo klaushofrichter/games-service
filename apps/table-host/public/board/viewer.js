@@ -163,16 +163,23 @@ export function openViewer({ api, overlayRoot, face, toast, openStats }) {
   const draw = () => (v.view === "list" ? drawList() : v.view === "moves" ? drawMoves() : drawStep());
 
   // ---------- loading ----------
+  // Each tap asks anew; an answer that comes after a newer tap is not shown (D-489).
+  let asked = 0;
 
   async function loadList() {
-    v.logs = await api("GET", "/history").catch(() => []);
+    const mine = ++asked;
+    const logs = await api("GET", "/history").catch(() => []);
+    if (mine !== asked) return;
+    v.logs = logs;
     v.view = "list";
     draw();
   }
 
   async function openLog(id) {
-    v.log = await api("GET", `/history/${encodeURIComponent(id)}`).catch(() => null);
-    if (!v.log) return;
+    const mine = ++asked;
+    const log = await api("GET", `/history/${encodeURIComponent(id)}`).catch(() => null);
+    if (!log || mine !== asked) return;
+    v.log = log;
     v.game = 1;
     v.filter = { seat: null, movesOnly: false, problems: false };
     v.offset = 0;
@@ -189,15 +196,19 @@ export function openViewer({ api, overlayRoot, face, toast, openStats }) {
     if (move !== undefined) q.set("move", String(move));
     v.page = null;
     draw();
-    v.page = await api("GET", `/history/${encodeURIComponent(v.log.id)}/${v.game}/moves?${q}`).catch(() => null);
+    const mine = ++asked;
+    const page = await api("GET", `/history/${encodeURIComponent(v.log.id)}/${v.game}/moves?${q}`).catch(() => null);
+    if (mine !== asked) return;
+    v.page = page;
     if (v.page) v.offset = v.page.offset;
     draw();
   }
 
   async function openStep(ref) {
     const path = ref.move !== undefined ? `moves/${ref.move}` : `lines/${ref.line}`;
+    const mine = ++asked;
     const s = await api("GET", `/history/${encodeURIComponent(v.log.id)}/${v.game}/${path}`).catch(() => null);
-    if (!s) return;
+    if (!s || mine !== asked) return;
     v.step = s;
     v.view = "step";
     draw();

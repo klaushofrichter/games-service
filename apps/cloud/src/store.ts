@@ -16,7 +16,8 @@
 // file is kept beside it). The marker file forces that, for a restore runbook that wants the snapshot regardless.
 import { DatabaseSync } from "node:sqlite";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync } from "node:fs";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /** Damaged or replaced databases kept beside state.db after a recovery: the newest few, never an unbounded pile. */
@@ -138,8 +139,15 @@ export class Store {
   // Asynchronous: a log is up to 50 MB, and the other tables' heartbeats and signaling must not wait for the disk.
   async writeLog(id: string, data: Buffer) {
     const p = this.logPath(id);
-    await writeFile(`${p}.tmp`, data);
-    await rename(`${p}.tmp`, p);
+    // A name of its own: the same log sent twice at once must not mix (D-489).
+    const tmp = `${p}.${randomBytes(4).toString("hex")}.tmp`;
+    try {
+      await writeFile(tmp, data);
+      await rename(tmp, p);
+    } catch (e) {
+      await rm(tmp, { force: true }).catch(() => {});
+      throw e;
+    }
     this.logSizes.set(`${id}.zip`, data.length);
   }
 
@@ -288,14 +296,22 @@ function openWithRecovery(dir: string, log: (m: string) => void): { db: Database
     return { db: openChecked(main), opened: { how: "opened" } };
   } catch (e) {
     const reason = (e as Error).message;
-    if (existsSync(snap)) {
-      fromSnapshot("damaged");
-      log(`ERROR: state.db is damaged (${reason}); started from the snapshot of ${when()}. The damaged file is kept beside it`);
-      return { db: openChecked(main), opened: { how: "snapshot", detail: reason } };
+    // The newest snapshot that opens (D-489: a damaged one is passed over, the service starts all the same).
+    for (const source of [snap, prev]) {
+      if (!existsSync(source)) continue;
+      const at = new Date(statSync(source).mtimeMs).toISOString();
+      fromSnapshot("damaged", source);
+      try {
+        const db = openChecked(main);
+        log(`ERROR: state.db is damaged (${reason}); started from the snapshot of ${at}. The damaged file is kept beside it`);
+        return { db, opened: { how: "snapshot", detail: reason } };
+      } catch (e2) {
+        log(`ERROR: the snapshot of ${at} is damaged too (${(e2 as Error).message})`);
+      }
     }
     // No snapshot to fall back on: start empty rather than not at all (tables pair again), and keep the damaged file.
     const aside = moveAside("damaged");
-    log(`ERROR: state.db is damaged (${reason}) and there is no snapshot; starting with an empty state. The damaged file is ${aside}`);
+    log(`ERROR: state.db is damaged (${reason}) and there is no usable snapshot; starting with an empty state. The damaged file is ${aside}`);
     return { db: openChecked(main), opened: { how: "corrupt-fresh", detail: reason } };
   }
 }

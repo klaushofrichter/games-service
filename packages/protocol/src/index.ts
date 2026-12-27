@@ -172,6 +172,17 @@ const settingSchema = z.object({
   group: settingGroupSchema.optional(),
 });
 
+/** What can never work is said when the manifest is read (D-489): a choice without values, min above max, a key twice. */
+const checkFields = (fields: z.infer<typeof settingSchema>[], ctx: z.RefinementCtx) => {
+  const keys = new Set<string>();
+  fields.forEach((f, i) => {
+    if (f.type === "enum" && !f.values?.length) ctx.addIssue({ code: "custom", path: [i, "values"], message: `${f.key}: a choice (enum) needs values` });
+    if (f.min !== undefined && f.max !== undefined && f.min > f.max) ctx.addIssue({ code: "custom", path: [i, "min"], message: `${f.key}: min is larger than max` });
+    if (keys.has(f.key)) ctx.addIssue({ code: "custom", path: [i, "key"], message: `${f.key}: the key is used twice` });
+    keys.add(f.key);
+  });
+};
+
 /** A picture choice (D-373) is an enum, and its pictures name its own values. */
 const checkPictures = (fields: z.infer<typeof settingSchema>[], ctx: z.RefinementCtx) => {
   fields.forEach((f, i) => {
@@ -268,11 +279,11 @@ export const manifestSchema = z.object({
   localSeat: z.enum(["north", "east", "south", "west"]).optional(),
   dynamicPlayers: z.boolean().default(false),
   saveGame: z.boolean().default(false),
-  settings: z.array(settingSchema).superRefine(checkPictures).superRefine(checkGroups).transform(resolveSettingGroups).default([]),
+  settings: z.array(settingSchema).superRefine(checkFields).superRefine(checkPictures).superRefine(checkGroups).transform(resolveSettingGroups).default([]),
   ai: z
     .object({
       supported: z.boolean(),
-      options: z.array(aiOptionSchema).superRefine(checkPictures).default([]),
+      options: z.array(aiOptionSchema).superRefine(checkFields).superRefine(checkPictures).default([]),
       hostConfig: z.array(z.unknown()).default([]),
       /**
        * Time an AI player may think about one move before the game pauses and the board offers "Play now" (D-112).

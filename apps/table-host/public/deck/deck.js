@@ -599,21 +599,24 @@ const colorOf = (seat) => playerColor({ players: state.players }, seat);
 /** The seat as compass initials for the badge beside the name (D-093): "NE", "S". */
 const seatBadge = (edges, seat) => seatName(edges, seat).replace(/(north|south|east|west)/g, (w) => w[0]).toUpperCase();
 
+/** Out of the game's layout and its tabs, so that what the page says instead shows (D-158, D-489). */
+function leaveGameView() {
+  closeGame();
+  put(top, "");
+  tablePanel.hidden = true;
+  put(tablePanel, "");
+  body.style.display = "";
+  document.body.classList.remove("in-game");
+}
+
 function render() {
   if (replaced) {
-    closeGame();
-    put(top, "");
+    leaveGameView();
     body.innerHTML = `<div class="card center"><h1>Your deck is open in another window</h1><p class="muted">Each player has one deck at a time, so a move is never made twice.</p><button class="primary" type="button" data-action="deck-here">Use this window</button></div>`;
     return;
   }
   if (removed) {
-    closeGame();
-    put(top, "");
-    // Left from the own tab during a game (D-158): out of the game's layout, so the message shows.
-    tablePanel.hidden = true;
-    put(tablePanel, "");
-    body.style.display = "";
-    document.body.classList.remove("in-game");
+    leaveGameView();
     // Why: left from this phone (D-158), the seat exchanged for someone else (D-159), or removed on the board.
     const [title, text] =
       removedReason === "board"
@@ -634,7 +637,10 @@ function render() {
     });
     return;
   }
-  if (!me) return renderJoin();
+  if (!me) {
+    if (game) leaveGameView(); // the table no longer knows this deck
+    return renderJoin();
+  }
   if (!state) return void (body.innerHTML = `<p class="muted center">Connecting…</p>`);
   renderTop();
   const playing = state.phase === "active" || state.phase === "paused";

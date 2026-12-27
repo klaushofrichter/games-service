@@ -1961,6 +1961,8 @@ function render() {
   // A game started from elsewhere (the board control API, another board): a window still choosing one closes, as Cancel
   // does (D-486).
   if (playing) for (const d of overlayRoot.querySelectorAll(".dialog-backdrop.choosing")) d.click();
+  // So does every other question the lobby still asked, such as how an AI player plays (D-489).
+  if (playing && lastPhase && !["active", "paused", "terminating"].includes(lastPhase)) for (const d of overlayRoot.querySelectorAll(".dialog-backdrop:not(.notice)")) d.click();
   // A game that ends by itself keeps its last screen until someone taps Show result (D-091); one ended from the
   // lobby goes straight to the result. This is per screen: each board (and remote board) moves on by itself.
   if (state.phase === "finished" && (lastPhase === "active" || lastPhase === "paused") && game) {
@@ -2652,6 +2654,7 @@ const exchangeClosers = new Set();
  * open until the new player has taken the seat, or it is cancelled. For an AI player: how it plays, instead.
  */
 function openExchange(playerId) {
+  if (exchangeClosers.size) return; // a second tap: the window is open
   const first = state.players.find((x) => x.id === playerId);
   if (!first || first.seat === null) return;
   const seat = first.seat;
@@ -2899,7 +2902,7 @@ async function showGame() {
   const key = `${state.game.id}@${state.game.version}`;
   if (!game || game.key !== key) {
     closeGame();
-    game = { key, inst: null };
+    game = { key, inst: null, loading: true };
     const mine = game;
     let mod;
     try {
@@ -2908,6 +2911,7 @@ async function showGame() {
       mod = { mount: genericBoard };
     }
     if (game !== mine) return; // a newer game replaced this one while loading
+    mine.loading = false;
     // What the game keeps on the table between games (D-302), if its manifest says `storage`.
     mine.store = state.game.storage ? gameStore((type, payload) => wsSend("store", type, payload), state.game.id) : null;
     mine.inst = mod.mount(gameLayer, { gameId: state.game.id, assetUrl: (p) => `/games/${state.game.id}/assets/${p}`, act: boardAct, skipTimer, store: mine.store?.store });
@@ -4117,7 +4121,8 @@ elsewhereLayer.addEventListener("click", (e) => {
  */
 let idleToken = 0;
 function reportIdle(seq) {
-  if (REMOTE || !seq) return;
+  // Not while the game's board still loads (D-489): showGame reports once it shows the game.
+  if (REMOTE || !seq || game?.loading) return;
   const token = ++idleToken;
   let idle;
   try {
@@ -4142,7 +4147,7 @@ function tellPage(msg) {
 }
 
 function connect() {
-  ws = openTableSocket(REMOTE);
+  const own = (ws = openTableSocket(REMOTE));
   ws.onopen = () => {
     freshSocket = true;
     // A remote board names its browser's person (from the invite page), for the watchers list (D-168).
@@ -4151,6 +4156,7 @@ function connect() {
     ws.send(JSON.stringify({ v: 1, ch: "system", type: "hello", payload: hello }));
   };
   ws.onmessage = async (ev) => {
+    if (ws !== own) return; // an older connection still closing changes nothing (D-489)
     const m = JSON.parse(ev.data);
     // A removed watcher (D-168): the invite page closes the connection and says so.
     if (REMOTE && m.ch === "system" && m.type === "removed") {
@@ -4226,6 +4232,7 @@ function connect() {
     }
   };
   ws.onclose = () => {
+    if (ws !== own) return;
     // Without the table, a QR code on screen may be one it no longer takes (a new code at every start): hidden until
     // the table answers again (D-241).
     document.body.classList.add("offline");

@@ -18,6 +18,8 @@ export class AiCancelled extends Error {
 export class AiWorker {
   private worker: Worker | null = null;
   private ready: Promise<void> | null = null;
+  /** Ends the wait for a worker that stops while it loads (D-489). */
+  private notReady: ((e: Error) => void) | null = null;
   private pending: { id: number; resolve: (i: Intent | null) => void; reject: (e: Error) => void } | null = null;
   /** A decide waiting for the worker to load (D-357): `cancel()` marks it, and it throws AiCancelled once loaded. */
   private waiting: { cancelled: boolean } | null = null;
@@ -39,7 +41,7 @@ export class AiWorker {
         }
       };
       w.on("message", onMessage);
-      w.once("error", reject);
+      this.notReady = reject;
     });
     this.ready.catch(() => {}); // reported through decide()
     w.on("message", (m: { id?: number; intent?: Intent | null; error?: string }) => {
@@ -58,6 +60,7 @@ export class AiWorker {
     if (this.worker !== w) return;
     this.worker = null;
     this.ready = null;
+    this.notReady?.(e);
     const p = this.pending;
     this.pending = null;
     p?.reject(e);
@@ -96,6 +99,7 @@ export class AiWorker {
     const w = this.worker;
     this.worker = null;
     this.ready = null;
+    this.notReady?.(new AiCancelled());
     const p = this.pending;
     this.pending = null;
     void w?.terminate();

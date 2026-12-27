@@ -1,6 +1,7 @@
 // Table → cloud link: enrollment with a pairing code or a pre-approved access code (D-113), heartbeat with platform
 // metrics, retention setting sync, and log upload. Outbound HTTPS only.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { writeWhole } from "./write-whole.ts";
 import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import WebSocket from "ws";
@@ -43,6 +44,8 @@ interface CloudLinkOptions {
   accessCode?: string;
   pollMs?: number;
   heartbeatMs?: number;
+  /** How often the connection for remote players is checked (30 s). */
+  socketPingMs?: number;
 }
 
 export class CloudLink {
@@ -215,7 +218,7 @@ export class CloudLink {
   private openSocket() {
     if (this.stopped || this.socket || !this.identity.tableToken || !this.gateway) return;
     const url = this.o.cloudUrl.replace(/^http/, "ws") + "/api/tables/ws";
-    const ws = new WebSocket(url, { headers: { authorization: `Bearer ${this.identity.tableToken}` } });
+    const ws = new WebSocket(url, { headers: { authorization: `Bearer ${this.identity.tableToken}` }, handshakeTimeout: 20_000 });
     this.socket = ws;
     ws.on("message", async (raw) => {
       let msg: any;
@@ -238,7 +241,16 @@ export class CloudLink {
       }
     });
     // Keep proxies (ingress idle timeouts) from closing the socket between invites.
-    const keepAlive = setInterval(() => ws.readyState === WebSocket.OPEN && ws.ping(), 30_000);
+    // One that no longer answers (another network, a router that forgot it) is dropped and opened anew (D-489): it
+    // looked open, and no remote player could join.
+    let answered = true;
+    ws.on("pong", () => (answered = true));
+    const keepAlive = setInterval(() => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      if (!answered) return ws.terminate();
+      answered = false;
+      ws.ping();
+    }, this.o.socketPingMs ?? 30_000);
     keepAlive.unref();
     ws.on("error", () => {});
     ws.on("close", () => {
@@ -259,7 +271,7 @@ export class CloudLink {
   }
 
   private async save() {
-    await writeFile(this.file, JSON.stringify(this.identity, null, 2), { mode: 0o600 });
+    await writeWhole(this.file, JSON.stringify(this.identity, null, 2), 0o600);
   }
 
   private schedule(ms: number) {
