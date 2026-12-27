@@ -1239,19 +1239,25 @@ export class Table extends EventEmitter {
     p.connected = false;
     // A game that can't go on without this player waits for them (D-119): the seat is held, with no time limit.
     const seated = this.inRunningGame(p);
-    const need = seated ? this.runtime!.canContinueWithout(p.seat!) : true;
-    if (seated) this.runtime!.noteConnection(p.seat!, false, need === true ? undefined : need.wait);
+    if (seated) this.awayFromGame(p);
+    else p.graceTimer = setTimeout(() => this.removeAfterGrace(playerId), this.config.graceMs);
+    this.changed();
+  }
+
+  /** A player of the running game whose phone is away: gone just now, or away already when it was started (D-499). */
+  private awayFromGame(p: Player) {
+    const need = this.runtime!.canContinueWithout(p.seat!);
+    this.runtime!.noteConnection(p.seat!, false, need === true ? undefined : need.wait);
     if (need !== true) {
       this.waitingFor.set(p.id, { seat: p.seat!, text: need.wait, since: Date.now() });
       this.syncPlayerPause();
-    } else if (seated) {
+    } else {
       // The seat waits, always (D-144, D-159): after a moment the board shows the player as away, with the choice to
       // exchange them. Nobody leaves a running game by a timeout.
       this.awaySince.set(p.id, Date.now());
       setTimeout(() => this.awaySince.has(p.id) && this.changed(), Table.AWAY_SHOW_MS + 50);
-    } else p.graceTimer = setTimeout(() => this.removeAfterGrace(playerId), this.config.graceMs);
-    if (seated) this.scheduleAwayToAi(p);
-    this.changed();
+    }
+    this.scheduleAwayToAi(p);
   }
 
   /** With the table's rule on (D-236), a player of the running game away this long gets an AI player in their seat. */
@@ -2390,12 +2396,16 @@ export class Table extends EventEmitter {
     this.selected = null;
   }
 
-  start() {
+  /**
+   * Starts the chosen game once everyone is ready. `force` (the table's own board, D-499): also without those who have not
+   * tapped Ready or whose phones are away; what the game itself still needs can't be forced.
+   */
+  start(force = false) {
     if (this.phase !== "ready" || !this.selected) throw new TableError(409, "select a game first");
     const reasons = this.reasonsFor(this.selected.game.manifest.id);
     if (reasons.length) throw new TableError(409, `${this.selected.game.manifest.name} ${reasons.join("; ")}`);
     const notReady = this.seated().filter((p) => p.kind === "human" && (!p.ready || !p.connected));
-    if (notReady.length) throw new TableError(409, `waiting for ${notReady.map((p) => p.name).join(", ")}`);
+    if (notReady.length && !force) throw new TableError(409, `waiting for ${notReady.map((p) => p.name).join(", ")}`);
     const { game, settings } = this.selected;
     this.placeLocalPlayer(game.manifest);
     const seats = this.seated().map((p) => this.seatInfo(p));
@@ -2428,6 +2438,15 @@ export class Table extends EventEmitter {
         this.scheduleAi(); // timers and leaving players move games on too, not only intents
       }
     });
+    // Started without waiting for them (D-499): who is away already is away from the game, their seat waits, and the board
+    // offers to exchange them at once.
+    for (const p of this.seated()) {
+      if (p.kind !== "human" || p.connected || rt.over) continue;
+      clearTimeout(p.graceTimer);
+      p.graceTimer = undefined;
+      this.awayFromGame(p);
+      if (this.awaySince.has(p.id)) this.awaySince.set(p.id, Date.now() - Table.AWAY_SHOW_MS);
+    }
     this.changed();
     this.emit("game", []);
     this.scheduleAi();
