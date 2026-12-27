@@ -667,16 +667,25 @@ export function fillNews(html: string, all: NewsEntry[] = NEWS, archive = false)
 }
 
 /**
- * The preview of what is not out yet (D-454): the scheduled entries in the order they will appear, then the drafts, each as
+ * The preview of what is not out yet (D-454): the scheduled entries, the newest first as on the News page itself (Klaus), then the drafts, each as
  * the page will show it, with its time. Only on its secret address, which the console links to.
  */
 export function fillNewsPreview(html: string, all: NewsEntry[] = NEWS, today = newsDay()): string {
-  const waiting = all.filter((e) => !e.draft && e.date > today).sort((a, b) => a.date.localeCompare(b.date)), drafts = all.filter((e) => e.draft);
+  const waiting = all.filter((e) => !e.draft && e.date > today).sort((a, b) => b.date.localeCompare(a.date)), drafts = all.filter((e) => e.draft);
   const entries = [...waiting, ...drafts].map((e, i) => entryHtml(e, i === 0, e.draft ? "Draft: not scheduled" : `Appears ${newsDate(e.date)}, ${NEWS_HOUR}:00 AM US Central`)).join("\n    ");
+  // What waits at a glance, before the entries themselves, which are long.
+  const list = [...waiting, ...drafts].map((e) => `<li><time datetime="${e.date}">${e.draft ? "Draft" : newsDate(e.date)}</time> <a href="#${esc(e.id)}">${esc(e.title)}</a></li>`).join("\n        ");
+  const toc = list && `<div class="nw-older" id="nw-waiting">
+      <h3>${waiting.length} scheduled${drafts.length ? `, ${drafts.length} ${drafts.length === 1 ? "draft" : "drafts"}` : ""}</h3>
+      <ul>
+        ${list}
+      </ul>
+    </div>
+    `;
   const text: Record<string, string> = {
     eyebrow: "Preview", heading: "News that is not out yet", feed: FEED_PATH, older: "",
     lede: `Scheduled entries appear on <a href="/news">News</a> and in the feed by themselves. Whoever has this page's address can read them: pass it on with care.`,
-    entries: entries || `<p class="nw-empty" id="nw-empty">Nothing is waiting: every entry is on the <a href="/news">News</a> page.</p>`,
+    entries: entries ? toc + entries : `<p class="nw-empty" id="nw-empty">Nothing is waiting: every entry is on the <a href="/news">News</a> page.</p>`,
   };
   return html.replace(/\{\{(entries|feed|eyebrow|heading|lede|older)\}\}/g, (_, name: string) => text[name]!).replace("<title>News · Game Table</title>", "<title>News preview · Game Table</title>");
 }
