@@ -19,8 +19,8 @@ $C up -d --build
 ok http://localhost:8080/health
 ok "$PUBLIC_URL/health"
 curl -fs -H "X-Table-Key: $TABLE_KEY" -X POST "$PUBLIC_URL/api/v1/simulation" \
-  -d '{"gameId":"coin-flip","players":4,"games":20,"seed":42}' | grep -q '"endReasons":{"finished":20},"verified":true'
-BASE="$PUBLIC_URL" python3 scripts/e2e/play.py coinflip e2e-out/local-docker
+  -d '{"gameId":"four-in-a-row","players":2,"games":20,"seed":42}' | grep -q '"endReasons":{"finished":20},"verified":true'
+BASE="$PUBLIC_URL" python3 scripts/e2e/play.py fourinarow e2e-out/local-docker
 # Part B: more games from a folder.
 git clone -q --depth 1 -b production https://github.com/klaushofrichter/extra-games ../extra-games
 # The production commit the check recorded at its start (EXTRA_GAMES_SHA, D-376), even when production moved since.
@@ -35,7 +35,7 @@ $C up -d
 sleep 3
 ok "$PUBLIC_URL/health"
 games=$(curl -fs -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/games" | grep -o '"id":"[a-z-]*"' | tr '\n' ' ')
-for g in coin-flip holdem pachisi roulette backgammon chess skat; do
+for g in four-in-a-row holdem pachisi roulette backgammon chess skat; do
   case "$games" in *"\"$g\""*) ;; *) echo "::error::$g missing: $games"; exit 1;; esac
 done
 # Part C: the cloud profile.

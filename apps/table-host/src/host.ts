@@ -29,7 +29,7 @@ export interface HostOptions extends Partial<TableConfig> {
   port?: number;
   host?: string;
   tableKey?: string;
-  gamesDir?: string;
+  gamesDir?: string | string[];
   dataDir?: string;
   allowRemoteBoard?: boolean;
   /** Quit from the board (TABLE_QUIT=1, D-315): what ends the table when its board asks. Absent: the board can't. */
@@ -63,10 +63,10 @@ export interface HostOptions extends Partial<TableConfig> {
 }
 
 export async function startHost(o: HostOptions = {}) {
-  const gamesDir = resolve(o.gamesDir ?? join(here, "../../../games"));
   const dataDir = resolve(o.dataDir ?? join(here, "../../../data"));
   const tableKey = o.tableKey || randomBytes(16).toString("hex"); // (an empty key is none, D-483)
-  const games = await loadGames(gamesDir);
+  const games: Awaited<ReturnType<typeof loadGames>> = new Map();
+  for (const dir of [o.gamesDir ?? join(here, "../../../games")].flat()) for (const [id, g] of await loadGames(resolve(dir))) games.set(id, g);
   const logs = new LogStore(join(dataDir, "logs"), o.logRetentionDays ?? 90);
   const config: TableConfig = {
     tableName: o.tableName ?? "Game Table",

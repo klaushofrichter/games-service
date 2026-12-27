@@ -83,8 +83,8 @@ try {
     Check ($kit.StatusCode -eq 200 -and $kit.Content.Length -gt 100) "it serves the board's shared files"
     $games = Invoke-RestMethod -Headers @{ "x-table-key" = "win-check" } "$base/api/v1/games"
     $ids = @($games | ForEach-Object { $_.id })
-    Check (($ids -contains "coin-flip") -and ($ids -contains "pachisi")) "it loads the built-in games ($($ids -join ', '))"
-    $sim = Invoke-RestMethod -Method Post -ContentType "application/json" -Headers @{ "x-table-key" = "win-check" } -Body '{"gameId":"coin-flip","players":4,"games":5,"seed":42}' "$base/api/v1/simulation"
+    Check (($ids -contains "four-in-a-row") -and ($ids -contains "pachisi")) "it loads the built-in games ($($ids -join ', '))"
+    $sim = Invoke-RestMethod -Method Post -ContentType "application/json" -Headers @{ "x-table-key" = "win-check" } -Body '{"gameId":"four-in-a-row","players":2,"games":5,"seed":42}' "$base/api/v1/simulation"
     Check ($sim.verified -eq $true) "a simulation runs and replays exactly"
     # Windows paths have backslashes: a request must not climb out of the served folders with them.
     $escaped = $false

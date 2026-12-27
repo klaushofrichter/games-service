@@ -1,0 +1,87 @@
+{
+  "id": "four-in-a-row",
+  "name": "Four in a Row",
+  "version": "2026.12.26.3",
+  "sdk": "^0.1",
+  "description": "Drop discs into a 7×6 grid and line up four in any direction. Play a {games}-game match against a friend or an AI.",
+  "players": [2],
+  "turnModel": "sequential",
+  "seatLayouts": [2],
+  "edges": ["north", "south"],
+  "localSeat": "south",
+  "dynamicPlayers": false,
+  "saveGame": false,
+  "settings": [
+    {
+      "key": "games",
+      "type": "int",
+      "min": 1,
+      "max": 9,
+      "step": 1,
+      "default": 3,
+      "label": "Games in a match"
+    },
+    {
+      "key": "firstSeat",
+      "type": "enum",
+      "values": ["south", "north", "random"],
+      "default": "south",
+      "label": "Who starts game 1",
+      "labels": {
+        "south": "South seat",
+        "north": "North seat",
+        "random": "Random"
+      }
+    },
+    {
+      "key": "turnSeconds",
+      "type": "int",
+      "min": 0,
+      "max": 120,
+      "step": 5,
+      "default": 0,
+      "label": "Seconds per turn (0 = no limit)"
+    }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [
+      {
+        "key": "level",
+        "type": "enum",
+        "values": ["easy", "medium", "hard"],
+        "default": "medium",
+        "label": "Strength",
+        "labels": {
+          "easy": "Easy",
+          "medium": "Medium",
+          "hard": "Hard"
+        },
+        "hints": {
+          "easy": "Relaxed play that occasionally misses threats.",
+          "medium": "Blocks threats, spots wins, and plays tactical lines.",
+          "hard": "Looks several moves ahead to build traps and dominate the center."
+        }
+      }
+    ],
+    "timeoutSeconds": 20,
+    "worker": false
+  },
+  "simulation": {
+    "supported": true,
+    "headless": true
+  },
+  "remoteBoardControl": true,
+  "boardIntents": ["drop"],
+  "skipTimers": ["nextGame"],
+  "lobbyButton": "bottom-right",
+  "facing": "north-south",
+  "viewer": {
+    "columns": [
+      { "key": "game", "label": "Game" },
+      { "key": "col", "label": "Column" },
+      { "key": "row", "label": "Row" },
+      { "key": "score", "label": "Score" }
+    ]
+  }
+}

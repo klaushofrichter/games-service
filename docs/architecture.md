@@ -134,4 +134,4 @@ needs nothing special for remote play.
 | The board and deck pages | `apps/table-host/public/board/`, `public/deck/`, `public/shared/` |
 | Remote play (table side) | `apps/table-host/src/remote.ts` |
 | The game service and its console | `apps/cloud/src/`, `apps/cloud/public/admin.html` |
-| The smallest complete game | `games/coin-flip/` |
+| The smallest complete game | `games/coin-flip/` in [minor-games](https://github.com/klaushofrichter/minor-games) |

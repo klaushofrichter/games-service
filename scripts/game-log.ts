@@ -58,7 +58,7 @@ async function readLog(path: string): Promise<{ meta: RunMeta; games: LogRecord[
 
 async function rules(meta: RunMeta, dirs: string[]): Promise<{ game?: InstalledGame; note?: string }> {
   const all = new Map<string, InstalledGame>();
-  for (const d of [join(import.meta.dirname, "..", "games"), ...dirs, ...(process.env.GAMES_DIRS?.split(":").filter(Boolean) ?? [])]) {
+  for (const d of [join(import.meta.dirname, "..", "games"), join(import.meta.dirname, "..", "tests", "games"), ...dirs, ...(process.env.GAMES_DIRS?.split(":").filter(Boolean) ?? [])]) {
     for (const [id, g] of await loadGames(d).catch(() => new Map<string, InstalledGame>())) all.set(id, g);
   }
   const g = all.get(meta.gameId);

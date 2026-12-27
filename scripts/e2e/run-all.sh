@@ -19,6 +19,7 @@ CHECKS=(
   "2   65  play.py pachisi"
   "2   10  play.py holdem"
   "2    9  play.py coinflip"
+  "3   20  play.py fourinarow"
   "2    9  play.py endings"
   "2    9  play.py dialogs"
   "2    4  play.py rules"
@@ -110,8 +111,9 @@ if [ -n "$LIST" ]; then printf '%s\n' "${selected[@]}"; exit 0; fi
 OUT="${1:-e2e-out}"
 mkdir -p "$OUT"
 DATA="$(mktemp -d)"
+mkdir "$DATA/games" && ln -s "$PWD"/games/* "$PWD"/tests/games/* "$DATA/games/" # the tests' own games too (D-491)
 
-PORT=8090 TABLE_KEY=devkey AI_DELAY_MS=300 PUBLIC_URL=http://127.0.0.1:8090 SHOW_TEST_GAMES=1 DATA_DIR="$DATA" \
+PORT=8090 TABLE_KEY=devkey AI_DELAY_MS=300 PUBLIC_URL=http://127.0.0.1:8090 SHOW_TEST_GAMES=1 DATA_DIR="$DATA" GAMES_DIR="$DATA/games" \
   node apps/table-host/src/main.ts >"$OUT/table-host.log" 2>&1 &
 HOST=$!
 trap 'kill $HOST 2>/dev/null || true; wait $HOST 2>/dev/null || true; rm -rf "$DATA"' EXIT

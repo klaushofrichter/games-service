@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <rect width="640" height="360" rx="18" fill="#0f2a24"/>
+  <rect x="28" y="32" width="332" height="296" rx="18" fill="#3f2413" stroke="#d6a94a" stroke-width="4"/>
+  <!-- 7x6 grid holes -->
+  <g fill="#0c1c18" stroke="#8a5f32" stroke-width="2">
+    <circle cx="64" cy="68" r="17"/><circle cx="107" cy="68" r="17"/><circle cx="150" cy="68" r="17"/><circle cx="193" cy="68" r="17"/><circle cx="236" cy="68" r="17"/><circle cx="279" cy="68" r="17"/><circle cx="322" cy="68" r="17"/>
+    <circle cx="64" cy="111" r="17"/><circle cx="107" cy="111" r="17"/><circle cx="150" cy="111" r="17"/><circle cx="193" cy="111" r="17"/><circle cx="236" cy="111" r="17"/><circle cx="279" cy="111" r="17"/><circle cx="322" cy="111" r="17"/>
+    <circle cx="64" cy="154" r="17"/><circle cx="107" cy="154" r="17"/><circle cx="150" cy="154" r="17"/><circle cx="193" cy="154" r="17"/><circle cx="236" cy="154" r="17"/><circle cx="279" cy="154" r="17"/><circle cx="322" cy="154" r="17"/>
+    <circle cx="64" cy="197" r="17"/><circle cx="107" cy="197" r="17"/><circle cx="150" cy="197" r="17"/><circle cx="193" cy="197" r="17"/><circle cx="236" cy="197" r="17"/><circle cx="279" cy="197" r="17"/><circle cx="322" cy="197" r="17"/>
+    <circle cx="64" cy="240" r="17"/><circle cx="107" cy="240" r="17"/><circle cx="150" cy="240" r="17"/><circle cx="193" cy="240" r="17"/><circle cx="236" cy="240" r="17"/><circle cx="279" cy="240" r="17"/><circle cx="322" cy="240" r="17"/>
+    <circle cx="64" cy="283" r="17"/><circle cx="107" cy="283" r="17"/><circle cx="150" cy="283" r="17"/><circle cx="193" cy="283" r="17"/><circle cx="236" cy="283" r="17"/><circle cx="279" cy="283" r="17"/><circle cx="322" cy="283" r="17"/>
+  </g>
+  <!-- Sky-blue discs with concentric ring emblem -->
+  <g>
+    <circle cx="150" cy="283" r="16" fill="#5fb7e8"/><circle cx="150" cy="283" r="9" fill="none" stroke="#132c3d" stroke-width="2.2"/>
+    <circle cx="193" cy="283" r="16" fill="#5fb7e8"/><circle cx="193" cy="283" r="9" fill="none" stroke="#132c3d" stroke-width="2.2"/>
+    <circle cx="236" cy="283" r="16" fill="#5fb7e8"/><circle cx="236" cy="283" r="9" fill="none" stroke="#132c3d" stroke-width="2.2"/>
+    <circle cx="193" cy="240" r="16" fill="#5fb7e8"/><circle cx="193" cy="240" r="9" fill="none" stroke="#132c3d" stroke-width="2.2"/>
+    <circle cx="236" cy="240" r="16" fill="#5fb7e8"/><circle cx="236" cy="240" r="9" fill="none" stroke="#132c3d" stroke-width="2.2"/>
+    <circle cx="236" cy="197" r="16" fill="#5fb7e8"/><circle cx="236" cy="197" r="9" fill="none" stroke="#132c3d" stroke-width="2.2"/>
+  </g>
+  <!-- Gold winning diagonal with 4-point star emblem -->
+  <g>
+    <circle cx="107" cy="283" r="16" fill="#f2d24b" stroke="#ffd23f" stroke-width="3"/>
+    <circle cx="150" cy="240" r="16" fill="#f2d24b" stroke="#ffd23f" stroke-width="3"/>
+    <circle cx="193" cy="197" r="16" fill="#f2d24b" stroke="#ffd23f" stroke-width="3"/>
+    <circle cx="236" cy="154" r="16" fill="#f2d24b" stroke="#ffd23f" stroke-width="3"/>
+  </g>
+  <g fill="#2b2007">
+    <path d="M107 273 L110 280 L117 283 L110 286 L107 293 L104 286 L97 283 L104 280 Z"/>
+    <path d="M150 230 L153 237 L160 240 L153 243 L150 250 L147 243 L140 240 L147 237 Z"/>
+    <path d="M193 187 L196 194 L203 197 L196 200 L193 207 L190 200 L183 197 L190 194 Z"/>
+    <path d="M236 144 L239 151 L246 154 L239 157 L236 164 L233 157 L226 154 L233 151 Z"/>
+  </g>
+  <!-- Legend -->
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" fill="#f3eee2">
+    <text x="392" y="84" font-size="22" font-weight="700" fill="#d6a94a">Four in a Row</text>
+    <text x="392" y="116" font-size="15" fill="#b9b3a3">7 columns × 6 rows</text>
+    <text x="392" y="152" font-size="15">• Touch a column to aim</text>
+    <text x="392" y="180" font-size="15">• Slide sideways to switch</text>
+    <text x="392" y="208" font-size="15">• Lift to drop, slide off to cancel</text>
+    <rect x="392" y="236" width="218" height="72" rx="12" fill="#0a1d19" stroke="#1f4a40" stroke-width="2"/>
+    <text x="408" y="264" font-size="15" font-weight="600" fill="#f2d24b">✦ vs ◎ on every disc</text>
+    <text x="408" y="288" font-size="13" fill="#b9b3a3">Distinct by emblem and colour.</text>
+  </g>
+</svg>

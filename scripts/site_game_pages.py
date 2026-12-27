@@ -7,7 +7,7 @@
   python3 scripts/site-screenshots.py ../extra-games pages lights-on          # Lights On alone (six players, two rounds)
   python3 scripts/site-screenshots.py ../extra-games pages orbit-burn         # Orbit Burn alone (four pilots over three races, then eight)
   python3 scripts/site-screenshots.py ../extra-games pages --minor=../minor-games --synth=../synth-game --ge150=../ge150pro-game
-A Table Host with the eighteen public games (built in, extra-games, minor-games, synth-game, ge150pro-game) plays each game with
+A Table Host with the nineteen public games (built in, extra-games, minor-games, synth-game, ge150pro-game) plays each game with
 AI players, and a phone where it has one, and saves 3 to 12 pictures per game for the carousel on its page: the
 settings window, the lobby, boards at several moments and player counts, phones, AI players' windows, the end. They go
 to apps/cloud/public/site/games/<id>/ as WebP (boards 1600 x 900, phones 500 px wide), and their order and captions to
@@ -292,6 +292,50 @@ def freecell(g):
     time.sleep(3)
     if phase() == "finished":
         g.shot("won", "Every card home: the deal is solved.")
+
+
+FIAR_LOOKS = {"table": "mahogany", "field": "glass", "discs": "coins"}
+
+
+def four_in_a_row(g):
+    """Klaus (south) by touch on the board against an AI player, then two AI players in other looks."""
+    ids = g.setup(2, ["Klaus"], 1, {"games": 1}, dialog="Four in a Row's settings window: games in a match, who starts, seconds per turn, and how strong new AI players are.",
+                  ai_options=[{"level": "easy"}])
+    g.ai_window("ai", "An AI player's window: easy, medium or hard.", ids[0])
+    g.start(1)
+    b, ph = g.board, g.phones[0]
+    filled = lambda: b.locator(".fiar-discs .fiar-disc").count()
+
+    def at(col):
+        r = b.locator(".fiar-grid-ref").bounding_box()
+        return r["x"] + r["width"] * (col + 0.5) / 7, r["y"] + r["height"] / 2
+    for k, col in enumerate((3, 4, 2, 5)):
+        ph.locator("text=/your turn/i").first.wait_for(timeout=20000)
+        time.sleep(1)
+        n = filled()
+        b.mouse.move(*at(col))
+        b.mouse.down()
+        time.sleep(0.4)
+        if k == 3:
+            g.shot("aim", "A finger on a column: your disc waits above it, and the hole it will land in is marked.")
+            g.landing("four-in-a-row.webp")
+            g.shot("phone", "The phone shows whose turn it is and the field in the same looks.", ph, "phone")
+            g.landing("four-in-a-row-phone.webp", ph, "phone")
+        b.mouse.up()
+        wait(lambda: filled() > n or phase() != "active", 10, "the disc")
+    a("POST", "/game/end")
+    g.setup(2, [], 2, {"games": 1}, ai_options=[{"level": "hard"}, {"level": "medium"}])
+    g.prefs(FIAR_LOOKS)
+    g.start(9)
+    g.shot("looks", "Other looks for the table, the field and the discs, chosen on the board.")
+    g.finish(180)
+    g.shot("won", "Four in a line wins the game.")
+    g.stats("results", "Awards and Results after a match.")
+    g.list = [s for s in g.list if s["name"] not in ("aim", "phone")]
+    g.reuse("four-in-a-row.webp", "A finger on a column: your disc waits above it, and the hole it will land in is marked.")
+    g.reuse("four-in-a-row-phone.webp", "The phone shows whose turn it is and the field in the same looks.", "phone")
+    order = ["four-in-a-row.webp", "four-in-a-row-phone.webp", "won", "looks", "results", "ai", "settings"]
+    g.list.sort(key=lambda s: order.index(s.get("name", s.get("reuse"))))
 
 
 def coin_flip(g):
@@ -1415,7 +1459,7 @@ def orbit_burn(g):
     g.list.sort(key=lambda s: order.index(s.get("name", s.get("reuse"))))
 
 
-RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "coin-flip": coin_flip,
+RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "four-in-a-row": four_in_a_row, "coin-flip": coin_flip,
            "backgammon": backgammon, "liars-dice": liars_dice, "chess": chess, "mexican-train": mexican_train,
            "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "mahjong": mahjong, "lights-on": lights_on, "orbit-burn": orbit_burn, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
 

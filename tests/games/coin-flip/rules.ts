@@ -1,4 +1,4 @@
-import { count, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type StepDescription, type StepInfo } from "../../packages/sdk/src/index.ts";
+import { count, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type StepDescription, type StepInfo } from "../../../packages/sdk/src/index.ts";
 
 type Guess = "heads" | "tails";
 

@@ -116,7 +116,7 @@ describe("the public website (D-176)", () => {
     await start();
     const html = (await Promise.all(["shell", ...Object.values(SITE_PAGES)].map((f) => readFile(new URL(`../apps/cloud/public/site-pages/${f}.html`, import.meta.url), "utf8")))).join("\n");
     const used = new Set([...html.matchAll(/\/site\/((?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:webp|svg))/g)].map((m) => m[1]));
-    for (const g of ["holdem", "roulette", "pachisi", "coin-flip", "freecell", "chess", "liars-dice", "backgammon", "mexican-train"]) used.add(`${g}.webp`);
+    for (const g of ["holdem", "roulette", "pachisi", "coin-flip", "four-in-a-row", "freecell", "chess", "liars-dice", "backgammon", "mexican-train"]) used.add(`${g}.webp`);
     const files = new Set(await readdir(new URL("../apps/cloud/public/site/", import.meta.url)));
     for (const f of used) {
       expect(files.has(f.split("/")[0]!), f).toBe(true);

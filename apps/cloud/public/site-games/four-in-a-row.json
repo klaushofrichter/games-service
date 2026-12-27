@@ -1,0 +1,35 @@
+{
+ "id": "four-in-a-row",
+ "name": "Four in a Row",
+ "version": "2026.12.26.3",
+ "repo": "klaushofrichter/games-service",
+ "path": "games/four-in-a-row",
+ "licence": "MIT",
+ "players": {
+  "min": 2,
+  "max": 2
+ },
+ "ai": {
+  "supported": true,
+  "options": [
+   {
+    "label": "Strength",
+    "values": [
+     "Easy",
+     "Medium",
+     "Hard"
+    ]
+   }
+  ]
+ },
+ "settings": [
+  "Games in a match",
+  "Who starts game 1",
+  "Seconds per turn (0 = no limit)"
+ ],
+ "storage": false,
+ "rules": {
+  "title": "Four in a Row",
+  "html": "<p>Drop discs into a seven-column, six-row grid and be the first to line up four in a row — horizontally, vertically, or diagonally. For 1 or 2 people (with one person, add an AI player in the second seat).</p>\n<h3>In short</h3>\n<ul><li>Touch any column on the table to see your disc poised above it and where it will land.</li><li>Slide sideways to change columns, lift your finger to drop, or slide off the field to cancel.</li><li>First to line up four discs across, down, or diagonally wins the game.</li><li>In a multi-game match, players take turns going first each game.</li></ul>\n<p><img src=\"/site/rules/four-in-a-row/assets/cover.jpg\" alt=\"Four in a Row on Game Table\" loading=\"lazy\"></p>\n<h3>What you see</h3>\n<ul><li><strong>The board</strong> shows the 7×6 playing field, each player&#39;s discs (distinguished by both colour and emblem: <strong>✦</strong> vs <strong>◎</strong>), whose turn it is, and the match score.</li><li><strong>Your phone</strong> shows whose turn it is, a live miniature of the playing field in the same chosen looks, and who won.</li></ul>\n<p><img src=\"/site/rules/four-in-a-row/assets/board.svg\" alt=\"Four in a Row grid and winning directions\" loading=\"lazy\"></p>\n<h3>Playing a turn</h3>\n<ol><li>Wait until the field faces you and your seat lights up.</li><li>Touch anywhere on a column to preview your disc above it and highlight the landing space.</li><li>Slide your finger left or right to choose another column, or slide off the field to cancel without dropping.</li><li>Lift your finger to drop the disc into the column. A full column shakes to say no.</li></ol>\n<p>When two people sit opposite each other at the table, the field turns smoothly to face the next player after each disc lands. Against an AI player, or on a remote player&#39;s own board, the field always faces you.</p>\n<h3>Solo and two-player play</h3>\n<ul><li><strong>Two people:</strong> both scan the join code, sit opposite on south and north, and tap Ready.</li><li><strong>One person vs. AI:</strong> sit at the table and add an AI player in the lobby. Choose <strong>Strength</strong> (<em>Easy</em>, <em>Medium</em>, or <em>Hard</em>).</li></ul>\n<h3>Time limit</h3>\n<p>If <strong>Seconds per turn (0 = no limit)</strong> is above 0, a countdown runs during each turn. When time runs out, the table drops a disc into a random open column for you.</p>\n<h3>Settings</h3>\n<div class=\"md-table\"><table><thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead><tbody><tr><td>Games in a match</td><td>3</td><td>Number of games in the match (1–9); players alternate starting</td></tr><tr><td>Who starts game 1</td><td>South seat</td><td>Which seat drops first in game 1 (South seat, North seat, or Random)</td></tr><tr><td>Seconds per turn (0 = no limit)</td><td>0</td><td>Optional turn clock in seconds</td></tr></tbody></table></div>\n<p>In the board&#39;s settings (the gear icon), customise the look at any time — including mid-game — and the table remembers it:</p>\n<ul><li><strong>Field:</strong> <em>Walnut &amp; Brass</em>, <em>Painted Metal</em>, <em>Frosted Glass</em>, or <em>Porcelain</em></li><li><strong>Discs:</strong> <em>Lacquer</em>, <em>Polished Stone</em>, <em>Minted Coins</em>, or <em>Sea Glass</em></li><li><strong>Table:</strong> <em>Emerald Baize</em>, <em>Mahogany</em>, <em>Dark Slate</em>, or <em>Warm Linen</em></li><li><strong>Turn field to active player:</strong> switch off to keep the field fixed to the table&#39;s turn button</li></ul>\n<h3>Tips</h3>\n<blockquote>The middle column belongs to more four-in-a-row lines than any other. Watch for moves that create two winning threats at once — your opponent can only block one.</blockquote>"
+ }
+}

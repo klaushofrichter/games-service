@@ -1,0 +1,417 @@
+/* Four in a Row board UI (1920x1080) — tactile tabletop materials, unified top-left light, depth layers */
+.fiar-root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------- Four tabletop surfaces ---------- */
+.fiar-table-surface {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background 0.35s ease;
+}
+
+.fiar-root[data-table="emerald"] .fiar-table-surface {
+  background:
+    radial-gradient(ellipse 68% 64% at 44% 38%, rgba(44, 118, 96, 0.42), transparent 68%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.014) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.025) 0 2px, transparent 2px 6px),
+    radial-gradient(ellipse 100% 100% at 50% 50%, #14382f 0%, #0a1f1a 72%, #05110e 100%);
+}
+
+.fiar-root[data-table="mahogany"] .fiar-table-surface {
+  background:
+    radial-gradient(ellipse 66% 62% at 42% 36%, rgba(164, 92, 46, 0.36), transparent 66%),
+    repeating-linear-gradient(178deg, rgba(255, 210, 160, 0.025) 0 3px, rgba(20, 6, 2, 0.08) 3px 11px, transparent 11px 19px),
+    radial-gradient(ellipse 100% 100% at 50% 50%, #4a2114 0%, #2b1109 70%, #160704 100%);
+}
+
+.fiar-root[data-table="slate"] .fiar-table-surface {
+  background:
+    radial-gradient(ellipse 64% 60% at 42% 36%, rgba(116, 146, 178, 0.24), transparent 66%),
+    repeating-linear-gradient(120deg, rgba(255, 255, 255, 0.014) 0 4px, transparent 4px 18px),
+    radial-gradient(ellipse 100% 100% at 50% 50%, #26303d 0%, #151b24 72%, #0b0f15 100%);
+}
+
+.fiar-root[data-table="linen"] {
+  --panel-bg: rgba(34, 28, 20, 0.78);
+  --panel-border: rgba(88, 72, 52, 0.55);
+  --table-ink: #221b12;
+  --table-soft: #594b3a;
+}
+
+.fiar-root[data-table="linen"] .fiar-table-surface {
+  background:
+    radial-gradient(ellipse 68% 64% at 40% 35%, rgba(255, 252, 244, 0.58), transparent 68%),
+    repeating-linear-gradient(0deg, rgba(110, 90, 64, 0.055) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(90deg, rgba(110, 90, 64, 0.05) 0 2px, transparent 2px 7px),
+    radial-gradient(ellipse 105% 105% at 50% 50%, #dfd5c2 0%, #c8baa2 72%, #a8977c 100%);
+}
+
+/* ---------- Rotating board wrap (centered cleanly between seat plates) ---------- */
+.fiar-wrap {
+  position: absolute;
+  inset: 0;
+  transform-origin: 960px 540px;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 0.46s cubic-bezier(0.35, 0, 0.2, 1);
+  }
+}
+
+.fiar-wrap.no-turn-anim {
+  transition: none !important;
+}
+
+/* ---------- Central heirloom playing field (728 x 728, lifted slightly so base clears active seat plate cleanly) ---------- */
+.fiar-assembly {
+  position: absolute;
+  left: 596px;
+  top: 158px;
+}
+
+.fiar-tray {
+  position: relative;
+  width: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.fiar-preview {
+  position: absolute;
+  top: 4px;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.52));
+  @media (prefers-reduced-motion: no-preference) {
+    transition: left 0.09s ease-out;
+  }
+}
+
+.fiar-full-badge {
+  position: absolute;
+  top: 26px;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(58, 18, 16, 0.92);
+  border: 2px solid #e56a5b;
+  color: #fde4e0;
+  font: 600 17px var(--text);
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.fiar-full-badge.shake {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fiar-shake 0.32s ease-out;
+  }
+}
+
+@keyframes fiar-shake {
+  0%, 100% { transform: translateX(-50%); }
+  22% { transform: translateX(calc(-50% - 9px)); }
+  50% { transform: translateX(calc(-50% + 9px)); }
+  78% { transform: translateX(calc(-50% - 5px)); }
+}
+
+.fiar-cabinet {
+  position: relative;
+  border-radius: 26px;
+  box-shadow:
+    16px 26px 56px rgba(0, 0, 0, 0.62),
+    4px 8px 18px rgba(0, 0, 0, 0.45),
+    -2px -2px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Layer 1: recessed interior cavity behind the holes */
+.fiar-back {
+  position: absolute;
+  inset: 14px;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse 80% 70% at 35% 28%, rgba(255, 255, 255, 0.05), transparent 65%),
+    rgba(6, 12, 11, 0.72);
+  box-shadow: inset 8px 10px 26px rgba(0, 0, 0, 0.65);
+  z-index: 1;
+}
+
+.fiar-root[data-field="glass"] .fiar-back {
+  background:
+    radial-gradient(ellipse 80% 70% at 35% 28%, rgba(255, 255, 255, 0.14), transparent 65%),
+    rgba(10, 26, 36, 0.34);
+  backdrop-filter: blur(5px);
+}
+
+.fiar-root[data-field="porcelain"] .fiar-back {
+  background:
+    radial-gradient(ellipse 80% 70% at 35% 28%, rgba(255, 255, 255, 0.06), transparent 65%),
+    rgba(28, 25, 20, 0.72);
+}
+
+/* Layer 2: physical discs behind the front perforated faceplate */
+.fiar-discs {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.fiar-disc {
+  position: absolute;
+  will-change: transform;
+  filter: drop-shadow(3px 5px 7px rgba(0, 0, 0, 0.48));
+}
+
+.fiar-disc-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Layer 3: SVG perforated front faceplate (42 real mask cutouts) */
+.fiar-front {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.fiar-front-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Layer 4: landing target ghost + winning four halos */
+.fiar-overlay {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.fiar-ghost {
+  position: absolute;
+  border-radius: 50%;
+  border: 4px dashed var(--ghost-color, var(--brass));
+  background: color-mix(in srgb, var(--ghost-color, var(--brass)) 18%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ghost-color, var(--brass)) 45%, transparent);
+  @media (prefers-reduced-motion: no-preference) {
+    transition: left 0.08s ease-out, top 0.08s ease-out;
+  }
+}
+
+.fiar-win-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 5px solid #ffd23f;
+  box-shadow:
+    0 0 0 3px rgba(27, 20, 7, 0.45),
+    0 0 26px rgba(255, 210, 63, 0.92),
+    inset 0 0 16px rgba(255, 210, 63, 0.45);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fiar-win-pulse 1.5s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes fiar-win-pulse {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(1.045); opacity: 1; }
+}
+
+.fiar-grid-ref {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Layer 6: full-assembly touch capture surface */
+.fiar-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  touch-action: none;
+  cursor: pointer;
+}
+
+/* ---------- Minimal flanking elements ---------- */
+.fiar-side {
+  position: absolute;
+  top: 260px;
+  width: 390px;
+  min-height: 540px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+
+.fiar-side.left {
+  left: 100px;
+  align-items: center;
+  text-align: center;
+}
+
+.fiar-side.right {
+  right: 100px;
+}
+
+.fiar-status-emblem {
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.45));
+}
+
+.fiar-draw-mark {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 3px solid var(--brass);
+  display: grid;
+  place-items: center;
+  font: 700 44px var(--display);
+  color: var(--brass);
+  background: rgba(8, 22, 19, 0.65);
+}
+
+.fiar-turn {
+  font-size: 46px;
+  line-height: 1.12;
+  color: var(--table-ink, var(--ink));
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.fiar-root[data-table="linen"] .fiar-turn {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.fiar-sub {
+  font-size: 24px;
+  color: var(--table-soft, var(--ink-soft));
+  letter-spacing: 0.04em;
+}
+
+.fiar-clock {
+  font: 600 30px var(--mono);
+  color: var(--brass);
+  min-height: 36px;
+}
+
+.fiar-root[data-table="linen"] .fiar-clock {
+  color: #7c5816;
+}
+
+.fiar-match-pill,
+.fiar-moves-box {
+  background: var(--panel-bg, rgba(8, 20, 17, 0.72));
+  border: 1px solid var(--panel-border, rgba(214, 169, 74, 0.24));
+  border-radius: 20px;
+  padding: 18px 22px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(6px);
+}
+
+.fiar-game-label,
+.fiar-moves-head {
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+
+.fiar-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fiar-score-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 2px solid transparent;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.fiar-score-row.active {
+  border-color: var(--pcolor);
+  background: color-mix(in srgb, var(--pcolor) 14%, transparent);
+}
+
+.fiar-s-disc {
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+
+.fiar-s-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 23px var(--display);
+  color: var(--ink);
+}
+
+.fiar-s-val {
+  font: 700 26px var(--mono);
+  color: var(--pcolor);
+}
+
+.fiar-draws {
+  margin-top: 8px;
+  text-align: right;
+  font-size: 17px;
+  color: var(--ink-soft);
+}
+
+.fiar-next-btn {
+  width: 100%;
+  font-size: 24px;
+  padding: 15px 22px;
+}
+
+.fiar-last-move {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 18px;
+  color: var(--ink-soft);
+}
+
+.fiar-move-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* Official Winner badge on seat plate (Developer Guide section 9) */
+.fiar-winner-badge {
+  position: absolute;
+  top: -18px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 2px;
+  border-radius: 10px 10px 4px 4px;
+  background: #ffd23f;
+  color: #1b1407;
+  font: 700 13px system-ui, sans-serif;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.fiar-winner-badge svg {
+  width: 15px;
+  height: 15px;
+}

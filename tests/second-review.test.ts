@@ -71,7 +71,7 @@ it("a connection says hello once", async () => {
 });
 
 it("an AI player's worker stopped while it loads ends its move", async () => {
-  const w = new AiWorker(join(import.meta.dirname, "../games/coin-flip/rules.ts"));
+  const w = new AiWorker(join(import.meta.dirname, "games/coin-flip/rules.ts"));
   const move = w.decide({}, 0, {}, 1, Date.now() + 1000);
   w.terminate();
   await expect(move).rejects.toBeInstanceOf(AiCancelled);

@@ -730,6 +730,59 @@ def dialogs(browser, board):
 
 
 @scenario
+def fourinarow(browser, board):
+    """Four in a Row (D-491) by touch on the board: two people at the table, the field turning to each; the win shows
+    once the disc has landed; a full column keeps the turn; the small field fits narrow phones."""
+    decks = [join(browser, n) for n in ["Klaus", "Mira"]]
+    api("POST", "/game/select", {"gameId": "four-in-a-row", "settings": {"games": 1, "firstSeat": "south"}})
+    start_game(decks, api, 5)
+    root = board.locator(".fiar-root")
+    discs = lambda: board.locator(".fiar-discs .fiar-disc").count()
+    fits = """() => [...document.querySelectorAll('.card, .fmd-result-card')].flatMap((c) => [...c.querySelectorAll('*')]
+        .filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > c.getBoundingClientRect().right + 1).map((e) => String(e.className.baseVal ?? e.className)))
+        .concat(document.documentElement.scrollWidth > innerWidth ? ['the page scrolls sideways'] : [])"""
+
+    def narrow(where):
+        for d in decks:
+            for w in (320, 360, 390, 430):
+                d.set_viewport_size({"width": w, "height": 680})
+                time.sleep(0.15)
+                bad = d.evaluate(fits)
+                assert not bad, f"{where}, {w} px: sticks out: {bad[:4]}"
+
+    def drop(col, seat):
+        edge = ["south", "north"][seat]
+        board.wait_for_function(f"document.querySelector('.fiar-root')?.dataset.facing === '{edge}'", timeout=8000)
+        time.sleep(0.8)  # the turn of the field
+        r = board.locator(".fiar-grid-ref").bounding_box()
+        k = col if seat == 0 else 6 - col  # columns count from the south seat's left
+        x, y = r["x"] + r["width"] * (k + 0.5) / 7, r["y"] + r["height"] / 2
+        board.mouse.move(x, y)
+        board.mouse.down()
+        time.sleep(0.1)
+        board.mouse.up()
+    for n, col in enumerate([3, 3, 3, 3, 3, 3]):  # the middle column, full after six
+        drop(col, n % 2)
+        wait(lambda: discs() == n + 1, 5, f"disc {n + 1}")
+    drop(3, 0)
+    time.sleep(0.6)
+    assert discs() == 6, "a full column took a disc"
+    narrow("during the game")
+    for n, col in enumerate([0, 6, 0, 6, 0, 6, 0]):
+        drop(col, n % 2)
+        wait(lambda: discs() == 7 + n, 5, f"disc {7 + n}")
+    assert board.locator(".fiar-win-ring").count() == 0 or root.get_attribute("data-busy") != "1", "the win shows before the disc has landed"
+    board.locator(".fiar-win-ring").first.wait_for(timeout=5000)
+    board.locator("text=Klaus wins").first.wait_for(timeout=5000)
+    shot(board, "won")
+    wait(lambda: api("GET", "/state")["phase"] == "finished", 5, "the game to end")
+    decks[0].wait_for_selector(".fmd-result-card", timeout=10000)
+    narrow("on the result page")
+    shot(decks[0], "phone")
+    return decks
+
+
+@scenario
 def rules(browser, board):
     """Every game's rules on the smallest phone (D-099): the Rules button, the modal, its images, the settings at this
     table, nothing wider than the screen, and closing it again (button, backdrop, Escape)."""
