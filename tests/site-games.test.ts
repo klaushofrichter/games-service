@@ -292,7 +292,7 @@ describe("the games' pages (D-344)", () => {
     }
   });
   it("links a game's news articles once they are out, and not before (D-495)", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-20T18:00:00Z") });
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-07T18:00:00Z") });
     try {
       await start();
       const links = async () => { const html = await (await get("/games/four-in-a-row")).text(); return [...html.matchAll(/href="\/news\/([^"#]+)"/g)].map((m) => m[1]); };
