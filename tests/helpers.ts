@@ -44,7 +44,7 @@ export async function testHost(o: HostOptions = {}) {
   async function close() {
     for (const d of decks) d.close();
     await host.close();
-    await rm(dataDir, { recursive: true, force: true });
+    await rm(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 
   /** An API request from a remote browser (its cloud session), as the data channel hands it to the table. */

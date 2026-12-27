@@ -73,6 +73,8 @@ const EXTERNAL = new Set([
   "https://youtu.be/ZB4vYdwE3lo", // Lights On, how it works (D-452)
   "https://youtu.be/NcUQeGGW5jk", // Orbit Burn, the race (D-462)
   "https://youtu.be/DNGN2SpsXXc", // Orbit Burn, how it flies (D-462)
+  "https://youtu.be/OSyjEp7d-Fo", // Leeward, the introduction (D-493)
+  "https://youtu.be/AJNMJeEUlJU", // Leeward, how it is played (D-493)
   "https://youtu.be/pz2sNI6OlaE", // Hold'em on the night train, the introduction (D-471)
 ]);
 
@@ -243,7 +245,7 @@ describe("the games' pages (D-344)", () => {
 
   it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "holdem", "lights-on", "mahjong", "nebula-express", "orbit-burn", "skat"]);
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "holdem", "leeward", "lights-on", "mahjong", "nebula-express", "orbit-burn", "skat"]);
     expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
@@ -292,7 +294,7 @@ describe("the games' pages (D-344)", () => {
   it("shows a second video box after the first where a game has two videos (D-428)", async () => {
     await start();
     const two = GAME_PAGES.filter((g) => Array.isArray(g.video) && g.video.length > 1);
-    expect(two.map((g) => g.id)).toEqual(["nebula-express", "mahjong", "lights-on", "orbit-burn"]);
+    expect(two.map((g) => g.id)).toEqual(["nebula-express", "mahjong", "lights-on", "orbit-burn", "leeward"]);
     for (const page of two) {
       const videos = page.video as { youtubeId: string; title: string }[];
       const html = await (await get(`/games/${page.id}`)).text();
