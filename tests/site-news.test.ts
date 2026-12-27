@@ -301,6 +301,26 @@ describe("the news (D-394)", () => {
     const shell = template.replace("<style>", '<title>x</title>\n<meta name="description" content="x">\n<style>');
     expect(fillArticle(shell, told, [told])).toContain('<meta name="description" content="Salt &amp; pepper on the table.">');
   });
+  it("has the prompts of the two articles about Gemini: whole on their own pages, a link on News (D-500)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-09T18:00:00Z") });
+    try {
+      await start();
+      const news = await (await get("/news")).text();
+      for (const [id, words] of [["2027-01-07-tictactoe-by-another-ai", "Create a Tic-Tac-Toe game for Game Table in a new public GitHub repository,"], ["2027-01-08-four-in-a-row", "TOUCH ON THE BOARD"]]) {
+        const own = await (await get(`/news/${id}`)).text();
+        expect(own.match(/<details class="prompt" id="prompt">[\s\S]*?<\/details>/)![0]).toContain(words);
+        expect(news).toContain(`<a href="/news/${id}#prompt">The prompt, word for word</a>`);
+      }
+      expect(news).not.toContain("<details");
+      expect(await (await get("/games/four-in-a-row")).text()).toContain('<details class="prompt" id="prompt">');
+      // A prompt is what the other AI got: with our public addresses, and nothing private.
+      const xml = newsFeed("https://games.example.org");
+      expect(xml).toContain("TOUCH ON THE BOARD");
+      expect(wellFormed(xml)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("names the game in the title of an entry about it; a round-up in its item's heading (D-399)", async () => {
     const name = async (id: string) => (JSON.parse(await readFile(new URL(`../apps/cloud/public/site-games/${id}.json`, import.meta.url), "utf8")) as { name: string }).name;
     let tied = 0;
