@@ -58,6 +58,7 @@ CHECKS=(
   "2    2  rejoin.py"
   "4    3  names.py"
   "3   18  away.py"
+  "4    6  force_start.py"
   "4    4  exchange.py"
   "3   10  exchange_ai.py"
   "2    8  exchange_remote.py"

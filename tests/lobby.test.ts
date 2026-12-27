@@ -450,6 +450,33 @@ describe("ready flow and play", () => {
     expect((await t.ok("POST", "/game/start")).phase).toBe("active");
   });
 
+  it("starts without waiting when the board says so, also without a phone that is away; the game's own needs stay (D-499)", async () => {
+    const a = await t.joinDeck("A");
+    const b = await t.joinDeck("B");
+    const c = await t.joinDeck("C");
+    await t.ok("POST", "/game/select", { gameId: "coin-flip", settings: { rounds: 1, roundSeconds: 0 } });
+    c.close();
+    await until(async () => (await t.ok("GET", "/state")).players.some((p: { name: string; connected: boolean }) => p.name === "C" && !p.connected));
+    expect((await t.api("POST", "/game/start", { force: "yes" })).status).toBe(409); // (only a plain true)
+    const s = await t.ok("POST", "/game/start", { force: true });
+    expect(s.phase).toBe("active");
+    // Those who had not tapped Ready play like everyone; the one away keeps the seat, and the board offers the exchange at once.
+    await a.waitView((v) => v.view.round === 1);
+    expect((await b.request("game", "intent", { name: "guess", payload: "tails" })).type).toBe("ack");
+    const after = await t.ok("GET", "/state");
+    expect(after.players.map((p: { name: string }) => p.name).sort()).toEqual(["A", "B", "C"]);
+    expect(after.away.map((x: { name: string }) => x.name)).toEqual(["C"]);
+  });
+
+  it("can't be forced without a game, or without what the game needs (D-499)", async () => {
+    expect((await t.api("POST", "/game/start", { force: true })).body.error).toMatch(/select a game first/);
+    await t.joinDeck("A");
+    await t.ok("POST", "/game/select", { gameId: "pachisi", settings: {} });
+    const r = await t.api("POST", "/game/start", { force: true });
+    expect(r.status).toBe(409);
+    expect(r.body.error).toMatch(/needs/);
+  });
+
   it("plays coin flip: intents reach the game, views stay private, summary and log at the end", async () => {
     const a = await t.joinDeck("A");
     const b = await t.joinDeck("B");

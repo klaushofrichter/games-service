@@ -623,7 +623,11 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       table.selectGame(String(body.gameId), (body.settings as Record<string, unknown>) ?? {}, body.newAiOptions);
       return ok();
     }
-    if (m === "POST" && path === "/game/start") return (table.start(), ok());
+    if (m === "POST" && path === "/game/start") {
+      // Without waiting for everyone's Ready (D-499): the people round the table decide that, never a remote board.
+      if (body.force === true && remote) throw new TableError(403, "only the table's own board can start without waiting for everyone");
+      return (table.start(body.force === true), ok());
+    }
     if (m === "POST" && path === "/game/end") return (table.end(), ok());
     if (m === "POST" && path === "/display") return (table.setDisplay(body), ok());
     if (m === "POST" && path === "/rules") return (table.setRules(body), ok());
