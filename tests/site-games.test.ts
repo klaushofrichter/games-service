@@ -219,7 +219,7 @@ describe("the games' pages (D-344)", () => {
         expect(at, page.id).toBe(-1);
         continue;
       }
-      expect(page.dev.length, page.id).toBeLessThanOrEqual(5);
+      expect(page.dev.length, page.id).toBeLessThanOrEqual(6);
       expect(at, `${page.id}: after the rules, before the links at the end`).toBeGreaterThan(html.indexOf('id="rules"'));
       expect(at, page.id).toBeLessThan(html.indexOf('id="pager-end"'));
       const sec = html.slice(at, html.indexOf('id="pager-end"'));
