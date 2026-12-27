@@ -74,7 +74,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/NcUQeGGW5jk", // Orbit Burn, the race (D-462)
   "https://youtu.be/DNGN2SpsXXc", // Orbit Burn, how it flies (D-462)
   "https://youtu.be/OSyjEp7d-Fo", // Leeward, the introduction (D-493)
-  "https://youtu.be/AJNMJeEUlJU", // Leeward, how it is played (D-493)
+  "https://youtu.be/2whEqtad7lk", // Leeward, how it is played (D-493)
   "https://youtu.be/pz2sNI6OlaE", // Hold'em on the night train, the introduction (D-471)
 ]);
 
