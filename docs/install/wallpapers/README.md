@@ -1,6 +1,6 @@
 # Desktop backgrounds for a Game Table PC
 
-Thirteen 1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
+1920×1080 desktop backgrounds that show the game table, made for the Game Table PC (Klaus,
 2026-12-11). Generated with Higgsfield and cropped to Full HD.
 
 | File | Theme |
@@ -21,6 +21,9 @@ Thirteen 1920×1080 desktop backgrounds that show the game table, made for the G
 | `game-table-orbit-burn-broken-moon.jpg` | Orbit Burn, a space race: five worn metal racers in bright colours chase each other towards a shattered moon with a glowing core |
 | `game-table-orbit-burn-iron-ring.jpg` | Orbit Burn: a chase through a ring-shaped shipyard in orbit, sparks flying where the orange racer comes close to the steel wall |
 | `game-table-orbit-burn-asteroids.jpg` | Orbit Burn: the whole field bursts out of an asteroid belt straight at you, a yellow racer in front |
+| `game-table-leeward-islands.jpg` | Leeward: palm islands in the evening light, joined by wooden bridges, with a lighthouse, sailing canoes and bright fish in the shallows |
+| `game-table-leeward-shoal.jpg` | Leeward: half under water, a great shoal of orange fish below a wooden bridge that leads from a palm island to the lighthouse |
+| `game-table-leeward-living-chart.jpg` | Leeward: an old sea chart on a wooden deck comes alive, tiles of real sea with islands, bridges and a lighthouse, and one tile floats above its empty place |
 
 **Layout:** the subject sits centre-right. The left part, where a desktop's icon column usually is
 (about the left 430 px and the top half), and the far right edge are kept dark and empty, so icons
