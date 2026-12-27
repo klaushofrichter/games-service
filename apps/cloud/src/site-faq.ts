@@ -260,7 +260,7 @@ export const LEEWARD_FAQ: GameFaq = {
         {
           id: "map-smaller",
           q: "The tiles got smaller. Can I make them larger again?",
-          a: "The sea has no fixed size, so the board makes the tiles smaller, step by step, to show all of it. A long sea often has room for larger tiles when it lies the other way: the two round arrows beside the map turn it by a quarter, for the board and the phones.",
+          a: "The sea has no fixed size, so the board makes the tiles smaller, step by step, to show all of it. A long sea often has room for larger tiles when it lies the other way: the two round arrows beside the map turn it by a quarter, for the board and the phones. And the magnifier beside them shows the tiles at their largest: then drag the map, or tap the small one, to look elsewhere, and tap the magnifier again for the whole map.",
         },
         {
           id: "turn-board",
@@ -278,9 +278,24 @@ export const LEEWARD_FAQ: GameFaq = {
           a: "Fishing grounds pay when the last tile lies: 2 points for each lighthouse and each shoal in them. Their size counts for nothing. The flag stays there until the end, so plant the first one with care. Bridges and the current part the water, so look on which side the shoal lies.",
         },
         {
+          id: "several-flags",
+          q: "Do two of my flags in one fishing ground pay twice?",
+          a: "No, every place pays once. More flags only decide who gets it, when places of different players grow together. You can't plant a second flag where one stands already, not even beside your own: plant it on a separate piece, and join the two with a later tile.",
+        },
+        {
           id: "lighthouse-home",
           q: "My flag is stuck on a lighthouse that will never see everything.",
           a: "Cash it in. After you have laid any tile, choose <b>Cash in lighthouse</b> instead of planting; its letter stands at the lighthouse, and a long press on the button shows the tiles that count: you get 2 points for each tile the lighthouse sees so far, and the flag is yours again. If you leave it there, it pays the same at the end, with whatever tiles have come by then.",
+        },
+        {
+          id: "flag-back",
+          q: "I cashed in a lighthouse. Can I plant that flag on the tile I just laid?",
+          a: "No. After a tile you do one of three things: plant a flag, cash in a lighthouse, or neither, and then your turn ends. The flag is yours again from your next turn on, so cash in a turn before you need it. It is the same with flags that come home from an island or a bridge you finish: places pay at the very end of your turn. Only when your tile joins two places and others have more flags there, your flags come back at once, and you may plant one right away.",
+        },
+        {
+          id: "circle",
+          q: "What does the circle round a flag mean?",
+          a: "The flag stands on a lighthouse, not on the water or the island beside it. These are the flags you can cash in.",
         },
         {
           id: "lighthouse-sees",
@@ -290,7 +305,7 @@ export const LEEWARD_FAQ: GameFaq = {
         {
           id: "what-is-this",
           q: "How do I see what a tile is worth, and to whom?",
-          a: "Tap it, on the board or on your phone. A small sign says what is on it, how large each place is, what it is worth so far and whose flags are there, and the place lights up. In the <b>Story</b>, a tap on a line shows the place it tells about, with the flags that stood there. And a tap on a player in the list of points shows all of their flags, with what each is worth now.",
+          a: "Tap it, on the board or on your phone. A small sign says what is on it, how large each place is, what it is worth so far and whose flags are there, and the place lights up. In the <b>Story</b>, a tap on a line shows the place it tells about, with the flags that stood there. And a tap on a player, in the list of points or on their name box at the edge of the board, shows all of their flags, with what each is worth now.",
         },
         {
           id: "sea-grows",
