@@ -295,7 +295,7 @@ describe("the games' pages (D-344)", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-20T18:00:00Z") });
     try {
       await start();
-      const links = async () => { const html = await (await get("/games/four-in-a-row")).text(); return [...html.matchAll(/href="\/news(?:\/archive)?#([^"]+)"/g)].map((m) => m[1]); };
+      const links = async () => { const html = await (await get("/games/four-in-a-row")).text(); return [...html.matchAll(/href="\/news\/([^"#]+)"/g)].map((m) => m[1]); };
       expect(await links()).toEqual(["2027-01-07-tictactoe-by-another-ai"]);
       vi.setSystemTime(new Date("2027-01-28T15:00:00Z"));
       expect(await links()).toEqual(["2027-01-28-four-in-a-row", "2027-01-07-tictactoe-by-another-ai"]);
