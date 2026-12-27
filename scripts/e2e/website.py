@@ -251,7 +251,7 @@ try:
             assert page.get_attribute(".nw-feed a.btn", "href") == "/news.xml", "the feed's button"
             assert "All entries are written by Claude" in page.inner_text("#nw-ai"), "the disclosure"
             entries = page.eval_on_selector_all(".nw-entry", """(es) => es.map((e) => ({ id: e.id, date: e.querySelector('time').getAttribute('datetime'),
-                author: e.querySelector('.nw-author').textContent, self: !!e.querySelector(`h3 a[href="#${e.id}"]`), more: e.querySelectorAll('.nw-more a').length,
+                author: e.querySelector('.nw-author').textContent, self: !!e.querySelector(`h3 a[href="/news/${e.id}"]`) && !!e.querySelector(`.nw-perma[href="/news/${e.id}"]`), more: e.querySelectorAll('.nw-more a').length,
                 alt: [...e.querySelectorAll('img')].map((i) => i.alt) }))""")
             assert len(entries) >= 5, f"{len(entries)} entries"
             dates = [e["date"] for e in entries]
@@ -273,9 +273,22 @@ try:
             small = page.evaluate("[...document.querySelectorAll('.nw-entry > p')].filter((p) => parseFloat(getComputedStyle(p).fontSize) < 14).length")
             assert small == 0, f"news: {small} paragraphs in type smaller than 14px at {width}px"
             check_links(page, f"/news at {width}px")
-            # A permalink lands on its entry.
+            # An entry's own page (D-496): reached by its title, one entry, its permalink copied by the button; a permalink
+            # that leads nowhere says so. The old address "/news#<id>" lands on the entry.
+            page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
+            page.click(f"#{entries[2]['id']!s} h3 a".replace("#", "[id='", 1).replace(" h3", "'] h3", 1))
+            page.wait_for_url(f"{BASE}/news/{entries[2]['id']}")
+            assert page.locator(".nw-entry").count() == 1 and page.locator(".nw-entry h2").is_visible(), "an entry's own page"
+            page.click(".nw-copy")
+            page.wait_for_function("document.querySelector('.nw-copy span').textContent === 'Copied'")
+            assert page.evaluate("navigator.clipboard.readText()") == f"{BASE}/news/{entries[2]['id']}", "the copied permalink"
+            page.wait_for_timeout(1200)
+            assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, "an article's page scrolls sideways"
+            page.screenshot(path=os.path.join(OUT, f"website-news-article-{width}.png"))
+            r = page.request.get(BASE + "/news/2020-01-01-never")
+            assert r.status == 404 and "This article is not available" in r.text(), "a permalink that leads nowhere"
             page.goto(BASE + "/news#" + entries[2]["id"])
-            page.wait_for_timeout(600)
+            page.wait_for_function(f"(() => {{ const t = document.getElementById({entries[2]['id']!r}).getBoundingClientRect().top; const still = t === window.lastTop; window.lastTop = t; return still && t < innerHeight / 2; }})()", polling=300, timeout=8000)  # (it scrolls there smoothly)
             top = page.evaluate(f"document.getElementById({entries[2]['id']!r}).getBoundingClientRect().top")
             assert 0 <= top < height / 2, f"the permalink does not land on its entry: {top}"
             page.evaluate("window.scrollTo(0, 0)")
@@ -301,9 +314,9 @@ try:
                 channel = ET.fromstring(r.body()).find("channel")
                 assert "unless an entry says otherwise" in channel.findtext("description")
                 items = channel.findall("item")
-                assert [i.findtext("link") for i in items] == [f"{BASE}/news#{e['id']}" for e in entries], "the feed's items are not the page's"
+                assert [i.findtext("link") for i in items] == [f"{BASE}/news/{e['id']}" for e in entries], "the feed's items are not the page's"
                 for i in items:
-                    assert i.findtext("guid") == i.findtext("link") and i.findtext("pubDate") and i.findtext("title"), "an item without its fields"
+                    assert i.findtext("guid") == i.findtext("link").replace("/news/", "/news#") and i.findtext("pubDate") and i.findtext("title"), "an item without its fields"
                     for url in re.findall(r'(?:href|src)="([^"]+)"', i.findtext("description")):
                         assert url.startswith(("http://", "https://")), f"a relative link in the feed: {url}"
             page.close()
