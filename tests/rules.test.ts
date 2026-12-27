@@ -13,6 +13,14 @@ const GAMES = join(import.meta.dirname, "..", "games");
 const r = (md: string, base = "/games/g/") => renderRules(md, base).html;
 
 describe("the rules renderer", () => {
+  it("leaves addresses and finished links alone (D-489)", () => {
+    const a = (u: string, x: string) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${x}</a>`;
+    expect(r("[A](https://a.com) and foo_.png")).toBe(`<p>${a("https://a.com", "A")} and foo_.png</p>`);
+    expect(r("[*A*](https://a.com/_x_/*y*) _ok_")).toBe(`<p>${a("https://a.com/_x_/*y*", "<em>A</em>")} <em>ok</em></p>`);
+    expect(r("**[A](https://a.com)** `_c_`")).toBe(`<p><strong>${a("https://a.com", "A")}</strong> <code>_c_</code></p>`);
+    expect(r("![a *b* `c`](assets/x.svg)")).toBe('<p><img src="/games/g/assets/x.svg" alt="a *b* c" loading="lazy"></p>');
+  });
+
   it("takes the first # heading as the title and renders the subset", () => {
     const out = renderRules(
       ["# Liar's Dice", "", "Bid **boldly**, call *carefully*, use `code`.", "", "## Turn", "1. Roll", "2. Bid", "", "- a", "- b", "", "> Tip: ones are wild.", "", "---", "### Small"].join("\n"),

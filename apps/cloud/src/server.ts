@@ -318,6 +318,8 @@ interface DownloadToken {
   tableId?: string | null;
   from?: string | null;
   to?: string | null;
+  /** Only simulations (true) or only games played (false); both when missing (D-489). */
+  simulation?: boolean;
   label: string;
   expiresAt: number;
   createdAt: number;
@@ -1514,6 +1516,7 @@ export function startCloud(o: CloudOptions) {
             tableId: scope.tableId ?? null,
             from: scope.from ?? null,
             to: scope.to ?? null,
+            ...(scope.simulation === undefined ? {} : { simulation: scope.simulation }),
             label: labelFrom(b.label),
             expiresAt: exp.at,
             createdAt: clock(),
@@ -1667,7 +1670,7 @@ export function startCloud(o: CloudOptions) {
       if (m === "GET" && (match = p.match(/^\/dl\/([\w-]+)(?:\/([\w-]+)\.zip)?$/))) {
         const d = downloadTokens.get(tokenKey(match[1]));
         if (!d || d.expiresAt < clock()) return json(res, 404, { error: "token not found or expired" });
-        const scope: LogFilter = { gameId: d.gameId ?? undefined, tableId: d.tableId ?? undefined, from: d.from ?? undefined, to: d.to ?? undefined };
+        const scope: LogFilter = { gameId: d.gameId ?? undefined, tableId: d.tableId ?? undefined, from: d.from ?? undefined, to: d.to ?? undefined, simulation: d.simulation };
         if (!match[2]) return json(res, 200, [...logs.values()].filter((l) => matches(l.meta, scope)).map((l) => l.meta));
         const l = logs.get(match[2]);
         const data = l && matches(l.meta, scope) && (await logData(l.meta.id));

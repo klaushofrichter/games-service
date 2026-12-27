@@ -3,6 +3,7 @@
 // state, and queued for upload until the service has them. Simulations are packed at the end of the run.
 import { closeSync, fsync, fsyncSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile, stat, unlink } from "node:fs/promises";
+import { writeWhole } from "./write-whole.ts";
 import { join } from "node:path";
 import JSZip from "jszip";
 import { isCurrentLogFormat, LOG_FORMAT, OLD_SAVE_NOTE } from "../../../packages/protocol/src/index.ts";
@@ -264,7 +265,7 @@ export class LogStore {
   /** A saved game: its log replays to the saved state; kept for the same retention period. */
   async saveGame(id: string, save: unknown) {
     await mkdir(this.savesDir, { recursive: true });
-    await writeFile(join(this.savesDir, `${id}.json`), JSON.stringify(save));
+    await writeWhole(join(this.savesDir, `${id}.json`), JSON.stringify(save));
   }
 
   async listSaves(): Promise<SaveEntry[]> {

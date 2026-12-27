@@ -184,9 +184,32 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     const b = Buffer.from(opts.tableKey);
     return a.length === b.length && timingSafeEqual(a, b);
   };
+  /**
+   * Whether the browser asked for this computer by a name only this computer or its network can have (D-489): an IP
+   * address, localhost, a name without a dot or a local one (.local, .lan, …), or PUBLIC_URL's. A web page elsewhere
+   * may let its own name point to 127.0.0.1 (DNS rebinding): it would then read the board's page, with the table key.
+   */
+  const ownName = (req: IncomingMessage) => {
+    const host = req.headers.host;
+    if (!host) return true; // no browser
+    let name: string;
+    try {
+      name = new URL(`http://${host}`).hostname.replace(/\.$/, "");
+    } catch {
+      return false;
+    }
+    if (name.startsWith("[") || /^[\d.]+$/.test(name) || !name.includes(".")) return true;
+    if (/\.(localhost|local|lan|home|internal|home\.arpa)$/.test(name)) return true;
+    try {
+      return new URL(table.config.publicUrl).hostname === name;
+    } catch {
+      return false;
+    }
+  };
+  /** A browser on the table's own computer. */
   const isLoopback = (req: IncomingMessage) => {
     const a = req.socket.remoteAddress ?? "";
-    return a === "127.0.0.1" || a === "::1" || a === "::ffff:127.0.0.1";
+    return (a === "127.0.0.1" || a === "::1" || a === "::ffff:127.0.0.1") && ownName(req);
   };
   // Another screen for the board (D-190): an iPad or a TV on the same network, given the board's link once (it carries
   // the table key). The table then remembers that browser by a cookie derived from the key; only private addresses.
@@ -893,6 +916,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       const c = client as any; // the hello turns it into a board or a deck
       try {
         if (msg.ch === "system" && msg.type === "hello") {
+          // A connection is one board or one deck for good (D-489): a second hello counted a watcher twice.
+          if (client.role !== "pending") throw new TableError(409, "this connection has said hello already");
           const p = msg.payload ?? {};
           if (p.role === "board") {
             if (remoteCtx?.join) throw new TableError(403, "a phone that joined with the board's QR code has no board"); // D-405
@@ -913,10 +938,11 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
               // the table serves no more remote boards than it has remote seats.
               c.session = remoteCtx!.session;
               const remoteBoards = [...clients].filter((o) => o !== client && o.role === "board" && o.remote);
-              remoteBoards.filter((o) => o.session === c.session).forEach((o) => replaceClient(o));
               if (remoteBoards.filter((o) => o.session !== c.session).length >= table.config.maxRemotePlayers) throw new TableError(409, REMOTE_FULL, "remote-full");
               table.remoteBoardOpened(c.session, remoteCtx!.invite, p.name); // watchers are counted by their boards (D-168)
               c.counted = true;
+              // Let in: only now the older window goes (D-489).
+              remoteBoards.filter((o) => o.session === c.session).forEach((o) => replaceClient(o));
               return acceptBoard();
             }
             // One board window at the table PC (D-132). A second one is told where the table is and gets nothing; it
@@ -939,10 +965,12 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
             }
             setTimeout(() => {
               if (ws.readyState !== ws.OPEN) return;
-              if (others().some((o) => answered.has(o))) {
+              // One that came meanwhile (a takeover) was not asked, and is there (D-489).
+              const there = others().filter((o) => answered.has(o) || !live.includes(o));
+              if (there.length) {
                 const st = table.state();
                 // On another screen (D-389): a window on the table's computer waits for it to be handed back.
-                const screen = others().some((o) => answered.has(o) && o.screen);
+                const screen = there.some((o) => o.screen);
                 return reply("elsewhere", { phase: st.phase, game: st.game?.name ?? null, ...(screen ? { screen: true } : {}) }, msg.seq);
               }
               for (const o of others()) (o.ws.terminate(), clients.delete(o));

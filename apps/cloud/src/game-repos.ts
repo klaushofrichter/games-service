@@ -36,8 +36,8 @@ const REF_RE = /^[A-Za-z0-9._/-]{1,100}$/;
 
 /** "owner/name" or "owner/name@ref", as the console and GAME_REPOS take them. */
 export function parseRepoSpec(spec: string): { repo: string; ref: string } {
-  const [repo, ref = "main"] = spec.trim().split("@");
-  if (!REPO_RE.test(repo) || repo.includes("..")) throw new Error(`"${spec}" is not a GitHub repository like owner/name or owner/name@branch`);
+  const [repo, ref = "main", ...more] = spec.trim().split("@");
+  if (more.length || !REPO_RE.test(repo) || repo.includes("..")) throw new Error(`"${spec}" is not a GitHub repository like owner/name or owner/name@branch`);
   if (!REF_RE.test(ref) || ref.includes("..")) throw new Error(`"${ref}" is not a branch or tag name`);
   return { repo, ref };
 }
@@ -202,7 +202,9 @@ export class GameRepoStore {
       r.lastAttempt = Date.now();
       try {
         const b = await fetchRepoBundle(r.repo, r.ref, this.o, r.bundle?.etag);
-        r.bundle = "payload" in b ? { ...b, fetchedAt: Date.now() } : { ...r.bundle!, ...b, fetchedAt: Date.now() };
+        // Whether it is private, when GitHub can't be asked just now: as before (D-489).
+        const known = typeof r.bundle?.private === "boolean" ? { private: r.bundle.private } : {};
+        r.bundle = "payload" in b ? { ...known, ...b, fetchedAt: Date.now() } : { ...r.bundle!, ...b, fetchedAt: Date.now() };
         r.error = null;
       } catch (e) {
         r.error = (e as Error).message;

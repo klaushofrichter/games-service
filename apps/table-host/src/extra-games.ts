@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { decodeBundle } from "../../../packages/protocol/src/bundle.ts";
 import { loadGames, type InstalledGame } from "./games.ts";
 import type { Table } from "./table.ts";
+import { writeWhole } from "./write-whole.ts";
 
 /** One bundle the cloud says this table should have. */
 export interface BundleRef {
@@ -42,7 +43,8 @@ export class ExtraGames {
     this.dir = join(dataDir, "extra-games");
     this.download = download;
     // A change that waited for a running game: its old bundles can go now.
-    table.on("extraGamesApplied", () => void this.queue.then(() => this.prune(this.wanted)).catch(() => {}));
+    // In the queue like a sync, so it never deletes what one is unpacking (D-489).
+    table.on("extraGamesApplied", () => void (this.queue = this.queue.then(() => this.prune(this.wanted)).catch(() => {})));
   }
 
   private get listFile() {
@@ -67,7 +69,10 @@ export class ExtraGames {
     const key = [...refs.map((r) => r.hash), ...pending].sort().join(",");
     if (key === this.lastKey) return this.queue;
     this.lastKey = key;
-    this.queue = this.queue.then(() => this.apply([...refs, ...this.installed.filter((r) => pending.includes(r.repo) && !refs.some((x) => x.repo === r.repo))], true)).catch((e) => console.error(`[extra-games] ${(e as Error).message}`));
+    this.queue = this.queue.then(() => this.apply([...refs, ...this.installed.filter((r) => pending.includes(r.repo) && !refs.some((x) => x.repo === r.repo))], true)).catch((e) => {
+      this.lastKey = null; // the next heartbeat tries again
+      console.error(`[extra-games] ${(e as Error).message}`);
+    });
     return this.queue;
   }
 
@@ -105,7 +110,7 @@ export class ExtraGames {
     this.installed = kept;
     this.wanted = new Set(kept.map((r) => r.hash));
     const now = this.table.setExtraGames(games);
-    if (fetchMissing) await writeFile(this.listFile, JSON.stringify(kept, null, 2));
+    if (fetchMissing) await writeWhole(this.listFile, JSON.stringify(kept, null, 2));
     console.log(`[extra-games] ${games.size ? [...games.keys()].join(", ") : "none"}${now ? "" : " (after the running game)"}`);
     // Bundles nobody lists any more are deleted, except while a game may still be using them.
     if (now) await this.prune(this.wanted);
