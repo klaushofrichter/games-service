@@ -28,7 +28,7 @@ Part B adds games from other repositories, public or private; Part C, rarely nee
 | Works locally (Part A) | Needs a cloud service (Part C, or not at all) |
 | --- | --- |
 | Board and phones over plain `http://` on the LAN, joining by QR code | Remote players outside the room |
-| The built-in games (Coin Flip, FreeCell, Hold'em, Pachisi, Roulette), AI players, statistics | Installing extra-game repositories through a console (Part B adds games without one) |
+| The built-in games (Four in a Row, FreeCell, Hold'em, Pachisi, Roulette), AI players, statistics | Installing extra-game repositories through a console (Part B adds games without one) |
 | Game logs, saves, the Game Viewer, simulations, the board control API | Uploading logs, table metrics, the admin console |
 
 Without a cloud service the table runs in *development mode*: nothing to pair, no pairing code, games start at once.
@@ -118,14 +118,14 @@ curl -s -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/join"        # {"token"
 curl -s -H "X-Table-Key: $TABLE_KEY" "$PUBLIC_URL/api/v1/games" | grep -o '"id":"[a-z0-9-]*"'
 ```
 
-**Check:** the games include `coin-flip`, `holdem`, `pachisi` and `roulette`, and the join URL starts with
+**Check:** the games include `four-in-a-row`, `holdem`, `pachisi` and `roulette`, and the join URL starts with
 `PUBLIC_URL`. If the LAN address does not answer while `localhost` does, it is the firewall (*Troubleshooting*).
 
 ### A5. Play games with AI players (no phone needed)
 
 ```sh
 curl -s -H "X-Table-Key: $TABLE_KEY" -X POST "$PUBLIC_URL/api/v1/simulation" \
-  -d '{"gameId":"coin-flip","players":4,"games":20,"seed":42}' | grep -o '"endReasons":{[^}]*},"verified":[a-z]*'
+  -d '{"gameId":"four-in-a-row","players":2,"games":20,"seed":42}' | grep -o '"endReasons":{[^}]*},"verified":[a-z]*'
 ```
 
 **Check:** `"endReasons":{"finished":20},"verified":true`: twenty AI-only games ran to the end, and each one replayed
@@ -233,7 +233,7 @@ service, no console. Only the clone needs access.
 
    ```sh
    mkdir -p ../table-games
-   [ -d ../table-games/coin-flip ] || cp -r games/* ../table-games/      # the built-in games, once
+   [ -d ../table-games/four-in-a-row ] || cp -r games/* ../table-games/      # the built-in games, once
    grep -q '^GAMES=' deploy/local/.env || echo "GAMES=\"$(cd ../table-games && pwd)\"" >> deploy/local/.env
    cp -r ../<repo>/games/* ../table-games/
    docker compose -f deploy/local/docker-compose.yml up -d                # picks up GAMES the first time

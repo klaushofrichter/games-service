@@ -1,7 +1,7 @@
 // Message helpers games use for their end-of-game texts (D-086).
 import { describe, expect, it } from "vitest";
 import { count, list } from "../packages/sdk/src/index.ts";
-import game from "../games/coin-flip/rules.ts";
+import game from "./games/coin-flip/rules.ts";
 
 describe("message helpers", () => {
   it("spells small counts and matches the noun to the number", () => {

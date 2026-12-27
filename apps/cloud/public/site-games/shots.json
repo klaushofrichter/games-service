@@ -217,6 +217,57 @@
    "caption": "Every card home: the deal is solved."
   }
  ],
+ "four-in-a-row": [
+  {
+   "src": "/site/four-in-a-row.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "A finger on a column: your disc waits above it, and the hole it will land in is marked."
+  },
+  {
+   "src": "/site/four-in-a-row-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "The phone shows whose turn it is and the field in the same looks."
+  },
+  {
+   "src": "/site/games/four-in-a-row/won.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Four in a line wins the game."
+  },
+  {
+   "src": "/site/games/four-in-a-row/looks.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Other looks for the table, the field and the discs, chosen on the board."
+  },
+  {
+   "src": "/site/games/four-in-a-row/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results after a match."
+  },
+  {
+   "src": "/site/games/four-in-a-row/ai.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "An AI player's window: easy, medium or hard."
+  },
+  {
+   "src": "/site/games/four-in-a-row/settings.webp",
+   "width": 1280,
+   "height": 720,
+   "kind": "window",
+   "caption": "Four in a Row's settings window: games in a match, who starts, seconds per turn, and how strong new AI players are."
+  }
+ ],
  "coin-flip": [
   {
    "src": "/site/coin-flip.webp",

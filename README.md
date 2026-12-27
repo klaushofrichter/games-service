@@ -16,7 +16,7 @@ and answers about getting started, building and changing games, and playing them
 
 Game Table platform: a touchscreen **board** lying flat on a table, players' phones as private **decks**, a Linux **Table Host** that runs the games, and a **cloud service** at `games.skylar.technology` that enrolls tables, collects metrics and logs, and brokers remote players, with its console for admins at `games-console.skylar.technology`.
 
-This repository implements phases 1a, 1b and 1c of the *Game Table — Concept & Architecture* document: lobby, seats, game selection, the game runtime with replayable logs, AI-only simulation, the board control API, games that go on when the service connection is lost (D-431), the console, a table PC kit, **remote play** over WebRTC, automated tests, and four playable games with their own board and phone UIs and rules for players: **Roulette**, **Pachisi**, **Hold'em** and **Coin Flip**. More games can come from other repositories, private ones included (*Extra-game repositories* below); [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) is the public example, with Chess, Backgammon, Skat, Copper Pipes, Nebula Express, Mahjong, Lights On and Orbit Burn; [`klaushofrichter/minor-games`](https://github.com/klaushofrichter/minor-games) has the small games Last Card, Liar's Dice and Mexican Train; [`klaushofrichter/synth-game`](https://github.com/klaushofrichter/synth-game) adds FM-1 Synth, a pocket synthesizer for one player (D-284). Decisions are recorded in [`docs/decisions.md`](docs/decisions.md); the words for the platform's parts (board, deck, seat plate, watcher, sling, console, the seat names…) are in the [glossary](docs/glossary.md). New here? The [cookbook](docs/cookbook.md) says what to ask an AI agent to play, build a game, keep games private, host a game service or ship a change, and the [architecture overview](docs/architecture.md) shows how a game works with the platform.
+This repository implements phases 1a, 1b and 1c of the *Game Table — Concept & Architecture* document: lobby, seats, game selection, the game runtime with replayable logs, AI-only simulation, the board control API, games that go on when the service connection is lost (D-431), the console, a table PC kit, **remote play** over WebRTC, automated tests, and five playable games with their own board and phone UIs and rules for players: **Roulette**, **Pachisi**, **Hold'em**, **FreeCell** and **Four in a Row**. More games can come from other repositories, private ones included (*Extra-game repositories* below); [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) is the public example, with Chess, Backgammon, Skat, Copper Pipes, Nebula Express, Mahjong, Lights On and Orbit Burn; [`klaushofrichter/minor-games`](https://github.com/klaushofrichter/minor-games) has the small games Last Card, Liar's Dice and Mexican Train; [`klaushofrichter/synth-game`](https://github.com/klaushofrichter/synth-game) adds FM-1 Synth, a pocket synthesizer for one player (D-284). Decisions are recorded in [`docs/decisions.md`](docs/decisions.md); the words for the platform's parts (board, deck, seat plate, watcher, sling, console, the seat names…) are in the [glossary](docs/glossary.md). New here? The [cookbook](docs/cookbook.md) says what to ask an AI agent to play, build a game, keep games private, host a game service or ship a change, and the [architecture overview](docs/architecture.md) shows how a game works with the platform.
 
 **Writing or changing a game?** The contract between a game and the platform is the
 [developer guide](docs/developers/game-development.md) (written for an AI agent to read). It starts with what a game
@@ -92,7 +92,7 @@ board moves there; the table's own window says "The board moved to another scree
 | `games/roulette` | European roulette, 1–6 players, simultaneous betting, three AI styles |
 | `games/pachisi` | Ludo-style race with dice and captures, 2–4 players, two AI levels |
 | `games/holdem` | Fixed-limit Texas Hold'em, 2–8 players, private hole cards, side pots, two AI styles |
-| `games/coin-flip` | Guess heads or tails, 1–8 players, simultaneous, AI, players can join mid-game, optional time limit, per-player statistics |
+| `games/four-in-a-row` | Four discs in a line, 2 players or one against an AI player at three strengths, played by touch on the board, whose field turns to the next player; looks for table, field and discs (written by Gemini, D-491) |
 | `games/freecell` | FreeCell solitaire for one player, played on the board by drag and drop or tap; only deals that can be solved, hints, undo |
 | `games/quartet` | Test game (hidden unless `SHOW_TEST_GAMES=1`): exactly 4 humans, no AI, sequential turns, ends if a player leaves |
 | `games/card-sling` | Test game for the sling (hidden unless `SHOW_TEST_GAMES=1`): cards pushed off the phone fly onto a pile, 1–8 players, AI (D-189) |
@@ -157,8 +157,8 @@ curl -s -H "$K" -X POST $H/join/new                       # new join code (the b
 curl -s -H "$K" $H/games                                   # games, selectable + reasons
 curl -s -H "$K" -X POST $H/ai -d '{}'                      # add an AI seat
 curl -s -H "$K" -X POST $H/face -d '{"edge":"west"}'       # turn the lobby to a side (the board's corner buttons)
-curl -s -H "$K" -X POST $H/game/select -d '{"gameId":"coin-flip","settings":{"rounds":5}}'
-curl -s -H "$K" -X POST $H/simulation -d '{"gameId":"coin-flip","players":4,"games":100,"seed":42}'
+curl -s -H "$K" -X POST $H/game/select -d '{"gameId":"four-in-a-row","settings":{"games":5}}'
+curl -s -H "$K" -X POST $H/simulation -d '{"gameId":"roulette","players":4,"games":100,"seed":42}'
 curl -s -H "$K" $H/logs/<id>.zip -o run.zip                # JSONL game logs
 curl -s -H "$K" "$H/history/<id>/1/moves?offset=0&limit=25" # a finished game's moves (D-120)
 ```
@@ -183,7 +183,7 @@ In short: a game is a folder with `manifest.json`, `rules.ts` (pure, determinist
 `canContinueWithout`, `ai`, `aiFallback`, `describe`), optional `board.js` and `deck.js` UI modules
 (`mount(root, ctx)` → `{ update(view, events, info), destroy(), whenIdle? }`), `how-to-play.md` and `assets/`. The
 platform owns the lobby, seats, names, colours, away and leaving players, exchanges, pauses, AI scheduling, logs and
-replay; a game never reimplements them. Start from `games/coin-flip`.
+replay; a game never reimplements them. Start from [Coin Flip](https://github.com/klaushofrichter/minor-games/tree/main/games/coin-flip) in minor-games.
 
 ## Extra-game repositories
 

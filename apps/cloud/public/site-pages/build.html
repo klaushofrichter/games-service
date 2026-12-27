@@ -184,7 +184,7 @@ description: Build your own game for Game Table with your AI agent: a game is a 
           <button class="copy" data-copy="#say">Copy</button>
         </div>
         <div class="timeline">
-          <div class="tl rv"><span class="n">1</span><div><h3>Start from a working repository</h3><p>Copy <a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">extra-games</a>: five complete games, tests that run them on the real platform, and CI. Or start inside the platform from <code>games/coin-flip</code>, the smallest complete game.</p></div></div>
+          <div class="tl rv"><span class="n">1</span><div><h3>Start from a working repository</h3><p>Copy <a href="https://github.com/klaushofrichter/extra-games" target="_blank" rel="noopener noreferrer">extra-games</a>: five complete games, tests that run them on the real platform, and CI. Or start from <a href="https://github.com/klaushofrichter/minor-games/tree/main/games/coin-flip" target="_blank" rel="noopener noreferrer">Coin Flip</a> in minor-games, the smallest complete game.</p></div></div>
           <div class="tl rv"><span class="n">2</span><div><h3>Let your AI read the contract</h3><p><code>llms.txt</code> points to the developer guide: the manifest, every rules hook, what the platform does with players, and a checklist. One file holds it all: <code>llms-full.txt</code>.</p></div></div>
           <div class="tl rv"><span class="n">3</span><div><h3>Write rules, not plumbing</h3><p>Rules are pure functions on a JSON state: <code>setup</code>, <code>onIntent</code>, <code>view</code>, <code>boardView</code>, <code>isOver</code>, plus an AI. Randomness comes from the context, so every game can be replayed and checked.</p></div></div>
           <div class="tl rv"><span class="n">4</span><div><h3>Play it, even without a phone</h3><p>Run a table on your laptop. <em>Play from the board</em> puts a player's deck beside the board, AI players take the other seats, and the Game Viewer shows each move if something looks wrong.</p></div></div>
@@ -526,7 +526,7 @@ node scripts/soak.ts 100</pre>
   const LINES = [
     ["me", "Create a backgammon game for the game platform"],
     ["dim", "Reading https://games.skylar.technology/llms.txt"],
-    ["dim", "Reading the developer guide and games/coin-flip"],
+    ["dim", "Reading the developer guide and Coin Flip"],
     ["file", "+ games/backgammon/manifest.json"],
     ["file", "+ games/backgammon/rules.ts       moves, bearing off, AI"],
     ["file", "+ games/backgammon/board.js       the touch board"],

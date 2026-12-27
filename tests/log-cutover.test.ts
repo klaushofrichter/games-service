@@ -15,9 +15,9 @@ import { buildMoves, movesFor, stateAt } from "../apps/table-host/src/moves.ts";
 import { GameRuntime, isCurrentLog, OldLogError, replay, replayLog, VirtualClock, type LogRecord } from "../apps/table-host/src/runtime.ts";
 import { runSimulation } from "../apps/table-host/src/simulation.ts";
 import { expectReplay, loadGame, start } from "./harness.ts";
-import { testHost } from "./helpers.ts";
+import { TEST_GAMES, testHost } from "./helpers.ts";
 
-const games = await loadGames(join(import.meta.dirname, "..", "games"));
+const games = new Map((await Promise.all(TEST_GAMES.map((d) => loadGames(d)))).flatMap((m) => [...m]));
 const coin = games.get("coin-flip")!;
 const seats = [
   { seat: 0, playerId: "a", name: "Ann", kind: "human" as const },

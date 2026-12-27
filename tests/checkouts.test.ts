@@ -11,7 +11,7 @@ const game = (id: string, dir: string, source?: InstalledGame["source"]) =>
 
 describe("a local table's checkouts (D-251)", () => {
   it("names this repository's checkout once, with its branch and commit, for every game in it", async () => {
-    const games = new Map([game("coin-flip", resolve("games/coin-flip")), game("pachisi", resolve("games/pachisi"))]);
+    const games = new Map([game("coin-flip", resolve("tests/games/coin-flip")), game("pachisi", resolve("games/pachisi"))]);
     const list = await checkoutsOf(games);
     expect(list).toHaveLength(1);
     expect(list[0].games).toEqual(["coin-flip", "pachisi"]);
@@ -26,7 +26,7 @@ describe("a local table's checkouts (D-251)", () => {
     await writeFile(join(outside, "dice", "manifest.json"), "{}");
     const games = new Map([
       game("dice", join(outside, "dice")),
-      game("coin-flip", resolve("games/coin-flip"), { repo: "someone/games", commit: "abc", hash: "h" } as InstalledGame["source"]),
+      game("coin-flip", resolve("tests/games/coin-flip"), { repo: "someone/games", commit: "abc", hash: "h" } as InstalledGame["source"]),
     ]);
     expect(await checkoutsOf(games)).toEqual([]);
   });

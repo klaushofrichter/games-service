@@ -2,7 +2,7 @@
  "id": "coin-flip",
  "name": "Coin Flip",
  "version": "2026.12.17.1",
- "repo": "klaushofrichter/games-service",
+ "repo": "klaushofrichter/minor-games",
  "path": "games/coin-flip",
  "licence": "MIT",
  "players": {

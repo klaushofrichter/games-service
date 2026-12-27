@@ -142,11 +142,20 @@ def start_cloud(port, **env):
     return proc
 
 
-def games_with(edits):
-    """A copy of the built-in games with some files changed, for GAMES_DIR: {"coin-flip/deck.js": text -> text}. A copy
-    outside this repository imports the SDK by its name, not by its path."""
+def test_games(copy=False):
+    """The built-in games and the tests' own (tests/games: Coin Flip, D-491) in one folder, links or copies."""
     root = os.path.join(tempfile.mkdtemp(prefix="e2e-games-"), "games")
-    shutil.copytree(os.path.join(REPO, "games"), root)
+    os.mkdir(root)
+    for folder in (os.path.join(REPO, "games"), os.path.join(REPO, "tests", "games")):
+        for game in os.listdir(folder):
+            (shutil.copytree if copy else os.symlink)(os.path.join(folder, game), os.path.join(root, game))
+    return root
+
+
+def games_with(edits):
+    """A copy of the games (test_games) with some files changed, for GAMES_DIR: {"coin-flip/deck.js": text -> text}. A copy
+    outside this repository imports the SDK by its name, not by its path."""
+    root = test_games(copy=True)
     for folder, _, files in os.walk(root):
         for f in files:
             path = os.path.join(folder, f)
@@ -164,6 +173,7 @@ def games_with(edits):
 def start_table(port, **env):
     """Start a Table Host on port with a fresh data directory and wait for its /health."""
     env.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="e2e-table-"))
+    env.setdefault("GAMES_DIR", os.environ.get("GAMES_DIR") or test_games())
     proc = subprocess.Popen(["node", "apps/table-host/src/main.ts"], cwd=REPO, env=dict(os.environ, PORT=str(port), **env))
     wait_http(f"http://127.0.0.1:{port}/health")
     return proc

@@ -410,7 +410,19 @@ export const GAME_PAGES: GamePage[] = [
     ],
   },
   {
-    id: "coin-flip", from: "built-in",
+    id: "four-in-a-row", from: "built-in",
+    line: "Drop discs, line up four. The field turns to whoever plays next.",
+    lede: "Two players drop discs into a field of seven columns and six rows; four in a line wins, across, down or diagonally. You play with a finger on the board: touch a column, see where your disc will land, slide to another one, and lift to drop it. With two people at the table the field turns to the next player. On your own you play against an AI player at one of three strengths.",
+    links: [{ href: `${W}Connect_Four`, label: "Connect Four on Wikipedia", note: "The game this is a version of, and why the first player can always win." }],
+    dev: [
+      { text: "Written by another AI, Google's Gemini, from a short prompt and the developer guide.", links: ["games/four-in-a-row/"] },
+      { text: "Played on the board: touch, slide and lift, with a preview of the move (`boardIntents`).", links: ["games/four-in-a-row/board.js", "#9-the-board-ui-boardjs"] },
+      { text: "The field turns to the player to move, and stays put against an AI player and on a remote player's board (`info.remote`).", links: ["games/four-in-a-row/board.js"] },
+      { text: "Looks for the table, the field and the discs, on the board and the phone alike (`prefs`).", links: ["games/four-in-a-row/assets/looks.js"] },
+    ],
+  },
+  {
+    id: "coin-flip", from: "minor",
     line: "Everyone guesses heads or tails, then the coin flips. The game to copy for your own.",
     lede: "Everyone guesses heads or tails on their phone, then the coin flips on the board; most right guesses wins. One to eight players. It is the smallest complete game, and the one to copy when you start your own.",
     links: [{ href: `${W}Coin_flipping`, label: "Coin flipping on Wikipedia", note: "Heads or tails, and why a fair coin is fair." }],
@@ -633,6 +645,14 @@ export function pictureSize(file: Buffer, name: string): { width: number; height
     return width > 0 && height > 0 ? { width: Math.round(width), height: Math.round(height) } : null;
   }
   if (file.subarray(1, 4).toString("latin1") === "PNG") return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
+  if (file[0] === 0xff && file[1] === 0xd8) {
+    // JPEG: from marker to marker to the frame's header (SOF0 to SOF15, without the tables C4, C8 and CC).
+    for (let i = 2; i + 9 < file.length && file[i] === 0xff; i += 2 + file.readUInt16BE(i + 2)) {
+      const m = file[i + 1]!;
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { width: file.readUInt16BE(i + 7), height: file.readUInt16BE(i + 5) };
+    }
+    return null;
+  }
   if (file.subarray(0, 3).toString("latin1") === "GIF") return { width: file.readUInt16LE(6), height: file.readUInt16LE(8) };
   if (file.subarray(8, 12).toString("latin1") === "WEBP") {
     const kind = file.subarray(12, 16).toString("latin1");
