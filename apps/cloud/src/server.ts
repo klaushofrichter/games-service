@@ -124,7 +124,7 @@ const sitePages = new Map<SiteRoute, SitePageEntry>();
 const reloadSite = () => appVersion() === "dev";
 async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
   const kept = sitePages.get(path);
-  const day = path === "/news" || path === "/news/archive" ? newsDay() : "";
+  const day = path.startsWith("/news") || path.startsWith("/games/") ? newsDay() : "";
   if (kept?.day === day && !reloadSite()) return kept;
   const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${sitePageFile(path)}.html`, ...siteDataFiles(path), ...(path === "/desktop-images" ? [WALLPAPER_README] : [])];
   const stamp = (await Promise.all(files.map((f) => stat(f)))).map((s) => `${s.mtimeMs}/${s.size}`).join(" ");

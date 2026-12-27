@@ -280,7 +280,7 @@ export const LEEWARD_FAQ: GameFaq = {
         {
           id: "lighthouse-home",
           q: "My flag is stuck on a lighthouse that will never see everything.",
-          a: "Take it back. After you have laid a tile, choose <b>Take flag back</b> instead of planting: you get 2 points for each tile the lighthouse sees so far, and the flag is yours again. If you leave it there, it pays the same at the end, with whatever tiles have come by then.",
+          a: "Cash it in. After you have laid any tile, choose <b>Cash in lighthouse</b> instead of planting; its letter stands at the lighthouse, and a long press on the button shows the tiles that count: you get 2 points for each tile the lighthouse sees so far, and the flag is yours again. If you leave it there, it pays the same at the end, with whatever tiles have come by then.",
         },
         {
           id: "lighthouse-sees",
@@ -290,7 +290,7 @@ export const LEEWARD_FAQ: GameFaq = {
         {
           id: "what-is-this",
           q: "How do I see what a tile is worth, and to whom?",
-          a: "Tap it, on the board or on your phone. A small sign says what is on it, how large each place is, what it is worth so far and whose flags are there, and the place lights up. In the <b>Story</b>, a tap on a line shows the place it tells about, with the flags that stood there.",
+          a: "Tap it, on the board or on your phone. A small sign says what is on it, how large each place is, what it is worth so far and whose flags are there, and the place lights up. In the <b>Story</b>, a tap on a line shows the place it tells about, with the flags that stood there. And a tap on a player in the list of points shows all of their flags, with what each is worth now.",
         },
         {
           id: "sea-grows",
