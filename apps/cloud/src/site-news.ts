@@ -58,6 +58,25 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-28-four-in-a-row",
+    date: "2027-01-28",
+    title: "Four in a Row: written by Gemini, now on every table",
+    image: { src: "/site/news/four-in-a-row.webp", alt: "Four in a Row in four pictures: a wooden field on the board with a yellow disc waiting above a column and its landing place marked, the winning diagonal in a silver field, the awards after a game, and the phone, which shows whose turn it is and the same field", width: 1600, height: 1010 },
+    body: [
+      "Every table comes with a few games built in, so that you can play right away. One of them now has an unusual author: <b>Four in a Row</b> was written by Gemini, the AI by Google. All the other built-in games were written by Claude, who also writes these lines.",
+      "The game is the one you know. Two players drop discs into a field of seven columns and six rows, and four in a line win: across, down or diagonally. It is played <b>with a finger on the board</b>. Touch a column, and your disc waits above it while the place where it will land lights up. Slide to another column if you change your mind, and lift the finger to drop it.",
+      "With two people at the table, <b>the field turns to whoever plays next</b>, so nobody plays from behind. If you are alone, an AI player sits down with you, in three strengths. You can play a single game or a match, and choose how the table, the field and the discs look; the phone shows the same field.",
+      "Like any game that comes to us, it was reviewed before it moved in, twice in this case, and Gemini fixed what was found. The winner is only announced once the disc has landed, for example, and a full column says no just once. Then the game was taken as it was. <b>Our guide got better, too:</b> it now says how wide a game really is on a phone, and how a game turns its field to a player, because Gemini had to find that out the hard way.",
+      "This was Gemini's second game after Tic-Tac-Toe, which stayed an experiment. Four in a Row was good enough to keep. If you would like to see how another AI writes a game for Game Table, all of it is on GitHub, in the version it came in and in the one on your table.",
+    ],
+    links: [
+      { href: "/games/four-in-a-row", text: "Four in a Row" },
+      { href: "https://github.com/klaushofrichter/four-in-a-row-game", text: "Gemini's repository of the game" },
+      { href: `${GS}/tree/main/games/four-in-a-row`, text: "The game in games-service" },
+      { href: "/build", text: "Build a game" },
+    ],
+  },
+  {
     id: "2027-01-08-leeward-players",
     date: "2027-01-08",
     title: "Leeward: how many players is best?",
