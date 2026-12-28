@@ -302,11 +302,11 @@ describe("the news (D-394)", () => {
     expect(fillArticle(shell, told, [told])).toContain('<meta name="description" content="Salt &amp; pepper on the table.">');
   });
   it("has the prompts of the two articles about Gemini: whole on their own pages, a link on News (D-500)", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-09T18:00:00Z") });
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-12T18:00:00Z") });
     try {
       await start();
       const news = await (await get("/news")).text();
-      for (const [id, words] of [["2027-01-07-tictactoe-by-another-ai", "Create a Tic-Tac-Toe game for Game Table in a new public GitHub repository,"], ["2027-01-08-four-in-a-row", "TOUCH ON THE BOARD"]]) {
+      for (const [id, words] of [["2027-01-08-tictactoe-by-another-ai", "Create a Tic-Tac-Toe game for Game Table in a new public GitHub repository,"], ["2027-01-11-four-in-a-row", "TOUCH ON THE BOARD"]]) {
         const own = await (await get(`/news/${id}`)).text();
         expect(own.match(/<details class="prompt" id="prompt">[\s\S]*?<\/details>/)![0]).toContain(words);
         expect(news).toContain(`<a href="/news/${id}#prompt">The prompt, word for word</a>`);

@@ -304,7 +304,8 @@ connected: the first start with `--service` also sends the logs of games played 
 ## Update and remove
 
 - **Update the games:** every start brings the games up to date.
-- **Update Game Table itself:** stop the table, then install the newest `game-table-macos.pkg`. Your games, the table's key
+- **Update Game Table itself:** from version 2026.12.28.1 on, every start with the internet does it (D-502). By hand, for an older
+  version or a newer Node.js: stop the table, then install the newest `game-table-macos.pkg`. Your games, the table's key
   and its logs stay.
 - **An older Game Table in `/Applications`:** packages before November 2, 2026 installed for all users. Install the new
   one, then drag the old *Game Table* from `/Applications` to the Trash (that one asks for an administrator), so

@@ -61,8 +61,8 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
-    id: "2027-01-11-leeward-players",
-    date: "2027-01-11",
+    id: "2027-01-12-leeward-players",
+    date: "2027-01-12",
     title: "Leeward: how many players is best?",
     image: { src: "/site/news/leeward-players.webp", alt: "The top of the study's picture, Leeward: how many players? Best with three or four, two is a duel, five is lively, six are too many; below, bars for how many tiles everybody lays and how often the leader at half time wins, for two to six players", width: 1200, height: 817 },
     body: [
@@ -79,8 +79,8 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
-    id: "2027-01-08-four-in-a-row",
-    date: "2027-01-08",
+    id: "2027-01-11-four-in-a-row",
+    date: "2027-01-11",
     title: "Four in a Row: written by Gemini, now on every table",
     image: { src: "/site/news/four-in-a-row.webp", alt: "Four in a Row in four pictures: a wooden field on the board with a yellow disc waiting above a column and its landing place marked, the winning diagonal in a silver field, the awards after a game, and the phone, which shows whose turn it is and the same field", width: 1600, height: 1010 },
     body: [
@@ -99,8 +99,8 @@ export const NEWS: NewsEntry[] = [
     prompt: FOUR_IN_A_ROW_PROMPT,
   },
   {
-    id: "2027-01-07-tictactoe-by-another-ai",
-    date: "2027-01-07",
+    id: "2027-01-08-tictactoe-by-another-ai",
+    date: "2027-01-08",
     title: "Tic-Tac-Toe in one go: another AI writes a game",
     image: { src: "/site/news/tictactoe.webp", alt: "Tic-Tac-Toe on the board and on a phone: a wooden board with brass lines, two yellow crosses for Klaus and two blue rings for the AI player Lena; the phone says Your move and shows the same squares", width: 1600, height: 720 },
     body: [
@@ -119,8 +119,8 @@ export const NEWS: NewsEntry[] = [
     prompt: TICTACTOE_PROMPT,
   },
   {
-    id: "2027-01-05-leeward",
-    date: "2027-01-05",
+    id: "2027-01-07-leeward",
+    date: "2027-01-07",
     title: "Leeward: a sea to chart, tile by tile",
     image: { src: "/site/leeward.webp", alt: "Leeward on the board: islands with palms and thatched huts, wooden bridges, lighthouses and shoals of fish, laid from square tiles that run into one picture, with small flags on them and mist all round", width: 1600, height: 900 },
     body: [
@@ -138,8 +138,8 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
-    id: "2027-01-04-card-library",
-    date: "2027-01-04",
+    id: "2027-01-05-card-library",
+    date: "2027-01-05",
     title: "Ten decks of cards for every game",
     image: { src: "/site/news/card-library.webp", alt: "Five playing cards, a seven, an ace, a king, a queen and a jack, in each of the ten designs: Classic, Modern, Travel posters, Night sky and English pattern above; Berlin pattern, Mosaic, Botanical, Linea and Speakeasy below", width: 1600, height: 640 },
     body: [
@@ -156,8 +156,8 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
-    id: "2026-12-31-holdem-night-train",
-    date: "2026-12-31",
+    id: "2027-01-04-holdem-night-train",
+    date: "2027-01-04",
     title: "All aboard: Texas Hold'em on a night train",
     image: { src: "/site/holdem.webp", alt: "Texas Hold'em on the board, a blue poker table in the wooden saloon car of a train: Clara wins 340 with a royal flush and beats Otto's three kings, said once for each long side; the winning cards are lit, heaps of chips lie before the eight players, and their painted portraits sit beside the names", width: 1600, height: 900 },
     body: [
@@ -175,8 +175,8 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
-    id: "2026-12-30-simulations",
-    date: "2026-12-30",
+    id: "2026-12-31-simulations",
+    date: "2026-12-31",
     title: "How simulated games make our games fairer",
     roundup: true,
     image: { src: "/site/news/simulations.webp", alt: "Three rule changes and what they did, each before and after: Orbit Burn, the last ship on the grid of four wins 19, then 25 of 100 races; Nebula Express, the first of eight companies wins 91, then 101 percent of an even share; Lights On, the crew wins about half of the rounds at every table", width: 1200, height: 675 },
@@ -195,8 +195,8 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
-    id: "2026-12-29-orbit-burn-ai-study",
-    date: "2026-12-29",
+    id: "2026-12-30-orbit-burn-ai-study",
+    date: "2026-12-30",
     title: "Orbit Burn: does the better pilot win?",
     image: { src: "/site/news/orbit-burn-ai-study.webp", alt: "The top of the study's picture, Orbit Burn: does the better pilot win? Four findings in boxes: the better pilot wins, no modifier is a must, the start is fair enough, half the wins are shared; below, the first rows of Easy against Normal and of who shares the win", width: 1200, height: 675 },
     body: [
@@ -210,6 +210,26 @@ export const NEWS: NewsEntry[] = [
       { href: "/games/orbit-burn", text: "Orbit Burn" },
       { href: "/site/games/orbit-burn/ai-study.webp", text: "The whole picture" },
       { href: `${EXTRA}/blob/main/docs/orbit-burn-ai.md`, text: "The study's write-up in extra-games" },
+    ],
+  },
+  {
+    id: "2026-12-29-tables-update-themselves",
+    date: "2026-12-29",
+    title: "Renew your USB stick or installation once: from now on Game Table updates itself",
+    image: { src: "/site/news/platform-update.webp", alt: "The USB stick's starting page, dark green: Game Table is starting, Updating Game Table itself, with three steps below, the network done, the games being updated, the table still to come", width: 1280, height: 720 },
+    body: [
+      "If you play from our USB stick, or installed Game Table on your computer, please <b>renew it once</b>. You need version <b>2026.12.28.1 or newer</b>; the board shows yours under <i>Advanced</i>, beside <i>Platform</i>. It is the last time you have to do this by hand for a while, and here is why.",
+      "<b>What was missing.</b> Until now, a start with the internet brought the downloaded games up to date, such as Chess or Leeward. The platform itself (the lobby, the board, the phones' pages) and its built-in games, such as Texas Hold'em, stayed as they were on the day your stick or installer was made.",
+      "<b>What is new.</b> Game Table now updates itself, too. At a start with the internet it looks for a newer version, about 22 MB, checks that it arrived whole, and starts with it; from then on it also works without the internet. If a new version should not start, the table goes back by itself to the one before.",
+      "<b>Games may move.</b> A game can now move from one of our collections to another without disappearing from your table. If it is in two places for a while, the table uses the newer version.",
+      "<b>The USB stick:</b> download the new image and write the stick again. This erases the stick, so you choose the Wi-Fi and your settings once more, and enter a game key again if you have one. <b>Windows, Mac and Linux:</b> stop the table and install the new package over the old one; your settings and game logs stay. <b>If you build the platform yourself</b> from GitHub, get release v2026.12.28.1 or newer and build it again; such a table is still updated by you.",
+      "Some things still need a new stick or package now and then: on the stick, Linux with its browser and the Wi-Fi page, and everywhere Node.js, the program that runs the table. If a new version ever needs a newer package, the table keeps the version it has. And if you skip all this, your table goes on working as before; only the platform and its built-in games stay old.",
+    ],
+    links: [
+      { href: "/#usb-stick", text: "Easy start: a USB stick" },
+      { href: `${GS}/releases/tag/local-table`, text: "The packages for Windows, Mac and Linux, and the stick's image" },
+      { href: `${GS}/blob/main/docs/install/usb-stick.md`, text: "Game Table on a USB stick (guide)" },
+      { href: DECISIONS, text: "Decision D-502" },
     ],
   },
   {

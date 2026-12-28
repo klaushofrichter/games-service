@@ -447,7 +447,7 @@ export const GAME_PAGES: GamePage[] = [
     id: "four-in-a-row", from: "built-in",
     line: "Drop discs, line up four. The field turns to whoever plays next.",
     lede: "Two players drop discs into a field of seven columns and six rows; four in a line wins, across, down or diagonally. You play with a finger on the board: touch a column, see where your disc will land, slide to another one, and lift to drop it. With two people at the table the field turns to the next player. On your own you play against an AI player at one of three strengths. The game was written by another AI, Google's Gemini, from one prompt and our developer guide. After a review it was taken as it was, and it has been one of the built-in games since December 2026.",
-    news: ["2027-01-08-four-in-a-row", "2027-01-07-tictactoe-by-another-ai"],
+    news: ["2027-01-11-four-in-a-row", "2027-01-08-tictactoe-by-another-ai"],
     prompt: FOUR_IN_A_ROW_PROMPT,
     links: [{ href: `${W}Connect_Four`, label: "Connect Four on Wikipedia", note: "The game this is a version of, and why the first player can always win." }, { href: "https://github.com/klaushofrichter/four-in-a-row-game", label: "Gemini's own repository", note: "The game as Gemini wrote it, with its notes on our developer guide." }],
     dev: [
