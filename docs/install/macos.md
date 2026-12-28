@@ -113,9 +113,37 @@ skips that step: the commands in *With an AI agent* above.
    notes.
 2. Open it. The package isn't signed yet, so when it was downloaded in the browser, macOS says it can't be opened.
    Open **System Settings › Privacy & Security**, scroll down to the message about `game-table-macos.pkg`, and click
-   **Open Anyway**.
+   **Open Anyway** (more [below](#macos-says-it-cant-be-opened)).
 3. Click through the installer. It puts **Game Table** in the Applications folder of your home folder, with its own
    Node.js.
+
+### macOS says it can't be opened
+
+macOS stops packages that aren't signed and checked by Apple. Ours isn't yet; the message doesn't mean that macOS found
+something harmful. **Open Anyway** in **System Settings › Privacy & Security** appears after you tried to open the package,
+and stays there for about an hour: if it is missing, open the package once more. If macOS says that the package *will
+damage your computer*, don't open it: delete it and download it again.
+
+> **At your own risk.** Game Table is free, open-source software, provided as is, without warranty of any kind (see the
+> [Terms](https://games.skylar.technology/terms)). Installing and running it is your decision. Only do it with a file you
+> downloaded from the link above, and if you are not sure, don't: build it yourself instead.
+
+### Build it yourself instead
+
+You don't have to trust our file: all of the source is on
+[GitHub](https://github.com/klaushofrichter/games-service), and this makes the same Game Table on your own computer. You
+need [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org) 26. In Terminal:
+
+```sh
+git clone --branch production https://github.com/klaushofrichter/games-service.git
+cd games-service
+npm ci
+node scripts/package/build.ts --os macos --out dist
+"dist/macos/Game Table.app/Contents/Resources/game-table.command"
+```
+
+The last line starts the table; there is nothing to install, and use it again for the next start. The build downloads
+Node.js from nodejs.org and checks it. For a newer version later: `git pull`, then the last three lines again.
 
 ### Check that it works
 
@@ -304,7 +332,7 @@ connected: the first start with `--service` also sends the logs of games played 
 ## Update and remove
 
 - **Update the games:** every start brings the games up to date.
-- **Update Game Table itself:** from version 2026.12.29.1 on, every start with the internet does it (D-502). By hand, for an older
+- **Update Game Table itself:** from version 2026.12.28.5 on, every start with the internet does it (D-502). By hand, for an older
   version or a newer Node.js: stop the table, then install the newest `game-table-macos.pkg`. Your games, the table's key
   and its logs stay.
 - **An older Game Table in `/Applications`:** packages before November 2, 2026 installed for all users. Install the new
