@@ -74,6 +74,7 @@ CHECKS=(
   "4    5  local_table.py"
   "4   72  request_join.py"
   "2   12  lobby_swipe.py"
+  "2   25  lobby_showcase.py"
   "2   28  pace.py"
   "3   20  quiet.py"
   "3   62  join_anywhere.py"

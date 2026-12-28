@@ -6,6 +6,7 @@ import { openViewer } from "/board/viewer.js";
 import { hasStatistics, openStatistics, seatsByName, table as statsTable } from "/board/stats.js";
 import { isPictureChoice, labelFor, pictureCards, pictureFace, sideways, turnButtons } from "/board/picture-choice.js";
 import { PAGE_SIZE, dragOffset, jumpStep, neighbours, pageCount, pageStride, releaseSpeed, settle, snapMs, wrapPage } from "/board/games-pager.js";
+import { LOBBY_STYLE_KEY, askedLobbyStyle, lobbyStyle } from "/board/lobby-showcase.js";
 import { localQrOffered, localQrSrc, localQrWindow } from "/board/local-qr.js";
 import { PICTURE_EVERY_MS, PICTURE_FADE_MS, SAVER_STYLES, WALLPAPERS, clockText, clockZone, driftBox, driftStep, nextWallpaper, saverQr, saverQrSize, saverStyle, screenPoint, wallpaperUrl } from "/board/saver.js";
 import { groupHeads } from "/board/setting-groups.js";
@@ -53,6 +54,34 @@ function keep(key, value) {
     localStorage.setItem(key, value);
   } catch {}
 }
+/**
+ * The lobby's other look, the showcase (an experiment, off by default; lobby-showcase.js): the game in view with its
+ * picture over a ribbon of all games. `/board/?lobby=showcase` shows it and this browser keeps it; `?lobby=classic`
+ * goes back. The table's own board only. Without it nothing of it is loaded, and the lobby is the classic one.
+ */
+if (askedLobbyStyle(location.search)) keep(LOBBY_STYLE_KEY, askedLobbyStyle(location.search));
+const showcase = REMOTE || lobbyStyle(location.search, stored(LOBBY_STYLE_KEY)) !== "showcase"
+  ? null
+  : await import("/board/lobby-showcase-view.js")
+      .then((m) => m.createShowcase({
+        center,
+        get state() { return state; },
+        get games() { return games; },
+        render: () => render(),
+        drawCenter: (html) => drawCenter(html),
+        toolbar: () => toolbar(),
+        joinPanel: () => joinPanel(),
+        codeWarning: () => codeWarning(),
+        cloudNotice: () => cloudNotice(),
+        remoteNote: () => remoteNote(),
+        withSettings: (...a) => withSettings(...a),
+        playersLabel: (p) => playersLabel(p),
+        placeMark: (g) => placeMark(g),
+        tileHint: (g) => tileHint(g),
+        roomTile: (g) => roomTile(g),
+        reduceMotion: () => reduceMotion(),
+      }))
+      .catch((err) => (console.error("the showcase lobby could not be loaded; the classic one is shown", err), null));
 // No context menu on the table's board (D-294): on a touchscreen, a long press or a two-finger tap (which the system
 // may turn into a right click) opened the browser's menu over the game. A remote board is someone's own browser:
 // its menu stays.
@@ -2272,6 +2301,7 @@ function drawCenter(html) {
 }
 
 function renderLobby() {
+  if (showcase) return void showcase.drawLobby();
   const humans = state.players.filter((p) => p.kind === "human").length;
   const drawn = drawCenter(`<section class="main">
       <div class="title-row"><div class="eyebrow">${esc(state.tableName)}</div><span class="code-warning">${codeWarning()}</span></div>
@@ -2585,7 +2615,7 @@ function renderReady() {
   const roomForAi = g?.ai && seated < Math.max(...state.game.players);
   drawCenter(`<section class="main waiting">
       <div><div class="eyebrow">Up next · ${playersLabel(state.game.players)} · ${seated} seated</div><h1>${esc(state.game.name)}</h1>
-      <div class="sub">${needs.length ? `${esc(needs.map((n, i) => (i ? n : n[0].toUpperCase() + n.slice(1))).join(" · "))}.${needs.some((n) => n !== SERVICE_NEED) ? ` Scan the code to join${g?.ai ? " or add an AI player" : ""}.` : " <b>Start game</b> works once it returns."}` : !humans.length ? "AI players only (developer setting): <b>Start game</b> plays it on the board." : !state.players.some((p) => p.seat !== null && p.kind === "human" && p.location === "local") && state.developer?.allowNoLocalPlayer ? "No player at the table (developer setting). Everyone taps <b>Ready</b> on their phone." : "Everyone taps <b>Ready</b> on their phone."}</div></div>
+      <div class="sub">${needs.length ? `${esc(needs.map((n, i) => (i ? n : n[0].toUpperCase() + n.slice(1))).join(" · "))}.${needs.some((n) => n !== SERVICE_NEED) ? ` Scan the code to join${g?.ai ? " or add an AI player" : ""}.` : " <b>Start game</b> works once it returns."}` : !humans.length ? "AI players only (developer setting): <b>Start game</b> plays it on the board." : !state.players.some((p) => p.seat !== null && p.kind === "human" && p.location === "local") && state.developer?.allowNoLocalPlayer ? "No player at the table (developer setting). Everyone taps <b>Ready</b> on their phone." : "Everyone taps <b>Ready</b> on their phone."}</div>${showcase?.readyHtml(state.game) ?? ""}</div>
       <div class="ready-list">${state.players.filter((p) => p.seat !== null).map(playerChip).join("")}</div>
       ${REMOTE ? "" : `<div class="toolbar">${seatButtons()}${roomForAi ? `<div class="right"><button data-add-ai ${fullAttr()}>+ AI player</button></div>` : ""}</div>`}
       <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held ? "</span>" : ""}<button data-close>Change game</button>`}
