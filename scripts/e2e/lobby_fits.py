@@ -158,6 +158,8 @@ def together(br):
         problems.extend(f"the remote board: {f}" for f in found)
         page.screenshot(path=os.path.join(OUT, "lobby-fits-remote-board.png"), animations="disabled")
         ready(board, a, "remote-player")
+        for c in list(br.contexts):  # closed before the table goes, or they ask it for more
+            c.close()
     finally:
         proc.terminate()
         cloud.terminate()
