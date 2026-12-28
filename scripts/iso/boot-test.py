@@ -20,6 +20,8 @@ never mounted, changed or used the computer's disk.
   E  The same stick, its memory partition's file system wiped (a first start switched off half way, D-445): the start
      makes it again and restarts once; the table answers; the memory is there.
   C  Legacy BIOS, the image as a CD (not a USB stick): the table answers; no memory partition is made.
+  M  The boot menus (UEFI and legacy BIOS), held open by the arrow-up key: both show Game Table's picture (D-507).
+     Nothing is started from them.
 Screenshots: OUT_DIR/screen-*.png. Logs: OUT_DIR/*.log.
 """
 import datetime
@@ -120,6 +122,19 @@ def ppm_stats(ppm):
         white += r > 225 and g > 225 and b > 225
         felt += r < 40 and 15 < g < 70 and 10 < b < 60 and g > r
     return (white / n, felt / n, w, h) if n else (0.0, 0.0, w, h)
+
+
+def ppm_mark(ppm):
+    """How much of a screendump is the boot picture's name and line (D-507): their cream and gold, a fraction 0..1."""
+    data = open(ppm, "rb").read()
+    w, h = (int(v) for v in data.split(None, 3)[1:3])
+    px = data[len(data) - w * h * 3:]
+    mark = n = 0
+    for k in range(0, len(px) - 2, 3 * 53):
+        r, g, b = px[k], px[k + 1], px[k + 2]
+        n += 1
+        mark += (r > 225 and g > 220 and 190 < b < 240) or (r > 190 and 140 < g < 200 and b < 110)
+    return mark / n if n else 0.0
 
 
 class Vm:
@@ -514,6 +529,49 @@ if up:
 vm.screenshot("C-board")
 vm.power_off()
 expect("no memory partition" in vm.serial_log(), "C: from a CD, the memory script refuses (it writes only to a USB stick)")
+
+# --- M: the boot menus' picture ------------------------------------------------------------------------------------
+def menu_picture(name, args):
+    """Holds a boot menu open (arrow up: the first entry stays chosen, the countdown stops) and looks for Game Table's
+    picture on it: its name's cream and its line's gold on a glow of felt. Nothing is started; the VM is ended."""
+    vm = Vm(name, args)
+    seen, last = False, None
+    try:
+        for _ in range(30):
+            vm.monitor("sendkey up")
+            f = vm.frame(f"{name}-frame")
+            if not f:
+                continue
+            last = f
+            mark = ppm_mark(f[5])
+            print(f"{name}: at {f[0]:5.1f} s ({f[3]}x{f[4]}): felt {f[2]:.2f}, name and line {mark:.3f}", flush=True)
+            if mark > 0.008 and 0.08 < f[2] < 0.5:
+                time.sleep(2)  # drawn completely
+                last = vm.frame(f"{name}-frame") or f
+                seen = True
+                break
+    finally:
+        vm.monitor("quit")
+        try:
+            vm.proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            vm.proc.kill()
+    if last:
+        ppm_to_png(last[5], os.path.join(OUT, f"screen-{name}.png"))
+    return seen
+
+
+menu_vars = os.path.join(WORK, "OVMF_VARS_menu.fd")
+shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", menu_vars)
+# The stick as it is now, never written (snapshot=on); no internal disk: nothing is started from the menu.
+expect(menu_picture("M-uefi-menu", ["-machine", "q35,smm=on,accel=kvm", "-global", "driver=cfi.pflash01,property=secure,value=on",
+                                    "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
+                                    "-drive", f"if=pflash,format=raw,unit=1,file={menu_vars}",
+                                    "-device", "qemu-xhci,id=xhci", "-drive", f"if=none,id=stick,format=raw,file={stick},snapshot=on",
+                                    "-device", "usb-storage,bus=xhci.0,drive=stick,removable=on,bootindex=0", "-net", "none"]),
+       "M: the UEFI boot menu shows Game Table's picture (D-507)")
+expect(menu_picture("M-bios-menu", ["-machine", "pc,accel=kvm", "-cdrom", ISO, "-boot", "d", "-net", "none"]),
+       "M: the legacy BIOS boot menu shows Game Table's picture (D-507)")
 
 after = sha(internal)
 print("internal disk sha256 after: ", after, flush=True)
