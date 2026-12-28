@@ -1,13 +1,14 @@
 // A guide's Markdown as HTML (D-513; site-docs.ts). Its own file, because the library is there only when the image is
 // built and in a checkout.
-import { Marked, type Tokens } from "marked";
+import { Marked, type Token, type Tokens } from "marked";
 import { posix } from "node:path";
 import { SITE_DOCS, type SiteDoc } from "./site-docs.ts";
 
 const BLOB = "https://github.com/klaushofrichter/games-service/blob/main";
 const PAGE_OF = new Map(Object.entries(SITE_DOCS).map(([path, d]) => [d.file, path]));
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const plain = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&(lt|gt|quot|#39|amp);/g, (_, n: string) => ({ lt: "<", gt: ">", quot: '"', "#39": "'", amp: "&" })[n]!);
+/** The words of parsed Markdown, without their markup. */
+const words = (tokens: Token[]): string => tokens.map((t) => ("tokens" in t && t.tokens ? words(t.tokens) : t.type === "br" ? " " : "text" in t ? String(t.text) : "")).join("");
 /** A heading's address as GitHub makes it, so that "#options" works in both places. */
 export const slug = (text: string) => text.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M} _-]/gu, "").replaceAll(" ", "-");
 
@@ -28,7 +29,7 @@ export function compileDoc(path: string, md: string): SiteDoc {
     gfm: true,
     renderer: {
       heading({ tokens, depth }: Tokens.Heading) {
-        const html = this.parser.parseInline(tokens), text = plain(html);
+        const html = this.parser.parseInline(tokens), text = words(tokens);
         if (depth === 1 && !title) return (title = text), "";
         const base = slug(text), n = used.get(base) ?? 0;
         used.set(base, n + 1);
@@ -47,8 +48,10 @@ export function compileDoc(path: string, md: string): SiteDoc {
       html: ({ text }: Tokens.HTML | Tokens.Tag) => esc(text), // our guides have none: what looks like it stays text
     },
   });
-  const html = marked.parse(md, { async: false });
-  const first = plain(html.match(/<p>([\s\S]*?)<\/p>/)?.[1] ?? "").replace(/\s+/g, " ");
+  const parsed = marked.lexer(md);
+  const html = marked.parser(parsed);
+  const intro = parsed.find((t) => t.type === "paragraph");
+  const first = (intro ? words([intro]) : "").replace(/\s+/g, " ");
   const description = first.length > 180 ? `${first.slice(0, 180).replace(/\s+\S*$/, "")} …` : first;
   return { title, description, sections, html };
 }
