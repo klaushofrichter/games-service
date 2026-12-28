@@ -93,6 +93,12 @@ def table_open(br, port, label):
     return board
 
 
+def close_all(br):
+    """Every page, before its table goes: they would go on asking for it."""
+    for c in list(br.contexts):
+        c.close()
+
+
 def own_table(port, **env):
     return start_table(port, TABLE_KEY=KEY, PUBLIC_URL=f"http://127.0.0.1:{port}", SHOW_TEST_GAMES="1", **env), table_api(f"http://127.0.0.1:{port}", KEY)
 
@@ -107,7 +113,7 @@ def few(br):
         look(board, a, "no-local-player", ("south", "west"))
         a("POST", "/developer", {"allowNoLocalPlayer": False, "boardDeck": True})
         look(board, a, "from-the-board")
-        board.context.close()
+        close_all(br)
     finally:
         proc.terminate()
         proc.wait()
@@ -128,7 +134,7 @@ def full(br):
         board.locator(".seat.ai").first.click()  # selected: Configure, Remove … under the ribbon
         look(board, a, "selected", ("south", "east"))
         ready(board, a, "full")
-        board.context.close()
+        close_all(br)
     finally:
         proc.terminate()
         proc.wait()
@@ -158,8 +164,7 @@ def together(br):
         problems.extend(f"the remote board: {f}" for f in found)
         page.screenshot(path=os.path.join(OUT, "lobby-fits-remote-board.png"), animations="disabled")
         ready(board, a, "remote-player")
-        for c in list(br.contexts):  # closed before the table goes, or they ask it for more
-            c.close()
+        close_all(br)
     finally:
         proc.terminate()
         cloud.terminate()
