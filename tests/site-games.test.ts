@@ -58,6 +58,8 @@ const EXTERNAL = new Set([
   "https://joakimeriksson.github.io/fm1-emu/smk37/",
   // The GE150 Pro editor, in the game's rules (ge150pro-game E-036; checked live 2026-11-30).
   "https://klaushofrichter.github.io/ge150pro-editor/",
+  // The Smart Box Editor, in the game's rules and README.
+  "https://klaushofrichter.github.io/smartbox-editor/",
   // The games' videos on YouTube, Klaus's own, by their short links (D-356, D-366). Klaus, 2026-12-01.
   "https://youtu.be/APWGqk_xbJU",
   "https://youtu.be/D-wh7wDRM4Q",
@@ -79,11 +81,11 @@ const EXTERNAL = new Set([
 ]);
 
 describe("the games' pages (D-344)", () => {
-  it("has the landing page's cards in step with GAME_PAGES: the twenty public games, their names, players and sources", async () => {
+  it("has the landing page's cards in step with GAME_PAGES: the 21 public games, their names, players and sources", async () => {
     const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
     const cards = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)", name: "([^"]+)", players: "([^"]+)", src: "([a-z0-9-]+)"/g)];
     expect(cards.map((m) => m[1])).toEqual(GAME_PAGES.map((g) => g.id));
-    expect(cards).toHaveLength(20);
+    expect(cards).toHaveLength(21);
     for (const [, id, name, players, src] of cards) {
       const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
       const page = GAME_PAGES.find((g) => g.id === id)!;
@@ -145,7 +147,7 @@ describe("the games' pages (D-344)", () => {
     const dir = await (await get("/games")).text();
     expect(dir).toContain("<title>Games · Game Table</title>");
     for (const { id } of GAME_PAGES) expect(dir, id).toContain(`href="/games/${id}"`);
-    expect(dir.match(/class="gcard /g)).toHaveLength(20);
+    expect(dir.match(/class="gcard /g)).toHaveLength(21);
     expect((await get("/games/no-such-game")).status).toBe(404);
     expect((await get("/games/")).status).toBe(404);
     const all = await shots();
@@ -228,6 +230,9 @@ describe("the games' pages (D-344)", () => {
       const repo = SOURCE[page.from].repo;
       for (const p of page.dev) {
         expect(p.text.length, page.id).toBeGreaterThan(20);
+        // A short title over each (D-505), not said twice.
+        expect(p.title.length, `${page.id}: ${p.title}`).toBeLessThanOrEqual(24);
+        expect(p.text.toLowerCase().startsWith(`${p.title.toLowerCase()}:`), `${page.id}: ${p.title}`).toBe(false);
         expect(p.links.length, `${page.id}: ${p.text}`).toBeGreaterThan(0);
         for (const l of p.links) {
           if (l.startsWith("#")) expect(GUIDE[l], l).toBeDefined();
@@ -389,7 +394,7 @@ describe("the counts and lists of games (D-393)", () => {
   it("says how many games there are, counted from GAME_PAGES", async () => {
     const c = gameCounts();
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
-    expect(c.GameCountWord).toBe("Twenty");
+    expect(c.GameCountWord).toBe("Twenty-one");
     expect(c.builtInWord).toBe("five");
     expect(c.extraWord).toBe("nine");
     expect(c.minorWord).toBe("four");
@@ -403,8 +408,8 @@ describe("the counts and lists of games (D-393)", () => {
     expect(dir).toContain(`${c.GameCountWord} games for one to eight players around one screen: ${c.builtInWord} built into the platform, ${c.extraWord} from`);
     expect(dir.match(/class="gcard /g)).toHaveLength(GAME_PAGES.length);
     // "…, a synthesizer and a guitar pedal's remote control": the other sources have one game each.
-    expect(GAME_PAGES.filter((g) => g.from === "synth" || g.from === "ge150").map((g) => g.id)).toEqual(["fm1-synth", "ge150-pro"]);
-    expect(GAME_PAGES.every((g) => ["built-in", "extra", "minor", "synth", "ge150"].includes(g.from))).toBe(true);
+    expect(GAME_PAGES.filter((g) => g.from === "synth" || g.from === "ge150" || g.from === "smartbox").map((g) => g.id)).toEqual(["fm1-synth", "ge150-pro", "smartbox"]);
+    expect(GAME_PAGES.every((g) => ["built-in", "extra", "minor", "synth", "ge150", "smartbox"].includes(g.from))).toBe(true);
   });
 
   it("names every game wherever the website, the README and llms.txt list them", async () => {
@@ -442,7 +447,7 @@ describe("the counts and lists of games (D-393)", () => {
     for (const n of extraNames) expect(extraLine, n).toContain(n);
     const word = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][extraNames.length];
     expect(llms).toContain(`(${word} games, tests against the platform, CI)`);
-    for (const f of ["minor", "synth", "ge150"] as const) {
+    for (const f of ["minor", "synth", "ge150", "smartbox"] as const) {
       const line = examples.split("\n").find((l) => l.includes(`(https://github.com/${SOURCE[f].repo})`))!;
       expect(line, f).toBeDefined();
       for (const [, g] of from(all, f)) expect(line, g.name).toContain(g.name);
