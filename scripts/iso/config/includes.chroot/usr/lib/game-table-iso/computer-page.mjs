@@ -548,7 +548,17 @@ async function body(req) {
 async function restartTableDefault(file) {
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, new Date().toISOString() + "\n");
-  await run("pkill", ["-TERM", "-f", "launch.ts --kiosk"]);
+  return (await run("pkill", ["-TERM", "-f", "launch.ts --kiosk"])).ok;
+}
+/** Until the table of before has stopped (its /health is silent), at most `ms`: else the starting page would open the old board. */
+async function stopped(board, ms = 15_000) {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((ok) => setTimeout(ok, 250))) {
+    try {
+      await fetch(new URL("/health", board), { signal: AbortSignal.timeout(1000) });
+    } catch {
+      return;
+    }
+  }
 }
 
 export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile), zones = timeZones(), progress = null, drawn = null, publicRepos = String(env.GAME_TABLE_PUBLIC_REPOS ?? "").split(/[\s,]+/).filter(Boolean) } = {}) {
@@ -657,8 +667,12 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
         }
       } else if (url.pathname === "/games/restart") {
         // The session sees the file and starts the table again (with the new games) instead of powering off.
-        await restartTable();
-        m = "The table restarts with the games: the board comes back by itself in a moment.";
+        // Then this page gives way to the starting page, which shows how far it is and opens the board (D-506).
+        if ((await restartTable()) !== false) {
+          await stopped(board);
+          return send(303, "text/plain", "", { location: `/starting?${new URLSearchParams({ board, status: `http://127.0.0.1:${port}/boot-status.json` })}` });
+        }
+        m = "The table could not be restarted. Restart the computer with the button at the end of this page.";
       } else if (url.pathname === "/phone-key") {
         const ip = await lanAddress();
         if (!ip) m = "This computer is not on a network: connect it to the Wi-Fi first, then the phone can reach it.";
