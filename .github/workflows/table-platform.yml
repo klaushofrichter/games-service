@@ -11,11 +11,8 @@ on:
     branches: [production]
   workflow_dispatch:
     inputs:
-      ref:
-        description: games-service branch, tag or commit to build
-        default: production
       publish:
-        description: publish it (only a commit that is on production)
+        description: publish it (run from production; from another branch it is only tried)
         type: boolean
         default: false
 
@@ -37,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || inputs.ref }}
+          ref: ${{ github.event_name == 'workflow_run' && 'production' || github.ref }}
           fetch-depth: 0 # the release's tag names the version, and whether the commit is on production
       - id: commit
         run: |
@@ -49,10 +46,15 @@ jobs:
       - run: |
           npm ci --no-audit --no-fund --loglevel=error
           node scripts/package/build.ts --os platform --out dist
+          cp scripts/package/platform-check.ts dist/
       - uses: actions/upload-artifact@v7
         with:
           name: platform
-          path: dist/game-table-platform*
+          path: |
+            dist/game-table-platform*
+            dist/platform/runtime
+            dist/platform-check.ts
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 
@@ -65,15 +67,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.build.outputs.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
       - uses: actions/download-artifact@v8
         with: { name: platform, path: dist }
-      - run: node scripts/package/platform-check.ts dist
+      - run: node dist/platform-check.ts dist
 
   publish:
     needs: [build, try]
