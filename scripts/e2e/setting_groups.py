@@ -15,7 +15,7 @@ Screenshots (device scale 2) of each, with groups, into OUT.
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import REPO, errors, join_phone, start_table, table_api, wait, watch
+from common import errors, join_phone, pick_game, REPO, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -61,8 +61,7 @@ try:
         board.goto(BASE + "/board/")
 
         # The window that chooses the game.
-        board.locator(".tile[data-game=lantern]").wait_for()
-        board.click(".tile[data-game=lantern]")
+        pick_game(board, "lantern")
         form = board.locator(".dialog.form")
         form.wait_for()
         assert dialog_heads(board) == ["Solo", "Multiplayer", "General", "New AI players"], dialog_heads(board)
@@ -146,8 +145,7 @@ try:
         # A game without groups looks as before: no headings but New AI players.
         a("POST", "/game/close", {})
         wait(lambda: a("GET", "/state")["phase"] == "idle", 5, "the lobby")
-        board.locator(".tile[data-game=plain-lantern]").wait_for()
-        board.click(".tile[data-game=plain-lantern]")
+        pick_game(board, "plain-lantern")
         form.wait_for()
         assert dialog_heads(board) == ["New AI players"], dialog_heads(board)
         board.click(".dialog.form [data-x=yes]")

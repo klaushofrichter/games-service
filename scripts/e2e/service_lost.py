@@ -97,7 +97,7 @@ try:
         board.click("[data-close]")
         board.wait_for_selector("text=Pick a game")
         board.wait_for_selector(".cloud >> text=No connection to the game service · new games start when it returns")
-        hints = set(board.locator(".tile .hint").all_inner_texts())  # the games on the lobby's first page
+        hints = {board.locator(".sc-status").inner_text()}  # the game in view
         assert hints == {"Needs the connection to the game service"}, hints
         board.screenshot(path=os.path.join(OUT, "service-lost-lobby.png"))
 

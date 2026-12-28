@@ -1,33 +1,32 @@
-"""Browser check of the lobby's other look, the showcase (an experiment, off by default), with the built-in games.
-  python3 scripts/e2e/lobby_showcase.py out/
+"""Browser check of the lobby (D-509), with the built-in games.
+  python3 scripts/e2e/lobby.py out/
 
 A Table Host of its own (port 8168), the board at 1920 x 1080 (device scale 2 for the screenshots). Checked with the
 mouse, which drives the same pointer events as a finger:
-- without `?lobby=showcase` the board is the classic lobby and loads nothing of the showcase;
-- with it: a card for every game, in the lobby's order; the first game in view, with its name, the goal from its rules
-  for players, its players, and a picture; a tap on another card brings that game into view; the classic lobby's marks
-  (Test game, what a game still needs) show;
+- a card for every game, in the lobby's order; the first game in view, with its name, its line, its players and a
+  picture; a tap on another card brings that game into view; the marks (Test game, what a game still needs) show;
+- the pictures: a game's own poster, wide facing north or south, square facing east or west; a house picture for one
+  without;
 - the ribbon follows the pointer 1:1 and runs on when let go (a flick), round and round with no card twice in sight; a
   drag is not a tap; a first movement across the ribbon is no drag; the arrows move it; a redraw of the lobby (an AI
   player joins) keeps the ribbon's cards and its place; facing east it follows the lobby's own left and right;
-- Choose this game… opens the classic window with the game's settings; a setting changed there reaches the game; the
-  chosen game's screen shows its picture and "In short"; + AI player seats one, Start game starts the game, and back
-  in the lobby the game that was played is in view;
+- Choose this game… opens the window with the game's settings; a setting changed there reaches the game; the chosen
+  game's screen shows its picture and "In short"; + AI player seats one, Start game starts the game, and back in the
+  lobby the game that was played is in view;
 - nobody at the board for a while: the lobby shows the next game, and a touch ends that; with reduce motion it does
-  not, and the arrows jump;
-- the browser keeps the look until `?lobby=classic`.
-Screenshots: lobby-showcase.png, lobby-showcase-east.png, lobby-showcase-chosen.png.
+  not, and the arrows jump.
+Whether everything fits, for every game, edge and table: lobby_fits.py. Screenshots: lobby.png, lobby-east.png, lobby-chosen.png.
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import errors, start_table, table_api, wait, watch
+from common import errors, show_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
 PORT = 8168
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "showk"
-STRIDE, GAP, LEAD = 214, 14, 60  # lobby-showcase.js CARD_STRIDE, CARD_GAP, RIBBON_LEAD
+STRIDE, GAP, LEAD = 214, 14, 60  # lobby.js CARD_STRIDE, CARD_GAP, RIBBON_LEAD
 
 a = table_api(BASE, KEY)
 
@@ -36,7 +35,7 @@ RIBBON = """() => {
   const view = document.querySelector('.sc-view'), track = view.querySelector('.sc-track');
   const k = view.getBoundingClientRect().width / view.clientWidth;  // the board's scale on this screen
   const v = view.getBoundingClientRect();
-  const cards = [...track.querySelectorAll('.sc-card')].map((c) => ({ id: c.dataset.scFocus, left: Math.round((c.getBoundingClientRect().left - v.left) / k) }));
+  const cards = [...track.querySelectorAll('.sc-card')].map((c) => ({ id: c.dataset.tile, left: Math.round((c.getBoundingClientRect().left - v.left) / k) }));
   return {
     x: -new DOMMatrix(getComputedStyle(track).transform).m41,
     width: view.clientWidth,
@@ -44,7 +43,7 @@ RIBBON = """() => {
     order: cards.map((c) => c.id),
     seen: cards.filter((c) => c.left > -200 && c.left < view.clientWidth).sort((p, q) => p.left - q.left),
     moving: track.classList.contains('moving'),
-    inView: document.querySelector('.sc-card.on')?.dataset.scFocus,
+    inView: document.querySelector('.sc-card.on')?.dataset.tile,
     title: document.querySelector('.sc-title')?.textContent,
   };
 }"""
@@ -98,22 +97,11 @@ try:
         ctx = br.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=2)
         board = ctx.new_page()
         watch(board, "board")
-        asked = []
-        board.on("request", lambda r: asked.append(r.url))
 
-        # Off by default: the classic lobby, and nothing of the showcase is loaded.
-        board.goto(BASE + "/board/")
-        board.locator(".games .tile").first.wait_for()
-        assert board.locator(".sc-card").count() == 0 and board.locator(".pager .dot").count() >= 3
-        assert not board.evaluate("document.documentElement.classList.contains('lobby-showcase')")
-        loaded = [u for u in asked if "showcase" in u and not u.endswith("/board/lobby-showcase.js")]
-        assert not loaded, f"the classic lobby loaded parts of the showcase: {loaded}"
-
-        # Asked for: a card for every game, in the lobby's order; the first game in view.
+        # A card for every game, in the lobby's order; the first game in view.
         games = a("GET", "/games")
-        board.goto(BASE + "/board/?lobby=showcase")
+        board.goto(BASE + "/board/")
         board.locator(".sc-card").first.wait_for()
-        assert board.locator(".games .tile").count() == 0 and board.locator(".pager").count() == 0
         r = settled(board, "the start")
         assert r["order"] == [g["id"] for g in games], f"the ribbon's order: {r['order']}"
         assert r["count"] >= 8, "this check needs a ribbon that goes round"
@@ -126,17 +114,17 @@ try:
         facts = board.locator(".sc-facts").inner_text()
         assert "player" in facts, f"the game in view does not say its players: {facts}"
         wait(lambda: board.evaluate("document.querySelector('.sc-art img.on')?.naturalWidth > 0"), 5, "the picture of the game in view")
-        assert board.locator(".sc-join .join img").count() == 1, "the QR code is not beside the showcase"
+        assert board.locator(".sc-join .join img").count() == 1, "the QR code is not beside the games"
         assert board.locator(".sc-tools [data-layout]").count() >= 2 and board.locator(".sc-tools [data-add-ai]").count() == 1
-        # The classic lobby's marks (D-437): a test game says so, on its card and in view.
+        # The marks (D-437): a test game says so, on its card and in view.
         test = next(g for g in games if g.get("test"))
-        assert board.locator(f".sc-card[data-sc-focus='{test['id']}'] .sc-flag").inner_text().lower() == "test game"
+        assert board.locator(f".sc-card[data-tile='{test['id']}'] .sc-flag").inner_text().lower() == "test game"
         board.wait_for_timeout(400)  # the pictures
-        shot(board, "lobby-showcase.png")
+        shot(board, "lobby.png")
 
-        # A tap on another card brings that game into view; its button is the classic tile's.
+        # A tap on another card brings that game into view; its button chooses it.
         other = r["seen"][3]["id"]
-        board.click(f".sc-card[data-sc-focus='{other}']")
+        board.click(f".sc-card[data-tile='{other}']")
         r = ribbon(board)
         assert r["inView"] == other and r["title"] == next(g["name"] for g in games if g["id"] == other)
         assert board.locator(f".sc-cta [data-game='{other}'], .sc-cta [data-room='{other}'], .sc-cta button[disabled]").count() == 1
@@ -216,16 +204,16 @@ try:
         assert abs(abs(moved) - 150) < 2, f"facing east the ribbon moved {moved}px for 150px along it"
         settled(board, "the drag facing east")
         board.wait_for_timeout(300)
-        shot(board, "lobby-showcase-east.png")
+        shot(board, "lobby-east.png")
         a("POST", "/face", {"edge": "south"})
         wait(lambda: not board.evaluate("document.getElementById('center').classList.contains('sideways')"), 3, "the lobby to face south")
         board.wait_for_timeout(700)
 
-        # Choose this game…: the classic window with the game's settings; a setting changed there reaches the game.
+        # Choose this game…: the window with the game's settings; a setting changed there reaches the game.
         game = next(g for g in games if g["id"] == "coin-flip")
         board.click(".sc-arrow.prev")  # any arrow: the card comes into sight when tapped
         settled(board, "before choosing")
-        board.evaluate("document.querySelector(\".sc-card[data-sc-focus='coin-flip']\").click()")
+        board.evaluate("document.querySelector(\".sc-card[data-tile='coin-flip']\").click()")
         wait(lambda: ribbon(board)["inView"] == "coin-flip", 3, "Coin Flip in view")
         r = settled(board, "Coin Flip into sight")
         mine = next((c for c in r["seen"] if c["id"] == "coin-flip"), None)
@@ -254,7 +242,7 @@ try:
         wait(lambda: len(a("GET", "/state")["players"]) == seated + 1, 5, "the AI player")
         wait(lambda: board.locator(".ready-list .chip").count() == seated + 1, 5, "the AI player's chip")
         board.wait_for_timeout(300)
-        shot(board, "lobby-showcase-chosen.png")
+        shot(board, "lobby-chosen.png")
         board.locator(".main.waiting [data-start]:not([disabled])").click()
         wait(lambda: a("GET", "/state")["phase"] == "active", 10, "the game to start")
         board.locator("#game-layer:not([hidden])").wait_for()
@@ -264,14 +252,14 @@ try:
         board.locator(".sc-card").first.wait_for()
         assert ribbon(board)["inView"] == "coin-flip", "back in the lobby the game that was played is not in view"
 
-        # The browser keeps the look; ?lobby=classic ends it.
-        board.goto(BASE + "/board/")
-        board.locator(".sc-card").first.wait_for()
-        board.goto(BASE + "/board/?lobby=classic")
-        board.locator(".games .tile").first.wait_for()
-        board.goto(BASE + "/board/")
-        board.locator(".games .tile").first.wait_for()
-        assert board.locator(".sc-card").count() == 0
+        # The pictures: the game's own poster, the one for the way the lobby faces; a house picture without one.
+        art = lambda: board.evaluate("(document.querySelector('.sc-art img.on') ?? {}).src ?? ''")
+        for gid, edge, want in (("holdem", "south", "/holdem/assets/lobby/wide.webp"), ("holdem", "east", "/holdem/assets/lobby/square.webp"),
+                                ("holdem", "north", "/holdem/assets/lobby/wide.webp"), (test["id"], "west", "/board/lobby/house-")):
+            a("POST", "/face", {"edge": edge})
+            show_game(board, gid)
+            wait(lambda: want in art(), 5, f"{gid} facing {edge}: {want}, not {art()}")
+        a("POST", "/face", {"edge": "south"})
         ctx.close()
 
         # Nobody at the board for a while: the lobby shows the next game; a touch ends that.
@@ -279,7 +267,7 @@ try:
         board = ctx.new_page()
         watch(board, "board, the tour")
         board.clock.install()
-        board.goto(BASE + "/board/?lobby=showcase")
+        board.goto(BASE + "/board/")
         board.locator(".sc-card").first.wait_for()
         start = ribbon(board)["inView"]
         board.clock.run_for(20_000)
@@ -304,7 +292,7 @@ try:
         board = ctx.new_page()
         watch(board, "board, reduce motion")
         board.clock.install()
-        board.goto(BASE + "/board/?lobby=showcase")
+        board.goto(BASE + "/board/")
         board.locator(".sc-card").first.wait_for()
         r = ribbon(board)
         board.click(".sc-arrow.next")
@@ -321,4 +309,4 @@ finally:
 if errors:
     print("BROWSER ERRORS:\n" + "\n".join(errors))
     sys.exit(1)
-print("ok: the showcase lobby shows every game, its ribbon follows the finger round and round, a game is chosen, set up and started from it, and the classic lobby is the default")
+print("ok: the lobby shows every game, its ribbon follows the finger round and round, a game is chosen, set up and started from it")
