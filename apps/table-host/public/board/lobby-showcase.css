@@ -71,6 +71,14 @@ html.lobby-showcase #center.sideways .sc-join > .join { padding: 16px 22px; }
 .sc-status.no { border-color: #c96a5a; color: #e8a596; }
 .sc-cta { margin-top: auto; display: flex; align-items: center; gap: 14px; }
 .sc-cta button { font-size: 1.02em; padding: .62em 1.5em; }
+/* A lower frame (a selected player's buttons or a notice take room) says less, rather than cut its button. */
+.sc-hero { container-type: size; }
+@container (max-height: 424px) { .sc-desc { -webkit-line-clamp: 2; } }
+@container (max-height: 399px) { .sc-desc { -webkit-line-clamp: 1; } }
+@container (max-height: 374px) { .sc-desc { display: none; } }
+@container (max-height: 720px) { html.lobby-showcase #center.sideways .sc-desc { -webkit-line-clamp: 2; } }
+@container (max-height: 675px) { html.lobby-showcase #center.sideways .sc-desc { -webkit-line-clamp: 1; } }
+@container (max-height: 630px) { html.lobby-showcase #center.sideways .sc-desc { display: none; } }
 /* The tour's clock: a line that fills while a game is shown. */
 .sc-tour { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 2; background: var(--brass); transform: scaleX(0); transform-origin: 0 50%; opacity: 0; }
 .sc-hero.touring .sc-tour { opacity: .75; animation: sc-tour-a var(--sc-tour-ms, 9s) linear both; }
