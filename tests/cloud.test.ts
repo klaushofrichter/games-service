@@ -83,7 +83,15 @@ describe("cloud service", () => {
     expect(await stick.text()).toMatch(/^# Game Table on a USB stick\n[\s\S]*## Write the stick/);
     expect((await fetch(`${base}/docs/install/other.md`)).status).toBe(404);
     const home = await (await fetch(`${base}/`)).text();
-    for (const os of ["windows", "macos", "linux", "usb-stick"]) expect(home).toContain(`href="/docs/install/${os}.md"`);
+    for (const os of ["windows", "macos", "linux", "usb-stick"]) expect(home).toContain(`href="/docs/install/${os}"`);
+    // The website's own pages of the guides, and downloads that start at once (D-513).
+    for (const f of ["windows.exe", "macos.pkg", "linux.tar.gz"]) expect(home).toContain(`<a class="get" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-${f}"`);
+    const page = await fetch(`${base}/docs/install/windows`);
+    expect(page.headers.get("content-type")).toMatch(/^text\/html/);
+    const html = await page.text();
+    expect(html).toContain("<title>How to install Game Table on Windows · Game Table</title>");
+    expect(html).not.toMatch(/\{\{\w+\}\}/);
+    expect((await fetch(`${base}/docs/install/other`)).status).toBe(404);
     expect(home).toContain('id="download-prompt"');
     // Only public repositories: no private game repository is named as a source.
     for (const t of [text, guide, local, ...guides]) expect(t).not.toMatch(/loopy-game|starforge-game|traders-game/);
