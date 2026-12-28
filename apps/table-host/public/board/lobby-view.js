@@ -3,14 +3,16 @@
 // is board.js's.
 import { esc, localFrame } from "/shared/board-kit.js";
 import {
-  CARD_STRIDE, CARD_WIDTH, COPY_STEPS, DRAG_START, RIBBON_LEAD, TOUR_EVERY_MS, TOUR_IDLE_MS, arrowTarget, blockedNote, cardPlace, gamePictures, glide, glideAt, goesRound, monogram,
-  moodColor, releaseSpeed, restAt, restStart, reveal, rulesDigest, shortNeed, tourNext,
+  CARD_STRIDE, CARD_WIDTH, COPY_STEPS, DRAG_START, RIBBON_LEAD, PAGE_GAP, TOUR_EVERY_MS, TOUR_IDLE_MS, arrowTarget, blockedNote, cardPlace, gamePictures, glide, glideAt, goesRound, monogram,
+  moodColor, releaseSpeed, restAt, restStart, reveal, rulesDigest, shortNeed, swipeGoes, tourNext,
 } from "/board/lobby.js";
 
+/** The game in view: its picture and its words. */
+const HERO = `<div class="sc-art" aria-hidden="true"><img alt=""><img alt=""></div><div class="sc-copy"></div>`;
 /** The lobby's parts; each is filled by itself and only when it changed, so the ribbon's pictures stay while the rest is drawn anew. */
 const SKELETON = `<section class="main lobby">
     <div class="sc-head"></div>
-    <div class="sc-hero"><div class="sc-art" aria-hidden="true"><img alt=""><img alt=""></div><div class="sc-copy"></div><div class="sc-tour" aria-hidden="true"></div></div>
+    <div class="sc-stage"><div class="sc-hero">${HERO}<div class="sc-tour" aria-hidden="true"></div></div></div>
     <div class="sc-ribbon">
       <button class="sc-arrow prev" data-sc-move="-1" aria-label="Earlier games">‹</button>
       <div class="sc-view"><div class="sc-track"></div></div>
@@ -35,6 +37,7 @@ export function createLobby(ctx) {
   let wasStill = false; // it stood still when last placed (few games): once it goes round it starts at its lead
   let anim = 0; // the ribbon moving by itself: its animation frame
   let drag = null; // a finger on the ribbon
+  let swipe = null; // a finger on the game in view, or that game on its way: { …, stage, beside: the next one's frame }
   let swallowClick = false;
   let lastInput = performance.now();
   let tour = { on: false, at: 0, steps: 0 };
@@ -101,8 +104,9 @@ export function createLobby(ctx) {
     const fresh = ctx.drawCenter(SKELETON);
     if (fresh) {
       const q = (s) => center.querySelector(s);
-      parts = { head: q(".sc-head"), hero: q(".sc-hero"), art: q(".sc-art"), copy: q(".sc-copy"), view: q(".sc-view"), track: q(".sc-track"), ribbon: q(".sc-ribbon"), tools: q(".sc-tools"), join: q(".sc-join") };
+      parts = { head: q(".sc-head"), stage: q(".sc-stage"), hero: q(".sc-hero"), art: q(".sc-art"), copy: q(".sc-copy"), view: q(".sc-view"), track: q(".sc-track"), ribbon: q(".sc-ribbon"), tools: q(".sc-tools"), join: q(".sc-join") };
       cards = [];
+      swipe = null;
     }
     const g = focused();
     focusId = g?.id ?? null;
@@ -122,9 +126,12 @@ export function createLobby(ctx) {
     readRules();
   }
 
-  function drawHero(g) {
-    parts.hero.className = `sc-hero ${g ? placeClass(g) : ""}${tour.on ? ` touring${tour.steps % 2 ? " again" : ""}` : ""}`;
-    if (!g) return void put(parts.copy, ""); // the games list has not come yet
+  /** The game in view; `into`: the frame beside it, for the game a swipe leads to. */
+  function drawHero(g, into = null) {
+    const { hero, copy, art: frame } = into ?? parts;
+    if (into) hero.className = `sc-hero beside ${placeClass(g)}`;
+    else hero.className = `sc-hero ${g ? placeClass(g) : ""}${tour.on ? ` touring${tour.steps % 2 ? " again" : ""}` : ""}`;
+    if (!g) return void put(copy, ""); // the games list has not come yet
     const d = digestOf(g);
     const mark = ctx.placeMark(g);
     const room = ctx.roomTile(g);
@@ -138,24 +145,24 @@ export function createLobby(ctx) {
       : room
         ? `<button class="primary" data-room="${esc(g.id)}">Make room for it…</button>`
         : `<button class="primary" disabled>Choose this game…</button>`;
-    put(parts.copy, `<div class="sc-marks">${mark ? `<span class="place eyebrow">${esc(mark)}</span>` : ""}${repo}</div>
+    put(copy, `<div class="sc-marks">${mark ? `<span class="place eyebrow">${esc(mark)}</span>` : ""}${repo}</div>
       <h2 class="sc-title${[...g.name].length > 16 ? " long" : ""}">${esc(g.name)}</h2>
       ${g.poster?.tagline || d.goal ? `<p class="sc-goal">${esc(g.poster?.tagline ?? d.goal)}</p>` : ""}
       ${desc ? `<p class="sc-desc">${esc(desc)}</p>` : ""}
       <div class="sc-facts"><span class="chip">${esc(ctx.playersLabel(g.players))}</span>${g.ai ? `<span class="chip">AI players</span>` : ""}${status}</div>
       <div class="sc-cta">${cta}</div>`);
-    fitCopy();
     const p = picturesOf(g);
     const art = artOf(p);
-    parts.hero.classList.toggle("full", art.full);
-    showArt(parts.art, art.url, p);
-    center.style.setProperty("--sc-mood", moods.get(moodKey(p)) || "");
+    hero.classList.toggle("full", art.full);
+    fitCopy(copy);
+    showArt(frame, art.url, p);
+    if (!into) center.style.setProperty("--sc-mood", moods.get(moodKey(p)) || "");
   }
 
   /** As many lines of the words as the frame has room for (a selected player's buttons or a notice make it lower). */
-  function fitCopy() {
-    if (!parts) return;
-    const el = parts.copy, last = el.lastElementChild;
+  function fitCopy(el = parts?.copy) {
+    if (!el) return;
+    const last = el.lastElementChild;
     if (!last) return;
     const room = el.clientHeight - parseFloat(getComputedStyle(el).paddingBottom); // (what flows over doesn't count the space below)
     for (const [desc, goal] of COPY_STEPS) {
@@ -166,7 +173,7 @@ export function createLobby(ctx) {
       if (last.offsetTop + last.offsetHeight <= room + 1) return;
     }
   }
-  document.fonts?.ready.then(fitCopy);
+  document.fonts?.ready.then(() => fitCopy());
   /** A picture in a frame of two layers: the new one fades in over the one before, once it is ready to be drawn. */
   function showArt(box, url, p) {
     const key = `${url}|${p.house ? p.hue : ""}`;
@@ -333,6 +340,92 @@ export function createLobby(ctx) {
   };
   addEventListener("pointerup", endDrag);
   addEventListener("pointercancel", endDrag);
+
+  // The game in view follows the finger too, with the next or the one before beside it (D-512): let go a quarter of the
+  // way or with a flick, that game comes into view; else it goes back. Its buttons are pressed as ever.
+  const swiped = (s, dx) => {
+    const way = Math.sign(dx);
+    if (way && way !== s.way) {
+      s.beside?.hero.remove();
+      s.way = way;
+      const n = ctx.games.length;
+      s.to = ctx.games[(ctx.games.findIndex((g) => g.id === focusId) - way + n) % n];
+      const hero = document.createElement("div");
+      hero.innerHTML = HERO;
+      s.stage.append(hero);
+      s.beside = { hero, art: hero.children[0], copy: hero.children[1] };
+      drawHero(s.to, s.beside);
+    }
+    s.dx = dx;
+    s.hero.style.transform = `translate3d(${dx}px,0,0)`;
+    if (s.beside) s.beside.hero.style.transform = `translate3d(${dx - s.way * s.width}px,0,0)`;
+  };
+  /** The swipe is over: the game it led to is in view (`goes`), or still the one from before. */
+  const endSwipe = (s, goes) => {
+    cancelAnimationFrame(s.frame);
+    if (swipe === s) swipe = null;
+    if (!s.stage.isConnected) return;
+    s.hero.style.transform = "";
+    if (goes) {
+      // Its picture is loaded: it takes its place at once, and the frame beside goes when that is drawn.
+      focus(s.to.id);
+      s.beside.hero.style.transform = "";
+    }
+    const done = () => {
+      s.beside?.hero.remove();
+      if (!swipe) s.stage.classList.remove("swiping");
+    };
+    if (goes) setTimeout(done, 120);
+    else done();
+  };
+  const settleSwipe = (s, goes) => {
+    const from = s.dx, to = goes ? s.way * s.width : 0;
+    const ms = ctx.reduceMotion() ? 0 : 120 + 200 * Math.abs(to - from) / s.width;
+    const t0 = performance.now();
+    s.goes = goes;
+    const step = (now) => {
+      const t = Math.min(1, Math.max(0, now - t0) / ms);
+      if (!(t < 1)) return endSwipe(s, goes);
+      swiped(s, from + (to - from) * easeOut(t));
+      s.frame = requestAnimationFrame(step);
+    };
+    if (ms) s.frame = requestAnimationFrame(step);
+    else endSwipe(s, goes);
+  };
+  center.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || !parts || !e.target.closest?.(".sc-stage")) return;
+    if (swipe && swipe.goes === undefined) return; // a second finger
+    if (swipe) endSwipe(swipe, swipe.goes); // still on its way: there at once
+    if (ctx.games.length < 2) return;
+    swipe = { id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: 0, way: 0, moving: false, dead: false, goes: undefined, samples: [], stage: parts.stage, hero: parts.hero, width: parts.stage.clientWidth + PAGE_GAP, toLocal: null, beside: null };
+  });
+  addEventListener("pointermove", (e) => {
+    const s = swipe;
+    if (!s || e.pointerId !== s.id || s.dead || s.goes !== undefined) return;
+    s.toLocal ??= localFrame(s.stage);
+    const d = s.toLocal(e.clientX - s.sx, e.clientY - s.sy);
+    if (!s.moving) {
+      if (Math.hypot(d.x, d.y) <= DRAG_START) return;
+      if (Math.abs(d.x) <= Math.abs(d.y) * 1.2) return void (s.dead = true);
+      s.moving = true;
+      s.stage.classList.add("swiping");
+    }
+    s.samples.push({ t: e.timeStamp, x: d.x });
+    if (s.samples.length > 12) s.samples.shift();
+    swiped(s, Math.max(-s.width, Math.min(s.width, d.x)));
+  });
+  const letGo = (e) => {
+    const s = swipe;
+    if (!s || e.pointerId !== s.id || s.goes !== undefined) return;
+    if (!s.moving && !s.dead) return void (swipe = null); // a tap
+    swallowClick = true;
+    setTimeout(() => (swallowClick = false), 400);
+    if (!s.moving) return void (swipe = null);
+    settleSwipe(s, e.type !== "pointercancel" && s.dx !== 0 && swipeGoes(s.dx, releaseSpeed(s.samples, e.timeStamp), s.width));
+  };
+  addEventListener("pointerup", letGo);
+  addEventListener("pointercancel", letGo);
+
   center.addEventListener("click", (e) => {
     if (swallowClick) return void (e.stopImmediatePropagation(), e.preventDefault(), (swallowClick = false));
     const b = e.target.closest?.("button");
@@ -360,7 +453,7 @@ export function createLobby(ctx) {
   // Nobody at the board for a while: the lobby shows its games one after another, until someone touches it. Not with
   // reduced motion, not under a window or the screensaver, and not on a page nobody sees.
   setInterval(() => {
-    if (!shown() || ctx.reduceMotion() || document.hidden || drag || anim) return;
+    if (!shown() || ctx.reduceMotion() || document.hidden || drag || swipe || anim) return;
     if (document.querySelector("#overlay-root > *, #gt-saver")) return void (lastInput = performance.now());
     const now = performance.now();
     if (now - lastInput < TOUR_IDLE_MS || (tour.on && now - tour.at < TOUR_EVERY_MS)) return;

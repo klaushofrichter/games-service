@@ -30,6 +30,14 @@
 .sc-head .cloud { margin: 8px 0 0; }
 
 /* ---------- the game in view ---------- */
+/* The stage holds it, and beside it the next one while a finger swipes to it (cut at the sides only then). */
+.sc-stage { position: relative; flex: 1 1 0; min-height: 0; touch-action: none; }
+.sc-stage.swiping { clip-path: inset(-60px 0); }
+:root .sc-stage > .sc-hero { position: absolute; inset: 0; }
+.sc-stage.swiping > .sc-hero { will-change: transform; }
+.sc-stage > .sc-hero.beside { pointer-events: none; }
+.sc-stage.swiping .sc-art img { transition: none; }
+.sc-hero img { -webkit-user-drag: none; }
 .sc-hero, :root .main.waiting > div:first-child {
   position: relative; flex: 1 1 0; min-height: 0; isolation: isolate; overflow: hidden;
   border-radius: 22px; border: 1px solid var(--felt-line); background: #0b1714;
@@ -74,8 +82,8 @@
 .sc-cta { margin-top: auto; display: flex; align-items: center; gap: 14px; }
 .sc-cta button { font-size: 1.02em; padding: .62em 1.5em; }
 /* The tour's clock: a line that fills while a game is shown. */
-.sc-tour { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 2; background: var(--brass); transform: scaleX(0); transform-origin: 0 50%; opacity: 0; }
-.sc-hero.touring .sc-tour { opacity: .75; animation: sc-tour-a var(--sc-tour-ms, 9s) linear both; }
+.sc-tour { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 2; background: #2f6457; transform: scaleX(0); transform-origin: 0 50%; opacity: 0; }
+.sc-hero.touring .sc-tour { opacity: .8; animation: sc-tour-a var(--sc-tour-ms, 18s) linear both; }
 .sc-hero.touring.again .sc-tour { animation-name: sc-tour-b; }
 @keyframes sc-tour-a { to { transform: scaleX(1); } }
 @keyframes sc-tour-b { to { transform: scaleX(1); } }

@@ -234,7 +234,14 @@ export const monogram = (name) =>
 /** Nobody touched the board this long (ms): the lobby starts showing its games one after another. */
 export const TOUR_IDLE_MS = 25_000;
 /** How long each game stays on the tour (ms). */
-export const TOUR_EVERY_MS = 9_000;
+export const TOUR_EVERY_MS = 18_000;
+
+// ---------- a swipe on the game in view ----------
+
+/** Between two games side by side while one is swiped to the other (px). */
+export const PAGE_GAP = 28;
+/** Let go here, does the swipe go on to the other game? A quarter of the way, or a flick that way (px/ms). */
+export const swipeGoes = (dx, speed, width) => Math.sign(speed || dx) === Math.sign(dx) && (Math.abs(dx) > width / 4 || Math.abs(speed) > 0.35);
 
 /**
  * The game the tour shows after the one at `index`: the next in the lobby's order, round the end, leaving out test

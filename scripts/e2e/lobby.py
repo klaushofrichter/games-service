@@ -10,6 +10,10 @@ mouse, which drives the same pointer events as a finger:
 - the ribbon follows the pointer 1:1 and runs on when let go (a flick), round and round with no card twice in sight; a
   drag is not a tap; a first movement across the ribbon is no drag; the arrows move it; a redraw of the lobby (an AI
   player joins) keeps the ribbon's cards and its place; facing east it follows the lobby's own left and right;
+- the game in view follows the pointer with the next one beside it, on every edge: a quarter of the way or a flick
+  brings that game into view, less goes back, and a swipe that starts on its button chooses nothing;
+- a player's plate tapped: a small window beside it, for every seat and edge clear of all plates and corner buttons,
+  turned as the lobby is; a tap elsewhere closes it;
 - Choose this game… opens the window with the game's settings; a setting changed there reaches the game; the chosen
   game's screen shows its picture and "In short"; + AI player seats one, Start game starts the game, and back in the
   lobby the game that was played is in view;
@@ -209,6 +213,64 @@ try:
         wait(lambda: not board.evaluate("document.getElementById('center').classList.contains('sideways')"), 3, "the lobby to face south")
         board.wait_for_timeout(700)
 
+        # The game in view follows the pointer (D-512), along the lobby's own left and right on every edge.
+        ids = [g["id"] for g in games]
+        turned = {"south": (1, 0), "east": (0, -1), "north": (-1, 0), "west": (0, 1)}  # the lobby's right, on the screen
+        def swipe(way, far, steps=10, hold_ms=150, frm=".sc-stage"):
+            """Press on the game in view and move `far` px along the lobby's `way` (-1: left, to the next game)."""
+            box = board.locator(frm).bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+            ux, uy = turned[a("GET", "/state")["frontEdge"]]
+            board.mouse.move(x, y)
+            board.mouse.down()
+            board.mouse.move(x + ux * way * far, y + uy * way * far, steps=steps)
+            board.wait_for_timeout(hold_ms)
+            beside = board.evaluate("document.querySelector('.sc-hero.beside .sc-title')?.textContent")
+            board.mouse.up()
+            wait(lambda: board.locator(".sc-stage.swiping, .sc-hero.beside").count() == 0, 3, "the swipe to come to rest")
+            return beside
+        name = lambda i: games[i % len(games)]["name"]
+        for edge in ("east", "north", "west", "south"):
+            a("POST", "/face", {"edge": edge})
+            board.wait_for_timeout(800)
+            i = ids.index(ribbon(board)["inView"])
+            assert swipe(-1, 330) == name(i + 1), f"facing {edge}: the next game is not beside the one in view"
+            r = ribbon(board)
+            assert r["inView"] == ids[(i + 1) % len(ids)] and r["title"] == name(i + 1), f"facing {edge}: a swipe left did not bring the next game: {r['title']}"
+            assert swipe(1, 330) == name(i) and ribbon(board)["inView"] == ids[i], f"facing {edge}: a swipe right did not go back"
+            swipe(-1, 90)
+            assert ribbon(board)["inView"] == ids[i], f"facing {edge}: a short, slow swipe changed the game"
+        swipe(-1, 120, steps=2, hold_ms=0)
+        assert ribbon(board)["inView"] == ids[(i + 1) % len(ids)], "a flick did not bring the next game"
+        swipe(1, 400, frm=".sc-cta button")
+        assert ribbon(board)["inView"] == ids[i] and board.locator(".dialog").count() == 0, "a swipe from the button chose the game"
+
+        # A selected player's buttons stand beside their plate, clear of every plate and corner button (D-512).
+        while len(a("GET", "/state")["players"]) < len(a("GET", "/state")["seatEdges"]):
+            a("POST", "/ai", {})
+        for edge in ("east", "north", "west", "south"):
+            a("POST", "/face", {"edge": edge})
+            board.wait_for_timeout(700)
+            for seat in range(board.locator("#seats > .seat").count()):
+                board.locator("#seats > .seat").nth(seat).click()
+                board.locator("#seat-menu [data-config]").wait_for()
+                assert board.locator("#seat-menu [data-remove]").count() == 1
+                bad = board.evaluate("""() => {
+                  const q = (e) => e.getBoundingClientRect(), m = q(document.querySelector('.seat-menu-box'));
+                  const on = [...document.querySelectorAll('#seats > .seat, #corners button')].filter((e) => e.offsetHeight).filter((e) => { const t = q(e); return Math.min(m.right, t.right) - Math.max(m.left, t.left) > 1 && Math.min(m.bottom, t.bottom) - Math.max(m.top, t.top) > 1; }).map((e) => e.className);
+                  if (m.left < 0 || m.top < 0 || m.right > innerWidth || m.bottom > innerHeight) on.push('the edge');
+                  return on;
+                }""")
+                assert not bad, f"facing {edge}, seat {seat}: the player's window lies on {bad}"
+                board.locator("#seats > .seat").nth(seat).click()  # the same plate again closes it
+                board.locator("#seat-menu").wait_for(state="hidden")
+        board.locator("#seats > .seat").nth(1).click()
+        shot(board, "lobby-player.png")
+        board.locator(".sc-heading .eyebrow").click()
+        assert board.locator("#seat-menu").is_hidden() and board.locator(".seat.selected").count() == 0, "a tap elsewhere did not close the player's window"
+        for pl in a("GET", "/state")["players"][1:]:
+            a("DELETE", f"/players/{pl['id']}")
+
         # Choose this game…: the window with the game's settings; a setting changed there reaches the game.
         game = next(g for g in games if g["id"] == "coin-flip")
         board.click(".sc-arrow.prev")  # any arrow: the card comes into sight when tapped
@@ -276,7 +338,9 @@ try:
         wait(lambda: ribbon(board)["inView"] != start, 3, "the tour's first game")
         second = ribbon(board)["inView"]
         assert board.locator(".sc-hero.touring").count() == 1
-        board.clock.run_for(10_000)
+        board.clock.run_for(12_000)
+        assert ribbon(board)["inView"] == second, "a game on the tour did not stay for its time"
+        board.clock.run_for(8_000)
         wait(lambda: ribbon(board)["inView"] not in (start, second), 3, "the tour's next game")
         toured = ribbon(board)["inView"]
         assert not next(g for g in games if g["id"] == toured).get("test"), "the tour shows a test game"

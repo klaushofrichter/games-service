@@ -33,6 +33,7 @@ import {
   reveal,
   rulesDigest,
   shortNeed,
+  swipeGoes,
   tourNext,
   wrap,
   // @ts-expect-error plain browser module without type declarations
@@ -283,5 +284,11 @@ describe("the tour", () => {
     expect(tourNext(-1, games)).toBe(0);
     expect(tourNext(0, [{ id: "a" }])).toBe(-1);
     expect(tourNext(0, [])).toBe(-1);
+  });
+  it("a swipe on the game in view goes on after a quarter of the way, or with a flick that way (D-512)", () => {
+    expect(swipeGoes(-300, 0, 1000)).toBe(true);
+    expect(swipeGoes(-200, 0, 1000)).toBe(false);
+    expect(swipeGoes(-60, -0.8, 1000)).toBe(true);
+    expect(swipeGoes(300, -0.8, 1000)).toBe(false); // flicked back
   });
 });
