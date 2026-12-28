@@ -535,29 +535,36 @@ def menu_picture(name, args):
     """Holds a boot menu open (arrow up: the first entry stays chosen, the countdown stops) and looks for Game Table's
     picture on it: its name's cream and its line's gold on a glow of felt. Nothing is started; the VM is ended."""
     vm = Vm(name, args)
-    seen, last = False, None
+    seen = held = False
+    shots = []
     try:
-        for _ in range(30):
+        for _ in range(40):
             vm.monitor("sendkey up")
-            f = vm.frame(f"{name}-frame")
+            f = vm.frame(f"{name}-frame-{len(shots)}")
             if not f:
                 continue
-            last = f
             mark = ppm_mark(f[5])
-            print(f"{name}: at {f[0]:5.1f} s ({f[3]}x{f[4]}): felt {f[2]:.2f}, name and line {mark:.3f}", flush=True)
-            if mark > 0.008 and 0.08 < f[2] < 0.5:
-                time.sleep(2)  # drawn completely
-                last = vm.frame(f"{name}-frame") or f
+            menu = mark > 0.008 and 0.08 < f[2] < 0.5
+            print(f"{name}: at {f[0]:5.1f} s ({f[3]}x{f[4]}): felt {f[2]:.2f}, name and line {mark:.3f}{', the picture' if menu else ''}", flush=True)
+            if menu:
                 seen = True
-                break
+                shots.append(f)
+                if len(shots) == 5:  # some 12 s on the menu, whose countdown is 3 s: it is held
+                    held = True
+                    break
+            elif seen:
+                break  # it went on to start: the key came too late for the countdown
     finally:
         vm.monitor("quit")
         try:
             vm.proc.wait(timeout=30)
         except subprocess.TimeoutExpired:
             vm.proc.kill()
-    if last:
-        ppm_to_png(last[5], os.path.join(OUT, f"screen-{name}.png"))
+    # The menu when first seen and when last seen (held: with its lines, the countdown stopped).
+    for label, f in (("first", shots[0] if shots else None), ("last", shots[-1] if len(shots) > 1 else None)):
+        if f:
+            ppm_to_png(f[5], os.path.join(OUT, f"screen-{name}-{label}.png"))
+    print(f"{name}: the menu was {'held open' if held else 'not held open'} ({len(shots)} looks at it)", flush=True)
     return seen
 
 
