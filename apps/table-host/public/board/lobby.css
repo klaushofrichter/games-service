@@ -8,7 +8,7 @@
 }
 :root #center.sideways:has(> .main.lobby),
 :root #center.sideways:has(> .main.waiting) {
-  width: 730px; height: 1250px; margin: -625px 0 0 -365px;
+  width: 712px; height: 1250px; margin: -625px 0 0 -356px;
   grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 16px;
 }
 /* The felt takes the colour of the game in view: a still glow, no blur and nothing that moves. */
