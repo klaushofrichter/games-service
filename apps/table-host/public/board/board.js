@@ -1695,6 +1695,7 @@ function openSettings() {
       ${(state.watchers ?? []).length ? `<div class="group player-colors watchers-group"><div class="eyebrow">Watching</div>${watcherRows()}<div class="faint group-note">${WATCHER_NOTE}</div></div>` : ""}
       ${gameSettings}
       ${tableRules}
+      ${privateGamesSetting()}
       ${items.length ? `<div class="group game-settings"><div class="eyebrow">${esc(state.game.name)}</div>${items.map((it, k) => {
         // A choice option's `hint` says what the chosen one means (D-246).
         const hint = it.type === "choice" ? it.options?.find((op) => op.value === it.value)?.hint ?? "" : it.hint ?? ""; // any item's `hint` (D-249)
@@ -1750,6 +1751,7 @@ function openSettings() {
     if (b.dataset.sound !== undefined) return void act("POST", "/display", { sound: state.display?.sound === false });
     if (b.dataset.ruleAway !== undefined) return void act("POST", "/rules", { awayToAi: Number(b.dataset.ruleAway) });
     if (b.dataset.ruleDistinct !== undefined) return void act("POST", "/rules", { distinctAiStyles: !(state.rules?.distinctAiStyles ?? true) });
+    if (b.dataset.gamesPage !== undefined) return void openGamesPage();
     if (b.dataset.joinCode !== undefined) return openJoinCode();
     if (b.dataset.screen !== undefined) return openScreenLink();
     if (b.dataset.screenBack !== undefined) return (close(), handBack());
@@ -2190,7 +2192,7 @@ function joinNote() {
  */
 const offNetwork = () => !!state.noNetwork && !(state.joinAnywhere && state.cloud?.status === "online");
 function noNetworkNote() {
-  const page = computerPageHere()
+  const page = computerPageHere() && !ownGamesPage()
     ? `<p>Connect it under Advanced › This computer: <b>${esc(state.computerPage.label)}</b>.</p><button data-computer-page>${esc(state.computerPage.label)}…</button>`
     : `<p>Connect it to a Wi-Fi or a network cable.</p>`;
   return `<div class="eyebrow">Not on a network</div>
@@ -3057,18 +3059,31 @@ function computerPageHere() {
  * set with the starter's commands, or on the USB stick's computer page (its button, above this row). The table's own
  * board only (the state of a remote board has no privateGames).
  */
-const PRIVATE_GAMES_GUIDE = "https://games.skylar.technology/docs/install/private-games.md";
+const PRIVATE_GAMES_GUIDE = "https://games.skylar.technology/docs/install/private-games";
 function privateGamesRow() {
   const pg = state?.privateGames;
   if (!pg || REMOTE) return "";
   const games = pg.packages.flatMap((p) => p.games.map((g) => `${g.name} ${g.version}`.trim()));
-  const where = computerPageHere() ? `set it on this computer's page: <b>${esc(state.computerPage.label)}</b>` : `set it with the starter: <span class="mono">game-table download-games --game-key … --save-game-key</span>`;
+  const where = ownGamesPage() ? "enter it here, or send it from a phone" : computerPageHere() ? `set it on this computer's page: <b>${esc(state.computerPage.label)}</b>` : `set it with the starter: <span class="mono">game-table download-games --game-key … --save-game-key</span>`;
   const text = pg.key
     ? `Game key <b>${esc(pg.key.prefix)}…</b>${pg.key.expiresAt ? `, downloads until ${esc(pg.key.expiresAt.slice(0, 10))}` : ""}${games.length ? ` · ${esc(games.join(", "))}` : " · no games downloaded with it yet"}`
     : games.length
       ? `No game key saved; installed with one before: ${esc(games.join(", "))}`
       : `No game key: private games need one (<a href="${PRIVATE_GAMES_GUIDE}" target="_blank" rel="noopener">how to get one</a>); ${where}`;
-  return `<div class="row" data-private-games><span>Private games <span class="faint">· ${text}</span></span></div>`;
+  // The page of an installed table is about these only (D-516), so its button stands here; the stick's has more on it.
+  return `<div class="row" data-private-games><span>Private games <span class="faint">· ${text}</span></span>${ownGamesPage() ? gamesPageButton() : ""}</div>`;
+}
+/** Whether this computer's page is the installed packages' page for the game key (scripts/package/games-page.ts). */
+const ownGamesPage = () => computerPageHere() && !!state.computerPage.games;
+const gamesPageButton = () => `<button data-games-page>${state.privateGames?.key ? "Game key…" : "Enter a game key…"}</button>`;
+const openGamesPage = () => (location.href = new URL("#games", state.computerPage.url).href);
+/** Settings › Private games (D-516): the way to enter a game key on this computer, also from a phone. */
+function privateGamesSetting() {
+  if (!computerPageHere() || !state.privateGames) return "";
+  const { key, packages } = state.privateGames;
+  const n = packages.reduce((sum, p) => sum + p.games.length, 0);
+  const text = key || n ? `${n} ${n === 1 ? "game" : "games"} on this computer${key?.expiresAt ? `; the key downloads new versions until ${esc(key.expiresAt.slice(0, 10))}` : ""}` : "With a game key; paste it here or send it from a phone";
+  return `<div class="group"><div class="eyebrow">Private games</div><div class="row"><span>${text}</span>${gamesPageButton()}</div></div>`;
 }
 
 /**
@@ -3112,7 +3127,7 @@ function openAdvanced() {
         ${it.hint ? `<div class="faint" style="font-size:.7em;margin-top:6px">${esc(it.hint)}</div>` : ""}`).join("")}</div>`}
       ${(state.canQuit || computerPageHere() || state.privateGames) && !REMOTE ? `<div class="group"><div class="eyebrow">${onScreen ? "The table's computer" : "This computer"}</div>
         ${privateGamesRow()}
-        ${computerPageHere() ? `<div class="row"><span>${esc(state.computerPage.label)} <span class="faint">· a page of this computer, in this window; it leads back to the board</span></span><button data-adv="computer">Open…</button></div>` : ""}
+        ${computerPageHere() && !ownGamesPage() ? `<div class="row"><span>${esc(state.computerPage.label)} <span class="faint">· a page of this computer, in this window; it leads back to the board</span></span><button data-adv="computer">Open…</button></div>` : ""}
         ${state.canQuit ? `<div class="row"><span>Quit the table <span class="faint">· stops Game Table on ${onScreen ? "the table's computer (this screen only shows its board)" : "this computer"}; a game that is on ends</span></span><button data-adv="quit">Quit the table…</button></div>` : ""}</div>` : ""}
       ${serviceSettings()}
       ${versionsGroup(platform)}
@@ -3133,6 +3148,7 @@ function openAdvanced() {
     if (a === "logs") return (close(), openGameLogs());
     if (a === "live") return (close(), openLiveStatus());
     if (a === "quit") return (close(), quitTable());
+    if (b?.dataset.gamesPage !== undefined && computerPageHere()) return void openGamesPage();
     if (a === "computer" && computerPageHere()) return void (location.href = state.computerPage.url);
     if (a === "data") return (close(), openGameData());
     if (b?.dataset.accessCode !== undefined) return openCodePad();

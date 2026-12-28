@@ -31,6 +31,7 @@ import { compareVersions } from "../../packages/protocol/src/game-version.ts";
 import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, type ScreenOptionsGiven } from "../../apps/table-host/src/screen-options.ts";
 import { downloadExit, EXIT, forgetGameKey, installedPackages, removeKeyPackages, restoreSwap, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
 
+import { gamesPage, type GamesPage } from "./games-page.ts";
 import { answered, handedOver, handOver, platforms } from "./platform-update.ts";
 
 const OWNER = "klaushofrichter";
@@ -1205,6 +1206,12 @@ async function main() {
   const { env, phones } = await buildEnv(o, version, dataDir, gamesDir);
   // What the board's Advanced › This computer says of private games (D-417): never the key, only its start.
   env.TABLE_PRIVATE_GAMES = JSON.stringify(await privateGamesSummary(home, reposDir));
+  // The page for the game key (D-516); the USB stick has its own (D-417).
+  let page: GamesPage | null = null;
+  if (!env.TABLE_COMPUTER_PAGE && !o.smokeTest) {
+    page = await gamesPage({ starter: { program: [process.execPath, fileURLToPath(import.meta.url)], options: ["--home", home, "--branch", o.branch] }, env, board: `http://localhost:${o.port}/board/`, restart: () => restart() }).catch((e: Error) => (note(`Private games can't be set from the board: ${e.message}`), null));
+    if (page) Object.assign(env, { TABLE_COMPUTER_PAGE: page.url, TABLE_COMPUTER_PAGE_LABEL: "Private games (game key)", TABLE_COMPUTER_PAGE_GAMES: "1" });
+  }
 
   say("");
   say(`Game Table ${version} on this computer`);
@@ -1224,22 +1231,51 @@ async function main() {
   if (!o.smokeTest) say(isMac ? "Stop with Ctrl+C, or close this window and click Terminate when Terminal asks." : "Stop with Ctrl+C or by closing this window.");
   say("");
 
-  const child: ChildProcess = spawn(process.execPath, [join(runtime, "apps", "table-host", "src", "main.ts")], {
+  const startTable = (): ChildProcess => spawn(process.execPath, [join(runtime, "apps", "table-host", "src", "main.ts")], {
     cwd: runtime,
     env,
     stdio: o.smokeTest ? ["ignore", "pipe", "pipe"] : "inherit",
   });
+  let child = startTable();
   let output = "";
   child.stdout?.on("data", (d) => (output += d));
   child.stderr?.on("data", (d) => (output += d));
   let exited = false;
   child.on("exit", () => (exited = true));
+  /** Its end is the starter's, unless it only makes room for the next one (`restart`). */
+  const endWith = (table: ChildProcess) => {
+    const end = (code: number | null) => { if (table === child) process.exit(code ?? 0); };
+    if (table.exitCode !== null) end(table.exitCode);
+    else table.on("exit", end);
+  };
+  /** The table again with the private games there are now (D-516), without a download. True once it answers. */
+  async function restart(): Promise<boolean> {
+    say("Starting the table again with the private games there are now ...");
+    const old = child;
+    const gone = new Promise<void>((ok) => (old.exitCode !== null ? ok() : void old.on("exit", () => ok())));
+    child = null!; // (whatever ends now is not the end)
+    // As Quit on the board does, so what it keeps is written, on Windows too; else by a signal.
+    await fetch(`http://127.0.0.1:${o.port}/api/v1/quit`, { method: "POST", headers: { "x-table-key": env.TABLE_KEY! }, signal: AbortSignal.timeout(3000) }).catch(() => old.kill("SIGTERM"));
+    const late = setTimeout(() => old.kill("SIGKILL"), 10_000);
+    await gone;
+    clearTimeout(late);
+    const pkgs = (await installedPackages(reposDir)).map((p) => p.repository);
+    await buildGamesFolder(home, runtime, reposDir, [...new Set([...have, ...pkgs])].filter((r) => existsSync(join(repoDir(reposDir, r).dir, "games"))));
+    env.TABLE_PRIVATE_GAMES = JSON.stringify(await privateGamesSummary(home, reposDir));
+    child = startTable();
+    endWith(child);
+    for (let i = 0; i < 120; i++) {
+      if (await health(o.port)) return true;
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+    return false;
+  }
   // Closing the Terminal window sends SIGHUP: the table host stops with the launcher, whichever signal ends it.
-  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => child.kill(sig === "SIGHUP" ? "SIGTERM" : sig));
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => (child ? child.kill(sig === "SIGHUP" ? "SIGTERM" : sig) : process.exit(1)));
   let kiosk: ChildProcess | null = null;
   process.on("exit", () => {
     kiosk?.kill("SIGTERM");
-    if (!exited) child.kill("SIGTERM");
+    child?.kill("SIGTERM"); // (nothing happens to one that has ended)
   });
 
   let up = false;
@@ -1271,7 +1307,7 @@ async function main() {
     const startedAt = Date.now();
     kiosk.on("exit", () => {
       kiosk = null;
-      if (exited) return;
+      if (child && child.exitCode !== null) return;
       // Gone at once (a profile it can't write, another browser that took the window over, D-357): it never showed the
       // board, so the table stays and the board opens in the usual browser.
       if (kioskExitMeans(Date.now() - startedAt) === "fallback") {
@@ -1279,13 +1315,14 @@ async function main() {
         openBrowser(`http://localhost:${o.port}/board/`);
         return;
       }
-      child.kill("SIGTERM");
+      if (child) child.kill("SIGTERM");
+      else process.exit(0); // (closed while the table was starting again)
     });
   } else if (o.open) {
     openBrowser(`http://localhost:${o.port}/board/`);
     say(`No board window? Open http://localhost:${o.port}/board/ in a browser on this computer.`);
   }
-  child.on("exit", (code) => process.exit(code ?? 0));
+  endWith(child);
 }
 
 // (Started as the program; a test imports its parts without starting a table.)
