@@ -1,0 +1,384 @@
+// The showcase lobby on the page (an experiment, off by default; see lobby-showcase.js): the game in view with its
+// picture, the ribbon of all games, and the briefing of the game that is up next. board.js loads this file only when
+// the showcase is asked for, and hands it what the classic lobby uses too (`ctx`), so both show the same facts and
+// their buttons do the same: a button with data-game or data-room is board.js's, as on a classic tile.
+import { esc, localFrame } from "/shared/board-kit.js";
+import { releaseSpeed } from "/board/games-pager.js";
+import { WALLPAPERS, wallpaperUrl } from "/board/saver.js";
+import {
+  CARD_STRIDE, CARD_WIDTH, DRAG_START, RIBBON_LEAD, TOUR_EVERY_MS, TOUR_IDLE_MS, arrowTarget, cardPlace, gamePictures, glide, glideAt, goesRound, monogram,
+  moodColor, restAt, restStart, reveal, rulesDigest, tourNext,
+} from "/board/lobby-showcase.js";
+
+/** The lobby's parts; each is filled by itself and only when it changed, so the ribbon's pictures stay while the rest is drawn anew. */
+const SKELETON = `<section class="main showcase">
+    <div class="sc-head"></div>
+    <div class="sc-hero"><div class="sc-art" aria-hidden="true"><img alt=""><img alt=""></div><div class="sc-copy"></div><div class="sc-tour" aria-hidden="true"></div></div>
+    <div class="sc-ribbon">
+      <button class="sc-arrow prev" data-sc-move="-1" aria-label="Earlier games">‹</button>
+      <div class="sc-view"><div class="sc-track"></div></div>
+      <button class="sc-arrow next" data-sc-move="1" aria-label="More games">›</button>
+    </div>
+    <div class="sc-tools"></div>
+  </section><div class="sc-join"></div>`;
+
+const capital = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
+/** Words of the rules for players as markup: escaped, with their `**bold**` kept. */
+const withBold = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+const easeOut = (t) => 1 - (1 - t) ** 3;
+
+export async function createShowcase(ctx) {
+  const { center } = ctx;
+  const root = document.documentElement;
+  root.classList.add("lobby-showcase");
+  // The look's own style sheet, there before the first lobby is drawn.
+  await new Promise((done) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/board/lobby-showcase.css";
+    link.onload = link.onerror = done;
+    document.head.appendChild(link);
+  });
+
+  let focusId = null; // the game in view
+  let parts = null; // the skeleton's elements, while it is in the page
+  let cards = []; // the ribbon's cards, in the games' order: { id, el, html }
+  let x = -RIBBON_LEAD; // where the ribbon is (px along its track)
+  let round = false; // whether it goes round
+  let wasStill = false; // it stood still when last placed (few games): once it goes round it starts at its lead
+  let anim = 0; // the ribbon moving by itself: its animation frame
+  let drag = null; // a finger on the ribbon
+  let swallowClick = false;
+  let lastInput = performance.now();
+  let tour = { on: false, at: 0, steps: 0 };
+
+  // ---------- what the games say and show ----------
+  const digests = new Map(); // a game's rules address → what they say (null while they are read; nothing when they can't be)
+  const NO_DIGEST = rulesDigest("");
+  const digestOf = (g) => (g?.howToPlay && digests.get(g.howToPlay)) || NO_DIGEST;
+  function readRules() {
+    for (const g of ctx.games) {
+      if (!g.howToPlay || digests.has(g.howToPlay)) continue;
+      digests.set(g.howToPlay, null);
+      fetch(g.howToPlay)
+        .then((r) => (r.ok ? r.text() : ""))
+        .catch(() => "")
+        .then((text) => {
+          digests.set(g.howToPlay, rulesDigest(text));
+          later();
+        });
+    }
+  }
+  /** One redraw for everything that arrived meanwhile (rules read, colours taken). */
+  let pending = 0;
+  function later() {
+    if (pending) return;
+    pending = setTimeout(() => ((pending = 0), redraw()), 60);
+  }
+  const picturesOf = (g) => gamePictures(g, digestOf(g), WALLPAPERS, wallpaperUrl, ctx.games.map((k) => k.id));
+
+  /** A picture's own colour, taken once it has loaded: the glow behind the game in view. */
+  const moods = new Map();
+  function takeMood(img, key, hue) {
+    if (moods.has(key)) return;
+    try {
+      const c = document.createElement("canvas");
+      c.width = 16;
+      c.height = 9;
+      const g2 = c.getContext("2d", { willReadFrequently: true });
+      g2.drawImage(img, 0, 0, 16, 9);
+      moods.set(key, moodColor(g2.getImageData(0, 0, 16, 9).data, hue));
+    } catch {
+      moods.set(key, "");
+    }
+    later();
+  }
+  const moodKey = (p) => `${p.pictures[0]}|${p.house ? p.hue : 0}`;
+
+  // ---------- drawing ----------
+  const put = (el, html) => {
+    if (el.__html === html) return false;
+    el.innerHTML = el.__html = html;
+    return true;
+  };
+  const shown = () => !center.hidden && !!center.querySelector(":scope > .main.showcase");
+  /** Draw anew what the showcase has on the page: the lobby, or the screen of the game that is up next (board.js's). */
+  const redraw = () => (shown() ? drawLobby() : !center.hidden && center.querySelector(":scope > .main.waiting .sc-ready-art") ? ctx.render() : undefined);
+  const focused = () => ctx.games.find((g) => g.id === focusId) ?? ctx.games[0] ?? null;
+  const placeClass = (g) => `${g.lobby && g.lobby !== "standard" ? g.lobby : ""} ${g.test ? "test-game" : ""} ${g.private ? "private" : ""} ${g.selectable ? "" : ctx.roomTile(g) ? "room" : "blocked"}`;
+
+  function drawLobby() {
+    const { state, games } = ctx;
+    const fresh = ctx.drawCenter(SKELETON);
+    if (fresh) {
+      const q = (s) => center.querySelector(s);
+      parts = { head: q(".sc-head"), hero: q(".sc-hero"), art: q(".sc-art"), copy: q(".sc-copy"), view: q(".sc-view"), track: q(".sc-track"), ribbon: q(".sc-ribbon"), tools: q(".sc-tools"), join: q(".sc-join") };
+      cards = [];
+    }
+    const g = focused();
+    focusId = g?.id ?? null;
+    const humans = state.players.filter((p) => p.kind === "human").length;
+    put(parts.head, `<div class="title-row"><div class="sc-heading"><span class="eyebrow">${esc(state.tableName)}</span><h1>Pick a game</h1>
+        <span class="sub">${games.length} games · ${humans ? `${humans} at the table · tap a seat, then another to move a player` : "scan the code to take a seat"}${ctx.remoteNote()}</span></div>
+        <span class="code-warning">${ctx.codeWarning()}</span></div>${ctx.cloudNotice()}`);
+    drawHero(g);
+    drawRibbon(games);
+    // Back in the lobby (after a game, or from the game that was up next): the game in view is in sight on the ribbon.
+    if (fresh && round && !drag) {
+      const c = cards.find((k) => k.id === focusId);
+      if (c) ((x = restAt(reveal(c.at, x, viewWidth()), cards.length)), place());
+    }
+    put(parts.tools, ctx.toolbar());
+    put(parts.join, ctx.joinPanel());
+    readRules();
+  }
+
+  function drawHero(g) {
+    parts.hero.className = `sc-hero ${g ? placeClass(g) : ""}${tour.on ? ` touring${tour.steps % 2 ? " again" : ""}` : ""}`;
+    if (!g) return void put(parts.copy, ""); // the games list has not come yet
+    const d = digestOf(g);
+    const mark = ctx.placeMark(g);
+    const room = ctx.roomTile(g);
+    const desc = ctx.withSettings(g.description, g.settings, {}, { hints: false });
+    const repo = g.extra ? `<span class="repo">${esc(g.repo ?? "added")}${g.private ? " · private" : ""}</span>` : "";
+    const status = g.selectable
+      ? `<span class="chip sc-status ${g.needs?.length ? "wait" : "ok"}">${esc(ctx.tileHint(g))}</span>`
+      : `<span class="chip sc-status no">${esc(capital(g.reasons[0]))}</span>`;
+    const cta = g.selectable
+      ? `<button class="primary" data-game="${esc(g.id)}">Choose this game…</button>`
+      : room
+        ? `<button class="primary" data-room="${esc(g.id)}">Make room for it…</button>`
+        : `<button class="primary" disabled>Choose this game…</button>`;
+    put(parts.copy, `<div class="sc-marks">${mark ? `<span class="place eyebrow">${esc(mark)}</span>` : ""}${repo}</div>
+      <h2 class="sc-title${[...g.name].length > 16 ? " long" : ""}">${esc(g.name)}</h2>
+      ${d.goal ? `<p class="sc-goal">${esc(d.goal)}</p>` : ""}
+      <p class="sc-desc">${esc(desc)}</p>
+      <div class="sc-facts"><span class="chip">${esc(ctx.playersLabel(g.players))}</span>${g.ai ? `<span class="chip">AI players</span>` : ""}${status}</div>
+      <div class="sc-cta">${cta}</div>`);
+    const p = picturesOf(g);
+    showArt(parts.art, p.pictures[0], p);
+    center.style.setProperty("--sc-mood", moods.get(moodKey(p)) || "");
+  }
+
+  /** A picture in a frame of two layers: the new one fades in over the one before, once it is ready to be drawn. */
+  function showArt(box, url, p) {
+    const key = `${url}|${p.house ? p.hue : ""}`;
+    if (box.__key === key) return;
+    box.__key = key;
+    const [a, b] = box.children;
+    const old = a.classList.contains("on") ? a : b.classList.contains("on") ? b : null;
+    const next = old === a ? b : a;
+    next.className = p.house ? "house" : "";
+    next.style.filter = p.house && p.hue ? `hue-rotate(${p.hue}deg)` : "";
+    const show = () => {
+      if (box.__key !== key) return;
+      next.classList.add("on");
+      old?.classList.remove("on");
+      if (next.naturalWidth) takeMood(next, moodKey(p), p.house ? p.hue : 0);
+    };
+    next.src = url;
+    (next.decode ? next.decode() : Promise.reject()).then(show, () => (next.complete ? show() : (next.onload = next.onerror = show)));
+  }
+
+  const cardHtml = (g) => {
+    const p = picturesOf(g);
+    const mark = ctx.placeMark(g);
+    return `<button class="sc-card ${placeClass(g)}${p.house ? " house" : ""}" data-sc-focus="${esc(g.id)}">
+        <span class="sc-thumb"><img alt="" loading="lazy" decoding="async" draggable="false" src="${esc(p.pictures[0])}"${p.house && p.hue ? ` style="filter:hue-rotate(${p.hue}deg)"` : ""}>${p.house ? `<span class="sc-mono">${esc(monogram(g.name))}</span>` : ""}</span>
+        ${mark ? `<span class="sc-flag">${esc(mark)}</span>` : ""}
+        <span class="sc-name">${esc(g.name)}</span><span class="sc-dot ${g.selectable ? (g.needs?.length ? "wait" : "ok") : "no"}" aria-hidden="true"></span></button>`;
+  };
+
+  function drawRibbon(games) {
+    const same = cards.length === games.length && cards.every((c, i) => c.id === games[i].id);
+    if (!same) {
+      const html = games.map(cardHtml);
+      parts.track.innerHTML = html.join("");
+      cards = games.map((g, i) => ({ id: g.id, el: parts.track.children[i], html: html[i] }));
+    } else {
+      games.forEach((g, i) => {
+        const html = cardHtml(g);
+        const c = cards[i];
+        if (c.html === html) return;
+        c.el.insertAdjacentHTML("afterend", html);
+        const el = c.el.nextElementSibling;
+        c.el.remove();
+        (c.el = el), (c.html = html);
+      });
+    }
+    for (const c of cards) {
+      c.el.classList.toggle("on", c.id === focusId);
+      c.el.setAttribute("aria-pressed", String(c.id === focusId));
+    }
+    place(true);
+  }
+
+  // ---------- the ribbon's place ----------
+  const viewWidth = () => parts.view.clientWidth;
+  /** Put the track and its cards where `x` says; `all`: every card anew (after a redraw). */
+  function place(all = false) {
+    if (!parts) return;
+    const n = cards.length;
+    const view = viewWidth();
+    round = goesRound(n, view);
+    if (!round) x = restStart(n, view);
+    else if (wasStill) x = -RIBBON_LEAD;
+    wasStill = !round;
+    parts.ribbon.classList.toggle("still", !round);
+    parts.track.style.transform = `translate3d(${-x}px,0,0)`;
+    cards.forEach((c, i) => {
+      const at = round ? cardPlace(i, n, x) : i * CARD_STRIDE;
+      if (!all && c.at === at) return;
+      c.at = at;
+      c.el.style.left = `${at}px`;
+    });
+  }
+  const moveTo = (to) => ((x = to), place());
+  function stop() {
+    if (!anim) return false;
+    cancelAnimationFrame(anim);
+    anim = 0;
+    return true;
+  }
+  /** At rest: the numbers small again (a ribbon that went round many times), and no layer kept for moving. */
+  function rest() {
+    anim = 0;
+    parts?.track.classList.remove("moving");
+    if (round) moveTo(restAt(x, cards.length));
+  }
+  /** Move the ribbon by itself: `at(t)` says where it is after t of `ms`. */
+  function run(at, ms) {
+    stop();
+    if (!parts || !(ms > 0) || ctx.reduceMotion()) return void (moveTo(at(ms)), rest());
+    parts.track.classList.add("moving");
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(ms, now - t0);
+      moveTo(at(t));
+      if (t < ms) anim = requestAnimationFrame(step);
+      else rest();
+    };
+    anim = requestAnimationFrame(step);
+  }
+  const slideTo = (to, ms = 320) => {
+    const from = x;
+    if (to !== from) run((t) => from + (to - from) * easeOut(t / ms), ms);
+  };
+  /** Bring a game's card into sight, the shorter way round. */
+  function bringIntoView(id, ms) {
+    const c = cards.find((k) => k.id === id);
+    if (!c || !round) return;
+    const view = viewWidth();
+    const length = cards.length * CARD_STRIDE;
+    const ways = [c.at, c.at - length, c.at + length].map((at) => reveal(at, x, view, CARD_WIDTH));
+    slideTo(ways.reduce((best, to) => (Math.abs(to - x) < Math.abs(best - x) ? to : best)), ms);
+  }
+
+  function focus(id, { byTour = false } = {}) {
+    if (!ctx.games.some((g) => g.id === id)) return;
+    focusId = id;
+    tour = { on: byTour, at: performance.now(), steps: tour.steps + 1 };
+    redraw();
+    bringIntoView(id, byTour ? 700 : 320);
+  }
+
+  // ---------- touch ----------
+  // The ribbon follows the finger along the lobby's own left and right, however the board is turned (as the classic
+  // pages do, D-295), and runs out when let go. The first movement decides: along the ribbon it is a drag, else it
+  // never becomes one. A drag is not a tap: the card under the finger is not chosen.
+  const input = () => {
+    lastInput = performance.now();
+    if (tour.on) ((tour.on = false), parts?.hero.classList.remove("touring"));
+  };
+  for (const type of ["pointerdown", "pointermove", "keydown", "wheel"]) addEventListener(type, input, { capture: true, passive: true });
+  addEventListener("pointerdown", () => (swallowClick = false), true);
+  center.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || drag || !parts || !e.target.closest?.(".sc-view")) return;
+    const stopped = stop();
+    if (stopped) rest();
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: x, moving: false, dead: !round, stopped, samples: [], frame: null };
+  });
+  addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id || drag.dead || !parts) return;
+    drag.frame ??= localFrame(parts.view);
+    const d = drag.frame(e.clientX - drag.sx, e.clientY - drag.sy);
+    if (!drag.moving) {
+      if (Math.hypot(d.x, d.y) <= DRAG_START) return;
+      if (Math.abs(d.x) <= Math.abs(d.y) * 1.2) return void (drag.dead = true);
+      drag.moving = true;
+      parts.track.classList.add("moving");
+    }
+    drag.samples.push({ t: e.timeStamp, x: d.x });
+    if (drag.samples.length > 12) drag.samples.shift();
+    moveTo(drag.x0 - d.x);
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { moving, dead, stopped, samples } = drag;
+    drag = null;
+    if (!moving && !(dead && round) && !stopped) return; // a tap
+    swallowClick = true; // the click that follows the lifted finger
+    setTimeout(() => (swallowClick = false), 400);
+    if (!moving) return;
+    const from = x;
+    const { distance, ms } = e.type === "pointercancel" ? { distance: 0, ms: 0 } : glide(-releaseSpeed(samples, e.timeStamp));
+    if (ms) run((t) => from + glideAt(distance, t), ms);
+    else rest();
+  };
+  addEventListener("pointerup", endDrag);
+  addEventListener("pointercancel", endDrag);
+  center.addEventListener("click", (e) => {
+    if (swallowClick) return void (e.stopImmediatePropagation(), e.preventDefault(), (swallowClick = false));
+    const b = e.target.closest?.("button");
+    if (!b || !parts) return;
+    if (b.dataset.scMove) return void slideTo(arrowTarget(x, Number(b.dataset.scMove), viewWidth()), 380);
+    const id = b.dataset.scFocus;
+    if (!id) return;
+    // A tap on the card of the game in view goes on as its button does; any other card comes into view.
+    if (id !== focusId) return void focus(id);
+    parts.copy.querySelector("[data-game], [data-room]")?.click();
+  }, true);
+
+  // A wheel or two fingers on a trackpad (a table tried on a desk) move the ribbon too.
+  let wheelRest = 0;
+  center.addEventListener("wheel", (e) => {
+    if (!parts || !round || drag || !e.target.closest?.(".sc-view")) return;
+    stop();
+    const d = localFrame(parts.view)(e.deltaX, e.deltaY);
+    moveTo(x + (Math.abs(d.x) > Math.abs(d.y) ? d.x : d.y));
+    clearTimeout(wheelRest);
+    wheelRest = setTimeout(rest, 200);
+  }, { passive: true });
+
+  // ---------- the tour ----------
+  // Nobody at the board for a while: the lobby shows its games one after another, until someone touches it. Not with
+  // reduced motion, not under a window or the screensaver, and not on a page nobody sees.
+  setInterval(() => {
+    if (!shown() || ctx.reduceMotion() || document.hidden || drag || anim) return;
+    if (document.querySelector("#overlay-root > *, #gt-saver")) return void (lastInput = performance.now());
+    const now = performance.now();
+    if (now - lastInput < TOUR_IDLE_MS || (tour.on && now - tour.at < TOUR_EVERY_MS)) return;
+    const next = tourNext(ctx.games.findIndex((g) => g.id === focusId), ctx.games);
+    if (next >= 0) focus(ctx.games[next].id, { byTour: true });
+  }, 1000);
+  root.style.setProperty("--sc-tour-ms", `${TOUR_EVERY_MS}ms`);
+
+  // ---------- the game that is up next ----------
+  /**
+   * What the showcase adds to the screen of the chosen game (board.js draws it): its picture and "In short" from its
+   * rules for players, to read while the others get ready.
+   */
+  function readyHtml(game) {
+    const g = ctx.games.find((k) => k.id === game?.id);
+    if (!g) return "";
+    readRules();
+    focusId = g.id; // back in the lobby, the game that was chosen is the one in view
+    const d = digestOf(g);
+    const p = picturesOf(g);
+    const url = p.pictures[1] ?? p.pictures[0];
+    center.style.setProperty("--sc-mood", moods.get(moodKey(p)) || "");
+    return `<div class="sc-ready-art${p.house ? " house" : ""}" aria-hidden="true"><img alt="" decoding="sync" src="${esc(url)}"${p.house && p.hue ? ` style="filter:hue-rotate(${p.hue}deg)"` : ""}></div>
+      ${d.inShort.length ? `<div class="sc-short"><div class="eyebrow">In short</div><ul>${d.inShort.slice(0, 5).map((s) => `<li>${withBold(s)}</li>`).join("")}</ul></div>` : d.goal ? `<div class="sc-short"><p>${esc(d.goal)}</p></div>` : ""}`;
+  }
+  return { drawLobby, readyHtml };
+}
