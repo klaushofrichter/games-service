@@ -288,7 +288,7 @@ connected: the first start with `--service` also sends the logs of games played 
 ## Update and remove
 
 - **Update the games:** every start brings the games up to date.
-- **Update Game Table itself:** from version 2026.12.28.1 on, every start with the internet does it (D-502). By hand, for an older
+- **Update Game Table itself:** from version 2026.12.29.1 on, every start with the internet does it (D-502). By hand, for an older
   version or a newer Node.js: stop the table, then install the newest `game-table-windows.exe` over the old one.
   Your games, the table's key and its logs stay.
 - **Remove:** stop the table first (close its window, or Ctrl+C). Then Settings › Apps › Installed apps › *Game Table* › Uninstall. Downloads and the table's data stay in

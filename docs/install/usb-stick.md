@@ -26,7 +26,7 @@ computer is as it was (D-414).
   itself, with its built-in games, and keeps them in its memory. If a new version of Game Table doesn't start, the stick
   goes back to the one before it. The system round the table (Linux, the browser, the Wi-Fi page) stays as it was
   written: a newer one means writing the stick again (which starts its memory afresh). Sticks with a version
-  before 2026.12.28.1 (on the board: *Advanced*, *Platform*) update only the downloaded games; write them again once.
+  before 2026.12.29.1 (on the board: *Advanced*, *Platform*) update only the downloaded games; write them again once.
 
 ## What you need
 
