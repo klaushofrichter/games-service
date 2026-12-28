@@ -56,7 +56,7 @@ const SITE_PAGES_DIR = fileURLToPath(new URL("../public/site-pages/", import.met
  * ("/news.xml"), from the foot; its entries are in site-news.ts. "/news/archive" (D-398), the older entries, from the same
  * file with its own words.
  */
-export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games", "/desktop-images": "desktop-images", "/news": "news", "/news/archive": "news" } as const;
+export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games", "/desktop-images": "desktop-images", "/scan": "scan", "/news": "news", "/news/archive": "news" } as const;
 export type SitePath = keyof typeof SITE_PAGES;
 
 /**
