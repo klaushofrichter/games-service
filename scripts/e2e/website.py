@@ -556,7 +556,7 @@ try:
             page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
             assert page.get_attribute("nav.main a.on", "href") == "/#games"
             games = page.eval_on_selector_all(".gcard", "(cs) => cs.map((c) => c.getAttribute('href'))")
-            assert len(games) == 20, games
+            assert len(games) == 21, games
             for y in range(0, page.evaluate("document.body.scrollHeight"), 500):
                 page.evaluate(f"window.scrollTo(0, {y})")
                 page.wait_for_timeout(100)
