@@ -1,4 +1,14 @@
 # Cloud service image for the Kubernetes cluster (games.skylar.technology).
+# The website's guides, compiled from their Markdown (D-513): with the Markdown library, which stays out of the image.
+FROM node:26-bookworm-slim AS guides
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY apps/cloud/src/site-docs.ts apps/cloud/src/site-docs-compile.ts ./apps/cloud/src/
+COPY scripts/compile-site-docs.ts ./scripts/compile-site-docs.ts
+COPY docs ./docs
+RUN mkdir -p apps/cloud/public && node scripts/compile-site-docs.ts
+
 FROM node:26-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production
@@ -14,6 +24,7 @@ COPY llms.txt ./llms.txt
 COPY docs/developers ./docs/developers
 COPY docs/runbooks/local-docker.md ./docs/runbooks/local-docker.md
 COPY docs/install ./docs/install
+COPY --from=guides /app/apps/cloud/public/site-docs.json ./apps/cloud/public/site-docs.json
 # Calendar version (YYYY.MM.DD.N), stamped by the deploy workflow; any other build reports "dev".
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION

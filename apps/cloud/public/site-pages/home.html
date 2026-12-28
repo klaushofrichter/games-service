@@ -260,6 +260,11 @@ conic-gradient(from 90deg at 30% 30%, #f3eee2 25%, transparent 0) 0 0 / 16px 16p
 .install .grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 50px; align-items: start; }
 .pkggrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 40px; }
 .pkggrid .og b { font-size: 34px; }
+.pkggrid .get { justify-self: start; }
+.pkggrid .get:hover { text-decoration: none; filter: brightness(1.2); }
+.pkggrid .og { grid-template-rows: auto auto auto 1fr auto; }
+.pkggrid .go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.pkggrid .go .btn { padding: 10px 18px; font-size: 15px; }
 .pkggrid .og .os { font: 600 13px/1 var(--text); letter-spacing: .16em; text-transform: uppercase; color: var(--faint); }
 .pkg-foot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; margin-top: 28px; }
 .pkg-foot .btn { justify-self: start; }
@@ -702,12 +707,12 @@ awards: [
       <p class="lede rv" style="--d:.12s">One package for your computer, with everything inside: the table, the built-in games and its own Node.js. It needs no Docker and no account with us. At the first start it fetches the games from GitHub, your private game repositories too if you name them, and opens the board in the browser. Everyone joins with their phone on the same network as that computer.</p>
     </div>
     <div class="pkggrid">
-      <a class="og rv spot" href="/docs/install/windows.md"><span class="os">Windows 11</span><b>.exe</b><h3>An installer for your user</h3><p>No administrator rights. Game Table appears in the Start menu and on the desktop.</p><code>/docs/install/windows.md</code></a>
-      <a class="og rv spot" style="--d:.06s" href="/docs/install/macos.md"><span class="os">macOS</span><b>.pkg</b><h3>An installer for your user</h3><p>No administrator rights. Apple silicon and Intel. It opens a Terminal window that shows what the table is doing.</p><code>/docs/install/macos.md</code></a>
-      <a class="og rv spot" style="--d:.12s" href="/docs/install/linux.md"><span class="os">Linux</span><b>.tar.gz</b><h3>Unpack and start</h3><p>x64 and arm64, a Raspberry Pi 4 or 5 included. Runs from any folder.</p><code>/docs/install/linux.md</code></a>
+      <div class="og rv spot"><span class="os">Windows 11</span><a class="get" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-windows.exe" title="Download game-table-windows.exe"><b>.exe</b></a><h3>An installer for your user</h3><p>No administrator rights. Game Table appears in the Start menu and on the desktop.</p><div class="go"><a class="btn primary" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-windows.exe">Download</a><a class="btn" href="/docs/install/windows">How to install</a></div></div>
+      <div class="og rv spot" style="--d:.06s"><span class="os">macOS</span><a class="get" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-macos.pkg" title="Download game-table-macos.pkg"><b>.pkg</b></a><h3>An installer for your user</h3><p>No administrator rights. Apple silicon and Intel. It opens a Terminal window that shows what the table is doing.</p><div class="go"><a class="btn primary" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-macos.pkg">Download</a><a class="btn" href="/docs/install/macos">How to install</a></div></div>
+      <div class="og rv spot" style="--d:.12s"><span class="os">Linux</span><a class="get" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-linux.tar.gz" title="Download game-table-linux.tar.gz"><b>.tar.gz</b></a><h3>Unpack and start</h3><p>x64 and arm64, a Raspberry Pi 4 or 5 included. Runs from any folder.</p><div class="go"><a class="btn primary" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-linux.tar.gz">Download</a><a class="btn" href="/docs/install/linux">How to install</a></div></div>
     </div>
     <div class="pkg-foot">
-      <a class="btn primary rv" href="https://github.com/klaushofrichter/games-service/releases/tag/local-table" target="_blank" rel="noopener noreferrer">Download from GitHub</a>
+      <a class="btn rv" href="https://github.com/klaushofrichter/games-service/releases/tag/local-table" target="_blank" rel="noopener noreferrer">Versions and checksums</a>
       <div class="agent-alt rv" style="--d:.08s">
         <p>Or let your AI agent install it. It follows the install guide for your system, and you only sign in to GitHub when asked:</p>
         <q id="download-prompt">Read https://games.skylar.technology/llms.txt and install the Game Table package on this computer by following the install guide for its system.</q>
@@ -720,12 +725,12 @@ awards: [
         <p class="eyebrow">Easy start: a USB stick</p>
         <h3>No installation: start any PC from a USB stick.</h3>
         <p>Write Game Table to a USB stick, start an ordinary PC or laptop from it, and the board fills the screen, with nothing to set up. Node.js, the browser, the table and the public games are on the stick, so it plays without the internet. With the internet it updates the games from GitHub and keeps them, offline too. For trying Game Table, for a party at a friend's, or for a spare laptop.</p>
-        <div class="facts"><span>game-table-usb-stick.iso</span><span>about 835 MB</span><span>Intel or AMD PCs, 64-bit</span><span>A stick of 2 GB or more</span></div>
-        <div class="btns"><a class="btn primary" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-usb-stick.iso">Download the USB stick</a><a class="btn" href="/docs/install/usb-stick.md">The full guide</a></div>
+        <div class="facts"><span>game-table-usb-stick.iso</span><span>about 900 MB</span><span>Intel or AMD PCs, 64-bit</span><span>A stick of 2 GB or more</span></div>
+        <div class="btns"><a class="btn primary" href="https://github.com/klaushofrichter/games-service/releases/download/local-table/game-table-usb-stick.iso">Download the USB stick</a><a class="btn" href="/docs/install/usb-stick">The full guide</a></div>
         <p class="muted" style="margin-top:14px;font-size:14px">Its SHA-256 checksum is on the <a href="https://github.com/klaushofrichter/games-service/releases/tag/local-table" target="_blank" rel="noopener noreferrer">release page</a>, like the installers'. Private games come with a game key, entered once under <i>Advanced › This computer</i>. Only the games update: for a newer table, write the stick again. A stick that can't keep data (some USB SSDs) forgets updates at power off. Not on the stick yet: join from anywhere; it is a table for the players in the room.</p>
       </div>
       <ol>
-        <li><b>Write it to the stick</b>On a Mac, balenaEtcher doesn't work: use the free Raspberry Pi Imager (<i>Use custom</i>, the <code>.iso</code>, the stick) or <code>dd</code> in the Terminal. On Windows, Rufus in DD Image mode; on Linux, <code>dd</code> or GNOME Disks. Everything on the stick is replaced. Step by step for Mac, Windows and Linux: <a href="https://github.com/klaushofrichter/games-service/blob/main/docs/install/write-usb-stick.md" target="_blank" rel="noopener noreferrer">Write the Game Table USB stick</a>.</li>
+        <li><b>Write it to the stick</b>On a Mac, balenaEtcher doesn't work: use the free Raspberry Pi Imager (<i>Use custom</i>, the <code>.iso</code>, the stick) or <code>dd</code> in the Terminal. On Windows, Rufus in DD Image mode; on Linux, <code>dd</code> or GNOME Disks. Everything on the stick is replaced. Step by step for Mac, Windows and Linux: <a href="/docs/install/write-usb-stick">Write the Game Table USB stick</a>.</li>
         <li><b>Start the PC from it</b>Choose the stick in the PC's one-time boot menu at power-on (HP: Esc, then F9; Dell and Lenovo: F12). Secure Boot can stay on. The first start takes a minute longer while the stick makes room for its memory.</li>
         <li><b>Connect, and play</b>Plug in a network cable, or set up Wi-Fi once on the board under Advanced › This computer; the stick remembers it. Phones on the same network join by the QR code on the board.</li>
       </ol>
@@ -743,7 +748,7 @@ awards: [
       <h2 class="rv" style="--d:.06s">A table on any computer, in three commands.</h2>
       <p class="lede rv" style="--d:.12s;margin-top:20px">The table runs in Docker on a computer on your home network. Open the board in a browser, on a touchscreen if you have one, and everyone joins with their phone. No cloud service, no DNS entry and no HTTPS needed.</p>
       <div class="needs rv" style="--d:.18s"><span>Docker with Compose</span><span>git</span><span>Phones on the same network</span><span>A touchscreen, an iPad or a mouse</span></div>
-      <p class="rv muted" style="--d:.22s">Games from other repositories, private ones too, are added by cloning them. The <a href="/docs/local-docker.md">runbook</a> has every step, with a check after each one.</p>
+      <p class="rv muted" style="--d:.22s">Games from other repositories, private ones too, are added by cloning them. The <a href="/docs/local-docker">runbook</a> has every step, with a check after each one.</p>
       <p class="rv muted" style="--d:.24s;margin-top:14px"><b style="color:var(--ink)">No touchscreen table yet?</b> An iPad makes a small game board, good enough to try a game or test your own: in the board's settings, <em>Board on another screen…</em> shows a QR code, the iPad scans it, and the board moves there while the table keeps running on the computer.</p>
       <div class="agent-alt rv" style="--d:.26s">
         <p>Or let your AI agent create new games:</p>

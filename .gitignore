@@ -5,3 +5,5 @@ data/
 .env
 __pycache__/
 .tmp-*/
+# compiled when the game service's image is built (scripts/compile-site-docs.ts)
+apps/cloud/public/site-docs.json

@@ -16,6 +16,7 @@ import type { IceServer } from "../../../packages/protocol/src/index.ts";
 import { createAdminAuth, esc, HTML_HEADERS, randomToken, same, sendPage, type GoogleAuthOptions } from "./auth.ts";
 import { GameRepoStore, type GameRepo } from "./game-repos.ts";
 import { directoryCards, faqParts, fillGameCounts, gameParts, gameRoute, siteDataFiles } from "./site-games.ts";
+import { docFile, fillDoc, isSiteDoc, type SiteDocPath } from "./site-docs.ts";
 import { fillWallpapers, wallpaperFile, WALLPAPER_README } from "./site-wallpapers.ts";
 import { FEED_PATH, fillArticle, fillArticleGone, fillNews, fillNewsPreview, newsDay, newsEntry, newsFeed, newsHref } from "./site-news.ts";
 import { Store, type Kind } from "./store.ts";
@@ -77,12 +78,12 @@ const SITE_NAV: [href: string, label: string][] = [
  * A game's own page (D-344): /games/<id>, from the template site-pages/game.html; and its questions and answers
  * (D-430), /games/<id>/faq, from site-pages/game-faq.html.
  */
-export type SiteRoute = SitePath | `/games/${string}` | `/news/${string}`;
+export type SiteRoute = SitePath | `/games/${string}` | `/news/${string}` | SiteDocPath;
 /** A news entry's own page, its permalink (D-496): "/news/<id>", whatever stands there; the archive is a page itself. */
 const NEWS_GONE = "/news/gone";
 const newsArticle = (path: string) => (path in SITE_PAGES ? null : (path.match(/^\/news\/([^/]+)\/?$/)?.[1] ?? null));
 /** The file in site-pages/ a page is made from. */
-const sitePageFile = (path: SiteRoute) => (path in SITE_PAGES ? SITE_PAGES[path as SitePath] : newsArticle(path) ? "news" : gameRoute(path)?.faq ? "game-faq" : "game");
+const sitePageFile = (path: SiteRoute) => (path in SITE_PAGES ? SITE_PAGES[path as SitePath] : newsArticle(path) ? "news" : isSiteDoc(path) ? "doc" : gameRoute(path)?.faq ? "game-faq" : "game");
 /**
  * The logo and the links as a page shows them: a place is "#x" on the landing page and "/#x" elsewhere; the page
  * itself is marked, and on a game's page the directory it belongs to.
@@ -129,7 +130,7 @@ async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
   const kept = sitePages.get(path);
   const day = path.startsWith("/news") || path.startsWith("/games/") ? newsDay() : "";
   if (kept?.day === day && !reloadSite()) return kept;
-  const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${sitePageFile(path)}.html`, ...siteDataFiles(path), ...(path === "/desktop-images" ? [WALLPAPER_README] : [])];
+  const files = [`${SITE_PAGES_DIR}shell.html`, `${SITE_PAGES_DIR}${sitePageFile(path)}.html`, ...siteDataFiles(path), ...(path === "/desktop-images" ? [WALLPAPER_README] : []), ...(isSiteDoc(path) ? [docFile(path)] : [])];
   const stamp = (await Promise.all(files.map((f) => stat(f)))).map((s) => `${s.mtimeMs}/${s.size}`).join(" ");
   if (kept?.stamp === stamp && kept.day === day) return kept;
   const [shell, page] = await Promise.all(files.slice(0, 2).map((f) => readFile(f, "utf8")));
@@ -144,6 +145,7 @@ async function sitePage(path: SiteRoute): Promise<SitePageEntry> {
  */
 async function fillSitePage(path: SiteRoute, html: string): Promise<string> {
   if (path === "/games") return fillGameCounts(html.replace("{{directory}}", await directoryCards()));
+  if (isSiteDoc(path)) return fillDoc(path, html); // (a guide, compiled from its Markdown, D-513)
   if (path === "/desktop-images") return fillWallpapers(html); // (the pictures from docs/install/wallpapers/, D-390)
   if (path === "/news" || path === "/news/archive") return fillNews(html, undefined, path === "/news/archive"); // (the entries of site-news.ts, D-394, D-398)
   const article = newsArticle(path); // (a permalink, D-496)
@@ -1040,7 +1042,7 @@ export function startCloud(o: CloudOptions) {
       }
       if (await auth.handle(req, res, p)) return;
       const article = newsArticle(p);
-      if (m === "GET" && (p in SITE_PAGES || gameRoute(p) || article)) {
+      if (m === "GET" && (p in SITE_PAGES || gameRoute(p) || article || isSiteDoc(p))) {
         // The public website (D-176), its landing page, the developers' page (D-312) and the questions and answers (D-320); "/" is also where logout lands (200, never a bounce to Google) when the console has no
         // host of its own. The admin sign-in is a small link in the top right corner; with CONSOLE_URL this host can't
         // see the session, so it is a plain link to the console's host.
