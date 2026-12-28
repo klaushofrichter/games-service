@@ -744,7 +744,7 @@ try:
         hrefs = page.eval_on_selector_all("a[href]", """(as) => [...new Set(as.map((a) => new URL(a.getAttribute('href'), location.href))
           .filter((u) => u.origin === location.origin && !(u.pathname === '/' && u.hash)).map((u) => u.pathname + u.hash))]""")
         pages = [h for h in hrefs if not h.startswith("/site/") and not h.startswith("/download")]
-        assert any(h == "/games" for h in pages) and sum(h.startswith("/games/") for h in pages) == 20, pages
+        assert any(h == "/games" for h in pages) and sum(h.startswith("/games/") for h in pages) == 21, pages
         for href in pages:
             page.goto("about:blank")  # (a link to a place on the page open already would not load it again)
             r = page.goto(BASE + href)
