@@ -1634,7 +1634,7 @@ function openSettings() {
           ? `<button data-rule-distinct class="${rules.distinctAiStyles ? "on" : ""}" role="switch" aria-checked="${rules.distinctAiStyles}">${rules.distinctAiStyles ? "On" : "Off"}</button>`
           : `<span class="value">${rules.distinctAiStyles ? "On" : "Off"}</span>`}</div>
         ${rulesEditable ? "" : `<div class="faint" style="font-size:.7em;margin-top:6px">These can be changed before the game starts.</div>`}</div>`;
-    setPanel(o, `<div class="panel"><h2>Settings</h2>
+    setPanel(o, `<div class="panel"><h2>${state.game ? `${esc(state.game.name)}: ` : ""}Settings</h2>
       <div class="group"><div class="eyebrow">Display</div>
         <div class="row"><span>Sound effects</span><button data-sound class="${state.display?.sound !== false ? "on" : ""}" role="switch" aria-checked="${state.display?.sound !== false}">${state.display?.sound !== false ? "On" : "Off"}</button></div>
         <div class="row volume-row"><span>Volume of this screen <span class="faint" data-volume-value></span></span><input type="range" data-volume min="0" max="100" step="1" aria-label="Master volume of this screen"></div>
