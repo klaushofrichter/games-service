@@ -1,20 +1,8 @@
-// The lobby's other look, the showcase (an experiment, off by default): the game in view large, with a picture and
-// what it is about, over a ribbon of all the games that moves freely with the finger, round and round, instead of
-// pages of three. It shows what the classic lobby shows and asks nothing new of a game: the games list, the rules for
-// players (their first sentence, "In short", a cover picture) and the table's own desktop pictures. The arithmetic
-// and the reading are here, without the page, so that tests can check them; lobby-showcase-view.js draws.
-
-/** The lobby's looks: the pages of three, and the showcase. */
-export const LOBBY_STYLES = ["classic", "showcase"];
-/** Where a browser keeps the look it was asked for. */
-export const LOBBY_STYLE_KEY = "gametable.lobbyStyle";
-/** The look the address asks for (`?lobby=showcase`, `?lobby=classic`), or null. */
-export function askedLobbyStyle(search) {
-  const asked = new URLSearchParams(search ?? "").get("lobby");
-  return LOBBY_STYLES.includes(asked) ? asked : null;
-}
-/** The look to show: what the address asks for, else what this browser kept, else the classic one. */
-export const lobbyStyle = (search, kept) => askedLobbyStyle(search) ?? (LOBBY_STYLES.includes(kept) ? kept : "classic");
+// The lobby (D-509): the game in view large, with its poster and what it is about, over a ribbon of all the games that
+// moves freely with the finger, round and round. A game brings its own pictures and line in its manifest (`poster`);
+// for one that doesn't, the lobby makes do with its rules for players (their first sentence, "In short", a cover
+// picture) or a picture of the house. The arithmetic and the reading are here, without the page, so that tests can
+// check them; lobby-view.js draws.
 
 // ---------- the ribbon ----------
 
@@ -62,6 +50,25 @@ export function reveal(place, x, view, width = CARD_WIDTH, margin = RIBBON_LEAD)
   if (place < x + margin) return place - margin;
   if (place + width > x + view - margin) return place + width - view + margin;
   return x;
+}
+
+/** How far back (ms) a finger's speed is measured when it lets go. */
+export const FLICK_WINDOW_MS = 100;
+/**
+ * The finger's speed along the ribbon when it lets go (px per ms, negative toward the left), from its recent positions
+ * `samples` ([{t, x}], oldest first) at time `now`: how far it moved over the last FLICK_WINDOW_MS (or since its first
+ * sample, when younger); 0 when it has stood still that long. The window starts where the finger was then, the last
+ * position before it (it stays there until it moves again): from the first sample inside the window, a finger held
+ * still that twitched a few pixels as it lifted read as a flick (D-384).
+ */
+export function releaseSpeed(samples, now, windowMs = FLICK_WINDOW_MS) {
+  const from = now - windowMs;
+  const last = samples.at(-1);
+  if (!last || last.t <= from) return 0;
+  const before = samples.findLast((s) => s.t <= from);
+  const start = before ? { t: from, x: before.x } : samples[0];
+  const dt = now - start.t;
+  return dt > 0 ? (last.x - start.x) / dt : 0;
 }
 
 /**
@@ -144,29 +151,9 @@ export function rulesDigest(markdown) {
 
 // ---------- a game's pictures ----------
 
-/**
- * Desktop pictures of the table that belong to a game though their name does not start with the game's id. The
- * pictures are the platform's own (docs/install/wallpapers); only public games are named here.
- */
-export const PICTURES_BY_GAME = { "ge150-pro": ["game-table-ge150-stage"], "mexican-train": ["game-table-steampunk"] };
-
-/**
- * The table's desktop pictures (saver.js WALLPAPERS) that show a game: `game-table-<id>` and `game-table-<id>-…`
- * ("game-table-leeward-shoal" for leeward), unless another game on the table (`ids`) has the longer name for it (a
- * game "orbit" leaves "game-table-orbit-burn-…" to Orbit Burn); and those PICTURES_BY_GAME names.
- */
-export function wallpapersFor(id, names, ids = [], extra = PICTURES_BY_GAME) {
-  const named = (game, rest) => rest === game || rest.startsWith(`${game}-`);
-  const own = names.filter((n) => {
-    const rest = n.replace(/^game-table-/, "");
-    return named(id, rest) && !ids.some((other) => other.length > id.length && named(other, rest));
-  });
-  return [...own, ...(extra[id] ?? []).filter((n) => names.includes(n) && !own.includes(n))];
-}
-
 /** The pictures the lobby keeps for games that have none: felt, wood and brass, with nothing of any one game. */
 export const HOUSE_PICTURES = ["house-pieces", "house-lamp", "house-fans", "house-board"];
-export const housePictureUrl = (name) => `/board/showcase/${name}.webp`;
+export const housePictureUrl = (name) => `/board/lobby/${name}.webp`;
 
 /**
  * The colours a house picture is turned to (degrees round the colour wheel): its own green and brass, or a little
@@ -182,19 +169,35 @@ export function idNumber(id) {
 }
 
 /**
- * A game's pictures for the lobby, the best first: its cover from the rules for players (`digest`, once they are
- * read), then the table's desktop pictures of it (`ids`: the games on the table); without any, one of the house pictures, the same one every time,
- * turned to a colour of its own (`hue`, degrees). `{ pictures: [url, …], house: boolean, hue }`.
+ * A game's pictures for the lobby: `wide` beside the words (the lobby facing north or south), `square` behind them
+ * (facing east or west; null: the wide one stands above the words), `card` on the ribbon. From its poster (`game.poster`,
+ * addresses), else the cover of its rules for players (`digest`, once they are read), else one of the house pictures,
+ * the same one every time, turned to a colour of its own (`hue`, degrees). A poster may have any of the three.
  */
-export function gamePictures(game, digest, wallpapers, wallpaperUrl, ids = []) {
-  const pictures = [];
-  if (digest?.cover && game.howToPlay) pictures.push(new URL(digest.cover, `http://x${game.howToPlay}`).pathname);
-  for (const name of wallpapersFor(game.id, wallpapers, ids)) pictures.push(wallpaperUrl(name));
+export function gamePictures(game, digest) {
+  const { wide, square, card } = game.poster ?? {};
+  const cover = digest?.cover && game.howToPlay ? new URL(digest.cover, `http://x${game.howToPlay}`).pathname : undefined;
+  const own = wide ?? cover ?? square;
+  if (own) return { wide: own, square: square ?? null, card: card ?? own, house: false, hue: 0 };
   const n = idNumber(game.id);
-  const hue = HOUSE_HUES[(n >>> 8) % HOUSE_HUES.length];
-  if (pictures.length) return { pictures, house: false, hue };
-  return { pictures: [housePictureUrl(HOUSE_PICTURES[n % HOUSE_PICTURES.length])], house: true, hue };
+  const url = housePictureUrl(HOUSE_PICTURES[n % HOUSE_PICTURES.length]);
+  return { wide: url, square: null, card: card ?? url, house: true, hue: HOUSE_HUES[(n >>> 8) % HOUSE_HUES.length] };
 }
+
+/** A need in the few words that fit on the poster: what explains it in brackets stays on the chosen game's screen. */
+export const shortNeed = (need) => String(need ?? "").replace(/\s*\([^)]*\)\s*$/, "");
+/** Why a game can't be chosen now, as short: how many are too many (its players stand beside it), or no AI players. */
+export function blockedNote({ room, reasons }) {
+  if (room?.remove) return `${room.remove} too many at the table`;
+  if (room?.ai) return "Plays without AI players";
+  const why = shortNeed(reasons?.[0]);
+  return why && why[0].toUpperCase() + why.slice(1);
+}
+/**
+ * How many lines of the description and of the goal the poster shows, from all of them to none: the first step at
+ * which everything fits is taken, so the button is never cut off however low the frame is.
+ */
+export const COPY_STEPS = [[3, 2], [2, 2], [1, 2], [0, 2], [0, 1], [0, 0]];
 /**
  * A picture's own colour, for the glow behind the game in view: the mean of its pixels (`data`: RGBA bytes of a small
  * copy), the colourful and bright ones counting most, turned by `turn` degrees as the picture is shown, and brought

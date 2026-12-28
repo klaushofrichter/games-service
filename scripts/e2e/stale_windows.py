@@ -74,7 +74,7 @@ try:
 
         a("POST", "/game/end")
         a("POST", "/game/close")
-        board.wait_for_selector(".games")
+        board.wait_for_selector(".sc-card")
         board.evaluate("window.same = true")
         newer.append(True)
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {}})

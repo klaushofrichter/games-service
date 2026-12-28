@@ -115,7 +115,7 @@ with sync_playwright() as p:
         if max(gaps) - min(gaps) > 1.5:
             problems.append(f"board {name}: seat margins differ (top, bottom, left, right: {[round(g, 1) for g in gaps]})")
         page.close()
-    # ----- board controls: corner buttons turn the lobby to that side, and games page three at a time -----
+    # ----- board controls: corner buttons turn the lobby to that side, with a game to choose -----
     page = b.new_page(viewport={"width": 1280, "height": 720})
     watch(page, "board controls")
     page.goto(BASE + "/board/")
@@ -147,42 +147,9 @@ with sync_playwright() as p:
         if gap < 20:  # screen px at 1280 x 720
             problems.append(f"board facing west, {seats} seats: centre panel only {gap:.0f}px from a seat plate")
     api("POST", "/layout", {"seats": 4})
-    first = page.locator(".games .tile").first.get_attribute("data-game")
-    if page.locator(".games .tile.selectable").count() == 0:
-        problems.append("board facing west: no game can be chosen")
-    if page.locator(".pager").count() == 1:
-        page.locator(".pager button[data-page='1']").click()
-        page.wait_for_timeout(200)
-        if page.locator(".games .tile").first.get_attribute("data-game") == first:
-            problems.append("board: the next-page button did not change the games shown")
-        # A swipe turns the pages too (D-295), in the lobby's own left and right: facing west the lobby is turned a
-        # quarter, so its "toward the left" is a finger moving up the screen (or down: it is checked both ways).
-        def swipe(dx, dy):
-            box = page.locator(".games").bounding_box()
-            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-            page.mouse.move(x, y)
-            page.mouse.down()
-            page.mouse.move(x + dx, y + dy, steps=8)
-            page.mouse.up()
-            page.wait_for_timeout(450)
-            return page.evaluate("() => document.querySelector('.pager .dot.on').dataset.pageTo")
-        pages = page.locator(".pager .dot").count()
-        at = page.evaluate("() => document.querySelector('.pager .dot.on').dataset.pageTo")
-        moved = {swipe(0, -200), swipe(0, 200)}  # one of them is "next", the other back
-        if len(moved) < 2 or at not in moved:
-            problems.append(f"board facing west: swiping along the lobby's left-right did not turn the pages ({at} -> {moved})")
-        before = page.evaluate("() => document.querySelector('.pager .dot.on').dataset.pageTo")
-        swipe(200, 0)  # across the lobby's up-down: no page turn
-        if page.evaluate("() => document.querySelector('.pager .dot.on').dataset.pageTo") != before:
-            problems.append("board facing west: a swipe across the lobby's up and down turned the page")
-        # Round the ends: from the last page, "next" is the first.
-        page.locator(f".pager .dot[data-page-to='{pages - 1}']").click()
-        page.locator(".pager button[data-page='1']").click()
-        page.wait_for_timeout(400)
-        if page.evaluate("() => document.querySelector('.pager .dot.on').dataset.pageTo") != "0":
-            problems.append("board: the next page after the last is not the first")
-    elif page.locator(".games .tile").count() > 3:
-        problems.append("board: more than three games but no pager")
+    # The ribbon itself is checked in lobby.py; here: facing west a game can be chosen from it.
+    if page.locator(".sc-cta button:not([disabled])").count() == 0:
+        problems.append("board facing west: the game in view can't be chosen")
     page.locator("#corners button[data-face='south']").click()
     wait(lambda: api("GET", "/state")["frontEdge"] == "south", 5, "the table to face south")
     page.close()

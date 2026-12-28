@@ -267,14 +267,19 @@ def public_games():
     return json.loads(subprocess.check_output(["node", "scripts/site-games.ts", "--list"], cwd=REPO))
 
 
+def show_game(page, game_id):
+    """Bring a game into view in the lobby (D-509): a tap on its card on the ribbon, wherever that is. `page` may be a frame."""
+    card = page.locator(f"button.tile[data-tile={game_id}]")
+    card.first.wait_for(state="attached")
+    if card.get_attribute("aria-pressed") != "true":
+        card.evaluate("(e) => e.click()")
+    page.locator(f"button.tile[data-tile={game_id}].on").wait_for(state="attached")
+
+
 def pick_game(page, game_id):
-    """Click a game's tile on the board, paging through the games until it is shown."""
-    tile = page.locator(f"button.tile[data-game={game_id}]")
-    for _ in range(10):
-        if tile.count():
-            return tile.click()
-        page.locator(".pager button[data-page='1']").click()
-    raise AssertionError(f"no tile for {game_id} on any page")
+    """Choose a game on the board: bring it into view and press its button."""
+    show_game(page, game_id)
+    page.locator(f".sc-cta [data-game={game_id}], .sc-cta [data-room={game_id}]").click()
 
 
 # ---------- reading a QR code the table drew (D-409) ----------

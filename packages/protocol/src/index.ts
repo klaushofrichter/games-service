@@ -249,6 +249,24 @@ const aiOptionSchema = settingSchema.omit({ group: true }).extend({
   random: z.boolean().optional(),
 });
 
+/** A picture in the game's own `assets/` folder. */
+const assetPicture = z.string().max(200).regex(/^assets\/[\w./-]+\.(webp|jpe?g|png)$/i, "a WebP, JPEG or PNG picture in assets/").refine((p) => !p.includes(".."), "no ..");
+/**
+ * What a game shows of itself in the lobby (D-509). Every part is optional; what is missing the lobby makes itself.
+ * The pictures' shapes are the contract, not their pixels: a larger monitor (4K) asks for nothing new.
+ */
+export const posterSchema = z.object({
+  /** 16:9, 1600 × 900: beside the words while the lobby faces north or south. The main thing right of the middle. */
+  wide: assetPicture.optional(),
+  /** 1:1, 1400 × 1400: behind the words while the lobby faces east or west. The main thing in the upper half. */
+  square: assetPicture.optional(),
+  /** 16:9, 480 × 270: the game's card on the ribbon; without it, `wide` drawn small. */
+  card: assetPicture.optional(),
+  /** One line that makes people want to play, instead of the first sentence of the rules for players. */
+  tagline: z.string().trim().min(1).max(90).optional(),
+});
+export type Poster = z.infer<typeof posterSchema>;
+
 export const manifestSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string(),
@@ -351,6 +369,8 @@ export const manifestSchema = z.object({
    * `scripts/local-table.sh` (`SHOW_PREVIEW_GAMES=1`); every other table hides it, even with its folder installed.
    */
   lobby: z.enum(["featured", "standard", "example", "preview"]).optional(),
+  /** The game's pictures and line in the lobby (D-509). A wrong one is left out, never the game (games.ts says so). */
+  poster: posterSchema.optional().catch(undefined),
 });
 
 export type Manifest = z.infer<typeof manifestSchema>;
@@ -689,6 +709,8 @@ export interface GameAvailability {
    * previews (D-426, only on local-table.sh tables), by name in each.
    */
   lobby: LobbyPlace;
+  /** The game's own pictures (addresses) and line for the lobby (D-509), from its manifest; only what it has. */
+  poster?: Poster;
   /** A test game (manifest `test`, D-437): only on tables that show test games, marked *Test game* in the lobby. */
   test?: boolean;
 }

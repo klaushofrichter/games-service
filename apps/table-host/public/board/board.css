@@ -88,50 +88,6 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .main h1 { font-family: var(--display); font-weight: 600; font-size: 2.6em; margin: 4px 0 2px; }
 .main .sub { color: var(--ink-soft); margin-bottom: 18px; }
 
-.games, .games-peek { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: min-content; gap: 14px; padding: 4px; }
-/* The pages of games go round by a swipe (D-295) and move with the finger as one strip (D-382): the page shown in its
-   grid, the pages beside it (drawn while a finger drags or a page slides in) placed a page to either side, the view
-   cutting the strip off at the grid's edges. The finger's movement is the board's, not the browser's to pan. */
-.games-view { overflow-x: clip; }
-.games-view[data-swipe] { touch-action: none; }
-.games-track { position: relative; }
-.games-track.moving { will-change: transform; }
-.games-peek { position: absolute; top: 0; left: 0; pointer-events: none; }
-.pager { display: flex; align-items: center; gap: 10px; font-size: .7em; margin-top: -4px; }
-.pager button { min-width: 0; padding: .2em .7em; font-size: 1.4em; line-height: 1; }
-.pager button[disabled] { opacity: .25; }
-.pager .dot { width: 12px; height: 12px; padding: 0; border-radius: 50%; font-size: 0; background: rgba(255,255,255,.18); border: 0; }
-.pager .dot.on { background: var(--brass); }
-.tile {
-  text-align: left; border-radius: var(--radius); padding: 14px 18px; min-height: max(120px, var(--tile-min, 0px));
-  background: linear-gradient(160deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
-  border: 1px solid var(--felt-line); display: flex; flex-direction: column; gap: 6px;
-}
-.tile .title { font-family: var(--display); font-size: 1.35em; color: var(--ink); }
-/* The lobby's order (D-425): featured games first, in a brass frame with a mark above the name; developer examples
-   last, marked and quieter. A private game's red border still wins (below). */
-.tile .place { font-size: 0.6em; margin-bottom: -6px; }
-.tile.featured { border-color: var(--brass-deep); background: linear-gradient(160deg, rgba(214,169,74,0.16), rgba(214,169,74,0.03)); }
-.tile.featured .place { color: var(--brass); }
-.tile.example .place { color: var(--ink-faint); font-weight: 500; }
-.tile.example .title { color: var(--ink-soft); }
-.tile.test-game .place { color: var(--ink-faint); font-weight: 500; }
-/* An experiment (D-426): a dashed outline and no fill, so nobody takes it for a finished game. */
-.tile.preview { border: 2px dashed var(--ink-faint); background: transparent; }
-.tile.preview .place { color: var(--ink-soft); font-weight: 600; letter-spacing: 0.08em; }
-.tile .desc { font-size: 0.72em; color: var(--ink-soft); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.tile .why { font-size: 0.68em; color: #e8a596; margin-top: auto; }
-.tile .hint { font-size: 0.68em; color: var(--jade); margin-top: auto; }
-.tile.selectable:hover { border-color: var(--brass); }
-.tile:disabled { opacity: 0.55; }
-/* A game from another repository says which (D-287); one from a private repository has a red border. */
-.tile .repo { color: var(--brass); margin-top: -4px; }
-/* The repository has a line of its own and wraps like the rest of the tile; no tooltip on a touchscreen (Klaus). */
-.tile.private { border-color: #c96a5a; }
-.tile.private:hover { border-color: #e08070; }
-/* A game only the seated players block (D-282): tappable, to make room for it. */
-.tile.room { opacity: 0.8; }
-.tile.room:hover { border-color: var(--brass); }
 .dialog.room .list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 4px; }
 .dialog.room .list .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 
@@ -717,7 +673,6 @@ button.pad-value { min-width: 120px; font: 600 1em var(--mono); letter-spacing: 
 .player-colors .row-actions button { font-size: .8em; padding: 6px 14px; }
 .overlay.watchers .watchers-panel { width: 560px; }
 .invite-watch { margin: 10px 0 4px; }
-.tile.view-only { pointer-events: none; }
 
 /* Sound on, but this browser has not allowed it yet (D-195): any tap on the board turns it on. */
 /* Below the north seat plates, not over them (mini PC review, 2026-11-02: it covered North's "Open seat" at 1440×813). */

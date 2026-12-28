@@ -1,7 +1,7 @@
 {
   "id": "roulette",
   "name": "Roulette",
-  "version": "2026.11.30.1",
+  "version": "2026.12.28.1",
   "sdk": "^0.1",
   "description": "European single-zero roulette. Everyone bets at once from their phone, then the wheel spins. Points only, no real-world value.",
   "players": {
@@ -100,5 +100,11 @@
     "minWidth": 320,
     "orientation": "portrait"
   },
-  "permissions": []
+  "permissions": [],
+  "poster": {
+    "wide": "assets/lobby/wide.webp",
+    "square": "assets/lobby/square.webp",
+    "card": "assets/lobby/card.webp",
+    "tagline": "Place your bets: the wheel is already turning."
+  }
 }

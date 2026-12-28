@@ -117,7 +117,7 @@ A game is one folder; the folder name is the game's id (`a-z`, `0-9`, `-`).
 | `deck.js` | no | The phone UI module. Without it the phone shows the seat's view as JSON. |
 | `board.css`, `deck.css` | no | Styles; load them from the module with `useStyles("/games/<id>/board.css")`. |
 | `how-to-play.md` | yes, in practice | Rules for players, opened from **Rules** on every phone (section 11). |
-| `assets/` | no | Images, SVG, sounds, extra CSS or JS the UIs load, at `/games/<id>/assets/…`. A cover picture is optional: the lobby's tiles show text only, so it goes at the top of `how-to-play.md` (`![…](assets/cover.webp)`, about 1200 px wide and under 200 KB, since phones load it) and into your repository's README. `ctx.assetUrl(path)` takes the path inside `assets/`: `assetUrl("img/hex.svg")` is `/games/<id>/assets/img/hex.svg` (not `assetUrl("assets/img/hex.svg")`). Sounds and WebAssembly are sent without a type of their own (`application/octet-stream`): `fetch` them and use the bytes (`decodeAudioData`, `WebAssembly.instantiate`, not `instantiateStreaming`). |
+| `assets/` | no | Images, SVG, sounds, extra CSS or JS the UIs load, at `/games/<id>/assets/…`. What the lobby shows of the game is its `poster` (section 4). A cover picture is optional: at the top of `how-to-play.md` (`![…](assets/cover.webp)`, about 1200 px wide and under 200 KB, since phones load it) and into your repository's README. `ctx.assetUrl(path)` takes the path inside `assets/`: `assetUrl("img/hex.svg")` is `/games/<id>/assets/img/hex.svg` (not `assetUrl("assets/img/hex.svg")`). Sounds and WebAssembly are sent without a type of their own (`application/octet-stream`): `fetch` them and use the bytes (`decodeAudioData`, `WebAssembly.instantiate`, not `instantiateStreaming`). |
 
 The host serves exactly `board.js`, `deck.js`, their CSS, `how-to-play.md` and `assets/` to browsers, never `rules.ts` or the manifest. Built-in games import
 the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories import it by name
@@ -152,7 +152,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 
 | Field | Meaning |
 | --- | --- |
-| `id`, `name`, `description` | Id (= folder name), the name shown everywhere, one sentence for the game menu. `{key}` in the description names a setting and shows its value: the default on the game's tile, and the value being chosen in the window that chooses the game ("be the first to {target} points", D-238). |
+| `id`, `name`, `description` | Id (= folder name), the name shown everywhere, one sentence for the game menu. `{key}` in the description names a setting and shows its value: the default in the lobby, and the value being chosen in the window that chooses the game ("be the first to {target} points", D-238). |
 | `version` | Calendar version `YYYY.MM.DD.N` (section 13). |
 | `sdk` | The SDK version range the game is written for (`"^0.1"` today). The table doesn't check it yet. |
 | `players` | `{ "min", "max" }` or a list of allowed counts, 1–8. AI players count: a game for two that one person can play against an AI player has `"players": [2]` and `"ai": { "supported": true }`; with `"min": 1` it could start with one player and no opponent. |
@@ -172,7 +172,42 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `viewer` | `{ columns: [{ key, label }] }`: up to four extra columns in the Game Viewer, filled by `describe` (section 12). |
 | `storage` | `true`: the game keeps data on the table between games, such as favourites; its board and phones get `ctx.store` (section 10, *Data the game keeps on the table*). |
 | `lobby` | Where the lobby lists the game (D-425): `featured` (first, in a brass frame marked *Featured*: the games people should find first), `standard`, or `example` (last, marked *Developer example*: a game mostly of interest to developers, such as Coin Flip). By name within each; test games come after all of them. `preview` (D-426) is an experiment, not ready to be played elsewhere: listed last, after test games, its tile marked *Local Preview* with a dashed outline, and shown **only on tables started with `scripts/local-table.sh`** (which sets `SHOW_PREVIEW_GAMES=1`). The game's folder may still be checked out or installed anywhere (an extra repository, the mini PC, the packages, the USB stick): every other table hides it and refuses it by id, and the website gives it no page. Without the field the platform's own list decides (`LOBBY_DEFAULTS`: a few showcase games of extra-games are featured), else `standard`. Older tables ignore the field, but not the value `preview`: a table or game service from before D-426 finds such a manifest invalid (the table skips the game; the service refuses the bundle of the whole repository), so keep a preview off a repository's released branch until both know it. |
+| `poster` | The game's own pictures and line in the lobby (D-509), all optional: `{ wide?, square?, card?, tagline? }`. See *The poster* below. |
 | `remoteBoardControl`, `saveGame`, `deck`, `permissions`, `seatConstraints`, `test` | Rarely needed. `remoteBoardControl: false` keeps remote boards from operating the table during the game (default `true`). `saveGame: true` lets the board control API save and end a running game; nothing resumes a save yet. `deck`, `permissions` and `seatConstraints` (and `ai.hostConfig`, `simulation.headless`) are accepted, but the platform doesn't use them. `test: true` hides a game unless the table shows test games; where it shows, its lobby tile is marked *Test game* (D-437). |
+
+### The poster
+
+The lobby shows one game large, the *game in view*, over a ribbon of all games: its picture, its name, a line, the
+description, how many can play. A game brings its own pictures and line in the manifest (D-509):
+
+```json
+"poster": {
+  "wide": "assets/lobby/wide.webp",
+  "square": "assets/lobby/square.webp",
+  "card": "assets/lobby/card.webp",
+  "tagline": "Two cards in your hand, five on the table, and a straight face."
+}
+```
+
+| Field | Shape | Make it | Where it shows |
+| --- | --- | --- | --- |
+| `wide` | 16:9 | 1600 × 900, up to 600 KB (1200 px wide is the least) | Right of the words while the lobby faces north or south, and on the chosen game's screen. Its left third fades into the dark: keep the main thing right of the middle. |
+| `square` | 1:1 | 1400 × 1400, up to 700 KB (1000 px the least) | The whole frame while the lobby faces east or west. The words lie over the lower half: keep the main thing in the upper half and the rest calm and dark. |
+| `card` | 16:9 | 480 × 270, up to 80 KB | The game's card on the ribbon, 200 px wide: one thing, large. |
+| `tagline` | text | up to 90 characters | The line under the name: one that makes people want to play, in one or two lines. |
+
+- WebP, JPEG or PNG in the game's own `assets/`. No words in the pictures (the lobby writes the name) and no frame.
+- **Every part is optional, and so is the poster.** What is missing the lobby makes itself: without `square` the wide
+  picture stands above the words; without `card` the wide one is drawn small; without a picture the cover of
+  `how-to-play.md` (`assets/cover.…`) stands in, else one of the platform's pictures with the game's first letters on its
+  card; without `tagline` the first sentence of the rules for players. Such a game says less and looks plainer, but it
+  is chosen and played like any other.
+- **The shapes are the contract, not the pixels.** The table's board is 1920 × 1080 today and shows the pictures at
+  half the size asked for here, so a 4K board will show the same files sharply. Larger ones only make a table slower.
+- A wrong `poster`, or a picture that isn't there, never keeps a game from the table: the lobby does without it, and
+  the table's log says what is wrong. `node scripts/check-posters.ts games` (from a repository of your own:
+  `node .games-service/scripts/check-posters.ts games`) checks the shapes and sizes.
+- The lobby turns to all four edges. To see both pictures, tap the arrows in the board's corners.
 
 ## 5. The rules (`rules.ts`)
 
@@ -1002,6 +1037,7 @@ my-games/
 
 ## 16. Checklist before a pull request
 
+- [ ] The poster: `wide`, `square`, `card` and `tagline` in the manifest, looked at in the lobby facing south and east.
 - [ ] `manifest.json` validates; `version` bumped for any change in the folder.
 - [ ] Rules use only `ctx.random()`, `ctx.randomInt()` and `ctx.now()` for chance and time; no input state is mutated.
 - [ ] Every intent is checked (turn, phase, payload) and rejections have a sentence for people.

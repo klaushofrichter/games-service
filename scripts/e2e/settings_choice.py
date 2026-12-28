@@ -11,7 +11,7 @@ it (D-248). Before that, Duel's description names a setting
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import REPO, errors, start_table, table_api, wait, watch
+from common import errors, pick_game, REPO, show_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -29,10 +29,11 @@ try:
         watch(board, "board")
         board.goto(BASE + "/board/")
         # A setting in the description (D-238): the default on the tile, the value being chosen in the window.
-        tile = board.locator(".tile[data-game=duel] .desc")
+        show_game(board, "duel")
+        tile = board.locator(".sc-desc")
         tile.wait_for()
         assert "Pace: no limit (" in tile.inner_text(), tile.inner_text()
-        board.click(".tile[data-game=duel]")
+        pick_game(board, "duel")
         intro = board.locator(".dialog.form .form-intro")
         intro.wait_for()
         assert "Pace: no limit (" in intro.inner_text(), intro.inner_text()

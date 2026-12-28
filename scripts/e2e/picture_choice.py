@@ -15,7 +15,7 @@ only for a harvest (D-245); once the game starts the window goes and the row is 
 """
 import math, os, sys
 from playwright.sync_api import sync_playwright
-from common import REPO, errors, start_table, table_api, wait, watch
+from common import errors, pick_game, REPO, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -104,11 +104,11 @@ try:
         board = br.new_page(viewport={"width": W, "height": H})
         watch(board, "board")
         board.goto(BASE + "/board/")
-        board.locator(".tile[data-game=orchard]").wait_for()
+        board.locator(".tile[data-tile=orchard]").wait_for(state="attached")
         picked = "Any orchard"
         for edge, pick in [("south", "Gold Terrace"), ("east", "Kestrel Rise"), ("north", "Amber Hill"), ("west", "Sorrel Patch")]:
             a("POST", "/face", {"edge": edge})
-            board.click(".tile[data-game=orchard]")
+            pick_game(board, "orchard")
             form = board.locator(".dialog.form")
             form.wait_for()
             wait(lambda: form.evaluate("e => e.style.transform") == f"rotate({ROT[edge]}deg)", 5, f"the window to face {edge}")

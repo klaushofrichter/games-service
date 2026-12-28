@@ -39,6 +39,9 @@ import { isCurrentMeta, type LogStore, type PlayerMeta, type RunningLog } from "
 import { localPage, type ComputerTimeZone } from "./time-zone.ts";
 
 /** The URL a deck fetches a game's rules from (D-099), or null. */
+/** A game's poster (D-509) with its pictures as addresses; nothing for a game without one. */
+const posterOf = ({ manifest: { id, poster } }: InstalledGame) =>
+  poster && Object.keys(poster).length ? { poster: Object.fromEntries(Object.entries(poster).map(([k, v]) => [k, k === "tagline" ? v : `/games/${id}/${v}`])) } : {};
 const howToPlayUrl = (g: InstalledGame) => (g.howToPlay ? `/games/${g.manifest.id}/${HOW_TO_PLAY}` : null);
 /** A session token: 24 random bytes, base64url. */
 const newSessionToken = () => randomBytes(24).toString("base64url");
@@ -1771,6 +1774,7 @@ export class Table extends EventEmitter {
         ...(m.ai.notice ? { aiNotice: m.ai.notice } : {}),
         howToPlay: howToPlayUrl(g),
         lobby: lobbyPlace(m),
+        ...posterOf(g),
         // A test game (manifest `test`), listed only where the table shows them: marked so in the lobby (D-437).
         ...(m.test ? { test: true } : {}),
         ...(source || g.from ? { extra: true } : {}),
