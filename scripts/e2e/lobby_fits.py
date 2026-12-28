@@ -3,7 +3,7 @@
 
 Three Table Hosts of its own (ports 8169, 8172, and 8170 with a game service on 8171; PARTS="few full together" runs some), the board at 1920 x 1080.
 The tables: nobody there; games without a player at the table allowed; eight seats full (too many for most games); a
-player selected, whose buttons take room; one playing from the board without a phone; and connected to a game
+player selected, with their window beside the plate; one playing from the board without a phone; and connected to a game
 service with a player at the table and a remote one, on the table's board and on the remote player's. At each, for every
 game facing south, east, north and west:
 - nothing in the frame is cut off: the button is whole, and a chip shows all its words;
@@ -131,7 +131,7 @@ def full(br):
         for _ in range(7):
             a("POST", "/ai", {})
         look(board, a, "full")
-        board.locator(".seat.ai").first.click()  # selected: Configure, Remove … under the ribbon
+        board.locator(".seat.ai").first.click()  # selected: their window beside the plate (D-512)
         look(board, a, "selected", ("south", "east"))
         ready(board, a, "full")
         close_all(br)
