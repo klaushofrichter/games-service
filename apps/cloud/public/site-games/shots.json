@@ -1165,5 +1165,35 @@
    "kind": "phone",
    "caption": "The Config tab: saved configurations on quick slots, each loaded on the pedal with one tap."
   }
+ ],
+ "smartbox": [
+  {
+   "src": "/site/smartbox.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The board: the pedal's signal chain across the top, the open module's faders and the presets (a simulated pedal)."
+  },
+  {
+   "src": "/site/games/smartbox/preset.webp",
+   "width": 640,
+   "height": 1136,
+   "kind": "phone",
+   "caption": "The phone's Preset tab: the current preset, previous and next, and eight quick slots."
+  },
+  {
+   "src": "/site/games/smartbox/rhythm.webp",
+   "width": 640,
+   "height": 1136,
+   "kind": "phone",
+   "caption": "The Rhythm tab: the pedal's drum machine and the table's click."
+  },
+  {
+   "src": "/site/games/smartbox/pedal.webp",
+   "width": 640,
+   "height": 1136,
+   "kind": "phone",
+   "caption": "The Pedal tab: tuner, looper, saved configurations and the connection."
+  }
  ]
 }
