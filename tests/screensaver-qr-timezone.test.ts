@@ -11,7 +11,7 @@ import { PhoneTimeZones, computerTimeZoneOf, timeZoneUrlOf, validTimeZone } from
 import { clockText, clockZone, saverQr } from "../apps/table-host/public/board/saver.js";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
 import { allowed, start, timeZones, validZone, zoneGroups, zoneLabel } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
-import { Deck, sleep, testHost, until } from "./helpers.ts";
+import { freePort, Deck, sleep, testHost, until } from "./helpers.ts";
 
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -166,7 +166,7 @@ describe("the phones' time zone in the table host (D-420)", () => {
     let system = "UTC";
     const set: string[] = [];
     const zones = timeZones({ file: join(dir, "time-zone"), setZone: async (z: string) => (set.push(z), (system = z), { ok: true }), systemZone: async () => system, log: () => {} });
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    const port = await freePort();
     const page = start(port, "http://localhost:8080/board/", { starter: "/bin/false", phonePort: port + 1, zones });
     closing.push(() => new Promise((ok) => page.close(ok)));
     await until(() => fetch(`http://127.0.0.1:${port}/time-zone`).then((r) => r.ok, () => false));
@@ -240,7 +240,7 @@ describe("the stick's time zone (D-420)", () => {
   it("the page shows the zone and where it came from, and changes it by hand", async () => {
     const file = join(mkdtempSync(join(tmpdir(), "tz-")), "time-zone");
     const f = fake(file);
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    const port = await freePort();
     const page = start(port, "http://localhost:8080/board/", { starter: "/bin/false", phonePort: port + 1, zones: f.zones });
     closing.push(() => new Promise((ok) => page.close(ok)));
     const base = `http://127.0.0.1:${port}`;
