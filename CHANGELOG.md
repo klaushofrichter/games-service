@@ -8,6 +8,7 @@ history.
 
 ## [Unreleased]
 
+- Installed Game Tables and the USB stick update the platform and its built-in games by themselves at a start with the internet, and go back if a new version doesn't start; a game that is in two packages is used in its newer version (D-502). Packages and sticks from before this need to be installed once more.
 - Orbit Burn, a new game in extra-games, has its page and two videos on the website (D-462).
 - A game may put switches for looking inside it into Advanced › Developer settings (D-459).
 - A second public repository of games, minor-games, for Last Card, Liar's Dice and Mexican Train: tables, installers and the USB stick get it like extra-games (D-458).

@@ -327,13 +327,28 @@ describe("tables get the games of their repositories", () => {
     }
   });
 
-  it("never replaces a built-in game, and removing the repository or disconnecting the table drops its games", async () => {
+  it("a game that is built in as well: the newer version is on the table, and the built-in one comes back (D-502); removing the repository or disconnecting the table drops its games", async () => {
     repos.set("klaushofrichter/extra-games@main", { sha: "c0ffee0", files: { ...gameFiles("dice-duel"), ...gameFiles("roulette") }, private: true });
     await admin("POST", "/admin/api/repos", { repo: "klaushofrichter/extra-games" });
     const { t, tableId } = await pairedTable(["extra-games"]);
     try {
       await until(() => t.host.table.games.has("dice-duel"));
       expect(t.host.table.games.get("roulette")!.source).toBeUndefined();
+      expect(t.host.table.extraGames().installed).toEqual(["dice-duel"]);
+      const own = t.host.table.games.get("roulette")!, theirs = t.host.table.games.get("dice-duel")!;
+      const as = (version: string) => new Map([["dice-duel", theirs], ["roulette", { ...theirs, manifest: { ...own.manifest, version } }]]);
+      t.host.table.setExtraGames(as(own.manifest.version)); // the same version: the built-in one
+      expect(t.host.table.games.get("roulette")).toBe(own);
+      t.host.table.setExtraGames(as("2099.1.1.1"));
+      expect(t.host.table.games.get("roulette")!.manifest.version).toBe("2099.1.1.1");
+      expect(t.host.table.extraGames().installed).toEqual(["dice-duel", "roulette"]);
+      t.host.table.setExtraGames(as("2099.1.1.2")); // an update of it
+      expect(t.host.table.games.get("roulette")!.manifest.version).toBe("2099.1.1.2");
+      t.host.table.setExtraGames(as("2020.1.1.1")); // older than the built-in one
+      expect(t.host.table.games.get("roulette")).toBe(own);
+      t.host.table.setExtraGames(as("2099.1.1.1"));
+      t.host.table.setExtraGames(new Map([["dice-duel", theirs]])); // it left the repository
+      expect(t.host.table.games.get("roulette")).toBe(own);
       expect(t.host.table.extraGames().installed).toEqual(["dice-duel"]);
 
       await admin("POST", `/admin/api/tables/${tableId}/revoke`);
@@ -575,13 +590,15 @@ describe("the table's installer", () => {
     expect(t.host.table.games.has("dice-duel")).toBe(false);
   });
 
-  it("two repositories with the same game id: the first listed wins, the other's games still load", async () => {
+  it("two repositories with the same game id: the newer version wins, the first listed if they are the same (D-502); the other's games still load", async () => {
     const a = bundleOf(gameFiles("dice-duel"));
     const b = bundleOf({ ...gameFiles("dice-duel", { version: "9.9.9" }), ...gameFiles("coin-race") }, [{ id: "dice-duel", name: "x", version: "9.9.9" }, { id: "coin-race", name: "y", version: "1" }]);
     const x = new ExtraGames(t.host.table, dir, async (h) => (h === a.hash ? a.payload : b.payload));
     await x.sync([a.ref, { ...b.ref, repo: "r2" }]);
-    expect(t.host.table.games.get("dice-duel")!.manifest.version).toBe("0.1.0");
+    expect(t.host.table.games.get("dice-duel")!.manifest.version).toBe("9.9.9");
     expect(t.host.table.games.has("coin-race")).toBe(true);
+    await x.sync([{ ...b.ref, repo: "r2" }, a.ref]); // whichever is listed first
+    expect(t.host.table.games.get("dice-duel")!.manifest.version).toBe("9.9.9");
   });
 
   it("garbage in the installed list on disk is ignored at start", async () => {

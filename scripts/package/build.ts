@@ -6,6 +6,8 @@
 //   DIR/windows:  game-table.cmd, runtime/, node/win-x64/node.exe, node/win-arm64/node.exe
 //   DIR/macos:    Game Table.app/Contents/{Info.plist, MacOS/game-table, Resources/{game-table.command, runtime/, node/darwin-*/node}}
 //   DIR/linux:    game-table/{game-table, runtime/, node/linux-*/node}
+//   DIR/platform: runtime/, and the two files installed packages update themselves with (D-502):
+//                 DIR/game-table-platform-<commit>.tar.gz and its description, DIR/game-table-platform.json
 // Each holds MANIFEST.json beside the starter (and in runtime/): the package's version and build time, the
 // games-service commit with its GitHub link, the Node.js versions, and every built-in game with its version.
 import { execFileSync } from "node:child_process";
@@ -17,6 +19,7 @@ import JSZip from "jszip";
 import { readTarGz } from "../../packages/protocol/src/bundle.ts";
 // The public repositories the starter downloads (GAME_TABLE_PUBLIC_REPOS narrows them, as the USB stick does, D-414).
 import { publicRepos } from "./launch.ts";
+import { PLATFORM_FORMAT, STARTER, type PlatformInfo } from "./platform-update.ts";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);
@@ -26,13 +29,13 @@ const opt = (name: string) => {
 };
 const os = opt("os");
 const out = resolve(opt("out") ?? "dist");
-if (os !== "windows" && os !== "macos" && os !== "linux") throw new Error("--os windows|macos|linux");
+if (os !== "windows" && os !== "macos" && os !== "linux" && os !== "platform") throw new Error("--os windows|macos|linux|platform");
 const NODE_MAJOR = 26;
 
 const git = (...a: string[]) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" }).trim();
 const commit = git("rev-parse", "--short", "HEAD");
 const fullCommit = git("rev-parse", "HEAD");
-const commitDate = git("log", "-1", "--format=%cI");
+const commitDate = new Date(git("log", "-1", "--format=%cI")).toISOString().replace(/\.\d+Z$/, "Z");
 const built = new Date().toISOString().replace(/\.\d+Z$/, "Z");
 const date = built.slice(0, 10);
 const REPO_URL = "https://github.com/klaushofrichter/games-service";
@@ -75,7 +78,7 @@ export const WINDOWS_CMD_EXIT = [
 /** The runtime: what the table host needs, nothing for development. */
 async function runtime(dest: string) {
   await rm(dest, { recursive: true, force: true });
-  for (const p of ["apps/table-host", "packages", "games", "package.json", "package-lock.json", "LICENSE", "scripts/package/launch.ts", "scripts/package/game-keys.ts"]) {
+  for (const p of ["apps/table-host", "packages", "games", "package.json", "package-lock.json", "LICENSE", "scripts/package/launch.ts", "scripts/package/game-keys.ts", "scripts/package/platform-update.ts"]) {
     try {
       await cp(join(repo, p), join(dest, p), { recursive: true, filter: (src) => !/[\\/](node_modules|data)([\\/]|$)/.test(src.slice(repo.length)) });
     } catch (e) {
@@ -210,6 +213,16 @@ exec "$DIR/node/$N/node" "$DIR/runtime/scripts/package/launch.ts" "$@"
 </plist>
 `,
   );
+} else if (os === "platform") {
+  // No Node.js, nothing of one system: the same file for every package.
+  await runtime(join(root, "runtime"));
+  await manifest(join(root, "runtime"), root);
+  await rm(join(out, "game-table-platform.manifest.json"), { force: true }); // (its description says it)
+  const file = `game-table-platform-${fullCommit}.tar.gz`;
+  execFileSync("tar", ["-C", join(root, "runtime"), "--exclude=./node_modules/.bin", "-czf", join(out, file), "."]);
+  const gz = await readFile(join(out, file));
+  const info: PlatformInfo = { format: PLATFORM_FORMAT, version, commit: fullCommit, commitDate, node: NODE_MAJOR, starter: STARTER, file, size: gz.length, sha256: createHash("sha256").update(gz).digest("hex") };
+  await writeFile(join(out, "game-table-platform.json"), JSON.stringify(info, null, 2) + "\n");
 } else {
   const top = join(root, "game-table");
   await runtime(join(top, "runtime"));

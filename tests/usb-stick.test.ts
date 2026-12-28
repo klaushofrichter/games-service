@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { computerPageOf } from "../apps/table-host/src/table.ts";
-import { downloadingLine, publicRepos } from "../scripts/package/launch.ts";
+import { downloadingLine, publicRepos, STICK_REPOS } from "../scripts/package/launch.ts";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
 import { allowed, bootStatusJson, parseSavedWifi, parseWifiList, splitTerse } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
@@ -37,6 +37,7 @@ describe("the USB stick's sources (D-414)", () => {
     expect(list(read(".github/workflows/local-table-packages.yml"))).toEqual(ON_STICK);
     expect(list(read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/session"))).toEqual(ON_STICK);
     expect(read("scripts/iso/prefill.sh")).toContain(`PUBLIC_REPOS="${ON_STICK.join(" ")}"`);
+    expect(STICK_REPOS).toEqual(ON_STICK);
   });
 
   it("boot with the safety options: no swap, no resume, memory only on a removable USB stick, the medium by its name", () => {

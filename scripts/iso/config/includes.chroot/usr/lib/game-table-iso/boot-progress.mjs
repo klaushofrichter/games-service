@@ -71,8 +71,13 @@ export function bootStatus(text, publicRepos = []) {
       continue;
     }
     let m;
-    if (/^Setting up Game Table \S+ in /.test(line)) {
+    if (/^Setting up Game Table .+ in /.test(line)) {
       s.now = "Preparing the table (once after a new version)…";
+    } else if (/^Updating Game Table itself to /.test(line)) {
+      if (s.state.games !== "skipped") s.state.games = "now";
+      s.now = "Updating Game Table itself…";
+    } else if (/^Game Table itself could not be updated/.test(line)) {
+      s.note = "Game Table itself was not updated this time.";
     } else if (/^Game key \S+ .*asking .* for new versions of the private games/.test(line)) {
       if (s.state.games !== "skipped") s.state.games = "now";
       s.now = "Looking for new versions of the private games…";

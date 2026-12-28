@@ -1,0 +1,110 @@
+# The platform for installed packages and USB sticks (D-502): after every deploy of production, games-service's runtime (the
+# table host, the SDK, the built-in games, the starter) is built as one file, tried on Linux, Windows and macOS the way a
+# package uses it, and put on the release "table-platform". Packages look there at every start with the internet and
+# update themselves (scripts/package/platform-update.ts). The packages themselves are local-table-packages.yml's.
+name: table-platform
+
+on:
+  workflow_run:
+    workflows: [Deploy production]
+    types: [completed]
+    branches: [production]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: games-service branch, tag or commit to build
+        default: production
+      publish:
+        description: publish it (only a commit that is on production)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: table-platform
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      production: ${{ steps.commit.outputs.production }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || inputs.ref }}
+          fetch-depth: 0 # the release's tag names the version, and whether the commit is on production
+      - id: commit
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor HEAD origin/production; then echo "production=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          node scripts/package/build.ts --os platform --out dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: platform
+          path: dist/game-table-platform*
+          if-no-files-found: error
+          retention-days: 7
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v8
+        with: { name: platform, path: dist }
+      - run: node scripts/package/platform-check.ts dist
+
+  publish:
+    needs: [build, try]
+    if: needs.build.outputs.production == 'true' && (github.event_name == 'workflow_run' || inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: platform }
+      - name: Put it on the release "table-platform"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          set -euo pipefail
+          notes="The current platform for installed Game Tables and USB sticks: they download it by themselves at a start with the internet. To install Game Table, take a package from the release *Game Table for your computer* (local-table) instead."
+          if gh release view table-platform >/dev/null 2>&1; then
+            gh release download table-platform --pattern game-table-platform.json --output before.json || echo '{}' > before.json
+          else
+            gh release create table-platform --target "$SHA" --latest=false --title "Game Table's platform, for tables that update themselves" --notes "$notes"
+            echo '{}' > before.json
+          fi
+          # Never back to an older commit (a run started again by hand).
+          if [ "$(jq -r '.commitDate // empty' before.json)" \> "$(jq -r .commitDate game-table-platform.json)" ]; then echo "::warning::a newer platform is published already"; exit 0; fi
+          # The file first, then the description that names it; the one before stays for starts under way.
+          file=$(jq -r .file game-table-platform.json); old=$(jq -r '.file // empty' before.json)
+          gh release upload table-platform "$file" --clobber
+          gh release upload table-platform game-table-platform.json --clobber
+          gh release view table-platform --json assets --jq '.assets[].name' | while read -r a; do
+            case "$a" in game-table-platform.json|"$file"|"$old") ;; *) gh release delete-asset table-platform "$a" --yes ;; esac
+          done
