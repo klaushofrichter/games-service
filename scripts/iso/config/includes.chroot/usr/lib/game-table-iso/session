@@ -139,6 +139,7 @@ while [ "$attempt" -lt 3 ]; do
   if [ -e "$LOGDIR/restart-table" ]; then
     rm -f "$LOGDIR/restart-table"
     attempt=0
+    progress session # (the starting page shows this start from its beginning, D-506)
     mark "restarting the table (asked on the computer page)"
     continue
   fi

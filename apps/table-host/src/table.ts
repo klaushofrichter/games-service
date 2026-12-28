@@ -39,6 +39,9 @@ import { isCurrentMeta, type LogStore, type PlayerMeta, type RunningLog } from "
 import { localPage, type ComputerTimeZone } from "./time-zone.ts";
 
 /** The URL a deck fetches a game's rules from (D-099), or null. */
+/** A game's poster (D-509) with its pictures as addresses; nothing for a game without one. */
+const posterOf = ({ manifest: { id, poster } }: InstalledGame) =>
+  poster && Object.keys(poster).length ? { poster: Object.fromEntries(Object.entries(poster).map(([k, v]) => [k, k === "tagline" ? v : `/games/${id}/${v}`])) } : {};
 const howToPlayUrl = (g: InstalledGame) => (g.howToPlay ? `/games/${g.manifest.id}/${HOW_TO_PLAY}` : null);
 /** A session token: 24 random bytes, base64url. */
 const newSessionToken = () => randomBytes(24).toString("base64url");
@@ -1655,7 +1658,7 @@ export class Table extends EventEmitter {
   private extraIds = new Set<string>();
   /** Built-in games whose newer version from a repository is on the table (D-502): they come back when that one goes. */
   private replaced = new Map<string, InstalledGame>();
-  /** A new set of extra games that arrived while a game was running; applied when it ends. */
+  /** A new set of extra games that arrived while a game was running or its last screen was up; applied when that is left. */
   private pendingExtra: Map<string, InstalledGame> | null = null;
 
   /** Ids of the extra games installed now, and of those waiting for the running game to end. */
@@ -1664,13 +1667,15 @@ export class Table extends EventEmitter {
   }
 
   /**
-   * Replace the set of extra games (D-097). Never during a game: the change waits until the running game ends.
+   * Replace the set of extra games (D-097). Never during a game, nor while its end is on the screens (D-510): another
+   * version makes boards and phones load their pages anew, and the game's last screen would be gone before anyone saw
+   * it. The change waits until the table goes back to the lobby or chooses a game.
    * A game that is both built in and in a repository: the newer version is on the table, the built-in one if they are
    * the same (D-502). A chosen game that goes away is unchosen; one
    * that is updated stays chosen with the new code, if its settings still fit. Returns true if applied now.
    */
-  setExtraGames(extra: Map<string, InstalledGame>): boolean {
-    if (this.playing) {
+  setExtraGames(extra: Map<string, InstalledGame>, leaving = false): boolean {
+    if (this.playing || (this.phase === "finished" && !leaving)) {
       this.pendingExtra = extra;
       return false;
     }
@@ -1723,8 +1728,9 @@ export class Table extends EventEmitter {
     return true;
   }
 
+  /** The finished game is left: games that changed meanwhile take effect now. */
   private applyPendingExtra() {
-    if (this.pendingExtra && this.setExtraGames(this.pendingExtra)) this.emit("extraGamesApplied");
+    if (this.pendingExtra && this.setExtraGames(this.pendingExtra, true)) this.emit("extraGamesApplied");
   }
 
   /** Drop the chosen game and its result: back to the plain lobby. */
@@ -1768,6 +1774,7 @@ export class Table extends EventEmitter {
         ...(m.ai.notice ? { aiNotice: m.ai.notice } : {}),
         howToPlay: howToPlayUrl(g),
         lobby: lobbyPlace(m),
+        ...posterOf(g),
         // A test game (manifest `test`), listed only where the table shows them: marked so in the lobby (D-437).
         ...(m.test ? { test: true } : {}),
         ...(source || g.from ? { extra: true } : {}),
@@ -2377,6 +2384,7 @@ export class Table extends EventEmitter {
   selectGame(gameId: string, settings: Record<string, unknown> = {}, newAiOptions?: unknown) {
     if (this.phase !== "idle" && this.phase !== "finished" && this.phase !== "ready")
       throw new TableError(409, "a game is running");
+    this.applyPendingExtra(); // from a finished game straight to the next one
     const g = this.games.get(gameId);
     if (!g || this.hiddenPreview(g.manifest)) throw new TableError(404, "no such game");
     const reasons = this.blockersFor(g.manifest);
@@ -2501,6 +2509,7 @@ export class Table extends EventEmitter {
   close() {
     this.assertNotPlaying("return to the lobby");
     this.unselect();
+    this.applyPendingExtra();
     this.changed();
   }
 
@@ -2520,8 +2529,6 @@ export class Table extends EventEmitter {
     this.exchangeOpen = null; // an exchange still open ends with the game (D-159)
     for (const h of this.exchangeHolds.values()) clearTimeout(h.timer); // and so does a hold (D-352)
     this.exchangeHolds.clear();
-    // Extra games that changed while this one ran take effect now (D-097); the log below still names the code it ran.
-    if (this.pendingExtra) queueMicrotask(() => this.applyPendingExtra());
     this.summary = withStatistics(rt.summary, rt.log); // with the statistics window's data (D-140)
     const ms = Date.now() - this.gameStartedAt;
     if (terminated) this.metrics.gamesTerminated++;

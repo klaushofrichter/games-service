@@ -1,0 +1,160 @@
+/* The lobby (D-509; lobby.js, lobby-view.js). Colours, type and buttons are the board's own (theme.css, board.css). */
+
+/* ---------- the centre: more of the board, between the seats ---------- */
+:root #center:has(> .main.lobby),
+:root #center:has(> .main.waiting) {
+  width: 1540px; height: 730px; margin: -365px 0 0 -770px;
+  grid-template-columns: minmax(0, 1fr) 330px; gap: 28px;
+}
+:root #center.sideways:has(> .main.lobby),
+:root #center.sideways:has(> .main.waiting) {
+  width: 712px; height: 1250px; margin: -625px 0 0 -356px;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 16px;
+}
+/* The felt takes the colour of the game in view: a still glow, no blur and nothing that moves. */
+:root #center:has(> .main.lobby)::before,
+:root #center:has(> .main.waiting)::before {
+  content: ""; position: absolute; inset: -150px -170px; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 40% 42%, color-mix(in srgb, var(--sc-mood, transparent) 26%, transparent), transparent);
+}
+.sc-join { min-width: 0; display: flex; flex-direction: column; }
+.sc-join > .join { align-self: stretch; }
+:root #center.sideways .sc-join > .join { padding: 16px 22px; }
+
+.main.lobby { gap: 14px; min-width: 0; }
+.sc-head { flex: none; }
+.sc-head .title-row { align-items: baseline; }
+.sc-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; row-gap: 2px; min-width: 0; }
+.sc-heading h1 { font-size: 1.6em; margin: 0; white-space: nowrap; }
+.sc-heading .sub { margin: 0; font-size: .8em; }
+.sc-head .cloud { margin: 8px 0 0; }
+
+/* ---------- the game in view ---------- */
+.sc-hero, :root .main.waiting > div:first-child {
+  position: relative; flex: 1 1 0; min-height: 0; isolation: isolate; overflow: hidden;
+  border-radius: 22px; border: 1px solid var(--felt-line); background: #0b1714;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .42);
+}
+.sc-hero.featured { border-color: var(--brass-deep); }
+.sc-hero.private { border: 2px solid #c96a5a; }
+.sc-hero.preview { border: 2px dashed var(--ink-faint); }
+.sc-art, .sc-ready-art { position: absolute; inset: 0 0 0 34%; z-index: 0; }
+.sc-art img, .sc-ready-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sc-art img { opacity: 0; transition: opacity .45s ease; }
+.sc-art img.on { opacity: 1; }
+/* A house picture has its things on the right and room for words on the left. */
+.sc-art img.house, .sc-ready-art.house img { object-position: 100% 50%; }
+.sc-art::after, .sc-ready-art::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, #0b1714 0%, rgba(11, 23, 20, .88) 13%, rgba(11, 23, 20, .4) 36%, transparent 60%),
+    linear-gradient(0deg, rgba(11, 23, 20, .45), transparent 28%);
+}
+.sc-hero.blocked .sc-art { opacity: .55; }
+.sc-copy { position: relative; z-index: 1; width: 55%; height: 100%; padding: 26px 34px 28px; display: flex; flex-direction: column; gap: 10px; }
+.sc-copy > * { flex: none; }
+.sc-marks { display: flex; align-items: baseline; gap: 14px; min-height: 1em; }
+.sc-marks .place { font-size: .68em; }
+.sc-hero.example .place, .sc-hero.test-game .place { color: var(--ink-faint); }
+.sc-hero.preview .place { color: var(--ink-soft); font-weight: 600; }
+.sc-marks .repo { color: var(--brass); font-size: .66em; }
+.sc-title { font-family: var(--display); font-weight: 600; font-size: 2.9em; line-height: 1.04; margin: 0; letter-spacing: .005em; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
+.sc-title.long { font-size: 2.2em; }
+.sc-goal { margin: 0; font-family: var(--display); font-style: italic; font-size: 1em; line-height: 1.28; color: #ead9ac;
+  display: -webkit-box; -webkit-line-clamp: var(--goal, 2); -webkit-box-orient: vertical; overflow: hidden; }
+.sc-desc { margin: 0; font-size: .76em; line-height: 1.42; color: var(--ink-soft);
+  display: -webkit-box; -webkit-line-clamp: var(--desc, 3); -webkit-box-orient: vertical; overflow: hidden; }
+/* fitCopy() takes lines away until all of it fits. */
+.sc-copy.no-desc .sc-desc, .sc-copy.no-goal .sc-goal { display: none; }
+.sc-facts { display: flex; gap: 8px; margin-top: 4px; min-width: 0; }
+.sc-facts .chip { flex: none; white-space: nowrap; }
+.sc-facts .sc-status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sc-facts .chip { background: rgba(8, 22, 19, .6); }
+.sc-status.ok, .sc-status.wait { border-color: var(--jade); color: var(--jade); }
+.sc-status.no { border-color: #c96a5a; color: #e8a596; }
+.sc-cta { margin-top: auto; display: flex; align-items: center; gap: 14px; }
+.sc-cta button { font-size: 1.02em; padding: .62em 1.5em; }
+/* The tour's clock: a line that fills while a game is shown. */
+.sc-tour { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 2; background: var(--brass); transform: scaleX(0); transform-origin: 0 50%; opacity: 0; }
+.sc-hero.touring .sc-tour { opacity: .75; animation: sc-tour-a var(--sc-tour-ms, 9s) linear both; }
+.sc-hero.touring.again .sc-tour { animation-name: sc-tour-b; }
+@keyframes sc-tour-a { to { transform: scaleX(1); } }
+@keyframes sc-tour-b { to { transform: scaleX(1); } }
+
+/* ---------- the ribbon of games ---------- */
+.sc-ribbon { position: relative; flex: none; height: 172px; }
+.sc-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+/* The ends fade into the felt, so a card cut there reads as "more". */
+.sc-ribbon::before, .sc-ribbon::after { content: ""; position: absolute; top: 0; bottom: 0; width: 64px; z-index: 2; pointer-events: none; }
+.sc-ribbon::before { left: 0; background: linear-gradient(90deg, var(--felt), rgba(15, 42, 36, 0)); }
+.sc-ribbon::after { right: 0; background: linear-gradient(270deg, var(--felt), rgba(15, 42, 36, 0)); }
+.sc-ribbon.still::before, .sc-ribbon.still::after, .sc-ribbon.still .sc-arrow { display: none; }
+.sc-arrow { position: absolute; top: 50%; z-index: 3; width: 48px; height: 48px; margin-top: -24px; padding: 0; border-radius: 50%;
+  font-size: 1.5em; line-height: 1; background: rgba(8, 22, 19, .88); border-color: var(--brass-deep); }
+.sc-arrow.prev { left: 0; }
+.sc-arrow.next { right: 0; }
+.sc-track { position: absolute; left: 0; top: 0; width: 0; height: 100%; }
+.sc-track.moving { will-change: transform; }
+.sc-card { position: absolute; top: 8px; width: 200px; height: 156px; padding: 0; overflow: hidden; text-align: left;
+  border-radius: 14px; border: 2px solid var(--felt-line); background: #0b1714; transition: border-color .15s, box-shadow .15s; }
+.sc-card:active { transform: none; } /* a pressed card does not shrink: it may be the start of a drag */
+.sc-thumb { position: absolute; inset: 0 0 40px 0; overflow: hidden; background: #132b25; }
+.sc-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+.sc-card.house .sc-thumb img { object-position: 100% 50%; }
+.sc-mono { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-family: var(--display); font-weight: 600; font-size: 2.3em;
+  color: #e6c373; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
+.sc-name { position: absolute; left: 12px; right: 30px; bottom: 0; height: 40px; display: flex; align-items: center;
+  font-family: var(--display); font-size: .84em; line-height: 1.1; color: var(--ink); }
+.sc-card.example .sc-name, .sc-card.test-game .sc-name { color: var(--ink-soft); }
+.sc-dot { position: absolute; right: 12px; bottom: 15px; width: 10px; height: 10px; border-radius: 50%; background: none; }
+.sc-dot.ok { background: var(--jade); }
+.sc-dot.wait { box-shadow: inset 0 0 0 2px var(--jade); }
+.sc-dot.no { background: #c96a5a; }
+.sc-flag { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px; font-size: .5em; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  background: rgba(8, 22, 19, .86); border: 1px solid var(--felt-line); color: var(--ink-soft); }
+.sc-card.featured { border-color: var(--brass-deep); }
+.sc-card.featured .sc-flag { color: var(--brass); border-color: var(--brass-deep); }
+.sc-card.preview { border-style: dashed; border-color: var(--ink-faint); }
+.sc-card.private { border-color: #c96a5a; }
+.sc-card.blocked .sc-thumb, .sc-card.blocked .sc-name { opacity: .45; }
+.sc-card.room .sc-thumb, .sc-card.room .sc-name { opacity: .75; }
+.sc-card.on { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass), 0 10px 24px rgba(0, 0, 0, .5); }
+
+.sc-tools { flex: none; }
+.sc-tools .toolbar { margin-top: 0; }
+
+/* ---------- facing east or west: one column, the picture above the words ---------- */
+:root #center.sideways .sc-art, :root #center.sideways .sc-ready-art { inset: 0 0 44% 0; }
+:root #center.sideways .sc-art::after, :root #center.sideways .sc-ready-art::after {
+  background: linear-gradient(0deg, #0b1714 0%, rgba(11, 23, 20, .75) 20%, transparent 52%);
+}
+:root #center.sideways .sc-art img.house, :root #center.sideways .sc-ready-art.house img { object-position: 78% 50%; }
+:root #center.sideways .sc-copy { position: absolute; left: 0; right: 0; top: 46%; bottom: 0; width: auto; height: auto; padding: 0 28px 24px; }
+:root #center.sideways .sc-title { font-size: 2.5em; }
+:root #center.sideways .sc-title.long { font-size: 2em; }
+
+/* A square poster fills the frame: its main thing above, the words over its quiet lower half. */
+:root #center.sideways .sc-hero.full .sc-art, :root #center.sideways .sc-ready-art.full { inset: 0; }
+:root #center.sideways .sc-hero.full .sc-art img, :root #center.sideways .sc-ready-art.full img { object-position: 50% 0; }
+:root #center.sideways .sc-hero.full .sc-art::after, :root #center.sideways .sc-ready-art.full::after {
+  background: linear-gradient(0deg, rgba(11, 23, 20, .94) 0%, rgba(11, 23, 20, .84) 42%, rgba(11, 23, 20, .35) 58%, transparent 72%);
+}
+
+/* ---------- the game that is up next: its picture and "In short" while the others get ready ---------- */
+:root .main.waiting { gap: 14px; min-width: 0; }
+:root .main.waiting > div:first-child { padding: 28px 34px; }
+:root .main.waiting > div:first-child > :not(.sc-ready-art) { position: relative; z-index: 1; max-width: 56%; }
+:root .main.waiting h1 { font-size: 2.9em; line-height: 1.04; margin: 8px 0 6px; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
+:root .main.waiting .sub { margin-bottom: 0; font-size: .86em; }
+.sc-short { margin-top: 18px; }
+.sc-short ul { margin: 8px 0 0; padding-left: 1.05em; font-size: .78em; line-height: 1.4; color: var(--ink); }
+.sc-short li + li { margin-top: 5px; }
+.sc-short li::marker { color: var(--brass); }
+.sc-short p { margin: 0; font-family: var(--display); font-style: italic; color: #ead9ac; }
+:root .main.waiting .toolbar { margin-top: 0; }
+:root #center.sideways .main.waiting > div:first-child { padding: 0 28px 24px; display: flex; flex-direction: column; justify-content: flex-end; }
+:root #center.sideways .main.waiting > div:first-child > :not(.sc-ready-art) { max-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-art img, .sc-card { transition: none; }
+  .sc-hero.touring .sc-tour { animation: none; opacity: 0; }
+}

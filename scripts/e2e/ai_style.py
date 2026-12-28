@@ -77,6 +77,9 @@ try:
         # Before the game: each AI player's style beside its name, not Ann's.
         board.click("#settings-button")
         board.wait_for_selector(".overlay.settings .ai-style")
+        # The window names the game it is about (D-504).
+        game = a("GET", "/state")["game"]["name"]
+        assert board.inner_text(".overlay.settings h2") == f"{game}: Settings", board.inner_text(".overlay.settings h2")
         styles = board.locator(".overlay.settings .ai-style")
         assert styles.count() == 2, f"{styles.count()} styles shown for 2 AI players"
         for k in range(2):
@@ -145,7 +148,6 @@ try:
             duel_players = lambda: {pl["name"]: pl for pl in d("/state")["players"] if pl["kind"] == "ai"}
             first = next(iter(duel_players().values()))
             b2.click("button[data-close]")  # Change game: back to the games
-            b2.wait_for_selector("button.tile[data-game=duel]")
             pick_game(b2, "duel")
             b2.wait_for_selector(".dialog.form .fields-group")
             group = b2.text_content(".dialog.form .fields-group")
@@ -178,7 +180,6 @@ try:
             wait(lambda: b2.inner_text(f".overlay.settings [data-ai-options='{second}']").endswith("· 800"), 10, "the row showing 800")
             b2.click(".overlay.settings [data-close-overlay]")
             b2.click("button[data-close]")  # Change game: back to the games
-            b2.wait_for_selector("button.tile[data-game=duel]")
             pick_game(b2, "duel")
             b2.wait_for_selector(".dialog.form .fields-group")
             assert b2.eval_on_selector(strength, "e => e.value") == "2000", "the window shows what the table kept"

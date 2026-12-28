@@ -1,7 +1,7 @@
 {
  "id": "freecell",
  "name": "FreeCell",
- "version": "2026.12.25.1",
+ "version": "2026.12.28.1",
  "repo": "klaushofrichter/games-service",
  "path": "games/freecell",
  "licence": "MIT",

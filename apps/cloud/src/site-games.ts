@@ -18,9 +18,9 @@ export interface GameLink { href: string; label: string; note: string; sponsored
 /**
  * A point of interest for developers (D-351): something in the game that another game can reuse. `links` are paths in
  * the game's repository (from its root; a folder ends with "/") or places in the developer guide ("#anchor", one of
- * GUIDE's). `text` may mark code with backticks.
+ * GUIDE's). `title`: what it is about, in a word or a few (D-505). `text` may mark code with backticks.
  */
-export interface DevPoint { text: string; links: string[] }
+export interface DevPoint { title: string; text: string; links: string[] }
 /**
  * A video about the game on YouTube (D-356), shown as a box under "More about <game>": the video's thumbnail from YouTube
  * (D-358) with a play button, linking to the video on YouTube; without the thumbnail, a tile drawn by the page.
@@ -50,7 +50,7 @@ export interface GamePicture {
 export interface GamePage {
   id: string;
   /** Where the game comes from, as the landing page's cards name it. */
-  from: "built-in" | "extra" | "minor" | "synth" | "ge150";
+  from: "built-in" | "extra" | "minor" | "synth" | "ge150" | "smartbox";
   /** One line for the directory's card. */
   line: string;
   /** The page's opening paragraph. */
@@ -91,6 +91,7 @@ export const GUIDE: Record<string, string> = {
 
 const W = "https://en.wikipedia.org/wiki/";
 /** The twenty public games, in the order of the landing page's list. */
+/** In the order of the website's lists: Hold'em first, then those with the most to see; at the end the games that still wait for it (D-505). */
 export const GAME_PAGES: GamePage[] = [
   {
     id: "holdem", from: "built-in",
@@ -99,11 +100,11 @@ export const GAME_PAGES: GamePage[] = [
     video: { youtubeId: "pz2sNI6OlaE", title: "Hold'em on the night train, on the Game Table" },
     links: [{ href: `${W}Texas_hold_%27em`, label: "Texas hold 'em on Wikipedia", note: "The game's history, the betting rounds and the hand rankings." }],
     dev: [
-      { text: "North and south at once: with one setting, whatever the board says it says twice, once for each long side of the table. Whose turn it is, the pot, the winner with the reason, the corner signs and even the buttons can then be read from both sides, so nobody has to look for *Rotate*; without it the board speaks to the side it faces, and the middle moves up a little. People at the short sides still have their cards, chips and name plate turned toward them, and turning the board by half changes very little.", links: ["games/holdem/board.js", "games/holdem/board.css", "#9-the-board-ui-boardjs"] },
-      { text: "The first game with the platform's card library: ten designs with all 52 cards and jokers, card backs, and three shapes that never distort a picture. A game says which cards it plays with and which designs it offers, and the board and the phones draw the same ones at any size. Any game can use it.", links: ["apps/table-host/public/shared/cards.js", "games/holdem/assets/cards.js", "docs/cards/", "#playing-cards"] },
-      { text: "From the phone onto the table: chips and cards leave the phone where the finger lets go and come in at the same place on the board. A button makes the same journey (`sling.push`), so tapping and pushing look alike to everybody else.", links: ["games/holdem/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
-      { text: "AI players who see only what a person in their seat sees. They weigh what the others may hold, play the rest of the hand out many times, and add a small leaning of their own; how they think and how strong they are is written down.", links: ["docs/holdem-ai.md", "games/holdem/ai/", "#7-ai-players"] },
-      { text: "The end in the game's own look: an announcement on the board, everybody's points from station to station on the phones (`result` in `deck.js`), and twelve awards in the platform's Awards and Results window.", links: ["games/holdem/assets/finale.js", "games/holdem/deck.js", "#8-the-end-of-a-game"] },
+      { title: "Both sides at once", text: "North and south at once: with one setting, whatever the board says it says twice, once for each long side of the table. Whose turn it is, the pot, the winner with the reason, the corner signs and even the buttons can then be read from both sides, so nobody has to look for *Rotate*; without it the board speaks to the side it faces, and the middle moves up a little. People at the short sides still have their cards, chips and name plate turned toward them, and turning the board by half changes very little.", links: ["games/holdem/board.js", "games/holdem/board.css", "#9-the-board-ui-boardjs"] },
+      { title: "The card library", text: "The first game with the platform's card library: ten designs with all 52 cards and jokers, card backs, and three shapes that never distort a picture. A game says which cards it plays with and which designs it offers, and the board and the phones draw the same ones at any size. Any game can use it.", links: ["apps/table-host/public/shared/cards.js", "games/holdem/assets/cards.js", "docs/cards/", "#playing-cards"] },
+      { title: "From phone to table", text: "From the phone onto the table: chips and cards leave the phone where the finger lets go and come in at the same place on the board. A button makes the same journey (`sling.push`), so tapping and pushing look alike to everybody else.", links: ["games/holdem/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { title: "Fair AI players", text: "AI players who see only what a person in their seat sees. They weigh what the others may hold, play the rest of the hand out many times, and add a small leaning of their own; how they think and how strong they are is written down.", links: ["docs/holdem-ai.md", "games/holdem/ai/", "#7-ai-players"] },
+      { title: "The end of a game", text: "The end in the game's own look: an announcement on the board, everybody's points from station to station on the phones (`result` in `deck.js`), and twelve awards in the platform's Awards and Results window.", links: ["games/holdem/assets/finale.js", "games/holdem/deck.js", "#8-the-end-of-a-game"] },
     ],
   },
   {
@@ -114,32 +115,9 @@ export const GAME_PAGES: GamePage[] = [
     lede: "The classic race for two, played on the board itself: roll, then tap or drag your checkers, hit blots and bear off first. Matches up to 100 points with the doubling cube and the Crawford rule, and AI players at six strengths: three of the game's own and three from wildbg, a neural-network engine.",
     links: [{ href: `${W}Backgammon`, label: "Backgammon on Wikipedia", note: "The rules, the doubling cube and the game's long history." }],
     dev: [
-      { text: "wildbg, an open-source neural-network engine, ported to TypeScript for three of the six AI strengths. The AI runs in a worker thread with a time limit, so a long search never holds the table.", links: ["games/backgammon/wildbg/", "#7-ai-players"] },
-      { text: "The doubling cube and the Crawford rule; a double is offered, taken or passed on the board as well as on the phone.", links: ["games/backgammon/rules.ts"] },
-      { text: "Checkers are tapped or dragged on the board; the points a checker can reach light up, and a whole match can be played on the board alone (board intents).", links: ["games/backgammon/board.js", "#9-the-board-ui-boardjs"] },
-    ],
-  },
-  {
-    id: "roulette", from: "built-in",
-    line: "European single-zero roulette: everyone bets at once from their phone.",
-    lede: "European single-zero roulette for one to six. Everyone bets at once from their phone, chips in their colour appear on the board's layout, then the wheel spins. AI players bet in three styles. Points only, never money.",
-    links: [{ href: `${W}Roulette`, label: "Roulette on Wikipedia", note: "The wheel, the bets and what each pays." }],
-    dev: [
-      { text: "Everyone plays at once: all phones bet during a betting window that the rules time with a timer (`turnModel: \"simultaneous\"`).", links: ["games/roulette/rules.ts", "#4-the-manifest"] },
-      { text: "People who join during a game get a seat and the starting points at once (`dynamicPlayers`, `onSeatJoined`).", links: ["games/roulette/rules.ts", "#6-players-and-seats"] },
-      { text: "Fifteen awards; only those where someone stands out are shown.", links: ["#8-the-end-of-a-game"] },
-      { text: "Sounds made in code with Web Audio (chips, the spin, the countdown, the result): no sound files.", links: ["games/roulette/board.js"] },
-    ],
-  },
-  {
-    id: "liars-dice", from: "minor",
-    line: "Roll in secret under your phone, bid, or call the last bid a lie.",
-    lede: "Everyone rolls in secret under their phone. Bid how many dice of a face are on the table, or call the last bid a lie: the cups lift on the board and the dice are counted. Lose a die when you are wrong; the last player with dice wins. Two to six players, AI players in two styles.",
-    links: [{ href: `${W}Liar%27s_dice`, label: "Liar's dice on Wikipedia", note: "The game's variants and where it comes from." }],
-    dev: [
-      { text: "Secret dice: each phone's view holds only its own cup; the board's view has none until a call, when every cup opens on the board.", links: ["games/liars-dice/rules.ts", "#5-the-rules-rulests"] },
-      { text: "After a call, *Next round* on the board with a bar counting down, or no limit at all: one timer the board may end early (`skipTimers`).", links: ["games/liars-dice/board.js", "#9-the-board-ui-boardjs"] },
-      { text: "Dice faces, bid texts and sounds in one module that the board and the phones both import.", links: ["games/liars-dice/assets/dice.js"] },
+      { title: "Neural-network AI", text: "wildbg, an open-source neural-network engine, ported to TypeScript for three of the six AI strengths. The AI runs in a worker thread with a time limit, so a long search never holds the table.", links: ["games/backgammon/wildbg/", "#7-ai-players"] },
+      { title: "The doubling cube", text: "The doubling cube and the Crawford rule; a double is offered, taken or passed on the board as well as on the phone.", links: ["games/backgammon/rules.ts"] },
+      { title: "Tap or drag", text: "Checkers are tapped or dragged on the board; the points a checker can reach light up, and a whole match can be played on the board alone (board intents).", links: ["games/backgammon/board.js", "#9-the-board-ui-boardjs"] },
     ],
   },
   {
@@ -148,50 +126,11 @@ export const GAME_PAGES: GamePage[] = [
     lede: "Classic chess for two, on the board: tap a piece, then its square, or drag it there. Chess clocks from bullet to 30 minutes, or none. AI players use the game's own engine at an Elo from 400 to 2200, or Stockfish or the Lichess cloud over the internet, and the board says which engine made each move.",
     links: [{ href: `${W}Chess`, label: "Chess on Wikipedia", note: "The rules, the openings and the game's history." }],
     dev: [
-      { text: "External engines: an AI player can ask Stockfish online or the Lichess cloud (and its endgame tablebase); without a good answer in time it plays with the game's own engine. Only the AI asks, in its worker: the move is logged, so replays need no network.", links: ["games/chess/online.ts", "#7-ai-players"] },
-      { text: "Its own engine: an alpha-beta search whose strength is set as an approximate Elo, 400 to 2200.", links: ["games/chess/engine.ts"] },
-      { text: "Chess clocks, kept by the rules on the game's time (`ctx.now()`).", links: ["games/chess/rules.ts"] },
-      { text: "Pieces are tapped or dragged on the board; while one is carried, its squares light up.", links: ["games/chess/board.js"] },
-      { text: "Twelve awards read from the moves at the end: every piece is followed from its starting square.", links: ["games/chess/stats.ts", "#8-the-end-of-a-game"] },
-    ],
-  },
-  {
-    id: "pachisi", from: "built-in",
-    line: "Race your tokens round the board and home; land on someone to send them back.",
-    lede: "Race your tokens around the board and home, for two to four. Roll a 6 to leave the start, touch a token on the board to move it, and land on someone to send them back. AI players at two levels.",
-    links: [{ href: `${W}Pachisi`, label: "Pachisi on Wikipedia", note: "The cross and circle game from India, and its relatives." }],
-    dev: [
-      { text: "Tap a token on the board instead of on the phone: a move on the board is a board intent, checked by the rules like any other.", links: ["games/pachisi/board.js", "#9-the-board-ui-boardjs"] },
-      { text: "The tokens are drawn by `board.js` and imported by the phone, so both show the same; icons or numbers is a display choice in the board's settings.", links: ["games/pachisi/deck.js", "#settings-the-tables-and-the-games"] },
-      { text: "Four columns in the Game Viewer (turn, die, token, captures), filled by `describe`.", links: ["games/pachisi/rules.ts", "#12-logs-replay-and-the-game-viewer"] },
-    ],
-  },
-  {
-    id: "mexican-train", from: "minor",
-    line: "Dominoes up to double twelve: your own train, and the Mexican train everyone shares.",
-    lede: "Dominoes for two to eight, up to double twelve. Build your own train of matching tiles from the hub, help yourself to the Mexican train everyone shares, and get rid of your tiles first; your tiles stay on your phone. It is also the demo game for developers: it customises nearly everything the platform lets a game change, down to the board's background.",
-    links: [{ href: `${W}Mexican_Train`, label: "Mexican Train on Wikipedia", note: "The rules of the domino game and its variants." }],
-    dev: [
-      { text: "Animated backgrounds: its own screensaver-style scenes (aurora, lava lamp, plasma, fireflies, starfield, clouds) at a third of the board's resolution and at most 30 frames a second; one still frame with reduced motion.", links: ["games/mexican-train/assets/scenes.js"] },
-      { text: "Custom seat plates: the platform's plates restyled in the game's own CSS, glass tinted in the player's colour, with a zoom and a glow on their turn.", links: ["games/mexican-train/board.css"] },
-      { text: "Music that composes itself, and sound effects, all synthesised with Web Audio: no files to license.", links: ["games/mexican-train/assets/audio.js"] },
-      { text: "Tiles sized to the room, trains winding toward their players: the layout is pure geometry, tested apart from the page.", links: ["games/mexican-train/assets/layout.js"] },
-      { text: "The looks in the board's settings (background, motion, music, tile faces), kept as display choices, never rules.", links: ["games/mexican-train/board.js", "#settings-the-tables-and-the-games"] },
-    ],
-  },
-  {
-    id: "last-card", from: "minor",
-    line: "Match the colour or the number, and push your card off your phone onto the pile.",
-    lede: "The card game of colours and numbers for two to eight. Match the colour, the number or the symbol, hit the next player with Skips, Reverses and Draw cards, and push your card off the top of your phone: it lands on the pile in the middle of the board. Be first to the target points.",
-    links: [
-      { href: `${W}Last_card`, label: "Last Card on Wikipedia", note: "The shedding game this one follows." },
-      { href: `${W}Crazy_Eights`, label: "Crazy Eights on Wikipedia", note: "The family of games it belongs to." },
-    ],
-    dev: [
-      { text: "The sling: push a card off the top of your phone; it comes in at your edge of the board and flies onto the pile.", links: ["games/last-card/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
-      { text: "Tap to play: a game setting lets players tap a card to play it as well.", links: ["games/last-card/deck.js"] },
-      { text: "Every hand on the board as a fan of card backs facing its player, with the number of cards; *Last card!* pops up beside the plate.", links: ["games/last-card/board.js"] },
-      { text: "Sound effects made with Web Audio when they play: no files.", links: ["games/last-card/assets/sounds.js"] },
+      { title: "External engines", text: "An AI player can ask Stockfish online or the Lichess cloud (and its endgame tablebase); without a good answer in time it plays with the game's own engine. Only the AI asks, in its worker: the move is logged, so replays need no network.", links: ["games/chess/online.ts", "#7-ai-players"] },
+      { title: "Its own engine", text: "An alpha-beta search whose strength is set as an approximate Elo, 400 to 2200.", links: ["games/chess/engine.ts"] },
+      { title: "Clocks", text: "Chess clocks, kept by the rules on the game's time (`ctx.now()`).", links: ["games/chess/rules.ts"] },
+      { title: "Tap or drag", text: "Pieces are tapped or dragged on the board; while one is carried, its squares light up.", links: ["games/chess/board.js"] },
+      { title: "Awards", text: "Twelve awards read from the moves at the end: every piece is followed from its starting square.", links: ["games/chess/stats.ts", "#8-the-end-of-a-game"] },
     ],
   },
   {
@@ -207,11 +146,11 @@ export const GAME_PAGES: GamePage[] = [
       { href: "https://www.youtube.com/watch?v=3SIyFzfDPHc", label: "Skat rules explained (video 2)", note: "More on the rules, on YouTube." },
     ],
     dev: [
-      { text: "Large cards: 232 × 348 on the board, and on the phone up to four rows, as large as the screen allows.", links: ["games/skat/board.js", "games/skat/deck.js"] },
-      { text: "Card fling: push a card off your phone and it flies into the trick on the board (the platform's sling).", links: ["games/skat/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
-      { text: "A strong AI: Perfect-Information Monte Carlo, many possible deals each solved with every hand open by a double-dummy solver (a TypeScript port of skatdds), in a worker thread; a bar on the seat plate shows it thinking.", links: ["games/skat/ai/", "#7-ai-players"] },
-      { text: "Seeded deals: a seed setting drawn anew for every game (`random: true`); the same seed deals the same cards, hand after hand.", links: ["games/skat/rules.ts", "#4-the-manifest"] },
-      { text: "Played from all four edges (`facing: \"any\"`): the cards face their players, the texts turn with the board.", links: ["games/skat/board.js", "#9-the-board-ui-boardjs"] },
+      { title: "Large cards", text: "232 × 348 on the board, and on the phone up to four rows, as large as the screen allows.", links: ["games/skat/board.js", "games/skat/deck.js"] },
+      { title: "Card fling", text: "Push a card off your phone and it flies into the trick on the board (the platform's sling).", links: ["games/skat/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { title: "A strong AI", text: "Perfect-Information Monte Carlo, many possible deals each solved with every hand open by a double-dummy solver (a TypeScript port of skatdds), in a worker thread; a bar on the seat plate shows it thinking.", links: ["games/skat/ai/", "#7-ai-players"] },
+      { title: "Seeded deals", text: "A seed setting drawn anew for every game (`random: true`); the same seed deals the same cards, hand after hand.", links: ["games/skat/rules.ts", "#4-the-manifest"] },
+      { title: "All four edges", text: "Played from all four edges (`facing: \"any\"`): the cards face their players, the texts turn with the board.", links: ["games/skat/board.js", "#9-the-board-ui-boardjs"] },
     ],
     // Klaus's own video of Skat on the board; its title on YouTube is only the website's address (D-356).
     // Only the title, no length or other line: Klaus may edit the video without changing the page (D-358, D-361).
@@ -224,11 +163,11 @@ export const GAME_PAGES: GamePage[] = [
     lede: "A game of its own for one to eight, in steampunk copper and brass. Every player's steam front starts at a valve on the rim of a hex board, and play goes clockwise round the table; with two or more the board asks who starts (a random draw, or a tap on a player's plate), and a player alone begins at once. On your turn you turn a fitting on your phone, where your hand stays hidden and the fitting about to be placed stands out on the map, and lay it where your front waits; every front at that cell follows the pipes until it waits at the next empty cell, vents at the rim or bursts against another front. Play for the longest pipe or to be the last front running, alone or in teams of two; a tie shares the win. Beside the hex, brass player scales show everyone's points, with a lamp lit while a front runs and a gold frame on the leader, and a tap switches them to a thermometer of the fittings left in the pile; at the end the board shows the ranking and how much of the laid pipe carried steam. Game settings choose a Boiler in the middle that doubles a pipe reaching it, three or two fittings in each hand, and a time per turn from 5 to 120 seconds (or none), shown by a brass pressure gauge beside the plate of the player on turn; when it runs out, the table places the fitting you picked, turned as you left it. On the phone you may pick and turn a fitting before your turn comes, and a double-tap on the map shows the whole board. AI players with four characters at three levels. The board's art and the sounds are AI generated, made with Higgsfield.",
     links: [],
     dev: [
-      { text: "AI players with a character (Cautious, Long-pipe, Boiler-runner, Saboteur) and a level (Easy, Normal, Hard), tuned with a simulation tool that plays whole games on the platform's runtime through each seat's view.", links: ["games/copper-pipes/ai/agent.ts", "scripts/pipes-sim.ts", "#7-ai-players"] },
-      { text: "A preview from the rules: the phone's view carries what each fitting in each position would do, from public facts and the player's own hand, so the phone shows the steam's route before *Place*. The pick itself reaches the rules as a quiet intent (`quietIntents`), no move, and is placed when the time runs out.", links: ["games/copper-pipes/rules.ts", "games/copper-pipes/manifest.json", "#5-the-rules-rulests"] },
-      { text: "Who starts, chosen on the board without anybody's move: a tap on a plate or *Start* fires one of the rules' timers early (`skipTimers`), so the platform's time per move never counts the choosing.", links: ["games/copper-pipes/board.js", "games/copper-pipes/rules.ts", "#9-the-board-ui-boardjs"] },
-      { text: "A pressure gauge for the time per turn, driven by the platform's turn timer (`remainingMs`), and badges on the platform's seat plates (`seatPlates`): Steam, Vented, Burst, Boiler and a team's letter.", links: ["games/copper-pipes/board.js", "games/copper-pipes/assets/geometry.js", "#9-the-board-ui-boardjs"] },
-      { text: "A look of its own on the whole board: its own art behind the platform's seat plates, which it restyles, and the platform's *Awards and Results* button in brass, with styles that apply only while Copper Pipes is on the board (`body:has(.cp-root)`), so no other game changes.", links: ["games/copper-pipes/board.css", "games/copper-pipes/assets/", "#9-the-board-ui-boardjs"] },
+      { title: "AI characters", text: "AI players with a character (Cautious, Long-pipe, Boiler-runner, Saboteur) and a level (Easy, Normal, Hard), tuned with a simulation tool that plays whole games on the platform's runtime through each seat's view.", links: ["games/copper-pipes/ai/agent.ts", "scripts/pipes-sim.ts", "#7-ai-players"] },
+      { title: "A preview", text: "A preview from the rules: the phone's view carries what each fitting in each position would do, from public facts and the player's own hand, so the phone shows the steam's route before *Place*. The pick itself reaches the rules as a quiet intent (`quietIntents`), no move, and is placed when the time runs out.", links: ["games/copper-pipes/rules.ts", "games/copper-pipes/manifest.json", "#5-the-rules-rulests"] },
+      { title: "Who starts", text: "Who starts, chosen on the board without anybody's move: a tap on a plate or *Start* fires one of the rules' timers early (`skipTimers`), so the platform's time per move never counts the choosing.", links: ["games/copper-pipes/board.js", "games/copper-pipes/rules.ts", "#9-the-board-ui-boardjs"] },
+      { title: "The pressure gauge", text: "A pressure gauge for the time per turn, driven by the platform's turn timer (`remainingMs`), and badges on the platform's seat plates (`seatPlates`): Steam, Vented, Burst, Boiler and a team's letter.", links: ["games/copper-pipes/board.js", "games/copper-pipes/assets/geometry.js", "#9-the-board-ui-boardjs"] },
+      { title: "Its own look", text: "A look of its own on the whole board: its own art behind the platform's seat plates, which it restyles, and the platform's *Awards and Results* button in brass, with styles that apply only while Copper Pipes is on the board (`body:has(.cp-root)`), so no other game changes.", links: ["games/copper-pipes/board.css", "games/copper-pipes/assets/", "#9-the-board-ui-boardjs"] },
     ],
     // Klaus's video (D-401), like Skat's.
     video: { youtubeId: "SheDK7SQtLQ", title: "Copper Pipes on the Game Table" },
@@ -266,11 +205,11 @@ export const GAME_PAGES: GamePage[] = [
     faq: NEBULA_EXPRESS_FAQ,
     links: [],
     dev: [
-      { text: "Everyone moves at once (`turnModel: \"simultaneous\"`): an order is locked in as a move, and the choice on the way reaches the rules as a quiet intent (`quietIntents`), so it is what a company plays when the time per round runs out, and *Change my order* works until the last company locks in. The rules carry out the round in the same step and open the next; the board shows it while the phones already choose.", links: ["games/nebula-express/rules.ts", "games/nebula-express/engine/game.ts", "games/nebula-express/manifest.json", "#5-the-rules-rulests"] },
-      { text: "AI players with a character (Tycoon, Tour guide, Toll baron, Explorer, Shuttle) as weights on one evaluator and a level (Easy, Normal, Hard), tuned with a simulation tool that plays whole games on the platform's runtime through each seat's view, with balanced seating.", links: ["games/nebula-express/ai/agent.ts", "games/nebula-express/ai/characters.ts", "scripts/nebula-sim.ts", "#7-ai-players"] },
-      { text: "A board that faces any edge (`facing: \"any\"`): the star map stays where it is, while the star names, the side panels and the company details turn to the reader.", links: ["games/nebula-express/board.js", "games/nebula-express/board.css", "#9-the-board-ui-boardjs"] },
-      { text: "A whole passenger card flung from the phone with the phone's own gesture, landing on the board through the platform's sling (`slingBoard`): it glides in, turns the way it was flung, can be dragged about, and the next one puffs it away.", links: ["games/nebula-express/deck.js", "games/nebula-express/board.js", "#slinging-things-from-the-phone-to-the-board"] },
-      { text: "Who goes first, chosen on the board without anybody's move (`skipTimers`), with a light show round the seat plates on a random pick, and a gauge for the time per round driven by the platform's timer (`remainingMs`).", links: ["games/nebula-express/board.js", "games/nebula-express/rules.ts", "#9-the-board-ui-boardjs"] },
+      { title: "Everyone at once", text: "Everyone moves at once (`turnModel: \"simultaneous\"`): an order is locked in as a move, and the choice on the way reaches the rules as a quiet intent (`quietIntents`), so it is what a company plays when the time per round runs out, and *Change my order* works until the last company locks in. The rules carry out the round in the same step and open the next; the board shows it while the phones already choose.", links: ["games/nebula-express/rules.ts", "games/nebula-express/engine/game.ts", "games/nebula-express/manifest.json", "#5-the-rules-rulests"] },
+      { title: "AI characters", text: "AI players with a character (Tycoon, Tour guide, Toll baron, Explorer, Shuttle) as weights on one evaluator and a level (Easy, Normal, Hard), tuned with a simulation tool that plays whole games on the platform's runtime through each seat's view, with balanced seating.", links: ["games/nebula-express/ai/agent.ts", "games/nebula-express/ai/characters.ts", "scripts/nebula-sim.ts", "#7-ai-players"] },
+      { title: "Any edge", text: "A board that faces any edge (`facing: \"any\"`): the star map stays where it is, while the star names, the side panels and the company details turn to the reader.", links: ["games/nebula-express/board.js", "games/nebula-express/board.css", "#9-the-board-ui-boardjs"] },
+      { title: "Card fling", text: "A whole passenger card flung from the phone with the phone's own gesture, landing on the board through the platform's sling (`slingBoard`): it glides in, turns the way it was flung, can be dragged about, and the next one puffs it away.", links: ["games/nebula-express/deck.js", "games/nebula-express/board.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { title: "Who goes first", text: "Who goes first, chosen on the board without anybody's move (`skipTimers`), with a light show round the seat plates on a random pick, and a gauge for the time per round driven by the platform's timer (`remainingMs`).", links: ["games/nebula-express/board.js", "games/nebula-express/rules.ts", "#9-the-board-ui-boardjs"] },
     ],
   },
   {
@@ -290,11 +229,11 @@ export const GAME_PAGES: GamePage[] = [
       { youtubeId: "vhQdmEQTrg8", title: "Mahjong for four on the Game Table" },
     ],
     dev: [
-      { text: "Two games in one, chosen by the number of players: the manifest offers one or four seats (`seatLayouts: [1, 4]`), and `setup` starts solitaire for one and the Hong Kong game for four; each has its own state, board, phone, settings and awards.", links: ["games/mahjong/manifest.json", "games/mahjong/rules.ts", "games/mahjong/engine/solo.ts", "games/mahjong/engine/hk.ts", "#6-players-and-seats"] },
-      { text: "Music made live in the board's browser, never repeating and without a single audio file: Forest, Water, Zither and Bells, synthesised with Web Audio from a seeded generator, below the tiles' sounds; chosen on the phone and kept on the table.", links: ["games/mahjong/assets/music-gen.js", "games/mahjong/assets/music.js", "games/mahjong/engine/music.ts", "#data-the-game-keeps-on-the-table"] },
-      { text: "Pulling from the table back to your seat: at the board, drag the lit end of the wall into your box to draw, or the discard you want into your box to claim it; letting go in a seat's box sends that seat's `draw` or `claim` (board intents). The phone sends discards the other way, through the platform's sling.", links: ["games/mahjong/assets/board-hk.js", "games/mahjong/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
-      { text: "A fair claim window: every discard opens a timed window in the rules; every answer, people's and AI players', counts only when it closes, by the order of claims, so a quick tap never beats a better claim.", links: ["games/mahjong/engine/hk.ts", "games/mahjong/rules.ts", "#5-the-rules-rulests"] },
-      { text: "Solitaire deals that can always be cleared: each deal number is built by laying pairs back on a way through, so a hint can always show the next pair, and the phone notices at once when a pair taken leaves no way through.", links: ["games/mahjong/engine/solo.ts", "games/mahjong/assets/board-solo.js"] },
+      { title: "Two games in one", text: "Two games in one, chosen by the number of players: the manifest offers one or four seats (`seatLayouts: [1, 4]`), and `setup` starts solitaire for one and the Hong Kong game for four; each has its own state, board, phone, settings and awards.", links: ["games/mahjong/manifest.json", "games/mahjong/rules.ts", "games/mahjong/engine/solo.ts", "games/mahjong/engine/hk.ts", "#6-players-and-seats"] },
+      { title: "Music made live", text: "Music made live in the board's browser, never repeating and without a single audio file: Forest, Water, Zither and Bells, synthesised with Web Audio from a seeded generator, below the tiles' sounds; chosen on the phone and kept on the table.", links: ["games/mahjong/assets/music-gen.js", "games/mahjong/assets/music.js", "games/mahjong/engine/music.ts", "#data-the-game-keeps-on-the-table"] },
+      { title: "Pulling from the table", text: "Pulling from the table back to your seat: at the board, drag the lit end of the wall into your box to draw, or the discard you want into your box to claim it; letting go in a seat's box sends that seat's `draw` or `claim` (board intents). The phone sends discards the other way, through the platform's sling.", links: ["games/mahjong/assets/board-hk.js", "games/mahjong/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { title: "A fair claim window", text: "Every discard opens a timed window in the rules; every answer, people's and AI players', counts only when it closes, by the order of claims, so a quick tap never beats a better claim.", links: ["games/mahjong/engine/hk.ts", "games/mahjong/rules.ts", "#5-the-rules-rulests"] },
+      { title: "Solvable deals", text: "Solitaire deals that can always be cleared: each deal number is built by laying pairs back on a way through, so a hint can always show the next pair, and the phone notices at once when a pair taken leaves no way through.", links: ["games/mahjong/engine/solo.ts", "games/mahjong/assets/board-solo.js"] },
     ],
   },
   {
@@ -324,11 +263,11 @@ export const GAME_PAGES: GamePage[] = [
       note: "240,000 simulated rounds with three to eight players: Normal and Hard are fair at every table, and the better team wins. A click or tap opens the whole picture.",
     },
     dev: [
-      { text: "The real night sky without a network: some 480 stars and 38 constellations come with the game, the planets and the Moon are computed, and the board draws them for the table's time zone, a city or any latitude and longitude, at the moment the game began.", links: ["games/lights-on/assets/astro.js", "games/lights-on/assets/skyview.js", "scripts/lights-on-sky.py", "docs/lights-on-sky-licence.md"] },
-      { text: "One card on two screens: a card on its way lies on the board and on the phone's map at once, and either side can move, turn, play it or take it back. Its steps are intents that do not count as moves (`quietIntents`).", links: ["games/lights-on/engine/game.ts", "games/lights-on/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
-      { text: "One file decides what fits and what has power: the rules, the AI players, the board and the phones all use the same small functions, so they never disagree.", links: ["games/lights-on/assets/grid.js", "games/lights-on/rules.ts", "#5-the-rules-rulests"] },
-      { text: "AI players with a secret: they see only what their seat sees, stargazers do the city as much harm as they can, and the crew remembers who made things worse. Thousands of simulated rounds balanced the lights to switch on, the cards in a round and the number of stargazers for every table.", links: ["games/lights-on/ai/agent.ts", "scripts/lights-on-game-sim.ts", "#7-ai-players"] },
-      { text: "The table remembers a player's portrait by name for the next game, in the game's own data on the table.", links: ["games/lights-on/assets/portraits.js", "#data-the-game-keeps-on-the-table"] },
+      { title: "The real night sky", text: "The real night sky without a network: some 480 stars and 38 constellations come with the game, the planets and the Moon are computed, and the board draws them for the table's time zone, a city or any latitude and longitude, at the moment the game began.", links: ["games/lights-on/assets/astro.js", "games/lights-on/assets/skyview.js", "scripts/lights-on-sky.py", "docs/lights-on-sky-licence.md"] },
+      { title: "One card, two screens", text: "One card on two screens: a card on its way lies on the board and on the phone's map at once, and either side can move, turn, play it or take it back. Its steps are intents that do not count as moves (`quietIntents`).", links: ["games/lights-on/engine/game.ts", "games/lights-on/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { title: "One file decides", text: "One file decides what fits and what has power: the rules, the AI players, the board and the phones all use the same small functions, so they never disagree.", links: ["games/lights-on/assets/grid.js", "games/lights-on/rules.ts", "#5-the-rules-rulests"] },
+      { title: "AI with a secret", text: "AI players with a secret: they see only what their seat sees, stargazers do the city as much harm as they can, and the crew remembers who made things worse. Thousands of simulated rounds balanced the lights to switch on, the cards in a round and the number of stargazers for every table.", links: ["games/lights-on/ai/agent.ts", "scripts/lights-on-game-sim.ts", "#7-ai-players"] },
+      { title: "Remembered portraits", text: "The table remembers a player's portrait by name for the next game, in the game's own data on the table.", links: ["games/lights-on/assets/portraits.js", "#data-the-game-keeps-on-the-table"] },
     ],
   },
   {
@@ -350,11 +289,11 @@ export const GAME_PAGES: GamePage[] = [
       note: "280,000 simulated races with two to eight ships: the better pilot wins, no modifier is a must, and every place on the grid can win. A click or tap opens the whole picture.",
     },
     dev: [
-      { text: "Everybody chooses at the same time, then the ships move in order (`turnModel: \"simultaneous\"`): the rules keep each card secret until the last one is in, fix the order of the round, and stop only where a ship has more than one way to go.", links: ["games/orbit-burn/rules.ts", "games/orbit-burn/engine/race.ts", "#5-the-rules-rulests"] },
-      { text: "One ship, two screens: the spaces it can reach light up on the board and on the phone's own map, and it can be dragged on either; both use the same small drag helper and the same track.", links: ["games/orbit-burn/assets/drag.js", "games/orbit-burn/assets/maps.js", "games/orbit-burn/deck.js", "#9-the-board-ui-boardjs"] },
-      { text: "A card pushed off the phone with the platform's sling. While the others still fly, the next card can be chosen already, and waits for the round to begin.", links: ["games/orbit-burn/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
-      { text: "A balance found by simulation: AI-only races through the real rules set the start push for the back of the grid, for every track and number of ships, and showed which modifiers to keep.", links: ["scripts/orbit-burn-sim.ts", "games/orbit-burn/engine/race.ts", "games/orbit-burn/ai/agent.ts", "#7-ai-players"] },
-      { text: "The platform's Awards and Results window in the game's own look: the game's `board.css` styles it only while its last screen is on the board, so no other game changes.", links: ["games/orbit-burn/board.css", "games/orbit-burn/board.js"] },
+      { title: "Secret choices", text: "Everybody chooses at the same time, then the ships move in order (`turnModel: \"simultaneous\"`): the rules keep each card secret until the last one is in, fix the order of the round, and stop only where a ship has more than one way to go.", links: ["games/orbit-burn/rules.ts", "games/orbit-burn/engine/race.ts", "#5-the-rules-rulests"] },
+      { title: "One ship, two screens", text: "The spaces it can reach light up on the board and on the phone's own map, and it can be dragged on either; both use the same small drag helper and the same track.", links: ["games/orbit-burn/assets/drag.js", "games/orbit-burn/assets/maps.js", "games/orbit-burn/deck.js", "#9-the-board-ui-boardjs"] },
+      { title: "The sling", text: "A card pushed off the phone with the platform's sling. While the others still fly, the next card can be chosen already, and waits for the round to begin.", links: ["games/orbit-burn/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { title: "Balance by simulation", text: "A balance found by simulation: AI-only races through the real rules set the start push for the back of the grid, for every track and number of ships, and showed which modifiers to keep.", links: ["scripts/orbit-burn-sim.ts", "games/orbit-burn/engine/race.ts", "games/orbit-burn/ai/agent.ts", "#7-ai-players"] },
+      { title: "Its own look", text: "The platform's Awards and Results window in the game's own look: the game's `board.css` styles it only while its last screen is on the board, so no other game changes.", links: ["games/orbit-burn/board.css", "games/orbit-burn/board.js"] },
     ],
   },
   {
@@ -371,17 +310,17 @@ export const GAME_PAGES: GamePage[] = [
       src: "/site/games/leeward/players-small.webp", width: 720, height: 992,
       full: "/site/games/leeward/players.webp",
       head: "How many players?",
-      title: "Leeward with two to six",
-      alt: "Leeward: how many players? Bars for two to six players: how many tiles everybody lays, how often the leader at half time wins, how many games are close, how much comes at the last count, and how often a clever player wins among easy ones.",
-      note: "Three or four is best: more than 1,100 simulated games with two to six players. A click or tap opens the whole picture.",
+      title: "Leeward is for two to five",
+      alt: "Leeward: how many players? Best with three or four; six were tried and are too many, so the game seats up to five. Bars for two to six players: how many tiles everybody lays, how often the leader at half time wins, how many games are close, how much comes at the last count, and how often a clever player wins among easy ones.",
+      note: "Three or four is best. We also tried six in more than 1,100 simulated games, but it was too many, so Leeward stops at five. A click or tap opens the whole picture.",
     },
     dev: [
-      { text: "A map larger than the table. The rules know places, not pixels, and the map may grow any way it likes. The board shows all of it as long as it can: the tiles start large and shrink, in seven sizes, as the map grows. When even the smallest don't fit, the map scrolls: drag it with a finger, or tap the small overview in the corner. The players can also turn the map to suit the table. One camera does all of it, on the board and on the phones: moving, shrinking, turning and jumping to a place run together in one motion.", links: ["games/leeward/assets/fit.js", "games/leeward/assets/mapview.js", "#9-the-board-ui-boardjs"] },
-      { text: "Tiles that change when they are laid, which no printed tile can do. In your hand a tile looks the same every time; on the map it transforms to fit its place: coasts bend toward the next tile, huts, palms and bridges run on across the edges, and the neighbours change with it. A village grows when its island is closed, and a bridge gets railings and lanterns when it has both its ends. A painter in a worker draws each tile from what lies on it and round it, and a new tile repaints only its neighbours.", links: ["games/leeward/assets/paint.js", "games/leeward/assets/shape.js", "games/leeward/assets/studio.js"] },
-      { text: "A lot of animation: waves on the beaches, palms in the wind, fish, boats and gulls, mist that clears, a rare whale, lighthouse beams, points that rise, and a sea that fills up at the end. It is drawn with WebGL, watches how fast the screen keeps up, and does less when it doesn't; without WebGL a still sea takes its place.", links: ["games/leeward/assets/life.js", "games/leeward/assets/finale.js"] },
-      { text: "The platform's own parts in the game's look: seat plates, the arrows in the corners, *Show result* and the *Awards and Results* window become teak, brass and sea chart. It takes little more than a style sheet; places, words and what a tap does stay the platform's.", links: ["games/leeward/board.css", "docs/platform-overrides.md", "#8-the-end-of-a-game"] },
-      { text: "The whole game can be played on the board, which not every game offers: once everybody has joined, the phones may stay in the pockets. Nothing in Leeward is secret, so every move is there on the board, too: take the tile, turn it, lay it, plant a flag or cash one in. The phone does the same for whoever sits too far away, with a map of its own.", links: ["games/leeward/board.js", "#9-the-board-ui-boardjs"] },
-      { text: "The number of players, the points and the turn order were measured with simulated games before they were settled.", links: ["scripts/leeward-fairness.ts", "scripts/leeward-balance.ts", "docs/leeward-players.md", "#7-ai-players"] },
+      { title: "A growing map", text: "A map larger than the table. The rules know places, not pixels, and the map may grow any way it likes. The board shows all of it as long as it can: the tiles start large and shrink, in seven sizes, as the map grows. When even the smallest don't fit, the map scrolls: drag it with a finger, or tap the small overview in the corner. The players can also turn the map to suit the table. One camera does all of it, on the board and on the phones: moving, shrinking, turning and jumping to a place run together in one motion.", links: ["games/leeward/assets/fit.js", "games/leeward/assets/mapview.js", "#9-the-board-ui-boardjs"] },
+      { title: "Living tiles", text: "Tiles that change when they are laid, which no printed tile can do. In your hand a tile looks the same every time; on the map it transforms to fit its place: coasts bend toward the next tile, huts, palms and bridges run on across the edges, and the neighbours change with it. A village grows when its island is closed, and a bridge gets railings and lanterns when it has both its ends. A painter in a worker draws each tile from what lies on it and round it, and a new tile repaints only its neighbours.", links: ["games/leeward/assets/paint.js", "games/leeward/assets/shape.js", "games/leeward/assets/studio.js"] },
+      { title: "Animation", text: "A lot of animation: waves on the beaches, palms in the wind, fish, boats and gulls, mist that clears, a rare whale, lighthouse beams, points that rise, and a sea that fills up at the end. It is drawn with WebGL, watches how fast the screen keeps up, and does less when it doesn't; without WebGL a still sea takes its place.", links: ["games/leeward/assets/life.js", "games/leeward/assets/finale.js"] },
+      { title: "Its own look", text: "The platform's own parts in the game's look: seat plates, the arrows in the corners, *Show result* and the *Awards and Results* window become teak, brass and sea chart. It takes little more than a style sheet; places, words and what a tap does stay the platform's.", links: ["games/leeward/board.css", "docs/platform-overrides.md", "#8-the-end-of-a-game"] },
+      { title: "No phone needed", text: "The whole game can be played on the board, which not every game offers: once everybody has joined, the phones may stay in the pockets. Nothing in Leeward is secret, so every move is there on the board, too: take the tile, turn it, lay it, plant a flag or cash one in. The phone does the same for whoever sits too far away, with a map of its own.", links: ["games/leeward/board.js", "#9-the-board-ui-boardjs"] },
+      { title: "Tested by simulation", text: "The number of players, the points and the turn order were measured with simulated games before they were settled.", links: ["scripts/leeward-fairness.ts", "scripts/leeward-balance.ts", "docs/leeward-players.md", "#7-ai-players"] },
     ],
     faq: LEEWARD_FAQ,
   },
@@ -394,10 +333,10 @@ export const GAME_PAGES: GamePage[] = [
     keeps: "The card design you chose.",
     links: [{ href: `${W}FreeCell`, label: "FreeCell on Wikipedia", note: "The game's rules, its history and why nearly every deal can be won." }],
     dev: [
-      { text: "A game for one, played on the board: every move is a board intent, and cards are dragged with pointer events whichever way the board faces.", links: ["games/freecell/board.js", "#9-the-board-ui-boardjs"] },
-      { text: "All ten designs of the platform's card library, chosen on the phone during the game and kept in the table's game data: the board changes at once, and the next game starts with them. Number and suit stand side by side, so a column can be read from the strips that show (`strip`).", links: ["games/freecell/deck.js", "games/freecell/assets/cards.js", "#playing-cards", "#data-the-game-keeps-on-the-table"] },
-      { text: "Numbered deals and a solver: only deals that can be solved, a hint, and any deal played again by its number.", links: ["games/freecell/engine.ts"] },
-      { text: "A house rule that can change during the game: an item in the board's settings that the rules take and the table remembers.", links: ["games/freecell/board.js", "#settings-the-tables-and-the-games"] },
+      { title: "A game for one", text: "A game for one, played on the board: every move is a board intent, and cards are dragged with pointer events whichever way the board faces.", links: ["games/freecell/board.js", "#9-the-board-ui-boardjs"] },
+      { title: "Ten card designs", text: "All ten designs of the platform's card library, chosen on the phone during the game and kept in the table's game data: the board changes at once, and the next game starts with them. Number and suit stand side by side, so a column can be read from the strips that show (`strip`).", links: ["games/freecell/deck.js", "games/freecell/assets/cards.js", "#playing-cards", "#data-the-game-keeps-on-the-table"] },
+      { title: "Numbered deals", text: "Numbered deals and a solver: only deals that can be solved, a hint, and any deal played again by its number.", links: ["games/freecell/engine.ts"] },
+      { title: "A house rule", text: "A house rule that can change during the game: an item in the board's settings that the rules take and the table remembers.", links: ["games/freecell/board.js", "#settings-the-tables-and-the-games"] },
     ],
   },
   {
@@ -412,10 +351,10 @@ export const GAME_PAGES: GamePage[] = [
       { href: "https://joakimeriksson.github.io/fm1-emu/smk37/", label: "The SMK-37 in fm1-emu", note: "The emulator's page for the SMK-37." },
     ],
     dev: [
-      { text: "Multitouch: every finger on its own, for a chord or a key held while another finger turns a knob.", links: ["games/fm1-synth/assets/synth.js"] },
-      { text: "Outside data: the firmware catalogs come from upstream fm1-emu, the firmwares are downloaded from their authors' sites when chosen, and those that are gone are left out.", links: ["games/fm1-synth/assets/packages.js"] },
-      { text: "Game data on the table: starred and hidden firmwares, shared by everyone who plays at that table.", links: ["games/fm1-synth/assets/catalog.js", "#data-the-game-keeps-on-the-table"] },
-      { text: "An emulator in the board's browser: Rust compiled to WebAssembly, the sound in an AudioWorklet; the rules keep only what the table shares.", links: ["games/fm1-synth/assets/emu/"] },
+      { title: "Multitouch", text: "Every finger on its own, for a chord or a key held while another finger turns a knob.", links: ["games/fm1-synth/assets/synth.js"] },
+      { title: "Outside data", text: "The firmware catalogs come from upstream fm1-emu, the firmwares are downloaded from their authors' sites when chosen, and those that are gone are left out.", links: ["games/fm1-synth/assets/packages.js"] },
+      { title: "Shared game data", text: "Game data on the table: starred and hidden firmwares, shared by everyone who plays at that table.", links: ["games/fm1-synth/assets/catalog.js", "#data-the-game-keeps-on-the-table"] },
+      { title: "An emulator", text: "An emulator in the board's browser: Rust compiled to WebAssembly, the sound in an AudioWorklet; the rules keep only what the table shares.", links: ["games/fm1-synth/assets/emu/"] },
     ],
   },
   {
@@ -437,24 +376,39 @@ export const GAME_PAGES: GamePage[] = [
       { href: "https://www.amazon.com/dp/B0FKH1X1YP?tag=game-table-20", label: "MOOER GE150 Pro Li on Amazon (sponsored link)", note: "The battery-powered version of the pedal. This is an affiliate link: as an Amazon Associate we earn from qualifying purchases, at no extra cost to you.", sponsored: true },
     ],
     dev: [
-      { text: "A real device: the pedal is connected to the table's computer by USB and driven from the board over WebHID, only on the table's own board.", links: ["games/ge150-pro/board.js"] },
-      { text: "Hardware with pure rules: the phone's commands go into a numbered queue in the game's state; the board carries out each once and confirms it.", links: ["games/ge150-pro/rules.ts"] },
-      { text: "Saved configurations kept in the table's game data, shared by everyone who plays at that table.", links: ["#data-the-game-keeps-on-the-table"] },
-      { text: "The pedal's protocol as a library, tested against a simulated pedal in the browser checks.", links: ["src/ge150/", "scripts/e2e/fake_pedal.js"] },
+      { title: "A real device", text: "The pedal is connected to the table's computer by USB and driven from the board over WebHID, only on the table's own board.", links: ["games/ge150-pro/board.js"] },
+      { title: "Hardware and rules", text: "Hardware with pure rules: the phone's commands go into a numbered queue in the game's state; the board carries out each once and confirms it.", links: ["games/ge150-pro/rules.ts"] },
+      { title: "Saved configurations", text: "Saved configurations kept in the table's game data, shared by everyone who plays at that table.", links: ["#data-the-game-keeps-on-the-table"] },
+      { title: "The protocol", text: "The pedal's protocol as a library, tested against a simulated pedal in the browser checks.", links: ["src/ge150/", "scripts/e2e/fake_pedal.js"] },
+    ],
+  },
+  {
+    id: "smartbox", from: "smartbox",
+    line: "Not a game either: remote control for a SONICAKE Smart Box guitar effects pedal.",
+    lede: "Not a game either: remote control for a SONICAKE Smart Box (QME-20), a multi-effects pedal for electric guitar players. It needs the pedal, connected to the table's computer by USB. The board shows the signal chain with a large fader for every value and all 100 presets; the phone recalls your sounds and runs the pedal's drums, tuner and looper while you play. An unofficial project, not made or endorsed by SONICAKE.",
+    keeps: "Saved configurations and quick slots.",
+    links: [
+      { href: "https://klaushofrichter.github.io/smartbox-editor/", label: "Smart Box Editor", note: "Our companion web app: edit, organise and back up the pedal's presets in the browser." },
+    ],
+    dev: [
+      { title: "A real device", text: "The pedal is connected to the table's computer by USB and driven from the board over Web MIDI, only on the table's own board.", links: ["games/smartbox/board.js"] },
+      { title: "Hardware and rules", text: "The phone's commands go into a queue in the game's state; the board carries out each once and confirms it, so the rules stay plain and testable.", links: ["games/smartbox/rules.ts"] },
+      { title: "One library, two apps", text: "The pedal's protocol is the library of the Smart Box Editor, a web app for the same pedal; a script keeps the game's copy in step.", links: ["src/smartbox/protocol/", "scripts/sync-protocol.mjs"] },
+      { title: "A simulated pedal", text: "The browser checks run against a simulated pedal, so the game is tested without the hardware.", links: ["scripts/e2e/fake_midi.mjs"] },
     ],
   },
   {
     id: "four-in-a-row", from: "built-in",
     line: "Drop discs, line up four. The field turns to whoever plays next.",
     lede: "Two players drop discs into a field of seven columns and six rows; four in a line wins, across, down or diagonally. You play with a finger on the board: touch a column, see where your disc will land, slide to another one, and lift to drop it. With two people at the table the field turns to the next player. On your own you play against an AI player at one of three strengths. The game was written by another AI, Google's Gemini, from one prompt and our developer guide. After a review it was taken as it was, and it has been one of the built-in games since December 2026.",
-    news: ["2027-01-08-four-in-a-row", "2027-01-07-tictactoe-by-another-ai"],
+    news: ["2027-01-11-four-in-a-row", "2027-01-08-tictactoe-by-another-ai"],
     prompt: FOUR_IN_A_ROW_PROMPT,
     links: [{ href: `${W}Connect_Four`, label: "Connect Four on Wikipedia", note: "The game this is a version of, and why the first player can always win." }, { href: "https://github.com/klaushofrichter/four-in-a-row-game", label: "Gemini's own repository", note: "The game as Gemini wrote it, with its notes on our developer guide." }],
     dev: [
-      { text: "Written by another AI, Google's Gemini, from one prompt (below, word for word) and the developer guide, and taken without changes but for one import. Its own repository keeps the version it came in, with what Gemini found unclear in the guide.", links: ["games/four-in-a-row/"] },
-      { text: "Played on the board: touch, slide and lift, with a preview of the move (`boardIntents`).", links: ["games/four-in-a-row/board.js", "#9-the-board-ui-boardjs"] },
-      { text: "The field turns to the player to move, and stays put against an AI player and on a remote player's board (`info.remote`).", links: ["games/four-in-a-row/board.js"] },
-      { text: "Looks for the table, the field and the discs, on the board and the phone alike (`prefs`).", links: ["games/four-in-a-row/assets/looks.js"] },
+      { title: "By another AI", text: "Written by another AI, Google's Gemini, from one prompt (below, word for word) and the developer guide, and taken without changes but for one import. Its own repository keeps the version it came in, with what Gemini found unclear in the guide.", links: ["games/four-in-a-row/"] },
+      { title: "Played on the board", text: "Touch, slide and lift, with a preview of the move (`boardIntents`).", links: ["games/four-in-a-row/board.js", "#9-the-board-ui-boardjs"] },
+      { title: "A turning field", text: "The field turns to the player to move, and stays put against an AI player and on a remote player's board (`info.remote`).", links: ["games/four-in-a-row/board.js"] },
+      { title: "Looks", text: "Looks for the table, the field and the discs, on the board and the phone alike (`prefs`).", links: ["games/four-in-a-row/assets/looks.js"] },
     ],
   },
   {
@@ -463,14 +417,76 @@ export const GAME_PAGES: GamePage[] = [
     lede: "Everyone guesses heads or tails on their phone, then the coin flips on the board; most right guesses wins. One to eight players. It is the smallest complete game, and the one to copy when you start your own.",
     links: [{ href: `${W}Coin_flipping`, label: "Coin flipping on Wikipedia", note: "Heads or tails, and why a fair coin is fair." }],
     dev: [
-      { text: "One of the simplest complete games: rules, board and phone in about 400 lines. The one to copy when you start your own.", links: ["games/coin-flip/"] },
-      { text: "1 to 8 players, and people who join during a game get a free seat and play along at once (`dynamicPlayers`, `onSeatJoined`).", links: ["games/coin-flip/rules.ts", "#6-players-and-seats"] },
-      { text: "Four columns in the Game Viewer (round, guess, coin, score), filled by `describe`.", links: ["games/coin-flip/rules.ts", "#12-logs-replay-and-the-game-viewer"] },
+      { title: "The one to copy", text: "One of the simplest complete games: rules, board and phone in about 400 lines. The one to copy when you start your own.", links: ["games/coin-flip/"] },
+      { title: "Joining later", text: "1 to 8 players, and people who join during a game get a free seat and play along at once (`dynamicPlayers`, `onSeatJoined`).", links: ["games/coin-flip/rules.ts", "#6-players-and-seats"] },
+      { title: "Game Viewer", text: "Four columns in the Game Viewer (round, guess, coin, score), filled by `describe`.", links: ["games/coin-flip/rules.ts", "#12-logs-replay-and-the-game-viewer"] },
+    ],
+  },
+  {
+    id: "roulette", from: "built-in",
+    line: "European single-zero roulette: everyone bets at once from their phone.",
+    lede: "European single-zero roulette for one to six. Everyone bets at once from their phone, chips in their colour appear on the board's layout, then the wheel spins. AI players bet in three styles. Points only, never money.",
+    links: [{ href: `${W}Roulette`, label: "Roulette on Wikipedia", note: "The wheel, the bets and what each pays." }],
+    dev: [
+      { title: "Everyone at once", text: "Everyone plays at once: all phones bet during a betting window that the rules time with a timer (`turnModel: \"simultaneous\"`).", links: ["games/roulette/rules.ts", "#4-the-manifest"] },
+      { title: "Joining later", text: "People who join during a game get a seat and the starting points at once (`dynamicPlayers`, `onSeatJoined`).", links: ["games/roulette/rules.ts", "#6-players-and-seats"] },
+      { title: "Awards", text: "Fifteen awards; only those where someone stands out are shown.", links: ["#8-the-end-of-a-game"] },
+      { title: "Sound from code", text: "Sounds made in code with Web Audio (chips, the spin, the countdown, the result): no sound files.", links: ["games/roulette/board.js"] },
+    ],
+  },
+  {
+    id: "liars-dice", from: "minor",
+    line: "Roll in secret under your phone, bid, or call the last bid a lie.",
+    lede: "Everyone rolls in secret under their phone. Bid how many dice of a face are on the table, or call the last bid a lie: the cups lift on the board and the dice are counted. Lose a die when you are wrong; the last player with dice wins. Two to six players, AI players in two styles.",
+    links: [{ href: `${W}Liar%27s_dice`, label: "Liar's dice on Wikipedia", note: "The game's variants and where it comes from." }],
+    dev: [
+      { title: "Secrets", text: "Secret dice: each phone's view holds only its own cup; the board's view has none until a call, when every cup opens on the board.", links: ["games/liars-dice/rules.ts", "#5-the-rules-rulests"] },
+      { title: "Timers", text: "After a call, *Next round* on the board with a bar counting down, or no limit at all: one timer the board may end early (`skipTimers`).", links: ["games/liars-dice/board.js", "#9-the-board-ui-boardjs"] },
+      { title: "Shared code", text: "Dice faces, bid texts and sounds in one module that the board and the phones both import.", links: ["games/liars-dice/assets/dice.js"] },
+    ],
+  },
+  {
+    id: "pachisi", from: "built-in",
+    line: "Race your tokens round the board and home; land on someone to send them back.",
+    lede: "Race your tokens around the board and home, for two to four. Roll a 6 to leave the start, touch a token on the board to move it, and land on someone to send them back. AI players at two levels.",
+    links: [{ href: `${W}Pachisi`, label: "Pachisi on Wikipedia", note: "The cross and circle game from India, and its relatives." }],
+    dev: [
+      { title: "Moves on the board", text: "Tap a token on the board instead of on the phone: a move on the board is a board intent, checked by the rules like any other.", links: ["games/pachisi/board.js", "#9-the-board-ui-boardjs"] },
+      { title: "Shared drawings", text: "The tokens are drawn by `board.js` and imported by the phone, so both show the same; icons or numbers is a display choice in the board's settings.", links: ["games/pachisi/deck.js", "#settings-the-tables-and-the-games"] },
+      { title: "Game Viewer", text: "Four columns in the Game Viewer (turn, die, token, captures), filled by `describe`.", links: ["games/pachisi/rules.ts", "#12-logs-replay-and-the-game-viewer"] },
+    ],
+  },
+  {
+    id: "mexican-train", from: "minor",
+    line: "Dominoes up to double twelve: your own train, and the Mexican train everyone shares.",
+    lede: "Dominoes for two to eight, up to double twelve. Build your own train of matching tiles from the hub, help yourself to the Mexican train everyone shares, and get rid of your tiles first; your tiles stay on your phone. It is also the demo game for developers: it customises nearly everything the platform lets a game change, down to the board's background.",
+    links: [{ href: `${W}Mexican_Train`, label: "Mexican Train on Wikipedia", note: "The rules of the domino game and its variants." }],
+    dev: [
+      { title: "Animated backgrounds", text: "Its own screensaver-style scenes (aurora, lava lamp, plasma, fireflies, starfield, clouds) at a third of the board's resolution and at most 30 frames a second; one still frame with reduced motion.", links: ["games/mexican-train/assets/scenes.js"] },
+      { title: "Seat plates", text: "Custom seat plates: the platform's plates restyled in the game's own CSS, glass tinted in the player's colour, with a zoom and a glow on their turn.", links: ["games/mexican-train/board.css"] },
+      { title: "Music from code", text: "Music that composes itself, and sound effects, all synthesised with Web Audio: no files to license.", links: ["games/mexican-train/assets/audio.js"] },
+      { title: "Layout", text: "Tiles sized to the room, trains winding toward their players: the layout is pure geometry, tested apart from the page.", links: ["games/mexican-train/assets/layout.js"] },
+      { title: "Display choices", text: "The looks in the board's settings (background, motion, music, tile faces), kept as display choices, never rules.", links: ["games/mexican-train/board.js", "#settings-the-tables-and-the-games"] },
+    ],
+  },
+  {
+    id: "last-card", from: "minor",
+    line: "Match the colour or the number, and push your card off your phone onto the pile.",
+    lede: "The card game of colours and numbers for two to eight. Match the colour, the number or the symbol, hit the next player with Skips, Reverses and Draw cards, and push your card off the top of your phone: it lands on the pile in the middle of the board. Be first to the target points.",
+    links: [
+      { href: `${W}Last_card`, label: "Last Card on Wikipedia", note: "The shedding game this one follows." },
+      { href: `${W}Crazy_Eights`, label: "Crazy Eights on Wikipedia", note: "The family of games it belongs to." },
+    ],
+    dev: [
+      { title: "The sling", text: "Push a card off the top of your phone; it comes in at your edge of the board and flies onto the pile.", links: ["games/last-card/deck.js", "#slinging-things-from-the-phone-to-the-board"] },
+      { title: "Tap to play", text: "A game setting lets players tap a card to play it as well.", links: ["games/last-card/deck.js"] },
+      { title: "Hands on the board", text: "Every hand on the board as a fan of card backs facing its player, with the number of cards; *Last card!* pops up beside the plate.", links: ["games/last-card/board.js"] },
+      { title: "Sound from code", text: "Sound effects made with Web Audio when they play: no files.", links: ["games/last-card/assets/sounds.js"] },
     ],
   },
 ];
 
-const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty-one", "twenty-two", "twenty-three", "twenty-four"];
 /**
  * The counts of games the website's pages say (D-393), from GAME_PAGES, so that they never fall behind the directory:
  * `{{gameCount}}` (a number), `{{gameCountWord}}`, `{{builtInWord}}`, `{{extraWord}}` and `{{minorWord}}` (words), and the same with a
@@ -503,6 +519,7 @@ export const SOURCE: Record<GamePage["from"], { label: string; repo: string }> =
   minor: { label: "minor-games", repo: "klaushofrichter/minor-games" },
   synth: { label: "synth-game", repo: "klaushofrichter/synth-game" },
   ge150: { label: "ge150pro-game", repo: "klaushofrichter/ge150pro-game" },
+  smartbox: { label: "smartbox-game", repo: "klaushofrichter/smartbox-game" },
 };
 
 /** What scripts/site-games.ts takes from a game's folder. */
@@ -614,7 +631,7 @@ function devSection(page: GamePage, repo: string): string {
     const label = l.startsWith("#") ? `Guide: ${esc(GUIDE[l] ?? l)}` : `<code>${esc(l === folder ? l.slice(0, -1) : l.startsWith(folder) ? l.slice(folder.length) : l)}</code>`;
     return ext(devLinkHref(l, repo), `${label} <span aria-hidden="true">↗</span>`);
   };
-  const items = page.dev.map((p) => `<li><p>${inline(p.text)}</p><span class="dev-links">${p.links.map(link).join("")}</span></li>`);
+  const items = page.dev.map((p) => `<li><h3>${esc(p.title)}</h3><p>${inline(p.text)}</p><span class="dev-links">${p.links.map(link).join("")}</span></li>`);
   return `<div class="wrap dev-sec" id="developers">
     <div class="section-head">
       <p class="eyebrow rv">For developers</p>

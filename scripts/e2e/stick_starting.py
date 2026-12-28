@@ -91,6 +91,10 @@ try:
         shot("network")
 
         write("## online\n## starter\n")
+        write(stamp(23.5, "Updating Game Table itself to v2026.12.29.1 (177f85f) (22 MB) ..."))
+        now_is("Updating Game Table itself…")
+        page.wait_for_timeout(300)
+        shot("platform")
         write(stamp(23.9, "Game key gtk_AbCdE… (saved key): asking games.skylar.technology for new versions of the private games ..."))
         write(stamp(24.3, "  someone/secret-game: downloaded abc1234"))
         write(stamp(24.4, "Downloading klaushofrichter/extra-games (1 of 3) ..."))

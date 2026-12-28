@@ -455,7 +455,8 @@ connected: the first start with `--service` also sends the logs of games played 
 ## Update and remove
 
 - **Update the games:** every start brings the games up to date.
-- **Update Game Table itself:** stop the table (and its service, if you made one), then unpack the newest
+- **Update Game Table itself:** from version 2026.12.29.1 on, every start with the internet does it (D-502). By hand, for an older
+  version or a newer Node.js: stop the table (and its service, if you made one), then unpack the newest
   `game-table-linux.tar.gz` over the old folder. Your games, the table's key and its logs stay.
 - **Remove:** stop the table first (close its window, or Ctrl+C). Then delete `~/apps/game-table`, plus `~/.local/share/game-table` (downloads and the table's data). If you
   opened the port in a firewall for it, undo that too (*Troubleshoot*). With a
