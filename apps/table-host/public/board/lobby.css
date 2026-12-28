@@ -1,29 +1,27 @@
-/* The showcase lobby (an experiment, off by default; lobby-showcase.js). lobby-showcase-view.js loads this file and
-   sets html.lobby-showcase; without it nothing here applies, and the classic lobby is as it was. Colours, type and
-   buttons are the board's own (theme.css, board.css). */
+/* The lobby (D-509; lobby.js, lobby-view.js). Colours, type and buttons are the board's own (theme.css, board.css). */
 
 /* ---------- the centre: more of the board, between the seats ---------- */
-html.lobby-showcase #center:has(> .main.showcase),
-html.lobby-showcase #center:has(> .main.waiting) {
+:root #center:has(> .main.lobby),
+:root #center:has(> .main.waiting) {
   width: 1540px; height: 730px; margin: -365px 0 0 -770px;
   grid-template-columns: minmax(0, 1fr) 330px; gap: 28px;
 }
-html.lobby-showcase #center.sideways:has(> .main.showcase),
-html.lobby-showcase #center.sideways:has(> .main.waiting) {
-  width: 730px; height: 1250px; margin: -625px 0 0 -365px;
+:root #center.sideways:has(> .main.lobby),
+:root #center.sideways:has(> .main.waiting) {
+  width: 712px; height: 1250px; margin: -625px 0 0 -356px;
   grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 16px;
 }
 /* The felt takes the colour of the game in view: a still glow, no blur and nothing that moves. */
-html.lobby-showcase #center:has(> .main.showcase)::before,
-html.lobby-showcase #center:has(> .main.waiting)::before {
+:root #center:has(> .main.lobby)::before,
+:root #center:has(> .main.waiting)::before {
   content: ""; position: absolute; inset: -150px -170px; z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse 50% 50% at 40% 42%, color-mix(in srgb, var(--sc-mood, transparent) 26%, transparent), transparent);
 }
 .sc-join { min-width: 0; display: flex; flex-direction: column; }
 .sc-join > .join { align-self: stretch; }
-html.lobby-showcase #center.sideways .sc-join > .join { padding: 16px 22px; }
+:root #center.sideways .sc-join > .join { padding: 16px 22px; }
 
-.main.showcase { gap: 14px; min-width: 0; }
+.main.lobby { gap: 14px; min-width: 0; }
 .sc-head { flex: none; }
 .sc-head .title-row { align-items: baseline; }
 .sc-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; row-gap: 2px; min-width: 0; }
@@ -32,7 +30,7 @@ html.lobby-showcase #center.sideways .sc-join > .join { padding: 16px 22px; }
 .sc-head .cloud { margin: 8px 0 0; }
 
 /* ---------- the game in view ---------- */
-.sc-hero, html.lobby-showcase .main.waiting > div:first-child {
+.sc-hero, :root .main.waiting > div:first-child {
   position: relative; flex: 1 1 0; min-height: 0; isolation: isolate; overflow: hidden;
   border-radius: 22px; border: 1px solid var(--felt-line); background: #0b1714;
   box-shadow: 0 18px 50px rgba(0, 0, 0, .42);
@@ -62,23 +60,19 @@ html.lobby-showcase #center.sideways .sc-join > .join { padding: 16px 22px; }
 .sc-title { font-family: var(--display); font-weight: 600; font-size: 2.9em; line-height: 1.04; margin: 0; letter-spacing: .005em; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
 .sc-title.long { font-size: 2.2em; }
 .sc-goal { margin: 0; font-family: var(--display); font-style: italic; font-size: 1em; line-height: 1.28; color: #ead9ac;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  display: -webkit-box; -webkit-line-clamp: var(--goal, 2); -webkit-box-orient: vertical; overflow: hidden; }
 .sc-desc { margin: 0; font-size: .76em; line-height: 1.42; color: var(--ink-soft);
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.sc-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  display: -webkit-box; -webkit-line-clamp: var(--desc, 3); -webkit-box-orient: vertical; overflow: hidden; }
+/* fitCopy() takes lines away until all of it fits. */
+.sc-copy.no-desc .sc-desc, .sc-copy.no-goal .sc-goal { display: none; }
+.sc-facts { display: flex; gap: 8px; margin-top: 4px; min-width: 0; }
+.sc-facts .chip { flex: none; white-space: nowrap; }
+.sc-facts .sc-status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sc-facts .chip { background: rgba(8, 22, 19, .6); }
 .sc-status.ok, .sc-status.wait { border-color: var(--jade); color: var(--jade); }
 .sc-status.no { border-color: #c96a5a; color: #e8a596; }
 .sc-cta { margin-top: auto; display: flex; align-items: center; gap: 14px; }
 .sc-cta button { font-size: 1.02em; padding: .62em 1.5em; }
-/* A lower frame (a selected player's buttons or a notice take room) says less, rather than cut its button. */
-.sc-hero { container-type: size; }
-@container (max-height: 424px) { .sc-desc { -webkit-line-clamp: 2; } }
-@container (max-height: 399px) { .sc-desc { -webkit-line-clamp: 1; } }
-@container (max-height: 374px) { .sc-desc { display: none; } }
-@container (max-height: 720px) { html.lobby-showcase #center.sideways .sc-desc { -webkit-line-clamp: 2; } }
-@container (max-height: 675px) { html.lobby-showcase #center.sideways .sc-desc { -webkit-line-clamp: 1; } }
-@container (max-height: 630px) { html.lobby-showcase #center.sideways .sc-desc { display: none; } }
 /* The tour's clock: a line that fills while a game is shown. */
 .sc-tour { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 2; background: var(--brass); transform: scaleX(0); transform-origin: 0 50%; opacity: 0; }
 .sc-hero.touring .sc-tour { opacity: .75; animation: sc-tour-a var(--sc-tour-ms, 9s) linear both; }
@@ -129,29 +123,36 @@ html.lobby-showcase #center.sideways .sc-join > .join { padding: 16px 22px; }
 .sc-tools .toolbar { margin-top: 0; }
 
 /* ---------- facing east or west: one column, the picture above the words ---------- */
-html.lobby-showcase #center.sideways .sc-art, html.lobby-showcase #center.sideways .sc-ready-art { inset: 0 0 44% 0; }
-html.lobby-showcase #center.sideways .sc-art::after, html.lobby-showcase #center.sideways .sc-ready-art::after {
+:root #center.sideways .sc-art, :root #center.sideways .sc-ready-art { inset: 0 0 44% 0; }
+:root #center.sideways .sc-art::after, :root #center.sideways .sc-ready-art::after {
   background: linear-gradient(0deg, #0b1714 0%, rgba(11, 23, 20, .75) 20%, transparent 52%);
 }
-html.lobby-showcase #center.sideways .sc-art img.house, html.lobby-showcase #center.sideways .sc-ready-art.house img { object-position: 78% 50%; }
-html.lobby-showcase #center.sideways .sc-copy { position: absolute; left: 0; right: 0; top: 46%; bottom: 0; width: auto; height: auto; padding: 0 28px 24px; }
-html.lobby-showcase #center.sideways .sc-title { font-size: 2.5em; }
-html.lobby-showcase #center.sideways .sc-title.long { font-size: 2em; }
+:root #center.sideways .sc-art img.house, :root #center.sideways .sc-ready-art.house img { object-position: 78% 50%; }
+:root #center.sideways .sc-copy { position: absolute; left: 0; right: 0; top: 46%; bottom: 0; width: auto; height: auto; padding: 0 28px 24px; }
+:root #center.sideways .sc-title { font-size: 2.5em; }
+:root #center.sideways .sc-title.long { font-size: 2em; }
+
+/* A square poster fills the frame: its main thing above, the words over its quiet lower half. */
+:root #center.sideways .sc-hero.full .sc-art, :root #center.sideways .sc-ready-art.full { inset: 0; }
+:root #center.sideways .sc-hero.full .sc-art img, :root #center.sideways .sc-ready-art.full img { object-position: 50% 0; }
+:root #center.sideways .sc-hero.full .sc-art::after, :root #center.sideways .sc-ready-art.full::after {
+  background: linear-gradient(0deg, rgba(11, 23, 20, .94) 0%, rgba(11, 23, 20, .84) 42%, rgba(11, 23, 20, .35) 58%, transparent 72%);
+}
 
 /* ---------- the game that is up next: its picture and "In short" while the others get ready ---------- */
-html.lobby-showcase .main.waiting { gap: 14px; min-width: 0; }
-html.lobby-showcase .main.waiting > div:first-child { padding: 28px 34px; }
-html.lobby-showcase .main.waiting > div:first-child > :not(.sc-ready-art) { position: relative; z-index: 1; max-width: 56%; }
-html.lobby-showcase .main.waiting h1 { font-size: 2.9em; line-height: 1.04; margin: 8px 0 6px; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
-html.lobby-showcase .main.waiting .sub { margin-bottom: 0; font-size: .86em; }
+:root .main.waiting { gap: 14px; min-width: 0; }
+:root .main.waiting > div:first-child { padding: 28px 34px; }
+:root .main.waiting > div:first-child > :not(.sc-ready-art) { position: relative; z-index: 1; max-width: 56%; }
+:root .main.waiting h1 { font-size: 2.9em; line-height: 1.04; margin: 8px 0 6px; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
+:root .main.waiting .sub { margin-bottom: 0; font-size: .86em; }
 .sc-short { margin-top: 18px; }
 .sc-short ul { margin: 8px 0 0; padding-left: 1.05em; font-size: .78em; line-height: 1.4; color: var(--ink); }
 .sc-short li + li { margin-top: 5px; }
 .sc-short li::marker { color: var(--brass); }
 .sc-short p { margin: 0; font-family: var(--display); font-style: italic; color: #ead9ac; }
-html.lobby-showcase .main.waiting .toolbar { margin-top: 0; }
-html.lobby-showcase #center.sideways .main.waiting > div:first-child { padding: 0 28px 24px; display: flex; flex-direction: column; justify-content: flex-end; }
-html.lobby-showcase #center.sideways .main.waiting > div:first-child > :not(.sc-ready-art) { max-width: none; }
+:root .main.waiting .toolbar { margin-top: 0; }
+:root #center.sideways .main.waiting > div:first-child { padding: 0 28px 24px; display: flex; flex-direction: column; justify-content: flex-end; }
+:root #center.sideways .main.waiting > div:first-child > :not(.sc-ready-art) { max-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .sc-art img, .sc-card { transition: none; }

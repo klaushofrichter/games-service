@@ -84,7 +84,10 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 
 | Term | What it is | In the code | Avoid |
 | --- | --- | --- | --- |
-| **Lobby** | The board's screen before and between games: seats, the chosen game, its settings, the QR code. | `lobby` | menu, home |
+| **Lobby** | The board's screen before and between games: seats, the game in view, the ribbon of all games, its settings, the QR code. | `lobby` | menu, home |
+| **Game in view** | The game the lobby shows large, with its poster and *Choose this game…*; a tap on another card changes it (D-509). Not yet the chosen game. | `focusId`, `.sc-hero` | selected game |
+| **Ribbon** | The lobby's row of cards, one for each game; it follows the finger and goes round (D-509). | `.sc-ribbon`, `.sc-card` | pager, carousel |
+| **Poster** | A game's own pictures and line for the lobby, in its manifest (D-509). | `poster` (manifest) | cover (that's in the rules for players), banner |
 | **Join code** | The code on the board that gives a phone a seat on the table's own network: 4 digits at the end of the table's address, new at every start of the table (D-066, D-379). On a table without the game service the QR code holds that address too. | `joinUrl`, `joinToken`, `/j/…` | room code, PIN |
 | **Join link** | What the board's QR code holds on a table connected to the game service (D-405): a link on the service, `/t/<reference>#<key>`, that brings a phone to the table from its Wi-Fi or from anywhere, as a player at the table (not a remote player: no remote board, no remote place). The service knows the reference; only the table knows the key. New with the join code. | `joinAnywhere`, `joinRef`, `isJoinKey`, `/t/…`, `join.html` | remote join, magic link |
 | **Local network only** | What the board says beside its QR code when phones can join on its own network only: a table without the game service, or with joining through it switched off (D-405). | `joinNote()`, `JOIN_ANYWHERE` | offline mode |

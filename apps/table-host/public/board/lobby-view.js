@@ -1,17 +1,14 @@
-// The showcase lobby on the page (an experiment, off by default; see lobby-showcase.js): the game in view with its
-// picture, the ribbon of all games, and the briefing of the game that is up next. board.js loads this file only when
-// the showcase is asked for, and hands it what the classic lobby uses too (`ctx`), so both show the same facts and
-// their buttons do the same: a button with data-game or data-room is board.js's, as on a classic tile.
+// The lobby on the page (D-509; see lobby.js): the game in view with its poster, the ribbon of all games, and the
+// briefing of the game that is up next. board.js hands it what it needs (`ctx`); a button with data-game or data-room
+// is board.js's.
 import { esc, localFrame } from "/shared/board-kit.js";
-import { releaseSpeed } from "/board/games-pager.js";
-import { WALLPAPERS, wallpaperUrl } from "/board/saver.js";
 import {
-  CARD_STRIDE, CARD_WIDTH, DRAG_START, RIBBON_LEAD, TOUR_EVERY_MS, TOUR_IDLE_MS, arrowTarget, cardPlace, gamePictures, glide, glideAt, goesRound, monogram,
-  moodColor, restAt, restStart, reveal, rulesDigest, tourNext,
-} from "/board/lobby-showcase.js";
+  CARD_STRIDE, CARD_WIDTH, COPY_STEPS, DRAG_START, RIBBON_LEAD, TOUR_EVERY_MS, TOUR_IDLE_MS, arrowTarget, blockedNote, cardPlace, gamePictures, glide, glideAt, goesRound, monogram,
+  moodColor, releaseSpeed, restAt, restStart, reveal, rulesDigest, shortNeed, tourNext,
+} from "/board/lobby.js";
 
 /** The lobby's parts; each is filled by itself and only when it changed, so the ribbon's pictures stay while the rest is drawn anew. */
-const SKELETON = `<section class="main showcase">
+const SKELETON = `<section class="main lobby">
     <div class="sc-head"></div>
     <div class="sc-hero"><div class="sc-art" aria-hidden="true"><img alt=""><img alt=""></div><div class="sc-copy"></div><div class="sc-tour" aria-hidden="true"></div></div>
     <div class="sc-ribbon">
@@ -22,23 +19,13 @@ const SKELETON = `<section class="main showcase">
     <div class="sc-tools"></div>
   </section><div class="sc-join"></div>`;
 
-const capital = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 /** Words of the rules for players as markup: escaped, with their `**bold**` kept. */
 const withBold = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
 const easeOut = (t) => 1 - (1 - t) ** 3;
 
-export async function createShowcase(ctx) {
+export function createLobby(ctx) {
   const { center } = ctx;
   const root = document.documentElement;
-  root.classList.add("lobby-showcase");
-  // The look's own style sheet, there before the first lobby is drawn.
-  await new Promise((done) => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = "/board/lobby-showcase.css";
-    link.onload = link.onerror = done;
-    document.head.appendChild(link);
-  });
 
   let focusId = null; // the game in view
   let parts = null; // the skeleton's elements, while it is in the page
@@ -75,7 +62,9 @@ export async function createShowcase(ctx) {
     if (pending) return;
     pending = setTimeout(() => ((pending = 0), redraw()), 60);
   }
-  const picturesOf = (g) => gamePictures(g, digestOf(g), WALLPAPERS, wallpaperUrl, ctx.games.map((k) => k.id));
+  const picturesOf = (g) => gamePictures(g, digestOf(g));
+  /** The picture for the way the lobby faces, and whether it fills the frame behind the words. */
+  const artOf = (p) => (ctx.sideways() && p.square ? { url: p.square, full: true } : { url: p.wide, full: false });
 
   /** A picture's own colour, taken once it has loaded: the glow behind the game in view. */
   const moods = new Map();
@@ -93,7 +82,7 @@ export async function createShowcase(ctx) {
     }
     later();
   }
-  const moodKey = (p) => `${p.pictures[0]}|${p.house ? p.hue : 0}`;
+  const moodKey = (p) => `${p.wide}|${p.house ? p.hue : 0}`;
 
   // ---------- drawing ----------
   const put = (el, html) => {
@@ -101,8 +90,8 @@ export async function createShowcase(ctx) {
     el.innerHTML = el.__html = html;
     return true;
   };
-  const shown = () => !center.hidden && !!center.querySelector(":scope > .main.showcase");
-  /** Draw anew what the showcase has on the page: the lobby, or the screen of the game that is up next (board.js's). */
+  const shown = () => !center.hidden && !!center.querySelector(":scope > .main.lobby");
+  /** Draw anew what the lobby has on the page: the lobby, or the screen of the game that is up next (board.js's). */
   const redraw = () => (shown() ? drawLobby() : !center.hidden && center.querySelector(":scope > .main.waiting .sc-ready-art") ? ctx.render() : undefined);
   const focused = () => ctx.games.find((g) => g.id === focusId) ?? ctx.games[0] ?? null;
   const placeClass = (g) => `${g.lobby && g.lobby !== "standard" ? g.lobby : ""} ${g.test ? "test-game" : ""} ${g.private ? "private" : ""} ${g.selectable ? "" : ctx.roomTile(g) ? "room" : "blocked"}`;
@@ -119,7 +108,7 @@ export async function createShowcase(ctx) {
     focusId = g?.id ?? null;
     const humans = state.players.filter((p) => p.kind === "human").length;
     put(parts.head, `<div class="title-row"><div class="sc-heading"><span class="eyebrow">${esc(state.tableName)}</span><h1>Pick a game</h1>
-        <span class="sub">${games.length} games · ${humans ? `${humans} at the table · tap a seat, then another to move a player` : "scan the code to take a seat"}${ctx.remoteNote()}</span></div>
+        <span class="sub">${games.length} games · ${humans ? `${humans} at the table${ctx.remote ? "" : " · tap a seat, then another to move a player"}` : ctx.remote ? "waiting for players" : "scan the code to take a seat"}${ctx.remoteNote()}</span></div>
         <span class="code-warning">${ctx.codeWarning()}</span></div>${ctx.cloudNotice()}`);
     drawHero(g);
     drawRibbon(games);
@@ -142,24 +131,42 @@ export async function createShowcase(ctx) {
     const desc = ctx.withSettings(g.description, g.settings, {}, { hints: false });
     const repo = g.extra ? `<span class="repo">${esc(g.repo ?? "added")}${g.private ? " · private" : ""}</span>` : "";
     const status = g.selectable
-      ? `<span class="chip sc-status ${g.needs?.length ? "wait" : "ok"}">${esc(ctx.tileHint(g))}</span>`
-      : `<span class="chip sc-status no">${esc(capital(g.reasons[0]))}</span>`;
-    const cta = g.selectable
+      ? `<span class="chip sc-status ${g.needs?.length ? "wait" : "ok"}">${esc(shortNeed(ctx.tileHint(g)))}</span>`
+      : `<span class="chip sc-status no">${esc(blockedNote(g))}</span>`;
+    const cta = ctx.viewOnly() ? "" : g.selectable
       ? `<button class="primary" data-game="${esc(g.id)}">Choose this game…</button>`
       : room
         ? `<button class="primary" data-room="${esc(g.id)}">Make room for it…</button>`
         : `<button class="primary" disabled>Choose this game…</button>`;
     put(parts.copy, `<div class="sc-marks">${mark ? `<span class="place eyebrow">${esc(mark)}</span>` : ""}${repo}</div>
       <h2 class="sc-title${[...g.name].length > 16 ? " long" : ""}">${esc(g.name)}</h2>
-      ${d.goal ? `<p class="sc-goal">${esc(d.goal)}</p>` : ""}
-      <p class="sc-desc">${esc(desc)}</p>
+      ${g.poster?.tagline || d.goal ? `<p class="sc-goal">${esc(g.poster?.tagline ?? d.goal)}</p>` : ""}
+      ${desc ? `<p class="sc-desc">${esc(desc)}</p>` : ""}
       <div class="sc-facts"><span class="chip">${esc(ctx.playersLabel(g.players))}</span>${g.ai ? `<span class="chip">AI players</span>` : ""}${status}</div>
       <div class="sc-cta">${cta}</div>`);
+    fitCopy();
     const p = picturesOf(g);
-    showArt(parts.art, p.pictures[0], p);
+    const art = artOf(p);
+    parts.hero.classList.toggle("full", art.full);
+    showArt(parts.art, art.url, p);
     center.style.setProperty("--sc-mood", moods.get(moodKey(p)) || "");
   }
 
+  /** As many lines of the words as the frame has room for (a selected player's buttons or a notice make it lower). */
+  function fitCopy() {
+    if (!parts) return;
+    const el = parts.copy, last = el.lastElementChild;
+    if (!last) return;
+    const room = el.clientHeight - parseFloat(getComputedStyle(el).paddingBottom); // (what flows over doesn't count the space below)
+    for (const [desc, goal] of COPY_STEPS) {
+      el.style.setProperty("--desc", desc);
+      el.style.setProperty("--goal", goal);
+      el.classList.toggle("no-desc", !desc);
+      el.classList.toggle("no-goal", !goal);
+      if (last.offsetTop + last.offsetHeight <= room + 1) return;
+    }
+  }
+  document.fonts?.ready.then(fitCopy);
   /** A picture in a frame of two layers: the new one fades in over the one before, once it is ready to be drawn. */
   function showArt(box, url, p) {
     const key = `${url}|${p.house ? p.hue : ""}`;
@@ -183,8 +190,8 @@ export async function createShowcase(ctx) {
   const cardHtml = (g) => {
     const p = picturesOf(g);
     const mark = ctx.placeMark(g);
-    return `<button class="sc-card ${placeClass(g)}${p.house ? " house" : ""}" data-sc-focus="${esc(g.id)}">
-        <span class="sc-thumb"><img alt="" loading="lazy" decoding="async" draggable="false" src="${esc(p.pictures[0])}"${p.house && p.hue ? ` style="filter:hue-rotate(${p.hue}deg)"` : ""}>${p.house ? `<span class="sc-mono">${esc(monogram(g.name))}</span>` : ""}</span>
+    return `<button class="tile sc-card ${placeClass(g)}${p.house ? " house" : ""}" data-tile="${esc(g.id)}">
+        <span class="sc-thumb"><img alt="" loading="lazy" decoding="async" draggable="false" src="${esc(p.card)}"${p.house && p.hue ? ` style="filter:hue-rotate(${p.hue}deg)"` : ""}>${p.house ? `<span class="sc-mono">${esc(monogram(g.name))}</span>` : ""}</span>
         ${mark ? `<span class="sc-flag">${esc(mark)}</span>` : ""}
         <span class="sc-name">${esc(g.name)}</span><span class="sc-dot ${g.selectable ? (g.needs?.length ? "wait" : "ok") : "no"}" aria-hidden="true"></span></button>`;
   };
@@ -283,8 +290,7 @@ export async function createShowcase(ctx) {
   }
 
   // ---------- touch ----------
-  // The ribbon follows the finger along the lobby's own left and right, however the board is turned (as the classic
-  // pages do, D-295), and runs out when let go. The first movement decides: along the ribbon it is a drag, else it
+  // The ribbon follows the finger along the lobby's own left and right, however the board is turned (D-295), and runs out when let go. The first movement decides: along the ribbon it is a drag, else it
   // never becomes one. A drag is not a tap: the card under the finger is not chosen.
   const input = () => {
     lastInput = performance.now();
@@ -332,7 +338,7 @@ export async function createShowcase(ctx) {
     const b = e.target.closest?.("button");
     if (!b || !parts) return;
     if (b.dataset.scMove) return void slideTo(arrowTarget(x, Number(b.dataset.scMove), viewWidth()), 380);
-    const id = b.dataset.scFocus;
+    const id = b.dataset.tile;
     if (!id) return;
     // A tap on the card of the game in view goes on as its button does; any other card comes into view.
     if (id !== focusId) return void focus(id);
@@ -365,7 +371,7 @@ export async function createShowcase(ctx) {
 
   // ---------- the game that is up next ----------
   /**
-   * What the showcase adds to the screen of the chosen game (board.js draws it): its picture and "In short" from its
+   * What the lobby adds to the screen of the chosen game (board.js draws it): its picture and "In short" from its
    * rules for players, to read while the others get ready.
    */
   function readyHtml(game) {
@@ -375,9 +381,9 @@ export async function createShowcase(ctx) {
     focusId = g.id; // back in the lobby, the game that was chosen is the one in view
     const d = digestOf(g);
     const p = picturesOf(g);
-    const url = p.pictures[1] ?? p.pictures[0];
+    const art = artOf(p);
     center.style.setProperty("--sc-mood", moods.get(moodKey(p)) || "");
-    return `<div class="sc-ready-art${p.house ? " house" : ""}" aria-hidden="true"><img alt="" decoding="sync" src="${esc(url)}"${p.house && p.hue ? ` style="filter:hue-rotate(${p.hue}deg)"` : ""}></div>
+    return `<div class="sc-ready-art${p.house ? " house" : ""}${art.full ? " full" : ""}" aria-hidden="true"><img alt="" decoding="sync" src="${esc(art.url)}"${p.house && p.hue ? ` style="filter:hue-rotate(${p.hue}deg)"` : ""}></div>
       ${d.inShort.length ? `<div class="sc-short"><div class="eyebrow">In short</div><ul>${d.inShort.slice(0, 5).map((s) => `<li>${withBold(s)}</li>`).join("")}</ul></div>` : d.goal ? `<div class="sc-short"><p>${esc(d.goal)}</p></div>` : ""}`;
   }
   return { drawLobby, readyHtml };

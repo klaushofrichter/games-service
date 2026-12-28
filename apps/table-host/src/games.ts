@@ -3,7 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { manifestSchema, type Manifest } from "../../../packages/protocol/src/index.ts";
+import { manifestSchema, posterSchema, type Manifest } from "../../../packages/protocol/src/index.ts";
 import type { GameDefinition } from "../../../packages/sdk/src/index.ts";
 
 export interface InstalledGame {
@@ -52,6 +52,20 @@ export function registerSdkHook() {
   });
 }
 
+/** A poster (D-509) keeps only pictures that are there; what is wrong with it is said in the log and never stops the game. */
+async function checkPoster(id: string, dir: string, manifest: Manifest, given: unknown) {
+  if (given !== undefined && !manifest.poster) {
+    const why = posterSchema.safeParse(given).error?.issues.map((i) => `${["poster", ...i.path].join(".")}: ${i.message}`).join("; ");
+    return void console.error(`[games] ${id}: the lobby makes its own poster (${why})`);
+  }
+  for (const part of ["wide", "square", "card"] as const) {
+    const file = manifest.poster?.[part];
+    if (!file || (await stat(join(dir, file)).then((s) => s.isFile(), () => false))) continue;
+    console.error(`[games] ${id}: poster.${part}: ${file} is not there; the lobby does without it`);
+    delete manifest.poster![part];
+  }
+}
+
 export async function loadGames(dir: string, source?: InstalledGame["source"]): Promise<Map<string, InstalledGame>> {
   registerSdkHook();
   const games = new Map<string, InstalledGame>();
@@ -62,9 +76,11 @@ export async function loadGames(dir: string, source?: InstalledGame["source"]): 
     const gameDir = join(dir, entry);
     if (entry.startsWith(".") || !(await stat(gameDir)).isDirectory()) return null;
     try {
-      const manifest = manifestSchema.parse(JSON.parse(await readFile(join(gameDir, "manifest.json"), "utf8")));
+      const raw = JSON.parse(await readFile(join(gameDir, "manifest.json"), "utf8"));
+      const manifest = manifestSchema.parse(raw);
       // The folder name is the id: two packages can't claim the same game, whatever order the disk lists them in.
       if (manifest.id !== entry) throw new Error(`manifest id "${manifest.id}" must match the folder name`);
+      await checkPoster(entry, gameDir, manifest, raw.poster);
       const files = await readdir(gameDir);
       const rulesFile = files.find((f) => f === "rules.ts" || f === "rules.js");
       if (!rulesFile) throw new Error("no rules.ts or rules.js");

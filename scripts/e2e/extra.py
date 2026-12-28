@@ -13,7 +13,7 @@ Starts its own fake GitHub, cloud service (development sign-in with ADMIN_TOKEN)
 """
 import http.server, io, os, re, sys, tarfile, threading, time
 from playwright.sync_api import sync_playwright
-from common import REPO, api, call, errors, join_deck, start_cloud, start_table, wait, watch
+from common import api, call, errors, join_deck, pick_game, REPO, show_game, start_cloud, start_table, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -143,24 +143,13 @@ try:
         board.wait_for_selector("text=Pick a game")
 
         def tile_on_board(page_or_frame, gid="dice-duel"):
-            """Page through the game tiles looking for gid; True if found (it stays shown), else back on page 1."""
-            loc = page_or_frame.locator
-            # Every page once, by its dot (the pages go round, D-295); not found: back to the first.
-            pages = loc(".pager .dot").count()
-            found = False
-            for i in range(max(1, pages)):
-                if pages:
-                    loc(f".pager .dot[data-page-to='{i}']").click()
-                if loc(f"button.tile[data-game={gid}]").count():
-                    found = True
-                    break
-            if pages and not found:
-                loc(".pager .dot[data-page-to='0']").click()
-            return found
+            """Whether the lobby's ribbon has the game's card."""
+            return page_or_frame.locator(f"button.tile[data-tile={gid}]").count() > 0
 
         assert wait(lambda: tile_on_board(board), 10, "the Dice Duel tile on the local board")
         # D-287: the tile names its repository, and a private one has a red border.
-        tile = board.locator("button.tile[data-game=dice-duel]")
+        show_game(board, "dice-duel")
+        tile = board.locator(".sc-hero")
         assert "extra-games" in tile.inner_text(), tile.inner_text()
         assert "private" in (tile.get_attribute("class") or "").split(), tile.get_attribute("class")
         shot(board, "board-private-tile")
@@ -193,7 +182,7 @@ try:
         assert wait(lambda: tile_on_board(rboard), 10, "the Dice Duel tile on the remote board")
         shot(remote, "remote-board-tile")
         # The remote player chooses it (choosing games is on the remote allowlist, D-057).
-        rboard.locator("button.tile[data-game=dice-duel]").click()
+        pick_game(rboard, "dice-duel")
         rboard.locator(".dialog [data-x=yes]").click()
         wait(lambda: (t("GET", "/state").get("game") or {}).get("id") == "dice-duel", 10, "Dice Duel chosen")
         rdeck = remote.frame_locator("#deck")
