@@ -397,7 +397,7 @@ try:
                 # Solo (D-292): FreeCell, FM-1 Synth and GE150 Pro.
                 page.click(".filters [data-f=solo]")
                 solo = page.locator(".game:not(.hide) h3").all_inner_texts()
-                assert solo == ["FreeCell", "FM-1 Synth", "GE150 Pro"], solo
+                assert solo == ["FreeCell", "FM-1 Synth", "GE150 Pro", "Smart Box"], solo
                 page.click(".filters [data-f=all]")
                 # A game's card opens its own page (D-433, no close-up window any more).
                 hrefs = page.eval_on_selector_all("#games-grid .game", "(cs) => cs.map((c) => c.getAttribute('href'))")
