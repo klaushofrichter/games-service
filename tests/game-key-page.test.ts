@@ -3,6 +3,7 @@
 // never on a command line, in a log or in a page (only its first characters).
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GAME_KEY_RE as STARTER_RE } from "../scripts/package/game-keys.ts";
@@ -184,5 +185,32 @@ describe("forgetting the key on the computer page (D-417)", () => {
     expect(readFileSync(seen, "utf8")).toContain("--forget-game-key --remove-games");
     expect(restarts).toBe(1);
     expect(logs.join("\n")).not.toContain("gtk_");
+  });
+});
+
+describe("restarting the table with the games (D-506)", () => {
+  /** The page with a table that answers until it is restarted. */
+  async function page(restartTable: (table: ReturnType<typeof createServer>) => unknown) {
+    const table = createServer((_q, r) => void r.end("ok"));
+    await new Promise<void>((ok) => table.listen(0, "127.0.0.1", ok));
+    const board = `http://127.0.0.1:${(table.address() as { port: number }).port}/board/`, port = await freePort();
+    const server = start(port, board, { starter: "/bin/true", phonePort: port + 1, restartTable: async () => restartTable(table) });
+    close.push(() => new Promise((ok) => server.close(ok)), () => new Promise((ok) => (table.closeAllConnections(), table.close(ok))));
+    const base = `http://127.0.0.1:${port}`;
+    await until(() => fetch(`${base}/status`).then((r) => r.ok, () => false));
+    return { base, board, tap: () => fetch(`${base}/games/restart`, { method: "POST", headers: { origin: base }, body: "", redirect: "manual" }) };
+  }
+  it("goes to the starting page, which opens the board, once the table of before has stopped", async () => {
+    let stopped = 0;
+    const { base, board, tap } = await page((table) => void setTimeout(() => ((stopped = Date.now()), table.closeAllConnections(), table.close()), 700));
+    const r = await tap(), to = new URL(r.headers.get("location")!, base);
+    expect(r.status).toBe(303);
+    expect(stopped).toBeGreaterThan(0); // not before: the starting page would open the old board
+    expect([to.pathname, to.searchParams.get("board"), to.searchParams.get("status")]).toEqual(["/starting", board, `${base}/boot-status.json`]);
+    expect(await (await fetch(to)).text()).toContain("Game Table is starting");
+  });
+  it("says so when the table can't be restarted", async () => {
+    const r = await (await page(() => false)).tap();
+    expect(decodeURIComponent(r.headers.get("location")!)).toMatch(/^\/\?m=The table could not be restarted/);
   });
 });

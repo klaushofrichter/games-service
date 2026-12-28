@@ -52,6 +52,11 @@ describe("the USB stick's sources (D-414)", () => {
     expect(read("scripts/iso/build-iso.sh")).toMatch(/--iso-volume GAMETABLE/);
   });
 
+  it("the touchpad scrolls as the fingers move; mouse wheels and touchscreens are left alone (D-506)", () => {
+    const conf = read("scripts/iso/config/includes.chroot/etc/X11/xorg.conf.d/50-game-table-touchpad.conf");
+    expect(conf).toMatch(/MatchIsTouchpad "on"[\s\S]*Option "NaturalScrolling" "on"/);
+    expect(conf).not.toMatch(/MatchIsPointer|MatchIsTouchscreen/);
+  });
   it("carry nothing that installs boot loaders, writes firmware variables, mounts disks or sets the clock", () => {
     const packages = files("scripts/iso/config/package-lists").flatMap((f) => read(f).split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
     for (const p of packages) expect(p).not.toMatch(/^(grub|os-prober|efibootmgr|udisks2|gvfs|systemd-timesyncd|ntp|fake-hwclock|mdadm|lvm2|live-config)/);
