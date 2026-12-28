@@ -44,3 +44,19 @@ label game-table-without-memory
 CFG
 sed -i 's/^timeout .*/timeout 30/; s/^menu title .*/menu title Game Table/' isolinux/isolinux.cfg isolinux/menu.cfg
 grep -q '^timeout 30' isolinux/isolinux.cfg || echo 'timeout 30' >> isolinux/isolinux.cfg
+
+# The picture behind both menus: Game Table's in place of live-build's Debian one (D-507). Only the picture files are
+# replaced, under the names the menus already ask for; without them here, the build stops and says what it found.
+pictures="$(dirname "$0")/../../boot-pictures"
+for pair in boot/grub/splash.png:boot-grub.png isolinux/splash.png:boot-isolinux.png; do
+  to="${pair%%:*}"
+  from="$pictures/${pair##*:}"
+  if [ ! -f "$to" ] || [ ! -f "$from" ]; then
+    echo "the boot menu's picture: no $to in the image, or no $from; pictures and themes here:" >&2
+    find . \( -name '*.png' -o -name '*.svg' -o -name 'theme.txt' \) >&2
+    exit 1
+  fi
+  cp "$from" "$to"
+done
+echo "== the boot menus' picture is asked for by:"
+grep -rn "splash" boot/grub isolinux --include='*.cfg' --include='*.txt' || true
