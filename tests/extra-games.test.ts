@@ -300,8 +300,15 @@ describe("tables get the games of their repositories", () => {
       await admin("PUT", `/admin/api/tables/${tableId}/repos`, { repos: [] });
       await until(() => t.host.table.extraGames().pending !== null);
       expect(t.host.table.games.has("dice-duel")).toBe(true);
+      // Nor when it ends (D-510): its last screen stays, with the code it ran, until the table goes back to the lobby.
       await a.request("game", "intent", { name: "roll" });
-      await until(() => !t.host.table.games.has("dice-duel"));
+      await until(() => t.host.table.phase === "finished");
+      const { version } = t.host.table.games.get("dice-duel")!.manifest;
+      await new Promise((ok) => setTimeout(ok, 50));
+      expect((await t.ok("GET", "/state")).game).toMatchObject({ id: "dice-duel", version });
+      expect(t.host.table.extraGames().pending).toEqual([]);
+      await t.ok("POST", "/game/close");
+      expect(t.host.table.games.has("dice-duel")).toBe(false);
       expect(t.host.table.phase).toBe("idle");
       const dir = join(t.host.cloud!["o"].dataDir, "extra-games");
       await until(async () => !(await readdir(dir)).some((f) => /^[0-9a-f]{64}$/.test(f)));
