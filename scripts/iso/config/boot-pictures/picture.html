@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><style>
+html { --u: min(1vh, 0.6vw); }
+html, body { margin: 0; height: 100%; background: #040b09; overflow: hidden; }
+.glow { position: absolute; left: 50%; top: calc(24 * var(--u)); width: calc(120 * var(--u)); height: calc(62 * var(--u)); transform: translate(-50%, -50%); background: radial-gradient(closest-side, #0f2a24 0%, #0f2a24 38%, #0a1d19 62%, #040b09 100%); }
+.mark { position: absolute; left: 0; right: 0; top: calc(9 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(4.5 * var(--u)); }
+.mark svg { width: calc(21 * var(--u)); height: calc(21 * var(--u)); filter: drop-shadow(0 calc(1.2 * var(--u)) calc(1.6 * var(--u)) rgba(0, 0, 0, 0.55)); }
+.mark b { font: 600 calc(13.5 * var(--u))/1 "DejaVu Serif", "Liberation Serif", serif; color: #f3eee2; letter-spacing: 0.01em; }
+.line { position: absolute; left: 50%; top: calc(34.5 * var(--u)); width: calc(78 * var(--u)); height: calc(0.45 * var(--u)); transform: translateX(-50%); background: linear-gradient(90deg, rgba(214, 169, 74, 0), #d6a94a 18%, #d6a94a 82%, rgba(214, 169, 74, 0)); }
+</style><div class="glow"></div>
+<div class="mark"><svg viewBox="6 6 52 52"><rect x="11" y="13" width="26" height="36" rx="5" fill="#d6a94a" transform="rotate(-14 24 31)"/><rect x="25" y="14" width="28" height="38" rx="5" fill="#f3eee2" transform="rotate(10 39 33)"/><path d="M39 44c-7-5-11-8.6-11-12.6 0-2.9 2.2-5 4.8-5 1.9 0 3.4 1 4.2 2.6.8-1.6 2.3-2.6 4.2-2.6 2.6 0 4.8 2.1 4.8 5 0 4-4 7.6-11 12.6z" fill="#d2574a" transform="rotate(10 39 33)"/></svg><b>Game Table</b></div>
+<div class="line"></div>

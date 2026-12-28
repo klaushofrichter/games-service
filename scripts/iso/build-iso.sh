@@ -76,7 +76,7 @@ cp live-image-amd64.packages "$out/game-table-usb-stick.packages"
   echo "== partition table of the image"
   sfdisk -d "$out/game-table-usb-stick.iso" || true
   xorriso -indev "$out/game-table-usb-stick.iso" -report_el_torito plain 2>/dev/null || true
-  for f in binary/boot/grub/grub.cfg binary/isolinux/live.cfg binary/isolinux/menu.cfg binary/isolinux/isolinux.cfg; do
+  for f in binary/boot/grub/grub.cfg binary/boot/grub/theme.cfg binary/boot/grub/live-theme/theme.txt binary/isolinux/live.cfg binary/isolinux/menu.cfg binary/isolinux/stdmenu.cfg binary/isolinux/isolinux.cfg; do
     [ -f "$f" ] && { echo "== $f"; cat "$f"; }
   done
   echo "== EFI files"; find binary/EFI binary/boot/grub -maxdepth 3 -name '*.efi' -o -maxdepth 3 -name '*.EFI' 2>/dev/null | sort

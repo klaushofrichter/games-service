@@ -1,7 +1,8 @@
 // Game Table on a USB stick (D-414): what the image may carry and how it starts, checked from its sources (the image
 // itself is built and started in QEMU with the installers by .github/workflows/local-table-packages.yml), the starter's narrowed public repositories,
 // the table's link to a page of its computer, and that page's parsing and request checks.
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -80,6 +81,61 @@ describe("the USB stick's sources (D-414)", () => {
     expect(s).toContain("-N 262144 -J size=64 -E nodiscard,lazy_itable_init=0");
     // Cut short (D-445): remade only when it is the script's own entry, holding no file system or the script's.
     for (const check of ['"$ours_start" = "$first"', '[ -z "$fs" ] || { [ "$fs" = ext4 ] && [ "$fl" = "$LABEL" ]; }', "has persistence.conf but live-boot did not use it"]) expect(s).toContain(check);
+  });
+});
+
+describe("the stick's boot menus show Game Table's picture (D-507)", () => {
+  const hook = "scripts/iso/config/hooks/live/0200-game-table-menus.hook.binary";
+  const pictures = { "boot/grub/splash.png": ["boot-grub.png", 1280, 720], "isolinux/splash.png": ["boot-isolinux.png", 640, 480] } as const;
+  /** An image's folder as live-build leaves it for the hook, with Debian's pictures (here: a few bytes). */
+  function image(without = "") {
+    const dir = mkdtempSync(join(tmpdir(), "stick-menus-"));
+    mkdirSync(join(dir, "boot/grub"), { recursive: true });
+    mkdirSync(join(dir, "isolinux"));
+    writeFileSync(join(dir, "boot/grub/grub.cfg"), "menuentry \"Live system (amd64)\" {\n\tlinux\t/live/vmlinuz boot=live persistence quiet\n\tinitrd\t/live/initrd.img\n}\nsubmenu 'Utilities...' {\n}\n");
+    writeFileSync(join(dir, "isolinux/live.cfg"), "label live\n\tlinux /live/vmlinuz\n\tappend boot=live persistence quiet\n");
+    writeFileSync(join(dir, "isolinux/isolinux.cfg"), "timeout 0\n");
+    writeFileSync(join(dir, "isolinux/menu.cfg"), "menu title Boot menu\n");
+    for (const to of Object.keys(pictures)) if (to !== without) writeFileSync(join(dir, to), "debian");
+    return dir;
+  }
+  const run = (dir: string) => spawnSync("sh", [join(root, hook)], { cwd: dir, encoding: "utf8" });
+
+  it("the pictures are ones both boot loaders read: PNG, 8 bits a colour, no alpha, not interlaced, small", () => {
+    for (const [name, w, h] of Object.values(pictures)) {
+      const png = readFileSync(join(root, "scripts/iso/config/boot-pictures", name));
+      expect(png.subarray(0, 8).toString("latin1"), name).toBe("\x89PNG\r\n\x1a\n");
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], name).toEqual([w, h]);
+      expect([...png.subarray(24, 29)], `${name}: depth, colour type, compression, filter, interlace`).toEqual([8, 2, 0, 0, 0]);
+      expect(png.length, name).toBeLessThan(200_000);
+    }
+  });
+
+  it("the hook puts them in place of Debian's, under the names the menus ask for", () => {
+    const dir = image();
+    try {
+      const r = run(dir);
+      expect(r.status, r.stderr).toBe(0);
+      for (const [to, [name]] of Object.entries(pictures)) expect(readFileSync(join(dir, to)).equals(readFileSync(join(root, "scripts/iso/config/boot-pictures", name))), to).toBe(true);
+      expect(readFileSync(join(dir, "boot/grub/grub.cfg"), "utf8")).toContain('menuentry "Game Table"');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("the build stops when live-build keeps its picture elsewhere", () => {
+    for (const gone of Object.keys(pictures)) {
+      const dir = image(gone);
+      try {
+        const r = run(dir);
+        expect(r.status, gone).not.toBe(0);
+        expect(r.stderr, gone).toContain(`no ${gone} in the image`);
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }
+  });
+
+  it("the boot test looks at both menus", () => {
+    const test = read("scripts/iso/boot-test.py");
+    expect(test).toContain('"M: the UEFI boot menu shows Game Table\'s picture (D-507)"');
+    expect(test).toContain('"M: the legacy BIOS boot menu shows Game Table\'s picture (D-507)"');
   });
 });
 
