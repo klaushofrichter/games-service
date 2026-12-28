@@ -20,6 +20,7 @@ const REMOTE_INV = new URLSearchParams(location.search).get("inv") ?? "";
 if (REMOTE) claimServiceWorkerPage();
 const surface = document.getElementById("surface");
 const seatsEl = document.getElementById("seats");
+const seatMenu = document.getElementById("seat-menu");
 const center = document.getElementById("center");
 const lobbyBtn = document.getElementById("lobby-button");
 const overlayRoot = document.getElementById("overlay-root");
@@ -1220,12 +1221,37 @@ function renderSeats() {
   });
 }
 
+/**
+ * The selected player's buttons in a small window beside their seat plate, on its inner side (D-512): over the lobby,
+ * which keeps its place, and turned as the lobby is, for whoever sets the table up. In a chosen game only an AI player
+ * has one (their chip removes them).
+ */
+function renderSeatMenu() {
+  const sel = lobbyPhase() && !REMOTE ? state.players.find((p) => p.id === selectedPlayer && p.seat !== null) : null;
+  const buttons = !sel ? "" : `${sel.kind === "ai" ? `<button data-config="${sel.id}">Configure</button>` : ""}${state.phase === "ready" ? "" : `<button class="danger" data-remove="${sel.id}">Remove</button>`}`;
+  const at = buttons && seatPositions(state.seatEdges)[sel.seat];
+  seatMenu.hidden = !at;
+  if (!at) return void putHtml(seatMenu, "");
+  putHtml(seatMenu, `<i aria-hidden="true"></i><div class="seat-menu-box" role="group" aria-label="${esc(sel.name)}"><span>${esc(sel.name)}</span>${buttons}</div>`);
+  const box = seatMenu.lastElementChild;
+  const turned = Math.abs(ROT[viewEdge()]) === 90;
+  const w = turned ? box.offsetHeight : box.offsetWidth, h = turned ? box.offsetWidth : box.offsetHeight;
+  const away = 60 + 18; // half a seat plate and the gap
+  const [dx, dy] = { south: [0, -1], north: [0, 1], west: [1, 0], east: [-1, 0] }[at.edge];
+  seatMenu.dataset.edge = at.edge;
+  seatMenu.style.width = `${w}px`;
+  seatMenu.style.height = `${h}px`;
+  seatMenu.style.left = `${at.x + dx * (away + w / 2) - w / 2}px`;
+  seatMenu.style.top = `${at.y + dy * (away + h / 2) - h / 2}px`;
+  box.style.transform = `translate(-50%, -50%) rotate(${ROT[viewEdge()]}deg)`;
+}
+
 // A tap anywhere but a seat, the selected player's buttons or a window deselects the selected player (D-230).
 document.addEventListener("click", (e) => {
   if (!selectedPlayer) return;
   // Only in the lobby: a selection left over from it never redraws a running game (D-230).
   if (!lobbyPhase()) return void (selectedPlayer = null);
-  if (e.target.closest?.(".seat, .toolbar.selected, [data-config], [data-remove], .overlay, .dialog-backdrop")) return;
+  if (e.target.closest?.(".seat, #seat-menu, [data-config], [data-remove], .overlay, .dialog-backdrop")) return;
   selectedPlayer = null;
   render();
 });
@@ -1995,6 +2021,7 @@ function render() {
   for (const o of overlayRoot.querySelectorAll(".overlay.picture-choice")) o.follow?.();
   gameEdge(); // keeps the last north/south facing current, so a game starts facing the way the lobby last did
   if (lobbyPhase()) renderSeats(); // hidden while a game runs: no rebuild on every lobby message then
+  renderSeatMenu();
   if (REMOTE) fit();
   renderViewButton();
   const front = viewEdge();
@@ -2274,15 +2301,11 @@ function seatButtons() {
 }
 
 function toolbar() {
-  const sel = state.players.find((p) => p.id === selectedPlayer);
   // Left: the table's seat layout. Right: managing players (D-086).
   return `<div class="toolbar">
     ${seatButtons()}
     ${REMOTE ? "" : `<div class="right"><button data-add-ai ${fullAttr()}>+ AI player</button>${inviteButton("Invite remote player…")}</div>`}
-  </div>
-  ${REMOTE || !sel ? "" : `<div class="toolbar selected"><div class="right"><span class="faint">${esc(sel.name)}</span>
-    ${sel.kind === "ai" ? `<button data-config="${sel.id}">Configure</button>` : ""}
-    <button class="danger" data-remove="${sel.id}">Remove</button></div></div>`}`;
+  </div>`;
 }
 
 /** Draw the middle of the lobby, only when it changed: a tap or a swipe under way goes on (D-490). True if it did. */
@@ -2400,7 +2423,7 @@ function renderReady() {
       <div class="ready-list">${state.players.filter((p) => p.seat !== null).map(playerChip).join("")}</div>
       ${REMOTE ? "" : `<div class="toolbar">${seatButtons()}${roomForAi ? `<div class="right"><button data-add-ai ${fullAttr()}>+ AI player</button></div>` : ""}</div>`}
       <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held ? "</span>" : ""}<button data-close>Change game</button>`}
-      ${REMOTE ? "" : (() => { const sel = state.players.find((p) => p.id === selectedPlayer); return sel?.kind === "ai" ? `<button data-config="${sel.id}">Configure ${esc(sel.name)}</button>` : state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI seat to configure it</span>` : ""; })()}
+      ${!REMOTE && state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI seat to configure it</span>` : ""}
       </div>
     </section>${joinPanel()}`);
 }
@@ -2830,7 +2853,7 @@ async function removePlayer(p, why) {
   act("DELETE", `/players/${p.id}`);
 }
 
-center.addEventListener("click", async (e) => {
+const onLobbyButton = async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
@@ -2861,7 +2884,9 @@ center.addEventListener("click", async (e) => {
   }
   else if ("computerPage" in d && computerPageHere()) location.href = state.computerPage.url;
   else if ("newCode" in d && (await confirmDialog("New join code?", "The current QR code stops working. Players already at the table stay in.", "New code"))) act("POST", "/join/new");
-});
+};
+center.addEventListener("click", onLobbyButton);
+seatMenu.addEventListener("click", onLobbyButton);
 
 lobbyBtn.addEventListener("click", openLobbyOverlay);
 

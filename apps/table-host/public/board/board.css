@@ -66,6 +66,17 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .seat.unused { opacity: 0.25; pointer-events: none; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-faint); display: inline-block; }
 
+/* The selected player's buttons beside their seat plate (D-512; board.js places it), with a tip towards the plate. */
+#seat-menu { position: absolute; z-index: 4; filter: drop-shadow(0 14px 34px rgba(0, 0, 0, .6)); }
+#seat-menu > i { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; transform: rotate(45deg); background: var(--felt-deep); border: 2px solid var(--brass-deep); }
+#seat-menu[data-edge="south"] > i { top: 100%; }
+#seat-menu[data-edge="north"] > i { top: 0; }
+#seat-menu[data-edge="west"] > i { left: 0; }
+#seat-menu[data-edge="east"] > i { left: 100%; }
+.seat-menu-box { position: absolute; left: 50%; top: 50%; width: max-content; display: flex; align-items: center; gap: 14px; padding: 16px 18px 16px 22px;
+  border-radius: 16px; border: 2px solid var(--brass-deep); background: var(--felt-deep); }
+.seat-menu-box > span { font-family: var(--display); max-width: 260px; margin-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* ---------- center panel (faces the front edge) ---------- */
 #center {
   position: absolute; left: 50%; top: 50%;
@@ -94,8 +105,6 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; align-items: center; }
 /* Player management sits on the right; when the row is full it wraps as a group, still right-aligned. */
 .toolbar .right { margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; }
-.toolbar.selected { margin-top: 10px; }
-.toolbar.selected .faint { font-size: 0.72em; }
 .toolbar button { font-size: 0.78em; }
 .seg { display: inline-flex; border: 1px solid var(--felt-line); border-radius: 999px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; padding: 0.5em 0.9em; }
