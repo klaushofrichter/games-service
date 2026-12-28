@@ -77,6 +77,9 @@ try:
         # Before the game: each AI player's style beside its name, not Ann's.
         board.click("#settings-button")
         board.wait_for_selector(".overlay.settings .ai-style")
+        # The window names the game it is about (D-504).
+        game = a("GET", "/state")["game"]["name"]
+        assert board.inner_text(".overlay.settings h2") == f"{game}: Settings", board.inner_text(".overlay.settings h2")
         styles = board.locator(".overlay.settings .ai-style")
         assert styles.count() == 2, f"{styles.count()} styles shown for 2 AI players"
         for k in range(2):
