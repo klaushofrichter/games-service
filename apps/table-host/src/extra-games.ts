@@ -6,6 +6,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { decodeBundle } from "../../../packages/protocol/src/bundle.ts";
+import { compareVersions } from "../../../packages/protocol/src/game-version.ts";
 import { loadGames, type InstalledGame } from "./games.ts";
 import type { Table } from "./table.ts";
 import { writeWhole } from "./write-whole.ts";
@@ -84,9 +85,12 @@ export class ExtraGames {
       const bundleGames = await this.ensure(ref, download);
       if (!bundleGames) return;
       for (const [id, g] of bundleGames) {
-        if (games.has(id)) {
-          console.error(`[extra-games] "${id}" is in more than one repository; ${games.get(id)!.source?.repo} wins over ${ref.source}`);
-          continue;
+        // The newer version is used, the first listed if they are the same (D-502).
+        const had = games.get(id);
+        if (had) {
+          const wins = compareVersions(g.manifest.version, had.manifest.version) > 0;
+          console.log(`[extra-games] "${id}" is in ${had.source?.repo} (${had.manifest.version}) and in ${ref.source} (${g.manifest.version}); the one from ${wins ? ref.source : had.source?.repo} is used`);
+          if (!wins) continue;
         }
         games.set(id, g);
       }

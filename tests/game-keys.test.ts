@@ -469,7 +469,8 @@ describe("game keys: the package", () => {
     expect(build).toContain('"scripts/package/launch.ts", "scripts/package/game-keys.ts"');
     // The starter imports nothing else from scripts/: what build.ts copies is all it needs.
     const imports = [...readFileSync(LAUNCH, "utf8").matchAll(/from "\.\/([^"]+)"/g)].map((m) => m[1]);
-    expect(imports).toEqual(["game-keys.ts"]);
+    expect(imports.sort()).toEqual(["game-keys.ts", "platform-update.ts"]);
+    expect(build).toContain('"scripts/package/platform-update.ts"');
   });
 
   it("the public guide is served and names no private repository", async () => {

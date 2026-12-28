@@ -32,6 +32,7 @@ import { withStatistics } from "./stats.ts";
 import { GameRuntime, isCurrentLog, realClock, type AiMoveMeta, type LogRecord, type PauseReason, type ResumeReason } from "./runtime.ts";
 import { movesFor } from "./moves.ts";
 import { JoinRequests, type JoinRequestAnswer } from "./join-requests.ts";
+import { compareVersions } from "../../../packages/protocol/src/game-version.ts";
 import { baseMeta, countRecords, rebuild, verifyGame, verifySummary } from "./game-log.ts";
 import { AiCancelled, AiWorker, aiMove, isPromise, usesWorker } from "./ai.ts";
 import { isCurrentMeta, type LogStore, type PlayerMeta, type RunningLog } from "./logs.ts";
@@ -1652,6 +1653,8 @@ export class Table extends EventEmitter {
 
   /** Ids of games that came from extra-game repositories (D-097), as opposed to built-in ones. */
   private extraIds = new Set<string>();
+  /** Built-in games whose newer version from a repository is on the table (D-502): they come back when that one goes. */
+  private replaced = new Map<string, InstalledGame>();
   /** A new set of extra games that arrived while a game was running; applied when it ends. */
   private pendingExtra: Map<string, InstalledGame> | null = null;
 
@@ -1662,7 +1665,8 @@ export class Table extends EventEmitter {
 
   /**
    * Replace the set of extra games (D-097). Never during a game: the change waits until the running game ends.
-   * A built-in game always wins over an extra game with the same id. A chosen game that goes away is unchosen; one
+   * A game that is both built in and in a repository: the newer version is on the table, the built-in one if they are
+   * the same (D-502). A chosen game that goes away is unchosen; one
    * that is updated stays chosen with the new code, if its settings still fit. Returns true if applied now.
    */
   setExtraGames(extra: Map<string, InstalledGame>): boolean {
@@ -1672,20 +1676,33 @@ export class Table extends EventEmitter {
     }
     this.pendingExtra = null;
     let changed = false;
+    const builtIn = (id: string) => this.replaced.get(id) ?? (this.extraIds.has(id) ? undefined : this.games.get(id));
+    const use = new Map([...extra].filter(([id, g]) => {
+      const own = builtIn(id);
+      if (!own) return true;
+      const wins = compareVersions(g.manifest.version, own.manifest.version) > 0;
+      console.log(`[games] "${id}" is built in (${own.manifest.version}) and in ${g.source?.repo ?? "?"} (${g.manifest.version}); the ${wins ? "one from there" : "built-in one"} is used`);
+      return wins;
+    }));
     for (const id of this.extraIds) {
-      if (extra.has(id)) continue;
+      if (use.has(id)) continue;
+      const own = this.replaced.get(id);
+      if (own) {
+        use.set(id, own); // back to the built-in one, as an update to it
+        continue;
+      }
       this.games.delete(id);
       changed = true;
       if (this.selected?.game.manifest.id === id) this.unselect();
     }
     const next = new Set<string>();
-    for (const [id, g] of extra) {
-      const builtIn = this.games.has(id) && !this.extraIds.has(id);
-      if (builtIn) {
-        console.error(`[games] extra game "${id}" from ${g.source?.repo ?? "?"} has the id of a built-in game; skipped`);
-        continue;
+    for (const [id, g] of use) {
+      const own = builtIn(id);
+      if (own === g) this.replaced.delete(id);
+      else {
+        next.add(id);
+        if (own) this.replaced.set(id, own);
       }
-      next.add(id);
       if (this.games.get(id) === g) continue;
       this.games.set(id, g);
       changed = true;

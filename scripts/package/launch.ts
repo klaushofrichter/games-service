@@ -27,8 +27,11 @@ import { fileURLToPath } from "node:url";
 import { constants, gunzipSync } from "node:zlib";
 import JSZip from "jszip";
 import { readTarGz } from "../../packages/protocol/src/bundle.ts";
+import { compareVersions } from "../../packages/protocol/src/game-version.ts";
 import { SCREEN_OPTIONS, SCREEN_OPTIONS_HELP, screenOptions, type ScreenOptionsGiven } from "../../apps/table-host/src/screen-options.ts";
 import { downloadExit, EXIT, forgetGameKey, installedPackages, removeKeyPackages, restoreSwap, KEY_FILE, KEY_STATE_FILE, readKeyState, resolveGameKey, saveGameKey, serviceUrl, swapIn, syncGameKey, type InstalledPackage, type SyncResult } from "./game-keys.ts";
+
+import { answered, handedOver, handOver, platforms } from "./platform-update.ts";
 
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, minor-games, and synth-game (FM-1 Synth, a solo game). */
@@ -39,7 +42,9 @@ const ALL_PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/minor-games`, `${OWN
  * separated by spaces or commas), as a table image with a fixed set of games does (the USB stick, D-414). It can only
  * leave public repositories out, never add one; the others stay public (shown and linked as public).
  */
-export function publicRepos(named = process.env.GAME_TABLE_PUBLIC_REPOS): string[] {
+/** On the USB stick (GAME_TABLE_ON=usb-stick): this list, which comes with the platform, not the stick's own (D-502). */
+export const STICK_REPOS = ["extra-games", "minor-games", "synth-game", "ge150pro-game"].map((r) => `${OWNER}/${r}`);
+export function publicRepos(named = process.env.GAME_TABLE_ON === "usb-stick" ? STICK_REPOS.join(" ") : process.env.GAME_TABLE_PUBLIC_REPOS): string[] {
   const want = (named ?? "").split(/[\s,]+/).filter(Boolean).map((r) => r.toLowerCase());
   return want.length ? ALL_PUBLIC_REPOS.filter((r) => want.includes(r.toLowerCase())) : [...ALL_PUBLIC_REPOS];
 }
@@ -1008,13 +1013,21 @@ async function buildGamesFolder(home: string, runtime: string, reposDir: string,
   const gamesDir = join(runtime, "table-games");
   await rm(gamesDir, { recursive: true, force: true });
   await mkdir(gamesDir, { recursive: true });
-  const from = new Map<string, string>();
+  const from = new Map<string, string>(), versions = new Map<string, string>();
   const sources: [string, string][] = [["games-service", join(runtime, "games")], ...have.map((r): [string, string] => [r, join(repoDir(reposDir, r).dir, "games")])];
   for (const [label, dir] of sources) {
     const ids: string[] = [];
     for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
       if (!e.isDirectory() || !existsSync(join(dir, e.name, "manifest.json"))) continue;
-      if (from.has(e.name)) note(`${e.name} is in ${from.get(e.name)} and in ${label}; the one from ${label} is used.`);
+      // In two packages, as while it moves from one to the other: the newer version is used, the older one left out (D-502).
+      const version = (await readJson<{ version?: string }>(join(dir, e.name, "manifest.json")))?.version ?? "";
+      const had = from.get(e.name);
+      if (had) {
+        const use = compareVersions(version, versions.get(e.name)!) > 0;
+        note(`${e.name} is in ${had} (${versions.get(e.name)}) and in ${label} (${version}); the one from ${use ? label : had} is used.`);
+        if (!use) continue;
+      }
+      versions.set(e.name, version);
       await rm(join(gamesDir, e.name), { recursive: true, force: true });
       await cp(join(dir, e.name), join(gamesDir, e.name), { recursive: true });
       from.set(e.name, label);
@@ -1163,12 +1176,23 @@ async function main() {
       : `Port ${o.port} is in use by another program (not a Game Table). Start with another port, like --port ${o.port + 1}, and give it at every start.`);
   }
 
+  // The platform itself, brought up to date and started in this one's place (D-502). Not from a checkout (no manifest).
+  const own = (await readJson<PackageManifest>(join(bundled, "MANIFEST.json")))?.gamesService;
+  if (own?.commitDate && !handedOver() && !process.env.GAME_TABLE_NO_PLATFORM_UPDATE) {
+    for (const p of await platforms({ home, own: { commit: own.commit, commitDate: own.commitDate }, download: !o.noUpdate, url: process.env.GAME_TABLE_PLATFORM_URL, say, note })) {
+      const code = await handOver(home, p.commit, process.argv.slice(2));
+      if (code !== null) process.exit(code);
+      note(`Game Table ${p.version} did not start; going back to the version before it.`);
+    }
+  }
+
   // The runtime, copied into the user's folder once per package version: the package may be read-only
   // (an app bundle), and the built-in games reach the SDK by a relative path, so all games sit inside this copy.
   const version = (await readFile(join(bundled, "VERSION"), "utf8").catch(() => "dev")).trim();
-  const runtime = join(home, "runtime");
+  // A platform downloaded by its package runs where it is, no copy.
+  const runtime = handedOver() ? bundled : join(home, "runtime");
   const stamp = join(runtime, ".package-version");
-  if (!existsSync(stamp) || (await readFile(stamp, "utf8")).trim() !== version) {
+  if (runtime !== bundled && (!existsSync(stamp) || (await readFile(stamp, "utf8")).trim() !== version)) {
     say(`Setting up Game Table ${version} in ${runtime} ...`);
     await rm(runtime, { recursive: true, force: true });
     await cp(bundled, runtime, { recursive: true });
@@ -1223,6 +1247,9 @@ async function main() {
     up = await health(o.port);
     if (!up) await new Promise((ok) => setTimeout(ok, 500));
   }
+  if (up) await answered();
+  // A slow computer: later than that is an answer, too (or a platform that works would be given up, D-502).
+  else if (!exited) void (async () => { while (!exited && !(await health(o.port))) await new Promise((ok) => setTimeout(ok, 2000)); if (!exited) await answered(); })().catch(() => {});
 
   if (o.smokeTest) {
     const problems = await smokeTest(o, up, () => output, gamesList, missing);
