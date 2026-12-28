@@ -1,5 +1,6 @@
 // Test helpers: a real Table Host on a random port, a board control API client, and fake decks.
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import WebSocket from "ws";
@@ -160,6 +161,21 @@ export class Deck {
   }
 }
 
+/**
+ * A free port for a server that has to be told its number, and the one after it is free, too. Below 32768, where the system
+ * takes the ports it hands out to the tests that ask for any; each worker of the test run has a range of its own.
+ */
+export async function freePort(): Promise<number> {
+  const free = (port: number) => new Promise<boolean>((ok) => {
+    const s = createServer().once("error", () => ok(false)).listen(port, "127.0.0.1", () => s.close(() => ok(true)));
+  });
+  const worker = Number(process.env.VITEST_POOL_ID ?? 1) % 60;
+  for (let i = 0; i < 100; i++) {
+    const port = 20000 + worker * 200 + 2 * Math.floor(Math.random() * 100);
+    if ((await free(port)) && (await free(port + 1))) return port;
+  }
+  throw new Error("no free port");
+}
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Poll until fn returns something truthy and return it; throw if that takes longer than ms. */

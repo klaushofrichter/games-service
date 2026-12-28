@@ -22,8 +22,11 @@ computer is as it was (D-414).
   internet, it brings these games up to date from GitHub at every start.
 - **Local only:** the table runs without the Game Table service, as a local table does: players here, on the same
   network, no remote players and no join from anywhere. No account, no secrets are on the stick.
-- **Fixed versions:** the image is built from time to time, like the installers. A newer image means writing the
-  stick again (which starts its memory afresh).
+- **It updates itself:** at a start with the internet the stick downloads new versions of the games and of Game Table
+  itself, with its built-in games, and keeps them in its memory. If a new version of Game Table doesn't start, the stick
+  goes back to the one before it. The system round the table (Linux, the browser, the Wi-Fi page) stays as it was
+  written: a newer one means writing the stick again (which starts its memory afresh). Sticks written before
+  29 December 2026 update only the downloaded games; write them again once.
 
 ## What you need
 

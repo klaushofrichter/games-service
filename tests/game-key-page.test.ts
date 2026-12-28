@@ -10,7 +10,7 @@ import { GAME_KEY_RE as STARTER_RE } from "../scripts/package/game-keys.ts";
 import { start } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
 // @ts-expect-error: as above
 import { cleanKey, downloads, GAME_KEY_RE, isLan, keyPrefix, phoneServer, phoneTokens, rateLimit } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/game-key-page.mjs";
-import { until } from "./helpers.ts";
+import { freePort, until } from "./helpers.ts";
 
 const KEY = "gtk_" + "AbC12dEf34GhI56jKl78MnO90pQrStUvWxYz-_0123"; // 47 characters, made up: no real key
 const close: (() => unknown)[] = [];
@@ -77,7 +77,7 @@ describe("the phone's page (D-417)", () => {
     const keys: string[] = [];
     const dl = { running: () => false, start: (k: string) => (keys.push(k), true) };
     const server = phoneServer({ tokens, dl });
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    const port = await freePort();
     await server.open(port);
     close.push(() => server.close());
     const t = tokens.create();
@@ -134,7 +134,7 @@ describe("the download on the computer page (D-417)", () => {
     const s = fakeStarter({ status: "refused", exitCode: 3, message: "The service did not accept the game key gtk_AbC12…: unknown key.", key: { prefix: "gtk_AbC12" }, packages: [] });
     const logs: string[] = [];
     for (const m of ["log", "error", "warn", "info"] as const) vi.spyOn(console, m).mockImplementation((...a) => void logs.push(a.join(" ")));
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    const port = await freePort();
     const server = start(port, "http://localhost:8080/board/", { starter: s.file, phonePort: port + 1 });
     close.push(() => new Promise((ok) => server.close(ok)));
     const base = `http://127.0.0.1:${port}`;
@@ -162,7 +162,7 @@ describe("forgetting the key on the computer page (D-417)", () => {
     let restarts = 0;
     const logs: string[] = [];
     for (const m of ["log", "error", "warn", "info"] as const) vi.spyOn(console, m).mockImplementation((...a) => void logs.push(a.join(" ")));
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    const port = await freePort();
     const server = start(port, "http://localhost:8080/board/", { starter: file, phonePort: port + 1, restartTable: async () => void restarts++ });
     close.push(() => new Promise((ok) => server.close(ok)));
     const base = `http://127.0.0.1:${port}`;

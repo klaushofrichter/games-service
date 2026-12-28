@@ -58,6 +58,10 @@ jobs:
       - run: npm test
         if: steps.gate.outputs.tested != 'true'
         timeout-minutes: 5
+      # An installed package updates its platform to this one, starts it, and goes back from one that can't start (D-502).
+      - run: node scripts/package/build.ts --os platform --out "$RUNNER_TEMP/dist" && node scripts/package/platform-check.ts "$RUNNER_TEMP/dist"
+        if: steps.gate.outputs.tested != 'true'
+        timeout-minutes: 4
       # noEmit over apps, packages, games, tests and scripts: vitest strips types, so nothing else checks them.
       - run: npm run typecheck
         if: steps.gate.outputs.tested != 'true'
