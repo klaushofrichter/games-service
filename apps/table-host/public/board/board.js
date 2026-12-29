@@ -1264,10 +1264,12 @@ function renderSeatMenu() {
           : padInput(f, v);
     return `<div class="seat-menu-field"><span class="seat-menu-label">${label}</span>${input}${hint ? `<small>${esc(hint)}</small>` : ""}</div>`;
   };
+  // Beside the name, or under the choices, where the name needs its line.
+  const buttons = `<div class="seat-menu-buttons">${swap ? `<button data-swap="">Cancel</button>` : `<button data-swap="${esc(sel.id)}">Swap seats</button><button class="danger" data-remove="${esc(sel.id)}">Remove</button>`}</div>`;
   const had = document.activeElement?.closest?.("#seat-menu") ? document.activeElement.name : null;
   putHtml(seatMenu, `<i aria-hidden="true"></i><div class="seat-menu-box ${fields.length ? "plays" : ""}" role="group" aria-label="${esc(sel.name)}" data-player="${esc(sel.id)}">
-    <div class="seat-menu-head"><span><i class="pdot" aria-hidden="true" style="--pc:${esc(sel.color ?? "")}"></i>${esc(sel.name)}</span><div>${swap ? `<button data-swap="">Cancel</button>` : `<button data-swap="${esc(sel.id)}">Swap seats</button><button class="danger" data-remove="${esc(sel.id)}">Remove</button>`}</div></div>
-    ${swap ? `<div class="seat-menu-hint">Tap the other seat, taken or open.</div>` : ""}${fields.map(field).join("")}${fields.length && g.aiNotice ? `<div class="seat-menu-note">${linkified(g.aiNotice)}</div>` : ""}</div>`);
+    <div class="seat-menu-head"><span><i class="pdot" aria-hidden="true" style="--pc:${esc(sel.color ?? "")}"></i>${esc(sel.name)}</span>${fields.length ? "" : buttons}</div>
+    ${swap ? `<div class="seat-menu-hint">Tap the other seat, taken or open.</div>` : ""}${fields.map(field).join("")}${fields.length && g.aiNotice ? `<div class="seat-menu-note">${linkified(g.aiNotice)}</div>` : ""}${fields.length ? buttons : ""}</div>`);
   if (had) seatMenu.querySelector(`[name="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
   const box = seatMenu.querySelector(".seat-menu-box");
   if (box !== seatMenuSeen) {
