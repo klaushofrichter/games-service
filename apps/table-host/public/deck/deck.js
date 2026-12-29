@@ -1032,6 +1032,14 @@ function playersHtml() {
     .join("");
 }
 
+/** Why the chosen game can't start however ready everyone is, as the board says it (D-519). */
+function needsHtml() {
+  const needs = state.game?.needs ?? [];
+  if (!needs.length) return "";
+  const players = needs.some((n) => /\bplayers?\b/.test(n));
+  return `<div class="ready-needs"><b>It can't start yet:</b> it ${esc(needs.join(", and "))}.${players ? " Someone scans the code on the board, or an AI player is added there." : ""}</div>`;
+}
+
 function renderLobby(p) {
   let action = `<div class="card muted">Choose a game on the board.</div>`;
   if (state.phase === "ready" && state.game) {
@@ -1039,6 +1047,7 @@ function renderLobby(p) {
       ? `<div class="card muted">${esc(state.game.name)} is about to start. You're not seated for this one.</div>`
       : `<div class="card"><div class="eyebrow">Up next</div><div class="display" style="font-size:1.5em;margin:4px 0 14px">${esc(state.game.name)}</div>
          <div class="ready-status ${p.ready ? "ok" : ""}"><span class="dot"></span>${p.ready ? "You are ready" : "You are not ready yet"}</div>
+         ${needsHtml()}
          <button class="${p.ready ? "" : "primary"} big" id="ready">${p.ready ? "Switch to not ready" : "Switch to ready"}</button></div>`;
   } else if (state.phase === "finished" && state.resultPending) {
     // The board still shows the last moves (D-461): the result comes when it has.

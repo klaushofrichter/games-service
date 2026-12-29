@@ -993,7 +993,9 @@ function makeRoom(id) {
     if (room?.remove) todo.push(`Remove ${inWords(room.remove)} ${room.remove === 1 ? "player" : "players"}.`);
     if (room?.ai) todo.push("It has no AI players, so the AI players go too.");
     const lead = `${esc(g.name)} is for ${takes}; ${inWords(seated.length)} ${seated.length === 1 ? "is" : "are"} seated.`;
-    const what = todo.length ? ` ${esc(todo.join(" "))}` : g.selectable ? " The players fit now." : ` ${esc(g.reasons[0] ?? "")}.`;
+    // Fewer than it takes, now that some have gone (D-519): the window says so and adds an AI player, instead of "fit now".
+    const more = g.selectable ? (p.find((n) => n >= seated.length) ?? seated.length) - seated.length : 0;
+    const what = todo.length ? ` ${esc(todo.join(" "))}` : more ? ` <b>${more === 1 ? "One more player is" : `${inWords(more)[0].toUpperCase()}${inWords(more).slice(1)} more players are`} needed</b>${g.ai ? ": add an AI player here, or let someone scan the code" : ": let someone scan the code"}.` : g.selectable ? " The players fit now." : ` ${esc(g.reasons[0] ?? "")}.`;
     const row = (p) => {
       const label = p.kind === "ai" ? "Remove" : p.location === "remote" ? "Make a watcher" : "Remove";
       const kept = state.developer?.protectedPlayer === p.id;
@@ -1002,7 +1004,7 @@ function makeRoom(id) {
     };
     d.innerHTML = `<div class="dialog room"><h2>Make room for ${esc(g.name)}</h2><div class="muted">${lead}${what} A remote player you remove keeps watching the board.</div>
       <div class="list">${seated.map(row).join("")}</div>
-      <div class="actions"><button data-x="no">Cancel</button><button class="primary" data-x="choose" ${g.selectable ? "" : "disabled"}>Choose ${esc(g.name)}</button></div></div>`;
+      <div class="actions"><button data-x="no">Cancel</button>${more && g.ai ? `<button class="primary" data-x="ai">+ AI player</button>` : ""}<button class="${more && g.ai ? "" : "primary"}" data-x="choose" ${g.selectable ? "" : "disabled"}>Choose ${esc(g.name)}</button></div></div>`;
     faceFront(d.querySelector(".dialog"));
   };
   d.addEventListener("click", async (e) => {
@@ -1011,6 +1013,12 @@ function makeRoom(id) {
     if (b?.dataset.x === "choose") {
       d.remove();
       return chooseGame(id);
+    }
+    if (b?.dataset.x === "ai") {
+      b.disabled = true;
+      await act("POST", "/ai", {});
+      await refreshGames();
+      if (d.isConnected) draw();
     }
     if (b?.dataset.out) {
       b.disabled = true;
@@ -1565,6 +1573,11 @@ const pulldown = (attr, options, label) =>
   pickWrap(`<select class="pulldown" ${attr} aria-label="${esc(label)}">${options.map((op) => `<option value="${esc(op.value)}" ${op.on ? "selected" : ""}>${esc(op.label)}</option>`).join("")}</select>`);
 /** The chosen game's settings fields from its manifest (D-090), or none. */
 const gameFields = () => (state.game && games.find((x) => x.id === state.game.id)?.settings) || [];
+/** Draw now, and once what was started (a promise, or nothing) has come to its end. */
+function redrawAfter(started, draw) {
+  draw();
+  Promise.resolve(started).catch(() => {}).then(draw);
+}
 function openSettings() {
   if (settingsOverlay) return;
   const o = (settingsOverlay = document.createElement("div"));
@@ -1721,6 +1734,8 @@ function openSettings() {
   // A game's own items show the game's view (Backgammon's Undo for both players): a change made here comes back as a
   // game update, not a lobby state, so redraw on those too (D-215).
   const unsubView = onGameView(draw);
+  /** A game's own item was used: it shows its new value at once, and what came of it (a choice the table refused, D-517). */
+  const used = (it, value) => redrawAfter(it.onChange?.(value), () => o.isConnected && draw());
   fsDoc.addEventListener("fullscreenchange", draw);
   o.addEventListener("input", (e) => {
     if (e.target.dataset?.volume === undefined) return;
@@ -1737,7 +1752,7 @@ function openSettings() {
       if (f && sel.value !== String(state.game.settings?.[f.key] ?? f.default)) act("POST", "/game/settings", { settings: settingPatch(f.key, sel.value) });
     } else if (sel.dataset.itemSelect !== undefined) {
       const it = items[Number(sel.dataset.itemSelect)];
-      it?.onChange?.(it.options[Number(sel.value)].value);
+      if (it) used(it, it.options[Number(sel.value)].value);
     }
   });
   o.addEventListener("click", (e) => {
@@ -1793,10 +1808,10 @@ function openSettings() {
     }
     const it = items[Number(b.dataset.item)];
     if (!it || b.dataset.item === undefined) return;
-    if (it.type === "toggle") it.onChange?.(!it.value);
-    else if (it.type === "button") it.onChange?.();
-    else if (it.type === "number") openNumberPad(it.label, it.value ?? "", { min: it.min ?? 0, max: it.max }, (n) => it.onChange?.(n));
-    else it.onChange?.(it.type === "swatches" ? it.options[Number(b.dataset.val)] : it.options[Number(b.dataset.val)].value);
+    if (it.type === "toggle") used(it, !it.value);
+    else if (it.type === "button") used(it);
+    else if (it.type === "number") openNumberPad(it.label, it.value ?? "", { min: it.min ?? 0, max: it.max }, (n) => used(it, n));
+    else used(it, it.type === "swatches" ? it.options[Number(b.dataset.val)] : it.options[Number(b.dataset.val)].value);
   });
   overlayRoot.appendChild(o);
 }
@@ -2387,18 +2402,30 @@ const waitingWords = () => `Waiting for ${listed(unready().map((p) => p.name))}.
  */
 const HOLD_MS = 600;
 center.addEventListener("pointerdown", (e) => {
-  if (e.button > 0 || !e.target.closest?.(".hold-start")) return;
+  const hold = e.button > 0 ? null : e.target.closest?.(".hold-start");
+  if (!hold) return;
+  const short = hold.hasAttribute("data-short"); // something the game needs is missing: pressed however long, it says so (D-519)
   const over = new AbortController(), { signal } = over;
-  const timer = setTimeout(() => (over.abort(), void forceStart()), HOLD_MS);
+  const timer = setTimeout(() => (over.abort(), void (short ? sayMissing() : forceStart())), HOLD_MS);
   const end = (tap) => (ev) => {
     if (ev.pointerId !== e.pointerId) return;
     clearTimeout(timer);
     over.abort();
-    if (tap && unready().length) toast(waitingWords());
+    if (tap && short) sayMissing();
+    else if (tap && unready().length) toast(waitingWords());
   };
   window.addEventListener("pointerup", end(true), { signal });
   window.addEventListener("pointercancel", end(false), { signal });
 });
+/** Start was pressed, but the game needs something first: what it is, with an AI player to add where one would help. */
+async function sayMissing() {
+  const needs = state.game?.needs ?? [];
+  if (!needs.length) return;
+  const text = `${state.game.name} ${needs.join(", and ")}.`;
+  const players = needs.some((n) => /\bmore\b/.test(n));
+  if (!players || REMOTE || !games.find((x) => x.id === state.game.id)?.ai) return toast(text);
+  if (await confirmDialog("A player is missing", `${text} Add an AI player, or let someone scan the code.`, "+ AI player")) act("POST", "/ai", {});
+}
 async function forceStart() {
   const missing = unready(), away = missing.filter((p) => !p.connected).map((p) => p.name), here = missing.filter((p) => p.connected).map((p) => p.name);
   if (!missing.length) return;
@@ -2423,8 +2450,8 @@ function renderReady() {
       <div><div class="eyebrow">Up next · ${playersLabel(state.game.players)} · ${seated} seated</div><h1>${esc(state.game.name)}</h1>
       <div class="sub">${needs.length ? `${esc(needs.map((n, i) => (i ? n : n[0].toUpperCase() + n.slice(1))).join(" · "))}.${needs.some((n) => n !== SERVICE_NEED) ? ` Scan the code to join${g?.ai ? " or add an AI player" : ""}.` : " <b>Start game</b> works once it returns."}` : !humans.length ? "AI players only (developer setting): <b>Start game</b> plays it on the board." : !state.players.some((p) => p.seat !== null && p.kind === "human" && p.location === "local") && state.developer?.allowNoLocalPlayer ? "No player at the table (developer setting). Everyone taps <b>Ready</b> on their phone." : "Everyone taps <b>Ready</b> on their phone."}</div>${lobby.readyHtml(state.game)}</div>
       <div class="ready-list">${state.players.filter((p) => p.seat !== null).map(playerChip).join("")}</div>
-      ${REMOTE ? "" : `<div class="toolbar">${seatButtons()}${roomForAi ? `<div class="right"><button data-add-ai ${fullAttr()}>+ AI player</button></div>` : ""}</div>`}
-      <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held ? "</span>" : ""}<button data-close>Change game</button>`}
+      ${REMOTE ? "" : `<div class="toolbar">${seatButtons()}${roomForAi ? `<div class="right"><button data-add-ai class="${needs.some((n) => n !== SERVICE_NEED) ? "primary" : ""}" ${fullAttr()}>+ AI player</button></div>` : ""}</div>`}
+      <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : needs.length ? `<span class="hold-start" data-short>` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held || needs.length ? "</span>" : ""}<button data-close>Change game</button>`}
       ${!REMOTE && state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI seat to configure it</span>` : ""}
       </div>
     </section>${joinPanel()}`);
@@ -3142,7 +3169,7 @@ function openAdvanced() {
     const b = e.target.closest("button");
     if (e.target === o || b?.dataset.closeOverlay !== undefined) return close();
     const tool = b?.dataset.gameTool !== undefined && gameTools[Number(b.dataset.gameTool)];
-    if (tool) return void (tool.type === "toggle" ? tool.onChange?.(!tool.value) : tool.onChange?.());
+    if (tool) return void redrawAfter(tool.type === "toggle" ? tool.onChange?.(!tool.value) : tool.onChange?.(), () => o.isConnected && draw());
     const a = b?.dataset.adv;
     if (a === "sim") return (close(), openSimulation());
     if (a === "logs") return (close(), openGameLogs());
@@ -3574,7 +3601,7 @@ function onState(fn) {
   stateListeners.add(fn);
   return () => stateListeners.delete(fn);
 }
-/** Called after the game's board got a new view (the settings window, D-215). */
+/** Called after the game's board got a new view (the settings window, D-215) or what the game keeps changed (D-517). */
 const gameViewListeners = new Set();
 function onGameView(fn) {
   gameViewListeners.add(fn);
@@ -4105,7 +4132,9 @@ function connect() {
     // The game's data on the table changed (D-302): from a phone, or the Game data window.
     if (m.ch === "store" && m.type === "changed") {
       if (m.payload?.reset) onGameDataReset?.();
-      return void game?.store?.changed(m.payload);
+      game?.store?.changed(m.payload);
+      for (const fn of gameViewListeners) fn(); // a choice the game keeps there may stand in the settings (D-517)
+      return;
     }
     if (m.ch === "lobby" && m.type === "state") {
       if (freshSocket) {

@@ -3,9 +3,9 @@
 // (npm ci --omit=dev, pure JavaScript, the same on every platform), the launcher, and Node.js 26 for x64 and arm64
 // from nodejs.org (checksums checked). The workflow wraps the folder: an Inno Setup installer (Windows), a .pkg with
 // "Game Table.app" (macOS), a .tar.gz (Linux).
-//   DIR/windows:  game-table.cmd, runtime/, node/win-x64/node.exe, node/win-arm64/node.exe
-//   DIR/macos:    Game Table.app/Contents/{Info.plist, MacOS/game-table, Resources/{game-table.command, runtime/, node/darwin-*/node}}
-//   DIR/linux:    game-table/{game-table, runtime/, node/linux-*/node}
+//   DIR/windows:  game-table.cmd, game-table.ico, runtime/, node/win-x64/node.exe, node/win-arm64/node.exe
+//   DIR/macos:    Game Table.app/Contents/{Info.plist, MacOS/game-table, Resources/{game-table.command, game-table.icns, runtime/, node/darwin-*/node}}
+//   DIR/linux:    game-table/{game-table, game-table.png, runtime/, node/linux-*/node}
 //   DIR/platform: runtime/, and the two files installed packages update themselves with (D-502):
 //                 DIR/game-table-platform-<commit>.tar.gz and its description, DIR/game-table-platform.json
 // Each holds MANIFEST.json beside the starter (and in runtime/): the package's version and build time, the
@@ -160,10 +160,13 @@ async function exec(file: string, text: string) {
 }
 
 const root = join(out, os);
+/** The package's icon (D-518), drawn from the website's by scripts/package/icons/make.py. */
+const icon = (kind: "ico" | "icns" | "png", dir: string) => cp(join(repo, "scripts/package/icons", `game-table.${kind}`), join(dir, `game-table.${kind}`));
 await rm(root, { recursive: true, force: true });
 if (os === "windows") {
   await runtime(join(root, "runtime"));
   for (const cpu of ["x64", "arm64"]) await node(`win-${cpu}`, join(root, "node", `win-${cpu}`));
+  await icon("ico", root);
   await manifest(join(root, "runtime"), root);
   await writeFile(
     join(root, "game-table.cmd"),
@@ -184,6 +187,7 @@ if (os === "windows") {
   await runtime(join(res, "runtime"));
   for (const cpu of ["x64", "arm64"]) await node(`darwin-${cpu}`, join(res, "node", `darwin-${cpu}`));
   await manifest(join(res, "runtime"), res);
+  await icon("icns", res);
   await exec(
     join(res, "game-table.command"),
     `#!/bin/bash
@@ -208,6 +212,7 @@ exec "$DIR/node/$N/node" "$DIR/runtime/scripts/package/launch.ts" "$@"
   <key>CFBundleShortVersionString</key><string>${date.replace(/-/g, ".")}</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>game-table</string>
+  <key>CFBundleIconFile</key><string>game-table</string>
   <key>LSMinimumSystemVersion</key><string>13.5</string>
 </dict>
 </plist>
@@ -228,6 +233,7 @@ exec "$DIR/node/$N/node" "$DIR/runtime/scripts/package/launch.ts" "$@"
   await runtime(join(top, "runtime"));
   for (const cpu of ["x64", "arm64"]) await node(`linux-${cpu}`, join(top, "node", `linux-${cpu}`));
   await manifest(join(top, "runtime"), top);
+  await icon("png", top);
   await exec(
     join(top, "game-table"),
     `#!/bin/sh

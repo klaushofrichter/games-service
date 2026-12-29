@@ -31,6 +31,9 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=Game Table
+; Our own icon (D-518; scripts/package/icons/): this installer, the shortcuts, and the list of installed apps.
+SetupIconFile=icons\game-table.ico
+UninstallDisplayIcon={app}\game-table.ico
 
 [Tasks]
 Name: desktopicon; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
@@ -43,8 +46,8 @@ Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs 
 Type: filesandordirs; Name: "{app}\runtime"
 
 [Icons]
-Name: "{autoprograms}\Game Table"; Filename: "{app}\game-table.cmd"; WorkingDir: "{app}"; Comment: "Game Table on this computer"
-Name: "{autodesktop}\Game Table"; Filename: "{app}\game-table.cmd"; WorkingDir: "{app}"; Comment: "Game Table on this computer"; Tasks: desktopicon
+Name: "{autoprograms}\Game Table"; Filename: "{app}\game-table.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\game-table.ico"; Comment: "Game Table on this computer"
+Name: "{autodesktop}\Game Table"; Filename: "{app}\game-table.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\game-table.ico"; Comment: "Game Table on this computer"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\game-table.cmd"; Description: "Start Game Table"; Flags: postinstall nowait skipifsilent shellexec
