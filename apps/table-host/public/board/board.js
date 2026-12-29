@@ -2395,18 +2395,30 @@ const waitingWords = () => `Waiting for ${listed(unready().map((p) => p.name))}.
  */
 const HOLD_MS = 600;
 center.addEventListener("pointerdown", (e) => {
-  if (e.button > 0 || !e.target.closest?.(".hold-start")) return;
+  const hold = e.button > 0 ? null : e.target.closest?.(".hold-start");
+  if (!hold) return;
+  const short = hold.hasAttribute("data-short"); // something the game needs is missing: pressed however long, it says so (D-519)
   const over = new AbortController(), { signal } = over;
-  const timer = setTimeout(() => (over.abort(), void forceStart()), HOLD_MS);
+  const timer = setTimeout(() => (over.abort(), void (short ? sayMissing() : forceStart())), HOLD_MS);
   const end = (tap) => (ev) => {
     if (ev.pointerId !== e.pointerId) return;
     clearTimeout(timer);
     over.abort();
-    if (tap && unready().length) toast(waitingWords());
+    if (tap && short) sayMissing();
+    else if (tap && unready().length) toast(waitingWords());
   };
   window.addEventListener("pointerup", end(true), { signal });
   window.addEventListener("pointercancel", end(false), { signal });
 });
+/** Start was pressed, but the game needs something first: what it is, with an AI player to add where one would help. */
+async function sayMissing() {
+  const needs = state.game?.needs ?? [];
+  if (!needs.length) return;
+  const text = `${state.game.name} ${needs.join(", and ")}.`;
+  const players = needs.some((n) => /\bmore\b/.test(n));
+  if (!players || REMOTE || !games.find((x) => x.id === state.game.id)?.ai) return toast(text);
+  if (await confirmDialog("A player is missing", `${text} Add an AI player, or let someone scan the code.`, "+ AI player")) act("POST", "/ai", {});
+}
 async function forceStart() {
   const missing = unready(), away = missing.filter((p) => !p.connected).map((p) => p.name), here = missing.filter((p) => p.connected).map((p) => p.name);
   if (!missing.length) return;
@@ -2432,7 +2444,7 @@ function renderReady() {
       <div class="sub">${needs.length ? `${esc(needs.map((n, i) => (i ? n : n[0].toUpperCase() + n.slice(1))).join(" · "))}.${needs.some((n) => n !== SERVICE_NEED) ? ` Scan the code to join${g?.ai ? " or add an AI player" : ""}.` : " <b>Start game</b> works once it returns."}` : !humans.length ? "AI players only (developer setting): <b>Start game</b> plays it on the board." : !state.players.some((p) => p.seat !== null && p.kind === "human" && p.location === "local") && state.developer?.allowNoLocalPlayer ? "No player at the table (developer setting). Everyone taps <b>Ready</b> on their phone." : "Everyone taps <b>Ready</b> on their phone."}</div>${lobby.readyHtml(state.game)}</div>
       <div class="ready-list">${state.players.filter((p) => p.seat !== null).map(playerChip).join("")}</div>
       ${REMOTE ? "" : `<div class="toolbar">${seatButtons()}${roomForAi ? `<div class="right"><button data-add-ai class="${needs.some((n) => n !== SERVICE_NEED) ? "primary" : ""}" ${fullAttr()}>+ AI player</button></div>` : ""}</div>`}
-      <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held ? "</span>" : ""}<button data-close>Change game</button>`}
+      <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : needs.length ? `<span class="hold-start" data-short>` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held || needs.length ? "</span>" : ""}<button data-close>Change game</button>`}
       ${!REMOTE && state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI seat to configure it</span>` : ""}
       </div>
     </section>${joinPanel()}`);

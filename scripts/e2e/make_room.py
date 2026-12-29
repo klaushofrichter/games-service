@@ -4,6 +4,7 @@
 Four players; one goes by the window beside their name, two more in Make room for Four in a Row, which takes exactly two:
 - Make room says that one more is needed, and + AI player there adds one; removed again, the game can be chosen all the same;
 - the phone says why it can't start although its player is ready, and the chosen game's screen offers + AI player in brass;
+- *Start game*, tapped or held, says that a player is missing and can add an AI player;
 - with the AI player added there, the words go and the game starts.
 A Table Host of its own (port 8176).
 """
@@ -58,9 +59,21 @@ try:
         phone.locator("#ready").click()
         phone.wait_for_selector(".ready-status.ok")
         assert "It can't start yet" in phone.inner_text(".ready-needs") and "one more" in phone.inner_text(".ready-needs"), phone.inner_text(".ready-needs")
-        assert board.locator("[data-start]").is_disabled()
+        assert board.locator("[data-start]").is_disabled() and board.locator(".main.waiting [data-add-ai].primary").count() == 1
         phone.screenshot(path=os.path.join(OUT, "make-room-phone.png"))
-        board.click(".main.waiting [data-add-ai].primary")
+        # Start, tapped or held: it says what is missing, and can add the AI player (cancelled the first time).
+        for hold in (60, 900):
+            r = board.locator(".hold-start").bounding_box()
+            board.mouse.move(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
+            board.mouse.down()
+            board.wait_for_timeout(hold)
+            board.mouse.up()
+            said = board.locator(".dialog-backdrop .dialog")
+            said.wait_for()
+            assert "A player is missing" in said.inner_text() and "one more" in said.inner_text(), said.inner_text()
+            assert board.locator(".dialog-backdrop").count() == 1, "it says so twice"
+            board.screenshot(path=os.path.join(OUT, "make-room-start.png"))
+            said.locator("[data-x=no]" if hold < 500 else "[data-x=yes]").click()
         phone.wait_for_selector(".ready-needs", state="detached", timeout=5000)
         assert phone.locator(".ready-status.ok").count() == 1
         board.locator(".main.waiting [data-start]:not([disabled])").click()

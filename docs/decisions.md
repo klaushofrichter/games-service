@@ -6665,3 +6665,4 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *Make room* says how many more are needed once too many were removed, and has **+ AI player** itself.
   - *The phone* says under the ready switch why the game can't start yet, in the board's words.
   - *The chosen game's screen* shows **+ AI player** in brass while a player is missing.
+  - *Start game*, tapped or held while something is missing, says what it is instead of nothing, and offers the AI player. Klaus: "when … someone long presses start game, which I did, nothing happened, then we should show, hey, player is missing".
