@@ -27,6 +27,7 @@ LIMIT, SITE = 2200, "games.skylar.technology"
 PARTS = {"2026-11-21-freecell-card-designs": [(x * 517 + 36, y * 305 + 48, 495, 246) for y in (0, 1) for x in (0, 1, 2)]}
 # Words for the hashtags beside the common ones, by the game a title names.
 TAGS = ["boardgames", "gametable"]
+GAMES = ["FreeCell", "Skat", "Copper Pipes", "Last Card", "Nebula Express", "Mahjong", "Lights On", "Orbit Burn", "Leeward", "Tic-Tac-Toe", "Texas Hold'em", "Four in a Row", "Smart Box"]
 
 
 def entries():
@@ -45,7 +46,7 @@ def day(date):
 
 def caption(e):
     title = e["title"]
-    tags = list(dict.fromkeys(re.findall(r"[a-z0-9]+", title.split(":")[0].lower().replace(" ", "").replace("'", ""))[:1] + TAGS)) if ":" in title else TAGS
+    tags = [g.lower().replace(" ", "").replace("-", "").replace("'", "") for g in GAMES if g in title] + TAGS
     head = f"{title} ({day(e['date'])})"
     author = e.get("author") or "Claude"
     written = f"Written by {author}, an AI model." if author == "Claude" else f"Written by {author}."
