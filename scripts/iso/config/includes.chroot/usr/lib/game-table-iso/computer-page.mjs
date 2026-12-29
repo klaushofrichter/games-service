@@ -17,7 +17,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bootStatus, statusJson } from "./boot-progress.mjs";
-import { downloads, waitForClock, clockState, lanAddress, phoneServer, phoneTokens, runStarter, parseStarterJson, GAME_KEY_RE, cleanKey } from "./game-key-page.mjs";
+import { clockState, gamesControl, gamesSection, waitForClock, WATCH_SCRIPT } from "./game-key-page.mjs";
 
 /** The table's starter (the Linux package), for the private games (D-417). */
 const STARTER_DEFAULT = "/opt/game-table/game-table";
@@ -337,60 +337,12 @@ async function status(ctx) {
   const memoryLog = (await readFile("/run/game-table-persistence.log", "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
   const mounts = await readFile("/proc/mounts", "utf8").catch(() => "");
   const memory = { on: /\/run\/live\/persistence\//.test(mounts), last: memoryLog.at(-1) ?? "" };
-  const installed = parseStarterJson((await runStarter(ctx.starter, ["installed-games", "--json"], { timeoutMs: 30_000 })).out);
-  const phone = ctx.tokens.active();
-  const phoneUrl = phone && ctx.phoneLink ? ctx.phoneLink : null;
-  const phoneQr = phoneUrl ? await qrcode().toString(phoneUrl, { type: "svg", margin: 1, color: { dark: "#000000", light: "#ffffff" } }).catch(() => "") : "";
   const clock = await clockState();
   const sound = parseVolume((await run("wpctl", ["get-volume", "@DEFAULT_AUDIO_SINK@"])).out);
   const brightness = parseBrightness((await run("brightnessctl", ["-m", "-c", "backlight"])).out);
   const about = (await run("/usr/lib/game-table-iso/about", [], 15000)).out.split("\n").filter((l) => l.includes(": "));
   const timeZone = await ctx.zones.state();
-  return { timeZone, sound, brightness, about, clock, memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: { installed, job: ctx.dl.state(), phone, phoneUrl, phoneQr } };
-}
-
-/** The private games' part of the page (D-417): the key, the download, the phone's code, what is installed. */
-/** "Hold'em 1.2, Skat 3.4" for the games of installed packages (installed-games --json). */
-const gameNames = (packages) => (packages ?? []).flatMap((p) => (p.games ?? []).map((x) => `${x.name ?? x.id} ${x.version ?? ""}`.trim()));
-
-function gamesSection(s, confirm) {
-  const g = s.games;
-  const inst = g.installed;
-  const keyLine = inst?.savedKey
-    ? `A game key is saved: <b>${esc(inst.key?.prefix ?? "gtk_")}…</b>${inst.key?.expiresAt ? `, it may download until ${esc(String(inst.key.expiresAt).slice(0, 10))}` : ""}.`
-    : "No game key is saved.";
-  const where = s.memory.on ? "The key and the games are kept on the stick." : "<b>Without memory</b> the key and the games last until power off.";
-  const pk = (inst?.packages ?? []).map((p) => `<li><b>${esc(p.repository.split("/").pop())}</b>: ${esc((p.games ?? []).map((x) => `${x.name ?? x.id} ${x.version ?? ""}`.trim()).join(", ") || "no games")}</li>`).join("");
-  const job = g.job;
-  let jobHtml = "";
-  if (job?.running) jobHtml = `<div class="msg" data-running>Downloading the private games for ${esc(job.key)} … <span class="faint">(this takes a moment)</span></div>`;
-  else if (job) {
-    const games = job.packages.filter((p) => p.downloadedNow).map((p) => `<li>${esc(p.games.join(", ") || p.repository)}</li>`).join("");
-    const clockNote = job.clock
-      ? `<p><b>This computer's clock is wrong</b> (it said ${esc(job.clockAt ?? "")}), so secure connections failed. It sets itself from the internet within a minute of being online: then press <b>Download</b> again.</p>`
-      : "";
-    const keptNote = job.status === "unreachable" && job.saved ? `<p class="faint">The key is saved: the next start with the internet tries again by itself, or press Download again.</p>` : "";
-    jobHtml = `<div class="msg">${clockNote}${esc(job.message)}${keptNote}${games ? `<ul>${games}</ul>` : ""}
-      ${job.exitCode === 0 ? `<form method="post" action="/games/restart" class="row" style="margin-top:10px"><button>Restart the table with the games</button><span class="faint">A game that is on ends.</span></form>` : ""}</div>`;
-  }
-  const phone = g.phone
-    ? `<div class="net on" id="phone"><div style="flex:0 0 220px;background:#fff;padding:8px;border-radius:10px">${g.phoneQr}</div>
-        <div class="name">Scan this with a phone on the same Wi-Fi, and paste the key there.<div class="faint">${esc(g.phoneUrl)}<br>It works once, for ${Math.max(1, Math.round((g.phone.expires - Date.now()) / 60000))} more minutes, and only while this page shows it.</div>
-        <form method="post" action="/phone-key/cancel" style="margin-top:10px"><button class="quiet">Close</button></form></div></div>`
-    : "";
-  const names = gameNames(inst?.packages);
-  const ask = confirm === "forget" && !job?.running
-    ? `<div class="msg" id="confirm"><b>${names.length ? `Forget the key and remove its ${names.length} ${names.length === 1 ? "game" : "games"} from this stick?` : "Forget the key?"}</b>
-        ${names.length ? `<ul>${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><div class="faint">Only the games that came with a game key are removed; the others stay. The table restarts without them (a game that is on ends).</div>` : ""}
-        <div class="row" style="margin-top:10px"><form method="post" action="/games/forget"><button>${names.length ? "Forget the key and remove the games" : "Forget the key"}</button></form><a class="btn quiet-link" href="/#games">Keep them</a></div></div>`
-    : "";
-  return `<h2 id="games">Private games</h2>
-<p class="faint">A game key (it starts with gtk_) downloads the private games it covers from games.skylar.technology, without a GitHub account. ${where}</p>
-<p class="faint">A game key comes from whoever runs the Game Table service: for games.skylar.technology, ask Klaus, who makes one in the console under <i>Game keys</i>.</p>
-<p>${keyLine}</p>${pk ? `<ul>${pk}</ul>` : ""}
-${ask}${jobHtml}${phone}
-${job?.running ? "" : `<form method="post" action="/games/download" class="net"><input class="pw" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="gtk_…" required><button>Download</button></form>
-<div class="row">${g.phone ? "" : `<form method="post" action="/phone-key"><button class="quiet">Type it on a phone…</button></form>`}${(inst?.savedKey || inst?.packages?.length) && confirm !== "forget" ? `<form method="get" action="/"><input type="hidden" name="confirm" value="forget"><button class="quiet">Forget the key…</button></form>` : ""}</div>`}`;
+  return { timeZone, sound, brightness, about, clock, memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: await ctx.games.state() };
 }
 
 function page(s, board, message, confirm = "") {
@@ -438,7 +390,7 @@ ${s.clock ? `<div class="faint">Clock: ${esc(s.clock)}. It is set from the inter
 ${nets}
 ${saved}
 ${timeZoneSection(s.timeZone)}
-${gamesSection(s, confirm)}
+${gamesSection(s.games, { confirm, place: "this stick", keep: s.memory.on ? "The key and the games are kept on the stick." : "<b>Without memory</b> the key and the games last until power off." })}
 <h2>Memory</h2><p>${s.memory.on ? "On: the table's data and the Wi-Fi networks are kept on the stick." : "Off: nothing is kept after power off."}</p>${s.memory.last ? `<div class="faint">${esc(s.memory.last)}</div>` : ""}
 <h2>Sound</h2>${s.sound
     ? `<form method="post" action="/sound" class="row"><input type="range" name="volume" min="0" max="100" step="5" value="${Math.round(s.sound.volume * 100)}" style="flex:1 1 260px" onchange="this.form.requestSubmit()"><span class="faint">${Math.round(s.sound.volume * 100)} %${s.sound.muted ? ", muted" : ""}</span></form>
@@ -457,27 +409,7 @@ ${s.memory.on ? "" : `<p class="msg"><b>This stick has no memory</b>: a restart 
 </main>
 <div id="osk" aria-hidden="true"></div>
 <script>
-// While a download runs or the phone's code is shown, look for a change and show it; leaving the page ends the code.
-(() => {
-  let leaving = false;
-  const watch = document.querySelector("[data-running]") || document.getElementById("phone");
-  if (watch) {
-    let last = null;
-    const look = async () => {
-      try {
-        const v = await (await fetch("/status", { cache: "no-store" })).text();
-        if (last !== null && v !== last) return ((leaving = true), location.reload());
-        last = v;
-      } catch {}
-      setTimeout(look, 1500);
-    };
-    look();
-  }
-  document.addEventListener("submit", () => (leaving = true));
-  addEventListener("pagehide", () => {
-    if (!leaving && document.getElementById("phone")) navigator.sendBeacon("/phone-key/cancel");
-  });
-})();
+${WATCH_SCRIPT}
 // The time zone (D-420): the area's zones only, in the second list (the full list, grouped, without the script).
 (() => {
   const area = document.getElementById("tz-area"), zone = document.getElementById("tz-zone");
@@ -563,18 +495,9 @@ async function stopped(board, ms = 15_000) {
 
 export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile), zones = timeZones(), progress = null, drawn = null, publicRepos = String(env.GAME_TABLE_PUBLIC_REPOS ?? "").split(/[\s,]+/).filter(Boolean) } = {}) {
   let statusAsked = false;
-  const tokens = phoneTokens();
   // Before a key's download, the clock set from the network (D-417), for at most 20 s.
-  const dl = downloads(starter, { env, prepare: () => waitForClock(20_000) });
-  let expireTimer = null;
-  const ctx = { starter, tokens, dl, phoneLink: null, zones };
-  const closePhone = () => {
-    tokens.cancel();
-    phone.close();
-    ctx.phoneLink = null;
-    clearTimeout(expireTimer);
-  };
-  const phone = phoneServer({ tokens, dl, onUsed: () => setTimeout(closePhone, 3000) });
+  const games = gamesControl({ starter, env, phonePort, restartTable, place: "this stick", prepare: () => waitForClock(20_000), qrSvg: async (url) => qrcode().toString(url, { type: "svg", margin: 1, color: { dark: "#000000", light: "#ffffff" } }) });
+  const ctx = { games, zones };
   const server = createServer(async (req, res) => {
     const send = (code, type, text, headers = {}) => (res.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-frame-options": "DENY", ...headers }), res.end(text));
     const url = new URL(req.url ?? "/", "http://x");
@@ -597,8 +520,7 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
       if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? "", url.searchParams.get("confirm") ?? ""));
       // What the page watches while a download runs or the phone's code is shown (never the key).
       if (req.method === "GET" && url.pathname === "/status") {
-        const j = dl.state();
-        return send(200, "application/json", JSON.stringify({ job: j ? { running: j.running, finished: j.finished ?? null } : null, phone: !!tokens.active() }));
+        return send(200, "application/json", JSON.stringify(games.watch()));
       }
       if (req.method !== "POST") return send(404, "text/plain", "not found");
       const f = await body(req);
@@ -647,55 +569,25 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
         if (f.zone === "auto") m = (await zones.automatic()) ? `The time zone comes from the phones again: ${zoneLabel((await zones.state()).timeZone)}.` : "The time zone could not be changed.";
         else if (!validZone(f.zone)) return send(400, "text/plain", "unknown time zone");
         else m = (await zones.choose(f.zone)) ? `The time zone is ${zoneLabel(f.zone)} now, also at the next starts.` : "The time zone could not be changed.";
-      } else if (url.pathname === "/games/download") {
-        const key = cleanKey(f.key);
-        if (!GAME_KEY_RE.test(key)) m = "That is not a game key: a game key starts with gtk_ and is about 47 characters long.";
-        else if (!dl.start(key)) m = "A download is running already.";
-      } else if (url.pathname === "/games/forget") {
-        // (D-417) The key and the games that came with a game key (the starter's --remove-games: only those), then
-        // the table starts again without them.
-        if (dl.running()) m = "A download is running: wait until it has finished.";
-        else {
-          const before = gameNames(parseStarterJson((await runStarter(starter, ["installed-games", "--json"], { env, timeoutMs: 30_000 })).out)?.packages);
-          const r = await runStarter(starter, ["--forget-game-key", "--remove-games"], { env, timeoutMs: 60_000 });
-          if (r.code !== 0) m = "The key could not be forgotten.";
-          else if (!before.length) m = "The game key is forgotten.";
-          else {
-            await restartTable();
-            m = `The game key is forgotten, and its ${before.length} ${before.length === 1 ? "game is" : "games are"} removed from this stick: ${before.join(", ")}. The table restarts without them.`;
-          }
-        }
       } else if (url.pathname === "/games/restart") {
         // The session sees the file and starts the table again (with the new games) instead of powering off.
         // Then this page gives way to the starting page, which shows how far it is and opens the board (D-506).
         if ((await restartTable()) !== false) {
+          games.restarted();
           await stopped(board);
           return send(303, "text/plain", "", { location: `/starting?${new URLSearchParams({ board, status: `http://127.0.0.1:${port}/boot-status.json` })}` });
         }
         m = "The table could not be restarted. Restart the computer with the button at the end of this page.";
-      } else if (url.pathname === "/phone-key") {
-        const ip = await lanAddress();
-        if (!ip) m = "This computer is not on a network: connect it to the Wi-Fi first, then the phone can reach it.";
-        else {
-          const t = tokens.create();
-          try {
-            await phone.open(phonePort);
-            ctx.phoneLink = `http://${ip}:${phonePort}/k/${t.token}`;
-            clearTimeout(expireTimer);
-            expireTimer = setTimeout(closePhone, t.expires - Date.now());
-          } catch {
-            closePhone();
-            m = "The phone's page could not be opened.";
-          }
-        }
-      } else if (url.pathname === "/phone-key/cancel") {
-        closePhone();
       } else if (url.pathname === "/power") {
         const what = f.do === "restart" ? "reboot" : "poweroff";
         send(200, "text/html; charset=utf-8", `<!doctype html><meta charset="utf-8"><body style="background:#14211b;color:#f3ead8;font:28px system-ui;display:grid;place-items:center;height:100vh;margin:0">${what === "reboot" ? "Restarting…" : "Powering off… Take the stick out when the computer is off."}</body>`);
         setTimeout(() => run("systemctl", [what]), 500);
         return;
-      } else return send(404, "text/plain", "not found");
+      } else {
+        const said = await games.post(url.pathname, f); // the private games (D-417)
+        if (said === undefined) return send(404, "text/plain", "not found");
+        m = said;
+      }
       return send(303, "text/plain", "", { location: `/?m=${encodeURIComponent(m)}` });
     } catch (e) {
       // (in this page's log only: the answer says nothing about the program)
@@ -705,7 +597,7 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
   });
   // The kept time zone is the system's again before the page answers, so the board's browser starts in it (D-420).
   zones.restore().catch((e) => console.error(`time zone: ${e?.message ?? e}`)).finally(() => server.listen(port, "127.0.0.1"));
-  server.on("close", closePhone);
+  server.on("close", games.close);
   return server;
 }
 

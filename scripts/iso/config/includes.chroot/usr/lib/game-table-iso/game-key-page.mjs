@@ -1,4 +1,5 @@
-// Game Table's USB stick (D-417): private games with a game key, on the computer page (Advanced › This computer).
+// Private games with a game key (D-417): what the USB stick's computer page and the installed packages' page
+// (scripts/package/games-page.ts, D-516) share. Plain JavaScript: the stick runs it as it is.
 // The key is typed on the computer page, or on a phone on the same network through a short-lived page of its own.
 // The work is the table's own starter's (scripts/package/launch.ts): `download-games --save-game-key --json` with the
 // key in GAME_KEY (never on a command line, where other programs could see it), `installed-games --json`,
@@ -18,7 +19,7 @@ export const keyPrefix = (key) => `${String(key).slice(0, 9)}…`;
 /** A key as typed or pasted: spaces and line breaks around it (and inside, from a wrapped message) don't count. */
 export const cleanKey = (text) => String(text ?? "").replace(/\s+/g, "");
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /** The starter's JSON on stdout (download-games, installed-games): one object; null when there is none. */
 export function parseStarterJson(text) {
@@ -32,7 +33,7 @@ export function parseStarterJson(text) {
   }
 }
 
-/** Runs the starter; resolves with its exit code and stdout. `key` goes into GAME_KEY only. */
+/** Runs the starter (its file, or { program, options }: what comes before the command, and after it); resolves with its exit code and stdout. `key` goes into GAME_KEY only. */
 export function runStarter(starter, args, { key, env = process.env, timeoutMs = 300_000 } = {}) {
   return new Promise((done) => {
     const childEnv = { ...env };
@@ -41,7 +42,8 @@ export function runStarter(starter, args, { key, env = process.env, timeoutMs = 
     let out = "";
     let child;
     try {
-      child = spawn(starter, args, { env: childEnv, stdio: ["ignore", "pipe", "ignore"] });
+      const { program: [file, ...first], options } = typeof starter === "string" ? { program: [starter], options: [] } : starter;
+      child = spawn(file, [...first, ...args, ...options], { env: childEnv, stdio: ["ignore", "pipe", "ignore"] });
     } catch (e) {
       return done({ code: -1, out: "", error: e.message });
     }
@@ -82,6 +84,8 @@ export function downloads(starter, { env = process.env, now = Date.now, prepare 
   return {
     state: () => job,
     running: () => !!job?.running,
+    /** Its answer has been read: the table starts again, or the key is forgotten. */
+    clear: () => void (job?.running || (job = null)),
     start(key) {
       if (job?.running) return false;
       const k = cleanKey(key);
@@ -201,7 +205,7 @@ button{margin-top:14px;background:#d9a441;color:#1b1408;border:0;border-radius:1
 /**
  * The phone's page, on this computer's network address, only while a token is live: GET /k/<token> shows one field,
  * POST /k/<token> takes one key in the gtk_ format and starts the download. Nothing else; never the key in an answer.
- * Returns { open(port), close() }: the computer page opens it with a token and closes it when the token ends.
+ * Returns { open(port), close() } (open: the port, a free one for 0): the computer page opens it with a token and closes it when the token ends.
  */
 export function phoneServer({ tokens, dl, limit = rateLimit(), onUsed = () => {} }) {
   let server = null;
@@ -235,9 +239,9 @@ export function phoneServer({ tokens, dl, limit = rateLimit(), onUsed = () => {}
   };
   return {
     open(port) {
-      if (server) return Promise.resolve();
+      if (server) return Promise.resolve(server.address().port);
       server = createServer((req, res) => void handler(req, res).catch(() => res.end()));
-      return new Promise((ok, fail) => server.once("error", fail).listen(port, "0.0.0.0", ok));
+      return new Promise((ok, fail) => server.once("error", fail).listen(port, "0.0.0.0", () => ok(server.address().port)));
     },
     close() {
       server?.close();
@@ -247,3 +251,138 @@ export function phoneServer({ tokens, dl, limit = rateLimit(), onUsed = () => {}
     isOpen: () => !!server,
   };
 }
+
+/** "Hold'em 1.2, Skat 3.4" for the games of installed packages (installed-games --json). */
+const gameNames = (packages) => (packages ?? []).flatMap((p) => (p.games ?? []).map((x) => `${x.name ?? x.id} ${x.version ?? ""}`.trim()));
+
+/**
+ * The private games' part of the page (D-417): the key, the download, the phone's code, what is installed. `g` is
+ * gamesControl's `state()`; `keep` says where the key and the games are kept, `place` names the computer.
+ */
+export function gamesSection(g, { confirm = "", keep, place }) {
+  const inst = g.installed;
+  const keyLine = inst?.savedKey
+    ? `A game key is saved: <b>${esc(inst.key?.prefix ?? "gtk_")}…</b>${inst.key?.expiresAt ? `, it may download until ${esc(String(inst.key.expiresAt).slice(0, 10))}` : ""}.`
+    : "No game key is saved.";
+  const pk = (inst?.packages ?? []).map((p) => `<li><b>${esc(p.repository.split("/").pop())}</b>: ${esc((p.games ?? []).map((x) => `${x.name ?? x.id} ${x.version ?? ""}`.trim()).join(", ") || "no games")}</li>`).join("");
+  const job = g.job;
+  let jobHtml = "";
+  if (job?.running) jobHtml = `<div class="msg" data-running>Downloading the private games for ${esc(job.key)} … <span class="faint">(this takes a moment)</span></div>`;
+  else if (job) {
+    const games = job.packages.filter((p) => p.downloadedNow).map((p) => `<li>${esc(p.games.join(", ") || p.repository)}</li>`).join("");
+    const clockNote = job.clock
+      ? `<p><b>This computer's clock is wrong</b> (it said ${esc(job.clockAt ?? "")}), so secure connections failed. It sets itself from the internet within a minute of being online: then press <b>Download</b> again.</p>`
+      : "";
+    const keptNote = job.status === "unreachable" && job.saved ? `<p class="faint">The key is saved: the next start with the internet tries again by itself, or press Download again.</p>` : "";
+    jobHtml = `<div class="msg">${clockNote}${esc(job.message)}${keptNote}${games ? `<ul>${games}</ul>` : ""}
+      ${job.exitCode === 0 ? `<form method="post" action="/games/restart" class="row" style="margin-top:10px"><button>Restart the table with the games</button><span class="faint">A game that is on ends.</span></form>` : ""}</div>`;
+  }
+  const phone = g.phone
+    ? `<div class="net on" id="phone"><div style="flex:0 0 220px;background:#fff;padding:8px;border-radius:10px">${g.phoneQr}</div>
+        <div class="name">Scan this with a phone on the same Wi-Fi, and paste the key there.<div class="faint">${esc(g.phoneUrl)}<br>It works once, for ${Math.max(1, Math.round((g.phone.expires - Date.now()) / 60000))} more minutes, and only while this page shows it.</div>
+        <form method="post" action="/phone-key/cancel" style="margin-top:10px"><button class="quiet">Close</button></form></div></div>`
+    : "";
+  const names = gameNames(inst?.packages);
+  const ask = confirm === "forget" && !job?.running
+    ? `<div class="msg" id="confirm"><b>${names.length ? `Forget the key and remove its ${names.length} ${names.length === 1 ? "game" : "games"} from ${place}?` : "Forget the key?"}</b>
+        ${names.length ? `<ul>${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><div class="faint">Only the games that came with a game key are removed; the others stay. The table restarts without them (a game that is on ends).</div>` : ""}
+        <div class="row" style="margin-top:10px"><form method="post" action="/games/forget"><button>${names.length ? "Forget the key and remove the games" : "Forget the key"}</button></form><a class="btn quiet-link" href="/#games">Keep them</a></div></div>`
+    : "";
+  return `<h2 id="games" data-drawn="${esc(g.drawn)}">Private games</h2>
+<p class="faint">A game key (it starts with gtk_) downloads the private games it covers from games.skylar.technology, without a GitHub account. ${keep}</p>
+<p class="faint">A game key comes from whoever runs the Game Table service: for games.skylar.technology, ask Klaus, who makes one in the console under <i>Game keys</i>.</p>
+<p>${keyLine}</p>${pk ? `<ul>${pk}</ul>` : ""}
+${ask}${jobHtml}${phone}
+${job?.running ? "" : `<form method="post" action="/games/download" class="net"><input class="pw" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="gtk_…" required><button>Download</button></form>
+<div class="row">${g.phone ? "" : `<form method="post" action="/phone-key"><button class="quiet">Type it on a phone…</button></form>`}${(inst?.savedKey || inst?.packages?.length) && confirm !== "forget" ? `<form method="get" action="/"><input type="hidden" name="confirm" value="forget"><button class="quiet">Forget the key…</button></form>` : ""}</div>`}`;
+}
+
+/**
+ * What a page with the private games does (D-417): the download, the phone's one-time page, forgetting the key.
+ * `restartTable` starts the table again (false: it can't), `place` names the computer in the answers, `qrSvg` draws a code, `address`
+ * says where phones find this computer.
+ */
+export function gamesControl({ starter, env = process.env, prepare, phonePort, restartTable, place, qrSvg, address = lanAddress }) {
+  const tokens = phoneTokens(), dl = downloads(starter, { env, prepare });
+  let phoneLink = null, expireTimer = null;
+  const close = () => {
+    tokens.cancel();
+    phone.close();
+    phoneLink = null;
+    clearTimeout(expireTimer);
+  };
+  const phone = phoneServer({ tokens, dl, onUsed: () => setTimeout(close, 3000) });
+  const installedGames = async () => parseStarterJson((await runStarter(starter, ["installed-games", "--json"], { env, timeoutMs: 30_000 })).out);
+  return {
+    close,
+    restarted: dl.clear,
+    /** What the page shows. */
+    async state() {
+      const installed = await installedGames(), active = tokens.active(), phoneUrl = active && phoneLink ? phoneLink : null;
+      const phoneQr = phoneUrl ? await qrSvg(phoneUrl).catch(() => "") : "";
+      return { installed, job: dl.state(), phone: active, phoneUrl, phoneQr, drawn: JSON.stringify(this.watch()) };
+    },
+    /** What the page watches while a download runs or the phone's code is shown (never the key). */
+    watch() {
+      const j = dl.state();
+      return { job: j ? { running: j.running, finished: j.finished ?? null } : null, phone: !!tokens.active() };
+    },
+    /** One of the page's forms: what to tell, or undefined for a path that isn't one of these. */
+    async post(path, f) {
+      if (path === "/games/download") {
+        const key = cleanKey(f.key);
+        if (!GAME_KEY_RE.test(key)) return "That is not a game key: a game key starts with gtk_ and is about 47 characters long.";
+        return dl.start(key) ? "" : "A download is running already.";
+      }
+      if (path === "/games/forget") {
+        // The key and the games that came with a game key (the starter's --remove-games: only those), then the table
+        // starts again without them.
+        if (dl.running()) return "A download is running: wait until it has finished.";
+        const before = gameNames((await installedGames())?.packages);
+        const r = await runStarter(starter, ["--forget-game-key", "--remove-games"], { env, timeoutMs: 60_000 });
+        if (r.code !== 0) return "The key could not be forgotten.";
+        dl.clear();
+        if (!before.length) return "The game key is forgotten.";
+        await restartTable();
+        return `The game key is forgotten, and its ${before.length} ${before.length === 1 ? "game is" : "games are"} removed from ${place}: ${before.join(", ")}. The table restarts without them.`;
+      }
+      if (path === "/phone-key") {
+        const ip = await address();
+        if (!ip) return "This computer is not on a network: connect it to the Wi-Fi first, then the phone can reach it.";
+        const t = tokens.create();
+        try {
+          phoneLink = `http://${ip}:${await phone.open(phonePort)}/k/${t.token}`;
+          clearTimeout(expireTimer);
+          expireTimer = setTimeout(close, t.expires - Date.now());
+          return "";
+        } catch {
+          close();
+          return "The phone's page could not be opened.";
+        }
+      }
+      if (path === "/phone-key/cancel") return close(), "";
+      return undefined;
+    },
+  };
+}
+
+/** The page's script: look for a change while a download runs or the phone's code is shown; leaving the page ends the code. */
+export const WATCH_SCRIPT = `(() => {
+  let leaving = false;
+  const watch = document.querySelector("[data-running]") || document.getElementById("phone");
+  if (watch) {
+    const last = document.getElementById("games").dataset.drawn; // what the page was made from: an answer that came before the first look counts too
+    const look = async () => {
+      try {
+        const v = await (await fetch("/status", { cache: "no-store" })).text();
+        if (v !== last) return ((leaving = true), location.reload());
+      } catch {}
+      setTimeout(look, 1500);
+    };
+    look();
+  }
+  document.addEventListener("submit", () => (leaving = true));
+  addEventListener("pagehide", () => {
+    if (!leaving && document.getElementById("phone")) navigator.sendBeacon("/phone-key/cancel");
+  });
+})();`;

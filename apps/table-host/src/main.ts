@@ -33,7 +33,7 @@ try {
 // A page of this computer that the board links to (TABLE_COMPUTER_PAGE, D-414): the USB stick's Wi-Fi and power page.
 let computerPage: ReturnType<typeof computerPageOf>;
 try {
-  computerPage = computerPageOf(env.TABLE_COMPUTER_PAGE, env.TABLE_COMPUTER_PAGE_LABEL);
+  computerPage = computerPageOf(env.TABLE_COMPUTER_PAGE, env.TABLE_COMPUTER_PAGE_LABEL, env.TABLE_COMPUTER_PAGE_GAMES === "1");
 } catch (e) {
   console.error(`[table-host] ${(e as Error).message}; the board doesn't offer it`);
 }
