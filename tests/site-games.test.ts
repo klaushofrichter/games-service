@@ -301,9 +301,9 @@ describe("the games' pages (D-344)", () => {
     try {
       await start();
       const links = async () => { const html = await (await get("/games/four-in-a-row")).text(); return [...html.matchAll(/href="\/news\/([^"#]+)"/g)].map((m) => m[1]); };
-      expect(await links()).toEqual(["2027-01-08-tictactoe-by-another-ai"]);
+      expect(await links()).toEqual(["2026-12-31-tictactoe-by-another-ai"]);
       vi.setSystemTime(new Date("2027-01-11T15:00:00Z"));
-      expect(await links()).toEqual(["2027-01-11-four-in-a-row", "2027-01-08-tictactoe-by-another-ai"]);
+      expect(await links()).toEqual(["2027-01-11-four-in-a-row", "2026-12-31-tictactoe-by-another-ai"]);
     } finally {
       vi.useRealTimers();
     }
