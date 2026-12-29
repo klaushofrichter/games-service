@@ -1231,12 +1231,11 @@ function renderSeats() {
 /**
  * The selected player's small window beside their seat plate, on its inner side (D-512): Remove, and for an AI player in
  * a chosen game how it plays (D-523), each choice sent as it is made. It lies over the lobby, which keeps its place, and
- * is turned as the lobby is, for whoever sets the table up. In a chosen game only an AI player has one (a person's chip
- * removes them).
+ * is turned as the lobby is, for whoever sets the table up.
  */
 function renderSeatMenu() {
   const sel = lobbyPhase() && !REMOTE ? state.players.find((p) => p.id === selectedPlayer && p.seat !== null) : null;
-  const at = sel && (sel.kind === "ai" || state.phase !== "ready") && seatPositions(state.seatEdges)[sel.seat];
+  const at = sel && seatPositions(state.seatEdges)[sel.seat];
   seatMenu.hidden = !at;
   if (!at) return void putHtml(seatMenu, "");
   const g = sel.kind === "ai" ? aiGame() : null;
@@ -1329,7 +1328,7 @@ document.addEventListener("click", (e) => {
   // Only in the lobby: a selection left over from it never redraws a running game (D-230).
   if (!lobbyPhase()) return void (selectedPlayer = null);
   // (The way the tap went, not where its target is now: a list or a pad drawn anew by the tap has let go of it.)
-  if (e.composedPath().some((n) => n.matches?.(".seat, #seat-menu, .chip[data-chip], [data-remove], .overlay, .dialog-backdrop"))) return;
+  if (e.composedPath().some((n) => n.matches?.(".seat, #seat-menu, [data-remove], .overlay, .dialog-backdrop"))) return;
   selectedPlayer = null;
   render();
 });
@@ -2444,24 +2443,6 @@ function playersLabel(p) {
   return contiguous ? `${p[0]}–${p.at(-1)} players` : `${p.join(", ")} players`;
 }
 
-/**
- * A seated player's chip on the Up next screen, in their colour (D-106): a filled dot once they are ready, a ring
- * before. Offline (their phone dropped; the seat is held for the grace period): no dot, a red background. On the
- * table's own board the chip is a button that offers to remove the player, online or not; an AI player's opens its
- * small window (how it plays, and Remove; D-342, D-523).
- */
-function playerChip(p) {
-  const state_ = !p.connected ? "offline" : p.ready ? "ready" : "not ready";
-  const cls = `chip player ${p.connected ? (p.ready ? "ready" : "") : "away"}`;
-  const inner = `${p.connected ? `<span class="dot" aria-hidden="true"></span>` : ""}${esc(p.name)}`;
-  const style = p.color ? ` style="--pc:${esc(p.color)}"` : "";
-  return REMOTE
-    ? `<span class="${cls}"${style} title="${esc(p.name)}: ${state_}">${inner}</span>`
-    : p.kind === "ai"
-      ? `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to choose how it plays or remove it" aria-label="${esc(p.name)}, ${state_}. How it plays…">${inner}</button>`
-      : `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to remove" aria-label="${esc(p.name)}, ${state_}. Remove…">${inner}</button>`;
-}
-
 /** Who has not tapped Ready yet, or is away, in words; none: nobody. */
 const unready = () => (state?.phase === "ready" ? state.players.filter((p) => p.kind === "human" && p.seat !== null && (!p.ready || !p.connected)) : []);
 const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
@@ -2519,7 +2500,6 @@ function renderReady() {
   drawCenter(`<section class="main waiting">
       <div><div class="eyebrow">Up next · ${playersLabel(state.game.players)} · ${seated} seated</div><h1>${esc(state.game.name)}</h1>
       <div class="sub">${needs.length ? `${esc(needs.map((n, i) => (i ? n : n[0].toUpperCase() + n.slice(1))).join(" · "))}.${needs.some((n) => n !== SERVICE_NEED) ? ` Scan the code to join${g?.ai ? " or add an AI player" : ""}.` : " <b>Start game</b> works once it returns."}` : !humans.length ? "AI players only (developer setting): <b>Start game</b> plays it on the board." : !state.players.some((p) => p.seat !== null && p.kind === "human" && p.location === "local") && state.developer?.allowNoLocalPlayer ? "No player at the table (developer setting). Everyone taps <b>Ready</b> on their phone." : "Everyone taps <b>Ready</b> on their phone."}</div>${lobby.readyHtml(state.game)}</div>
-      <div class="ready-list">${state.players.filter((p) => p.seat !== null).map(playerChip).join("")}</div>
       ${REMOTE ? "" : `<div class="toolbar">${seatButtons()}${roomForAi ? `<div class="right"><button data-add-ai class="${needs.some((n) => n !== SERVICE_NEED) ? "primary" : ""}" ${fullAttr()}>+ AI player</button></div>` : ""}</div>`}
       <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : needs.length ? `<span class="hold-start" data-short>` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held || needs.length ? "</span>" : ""}<button data-close>Change game</button>`}
       ${!REMOTE && state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI player to choose how it plays</span>` : ""}
@@ -2960,20 +2940,9 @@ const onLobbyButton = async (e) => {
   else if (d.room) makeRoom(d.room);
   else if (d.layout) act("POST", "/layout", { seats: Number(d.layout) });
   else if ("addAi" in d) act("POST", "/ai", {});
-  else if (d.chip) {
-    // The player's chip on the Up next screen: remove them, online or not; an AI player's opens its small
-    // window, as a tap on its seat does, with Remove there (D-342, D-523).
-    const p = state.players.find((x) => x.id === d.chip);
-    if (!p) return;
-    const open = selectedPlayer === p.id;
-    selectedPlayer = null;
-    if (p.kind === "ai" && !open) selectedPlayer = p.id;
-    render();
-    if (p.kind === "ai") return;
-    removePlayer(p, p.connected ? REMOVE_PHONE : "Their phone is offline; the seat is freed now instead of after the waiting time.");
-  } else if (d.remove) {
+  else if (d.remove) {
     const p = state.players.find((x) => x.id === d.remove);
-    if (p) removePlayer(p, p.kind === "ai" ? "The AI player leaves its seat." : REMOVE_PHONE);
+    if (p) removePlayer(p, p.kind === "ai" ? "The AI player leaves its seat." : p.connected ? REMOVE_PHONE : "Their phone is offline; the seat is freed now instead of after the waiting time.");
   } else if ("start" in d) act("POST", "/game/start");
   else if ("close" in d) act("POST", "/game/close");
   else if ("stats" in d) showStatistics();

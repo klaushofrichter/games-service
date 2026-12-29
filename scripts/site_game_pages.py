@@ -179,12 +179,13 @@ class Game:
         self.board.locator(".overlay.statistics button:has-text('Done')").first.click()
 
     def ai_window(self, name, caption, pid):
-        """An AI player's window from the lobby (D-342): how it plays in this game."""
-        self.board.locator(f"button.chip[data-chip='{pid}']").click()
-        self.board.wait_for_selector(".dialog")
+        """The small window beside an AI player's box in the lobby (D-523): how it plays in this game."""
+        seat = self.board.locator("#seats > .seat").nth(next(p["seat"] for p in a("GET", "/state")["players"] if p["id"] == pid))
+        seat.click()
+        self.board.wait_for_selector("#seat-menu .seat-menu-box")
         time.sleep(0.8)
-        self.dialog(name, caption)
-        self.board.locator(".dialog [data-x=no], .dialog button:has-text('Cancel')").first.click()
+        self.shot(name, caption)
+        seat.click()
         time.sleep(0.5)
 
     def prefs(self, prefs):

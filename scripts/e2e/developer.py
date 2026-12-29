@@ -32,7 +32,8 @@ try:
         a("POST", "/ai", {})
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 3, "roundSeconds": 0}})
         ann = next(pl for pl in a("GET", "/state")["players"] if pl["name"] == "Ann")
-        board.click(f"[data-chip='{ann['id']}']")
+        board.locator("#seats > .seat").nth(ann["seat"]).click()
+        board.click(f"#seat-menu [data-remove='{ann['id']}']")
         board.wait_for_selector(".toast:has-text('last player at the table')")
         assert any(pl["name"] == "Ann" for pl in a("GET", "/state")["players"]), "Ann must stay"
         assert board.locator(".dialog").count() == 0, "no Remove dialog for the last player at the table"
@@ -65,7 +66,9 @@ try:
         board.screenshot(path=os.path.join(OUT, "developer-buttons.png"), clip={"x": 0, "y": 960, "width": 420, "height": 120})
 
         # Ann can go now; two AIs alone start from the board and play.
-        board.click(f"[data-chip='{ann['id']}']")
+        if not board.locator("#seat-menu [data-remove]").count():
+            board.locator("#seats > .seat").nth(ann["seat"]).click()
+        board.click(f"#seat-menu [data-remove='{ann['id']}']")
         board.click(".dialog button[data-x=yes]")
         wait(lambda: not any(pl["name"] == "Ann" for pl in a("GET", "/state")["players"]), 5, "Ann to be removed")
         phone.close()

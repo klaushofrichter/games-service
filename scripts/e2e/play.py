@@ -684,46 +684,35 @@ def dialogs(browser, board):
     board.click(f"#seat-menu [data-remove='{ai2}']")
     board.click(".dialog:not(.form) [data-x=yes]")
     wait(lambda: all(p["id"] != ai2 for p in api("GET", "/state")["players"]), 5, "the second AI player to leave")
-    # The Up next chips: frame and dot in each player's colour, a ring until ready; offline, no dot and a red
-    # background; tapping a chip offers Remove, online or not.
+    # A chosen game has no list of names beside the boxes (D-523): a tap on a person's box offers Remove, online or not.
     api("POST", "/game/select", {"gameId": "roulette", "settings": {}})
     mira = join(browser, "Mira")
-    board.wait_for_selector(".ready-list .chip.player:has-text('Mira')")
-    for p in api("GET", "/state")["players"]:
-        if p["seat"] is None:
-            continue
-        chip = board.locator(f".ready-list [data-chip='{p['id']}']")
-        frame, dot = chip.evaluate("(e) => [getComputedStyle(e).borderTopColor, getComputedStyle(e.querySelector('.dot')).boxShadow]")
-        assert frame == rgb(p["color"]) and rgb(p["color"]) in dot, f"{p['name']}: frame {frame}, dot {dot}, colour {p['color']}"
-    # An AI player's chip opens its small window, as a tap on its seat does, with Remove (D-342, D-523).
-    bot = api("POST", "/ai", {})["playerId"]
-    board.click(f".ready-list [data-chip='{bot}']")
-    board.wait_for_selector(f"#seat-menu [data-player='{bot}'] select")
-    shot(board, "ready-chip-ai")
-    board.click(f"#seat-menu [data-remove='{bot}']")
-    board.click(".dialog:not(.form) [data-x=yes]")
-    wait(lambda: all(p["id"] != bot for p in api("GET", "/state")["players"]), 5, "the AI player from its chip to leave")
+    find = lambda name: next(p for p in api("GET", "/state")["players"] if p["name"] == name)
+    box = lambda name: board.locator("#seats > .seat").nth(find(name)["seat"])
+
+    def ask_out(name):
+        """Tap the player's box and Remove there; a tap beside the seats puts the small window away again."""
+        box(name).click()
+        board.click(f"#seat-menu [data-remove='{find(name)['id']}']")
+    wait(lambda: "Not ready" in box("Mira").inner_text(), 5, "Mira's box to say she isn't ready")
+    assert board.locator(".ready-list, .chip.player").count() == 0
     mira.context.close()  # Mira's phone drops: her seat is held for the grace period
-    board.wait_for_selector(".ready-list .chip.player.away:has-text('Mira')")
-    away = board.locator(".ready-list .chip.player.away")
-    assert away.locator(".dot").count() == 0, "an offline chip has no dot"
-    assert away.evaluate("(e) => getComputedStyle(e).backgroundColor") == "rgba(210, 87, 74, 0.38)"
-    shot(board, "ready-chips-offline")
-    away.click()
+    wait(lambda: "away" in box("Mira").get_attribute("class") and "Reconnecting" in box("Mira").inner_text(), 10, "Mira's box to show she is away")
+    shot(board, "ready-offline")
+    ask_out("Mira")
     board.wait_for_selector(".dialog:has-text('Remove Mira?')")
     board.click(".dialog [data-x=yes]")
     wait(lambda: all(p["name"] != "Mira" for p in api("GET", "/state")["players"]), 5, "Mira to be removed")
     # Klaus is now the last player at the table, with a game chosen (D-118): the board says he can't be removed
     # instead of asking.
-    klaus = next(p for p in api("GET", "/state")["players"] if p["name"] == "Klaus")
-    board.click(f".ready-list [data-chip='{klaus['id']}']")
+    ask_out("Klaus")
     board.wait_for_selector(".toast:has-text('Klaus is the last player at the table')")
     assert board.locator(".dialog").count() == 0, "no Remove dialog for the last player at the table"
     assert any(p["name"] == "Klaus" for p in api("GET", "/state")["players"])
+    box("Klaus").click()  # (the same box again puts the small window away)
     # An online player can be removed while someone else is at the table: Cancel keeps him.
     second = join(browser, "Lea")
-    lea = next(p for p in api("GET", "/state")["players"] if p["name"] == "Lea")
-    board.click(f".ready-list [data-chip='{lea['id']}']")
+    ask_out("Lea")
     board.click(".dialog [data-x=no]")
     time.sleep(0.3)
     assert any(p["name"] == "Lea" for p in api("GET", "/state")["players"])

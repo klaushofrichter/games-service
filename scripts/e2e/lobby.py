@@ -255,7 +255,7 @@ try:
                 while len(a("GET", "/state")["players"]) < 8:
                     a("POST", "/ai", {})
                 a("POST", "/game/select", {"gameId": "holdem", "settings": {}})
-                board.wait_for_selector(".ready-list")
+                board.wait_for_selector(".main.waiting")
             for edge in ("east", "north", "west", "south"):
                 a("POST", "/face", {"edge": edge})
                 board.wait_for_timeout(700)
@@ -312,7 +312,7 @@ try:
         seated = len(a("GET", "/state")["players"])
         board.click(".main.waiting [data-add-ai]")
         wait(lambda: len(a("GET", "/state")["players"]) == seated + 1, 5, "the AI player")
-        wait(lambda: board.locator(".ready-list .chip").count() == seated + 1, 5, "the AI player's chip")
+        wait(lambda: board.locator("#seats > .seat.taken").count() == seated + 1, 5, "the AI player's box")
         board.wait_for_timeout(300)
         shot(board, "lobby-chosen.png")
         board.locator(".main.waiting [data-start]:not([disabled])").click()
