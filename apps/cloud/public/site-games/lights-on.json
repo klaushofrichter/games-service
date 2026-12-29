@@ -1,7 +1,7 @@
 {
  "id": "lights-on",
  "name": "Lights On",
- "version": "2026.12.25.1",
+ "version": "2026.12.29.1",
  "repo": "klaushofrichter/extra-games",
  "path": "games/lights-on",
  "licence": "MIT",
@@ -18,6 +18,16 @@
      "Easy",
      "Normal",
      "Hard"
+    ]
+   },
+   {
+    "label": "Character",
+    "values": [
+     "All-rounder",
+     "Detective",
+     "Good neighbour",
+     "Hothead",
+     "Homebody"
     ]
    }
   ]
