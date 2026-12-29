@@ -76,6 +76,11 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .seat-menu-box { position: absolute; left: 50%; top: 50%; width: max-content; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 16px 22px;
   border-radius: 16px; border: 2px solid var(--brass-deep); background: var(--felt-deep); }
 .seat-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.seat-menu-head > div { display: flex; gap: 10px; flex: none; }
+.seat-menu-head .pdot { display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--pc); margin-right: 0.4em; vertical-align: 0.08em; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+.seat-menu-hint { font-size: 0.8em; color: var(--ink-soft); }
+/* The seats a swap can go to (D-523). */
+.seat.target { opacity: 1; box-shadow: 0 0 0 3px var(--brass); }
 .seat-menu-head > span { font-family: var(--display); font-size: 1.15em; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* How an AI player plays (D-523): a line for each choice, what it means under it. */
 .seat-menu-box.plays { width: 460px; }

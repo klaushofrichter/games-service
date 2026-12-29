@@ -273,6 +273,7 @@ let state = null;
 let games = [];
 let gameMsg = null; // last game.board message
 let selectedPlayer = null;
+let swapping = null; // the selected player's id while the next tap on a seat swaps (D-523)
 
 // ---------- API ----------
 /** A call to the table's API; a refusal shows its reason as a toast (except for the statuses in `quiet`) and throws. */
@@ -1218,6 +1219,7 @@ function renderSeats() {
     if (pl && !pl.connected) el.classList.add("away");
     if (pl?.ready) el.classList.add("ready");
     if (pl && pl.id === selectedPlayer) el.classList.add("selected");
+    else if (swapping && swapping === selectedPlayer) el.classList.add("target");
     if (allowed && !allowed.includes(p.edge)) el.classList.add("unused");
     el.style.setProperty("--pc", pl?.color ?? ""); // the player's colour: card border and name dot (D-106)
     el.style.left = `${p.x}px`;
@@ -1248,7 +1250,8 @@ function renderSeatMenu() {
   const at = sel && seatPositions(state.seatEdges)[sel.seat];
   seatMenu.hidden = !at;
   if (!at) return void putHtml(seatMenu, "");
-  const g = sel.kind === "ai" ? aiGame() : null;
+  const swap = swapping === sel.id;
+  const g = sel.kind === "ai" && !swap ? aiGame() : null;
   const fields = (g?.aiOptions ?? []).filter((f) => settingActive(f, sel.aiOptions ?? {}, g.aiOptions));
   const field = (f) => {
     const v = sel.aiOptions?.[f.key] ?? f.default, hint = hintFor(f, v), label = esc(f.label ?? f.key);
@@ -1263,8 +1266,8 @@ function renderSeatMenu() {
   };
   const had = document.activeElement?.closest?.("#seat-menu") ? document.activeElement.name : null;
   putHtml(seatMenu, `<i aria-hidden="true"></i><div class="seat-menu-box ${fields.length ? "plays" : ""}" role="group" aria-label="${esc(sel.name)}" data-player="${esc(sel.id)}">
-    <div class="seat-menu-head"><span>${esc(sel.name)}</span><button class="danger" data-remove="${esc(sel.id)}">Remove</button></div>
-    ${fields.map(field).join("")}${fields.length && g.aiNotice ? `<div class="seat-menu-note">${linkified(g.aiNotice)}</div>` : ""}</div>`);
+    <div class="seat-menu-head"><span><i class="pdot" aria-hidden="true" style="--pc:${esc(sel.color ?? "")}"></i>${esc(sel.name)}</span><div>${swap ? `<button data-swap="">Cancel</button>` : `<button data-swap="${esc(sel.id)}">Swap seats</button><button class="danger" data-remove="${esc(sel.id)}">Remove</button>`}</div></div>
+    ${swap ? `<div class="seat-menu-hint">Tap the other seat, taken or open.</div>` : ""}${fields.map(field).join("")}${fields.length && g.aiNotice ? `<div class="seat-menu-note">${linkified(g.aiNotice)}</div>` : ""}</div>`);
   if (had) seatMenu.querySelector(`[name="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
   const box = seatMenu.querySelector(".seat-menu-box");
   if (box !== seatMenuSeen) {
@@ -1326,6 +1329,8 @@ seatMenu.addEventListener("change", (e) => {
   if (f && p) sendAiOption(id, f.key, el.value === RANDOM_START ? drawn(f, p) : f.type === "bool" ? el.checked : f.type === "int" || f.type === "number" ? Number(el.value) : el.value);
 });
 seatMenu.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-swap]");
+  if (s) return (swapping = s.dataset.swap || null), render();
   const b = e.target.closest("[data-ai-pictures]"), id = b?.closest(".seat-menu-box").dataset.player;
   const g = aiGame(), f = b && g?.aiOptions?.find((x) => x.key === b.dataset.aiPictures);
   if (!f) return;
@@ -1339,15 +1344,18 @@ document.addEventListener("click", (e) => {
   if (!lobbyPhase()) return void (selectedPlayer = null);
   // (The way the tap went, not where its target is now: a list or a pad drawn anew by the tap has let go of it.)
   if (e.composedPath().some((n) => n.matches?.(".seat, #seat-menu, [data-remove], .overlay, .dialog-backdrop"))) return;
-  selectedPlayer = null;
+  selectedPlayer = swapping = null;
   render();
 });
 
 function onSeatTap(seat, pl) {
-  if (selectedPlayer && (!pl || pl.id !== selectedPlayer)) {
+  // Another seat swaps only after "Swap seats" (D-523); else it shows its own player's window.
+  const swap = swapping && swapping === selectedPlayer;
+  swapping = null;
+  if (swap && pl?.id !== selectedPlayer) {
     act("POST", "/seats/move", { playerId: selectedPlayer, seat });
     selectedPlayer = null;
-    return;
+    return render();
   }
   selectedPlayer = pl && pl.id !== selectedPlayer ? pl.id : null;
   render();

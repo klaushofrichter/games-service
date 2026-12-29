@@ -710,6 +710,33 @@ def dialogs(browser, board):
     assert board.locator(".dialog").count() == 0, "no Remove dialog for the last player at the table"
     assert any(p["name"] == "Klaus" for p in api("GET", "/state")["players"])
     box("Klaus").click()  # (the same box again puts the small window away)
+    # Swap seats (D-523): another box shows its own player's window; only after "Swap seats" a tap swaps, or takes an open seat.
+    bot = api("POST", "/ai", {})["playerId"]
+    seats = lambda: {p["id"]: p["seat"] for p in api("GET", "/state")["players"]}
+    before, me = seats(), find("Klaus")["id"]
+    plate = lambda seat: board.locator("#seats > .seat").nth(seat)
+    plate(before[me]).click()
+    dot = board.eval_on_selector("#seat-menu .pdot", "(e) => getComputedStyle(e).backgroundColor")
+    assert dot == rgb(find("Klaus")["color"]), f"the dot before the name: {dot}"
+    plate(before[bot]).click()
+    board.wait_for_selector(f"#seat-menu [data-player='{bot}']")
+    assert seats() == before, "a tap on another box swapped the seats"
+    board.click("#seat-menu [data-swap]")
+    board.wait_for_selector("#seat-menu .seat-menu-hint")
+    time.sleep(0.6)  # (the glow fades in)
+    glow = board.eval_on_selector_all("#seats > .seat:not(.selected)", "(l) => l.map((e) => getComputedStyle(e).boxShadow.includes('3px'))")
+    assert all(glow), f"the seats to swap with glow: {glow}"
+    shot(board, "swap-seats")
+    plate(before[me]).click()
+    wait(lambda: seats()[me] == before[bot] and seats()[bot] == before[me], 5, "the two to swap seats")
+    assert board.locator("#seat-menu").is_hidden()
+    free = next(i for i in range(len(api("GET", "/state")["seatEdges"])) if i not in seats().values())
+    plate(before[bot]).click()
+    board.click("#seat-menu [data-swap]")
+    plate(free).click()
+    wait(lambda: seats()[me] == free, 5, "Klaus to take the open seat")
+    api("DELETE", f"/players/{bot}")
+    wait(lambda: bot not in seats(), 5, "the AI player to leave")
     # A message stands at the edge the board faces and is read from there, and it turns with the board (D-525).
     lies = """() => { const t = [...document.querySelectorAll('.toast')].at(-1), r = t.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(t).transform);
       const near = { west: r.left, north: r.top, east: innerWidth - r.right, south: innerHeight - r.bottom };
