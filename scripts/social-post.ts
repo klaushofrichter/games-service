@@ -36,6 +36,9 @@ async function checkBluesky(password: string) {
   return `Bluesky: @${s.handle}, ${String(p.postsCount ?? 0)} posts, app password${scope.includes("Privileged") ? " WITH access to direct messages (not needed)" : " without access to direct messages"}`;
 }
 async function checkInstagram(token: string) {
+  // What a wrong paste looks like, said without showing any of it.
+  const odd = [/^bearer/i.test(token) && 'it begins with "Bearer"', /\s/.test(token) && "it has a space or a line break inside", /["']/.test(token) && "it has quotation marks", /[^\x21-\x7e\s]/.test(token) && "it has characters no token has", !/^EAA/.test(token) && "it doesn't begin with EAA", token.length < 100 && "it is shorter than Meta's tokens"].filter(Boolean);
+  if (odd.length) throw new Error(`Instagram: the token looks wrong: ${odd.join(", ")}`);
   const headers = { authorization: `Bearer ${token}` };
   const a = await ask("Instagram account", `${GRAPH}/${INSTAGRAM.id}?fields=username,media_count`, { headers });
   if (a.username !== INSTAGRAM.name) throw new Error("Instagram: the token reads another account");
