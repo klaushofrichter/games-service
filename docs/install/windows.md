@@ -103,10 +103,44 @@ These two caused most trouble in real installations.
    [Game Table for your computer](https://github.com/klaushofrichter/games-service/releases/tag/local-table)).
    To check the download, compare `Get-FileHash $env:USERPROFILE\Downloads\game-table-windows.exe` in PowerShell with
    the SHA-256 in the release notes (PowerShell prints it in capitals; it's the same value).
-2. Open it. The installer isn't signed yet, so Windows shows *Windows protected your PC*. Click **More info › Run
-   anyway**.
+2. Open it. The installer isn't signed yet, so Windows shows *Windows protected your PC*. Click **More info**, then
+   **Run anyway** (more [below](#windows-protected-your-pc)).
 3. Click through the installer. It installs for your user only, so it needs no administrator rights, and it brings
    its own Node.js.
+
+### Windows protected your PC
+
+The blue window says *Microsoft Defender SmartScreen prevented an unrecognized app from starting*. Windows shows it for
+programs that aren't signed by a publisher it knows. Our installer isn't signed yet; the window doesn't mean that
+Windows found something harmful. To start it anyway:
+
+1. Click **More info**. Only then does the second button appear.
+2. The app must be `game-table-windows.exe`. Click **Run anyway**.
+
+If there is no such button: right-click the file, choose **Properties**, tick **Unblock** at the bottom, click **OK**, and
+open it again. A computer managed by a company or school can forbid it altogether, and so can Smart App Control; leave
+those as they are and [build it yourself](#build-it-yourself-instead) or use the [USB stick](usb-stick.md).
+
+> **At your own risk.** Game Table is free, open-source software, provided as is, without warranty of any kind (see the
+> [Terms](https://games.skylar.technology/terms)). Installing and running it is your decision. Only do it with a file you
+> downloaded from the link above, and if you are not sure, don't: build it yourself instead.
+
+### Build it yourself instead
+
+You don't have to trust our file: all of the source is on
+[GitHub](https://github.com/klaushofrichter/games-service), and this makes the same Game Table on your own computer. You
+need [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org) 26. In PowerShell:
+
+```
+git clone --branch production https://github.com/klaushofrichter/games-service.git
+cd games-service
+npm ci
+node scripts/package/build.ts --os windows --out dist
+dist\windows\game-table.cmd
+```
+
+The last line starts the table; there is nothing to install, and use it again for the next start. The build downloads
+Node.js from nodejs.org and checks it. For a newer version later: `git pull`, then the last three lines again.
 
 ### Check that it works
 
@@ -288,7 +322,7 @@ connected: the first start with `--service` also sends the logs of games played 
 ## Update and remove
 
 - **Update the games:** every start brings the games up to date.
-- **Update Game Table itself:** from version 2026.12.29.1 on, every start with the internet does it (D-502). By hand, for an older
+- **Update Game Table itself:** from version 2026.12.28.5 on, every start with the internet does it (D-502). By hand, for an older
   version or a newer Node.js: stop the table, then install the newest `game-table-windows.exe` over the old one.
   Your games, the table's key and its logs stay.
 - **Remove:** stop the table first (close its window, or Ctrl+C). Then Settings › Apps › Installed apps › *Game Table* › Uninstall. Downloads and the table's data stay in
