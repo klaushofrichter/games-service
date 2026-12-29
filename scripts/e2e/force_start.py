@@ -24,7 +24,7 @@ try:
         board.goto(BASE + "/board/")
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 5, "roundSeconds": 0}})
         board.wait_for_selector("[data-start][disabled]")
-        assert board.locator(".hold-start").count() == 0, "a game without players can be forced"
+        assert board.locator(".hold-start:not([data-short])").count() == 0, "a game without players can be forced"
         phones = {}
         for name in ("Ann", "Ben", "Cleo"):
             ctx = br.new_context(viewport={"width": 390, "height": 844})
@@ -34,7 +34,7 @@ try:
         phones["Ann"].click("#ready")
         phones["Cleo"].context.close()
         wait(lambda: any(x["name"] == "Cleo" and not x["connected"] for x in a("GET", "/state")["players"]), 10, "Cleo's phone to be away")
-        board.wait_for_selector(".hold-start")
+        board.wait_for_selector(".hold-start:not([data-short])")
         # A tap: who it waits for.
         r = board.locator(".hold-start").bounding_box()
         x, y = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2

@@ -53,6 +53,7 @@ pre { font-family: var(--mono); font-size: 0.75em; white-space: pre-wrap; color:
 .ready-status .dot { width: 12px; height: 12px; border-radius: 50%; background: #8a8577; }
 .ready-status.ok { color: var(--jade); }
 .ready-status.ok .dot { background: var(--jade); }
+.ready-needs { margin: 0 0 14px; padding: 10px 12px; border-left: 3px solid var(--brass); border-radius: 0 10px 10px 0; background: rgba(214,169,74,.1); line-height: 1.4; }
 /* A game's result table may have many columns (D-152): it scrolls sideways inside its card, never the page. */
 .summary-scroll { overflow-x: auto; margin-top: 12px; }
 .summary-table { width: 100%; margin-top: 0; border-collapse: collapse; font-size: .85em; }
