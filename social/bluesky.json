@@ -1,18 +1,18 @@
 [
   {
-    "id": "2026-11-21-freecell-card-designs",
-    "text": "FreeCell: six card designs\n\nFrom a plain deck with large letters to a flower for every rank and sketches from the twenties on old paper. A tap on the phone changes the board at once, also during a game.\n\ngames.skylar.technology/news/2026-11-21-freecell-card-designs\n\n#boardgames #solitaire",
-    "alt": "Six fans of five playing cards, one for each FreeCell card design: Classic, Plain, Mosaic, Botanical, Linea and Speakeasy."
-  },
-  {
-    "id": "2026-11-28-build-the-table",
-    "text": "How we built our table\n\nA wooden table with a touchscreen set flat into its top, a small computer underneath, a power outlet and a volume knob in the side. Our page has the photos, the parts, the tools and the steps.\n\ngames.skylar.technology/news/2026-11-28-build-the-table\n\n#boardgames #diy",
-    "alt": "The Game Table from its end: a wooden table with a touchscreen set flat into its top, a phone beside it and a power outlet in the side."
-  },
-  {
     "id": "2026-12-29-introduction",
     "entry": false,
     "text": "Gather round one screen.\n\nGame Table turns a touchscreen on the table into a board for everyone in the room. Your cards stay on your phone. No app, no account, free and open source.\n\nCode by Claude, an AI model, with @klaushofrichter.bsky.social's guidance and direction.\n\ngames.skylar.technology",
     "alt": "A wooden table with a built-in touchscreen showing a roulette game, a phone beside it, and below it six game boards: Hold'em, Leeward, Mahjong, Pachisi, Nebula Express and Chess."
+  },
+  {
+    "id": "2026-11-21-freecell-card-designs",
+    "text": "FreeCell: six card designs (21 November 2026)\n\nFrom a plain deck with large letters to a flower for every rank and sketches from the twenties. A tap on the phone changes the board at once, also during a game.\n\ngames.skylar.technology/news/2026-11-21-freecell-card-designs\n\n#boardgames #solitaire",
+    "alt": "Six fans of five playing cards, one for each FreeCell card design: Classic, Plain, Mosaic, Botanical, Linea and Speakeasy."
+  },
+  {
+    "id": "2026-11-28-build-the-table",
+    "text": "How we built our table (28 November 2026)\n\nA wooden table with a touchscreen set flat into its top, a small computer underneath, a power outlet and a volume knob in the side. With photos, parts, tools and steps.\n\ngames.skylar.technology/news/2026-11-28-build-the-table\n\n#boardgames #diy",
+    "alt": "The Game Table from its end: a wooden table with a touchscreen set flat into its top, a phone beside it and a power outlet in the side."
   }
 ]

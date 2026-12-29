@@ -2,9 +2,11 @@
 // Game Table's accounts on Bluesky and Instagram.
 //
 //   node scripts/social-post.ts check     # logs in to both and reads who they are; posts nothing
-//   node scripts/social-post.ts bluesky   # posts what social/bluesky.json lists and the account doesn't have yet
+//   node scripts/social-post.ts bluesky   # posts what social/bluesky.json lists and the account doesn't have yet, in its order
+//   node scripts/social-post.ts remove <key> …   # takes posts off Bluesky; a key is the end of a post's address
 //
-// social/bluesky.json holds approved posts only. Each carries its news entry's date, and its picture is the one of the
+// social/bluesky.json holds approved posts only. A post has the time it goes out, as on Instagram, and names its
+// entry's date in the title; its picture is the one of the
 // branch instagram-pictures.
 // The keys come from the environment (on GitHub: the repository's secrets) and are never printed: BLUESKY_APP_PASSWORD, an
 // app password without access to direct messages, and INSTAGRAM_TOKEN, a token of Meta's app.
@@ -68,6 +70,8 @@ export function facets(text: string, dids: Record<string, string> = {}) {
   }
   return out;
 }
+/** A day as a post's title names it. */
+const day = (id: string) => new Date(`${id.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 /** What is wrong with a post before it goes out. */
 export function faults(p: Post): string[] {
   const long = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(p.text)].length;
@@ -75,12 +79,13 @@ export function faults(p: Post): string[] {
     ...(/^\d{4}-\d\d-\d\d-[a-z0-9-]+$/.test(p.id) ? [] : ["its id is not a news entry's"]),
     ...(long > 300 ? [`${long} characters, 300 are the most`] : []),
     ...(p.text.includes(p.entry === false ? "games.skylar.technology" : `games.skylar.technology/news/${p.id}`) ? [] : ["it doesn't link to its entry"]),
+    ...(p.entry === false || p.text.split("\n")[0]!.endsWith(`(${day(p.id)})`) ? [] : ["its title doesn't name the entry's date"]),
     ...(p.alt ? [] : ["its picture has no description"]),
   ];
 }
-/** The post as Bluesky keeps it, on the entry's day at 9 in the morning, US Central, when entries come out. */
+/** The post as Bluesky keeps it. */
 export const record = (p: Post, image: unknown, dids: Record<string, string> = {}) => ({
-  $type: "app.bsky.feed.post", text: p.text, createdAt: `${p.id.slice(0, 10)}T15:00:00.000Z`, langs: ["en"], facets: facets(p.text, dids),
+  $type: "app.bsky.feed.post", text: p.text, createdAt: new Date().toISOString(), langs: ["en"], facets: facets(p.text, dids),
   embed: { $type: "app.bsky.embed.images", images: [{ image, alt: p.alt, aspectRatio: { width: 1080, height: 1350 } }] },
 });
 
@@ -111,10 +116,20 @@ async function postBluesky(password: string) {
   }
 }
 
+async function removeBluesky(password: string, keys: string[]) {
+  if (!keys.length || keys.some((k) => !/^[a-z2-7]{13}$/.test(k))) throw new Error("remove: which posts? A key is the end of a post's address");
+  const s = await bluesky(password);
+  for (const rkey of keys) {
+    await ask("Bluesky removal", `${s.server}/xrpc/com.atproto.repo.deleteRecord`, { method: "POST", headers: { authorization: `Bearer ${s.token}`, "content-type": "application/json" }, body: JSON.stringify({ repo: s.did, collection: "app.bsky.feed.post", rkey }) });
+    console.log(`removed: ${rkey}`);
+  }
+}
+
 async function main(what: string | undefined) {
   const env = (name: string) => { const v = process.env[name]?.trim(); if (!v) throw new Error(`${name} is not set`); return v; };
   if (what === "bluesky") return postBluesky(env("BLUESKY_APP_PASSWORD"));
-  if (what !== "check") throw new Error("node scripts/social-post.ts check | bluesky");
+  if (what === "remove") return removeBluesky(env("BLUESKY_APP_PASSWORD"), process.argv.slice(3));
+  if (what !== "check") throw new Error("node scripts/social-post.ts check | bluesky | remove <key> …");
   const done = await Promise.allSettled([(async () => checkBluesky(env("BLUESKY_APP_PASSWORD")))(), (async () => checkInstagram(env("INSTAGRAM_TOKEN")))()]);
   for (const r of done) console.log(r.status === "fulfilled" ? `ok: ${r.value}` : `FAILED: ${(r.reason as Error).message}`);
   if (done.some((r) => r.status === "rejected")) process.exitCode = 1;

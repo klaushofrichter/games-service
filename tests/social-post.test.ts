@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { NEWS } from "../apps/cloud/src/site-news.ts";
-import { facets, faults, mentions, record, type Post } from "../scripts/social-post.ts";
+import { facets, faults, mentions, type Post } from "../scripts/social-post.ts";
 
 const posts = JSON.parse(readFileSync(new URL("../social/bluesky.json", import.meta.url), "utf8")) as Post[];
 it("every approved post fits Bluesky and links to a news entry that exists", () => {
@@ -9,7 +9,7 @@ it("every approved post fits Bluesky and links to a news entry that exists", () 
     expect(faults(p), p.id).toEqual([]);
     if (p.entry === false) continue;
     expect(NEWS.some((n) => n.id === p.id), p.id).toBe(true);
-    expect(record(p, {}, Object.fromEntries(mentions(p.text).map((h) => [h, "did:plc:x"]))).createdAt.startsWith(NEWS.find((n) => n.id === p.id)!.date)).toBe(true);
+    expect(p.id.startsWith(NEWS.find((n) => n.id === p.id)!.date), p.id).toBe(true);
   }
   expect(new Set(posts.map((p) => p.id)).size).toBe(posts.length);
 });

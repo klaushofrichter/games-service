@@ -17,6 +17,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+      # Once: posted again in Instagram's order.
+      - run: node scripts/social-post.ts remove 3n5th2jymkj2v 3n5th5tysed2f 3n5thbkzk2z2l
+        env:
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
       - run: node scripts/social-post.ts bluesky
         env:
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
