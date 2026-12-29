@@ -195,6 +195,7 @@ Type=Application
 Name=Game Table
 Exec=/home/YOU/apps/game-table/game-table --port 8080
 Terminal=true
+Icon=/home/YOU/apps/game-table/game-table.png
 Categories=Game;
 ```
 
@@ -215,7 +216,7 @@ Type=Application
 Name=Game Table
 Exec=/home/YOU/apps/game-table/game-table
 Terminal=true
-Icon=applications-games
+Icon=/home/YOU/apps/game-table/game-table.png
 ```
 
 ```sh

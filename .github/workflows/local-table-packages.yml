@@ -169,6 +169,11 @@ jobs:
           $app = Join-Path $env:LOCALAPPDATA 'Programs\Game Table'
           if (-not (Test-Path "$app\game-table.cmd")) { throw 'not installed' }
           if (-not (Test-Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Game Table.lnk'))) { throw 'no Start menu entry' }
+          # Our own icon on the shortcuts, not Windows' gear wheels for a script (D-518).
+          foreach ($dir in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) {
+            $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $dir 'Game Table.lnk'))
+            if ($lnk.IconLocation -notlike '*\Game Table\game-table.ico,0' -or -not (Test-Path ($lnk.IconLocation -replace ',0$'))) { throw "the shortcut in $dir has the icon $($lnk.IconLocation)" }
+          }
           & "$app\game-table.cmd" --repos none --smoke-test --expect-games $env:EXPECT
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$app\game-table.cmd" --repos none --sign-in --smoke-test --expect-games $env:EXPECT
