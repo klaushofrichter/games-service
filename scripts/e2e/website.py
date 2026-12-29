@@ -512,9 +512,9 @@ try:
                 page.locator("#debug").scroll_into_view_if_needed()
                 page.wait_for_timeout(600)
                 page.screenshot(path=os.path.join(OUT, "website-debug.png"))
-                # back on the landing page, by the foot (The lobby left the top bar, D-344)
-                page.click("footer a >> text=The lobby")
-                page.wait_for_url("**/#lobby")
+                # back on the landing page, by the foot (Docker is a section there; The lobby left the foot, D-530)
+                page.click("footer a >> text=Docker")
+                page.wait_for_url("**/#install")
                 page.wait_for_selector("#demo")
                 page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
                 assert page.locator("text=An iPad makes a small game board").count() == 1, "the iPad as a board"

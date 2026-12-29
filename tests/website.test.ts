@@ -91,8 +91,8 @@ describe("the public website (D-176)", () => {
     // Only first-party resources: no fonts, scripts or images from elsewhere. Links go to the GitHub repositories and
     // to skylar.technology, the company that hosts the project (D-187).
     // One more, the emulator FM-1 Synth is built on, credited to its author (D-284).
-    // And its own Instagram account (D-529).
-    expect(html).not.toMatch(/(src|href)="https?:\/\/(?!www\.instagram\.com\/games\.skylar\.technology\/"|github\.com\/klaushofrichter\/|skylar\.technology"|github\.com\/joakimeriksson\/fm1-emu")/);
+    // And its own accounts on Instagram and Bluesky (D-529, D-530).
+    expect(html).not.toMatch(/(src|href)="https?:\/\/(?!www\.instagram\.com\/games\.skylar\.technology\/"|bsky\.app\/profile\/skylar-technology\.bsky\.social"|github\.com\/klaushofrichter\/|skylar\.technology"|github\.com\/joakimeriksson\/fm1-emu")/);
     // The private game repositories are never named on the public page.
     expect(html).not.toMatch(/loopy|starforge/i);
   });
@@ -162,7 +162,7 @@ describe("the public website (D-176)", () => {
     // page and "/#x" elsewhere, the logo to the top of the landing page, and the page itself marked.
     const nav = (page: string) => [...cut(page, '<nav class="main"', "</nav>").matchAll(/<a( class="on")? href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)].map((m) => ({ on: !!m[1], current: !!m[3], href: m[2]!, label: m[4]! }));
     const home = nav(pages["/"]!);
-    // D-344: Games leads to the game directory; The lobby, Docker and Build the table moved to the foot.
+    // D-344: Games leads to the game directory; Docker and Build the table moved to the foot.
     expect(home.map((a) => a.href)).toEqual(["#room", "#games", "/build", "#download", "#table", "/faq", "/news"]); // News since D-402
     expect(home.some((a) => a.on)).toBe(false);
     expect(pages["/"]).toContain('<a class="logo" href="#"><img src="/favicon.svg" alt="" width="30" height="30">Game Table</a>');
@@ -185,14 +185,14 @@ describe("the public website (D-176)", () => {
     expect(cut(pages["/"]!, '<section id="games">', "</section>")).toContain('<a class="btn primary" href="/games">');
     expect(pages["/"]).toContain('<p class="eyebrow rv">Included games</p>');
     // Build the table (D-329, D-333): in the foot of every page (the top bar no longer, D-344), and on the landing
-    // page's table section. The lobby and Docker are in the foot too, and the admin sign-in (D-344).
+    // page's table section. Docker is in the foot too, and the admin sign-in (D-344); The lobby left it (D-530).
     const table = pages["/build-the-table"]!;
     expect(nav(table).map((a) => a.label)).toEqual(home.map((a) => a.label));
     expect(home.map((a) => a.label)).not.toContain("Build the table");
     expect(nav(table).find((a) => a.on)).toBeUndefined();
     for (const page of Object.values(pages)) {
       const f = cut(page, "<footer>", "</footer>");
-      for (const href of ["/build-the-table", "/#lobby", "/#install", "/games"]) expect(f, href).toContain(`href="${href}"`);
+      for (const href of ["/build-the-table", "/#install", "/games"]) expect(f, href).toContain(`href="${href}"`);
       expect(f).toContain('id="admin-link"');
       expect(cut(page, '<header class="top"', "</header>")).not.toContain("admin-link");
     }
@@ -319,7 +319,7 @@ describe("the public website (D-176)", () => {
     // With fifteen longer entries it is full (60 445 bytes, 18 392 compressed, on 24 Dec 2026), and from then on an old entry leaves for each
     // new one; the bounds grow once, to 66 000 (20 000).
     // The entries of late December are longer: 68 022 bytes on 29 Dec 2026, and at most 72 380 (21 687) on any day of the
-    // entries planned until 12 Jan 2027; the bounds are 74 000 (22 300). The Instagram links (D-529) add 650 bytes.
+    // entries planned until 12 Jan 2027; the bounds are 74 000 (22 300). The links to Instagram and Bluesky (D-529, D-530) add about 1 300 bytes.
     // The picture box's styles (D-413) are on every game's page: Skat's went from 16 496 to 16 553 compressed.
     // The USB stick's part of the download section (D-419), its words, three steps and styles: "/" went from 109 452
     // bytes (29 773 compressed) to 113 683 (30 940), over the bounds of 112 000 (30 500); they grow by 4 000 (1 000),
