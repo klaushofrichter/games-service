@@ -6661,3 +6661,7 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *The restart:* the starter ends the table as *Quit* does, puts the games together again without a download, and starts it; the page opens the board when it answers. No new window, no new start by hand.
   - *The link* "how to get one" leads to the website's page of the guide (D-513), not to its Markdown.
   - Tables that update themselves get it without a new installer (D-502). Docker tables don't have it: they have no starter.
+- **D-519 · 2026-12-28 · Klaus** — **A table that is one player short says so where you look.** Klaus had four players, chose Four in a Row, removed three in *Make room*, and was alone: "I see switch to ready on the phone. I press the button, but it does not make it start." The game takes exactly two; only a small line on the board said that one was missing, and *Make room* said "The players fit now".
+  - *Make room* says how many more are needed once too many were removed, and has **+ AI player** itself.
+  - *The phone* says under the ready switch why the game can't start yet, in the board's words.
+  - *The chosen game's screen* shows **+ AI player** in brass while a player is missing.
