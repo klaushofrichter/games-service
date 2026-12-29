@@ -53,7 +53,8 @@ async function checkInstagram(token: string) {
   return `Instagram: ${INSTAGRAM.name}, ${String(a.media_count)} posts, may publish${all > 1 ? `; the token reaches ${all} accounts` : ", reaches this account only"}`;
 }
 
-export interface Post { id: string; text: string; alt: string }
+/** `entry: false`: a post without a news entry, such as the introduction; its id begins with its day all the same. */
+export interface Post { id: string; text: string; alt: string; entry?: false }
 /** The parts of a text that can be tapped: its links and hashtags, by their place in bytes, as Bluesky wants them. */
 export function facets(text: string) {
   const bytes = (s: string) => Buffer.byteLength(s), out: { index: { byteStart: number; byteEnd: number }; features: Record<string, string>[] }[] = [];
@@ -69,7 +70,7 @@ export function faults(p: Post): string[] {
   return [
     ...(/^\d{4}-\d\d-\d\d-[a-z0-9-]+$/.test(p.id) ? [] : ["its id is not a news entry's"]),
     ...(long > 300 ? [`${long} characters, 300 are the most`] : []),
-    ...(p.text.includes(`games.skylar.technology/news/${p.id}`) ? [] : ["it doesn't link to its entry"]),
+    ...(p.text.includes(p.entry === false ? "games.skylar.technology" : `games.skylar.technology/news/${p.id}`) ? [] : ["it doesn't link to its entry"]),
     ...(p.alt ? [] : ["its picture has no description"]),
   ];
 }
@@ -88,7 +89,7 @@ async function postBluesky(password: string) {
   for (let cursor = ""; ; ) {
     const r = await ask("Bluesky posts", `${s.server}/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(s.did)}&collection=app.bsky.feed.post&limit=100${cursor && `&cursor=${encodeURIComponent(cursor)}`}`, { headers: { authorization } });
     const list = r.records as { value: { text?: string } }[];
-    for (const p of posts) if (list.some((x) => x.value.text?.includes(`/news/${p.id}`))) have.add(p.id);
+    for (const p of posts) if (list.some((x) => (p.entry === false ? x.value.text === p.text : x.value.text?.includes(`/news/${p.id}`)))) have.add(p.id);
     if (!r.cursor || !list.length) break;
     cursor = String(r.cursor);
   }

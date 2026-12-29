@@ -7,6 +7,7 @@ const posts = JSON.parse(readFileSync(new URL("../social/bluesky.json", import.m
 it("every approved post fits Bluesky and links to a news entry that exists", () => {
   for (const p of posts) {
     expect(faults(p), p.id).toEqual([]);
+    if (p.entry === false) continue;
     expect(NEWS.some((n) => n.id === p.id), p.id).toBe(true);
     expect(record(p, {}).createdAt.startsWith(NEWS.find((n) => n.id === p.id)!.date)).toBe(true);
   }
