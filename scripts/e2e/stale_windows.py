@@ -45,7 +45,7 @@ try:
         board.wait_for_function("document.querySelectorAll('.seat.ai').length === 2")
         board.mouse.up()
         board.locator(".seat.selected").wait_for(timeout=3000)
-        board.locator("[data-config]").first.click()
+        board.locator("#seat-menu [data-remove]").click()  # (asks first, in a window)
         window = board.locator(".dialog-backdrop")
         window.wait_for()
         assert board.get_by_role("dialog", name=ai["name"]).count() == 1, "the window has no name for a screen reader"

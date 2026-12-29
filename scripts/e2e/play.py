@@ -639,46 +639,43 @@ def dialogs(browser, board):
     time.sleep(0.4)  # the border fades in: the seat is the same element as before (D-490)
     ring = board.eval_on_selector("#seats .seat.selected", "(e) => getComputedStyle(e).boxShadow")
     assert rgb(colour) in ring and "4px" in ring, f"selected card: {ring}, colour {colour}"
-    board.click(f"[data-config='{ai}']")
-    board.wait_for_selector(".dialog.form select[name=style]")
-    board.select_option(".dialog select[name=style]", "aggressive")
-    shot(board, "ai-dialog")
-    board.click(".dialog [data-x=yes]")
+    # How it plays is chosen right there, without a window or a Save (D-523): by the list a finger opens.
+    menu = f"#seat-menu [data-player='{ai}']"
+    board.wait_for_selector(f"{menu} select[name=style]")
+    board.click(f"{menu} .pick-cover")
+    board.click(f"{menu} .pick-menu [data-val=aggressive]")
     time.sleep(0.5)
+    assert board.locator(f"{menu} select").input_value() == "aggressive" and board.locator(".dialog").count() == 0, "the small window went with the choice"
+    shot(board, "ai-menu")
     st = api("GET", "/state")
     assert next(p for p in st["players"] if p["id"] == ai)["aiOptions"] == {"style": "aggressive"}
     shot(board, "ready-with-ai")
-    # D-230: leaving the AI player's window deselects it; so does a tap beside the seats.
-    assert board.locator("#seats .seat.selected").count() == 0, "the AI player stayed selected after its window"
-    board.locator(".seat").nth(seat).click()
+    # D-230: a tap beside the seats deselects it.
     board.wait_for_selector("#seats .seat.selected")
     board.locator("#center .main .eyebrow").first.click()
     time.sleep(0.2)
     assert board.locator("#seats .seat.selected").count() == 0, "a tap beside the seats kept the selection"
-    # D-103: the AI player's window removes it (after a confirmation); Cancel there keeps it.
-    board.locator(".seat").nth(seat).click()
-    board.click(f"[data-config='{ai}']")
-    board.wait_for_selector(".dialog.form [data-x=remove]")
-    shot(board, "ai-dialog-remove")
-    board.click(".dialog.form [data-x=remove]")
+    # D-103: the same small window removes it (after a confirmation); Cancel there keeps it.
+    if not board.locator(menu).count():
+        board.locator(".seat").nth(seat).click()
+    board.click(f"{menu} [data-remove]")
     board.wait_for_selector(".dialog:not(.form) [data-x=no]")
     board.click(".dialog [data-x=no]")
     time.sleep(0.3)
     assert any(p["id"] == ai for p in api("GET", "/state")["players"]), "cancelling must keep the AI player"
-    board.locator(".seat").nth(seat).click()
-    board.click(f"[data-config='{ai}']")
-    board.click(".dialog.form [data-x=remove]")
+    if not board.locator(menu).count():
+        board.locator(".seat").nth(seat).click()
+    board.click(f"{menu} [data-remove]")
     board.click(".dialog:not(.form) [data-x=yes]")
     wait(lambda: all(p["id"] != ai for p in api("GET", "/state")["players"]), 5, "the AI player to leave")
-    # and before any game is chosen: the window opens (no options yet) and still removes
+    # and before any game is chosen: there is nothing to choose yet, only Remove
     api("POST", "/game/close")
     ai2 = api("POST", "/ai", {})["playerId"]
     time.sleep(0.4)
     seat2 = next(p["seat"] for p in api("GET", "/state")["players"] if p["id"] == ai2)
     board.locator(".seat").nth(seat2).click()
-    board.click(f"[data-config='{ai2}']")
-    board.wait_for_selector(".dialog.form >> text=Pick a game to choose how it plays.")
-    board.click(".dialog.form [data-x=remove]")
+    assert board.locator("#seat-menu .seat-menu-field").count() == 0
+    board.click(f"#seat-menu [data-remove='{ai2}']")
     board.click(".dialog:not(.form) [data-x=yes]")
     wait(lambda: all(p["id"] != ai2 for p in api("GET", "/state")["players"]), 5, "the second AI player to leave")
     # The Up next chips: frame and dot in each player's colour, a ring until ready; offline, no dot and a red
@@ -692,12 +689,12 @@ def dialogs(browser, board):
         chip = board.locator(f".ready-list [data-chip='{p['id']}']")
         frame, dot = chip.evaluate("(e) => [getComputedStyle(e).borderTopColor, getComputedStyle(e.querySelector('.dot')).boxShadow]")
         assert frame == rgb(p["color"]) and rgb(p["color"]) in dot, f"{p['name']}: frame {frame}, dot {dot}, colour {p['color']}"
-    # An AI player's chip opens its window, the same as Configure for its seat, with Remove (D-342).
+    # An AI player's chip opens its small window, as a tap on its seat does, with Remove (D-342, D-523).
     bot = api("POST", "/ai", {})["playerId"]
     board.click(f".ready-list [data-chip='{bot}']")
-    board.wait_for_selector(".dialog.form [data-x=remove]")
+    board.wait_for_selector(f"#seat-menu [data-player='{bot}'] select")
     shot(board, "ready-chip-ai")
-    board.click(".dialog.form [data-x=remove]")
+    board.click(f"#seat-menu [data-remove='{bot}']")
     board.click(".dialog:not(.form) [data-x=yes]")
     wait(lambda: all(p["id"] != bot for p in api("GET", "/state")["players"]), 5, "the AI player from its chip to leave")
     mira.context.close()  # Mira's phone drops: her seat is held for the grace period

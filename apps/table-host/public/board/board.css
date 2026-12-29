@@ -73,9 +73,19 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 #seat-menu[data-edge="north"] > i { top: 0; }
 #seat-menu[data-edge="west"] > i { left: 0; }
 #seat-menu[data-edge="east"] > i { left: 100%; }
-.seat-menu-box { position: absolute; left: 50%; top: 50%; width: max-content; display: flex; align-items: center; gap: 14px; padding: 16px 18px 16px 22px;
+.seat-menu-box { position: absolute; left: 50%; top: 50%; width: max-content; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 16px 22px;
   border-radius: 16px; border: 2px solid var(--brass-deep); background: var(--felt-deep); }
-.seat-menu-box > span { font-family: var(--display); max-width: 260px; margin-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.seat-menu-head > span { font-family: var(--display); font-size: 1.15em; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* How an AI player plays (D-523): a line for each choice, what it means under it. */
+.seat-menu-box.plays { width: 460px; }
+.seat-menu-field { display: grid; grid-template-columns: 128px 1fr; align-items: start; gap: 4px 12px; }
+.seat-menu-label { padding-top: 10px; font-size: 0.8em; line-height: 1.2; color: var(--ink-soft); }
+.seat-menu-field small { grid-column: 2; font-size: 0.76em; line-height: 1.35; color: var(--ink-soft); }
+.seat-menu-field .pick, .seat-menu-field .pick-face, .seat-menu-field select, .seat-menu-field input:not([type=checkbox]) { width: 100%; box-sizing: border-box; }
+.seat-menu-field select, .seat-menu-field input:not([type=checkbox]) { min-height: 48px; font: inherit; color: var(--ink); background: var(--felt-deep); border: 1px solid var(--felt-line); border-radius: 10px; padding: 8px 12px; }
+.seat-menu-field input[type=checkbox] { width: 30px; height: 30px; margin: 8px 0; }
+.seat-menu-note { font-size: 0.6em; line-height: 1.4; color: var(--ink-faint); overflow-wrap: anywhere; }
 
 /* ---------- center panel (faces the front edge) ---------- */
 #center {

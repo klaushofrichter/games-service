@@ -248,22 +248,32 @@ try:
         # A selected player's buttons stand beside their plate, clear of every plate and corner button (D-512).
         while len(a("GET", "/state")["players"]) < len(a("GET", "/state")["seatEdges"]):
             a("POST", "/ai", {})
-        for edge in ("east", "north", "west", "south"):
-            a("POST", "/face", {"edge": edge})
-            board.wait_for_timeout(700)
-            for seat in range(board.locator("#seats > .seat").count()):
-                board.locator("#seats > .seat").nth(seat).click()
-                board.locator("#seat-menu [data-config]").wait_for()
-                assert board.locator("#seat-menu [data-remove]").count() == 1
-                bad = board.evaluate("""() => {
-                  const q = (e) => e.getBoundingClientRect(), m = q(document.querySelector('.seat-menu-box'));
-                  const on = [...document.querySelectorAll('#seats > .seat, #corners button')].filter((e) => e.offsetHeight).filter((e) => { const t = q(e); return Math.min(m.right, t.right) - Math.max(m.left, t.left) > 1 && Math.min(m.bottom, t.bottom) - Math.max(m.top, t.top) > 1; }).map((e) => e.className);
-                  if (m.left < 0 || m.top < 0 || m.right > innerWidth || m.bottom > innerHeight) on.push('the edge');
-                  return on;
-                }""")
-                assert not bad, f"facing {edge}, seat {seat}: the player's window lies on {bad}"
-                board.locator("#seats > .seat").nth(seat).click()  # the same plate again closes it
-                board.locator("#seat-menu").wait_for(state="hidden")
+        # Also in a chosen game, with how the AI player plays (D-523): every seat of eight.
+        for plays in (False, True):
+            if plays:
+                a("POST", "/layout", {"seats": 8})
+                while len(a("GET", "/state")["players"]) < 8:
+                    a("POST", "/ai", {})
+                a("POST", "/game/select", {"gameId": "holdem", "settings": {}})
+                board.wait_for_selector(".ready-list")
+            for edge in ("east", "north", "west", "south"):
+                a("POST", "/face", {"edge": edge})
+                board.wait_for_timeout(700)
+                for seat in range(board.locator("#seats > .seat").count()):
+                    board.locator("#seats > .seat").nth(seat).click()
+                    board.locator("#seat-menu [data-remove]").wait_for()
+                    assert board.locator("#seat-menu select").count() == (1 if plays else 0)
+                    bad = board.evaluate("""() => {
+                      const q = (e) => e.getBoundingClientRect(), m = q(document.querySelector('.seat-menu-box'));
+                      const on = [...document.querySelectorAll('#seats > .seat, #corners button')].filter((e) => e.offsetHeight).filter((e) => { const t = q(e); return Math.min(m.right, t.right) - Math.max(m.left, t.left) > 1 && Math.min(m.bottom, t.bottom) - Math.max(m.top, t.top) > 1; }).map((e) => e.className);
+                      if (m.left < 0 || m.top < 0 || m.right > innerWidth || m.bottom > innerHeight) on.push('the edge');
+                      return on;
+                    }""")
+                    assert not bad, f"facing {edge}, seat {seat}: the player's window lies on {bad}"
+                    board.locator("#seats > .seat").nth(seat).click()  # the same plate again closes it
+                    board.locator("#seat-menu").wait_for(state="hidden")
+        a("POST", "/game/close")
+        board.wait_for_selector("#lobby-view, .sc-heading")
         board.locator("#seats > .seat").nth(1).click()
         shot(board, "lobby-player.png")
         board.locator(".sc-heading .eyebrow").click()

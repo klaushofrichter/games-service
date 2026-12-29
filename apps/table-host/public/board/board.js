@@ -750,7 +750,7 @@ function settingPatch(key, value) {
 
 /**
  * A small form for manifest-described fields (game settings, AI options). Resolves with the values,
- * or null when cancelled. With `removeLabel`, a red button on the left resolves with "remove" (D-103).
+ * or null when cancelled.
  */
 /** Plain text with its https:// links as links (opening a new tab), for a game's notes. */
 const linkified = (text) => esc(text).replace(/https:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
@@ -775,7 +775,7 @@ function withSettings(text, fields = [], values = {}, { hints = true } = {}) {
 /** Settings whose meaning the description shows as `{key.hint}` (D-249): no second copy under the field. */
 const hintsInText = (text) => new Set([...String(text ?? "").matchAll(/\{(\w+)\.hint\}/g)].map((m) => m[1]));
 
-function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLabel = null, note = "", game = null) {
+function formDialog(title, intro, fields, values = {}, okLabel = "OK", note = "", game = null) {
   // Pictures of a picture choice (D-373) come from the game's assets: the game being chosen, else the chosen game's
   // (an AI player's options).
   const pictureGame = game ?? games.find((x) => x.id === state?.game?.id) ?? null;
@@ -810,7 +810,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
     d.innerHTML = `<div class="dialog form"><h2>${esc(title)}</h2>${intro ? `<div class="muted form-intro">${esc(withSettings(intro, fields, values))}</div>` : ""}
       <div class="fields">${fields.map((f, i) => `${heads[i] ? `<div class="fields-group" data-group="${esc(heads[i].id)}"><div class="eyebrow">${esc(heads[i].title)}</div>${heads[i].note ? `<div class="faint">${esc(heads[i].note)}</div>` : ""}</div>` : ""}<label ${settingActive(f, now, fields) ? "" : "hidden"}><span>${esc(f.label ?? f.key)}</span>${input(f)}${f.hints && !inIntro.has(f.key) ? `<small class="field-hint" data-hint="${f.key}">${esc(hintFor(f, now[f.key] ?? f.default))}</small>` : ""}</label>`).join("") || `<div class="faint">${state?.game ? "Nothing to set for this game." : "Pick a game to choose how it plays."}</div>`}</div>
       ${note ? `<div class="faint form-note">${linkified(note)}</div>` : ""}
-      <div class="actions">${removeLabel ? `<button class="danger" data-x="remove" style="margin-right:auto">${esc(removeLabel)}</button>` : ""}<button data-x="no">Cancel</button><button class="primary" data-x="yes">${esc(okLabel)}</button></div></div>`;
+      <div class="actions"><button data-x="no">Cancel</button><button class="primary" data-x="yes">${esc(okLabel)}</button></div></div>`;
     // The description follows the settings while they change (D-238): "first to 8 points" as 8 is typed.
     const introEl = () => d.querySelector(".form-intro");
     const current = () => Object.fromEntries(fields.map((f) => {
@@ -890,7 +890,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
     d.addEventListener("click", (e) => {
       const x = e.target.closest("button")?.dataset.x;
       if (!x && e.target !== d) return;
-      let out = x === "remove" ? "remove" : null;
+      let out = null;
       if (x === "yes") {
         // A number out of range says so in a message to acknowledge, and the form stays open on that field (D-146).
         for (const f of fields) {
@@ -955,7 +955,7 @@ async function chooseGame(id) {
   const g = games.find((x) => x.id === id);
   if (!g) return;
   const ai = newAiFields(g);
-  const out = await formDialog(g.name, g.description, [...(g.settings ?? []), ...ai.fields], ai.values, "Choose this game", null, "", g);
+  const out = await formDialog(g.name, g.description, [...(g.settings ?? []), ...ai.fields], ai.values, "Choose this game", "", g);
   if (!out) return;
   const settings = {};
   const newAiOptions = {};
@@ -1042,27 +1042,6 @@ function cannotRemove(p) {
   return true;
 }
 
-/** The AI player's window: how it plays in the chosen game, and Remove (D-103), which works with or without a game. */
-async function configureAi(playerId) {
-  const p = state.players.find((x) => x.id === playerId);
-  if (!p) return;
-  const g = state.game ? games.find((x) => x.id === state.game.id) : null;
-  const title = g ? `${p.name} · ${g.name}` : p.name;
-  const opts = await formDialog(title, g ? "How this AI player plays." : "", g?.aiOptions ?? [], p.aiOptions ?? {}, g ? "Save" : "Done", "Remove", g?.aiNotice);
-  if (opts === "remove") {
-    if (cannotRemove(p)) return;
-    if (await confirmDialog(`Remove ${p.name}?`, "The AI player leaves its seat.", "Remove")) {
-      if (selectedPlayer === playerId) selectedPlayer = null;
-      act("DELETE", `/players/${playerId}`);
-    }
-  } else if (opts && g) act("POST", `/players/${playerId}/ai-options`, { options: opts });
-  // However the window was left, the AI player is no longer selected (D-230).
-  if (selectedPlayer === playerId) {
-    selectedPlayer = null;
-    render();
-  }
-}
-
 /**
  * How a new AI player would play (D-352): the table's starting values for the game's new AI players (D-392, else the
  * game's defaults), and for Random (or an option the game draws, `random`, D-226) a value drawn here, one no other AI
@@ -1085,12 +1064,12 @@ function newAiOptions(g, exceptPlayerId) {
   return out;
 }
 
-/** How an AI player in the running game plays, from its next move on (D-159, D-226). */
+/** How an AI player plays, from the settings: in a running game from its next move on (D-159, D-226). */
 async function editAiOptions(playerId) {
   const p = state.players.find((x) => x.id === playerId);
   const g = games.find((q) => q.id === state.game?.id);
   if (!p || !g) return;
-  const opts = await formDialog(`${p.name} · ${g.name}`, "How this AI player plays from its next move on.", g.aiOptions ?? [], p.aiOptions ?? {}, "Save", null, g.aiNotice);
+  const opts = await formDialog(`${p.name} · ${g.name}`, inRunningGame() ? "How this AI player plays from its next move on." : "How this AI player plays.", g.aiOptions ?? [], p.aiOptions ?? {}, "Save", g.aiNotice);
   if (opts) act("POST", `/players/${p.id}/ai-options`, { options: opts });
 }
 
@@ -1230,36 +1209,106 @@ function renderSeats() {
 }
 
 /**
- * The selected player's buttons in a small window beside their seat plate, on its inner side (D-512): over the lobby,
- * which keeps its place, and turned as the lobby is, for whoever sets the table up. In a chosen game only an AI player
- * has one (their chip removes them).
+ * The selected player's small window beside their seat plate, on its inner side (D-512): Remove, and for an AI player in
+ * a chosen game how it plays (D-523), each choice sent as it is made. It lies over the lobby, which keeps its place, and
+ * is turned as the lobby is, for whoever sets the table up. In a chosen game only an AI player has one (a person's chip
+ * removes them).
  */
 function renderSeatMenu() {
   const sel = lobbyPhase() && !REMOTE ? state.players.find((p) => p.id === selectedPlayer && p.seat !== null) : null;
-  const buttons = !sel ? "" : `${sel.kind === "ai" ? `<button data-config="${sel.id}">Configure</button>` : ""}${state.phase === "ready" ? "" : `<button class="danger" data-remove="${sel.id}">Remove</button>`}`;
-  const at = buttons && seatPositions(state.seatEdges)[sel.seat];
+  const at = sel && (sel.kind === "ai" || state.phase !== "ready") && seatPositions(state.seatEdges)[sel.seat];
   seatMenu.hidden = !at;
   if (!at) return void putHtml(seatMenu, "");
-  putHtml(seatMenu, `<i aria-hidden="true"></i><div class="seat-menu-box" role="group" aria-label="${esc(sel.name)}"><span>${esc(sel.name)}</span>${buttons}</div>`);
-  const box = seatMenu.lastElementChild;
+  const g = sel.kind === "ai" ? aiGame() : null;
+  const fields = (g?.aiOptions ?? []).filter((f) => settingActive(f, sel.aiOptions ?? {}, g.aiOptions));
+  const field = (f) => {
+    const v = sel.aiOptions?.[f.key] ?? f.default, hint = hintFor(f, v), label = esc(f.label ?? f.key);
+    const input = isPictureChoice(f)
+      ? pictureButton(f, v, g, `data-ai-pictures="${esc(f.key)}"`)
+      : f.type === "enum"
+        ? pickWrap(`<select name="${esc(f.key)}" aria-label="${label}">${f.values.map((x) => `<option value="${esc(x)}" ${String(v) === String(x) ? "selected" : ""}>${esc(labelFor(f, x))}</option>`).join("")}</select>`)
+        : f.type === "bool"
+          ? `<input type="checkbox" name="${esc(f.key)}" aria-label="${label}" ${v ? "checked" : ""}>`
+          : padInput(f, v);
+    return `<div class="seat-menu-field"><span class="seat-menu-label">${label}</span>${input}${hint ? `<small>${esc(hint)}</small>` : ""}</div>`;
+  };
+  const had = document.activeElement?.closest?.("#seat-menu") ? document.activeElement.name : null;
+  putHtml(seatMenu, `<i aria-hidden="true"></i><div class="seat-menu-box ${fields.length ? "plays" : ""}" role="group" aria-label="${esc(sel.name)}" data-player="${esc(sel.id)}">
+    <div class="seat-menu-head"><span>${esc(sel.name)}</span><button class="danger" data-remove="${esc(sel.id)}">Remove</button></div>
+    ${fields.map(field).join("")}${fields.length && g.aiNotice ? `<div class="seat-menu-note">${linkified(g.aiNotice)}</div>` : ""}</div>`);
+  if (had) seatMenu.querySelector(`[name="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
+  const box = seatMenu.querySelector(".seat-menu-box");
+  if (box !== seatMenuSeen) {
+    seatMenuSize.disconnect();
+    seatMenuSize.observe((seatMenuSeen = box)); // a list opened in it makes it taller
+  }
+  placeSeatMenu(at);
+}
+/** The chosen game as the board knows it, whose AI options an AI player at the table has. */
+const aiGame = () => (state.game ? games.find((x) => x.id === state.game.id) : null);
+let seatMenuSeen = null;
+const seatMenuSize = new ResizeObserver(() => {
+  const p = state?.players.find((x) => x.id === selectedPlayer && x.seat !== null);
+  if (p && !seatMenu.hidden) placeSeatMenu(seatPositions(state.seatEdges)[p.seat]);
+});
+/** Beside its plate and on the board; along the edge as little aside as keeps it off the other plates and the corners. */
+function placeSeatMenu(at) {
+  const box = seatMenu.querySelector(".seat-menu-box");
   const turned = Math.abs(ROT[viewEdge()]) === 90;
   const w = turned ? box.offsetHeight : box.offsetWidth, h = turned ? box.offsetWidth : box.offsetHeight;
   const away = 60 + 18; // half a seat plate and the gap
   const [dx, dy] = { south: [0, -1], north: [0, 1], west: [1, 0], east: [-1, 0] }[at.edge];
+  const x = at.x + dx * (away + w / 2), y = at.y + dy * (away + h / 2);
+  const others = [...seatsEl.children].map((e, seat) => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: sideways(seatPositions(state.seatEdges)[seat]?.edge) ? e.offsetHeight : e.offsetWidth, h: sideways(seatPositions(state.seatEdges)[seat]?.edge) ? e.offsetWidth : e.offsetHeight }));
+  for (const cx of [0, W]) for (const cy of [0, H]) others.push({ x: cx, y: cy, w: 250, h: 250 }); // the corner buttons
+  const over = (px, py) => {
+    let sum = 1000 * (Math.max(0, w / 2 + 8 - px) + Math.max(0, px + w / 2 + 8 - W) + Math.max(0, h / 2 + 8 - py) + Math.max(0, py + h / 2 + 8 - H));
+    for (const o of others) sum += Math.max(0, (w + o.w) / 2 + 6 - Math.abs(px - o.x)) * Math.max(0, (h + o.h) / 2 + 6 - Math.abs(py - o.y));
+    return sum;
+  };
+  let best = { cost: Infinity, by: 0 };
+  // (The tip stays under the plate: at most that far aside.)
+  const far = Math.max(0, (dx ? h : w) / 2 - 40);
+  for (let k = 0; k <= far; k += 10) for (const by of k ? [k, -k] : [0]) {
+    const cost = over(x + (dx ? 0 : by), y + (dx ? by : 0));
+    if (cost < best.cost - 0.5) best = { cost, by };
+  }
   seatMenu.dataset.edge = at.edge;
   seatMenu.style.width = `${w}px`;
   seatMenu.style.height = `${h}px`;
-  seatMenu.style.left = `${at.x + dx * (away + w / 2) - w / 2}px`;
-  seatMenu.style.top = `${at.y + dy * (away + h / 2) - h / 2}px`;
+  seatMenu.style.left = `${x + (dx ? 0 : best.by) - w / 2}px`;
+  seatMenu.style.top = `${y + (dx ? best.by : 0) - h / 2}px`;
+  const tip = seatMenu.firstElementChild;
+  tip.style.marginLeft = `${-10 - (dx ? 0 : best.by)}px`;
+  tip.style.marginTop = `${-10 - (dx ? best.by : 0)}px`;
   box.style.transform = `translate(-50%, -50%) rotate(${ROT[viewEdge()]}deg)`;
 }
+/** A choice made in the small window goes to the table at once (D-523); one it refuses shows as it was. */
+function sendAiOption(playerId, key, value) {
+  api("POST", `/players/${playerId}/ai-options`, { options: { [key]: value } }).catch(() => {
+    delete seatMenu.dataset.html;
+    render();
+  });
+}
+seatMenu.addEventListener("change", (e) => {
+  const el = e.target, f = aiGame()?.aiOptions?.find((x) => x.key === el.name);
+  const id = el.closest(".seat-menu-box")?.dataset.player;
+  if (f && id) sendAiOption(id, f.key, f.type === "bool" ? el.checked : f.type === "int" || f.type === "number" ? Number(el.value) : el.value);
+});
+seatMenu.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ai-pictures]"), id = b?.closest(".seat-menu-box").dataset.player;
+  const g = aiGame(), f = b && g?.aiOptions?.find((x) => x.key === b.dataset.aiPictures);
+  if (!f) return;
+  openPictureChoice(f, state.players.find((p) => p.id === id)?.aiOptions?.[f.key] ?? f.default, { game: g, valid: () => selectedPlayer === id && lobbyPhase() && state.game?.id === g.id, onPick: (v) => sendAiOption(id, f.key, v) });
+});
 
 // A tap anywhere but a seat, the selected player's buttons or a window deselects the selected player (D-230).
 document.addEventListener("click", (e) => {
   if (!selectedPlayer) return;
   // Only in the lobby: a selection left over from it never redraws a running game (D-230).
   if (!lobbyPhase()) return void (selectedPlayer = null);
-  if (e.target.closest?.(".seat, #seat-menu, [data-config], [data-remove], .overlay, .dialog-backdrop")) return;
+  // (The way the tap went, not where its target is now: a list or a pad drawn anew by the tap has let go of it.)
+  if (e.composedPath().some((n) => n.matches?.(".seat, #seat-menu, .chip[data-chip], [data-remove], .overlay, .dialog-backdrop"))) return;
   selectedPlayer = null;
   render();
 });
@@ -1774,7 +1823,7 @@ function openSettings() {
     if (b.dataset.watcherRemove || b.dataset.watcherPlay) return void watcherAction(b);
     if (b.dataset.invite !== undefined) return void openInvite(b.dataset.invite === "watch"); // D-169
     if (b.dataset.exchange) return void openExchange(b.dataset.exchange);
-    if (b.dataset.aiOptions) return void (inRunningGame() ? editAiOptions(b.dataset.aiOptions) : configureAi(b.dataset.aiOptions));
+    if (b.dataset.aiOptions) return void editAiOptions(b.dataset.aiOptions);
     if (b.dataset.setting) {
       const f = gameFields().find((x) => x.key === b.dataset.setting);
       if (!f) return;
@@ -2378,7 +2427,7 @@ function playersLabel(p) {
  * A seated player's chip on the Up next screen, in their colour (D-106): a filled dot once they are ready, a ring
  * before. Offline (their phone dropped; the seat is held for the grace period): no dot, a red background. On the
  * table's own board the chip is a button that offers to remove the player, online or not; an AI player's opens its
- * window (Configure, with Remove; D-342).
+ * small window (how it plays, and Remove; D-342, D-523).
  */
 function playerChip(p) {
   const state_ = !p.connected ? "offline" : p.ready ? "ready" : "not ready";
@@ -2388,7 +2437,7 @@ function playerChip(p) {
   return REMOTE
     ? `<span class="${cls}"${style} title="${esc(p.name)}: ${state_}">${inner}</span>`
     : p.kind === "ai"
-      ? `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to configure or remove" aria-label="${esc(p.name)}, ${state_}. Configure…">${inner}</button>`
+      ? `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to choose how it plays or remove it" aria-label="${esc(p.name)}, ${state_}. How it plays…">${inner}</button>`
       : `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to remove" aria-label="${esc(p.name)}, ${state_}. Remove…">${inner}</button>`;
 }
 
@@ -2452,7 +2501,7 @@ function renderReady() {
       <div class="ready-list">${state.players.filter((p) => p.seat !== null).map(playerChip).join("")}</div>
       ${REMOTE ? "" : `<div class="toolbar">${seatButtons()}${roomForAi ? `<div class="right"><button data-add-ai class="${needs.some((n) => n !== SERVICE_NEED) ? "primary" : ""}" ${fullAttr()}>+ AI player</button></div>` : ""}</div>`}
       <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : needs.length ? `<span class="hold-start" data-short>` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held || needs.length ? "</span>" : ""}<button data-close>Change game</button>`}
-      ${!REMOTE && state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI seat to configure it</span>` : ""}
+      ${!REMOTE && state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI player to choose how it plays</span>` : ""}
       </div>
     </section>${joinPanel()}`);
 }
@@ -2888,15 +2937,18 @@ const onLobbyButton = async (e) => {
   const d = b.dataset;
   if (d.game) chooseGame(d.game);
   else if (d.room) makeRoom(d.room);
-  else if (d.config) configureAi(d.config);
   else if (d.layout) act("POST", "/layout", { seats: Number(d.layout) });
   else if ("addAi" in d) act("POST", "/ai", {});
   else if (d.chip) {
-    // The player's chip on the Up next screen: remove them, online or not; an AI player's opens its window, the same
-    // as Configure for its seat, with Remove there (D-342).
+    // The player's chip on the Up next screen: remove them, online or not; an AI player's opens its small
+    // window, as a tap on its seat does, with Remove there (D-342, D-523).
     const p = state.players.find((x) => x.id === d.chip);
     if (!p) return;
-    if (p.kind === "ai") return void configureAi(p.id);
+    const open = selectedPlayer === p.id;
+    selectedPlayer = null;
+    if (p.kind === "ai" && !open) selectedPlayer = p.id;
+    render();
+    if (p.kind === "ai") return;
     removePlayer(p, p.connected ? REMOVE_PHONE : "Their phone is offline; the seat is freed now instead of after the waiting time.");
   } else if (d.remove) {
     const p = state.players.find((x) => x.id === d.remove);
