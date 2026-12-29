@@ -1,7 +1,7 @@
 {
  "id": "chess",
  "name": "Chess",
- "version": "2026.11.30.3",
+ "version": "2026.12.29.1",
  "repo": "klaushofrichter/extra-games",
  "path": "games/chess",
  "licence": "MIT",
@@ -13,15 +13,15 @@
   "supported": true,
   "options": [
    {
-    "label": "Engine (online ones fall back to the own engine)",
+    "label": "Engine",
     "values": [
      "Own engine",
-     "Stockfish (stockfish.online)",
-     "Lichess cloud"
+     "Stockfish (online)",
+     "Lichess cloud (online)"
     ]
    },
    {
-    "label": "Strength (Elo, approximate)",
+    "label": "Level (Elo)",
     "min": 400,
     "max": 2200,
     "step": 100

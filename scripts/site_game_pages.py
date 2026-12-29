@@ -179,12 +179,13 @@ class Game:
         self.board.locator(".overlay.statistics button:has-text('Done')").first.click()
 
     def ai_window(self, name, caption, pid):
-        """An AI player's window from the lobby (D-342): how it plays in this game."""
-        self.board.locator(f"button.chip[data-chip='{pid}']").click()
-        self.board.wait_for_selector(".dialog")
+        """The small window beside an AI player's box in the lobby (D-523): how it plays in this game."""
+        seat = self.board.locator("#seats > .seat").nth(next(p["seat"] for p in a("GET", "/state")["players"] if p["id"] == pid))
+        seat.click()
+        self.board.wait_for_selector("#seat-menu .seat-menu-box")
         time.sleep(0.8)
-        self.dialog(name, caption)
-        self.board.locator(".dialog [data-x=no], .dialog button:has-text('Cancel')").first.click()
+        self.shot(name, caption)
+        seat.click()
         time.sleep(0.5)
 
     def prefs(self, prefs):
@@ -221,11 +222,11 @@ def holdem(g):
 
 def roulette(g):
     g.setup(4, ["Klaus"], 3, {"bettingSeconds": 25}, dialog="Roulette's settings window: spins, points, bet limits, betting time, and how new AI players play.")
-    g.shot("lobby", "Up next: Klaus and three AI players, each with a play style of its own.")
+    g.shot("lobby", "Up next: Klaus and three AI players, each with a character of its own.")
     g.reuse("roulette.webp", "The wheel and the betting layout: everyone's chips in their colour.")
     g.reuse("roulette-phone.webp", "Betting from the phone: pick a chip, tap a spot.", "phone")
     g.setup(6, [], 6, {"rounds": 2, "bettingSeconds": 5, "resultSeconds": 3},
-            ai_options=[{"style": s} for s in ["conservative", "aggressive", "erratic"] * 2])
+            ai_options=[{"character": s} for s in ["conservative", "aggressive", "erratic"] * 2])
     g.start(0)
     # The bets are down and the wheel spins: the moment the board says so.
     wait(lambda: "no more bets" in g.board.inner_text("body").lower(), 60, "the wheel to spin")
@@ -368,7 +369,7 @@ def chess(g):
 
 def liars_dice(g):
     g.setup(6, ["Klaus"], 5, {"revealSeconds": 0, "turnSeconds": 0}, dialog="Liar's Dice's settings window: dice per player, wild ones, time limits, how new AI players play.",
-            ai_options=[{"style": s} for s in ["cautious", "bold"] * 3])
+            ai_options=[{"character": s} for s in ["cautious", "bold"] * 3])
     g.shot("lobby", "Up next: six players, Klaus and five AI players.")
     g.reuse("liars-dice.webp", "Bidding: the last bid in the middle, the dice hidden under the cups.")
     g.reuse("liars-dice-phone.webp", "Your dice and your bid on the phone.", "phone")
@@ -405,12 +406,12 @@ def backgammon(g):
 
 
 def mexican_train(g):
-    g.setup(8, ["Klaus"], 7, {"turnSeconds": 0}, dialog="Mexican Train's settings window: rounds, the opening run, the double blank, time limits, AI play style.")
+    g.setup(8, ["Klaus"], 7, {"turnSeconds": 0}, dialog="Mexican Train's settings window: rounds, the opening run, the double blank, time limits, AI character.")
     g.shot("lobby", "Up next: eight players, the most Mexican Train seats.")
     g.reuse("mexican-train.webp", "Six players, the trains grown from the hub; the Mexican train for everyone.")
     g.reuse("mexican-train-lava.webp", "The same moment with another look: the lava lamp background and numbered tiles.")
     g.reuse("mexican-train-phone.webp", "Your tiles on the phone: tap one, then a train.", "phone")
-    g.setup(4, [], 4, {"rounds": 1, "turnSeconds": 0, "roundSeconds": 30}, ai_options=[{"style": s} for s in ["planner", "steady"] * 2])
+    g.setup(4, [], 4, {"rounds": 1, "turnSeconds": 0, "roundSeconds": 30}, ai_options=[{"character": s} for s in ["planner", "steady"] * 2])
     g.start(0)
     g.prefs({"background": "aurora", "faces": "classic"})
     time.sleep(40)
@@ -444,8 +445,8 @@ SKAT_SPOT = """e => { const r = e.getBoundingClientRect();
 
 def skat(g):
     ids = g.setup(4, ["Klaus"], 3, {"hands": "3", "turnSeconds": 0, "nextSeconds": 0}, dialog="Skat's settings window: hands on the list, time limits, the deals' seed, hints, new AI players' style.",
-                  ai_options=[{"style": "expert"}, {"style": "strong"}, {"style": "basic"}])
-    g.ai_window("ai", "An AI player's window: three play styles, Basic, Strong and Expert.", ids[0])
+                  ai_options=[{"level": "expert"}, {"level": "strong"}, {"level": "basic"}])
+    g.ai_window("ai", "An AI player's window: three levels, Basic, Strong and Expert.", ids[0])
     g.shot("lobby", "Up next with four: Klaus and three AI players; each hand the dealer sits out.")
     g.reuse("skat.webp", "Three players: a trick in the middle, the tricks taken on the piles.")
     g.reuse("skat-phone.webp", "Up to four rows of large cards on the phone; push one off the top.", "phone")
@@ -477,7 +478,7 @@ def skat(g):
     g.shot("four", "Four at the table, the English pattern with the tournament's four suit colours.")
     g.shot("four-phone", "Klaus's hand in the English pattern and four colours.", ph, "phone")
     g.prefs({"design": "berlin", "colours": "classic", "back": "classic"})
-    g.setup(4, [], 3, {"hands": "1", "turnSeconds": 0, "nextSeconds": 0}, ai_options=[{"style": "basic"}] * 3)
+    g.setup(4, [], 3, {"hands": "1", "turnSeconds": 0, "nextSeconds": 0}, ai_options=[{"level": "basic"}] * 3)
     g.start(0)
     # The hand's result waits for the board's button (no time set between hands); then the game ends.
     g.board.locator(".sk-go").first.wait_for(timeout=600000)

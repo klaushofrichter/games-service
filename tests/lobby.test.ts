@@ -671,32 +671,32 @@ describe("AI configuration", () => {
     const a = await t.joinDeck("Ann");
     const { playerId: ai1 } = await t.ok("POST", "/ai", {});
     const { playerId: ai2 } = await t.ok("POST", "/ai", {});
-    expect((await t.api("POST", `/players/${a.playerId}/ai-options`, { options: { style: "erratic" } })).status).toBe(400);
+    expect((await t.api("POST", `/players/${a.playerId}/ai-options`, { options: { character: "erratic" } })).status).toBe(400);
     // Before a game is chosen nothing checks the names, so the options must be small and plain (D-279).
-    expect((await t.api("POST", `/players/${ai1}/ai-options`, { options: { style: { deep: "x".repeat(1000) } } })).status).toBe(400);
-    expect((await t.api("POST", `/players/${ai1}/ai-options`, { options: { style: "y".repeat(61) } })).status).toBe(400);
+    expect((await t.api("POST", `/players/${ai1}/ai-options`, { options: { character: { deep: "x".repeat(1000) } } })).status).toBe(400);
+    expect((await t.api("POST", `/players/${ai1}/ai-options`, { options: { character: "y".repeat(61) } })).status).toBe(400);
     expect((await t.api("POST", `/players/${ai1}/ai-options`, { options: Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`k${i}`, 1])) })).status).toBe(400);
     expect((await t.api("POST", `/players/${ai1}/ai-options`, { options: ["x"] })).status).toBe(400);
-    expect((await t.ok("POST", `/players/${ai1}/ai-options`, { options: { style: "erratic" } })).players.find((p: any) => p.id === ai1).aiOptions).toEqual({ style: "erratic" });
+    expect((await t.ok("POST", `/players/${ai1}/ai-options`, { options: { character: "erratic" } })).players.find((p: any) => p.id === ai1).aiOptions).toEqual({ character: "erratic" });
     await t.ok("POST", "/game/select", { gameId: "roulette" });
     const games = await t.ok("GET", "/games");
-    expect(games.find((g: any) => g.id === "roulette").aiOptions[0]).toMatchObject({ key: "style", values: ["conservative", "aggressive", "erratic"] });
+    expect(games.find((g: any) => g.id === "roulette").aiOptions[0]).toMatchObject({ key: "character", values: ["conservative", "aggressive", "erratic"] });
     expect(games.find((g: any) => g.id === "roulette").settings.map((s: any) => s.key)).toContain("bettingSeconds");
-    expect((await t.api("POST", `/players/${ai1}/ai-options`, { options: { style: "reckless" } })).body.error).toMatch(/one of/);
+    expect((await t.api("POST", `/players/${ai1}/ai-options`, { options: { character: "reckless" } })).body.error).toMatch(/one of/);
     expect((await t.api("POST", `/players/${ai1}/ai-options`, { options: { mood: "x" } })).body.error).toMatch(/no AI option mood/);
-    const s = await t.ok("POST", `/players/${ai1}/ai-options`, { options: { style: "aggressive" } });
-    expect(s.players.find((p: any) => p.id === ai1).aiOptions).toEqual({ style: "aggressive" });
+    const s = await t.ok("POST", `/players/${ai1}/ai-options`, { options: { character: "aggressive" } });
+    expect(s.players.find((p: any) => p.id === ai1).aiOptions).toEqual({ character: "aggressive" });
     await a.request("lobby", "ready", { ready: true });
     await t.ok("POST", "/game/start");
     const start = t.host.table.runtime!.log[0] as any;
     const seatOf = (id: string) => s.players.find((p: any) => p.id === id).seat;
-    expect(start.aiOptions[seatOf(ai1)]).toEqual({ style: "aggressive" });
-    expect(start.aiOptions[seatOf(ai2)]).toEqual({ style: "conservative" }); // manifest default
+    expect(start.aiOptions[seatOf(ai1)]).toEqual({ character: "aggressive" });
+    expect(start.aiOptions[seatOf(ai2)]).toEqual({ character: "conservative" }); // manifest default
     // During the game the board may change how an AI in it plays (D-159): from its next move, noted in the log.
-    expect((await t.ok("POST", `/players/${ai2}/ai-options`, { options: { style: "erratic" } })).players.find((p: any) => p.id === ai2).aiOptions).toEqual({ style: "erratic" });
-    expect(t.host.table.runtime!.aiOptions(seatOf(ai2))).toEqual({ style: "erratic" });
+    expect((await t.ok("POST", `/players/${ai2}/ai-options`, { options: { character: "erratic" } })).players.find((p: any) => p.id === ai2).aiOptions).toEqual({ character: "erratic" });
+    expect(t.host.table.runtime!.aiOptions(seatOf(ai2))).toEqual({ character: "erratic" });
     // The AIs keep playing meanwhile, so the note need not be the log's last entry (D-213).
-    expect(t.host.table.runtime!.log.findLast((e: any) => e.t === "aiOptions")).toMatchObject({ t: "aiOptions", seat: seatOf(ai2), aiOptions: { style: "erratic" } });
+    expect(t.host.table.runtime!.log.findLast((e: any) => e.t === "aiOptions")).toMatchObject({ t: "aiOptions", seat: seatOf(ai2), aiOptions: { character: "erratic" } });
   });
 
   it("an option marked random gives each AI player a random value, kept and shown, and changed as any (D-226)", async () => {
@@ -710,31 +710,31 @@ describe("AI configuration", () => {
       await t.ok("POST", "/game/select", { gameId: "roulette" });
       const { playerId: late } = await t.ok("POST", "/ai", {});
       const s = await t.ok("GET", "/state");
-      const styleOf = (id: string) => s.players.find((p: any) => p.id === id).aiOptions?.style;
+      const styleOf = (id: string) => s.players.find((p: any) => p.id === id).aiOptions?.character;
       for (const id of [early, late]) expect(style.values).toContain(styleOf(id));
       // Choosing the game again keeps what they have.
       const before = [styleOf(early), styleOf(late)];
       await t.ok("POST", "/game/select", { gameId: "roulette" });
       const again = await t.ok("GET", "/state");
-      expect([early, late].map((id) => again.players.find((p: any) => p.id === id).aiOptions.style)).toEqual(before);
+      expect([early, late].map((id) => again.players.find((p: any) => p.id === id).aiOptions.character)).toEqual(before);
       // It is random: over many new AI players, more than one value comes up (with the table's rule for different
       // styles off; on, the next one could only get the value nobody has, D-237).
       await t.ok("POST", "/rules", { distinctAiStyles: false });
       const seen = new Set<string>();
       for (let k = 0; k < 24 && seen.size < 2; k++) {
         const { playerId } = await t.ok("POST", "/ai", {});
-        seen.add((await t.ok("GET", "/state")).players.find((p: any) => p.id === playerId).aiOptions.style);
+        seen.add((await t.ok("GET", "/state")).players.find((p: any) => p.id === playerId).aiOptions.character);
         await t.ok("DELETE", `/players/${playerId}`);
       }
       expect(seen.size).toBeGreaterThan(1);
       // The game gets the picked value; it can be changed as any option.
-      await t.ok("POST", `/players/${late}/ai-options`, { options: { style: "erratic" } });
+      await t.ok("POST", `/players/${late}/ai-options`, { options: { character: "erratic" } });
       await a.request("lobby", "ready", { ready: true });
       await t.ok("POST", "/game/start");
       const seatOf = (id: string) => s.players.find((p: any) => p.id === id).seat;
       const start = t.host.table.runtime!.log[0] as any;
-      expect(start.aiOptions[seatOf(early)]).toEqual({ style: before[0] });
-      expect(start.aiOptions[seatOf(late)]).toEqual({ style: "erratic" });
+      expect(start.aiOptions[seatOf(early)]).toEqual({ character: before[0] });
+      expect(start.aiOptions[seatOf(late)]).toEqual({ character: "erratic" });
     } finally {
       delete style.random;
     }
@@ -767,15 +767,15 @@ describe("the table's rules (D-236, D-237)", () => {
         const ids: string[] = [];
         for (let k = 0; k < 3; k++) ids.push((await t.ok("POST", "/ai", {})).playerId);
         const s = await t.ok("GET", "/state");
-        const styles = ids.map((id) => s.players.find((p: any) => p.id === id).aiOptions.style);
+        const styles = ids.map((id) => s.players.find((p: any) => p.id === id).aiOptions.character);
         expect(new Set(styles).size).toBe(3);
         for (const id of ids) await t.ok("DELETE", `/players/${id}`);
       }
       // With every value taken, a new one gets any of them; without other AI players, any too.
       const m = t.host.table.games.get("roulette")!.manifest;
-      const taken = style.values!.map((v) => ({ style: v }));
-      expect(style.values).toContain(fillAiOptions(m, {} as { aiOptions?: Record<string, unknown> }, newAiStart(m), taken).aiOptions!.style);
-      const left = fillAiOptions(m, {} as { aiOptions?: Record<string, unknown> }, newAiStart(m), taken.slice(1)).aiOptions!.style;
+      const taken = style.values!.map((v) => ({ character: v }));
+      expect(style.values).toContain(fillAiOptions(m, {} as { aiOptions?: Record<string, unknown> }, newAiStart(m), taken).aiOptions!.character);
+      const left = fillAiOptions(m, {} as { aiOptions?: Record<string, unknown> }, newAiStart(m), taken.slice(1)).aiOptions!.character;
       expect(left).toBe(style.values![0]);
     } finally {
       delete style.random;

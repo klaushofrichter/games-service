@@ -92,7 +92,7 @@ The evening is a journey with up to six parts, about four hands each. At every s
 
 AI players fill free seats. For each you choose a way of playing, or leave it to chance; it stays the same for the whole game. They all play as well as they can, and each leans a little their own way:
 
-| Way of playing | |
+| Character | |
 |---|---|
 | Selective | Plays few hands, but raises with those |
 | Aggressive | Bets and raises a lot, and likes big bets |

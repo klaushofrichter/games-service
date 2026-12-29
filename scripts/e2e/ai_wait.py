@@ -63,13 +63,20 @@ def main():
             first = a("POST", "/ai", {})["playerId"]
             seat = next(p["seat"] for p in a("GET", "/state")["players"] if p["id"] == first)
             board.locator(".seat").nth(seat).click()
-            board.click(f"[data-config='{first}']")
-            note = board.locator(".dialog.form .form-note")
+            note = board.locator("#seat-menu .seat-menu-note")
             note.wait_for(timeout=5000)
             assert "test fixture" in note.inner_text(), note.inner_text()
             assert note.locator("a[href='https://example.org/think-race'][target=_blank]").count() == 1, note.inner_html()
             shot(board, "ai-notice")
-            board.click(".dialog [data-x=no]")
+            # A number is typed on the board's number pad, and the small window stays for the next choice (D-523).
+            number = board.locator("#seat-menu input[name=thinkMs]")
+            number.click()
+            board.click(".number-pad [data-clear]")
+            for k in "250":
+                board.click(f".number-pad [data-key='{k}']")
+            board.click(".number-pad [data-enter]")
+            wait(lambda: next(p for p in a("GET", "/state")["players"] if p["id"] == first).get("aiOptions", {}).get("thinkMs") == 250, 5, "the number to reach the table")
+            assert number.input_value() == "250" and board.locator(".overlay").count() == 0
             a("DELETE", f"/players/{first}")
 
             # An AI far over its budget: the game pauses and the board offers Play now at its seat.

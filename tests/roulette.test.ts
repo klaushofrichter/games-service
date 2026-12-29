@@ -128,7 +128,7 @@ describe("AI simulation", () => {
     const logs = new LogStore(dir);
     const g = { manifest: game.manifest, def: game.def, dir: "" };
     for (const style of ["conservative", "aggressive", "erratic"]) {
-      const r = await runSimulation(g, { players: 4, games: 40, seed: 11, settings: { rounds: 20 }, aiOptions: { style } }, logs, "test");
+      const r = await runSimulation(g, { players: 4, games: 40, seed: 11, settings: { rounds: 20 }, aiOptions: { character: style } }, logs, "test");
       expect(r.games.every((x) => x.reason === "finished")).toBe(true);
       const { games } = await LogStore.unzip((await logs.read(r.logId))!);
       for (const log of games) {
@@ -147,12 +147,12 @@ describe("AI simulation", () => {
   it("aggressive players spread more bets than conservative ones", async () => {
     const dir = await mkdtemp(join(tmpdir(), "roulette-sim-"));
     const logs = new LogStore(dir);
-    const r = await runSimulation({ ...game, dir: "" }, { players: 2, games: 10, seed: 5, settings: { rounds: 5 }, aiOptions: [{ style: "conservative" }, { style: "aggressive" }] }, logs, "test");
+    const r = await runSimulation({ ...game, dir: "" }, { players: 2, games: 10, seed: 5, settings: { rounds: 5 }, aiOptions: [{ character: "conservative" }, { character: "aggressive" }] }, logs, "test");
     const { games } = await LogStore.unzip((await logs.read(r.logId))!);
     const bets = [0, 0];
     for (const log of games) for (const rec of log as any[]) if (rec.t === "intent" && rec.accepted && rec.intent.name === "placeBet") bets[rec.seat]++;
     expect(bets[1]).toBeGreaterThan(bets[0] * 2);
-    expect((games[0][0] as any).aiOptions).toEqual({ 0: { style: "conservative" }, 1: { style: "aggressive" } });
+    expect((games[0][0] as any).aiOptions).toEqual({ 0: { character: "conservative" }, 1: { character: "aggressive" } });
   });
 });
 
@@ -160,7 +160,7 @@ describe("statistics (D-150)", () => {
   it("ends with a player table, the wheel's facts and awards", async () => {
     const dir = await mkdtemp(join(tmpdir(), "roulette-sim-"));
     const logs = new LogStore(dir);
-    const r = await runSimulation({ ...game, dir: "" }, { players: 6, games: 3, seed: 7, settings: { rounds: 30 }, aiOptions: { style: "aggressive" } }, logs, "test");
+    const r = await runSimulation({ ...game, dir: "" }, { players: 6, games: 3, seed: 7, settings: { rounds: 30 }, aiOptions: { character: "aggressive" } }, logs, "test");
     const { games } = await LogStore.unzip((await logs.read(r.logId))!);
     for (const log of games) {
       const summary = (log.at(-1) as any).summary;
@@ -194,7 +194,7 @@ describe("statistics (D-150)", () => {
   it("gives AI players some variety: numbers too, not only even-money chances", async () => {
     const dir = await mkdtemp(join(tmpdir(), "roulette-sim-"));
     const logs = new LogStore(dir);
-    const r = await runSimulation({ ...game, dir: "" }, { players: 4, games: 4, seed: 3, settings: { rounds: 20 }, aiOptions: { style: "conservative" } }, logs, "test");
+    const r = await runSimulation({ ...game, dir: "" }, { players: 4, games: 4, seed: 3, settings: { rounds: 20 }, aiOptions: { character: "conservative" } }, logs, "test");
     const { games } = await LogStore.unzip((await logs.read(r.logId))!);
     const types = new Set<string>();
     for (const log of games) for (const rec of log as any[]) if (rec.t === "intent" && rec.accepted && rec.intent.name === "placeBet") types.add(rec.intent.payload.type);

@@ -19,7 +19,7 @@ let board: Deck;
 const hold = (body: Record<string, unknown>, by = board) => t.ok("POST", "/exchange/hold", { board: by.welcome.board, ...body });
 const connectBoard = (o: Record<string, unknown> = {}) => Deck.connect(t.base, { role: "board", key: "test-key", ...o } as never);
 
-/** Roulette with Ann and an AI player (Roulette's AI options: a play style, `conservative` by default). */
+/** Roulette with Ann and an AI player (Roulette's AI options: a character, `conservative` by default). */
 async function roulette() {
   t = await testHost();
   board = await connectBoard();
@@ -37,36 +37,36 @@ describe("the incoming AI player's options (D-352)", () => {
   it("an exchange for an AI player takes the chosen options; invalid ones are refused and change nothing", async () => {
     const { annSeat, ann } = await roulette();
     const before = await state();
-    for (const aiOptions of [{ style: "reckless" }, { speed: 3 }, "aggressive", { style: "x".repeat(80) }]) {
+    for (const aiOptions of [{ character: "reckless" }, { speed: 3 }, "aggressive", { character: "x".repeat(80) }]) {
       const r = await t.api("POST", "/exchange", { seat: annSeat, kind: "ai", aiOptions });
       expect(r.status, JSON.stringify(aiOptions)).toBe(400);
     }
-    expect((await t.api("POST", "/exchange", { seat: annSeat, kind: "local", aiOptions: { style: "aggressive" } })).status).toBe(400);
+    expect((await t.api("POST", "/exchange", { seat: annSeat, kind: "local", aiOptions: { character: "aggressive" } })).status).toBe(400);
     const after = await state();
     expect(after.players.map((p: any) => p.id)).toEqual(before.players.map((p: any) => p.id)); // nobody was exchanged
     expect(after.exchange).toBeNull();
-    const r = await t.ok("POST", "/exchange", { seat: annSeat, kind: "ai", aiOptions: { style: "aggressive" } });
+    const r = await t.ok("POST", "/exchange", { seat: annSeat, kind: "ai", aiOptions: { character: "aggressive" } });
     const ai = r.state.players.find((p: any) => p.id === r.playerId);
-    expect(ai).toMatchObject({ kind: "ai", seat: annSeat, name: "Ann (AI)", aiOptions: { style: "aggressive" } });
+    expect(ai).toMatchObject({ kind: "ai", seat: annSeat, name: "Ann (AI)", aiOptions: { character: "aggressive" } });
     // (Found, not taken last: the new AI player may already have moved.)
-    expect(t.host.table.runtime!.log.findLast((r: any) => r.t === "seatChanged")).toMatchObject({ t: "seatChanged", seat: { seat: annSeat, kind: "ai" }, aiOptions: { style: "aggressive" } });
+    expect(t.host.table.runtime!.log.findLast((r: any) => r.t === "seatChanged")).toMatchObject({ t: "seatChanged", seat: { seat: annSeat, kind: "ai" }, aiOptions: { character: "aggressive" } });
     ann.close();
   });
 
   it("without aiOptions, the incoming AI player gets the defaults or a drawn style, as before", async () => {
     const { annSeat } = await roulette();
     const r = await t.ok("POST", "/exchange", { seat: annSeat, kind: "ai" });
-    expect(["conservative", "aggressive", "erratic"]).toContain(r.state.players.find((p: any) => p.id === r.playerId).aiOptions.style);
+    expect(["conservative", "aggressive", "erratic"]).toContain(r.state.players.find((p: any) => p.id === r.playerId).aiOptions.character);
   });
 
   it("for a seat an AI player has, aiOptions change its options; without them it is still refused", async () => {
     const { aiId, aiSeat } = await roulette();
     expect((await t.api("POST", "/exchange", { seat: aiSeat, kind: "ai" })).status).toBe(409);
-    const r = await t.ok("POST", "/exchange", { seat: aiSeat, kind: "ai", aiOptions: { style: "erratic" } });
+    const r = await t.ok("POST", "/exchange", { seat: aiSeat, kind: "ai", aiOptions: { character: "erratic" } });
     expect(r.playerId).toBe(aiId); // the same AI player, playing differently from its next move
-    expect(r.state.players.find((p: any) => p.id === aiId).aiOptions).toMatchObject({ style: "erratic" });
-    expect(t.host.table.runtime!.log.findLast((r: any) => r.t === "aiOptions")).toMatchObject({ t: "aiOptions", seat: aiSeat, aiOptions: { style: "erratic" } });
-    expect((await t.api("POST", "/exchange", { seat: aiSeat, kind: "ai", aiOptions: { style: "nope" } })).status).toBe(400);
+    expect(r.state.players.find((p: any) => p.id === aiId).aiOptions).toMatchObject({ character: "erratic" });
+    expect(t.host.table.runtime!.log.findLast((r: any) => r.t === "aiOptions")).toMatchObject({ t: "aiOptions", seat: aiSeat, aiOptions: { character: "erratic" } });
+    expect((await t.api("POST", "/exchange", { seat: aiSeat, kind: "ai", aiOptions: { character: "nope" } })).status).toBe(400);
   });
 });
 
@@ -102,7 +102,7 @@ describe("the game holds while an exchange window is open (D-352)", () => {
     const { annSeat } = await roulette();
     await hold({ id: "w1", seat: annSeat });
     await sleep(50);
-    const r = await t.ok("POST", "/exchange", { seat: annSeat, kind: "ai", aiOptions: { style: "aggressive" } });
+    const r = await t.ok("POST", "/exchange", { seat: annSeat, kind: "ai", aiOptions: { character: "aggressive" } });
     expect(r.state.phase).toBe("paused"); // still held: the window is open
     await hold({ id: "w1", open: false });
     expect((await state()).phase).toBe("active");

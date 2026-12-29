@@ -1,7 +1,7 @@
 {
  "id": "orbit-burn",
  "name": "Orbit Burn",
- "version": "2026.12.25.1",
+ "version": "2026.12.29.1",
  "repo": "klaushofrichter/extra-games",
  "path": "games/orbit-burn",
  "licence": "MIT",
@@ -17,6 +17,16 @@
     "values": [
      "Easy",
      "Normal"
+    ]
+   },
+   {
+    "label": "Character",
+    "values": [
+     "Steady",
+     "Bully",
+     "Saver",
+     "Early bird",
+     "Daredevil"
     ]
    }
   ]
