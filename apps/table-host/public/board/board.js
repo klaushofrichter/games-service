@@ -1565,6 +1565,11 @@ const pulldown = (attr, options, label) =>
   pickWrap(`<select class="pulldown" ${attr} aria-label="${esc(label)}">${options.map((op) => `<option value="${esc(op.value)}" ${op.on ? "selected" : ""}>${esc(op.label)}</option>`).join("")}</select>`);
 /** The chosen game's settings fields from its manifest (D-090), or none. */
 const gameFields = () => (state.game && games.find((x) => x.id === state.game.id)?.settings) || [];
+/** Draw now, and once what was started (a promise, or nothing) has come to its end. */
+function redrawAfter(started, draw) {
+  draw();
+  Promise.resolve(started).catch(() => {}).then(draw);
+}
 function openSettings() {
   if (settingsOverlay) return;
   const o = (settingsOverlay = document.createElement("div"));
@@ -1721,6 +1726,8 @@ function openSettings() {
   // A game's own items show the game's view (Backgammon's Undo for both players): a change made here comes back as a
   // game update, not a lobby state, so redraw on those too (D-215).
   const unsubView = onGameView(draw);
+  /** A game's own item was used: it shows its new value at once, and what came of it (a choice the table refused, D-517). */
+  const used = (it, value) => redrawAfter(it.onChange?.(value), () => o.isConnected && draw());
   fsDoc.addEventListener("fullscreenchange", draw);
   o.addEventListener("input", (e) => {
     if (e.target.dataset?.volume === undefined) return;
@@ -1737,7 +1744,7 @@ function openSettings() {
       if (f && sel.value !== String(state.game.settings?.[f.key] ?? f.default)) act("POST", "/game/settings", { settings: settingPatch(f.key, sel.value) });
     } else if (sel.dataset.itemSelect !== undefined) {
       const it = items[Number(sel.dataset.itemSelect)];
-      it?.onChange?.(it.options[Number(sel.value)].value);
+      if (it) used(it, it.options[Number(sel.value)].value);
     }
   });
   o.addEventListener("click", (e) => {
@@ -1793,10 +1800,10 @@ function openSettings() {
     }
     const it = items[Number(b.dataset.item)];
     if (!it || b.dataset.item === undefined) return;
-    if (it.type === "toggle") it.onChange?.(!it.value);
-    else if (it.type === "button") it.onChange?.();
-    else if (it.type === "number") openNumberPad(it.label, it.value ?? "", { min: it.min ?? 0, max: it.max }, (n) => it.onChange?.(n));
-    else it.onChange?.(it.type === "swatches" ? it.options[Number(b.dataset.val)] : it.options[Number(b.dataset.val)].value);
+    if (it.type === "toggle") used(it, !it.value);
+    else if (it.type === "button") used(it);
+    else if (it.type === "number") openNumberPad(it.label, it.value ?? "", { min: it.min ?? 0, max: it.max }, (n) => used(it, n));
+    else used(it, it.type === "swatches" ? it.options[Number(b.dataset.val)] : it.options[Number(b.dataset.val)].value);
   });
   overlayRoot.appendChild(o);
 }
@@ -3142,7 +3149,7 @@ function openAdvanced() {
     const b = e.target.closest("button");
     if (e.target === o || b?.dataset.closeOverlay !== undefined) return close();
     const tool = b?.dataset.gameTool !== undefined && gameTools[Number(b.dataset.gameTool)];
-    if (tool) return void (tool.type === "toggle" ? tool.onChange?.(!tool.value) : tool.onChange?.());
+    if (tool) return void redrawAfter(tool.type === "toggle" ? tool.onChange?.(!tool.value) : tool.onChange?.(), () => o.isConnected && draw());
     const a = b?.dataset.adv;
     if (a === "sim") return (close(), openSimulation());
     if (a === "logs") return (close(), openGameLogs());
@@ -3574,7 +3581,7 @@ function onState(fn) {
   stateListeners.add(fn);
   return () => stateListeners.delete(fn);
 }
-/** Called after the game's board got a new view (the settings window, D-215). */
+/** Called after the game's board got a new view (the settings window, D-215) or what the game keeps changed (D-517). */
 const gameViewListeners = new Set();
 function onGameView(fn) {
   gameViewListeners.add(fn);
@@ -4105,7 +4112,9 @@ function connect() {
     // The game's data on the table changed (D-302): from a phone, or the Game data window.
     if (m.ch === "store" && m.type === "changed") {
       if (m.payload?.reset) onGameDataReset?.();
-      return void game?.store?.changed(m.payload);
+      game?.store?.changed(m.payload);
+      for (const fn of gameViewListeners) fn(); // a choice the game keeps there may stand in the settings (D-517)
+      return;
     }
     if (m.ch === "lobby" && m.type === "state") {
       if (freshSocket) {
