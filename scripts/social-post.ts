@@ -55,12 +55,16 @@ async function checkInstagram(token: string) {
 
 /** `entry: false`: a post without a news entry, such as the introduction; its id begins with its day all the same. */
 export interface Post { id: string; text: string; alt: string; entry?: false }
-/** The parts of a text that can be tapped: its links and hashtags, by their place in bytes, as Bluesky wants them. */
-export function facets(text: string) {
+/** The accounts a text names. */
+export const mentions = (text: string) => [...text.matchAll(/(?<=^|\s)@((?:[a-z0-9-]+\.)+[a-z]+)/g)].map((m) => m[1]!);
+/** The parts of a text that can be tapped: its links, hashtags and mentions, by their place in bytes, as Bluesky wants them. `dids`: the accounts behind the handles. */
+export function facets(text: string, dids: Record<string, string> = {}) {
   const bytes = (s: string) => Buffer.byteLength(s), out: { index: { byteStart: number; byteEnd: number }; features: Record<string, string>[] }[] = [];
-  for (const m of text.matchAll(/(?<=^|\s)(?:games\.skylar\.technology[^\s]*|#[A-Za-z]\w*)/g)) {
+  for (const m of text.matchAll(/(?<=^|\s)(?:games\.skylar\.technology[^\s]*|#[A-Za-z]\w*|@(?:[a-z0-9-]+\.)+[a-z]+)/g)) {
+    const did = m[0].startsWith("@") ? dids[m[0].slice(1)] : "";
+    if (did === undefined) throw new Error(`nobody is known as ${m[0]}`);
     const byteStart = bytes(text.slice(0, m.index)), index = { byteStart, byteEnd: byteStart + bytes(m[0]) };
-    out.push({ index, features: [m[0].startsWith("#") ? { $type: "app.bsky.richtext.facet#tag", tag: m[0].slice(1) } : { $type: "app.bsky.richtext.facet#link", uri: `https://${m[0]}` }] });
+    out.push({ index, features: [did ? { $type: "app.bsky.richtext.facet#mention", did } : m[0].startsWith("#") ? { $type: "app.bsky.richtext.facet#tag", tag: m[0].slice(1) } : { $type: "app.bsky.richtext.facet#link", uri: `https://${m[0]}` }] });
   }
   return out;
 }
@@ -75,8 +79,8 @@ export function faults(p: Post): string[] {
   ];
 }
 /** The post as Bluesky keeps it, on the entry's day at 9 in the morning, US Central, when entries come out. */
-export const record = (p: Post, image: unknown) => ({
-  $type: "app.bsky.feed.post", text: p.text, createdAt: `${p.id.slice(0, 10)}T15:00:00.000Z`, langs: ["en"], facets: facets(p.text),
+export const record = (p: Post, image: unknown, dids: Record<string, string> = {}) => ({
+  $type: "app.bsky.feed.post", text: p.text, createdAt: `${p.id.slice(0, 10)}T15:00:00.000Z`, langs: ["en"], facets: facets(p.text, dids),
   embed: { $type: "app.bsky.embed.images", images: [{ image, alt: p.alt, aspectRatio: { width: 1080, height: 1350 } }] },
 });
 
@@ -95,12 +99,14 @@ async function postBluesky(password: string) {
   }
   for (const p of posts) {
     if (have.has(p.id)) { console.log(`there already: ${p.id}`); continue; }
+    const dids: Record<string, string> = {};
+    for (const h of mentions(p.text)) dids[h] = String((await ask(`Bluesky: who is @${h}`, `${s.server}/xrpc/com.atproto.identity.resolveHandle?handle=${h}`, { headers: { authorization } })).did);
     const pic = await fetch(`https://raw.githubusercontent.com/klaushofrichter/games-service/instagram-pictures/${p.id}.jpg`, { signal: AbortSignal.timeout(30_000) });
     if (!pic.ok) throw new Error(`${p.id}: no picture on the branch instagram-pictures (${pic.status})`);
     const bytes = await pic.arrayBuffer();
     if (bytes.byteLength > 2_000_000) throw new Error(`${p.id}: its picture is larger than 2 MB`);
     const { blob } = await ask("Bluesky picture", `${s.server}/xrpc/com.atproto.repo.uploadBlob`, { method: "POST", headers: { authorization, "content-type": "image/jpeg" }, body: bytes });
-    const made = await ask("Bluesky post", `${s.server}/xrpc/com.atproto.repo.createRecord`, { method: "POST", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify({ repo: s.did, collection: "app.bsky.feed.post", record: record(p, blob) }) });
+    const made = await ask("Bluesky post", `${s.server}/xrpc/com.atproto.repo.createRecord`, { method: "POST", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify({ repo: s.did, collection: "app.bsky.feed.post", record: record(p, blob, dids) }) });
     console.log(`posted: ${p.id} https://bsky.app/profile/${s.handle}/post/${String(made.uri).split("/").at(-1)}`);
   }
 }
