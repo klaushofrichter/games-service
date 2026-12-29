@@ -71,6 +71,7 @@ CHECKS=(
   "4   18  next_hand.py"
   "3    3  join_restart.py"
   "4    5  local_table.py"
+  "3   30  game_key_page.py"
   "4   72  request_join.py"
   "2   45  lobby.py"
   "4   60  lobby_fits.py"

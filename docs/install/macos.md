@@ -304,7 +304,8 @@ made there is kept as always, and holds until the table is started again with th
 
 No GitHub account? Klaus Hofrichter, who runs Game Table, can give you a **game key** for the private games instead. The
 starter then downloads them from games.skylar.technology, and they keep working after the key expires:
-[Private games with a game key](private-games.md).
+[Private games with a game key](private-games.md). The easiest way: **Settings › Private games › Enter a game key…** on the board,
+pasted there or sent from a phone.
 
 ## Remote players: the Game Table service
 

@@ -109,17 +109,19 @@ export function privateGamesOf(json: string | undefined): PrivateGames | undefin
 export interface ComputerPage {
   url: string;
   label: string;
+  /** The page is about private games only (an installed package's, D-516): the board offers it with them. */
+  games?: true;
 }
 
 /**
  * TABLE_COMPUTER_PAGE and TABLE_COMPUTER_PAGE_LABEL as a page of the computer (D-414), or undefined. Only a page on
  * this computer (http on localhost or 127.0.0.1): the board opens it in its own window, where nothing else is reachable.
  */
-export function computerPageOf(url: string | undefined, label: string | undefined): ComputerPage | undefined {
+export function computerPageOf(url: string | undefined, label: string | undefined, games = false): ComputerPage | undefined {
   if (!url) return undefined;
   const page = localPage("TABLE_COMPUTER_PAGE", url, "http://localhost:PORT/ or http://127.0.0.1:PORT/");
   const words = (label ?? "").trim().slice(0, 60);
-  return { url: page, label: words || "Settings of this computer" };
+  return { url: page, label: words || "Settings of this computer", ...(games ? { games: true } : {}) };
 }
 
 export interface TableConfig {

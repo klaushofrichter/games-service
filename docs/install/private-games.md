@@ -36,7 +36,15 @@ once (**Revoke**: it downloads nothing more, the games already downloaded keep w
 ## Use it
 
 You need Game Table installed first: follow the install guide for [Windows](windows.md), [macOS](macos.md) or
-[Linux](linux.md). Then download the private games once and keep the key for later starts:
+[Linux](linux.md).
+
+**On the board:** open **Settings** (the gear) and tap **Enter a game key…** under *Private games* (or **Advanced › This
+computer**). Paste the key there and press **Download**; or tap **Type it on a phone…**, scan the code with a phone on the
+same network, and send the key from there. Then tap **Restart the table with the games**: the board comes back by itself,
+with the private games. A game that is on ends. The key is kept for later starts, and **Forget the key…** on the same page
+removes it with its games. The button is on the table's own screen only, from version 2026.12.28.6 on.
+
+**With a command**, for a script or an older version, download the private games once and keep the key for later starts:
 
 | System | Command |
 | --- | --- |

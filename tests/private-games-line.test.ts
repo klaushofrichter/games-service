@@ -58,6 +58,6 @@ describe("the board's private games line (D-417)", () => {
     expect(row).toContain("if (!pg || REMOTE) return \"\";");
     expect(row).toContain("pg.key.prefix");
     expect(row).toContain("PRIVATE_GAMES_GUIDE");
-    expect(js).toContain('const PRIVATE_GAMES_GUIDE = "https://games.skylar.technology/docs/install/private-games.md";');
+    expect(js).toContain('const PRIVATE_GAMES_GUIDE = "https://games.skylar.technology/docs/install/private-games";');
   });
 });
