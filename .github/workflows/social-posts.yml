@@ -20,3 +20,9 @@ jobs:
       - run: node scripts/social-post.ts bluesky
         env:
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+      # The accounts, reading only; a token that doesn't work here holds nothing up.
+      - run: node scripts/social-post.ts check
+        continue-on-error: true
+        env:
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
