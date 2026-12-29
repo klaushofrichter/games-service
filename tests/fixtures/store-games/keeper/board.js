@@ -19,5 +19,11 @@ export function mount(root, ctx) {
     load();
   });
   load();
-  return { update() {}, destroy: () => off?.() };
+  // A switch kept there too, for the settings window (D-517): `large` for everybody, `plain` for developers (Advanced).
+  const on = { large: false, plain: false };
+  const read = async () => { for (const k of Object.keys(on)) on[k] = (await ctx.store?.get(k)) ?? false; };
+  read();
+  const heard = ctx.store?.onChange((k, v) => (k in on ? (on[k] = v ?? false) : k === null && read()));
+  const item = (key, label, more) => ({ type: "toggle", label, value: on[key], onChange: (v) => ((on[key] = v), ctx.store?.set(key, v)), ...more });
+  return { update() {}, settings: () => [item("large", "Large favourites"), item("plain", "Plain favourites", { developer: true })], destroy: () => (off?.(), heard?.()) };
 }

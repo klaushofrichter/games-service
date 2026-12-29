@@ -6,7 +6,8 @@
   - Advanced › Game data lists Keeper; Export saves a file named with the date and time, holding the favourites;
     Delete (after asking) empties the list; Import of the exported file (after asking) brings it back, and the game
     shows the favourites again;
-  - a game without `storage` gets no store.
+  - a game without `storage` gets no store;
+  - a game's switch kept that way turns over with every tap in Settings and in Advanced, and follows the phone (D-517).
 
 A Table Host of its own (port 8152), without the cloud service.
   python3 scripts/e2e/game_data.py out/
@@ -130,6 +131,27 @@ try:
 
         play("keeper", phone)
         wait(lambda: blist.count() and blist.inner_text() == "board 1, phone 2", 15, "the imported favourites in the game")
+
+        # A switch whose value the game keeps there (D-517): every tap turns it over and it shows that, in Settings and in
+        # Advanced; a change from the phone shows while the window is open.
+        for opener, panel, label, key in (("#settings-button", ".overlay.settings", "Large favourites", "large"), ("#tools-button", ".overlay.advanced", "Plain favourites", "plain")):
+            board.click(opener)
+            switch = board.locator(f"{panel} .row", has_text=label).locator("[role=switch]")
+            switch.wait_for()
+            shown = lambda: switch.get_attribute("aria-checked") == "true"
+            kept = lambda: bool(a("GET", "/game-data/keeper")["data"].get(key))
+            assert not shown() and not kept(), f"{label} is on at first"
+            for tap in range(1, 5):
+                switch.click()
+                want = tap % 2 == 1
+                wait(lambda: shown() == want, 3, f"{label} to show {'on' if want else 'off'} after tap {tap}")
+                wait(lambda: kept() == want, 3, f"the table to keep {label} {'on' if want else 'off'} after tap {tap}")
+            if key == "large":
+                phone.locator(".keeper-large").click()
+                wait(shown, 5, "the open settings to show the phone's change")
+                phone.locator(".keeper-large").click()
+                wait(lambda: not shown(), 5, "the open settings to show the phone's second change")
+            board.click(f"{panel} [data-close-overlay]")
         br.close()
 finally:
     proc.terminate()
