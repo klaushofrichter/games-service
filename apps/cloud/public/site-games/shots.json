@@ -1040,7 +1040,7 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "An island is finished, and two players with one flag each share it: 16 points for both."
+   "caption": "An island is finished, and two players with one flag each share it: 18 points for both."
   },
   {
    "src": "/site/games/leeward/lighthouse.webp",
@@ -1068,7 +1068,7 @@
    "width": 1600,
    "height": 900,
    "kind": "board",
-   "caption": "Awards and Results, as a sea chart: fourteen awards, from Island Chief to Washed Ashore."
+   "caption": "Awards and Results, as a sea chart: who had the largest island, the longest bridge, the best turn, and more."
   }
  ],
  "fm1-synth": [
