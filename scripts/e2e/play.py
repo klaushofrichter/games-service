@@ -639,88 +639,120 @@ def dialogs(browser, board):
     time.sleep(0.4)  # the border fades in: the seat is the same element as before (D-490)
     ring = board.eval_on_selector("#seats .seat.selected", "(e) => getComputedStyle(e).boxShadow")
     assert rgb(colour) in ring and "4px" in ring, f"selected card: {ring}, colour {colour}"
-    board.click(f"[data-config='{ai}']")
-    board.wait_for_selector(".dialog.form select[name=style]")
-    board.select_option(".dialog select[name=style]", "aggressive")
-    shot(board, "ai-dialog")
-    board.click(".dialog [data-x=yes]")
+    # How it plays is chosen right there, without a window or a Save (D-523): by the list a finger opens.
+    menu = f"#seat-menu [data-player='{ai}']"
+    board.wait_for_selector(f"{menu} select[name=character]")
+    board.click(f"{menu} .pick-cover")
+    board.click(f"{menu} .pick-menu [data-val=aggressive]")
     time.sleep(0.5)
+    assert board.locator(f"{menu} select").input_value() == "aggressive" and board.locator(".dialog").count() == 0, "the small window went with the choice"
+    shot(board, "ai-menu")
     st = api("GET", "/state")
-    assert next(p for p in st["players"] if p["id"] == ai)["aiOptions"] == {"style": "aggressive"}
+    assert next(p for p in st["players"] if p["id"] == ai)["aiOptions"] == {"character": "aggressive"}
     shot(board, "ready-with-ai")
-    # D-230: leaving the AI player's window deselects it; so does a tap beside the seats.
-    assert board.locator("#seats .seat.selected").count() == 0, "the AI player stayed selected after its window"
-    board.locator(".seat").nth(seat).click()
+    # Random draws another character at once, and the AI player's box shows which (D-524).
+    board.click(f"{menu} .pick-cover")
+    board.click(f"{menu} .pick-menu button:has-text('Random')")
+    wait(lambda: next(p for p in api("GET", "/state")["players"] if p["id"] == ai)["aiOptions"]["character"] in ("conservative", "erratic"), 5, "a character by chance")
+    got = next(p for p in api("GET", "/state")["players"] if p["id"] == ai)["aiOptions"]["character"]
+    wait(lambda: got.capitalize() in board.locator(".seat.selected .ai-plays").inner_text(), 5, "the box to show the character drawn")
+    # D-230: a tap beside the seats deselects it.
     board.wait_for_selector("#seats .seat.selected")
     board.locator("#center .main .eyebrow").first.click()
     time.sleep(0.2)
     assert board.locator("#seats .seat.selected").count() == 0, "a tap beside the seats kept the selection"
-    # D-103: the AI player's window removes it (after a confirmation); Cancel there keeps it.
-    board.locator(".seat").nth(seat).click()
-    board.click(f"[data-config='{ai}']")
-    board.wait_for_selector(".dialog.form [data-x=remove]")
-    shot(board, "ai-dialog-remove")
-    board.click(".dialog.form [data-x=remove]")
+    # D-103: the same small window removes it (after a confirmation); Cancel there keeps it.
+    if not board.locator(menu).count():
+        board.locator(".seat").nth(seat).click()
+    board.click(f"{menu} [data-remove]")
     board.wait_for_selector(".dialog:not(.form) [data-x=no]")
     board.click(".dialog [data-x=no]")
     time.sleep(0.3)
     assert any(p["id"] == ai for p in api("GET", "/state")["players"]), "cancelling must keep the AI player"
-    board.locator(".seat").nth(seat).click()
-    board.click(f"[data-config='{ai}']")
-    board.click(".dialog.form [data-x=remove]")
+    if not board.locator(menu).count():
+        board.locator(".seat").nth(seat).click()
+    board.click(f"{menu} [data-remove]")
     board.click(".dialog:not(.form) [data-x=yes]")
     wait(lambda: all(p["id"] != ai for p in api("GET", "/state")["players"]), 5, "the AI player to leave")
-    # and before any game is chosen: the window opens (no options yet) and still removes
+    # and before any game is chosen: there is nothing to choose yet, only Remove
     api("POST", "/game/close")
     ai2 = api("POST", "/ai", {})["playerId"]
     time.sleep(0.4)
     seat2 = next(p["seat"] for p in api("GET", "/state")["players"] if p["id"] == ai2)
     board.locator(".seat").nth(seat2).click()
-    board.click(f"[data-config='{ai2}']")
-    board.wait_for_selector(".dialog.form >> text=Pick a game to choose how it plays.")
-    board.click(".dialog.form [data-x=remove]")
+    assert board.locator("#seat-menu .seat-menu-field").count() == 0
+    board.click(f"#seat-menu [data-remove='{ai2}']")
     board.click(".dialog:not(.form) [data-x=yes]")
     wait(lambda: all(p["id"] != ai2 for p in api("GET", "/state")["players"]), 5, "the second AI player to leave")
-    # The Up next chips: frame and dot in each player's colour, a ring until ready; offline, no dot and a red
-    # background; tapping a chip offers Remove, online or not.
+    # A chosen game has no list of names beside the boxes (D-523): a tap on a person's box offers Remove, online or not.
     api("POST", "/game/select", {"gameId": "roulette", "settings": {}})
     mira = join(browser, "Mira")
-    board.wait_for_selector(".ready-list .chip.player:has-text('Mira')")
-    for p in api("GET", "/state")["players"]:
-        if p["seat"] is None:
-            continue
-        chip = board.locator(f".ready-list [data-chip='{p['id']}']")
-        frame, dot = chip.evaluate("(e) => [getComputedStyle(e).borderTopColor, getComputedStyle(e.querySelector('.dot')).boxShadow]")
-        assert frame == rgb(p["color"]) and rgb(p["color"]) in dot, f"{p['name']}: frame {frame}, dot {dot}, colour {p['color']}"
-    # An AI player's chip opens its window, the same as Configure for its seat, with Remove (D-342).
-    bot = api("POST", "/ai", {})["playerId"]
-    board.click(f".ready-list [data-chip='{bot}']")
-    board.wait_for_selector(".dialog.form [data-x=remove]")
-    shot(board, "ready-chip-ai")
-    board.click(".dialog.form [data-x=remove]")
-    board.click(".dialog:not(.form) [data-x=yes]")
-    wait(lambda: all(p["id"] != bot for p in api("GET", "/state")["players"]), 5, "the AI player from its chip to leave")
+    find = lambda name: next(p for p in api("GET", "/state")["players"] if p["name"] == name)
+    box = lambda name: board.locator("#seats > .seat").nth(find(name)["seat"])
+
+    def ask_out(name):
+        """Tap the player's box and Remove there; a tap beside the seats puts the small window away again."""
+        box(name).click()
+        board.click(f"#seat-menu [data-remove='{find(name)['id']}']")
+    wait(lambda: "Not ready" in box("Mira").inner_text(), 5, "Mira's box to say she isn't ready")
+    assert board.locator(".ready-list, .chip.player").count() == 0
     mira.context.close()  # Mira's phone drops: her seat is held for the grace period
-    board.wait_for_selector(".ready-list .chip.player.away:has-text('Mira')")
-    away = board.locator(".ready-list .chip.player.away")
-    assert away.locator(".dot").count() == 0, "an offline chip has no dot"
-    assert away.evaluate("(e) => getComputedStyle(e).backgroundColor") == "rgba(210, 87, 74, 0.38)"
-    shot(board, "ready-chips-offline")
-    away.click()
+    wait(lambda: "away" in box("Mira").get_attribute("class") and "Reconnecting" in box("Mira").inner_text(), 10, "Mira's box to show she is away")
+    shot(board, "ready-offline")
+    ask_out("Mira")
     board.wait_for_selector(".dialog:has-text('Remove Mira?')")
     board.click(".dialog [data-x=yes]")
     wait(lambda: all(p["name"] != "Mira" for p in api("GET", "/state")["players"]), 5, "Mira to be removed")
     # Klaus is now the last player at the table, with a game chosen (D-118): the board says he can't be removed
     # instead of asking.
-    klaus = next(p for p in api("GET", "/state")["players"] if p["name"] == "Klaus")
-    board.click(f".ready-list [data-chip='{klaus['id']}']")
+    ask_out("Klaus")
     board.wait_for_selector(".toast:has-text('Klaus is the last player at the table')")
     assert board.locator(".dialog").count() == 0, "no Remove dialog for the last player at the table"
     assert any(p["name"] == "Klaus" for p in api("GET", "/state")["players"])
+    box("Klaus").click()  # (the same box again puts the small window away)
+    # Swap seats (D-523): another box shows its own player's window; only after "Swap seats" a tap swaps, or takes an open seat.
+    bot = api("POST", "/ai", {})["playerId"]
+    seats = lambda: {p["id"]: p["seat"] for p in api("GET", "/state")["players"]}
+    before, me = seats(), find("Klaus")["id"]
+    plate = lambda seat: board.locator("#seats > .seat").nth(seat)
+    plate(before[me]).click()
+    dot = board.eval_on_selector("#seat-menu .pdot", "(e) => getComputedStyle(e).backgroundColor")
+    assert dot == rgb(find("Klaus")["color"]), f"the dot before the name: {dot}"
+    plate(before[bot]).click()
+    board.wait_for_selector(f"#seat-menu [data-player='{bot}']")
+    assert seats() == before, "a tap on another box swapped the seats"
+    board.click("#seat-menu [data-swap]")
+    board.wait_for_selector("#seat-menu .seat-menu-hint")
+    time.sleep(0.6)  # (the glow fades in)
+    glow = board.eval_on_selector_all("#seats > .seat:not(.selected)", "(l) => l.map((e) => getComputedStyle(e).boxShadow.includes('3px'))")
+    assert all(glow), f"the seats to swap with glow: {glow}"
+    shot(board, "swap-seats")
+    plate(before[me]).click()
+    wait(lambda: seats()[me] == before[bot] and seats()[bot] == before[me], 5, "the two to swap seats")
+    assert board.locator("#seat-menu").is_hidden()
+    free = next(i for i in range(len(api("GET", "/state")["seatEdges"])) if i not in seats().values())
+    plate(before[bot]).click()
+    board.click("#seat-menu [data-swap]")
+    plate(free).click()
+    wait(lambda: seats()[me] == free, 5, "Klaus to take the open seat")
+    api("DELETE", f"/players/{bot}")
+    wait(lambda: bot not in seats(), 5, "the AI player to leave")
+    # A message stands at the edge the board faces and is read from there, and it turns with the board (D-525).
+    lies = """() => { const t = [...document.querySelectorAll('.toast')].at(-1), r = t.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(t).transform);
+      const near = { west: r.left, north: r.top, east: innerWidth - r.right, south: innerHeight - r.bottom };
+      return [t.dataset.edge, Object.entries(near).sort((a, b) => a[1] - b[1])[0][0], Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI), Math.min(...Object.values(near)) >= 0]; }"""
+    for edge, turn in (("west", 90), ("north", 180), ("east", -90), ("south", 0)):
+        api("POST", "/face", {"edge": edge})
+        time.sleep(0.3)
+        ask_out("Klaus")
+        board.wait_for_selector(f".toast[data-edge={edge}]")
+        got = board.evaluate(lies)
+        assert got[:2] == [edge, edge] and abs(got[2]) == abs(turn) and got[3], f"the message, facing {edge}: {got}"
+        shot(board, f"toast-{edge}")
+        box("Klaus").click()
     # An online player can be removed while someone else is at the table: Cancel keeps him.
     second = join(browser, "Lea")
-    lea = next(p for p in api("GET", "/state")["players"] if p["name"] == "Lea")
-    board.click(f".ready-list [data-chip='{lea['id']}']")
+    ask_out("Lea")
     board.click(".dialog [data-x=no]")
     time.sleep(0.3)
     assert any(p["name"] == "Lea" for p in api("GET", "/state")["players"])

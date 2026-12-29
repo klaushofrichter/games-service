@@ -2,7 +2,7 @@
   python3 scripts/e2e/table_rules.py out/
 
 A Table Host of its own (port 8143) with a "minute" of one second (AWAY_TO_AI_MINUTE_MS). Ann chooses Roulette. The
-settings window has the Table rules group: Off/3 min/5 min and the switch for different play styles (on). The board
+settings window has the Table rules group: Off/3 min/5 min and the switch for different characters (on). The board
 sets 3 minutes and turns the switch off; the state follows. During the game the group is locked and says the values.
 Ann's phone goes away: after three "minutes" an AI player, "Ann (AI)", takes her seat and the game goes on.
 """

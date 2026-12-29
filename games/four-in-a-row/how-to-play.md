@@ -30,7 +30,7 @@ When two people sit opposite each other at the table, the field turns smoothly t
 ## Solo and two-player play
 
 - **Two people:** both scan the join code, sit opposite on south and north, and tap Ready.
-- **One person vs. AI:** sit at the table and add an AI player in the lobby. Choose **Strength** (*Easy*, *Medium*, or *Hard*).
+- **One person vs. AI:** sit at the table and add an AI player in the lobby. Choose **Level** (*Easy*, *Medium*, or *Hard*).
 
 ## Time limit
 

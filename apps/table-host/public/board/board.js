@@ -273,6 +273,7 @@ let state = null;
 let games = [];
 let gameMsg = null; // last game.board message
 let selectedPlayer = null;
+let swapping = null; // the selected player's id while the next tap on a seat swaps (D-523)
 
 // ---------- API ----------
 /** A call to the table's API; a refusal shows its reason as a toast (except for the statuses in `quiet`) and throws. */
@@ -291,13 +292,23 @@ async function api(method, path, body, { quiet = [] } = {}) {
 }
 const act = (method, path, body) => api(method, path, body).catch(() => {});
 
-/** A short message at the bottom of the board; a longer one, such as a refusal that says why (D-397), stays longer. */
+/** A short message at the edge the board faces (D-525); a longer one, such as a refusal that says why (D-397), stays longer. */
 function toast(msg) {
   const t = document.createElement("div");
   t.className = "toast";
   t.textContent = msg;
   document.body.appendChild(t);
+  placeToast(t);
   setTimeout(() => t.remove(), Math.max(3500, String(msg).length * 50));
+}
+/** Along the edge the board faces, to be read from there, like the windows; also when the board turns meanwhile (render). */
+function placeToast(t) {
+  const edge = state ? overlayEdge() : "south";
+  if (t.dataset.edge === edge) return;
+  t.dataset.edge = edge;
+  const off = 24 + t.offsetHeight / 2; // its middle's way from that edge
+  const [x, y] = { south: ["50%", `calc(100% - ${off}px)`], north: ["50%", `${off}px`], west: [`${off}px`, "50%"], east: [`calc(100% - ${off}px)`, "50%"] }[edge];
+  Object.assign(t.style, { left: x, top: y, bottom: "auto", transform: `translate(-50%, -50%) rotate(${ROT[edge]}deg)` });
 }
 
 // Dialogs and overlays face the current front edge, like the rest of the board. The overlay root lies outside the
@@ -577,8 +588,16 @@ function settingActive(f, values, fields = []) {
     return [].concat(want).map(String).includes(String(v));
   });
 }
-/** What a choice means (D-246): a setting's `hints` for its value, e.g. a board's description; "" without one. */
-const hintFor = (f, v) => (f.hints && f.hints[String(v)]) || "";
+/**
+ * What a choice means (D-246): a setting's `hints` for its value, e.g. a board's description; "" without one. A number's
+ * hints hold from their value up to the next one (D-524): Chess's "1200" also says what 1300 is like.
+ */
+const hintFor = (f, v) => {
+  if (!f.hints) return "";
+  if (f.type !== "int" && f.type !== "number") return f.hints[String(v)] || "";
+  const from = Object.keys(f.hints).map(Number).filter((n) => n <= Number(v));
+  return from.length ? f.hints[String(Math.max(...from))] : "";
+};
 // How a setting's value reads (D-248), `labelFor`, comes from picture-choice.js, which needs it for its cards.
 
 /**
@@ -750,7 +769,7 @@ function settingPatch(key, value) {
 
 /**
  * A small form for manifest-described fields (game settings, AI options). Resolves with the values,
- * or null when cancelled. With `removeLabel`, a red button on the left resolves with "remove" (D-103).
+ * or null when cancelled.
  */
 /** Plain text with its https:// links as links (opening a new tab), for a game's notes. */
 const linkified = (text) => esc(text).replace(/https:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
@@ -775,7 +794,7 @@ function withSettings(text, fields = [], values = {}, { hints = true } = {}) {
 /** Settings whose meaning the description shows as `{key.hint}` (D-249): no second copy under the field. */
 const hintsInText = (text) => new Set([...String(text ?? "").matchAll(/\{(\w+)\.hint\}/g)].map((m) => m[1]));
 
-function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLabel = null, note = "", game = null) {
+function formDialog(title, intro, fields, values = {}, okLabel = "OK", note = "", game = null) {
   // Pictures of a picture choice (D-373) come from the game's assets: the game being chosen, else the chosen game's
   // (an AI player's options).
   const pictureGame = game ?? games.find((x) => x.id === state?.game?.id) ?? null;
@@ -810,7 +829,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
     d.innerHTML = `<div class="dialog form"><h2>${esc(title)}</h2>${intro ? `<div class="muted form-intro">${esc(withSettings(intro, fields, values))}</div>` : ""}
       <div class="fields">${fields.map((f, i) => `${heads[i] ? `<div class="fields-group" data-group="${esc(heads[i].id)}"><div class="eyebrow">${esc(heads[i].title)}</div>${heads[i].note ? `<div class="faint">${esc(heads[i].note)}</div>` : ""}</div>` : ""}<label ${settingActive(f, now, fields) ? "" : "hidden"}><span>${esc(f.label ?? f.key)}</span>${input(f)}${f.hints && !inIntro.has(f.key) ? `<small class="field-hint" data-hint="${f.key}">${esc(hintFor(f, now[f.key] ?? f.default))}</small>` : ""}</label>`).join("") || `<div class="faint">${state?.game ? "Nothing to set for this game." : "Pick a game to choose how it plays."}</div>`}</div>
       ${note ? `<div class="faint form-note">${linkified(note)}</div>` : ""}
-      <div class="actions">${removeLabel ? `<button class="danger" data-x="remove" style="margin-right:auto">${esc(removeLabel)}</button>` : ""}<button data-x="no">Cancel</button><button class="primary" data-x="yes">${esc(okLabel)}</button></div></div>`;
+      <div class="actions"><button data-x="no">Cancel</button><button class="primary" data-x="yes">${esc(okLabel)}</button></div></div>`;
     // The description follows the settings while they change (D-238): "first to 8 points" as 8 is typed.
     const introEl = () => d.querySelector(".form-intro");
     const current = () => Object.fromEntries(fields.map((f) => {
@@ -890,7 +909,7 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
     d.addEventListener("click", (e) => {
       const x = e.target.closest("button")?.dataset.x;
       if (!x && e.target !== d) return;
-      let out = x === "remove" ? "remove" : null;
+      let out = null;
       if (x === "yes") {
         // A number out of range says so in a message to acknowledge, and the form stays open on that field (D-146).
         for (const f of fields) {
@@ -922,6 +941,18 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", removeLab
 
 /** A choice's Random in the window that chooses a game (D-392); sent to the table as `{ random: true }`. */
 const RANDOM_START = "(random)";
+/** A character, or a choice the table draws by itself (D-524): an AI player's list offers Random, too, and it draws one at once. */
+const drawable = (f) => f.type === "enum" && f.values?.length > 1 && (f.random || f.key === "character");
+/** One of its values by chance: not the one the AI player has, and none another AI player at the table has while any is left. */
+function drawn(f, p) {
+  const taken = new Set(state.rules?.distinctAiStyles === false ? [] : state.players.filter((q) => q.kind === "ai" && q.seat !== null && q.id !== p.id).map((q) => String(q.aiOptions?.[f.key] ?? f.default)));
+  const others = f.values.filter((v) => v !== String(p.aiOptions?.[f.key] ?? f.default)), free = others.filter((v) => !taken.has(v));
+  const pool = free.length ? free : others;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+/** An AI player's fields for the form, with Random where it is offered; `playedOut` puts a drawn value in its place. */
+const withRandom = (fields) => fields.map((f) => (drawable(f) ? { ...f, random: false, values: [...f.values, RANDOM_START], labels: { ...(f.labels ?? {}), [RANDOM_START]: "Random" }, hints: { ...(f.hints ?? {}), [RANDOM_START]: "One of them by chance." } } : f));
+const playedOut = (opts, fields, p) => Object.fromEntries(Object.entries(opts).map(([k, v]) => [k, v === RANDOM_START ? drawn(fields.find((f) => f.key === k), p) : v]));
 const NEW_AI = "newAi:";
 const isRandomStart = (v) => !!v && typeof v === "object" && v.random === true;
 
@@ -955,7 +986,7 @@ async function chooseGame(id) {
   const g = games.find((x) => x.id === id);
   if (!g) return;
   const ai = newAiFields(g);
-  const out = await formDialog(g.name, g.description, [...(g.settings ?? []), ...ai.fields], ai.values, "Choose this game", null, "", g);
+  const out = await formDialog(g.name, g.description, [...(g.settings ?? []), ...ai.fields], ai.values, "Choose this game", "", g);
   if (!out) return;
   const settings = {};
   const newAiOptions = {};
@@ -1042,27 +1073,6 @@ function cannotRemove(p) {
   return true;
 }
 
-/** The AI player's window: how it plays in the chosen game, and Remove (D-103), which works with or without a game. */
-async function configureAi(playerId) {
-  const p = state.players.find((x) => x.id === playerId);
-  if (!p) return;
-  const g = state.game ? games.find((x) => x.id === state.game.id) : null;
-  const title = g ? `${p.name} · ${g.name}` : p.name;
-  const opts = await formDialog(title, g ? "How this AI player plays." : "", g?.aiOptions ?? [], p.aiOptions ?? {}, g ? "Save" : "Done", "Remove", g?.aiNotice);
-  if (opts === "remove") {
-    if (cannotRemove(p)) return;
-    if (await confirmDialog(`Remove ${p.name}?`, "The AI player leaves its seat.", "Remove")) {
-      if (selectedPlayer === playerId) selectedPlayer = null;
-      act("DELETE", `/players/${playerId}`);
-    }
-  } else if (opts && g) act("POST", `/players/${playerId}/ai-options`, { options: opts });
-  // However the window was left, the AI player is no longer selected (D-230).
-  if (selectedPlayer === playerId) {
-    selectedPlayer = null;
-    render();
-  }
-}
-
 /**
  * How a new AI player would play (D-352): the table's starting values for the game's new AI players (D-392, else the
  * game's defaults), and for Random (or an option the game draws, `random`, D-226) a value drawn here, one no other AI
@@ -1085,13 +1095,13 @@ function newAiOptions(g, exceptPlayerId) {
   return out;
 }
 
-/** How an AI player in the running game plays, from its next move on (D-159, D-226). */
+/** How an AI player plays, from the settings: in a running game from its next move on (D-159, D-226). */
 async function editAiOptions(playerId) {
   const p = state.players.find((x) => x.id === playerId);
   const g = games.find((q) => q.id === state.game?.id);
   if (!p || !g) return;
-  const opts = await formDialog(`${p.name} · ${g.name}`, "How this AI player plays from its next move on.", g.aiOptions ?? [], p.aiOptions ?? {}, "Save", null, g.aiNotice);
-  if (opts) act("POST", `/players/${p.id}/ai-options`, { options: opts });
+  const opts = await formDialog(`${p.name} · ${g.name}`, inRunningGame() ? "How this AI player plays from its next move on." : "How this AI player plays.", withRandom(g.aiOptions ?? []), p.aiOptions ?? {}, "Save", g.aiNotice);
+  if (opts) act("POST", `/players/${p.id}/ai-options`, { options: playedOut(opts, g.aiOptions ?? [], p) });
 }
 
 // ---------- orientation ----------
@@ -1173,7 +1183,7 @@ fit();
 
 // ---------- seats ----------
 // How an AI player plays in the chosen game (D-226): its option values ("trader", "own engine · 1200"), and with each
-// label for a hover ("Play style: trader"). Null for a person, or a game without AI options.
+// label for a hover ("Character: Trader"). Null for a person, or a game without AI options.
 function aiPlays(p) {
   const g = games.find((x) => x.id === state.game?.id);
   if (p?.kind !== "ai" || !g?.aiOptions?.length) return null;
@@ -1209,6 +1219,7 @@ function renderSeats() {
     if (pl && !pl.connected) el.classList.add("away");
     if (pl?.ready) el.classList.add("ready");
     if (pl && pl.id === selectedPlayer) el.classList.add("selected");
+    else if (swapping && swapping === selectedPlayer) el.classList.add("target");
     if (allowed && !allowed.includes(p.edge)) el.classList.add("unused");
     el.style.setProperty("--pc", pl?.color ?? ""); // the player's colour: card border and name dot (D-106)
     el.style.left = `${p.x}px`;
@@ -1230,45 +1241,123 @@ function renderSeats() {
 }
 
 /**
- * The selected player's buttons in a small window beside their seat plate, on its inner side (D-512): over the lobby,
- * which keeps its place, and turned as the lobby is, for whoever sets the table up. In a chosen game only an AI player
- * has one (their chip removes them).
+ * The selected player's small window beside their seat plate, on its inner side (D-512): Remove, and for an AI player in
+ * a chosen game how it plays (D-523), each choice sent as it is made. It lies over the lobby, which keeps its place, and
+ * is turned as the lobby is, for whoever sets the table up.
  */
 function renderSeatMenu() {
   const sel = lobbyPhase() && !REMOTE ? state.players.find((p) => p.id === selectedPlayer && p.seat !== null) : null;
-  const buttons = !sel ? "" : `${sel.kind === "ai" ? `<button data-config="${sel.id}">Configure</button>` : ""}${state.phase === "ready" ? "" : `<button class="danger" data-remove="${sel.id}">Remove</button>`}`;
-  const at = buttons && seatPositions(state.seatEdges)[sel.seat];
+  const at = sel && seatPositions(state.seatEdges)[sel.seat];
   seatMenu.hidden = !at;
   if (!at) return void putHtml(seatMenu, "");
-  putHtml(seatMenu, `<i aria-hidden="true"></i><div class="seat-menu-box" role="group" aria-label="${esc(sel.name)}"><span>${esc(sel.name)}</span>${buttons}</div>`);
-  const box = seatMenu.lastElementChild;
+  const swap = swapping === sel.id;
+  const g = sel.kind === "ai" && !swap ? aiGame() : null;
+  const fields = (g?.aiOptions ?? []).filter((f) => settingActive(f, sel.aiOptions ?? {}, g.aiOptions));
+  const field = (f) => {
+    const v = sel.aiOptions?.[f.key] ?? f.default, hint = hintFor(f, v), label = esc(f.label ?? f.key);
+    const input = isPictureChoice(f)
+      ? pictureButton(f, v, g, `data-ai-pictures="${esc(f.key)}"`)
+      : f.type === "enum"
+        ? pickWrap(`<select name="${esc(f.key)}" aria-label="${label}">${f.values.map((x) => `<option value="${esc(x)}" ${String(v) === String(x) ? "selected" : ""}>${esc(labelFor(f, x))}</option>`).join("")}${drawable(f) ? `<option value="${RANDOM_START}">Random</option>` : ""}</select>`)
+        : f.type === "bool"
+          ? `<input type="checkbox" name="${esc(f.key)}" aria-label="${label}" ${v ? "checked" : ""}>`
+          : padInput(f, v);
+    return `<div class="seat-menu-field"><span class="seat-menu-label">${label}</span>${input}${hint ? `<small>${esc(hint)}</small>` : ""}</div>`;
+  };
+  // Beside the name, or under the choices, where the name needs its line.
+  const buttons = `<div class="seat-menu-buttons">${swap ? `<button data-swap="">Cancel</button>` : `<button data-swap="${esc(sel.id)}">Swap seats</button><button class="danger" data-remove="${esc(sel.id)}">Remove</button>`}</div>`;
+  const had = document.activeElement?.closest?.("#seat-menu") ? document.activeElement.name : null;
+  putHtml(seatMenu, `<i aria-hidden="true"></i><div class="seat-menu-box ${fields.length ? "plays" : ""}" role="group" aria-label="${esc(sel.name)}" data-player="${esc(sel.id)}">
+    <div class="seat-menu-head"><span><i class="pdot" aria-hidden="true" style="--pc:${esc(sel.color ?? "")}"></i>${esc(sel.name)}</span>${fields.length ? "" : buttons}</div>
+    ${swap ? `<div class="seat-menu-hint">Tap the other seat, taken or open.</div>` : ""}${fields.map(field).join("")}${fields.length && g.aiNotice ? `<div class="seat-menu-note">${linkified(g.aiNotice)}</div>` : ""}${fields.length ? buttons : ""}</div>`);
+  if (had) seatMenu.querySelector(`[name="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
+  const box = seatMenu.querySelector(".seat-menu-box");
+  if (box !== seatMenuSeen) {
+    seatMenuSize.disconnect();
+    seatMenuSize.observe((seatMenuSeen = box)); // a list opened in it makes it taller
+  }
+  placeSeatMenu(at);
+}
+/** The chosen game as the board knows it, whose AI options an AI player at the table has. */
+const aiGame = () => (state.game ? games.find((x) => x.id === state.game.id) : null);
+let seatMenuSeen = null;
+const seatMenuSize = new ResizeObserver(() => {
+  const p = state?.players.find((x) => x.id === selectedPlayer && x.seat !== null);
+  if (p && !seatMenu.hidden) placeSeatMenu(seatPositions(state.seatEdges)[p.seat]);
+});
+/** Beside its plate and on the board; along the edge as little aside as keeps it off the other plates and the corners. */
+function placeSeatMenu(at) {
+  const box = seatMenu.querySelector(".seat-menu-box");
   const turned = Math.abs(ROT[viewEdge()]) === 90;
   const w = turned ? box.offsetHeight : box.offsetWidth, h = turned ? box.offsetWidth : box.offsetHeight;
   const away = 60 + 18; // half a seat plate and the gap
   const [dx, dy] = { south: [0, -1], north: [0, 1], west: [1, 0], east: [-1, 0] }[at.edge];
+  const x = at.x + dx * (away + w / 2), y = at.y + dy * (away + h / 2);
+  const others = [...seatsEl.children].map((e, seat) => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: sideways(seatPositions(state.seatEdges)[seat]?.edge) ? e.offsetHeight : e.offsetWidth, h: sideways(seatPositions(state.seatEdges)[seat]?.edge) ? e.offsetWidth : e.offsetHeight }));
+  for (const cx of [0, W]) for (const cy of [0, H]) others.push({ x: cx, y: cy, w: 250, h: 250 }); // the corner buttons
+  const over = (px, py) => {
+    let sum = 1000 * (Math.max(0, w / 2 + 8 - px) + Math.max(0, px + w / 2 + 8 - W) + Math.max(0, h / 2 + 8 - py) + Math.max(0, py + h / 2 + 8 - H));
+    for (const o of others) sum += Math.max(0, (w + o.w) / 2 + 6 - Math.abs(px - o.x)) * Math.max(0, (h + o.h) / 2 + 6 - Math.abs(py - o.y));
+    return sum;
+  };
+  let best = { cost: Infinity, by: 0 };
+  // (The tip stays under the plate: at most that far aside.)
+  const far = Math.max(0, (dx ? h : w) / 2 - 40);
+  for (let k = 0; k <= far; k += 10) for (const by of k ? [k, -k] : [0]) {
+    const cost = over(x + (dx ? 0 : by), y + (dx ? by : 0));
+    if (cost < best.cost - 0.5) best = { cost, by };
+  }
   seatMenu.dataset.edge = at.edge;
   seatMenu.style.width = `${w}px`;
   seatMenu.style.height = `${h}px`;
-  seatMenu.style.left = `${at.x + dx * (away + w / 2) - w / 2}px`;
-  seatMenu.style.top = `${at.y + dy * (away + h / 2) - h / 2}px`;
+  seatMenu.style.left = `${x + (dx ? 0 : best.by) - w / 2}px`;
+  seatMenu.style.top = `${y + (dx ? best.by : 0) - h / 2}px`;
+  const tip = seatMenu.firstElementChild;
+  tip.style.marginLeft = `${-10 - (dx ? 0 : best.by)}px`;
+  tip.style.marginTop = `${-10 - (dx ? best.by : 0)}px`;
   box.style.transform = `translate(-50%, -50%) rotate(${ROT[viewEdge()]}deg)`;
 }
+/** A choice made in the small window goes to the table at once (D-523); one it refuses shows as it was. */
+function sendAiOption(playerId, key, value) {
+  api("POST", `/players/${playerId}/ai-options`, { options: { [key]: value } }).catch(() => {
+    delete seatMenu.dataset.html;
+    render();
+  });
+}
+seatMenu.addEventListener("change", (e) => {
+  const el = e.target, f = aiGame()?.aiOptions?.find((x) => x.key === el.name);
+  const id = el.closest(".seat-menu-box")?.dataset.player;
+  const p = state.players.find((x) => x.id === id);
+  if (f && p) sendAiOption(id, f.key, el.value === RANDOM_START ? drawn(f, p) : f.type === "bool" ? el.checked : f.type === "int" || f.type === "number" ? Number(el.value) : el.value);
+});
+seatMenu.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-swap]");
+  if (s) return (swapping = s.dataset.swap || null), render();
+  const b = e.target.closest("[data-ai-pictures]"), id = b?.closest(".seat-menu-box").dataset.player;
+  const g = aiGame(), f = b && g?.aiOptions?.find((x) => x.key === b.dataset.aiPictures);
+  if (!f) return;
+  openPictureChoice(f, state.players.find((p) => p.id === id)?.aiOptions?.[f.key] ?? f.default, { game: g, valid: () => selectedPlayer === id && lobbyPhase() && state.game?.id === g.id, onPick: (v) => sendAiOption(id, f.key, v) });
+});
 
 // A tap anywhere but a seat, the selected player's buttons or a window deselects the selected player (D-230).
 document.addEventListener("click", (e) => {
   if (!selectedPlayer) return;
   // Only in the lobby: a selection left over from it never redraws a running game (D-230).
   if (!lobbyPhase()) return void (selectedPlayer = null);
-  if (e.target.closest?.(".seat, #seat-menu, [data-config], [data-remove], .overlay, .dialog-backdrop")) return;
-  selectedPlayer = null;
+  // (The way the tap went, not where its target is now: a list or a pad drawn anew by the tap has let go of it.)
+  if (e.composedPath().some((n) => n.matches?.(".seat, #seat-menu, [data-remove], .overlay, .dialog-backdrop"))) return;
+  selectedPlayer = swapping = null;
   render();
 });
 
 function onSeatTap(seat, pl) {
-  if (selectedPlayer && (!pl || pl.id !== selectedPlayer)) {
+  // Another seat swaps only after "Swap seats" (D-523); else it shows its own player's window.
+  const swap = swapping && swapping === selectedPlayer;
+  swapping = null;
+  if (swap && pl?.id !== selectedPlayer) {
     act("POST", "/seats/move", { playerId: selectedPlayer, seat });
     selectedPlayer = null;
-    return;
+    return render();
   }
   selectedPlayer = pl && pl.id !== selectedPlayer ? pl.id : null;
   render();
@@ -1691,7 +1780,7 @@ function openSettings() {
         <div class="row"><span title="A player of the running game whose phone or browser stays away this long gets an AI player in their seat, as Exchange › AI player would. Off: the seat waits, and the table decides.">A player away this long is replaced by an AI player</span>${rulesEditable
           ? `<span class="seg">${[0, 3, 5].map((m) => `<button class="${rules.awayToAi === m ? "on" : ""}" data-rule-away="${m}">${m ? `${m} min` : "Off"}</button>`).join("")}</span>`
           : `<span class="value">${awayText(rules.awayToAi)}</span>`}</div>
-        <div class="row"><span title="A new AI player's play style picked at random is one no other AI player at the table has, while there are some left. Styles chosen by hand stay as chosen.">AI players get different play styles</span>${rulesEditable
+        <div class="row"><span title="A new AI player's character picked at random is one no other AI player at the table has, while there are some left. Characters chosen by hand stay as chosen.">AI players get different characters</span>${rulesEditable
           ? `<button data-rule-distinct class="${rules.distinctAiStyles ? "on" : ""}" role="switch" aria-checked="${rules.distinctAiStyles}">${rules.distinctAiStyles ? "On" : "Off"}</button>`
           : `<span class="value">${rules.distinctAiStyles ? "On" : "Off"}</span>`}</div>
         ${rulesEditable ? "" : `<div class="faint" style="font-size:.7em;margin-top:6px">These can be changed before the game starts.</div>`}</div>`;
@@ -1774,7 +1863,7 @@ function openSettings() {
     if (b.dataset.watcherRemove || b.dataset.watcherPlay) return void watcherAction(b);
     if (b.dataset.invite !== undefined) return void openInvite(b.dataset.invite === "watch"); // D-169
     if (b.dataset.exchange) return void openExchange(b.dataset.exchange);
-    if (b.dataset.aiOptions) return void (inRunningGame() ? editAiOptions(b.dataset.aiOptions) : configureAi(b.dataset.aiOptions));
+    if (b.dataset.aiOptions) return void editAiOptions(b.dataset.aiOptions);
     if (b.dataset.setting) {
       const f = gameFields().find((x) => x.key === b.dataset.setting);
       if (!f) return;
@@ -2032,6 +2121,7 @@ function render() {
   if (!REMOTE) statsWindow?.follow?.(overlayEdge()); // and the board turned while it is open (D-349)
   // The pads turn with the board, also while open (D-245).
   for (const p of overlayRoot.querySelectorAll(".overlay.key-pad > .panel")) faceFront(p);
+  for (const t of document.querySelectorAll(".toast")) placeToast(t); // (D-525)
   // Dialogs too (D-252): a pad opened from one turns with the board, and the window behind it must turn with it.
   for (const d of overlayRoot.querySelectorAll(".dialog-backdrop > .dialog")) faceFront(d);
   // And a picture choice's window (D-373), which also goes when its choice can no longer be made.
@@ -2374,24 +2464,6 @@ function playersLabel(p) {
   return contiguous ? `${p[0]}–${p.at(-1)} players` : `${p.join(", ")} players`;
 }
 
-/**
- * A seated player's chip on the Up next screen, in their colour (D-106): a filled dot once they are ready, a ring
- * before. Offline (their phone dropped; the seat is held for the grace period): no dot, a red background. On the
- * table's own board the chip is a button that offers to remove the player, online or not; an AI player's opens its
- * window (Configure, with Remove; D-342).
- */
-function playerChip(p) {
-  const state_ = !p.connected ? "offline" : p.ready ? "ready" : "not ready";
-  const cls = `chip player ${p.connected ? (p.ready ? "ready" : "") : "away"}`;
-  const inner = `${p.connected ? `<span class="dot" aria-hidden="true"></span>` : ""}${esc(p.name)}`;
-  const style = p.color ? ` style="--pc:${esc(p.color)}"` : "";
-  return REMOTE
-    ? `<span class="${cls}"${style} title="${esc(p.name)}: ${state_}">${inner}</span>`
-    : p.kind === "ai"
-      ? `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to configure or remove" aria-label="${esc(p.name)}, ${state_}. Configure…">${inner}</button>`
-      : `<button type="button" class="${cls}"${style} data-chip="${esc(p.id)}" title="${esc(p.name)}: ${state_}. Tap to remove" aria-label="${esc(p.name)}, ${state_}. Remove…">${inner}</button>`;
-}
-
 /** Who has not tapped Ready yet, or is away, in words; none: nobody. */
 const unready = () => (state?.phase === "ready" ? state.players.filter((p) => p.kind === "human" && p.seat !== null && (!p.ready || !p.connected)) : []);
 const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
@@ -2449,10 +2521,9 @@ function renderReady() {
   drawCenter(`<section class="main waiting">
       <div><div class="eyebrow">Up next · ${playersLabel(state.game.players)} · ${seated} seated</div><h1>${esc(state.game.name)}</h1>
       <div class="sub">${needs.length ? `${esc(needs.map((n, i) => (i ? n : n[0].toUpperCase() + n.slice(1))).join(" · "))}.${needs.some((n) => n !== SERVICE_NEED) ? ` Scan the code to join${g?.ai ? " or add an AI player" : ""}.` : " <b>Start game</b> works once it returns."}` : !humans.length ? "AI players only (developer setting): <b>Start game</b> plays it on the board." : !state.players.some((p) => p.seat !== null && p.kind === "human" && p.location === "local") && state.developer?.allowNoLocalPlayer ? "No player at the table (developer setting). Everyone taps <b>Ready</b> on their phone." : "Everyone taps <b>Ready</b> on their phone."}</div>${lobby.readyHtml(state.game)}</div>
-      <div class="ready-list">${state.players.filter((p) => p.seat !== null).map(playerChip).join("")}</div>
       ${REMOTE ? "" : `<div class="toolbar">${seatButtons()}${roomForAi ? `<div class="right"><button data-add-ai class="${needs.some((n) => n !== SERVICE_NEED) ? "primary" : ""}" ${fullAttr()}>+ AI player</button></div>` : ""}</div>`}
       <div class="toolbar">${viewOnly() ? "" : `${held ? `<span class="hold-start" title="${esc(waitingWords())}">` : needs.length ? `<span class="hold-start" data-short>` : ""}<button class="primary" data-start ${all ? "" : "disabled"}>Start game</button>${held || needs.length ? "</span>" : ""}<button data-close>Change game</button>`}
-      ${!REMOTE && state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI seat to configure it</span>` : ""}
+      ${!REMOTE && state.players.some((p) => p.kind === "ai") ? `<span class="faint" style="font-size:.7em">Tap an AI player to choose how it plays</span>` : ""}
       </div>
     </section>${joinPanel()}`);
 }
@@ -2701,7 +2772,7 @@ function openExchange(playerId) {
         : "Without a player at the table, the next game needs the developer setting “Games without a player at the table”, so it is switched on now (Developer settings).";
       if (!(kind === "ai" && aiFields.length) && !(await confirmDialog(`Exchange ${cur.name}, the last player at the table, for ${what}?`, `${kind === "ai" ? `An AI player takes over ${cur.name}'s seat for the rest of this game. ` : ""}${then}`, "Exchange"))) return;
     } else if (kind === "ai" && !aiFields.length && !(await confirmDialog(`Exchange ${cur.name} for an AI player?`, `An AI player takes over ${cur.name}'s seat for the rest of this game.`, "Exchange"))) return;
-    // A game with AI options (D-352): the confirmation is where the incoming AI player's play style or level is chosen,
+    // A game with AI options (D-352): the confirmation is where the incoming AI player's character or level is chosen,
     // preset as for a new AI player.
     let aiOptions;
     if (kind === "ai" && aiFields.length) {
@@ -2888,19 +2959,11 @@ const onLobbyButton = async (e) => {
   const d = b.dataset;
   if (d.game) chooseGame(d.game);
   else if (d.room) makeRoom(d.room);
-  else if (d.config) configureAi(d.config);
   else if (d.layout) act("POST", "/layout", { seats: Number(d.layout) });
   else if ("addAi" in d) act("POST", "/ai", {});
-  else if (d.chip) {
-    // The player's chip on the Up next screen: remove them, online or not; an AI player's opens its window, the same
-    // as Configure for its seat, with Remove there (D-342).
-    const p = state.players.find((x) => x.id === d.chip);
-    if (!p) return;
-    if (p.kind === "ai") return void configureAi(p.id);
-    removePlayer(p, p.connected ? REMOVE_PHONE : "Their phone is offline; the seat is freed now instead of after the waiting time.");
-  } else if (d.remove) {
+  else if (d.remove) {
     const p = state.players.find((x) => x.id === d.remove);
-    if (p) removePlayer(p, p.kind === "ai" ? "The AI player leaves its seat." : REMOVE_PHONE);
+    if (p) removePlayer(p, p.kind === "ai" ? "The AI player leaves its seat." : p.connected ? REMOVE_PHONE : "Their phone is offline; the seat is freed now instead of after the waiting time.");
   } else if ("start" in d) act("POST", "/game/start");
   else if ("close" in d) act("POST", "/game/close");
   else if ("stats" in d) showStatistics();

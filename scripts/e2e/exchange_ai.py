@@ -1,10 +1,10 @@
-"""Browser check: the exchange window holds the game and chooses the incoming AI player's play style (D-352).
+"""Browser check: the exchange window holds the game and chooses the incoming AI player's character (D-352).
   python3 scripts/e2e/exchange_ai.py out/            (PORT=… for another port than 8352)
 
-A Table Host of its own. Ann, Ben and an AI player play Roulette (AI option: Play style). On the board, Settings ›
+A Table Host of its own. Ann, Ben and an AI player play Roulette (AI option: Character). On the board, Settings ›
 Players › Ann opens the exchange window: the game holds (state `paused`, reason `exchange`; the board's card at Ann's
 seat, Ann's phone says so, the betting time stands still, no AI bets) until it is closed, then goes on. Again, "An AI
-player": a form with Roulette's play style, preset as for a new AI player; "erratic" and Exchange: "Ann (AI)" plays
+player": a form with Roulette's character, preset as for a new AI player; "erratic" and Exchange: "Ann (AI)" plays
 the seat with that style, and the game goes on. The AI player's own seat: "How … plays" shows its current style; changed
 to "aggressive" and saved, it plays so. Someone at the table for Ben: Close lets the game go on while the seat waits;
 Cancel ends that exchange. A board reloaded with the window open lets the game go on.
@@ -80,38 +80,38 @@ try:
         close_settings(board)
         board.wait_for_selector("#pause-layer .exchange-hold", state="detached")
 
-        # 2. Ann for an AI player, with its play style chosen.
+        # 2. Ann for an AI player, with its character chosen.
         open_window(board, "Ann")
         wait(held, 5, "the game to hold")
         board.click(".overlay.exchange [data-ex=ai]")
-        board.wait_for_selector(".dialog.form select[name=style]")
+        board.wait_for_selector(".dialog.form select[name=character]")
         assert "Exchange Ann for an AI player" in board.inner_text(".dialog.form")
-        preset = board.eval_on_selector(".dialog.form select[name=style]", "e => e.value")
+        preset = board.eval_on_selector(".dialog.form select[name=character]", "e => e.value")
         assert preset == "conservative", preset  # Roulette's default, as for a new AI player
-        board.select_option(".dialog.form select[name=style]", "erratic")
+        board.select_option(".dialog.form select[name=character]", "erratic")
         board.screenshot(path=os.path.join(SHOTS, "exchange-ai-options.png"))
         assert held(), "the game went on while the window was open"
         board.locator(".dialog.form button", has_text="Exchange").click()
         wait(lambda: players(a).get("Ann (AI)", {}).get("seat") == ann_seat, 10, "Ann (AI) in the seat")
-        assert players(a)["Ann (AI)"]["aiOptions"]["style"] == "erratic", players(a)["Ann (AI)"]
+        assert players(a)["Ann (AI)"]["aiOptions"]["character"] == "erratic", players(a)["Ann (AI)"]
         board.wait_for_selector(".overlay.exchange", state="detached", timeout=5000)
         wait(running, 5, "the game to go on after the exchange")
         close_settings(board)
 
         # 3. An AI player's seat: the same choices, preset to how it plays now.
         ai_name = next(n for n, q in players(a).items() if q["id"] == ai_id)
-        before = (players(a)[ai_name].get("aiOptions") or {}).get("style", "conservative")
+        before = (players(a)[ai_name].get("aiOptions") or {}).get("character", "conservative")
         open_window(board, ai_name)
         wait(held, 5, "the game to hold")
         board.click(".overlay.exchange [data-ex=ai-options]")
-        board.wait_for_selector(".dialog.form select[name=style]")
-        shown = board.eval_on_selector(".dialog.form select[name=style]", "e => e.value")
+        board.wait_for_selector(".dialog.form select[name=character]")
+        shown = board.eval_on_selector(".dialog.form select[name=character]", "e => e.value")
         assert shown == before, (shown, before)
         new = "aggressive" if before != "aggressive" else "conservative"
-        board.select_option(".dialog.form select[name=style]", new)
+        board.select_option(".dialog.form select[name=character]", new)
         board.screenshot(path=os.path.join(SHOTS, "exchange-ai-seat-options.png"))
         board.locator(".dialog.form button", has_text="Save").click()
-        wait(lambda: players(a)[ai_name]["aiOptions"]["style"] == new, 5, "the AI player's new style")
+        wait(lambda: players(a)[ai_name]["aiOptions"]["character"] == new, 5, "the AI player's new style")
         board.wait_for_selector(".overlay.exchange", state="detached", timeout=5000)
         wait(running, 5, "the game to go on")
         close_settings(board)

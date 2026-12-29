@@ -68,7 +68,7 @@ There are no split, corner or other combination bets.
 
 The wheel takes about 5 seconds to stop, and that time counts toward **Seconds to show the result**. Below about 6 seconds, the next betting window opens before you can read the result.
 
-AI players can join with a play style: *conservative* (small bets, mostly on red, black, odd, even, low or high, now and then a dozen or a number), *aggressive* (bigger bets, often on numbers, dozens or columns) or *erratic* (anything goes). Each AI player has a favourite even-money bet and a lucky number of its own.
+AI players come with a character: *conservative* (small bets, mostly on red, black, odd, even, low or high, now and then a dozen or a number), *aggressive* (bigger bets, often on numbers, dozens or columns) or *erratic* (anything goes). Each AI player has a favourite even-money bet and a lucky number of its own.
 
 ## Players joining and leaving
 

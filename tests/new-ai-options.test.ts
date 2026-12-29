@@ -62,7 +62,7 @@ describe("how new AI players start (D-392)", () => {
     const dataDir = await mkdtemp(join(tmpdir(), "gametable-newai-"));
     t = await testHost({ dataDir });
     await t.ok("POST", "/game/select", { gameId: "pachisi", newAiOptions: { level: "beginner" } });
-    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { style: "erratic" } });
+    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { character: "erratic" } });
     expect((await t.ok("GET", "/game-data/pachisi")).newAiOptions).toEqual({ level: "beginner" });
     await t.host.table.data.flush();
     await t.close();
@@ -70,30 +70,30 @@ describe("how new AI players start (D-392)", () => {
     t = await testHost({ dataDir });
     expect((await gameEntry("pachisi")).newAiOptions).toEqual({ level: "beginner" });
     expect((await gameEntry("holdem")).newAiOptions).toEqual({ character: { random: true } }); // a game the table never set: its default
-    expect((await gameEntry("roulette")).newAiOptions).toEqual({ style: "erratic" });
+    expect((await gameEntry("roulette")).newAiOptions).toEqual({ character: "erratic" });
     await t.ok("POST", "/game/select", { gameId: "roulette" }); // chosen without them (Play again): they stay
-    expect(await optionsOf(await addAi())).toEqual({ style: "erratic" });
+    expect(await optionsOf(await addAi())).toEqual({ character: "erratic" });
   });
 
   it("a new AI player gets them, and the game gets them at its start", async () => {
     t = await testHost();
     const ann = await t.joinDeck("Ann");
-    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { style: "aggressive" } });
+    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { character: "aggressive" } });
     const ai = await addAi();
-    expect(await optionsOf(ai)).toEqual({ style: "aggressive" });
+    expect(await optionsOf(ai)).toEqual({ character: "aggressive" });
     await ann.request("lobby", "ready", { ready: true });
     await t.ok("POST", "/game/start");
     const seat = (await state()).players.find((p: any) => p.id === ai).seat;
-    expect((t.host.table.runtime!.log[0] as any).aiOptions[seat]).toEqual({ style: "aggressive" });
+    expect((t.host.table.runtime!.log[0] as any).aiOptions[seat]).toEqual({ character: "aggressive" });
   });
 
   it("Random draws for each new AI player, different ones while any are left with the table rule (D-237)", async () => {
     t = await testHost();
     await t.joinDeck("Ann");
-    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { style: { random: true } } });
+    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { character: { random: true } } });
     for (let round = 0; round < 5; round++) {
       const ids = [await addAi(), await addAi(), await addAi()];
-      const styles = await Promise.all(ids.map(async (id) => (await optionsOf(id)).style));
+      const styles = await Promise.all(ids.map(async (id) => (await optionsOf(id)).character));
       expect(new Set(styles).size).toBe(3);
       for (const id of ids) await t.ok("DELETE", `/players/${id}`);
     }
@@ -102,7 +102,7 @@ describe("how new AI players start (D-392)", () => {
     const seen = new Set<string>();
     for (let k = 0; k < 24 && seen.size < 2; k++) {
       const id = await addAi();
-      seen.add((await optionsOf(id)).style);
+      seen.add((await optionsOf(id)).character);
       await t.ok("DELETE", `/players/${id}`);
     }
     expect(seen.size).toBeGreaterThan(1);
@@ -141,22 +141,22 @@ describe("how new AI players start (D-392)", () => {
   it("AI players coming from another game take this game's starting values; values chosen by hand stay", async () => {
     t = await testHost();
     await t.joinDeck("Ann");
-    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { style: "erratic" } });
+    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { character: "erratic" } });
     const [a, b] = [await addAi(), await addAi()];
-    await t.ok("POST", `/players/${b}/ai-options`, { options: { style: "aggressive" } });
+    await t.ok("POST", `/players/${b}/ai-options`, { options: { character: "aggressive" } });
     await t.ok("POST", "/game/select", { gameId: "pachisi", newAiOptions: { level: "beginner" } });
     expect(await optionsOf(a)).toEqual({ level: "beginner" });
-    expect(await optionsOf(b)).toEqual({ style: "aggressive", level: "beginner" });
+    expect(await optionsOf(b)).toEqual({ character: "aggressive", level: "beginner" });
     await t.ok("POST", "/game/select", { gameId: "roulette" });
-    expect(await optionsOf(a)).toEqual({ style: "erratic" });
-    expect(await optionsOf(b)).toEqual({ style: "aggressive" });
+    expect(await optionsOf(a)).toEqual({ character: "erratic" });
+    expect(await optionsOf(b)).toEqual({ character: "aggressive" });
   });
 
   it("an exchange to an AI player starts with them; a value the window changed counts as chosen by hand", async () => {
     t = await testHost();
     const ann = await t.joinDeck("Ann");
     const ben = await t.joinDeck("Ben");
-    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { style: "erratic" }, settings: { bettingSeconds: 5, rounds: 3 } });
+    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { character: "erratic" }, settings: { bettingSeconds: 5, rounds: 3 } });
     await ann.request("lobby", "ready", { ready: true });
     await ben.request("lobby", "ready", { ready: true });
     await t.ok("POST", "/game/start");
@@ -164,14 +164,14 @@ describe("how new AI players start (D-392)", () => {
     const annSeat = seats.find((p: any) => p.id === ann.playerId).seat;
     const benSeat = seats.find((p: any) => p.id === ben.playerId).seat;
     const plain = await t.ok("POST", "/exchange", { seat: annSeat, kind: "ai" });
-    expect(plain.state.players.find((p: any) => p.id === plain.playerId).aiOptions).toEqual({ style: "erratic" });
-    const chosen = await t.ok("POST", "/exchange", { seat: benSeat, kind: "ai", aiOptions: { style: "conservative" } });
-    expect(chosen.state.players.find((p: any) => p.id === chosen.playerId).aiOptions).toEqual({ style: "conservative" });
+    expect(plain.state.players.find((p: any) => p.id === plain.playerId).aiOptions).toEqual({ character: "erratic" });
+    const chosen = await t.ok("POST", "/exchange", { seat: benSeat, kind: "ai", aiOptions: { character: "conservative" } });
+    expect(chosen.state.players.find((p: any) => p.id === chosen.playerId).aiOptions).toEqual({ character: "conservative" });
     await t.ok("POST", "/game/end");
     await until(async () => ((await state()).phase === "finished" ? true : null));
-    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { style: "aggressive" } });
-    expect(await optionsOf(plain.playerId)).toEqual({ style: "aggressive" });
-    expect(await optionsOf(chosen.playerId)).toEqual({ style: "conservative" });
+    await t.ok("POST", "/game/select", { gameId: "roulette", newAiOptions: { character: "aggressive" } });
+    expect(await optionsOf(plain.playerId)).toEqual({ character: "aggressive" });
+    expect(await optionsOf(chosen.playerId)).toEqual({ character: "conservative" });
   });
 
   it("an away player replaced by an AI player gets them too", async () => {
