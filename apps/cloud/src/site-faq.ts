@@ -186,12 +186,12 @@ export const LEEWARD_FAQ: GameFaq = {
         {
           id: "how-many",
           q: "How many players is best?",
-          a: "Three or four. Everybody lays 20 to 27 tiles, the waits are short, and the game stays open: whoever leads at half time wins only about half of the games. Two and five work well, too, and feel different: two is a long duel, five is lively, with fewer turns for each. We let AI players play hundreds of games at every size to find out; the picture on the game's page shows the numbers.",
+          a: "Three or four. Everybody lays 20 to 27 tiles, the waits are short, and the game stays open: whoever leads at half time wins only about half of the games or fewer. Two and five work well, too, and feel different: two is a long duel, five is lively, with fewer turns for each. We let AI players play hundreds of games at every size to find out; the picture on the game's page shows the numbers.",
         },
         {
           id: "two-players",
           q: "Is it a good game for two?",
-          a: "Yes: a long duel that the better player usually wins, four times out of five in our trials. Each player lays 41 tiles, so there is time for long plans and for spoiling the other's. The price is that a lead is harder to catch: in our trials the player ahead at half time won two games out of three. For a shorter duel, choose the short sea.",
+          a: "Yes: a long duel that the better player usually wins, four times out of five in our trials. Each player lays 41 tiles, so there is time for long plans and for spoiling the other's. The price is that a lead is harder to catch: in our trials the player ahead at half time won seven games out of ten. For a shorter duel, choose the short sea.",
         },
         {
           id: "why-not-six",
@@ -201,12 +201,12 @@ export const LEEWARD_FAQ: GameFaq = {
         {
           id: "who-begins",
           q: "Does it matter who begins?",
-          a: "Hardly. Everybody lays equally many tiles: a few are kept back so that it works out, and they replace tiles that fit nowhere. In our trials every place in the turn order won about its fair share. Only with four players the last one may be a little better off, by about two points.",
+          a: "Hardly. Everybody lays equally many tiles: a few are kept back so that it works out, and they replace tiles that fit nowhere. In our trials with three or four players every place in the turn order won about its fair share. With five, whoever begins or comes last wins a little less often. Only with two it shows: the second player won 56 of 100 games, so let the stronger one begin.",
         },
         {
           id: "ai-players",
           q: "Can AI players fill the empty seats?",
-          a: "Yes, at two strengths, <b>Easy</b> and <b>Clever</b>, and each in a style of its own: some like islands, some bridges, lighthouses or fishing, and the rival likes to spoil what you have. The styles only lean one way, so none of them is weak. They see only what you see, never the tiles to come.",
+          a: "Yes, at three strengths, <b>Easy</b>, <b>Clever</b> and <b>Expert</b>, and each in a style of its own: some like islands, some bridges, lighthouses or fishing, and the rival likes to spoil what you have. The strength matters much more than the style: with three players, one clever player among easy ones wins 72 of 100 games, and one expert among clever ones 66. The expert counts which tiles are still to come and looks a round ahead. All of them see only what you see, never which tile comes next.",
         },
         {
           id: "best-way",
