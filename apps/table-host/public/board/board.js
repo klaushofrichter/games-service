@@ -577,8 +577,16 @@ function settingActive(f, values, fields = []) {
     return [].concat(want).map(String).includes(String(v));
   });
 }
-/** What a choice means (D-246): a setting's `hints` for its value, e.g. a board's description; "" without one. */
-const hintFor = (f, v) => (f.hints && f.hints[String(v)]) || "";
+/**
+ * What a choice means (D-246): a setting's `hints` for its value, e.g. a board's description; "" without one. A number's
+ * hints hold from their value up to the next one (D-524): Chess's "1200" also says what 1300 is like.
+ */
+const hintFor = (f, v) => {
+  if (!f.hints) return "";
+  if (f.type !== "int" && f.type !== "number") return f.hints[String(v)] || "";
+  const from = Object.keys(f.hints).map(Number).filter((n) => n <= Number(v));
+  return from.length ? f.hints[String(Math.max(...from))] : "";
+};
 // How a setting's value reads (D-248), `labelFor`, comes from picture-choice.js, which needs it for its cards.
 
 /**
@@ -922,6 +930,18 @@ function formDialog(title, intro, fields, values = {}, okLabel = "OK", note = ""
 
 /** A choice's Random in the window that chooses a game (D-392); sent to the table as `{ random: true }`. */
 const RANDOM_START = "(random)";
+/** A character, or a choice the table draws by itself (D-524): an AI player's list offers Random, too, and it draws one at once. */
+const drawable = (f) => f.type === "enum" && f.values?.length > 1 && (f.random || f.key === "character");
+/** One of its values by chance: not the one the AI player has, and none another AI player at the table has while any is left. */
+function drawn(f, p) {
+  const taken = new Set(state.rules?.distinctAiStyles === false ? [] : state.players.filter((q) => q.kind === "ai" && q.seat !== null && q.id !== p.id).map((q) => String(q.aiOptions?.[f.key] ?? f.default)));
+  const others = f.values.filter((v) => v !== String(p.aiOptions?.[f.key] ?? f.default)), free = others.filter((v) => !taken.has(v));
+  const pool = free.length ? free : others;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+/** An AI player's fields for the form, with Random where it is offered; `playedOut` puts a drawn value in its place. */
+const withRandom = (fields) => fields.map((f) => (drawable(f) ? { ...f, random: false, values: [...f.values, RANDOM_START], labels: { ...(f.labels ?? {}), [RANDOM_START]: "Random" }, hints: { ...(f.hints ?? {}), [RANDOM_START]: "One of them by chance." } } : f));
+const playedOut = (opts, fields, p) => Object.fromEntries(Object.entries(opts).map(([k, v]) => [k, v === RANDOM_START ? drawn(fields.find((f) => f.key === k), p) : v]));
 const NEW_AI = "newAi:";
 const isRandomStart = (v) => !!v && typeof v === "object" && v.random === true;
 
@@ -1069,8 +1089,8 @@ async function editAiOptions(playerId) {
   const p = state.players.find((x) => x.id === playerId);
   const g = games.find((q) => q.id === state.game?.id);
   if (!p || !g) return;
-  const opts = await formDialog(`${p.name} · ${g.name}`, inRunningGame() ? "How this AI player plays from its next move on." : "How this AI player plays.", g.aiOptions ?? [], p.aiOptions ?? {}, "Save", g.aiNotice);
-  if (opts) act("POST", `/players/${p.id}/ai-options`, { options: opts });
+  const opts = await formDialog(`${p.name} · ${g.name}`, inRunningGame() ? "How this AI player plays from its next move on." : "How this AI player plays.", withRandom(g.aiOptions ?? []), p.aiOptions ?? {}, "Save", g.aiNotice);
+  if (opts) act("POST", `/players/${p.id}/ai-options`, { options: playedOut(opts, g.aiOptions ?? [], p) });
 }
 
 // ---------- orientation ----------
@@ -1152,7 +1172,7 @@ fit();
 
 // ---------- seats ----------
 // How an AI player plays in the chosen game (D-226): its option values ("trader", "own engine · 1200"), and with each
-// label for a hover ("Play style: trader"). Null for a person, or a game without AI options.
+// label for a hover ("Character: Trader"). Null for a person, or a game without AI options.
 function aiPlays(p) {
   const g = games.find((x) => x.id === state.game?.id);
   if (p?.kind !== "ai" || !g?.aiOptions?.length) return null;
@@ -1226,7 +1246,7 @@ function renderSeatMenu() {
     const input = isPictureChoice(f)
       ? pictureButton(f, v, g, `data-ai-pictures="${esc(f.key)}"`)
       : f.type === "enum"
-        ? pickWrap(`<select name="${esc(f.key)}" aria-label="${label}">${f.values.map((x) => `<option value="${esc(x)}" ${String(v) === String(x) ? "selected" : ""}>${esc(labelFor(f, x))}</option>`).join("")}</select>`)
+        ? pickWrap(`<select name="${esc(f.key)}" aria-label="${label}">${f.values.map((x) => `<option value="${esc(x)}" ${String(v) === String(x) ? "selected" : ""}>${esc(labelFor(f, x))}</option>`).join("")}${drawable(f) ? `<option value="${RANDOM_START}">Random</option>` : ""}</select>`)
         : f.type === "bool"
           ? `<input type="checkbox" name="${esc(f.key)}" aria-label="${label}" ${v ? "checked" : ""}>`
           : padInput(f, v);
@@ -1293,7 +1313,8 @@ function sendAiOption(playerId, key, value) {
 seatMenu.addEventListener("change", (e) => {
   const el = e.target, f = aiGame()?.aiOptions?.find((x) => x.key === el.name);
   const id = el.closest(".seat-menu-box")?.dataset.player;
-  if (f && id) sendAiOption(id, f.key, f.type === "bool" ? el.checked : f.type === "int" || f.type === "number" ? Number(el.value) : el.value);
+  const p = state.players.find((x) => x.id === id);
+  if (f && p) sendAiOption(id, f.key, el.value === RANDOM_START ? drawn(f, p) : f.type === "bool" ? el.checked : f.type === "int" || f.type === "number" ? Number(el.value) : el.value);
 });
 seatMenu.addEventListener("click", (e) => {
   const b = e.target.closest("[data-ai-pictures]"), id = b?.closest(".seat-menu-box").dataset.player;
@@ -1740,7 +1761,7 @@ function openSettings() {
         <div class="row"><span title="A player of the running game whose phone or browser stays away this long gets an AI player in their seat, as Exchange › AI player would. Off: the seat waits, and the table decides.">A player away this long is replaced by an AI player</span>${rulesEditable
           ? `<span class="seg">${[0, 3, 5].map((m) => `<button class="${rules.awayToAi === m ? "on" : ""}" data-rule-away="${m}">${m ? `${m} min` : "Off"}</button>`).join("")}</span>`
           : `<span class="value">${awayText(rules.awayToAi)}</span>`}</div>
-        <div class="row"><span title="A new AI player's play style picked at random is one no other AI player at the table has, while there are some left. Styles chosen by hand stay as chosen.">AI players get different play styles</span>${rulesEditable
+        <div class="row"><span title="A new AI player's character picked at random is one no other AI player at the table has, while there are some left. Characters chosen by hand stay as chosen.">AI players get different characters</span>${rulesEditable
           ? `<button data-rule-distinct class="${rules.distinctAiStyles ? "on" : ""}" role="switch" aria-checked="${rules.distinctAiStyles}">${rules.distinctAiStyles ? "On" : "Off"}</button>`
           : `<span class="value">${rules.distinctAiStyles ? "On" : "Off"}</span>`}</div>
         ${rulesEditable ? "" : `<div class="faint" style="font-size:.7em;margin-top:6px">These can be changed before the game starts.</div>`}</div>`;
@@ -2750,7 +2771,7 @@ function openExchange(playerId) {
         : "Without a player at the table, the next game needs the developer setting “Games without a player at the table”, so it is switched on now (Developer settings).";
       if (!(kind === "ai" && aiFields.length) && !(await confirmDialog(`Exchange ${cur.name}, the last player at the table, for ${what}?`, `${kind === "ai" ? `An AI player takes over ${cur.name}'s seat for the rest of this game. ` : ""}${then}`, "Exchange"))) return;
     } else if (kind === "ai" && !aiFields.length && !(await confirmDialog(`Exchange ${cur.name} for an AI player?`, `An AI player takes over ${cur.name}'s seat for the rest of this game.`, "Exchange"))) return;
-    // A game with AI options (D-352): the confirmation is where the incoming AI player's play style or level is chosen,
+    // A game with AI options (D-352): the confirmation is where the incoming AI player's character or level is chosen,
     // preset as for a new AI player.
     let aiOptions;
     if (kind === "ai" && aiFields.length) {

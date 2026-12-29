@@ -26,7 +26,7 @@ happened in a game, why a rule misbehaved, or why an AI made a move.
 - `developer`: present only when a developer setting was on when the game started, e.g. `allowNoLocalPlayer` (the game
   could start without a player at the table: remote and AI players only, or AI players only).
 - `players`: `seat`, `name`, `kind` (`human` or `ai`), `location` (`local` at the table, `remote` over the internet,
-  null for AI players) and `aiOptions` (AI players' play style and similar).
+  null for AI players) and `aiOptions` (AI players' level, character and similar).
 - `endReason` (one game) or `endReasons` (a simulation: how many games ended each way): `finished` (the game ended by
   its rules), `terminated` (ended from the lobby, saved and exited, or stopped by the simulation), `interrupted` (the
   table stopped during the game; the log was closed at its next start). `result`: the end-of-game text.

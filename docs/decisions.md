@@ -6677,3 +6677,8 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - An AI player's chip on the Up next screen opens the same small window (it was the large one, D-342).
   - The window grows with an open list, moves along the edge where it would cover another seat or a corner button, and keeps its tip at the seat; checked for all eight seats from all four sides.
   - In a running game, and from the settings, an AI player is changed in the form as before (D-159).
+- **D-524 · 2026-12-29 · Klaus** — **Every game calls it Level and Character, says what each value means, and a character can be drawn.** Klaus: "if there are levels, give an explanation", "I think character and style are synonymous. But in the manifest, it should be one … character is better", and "one of the options should be random. And then we can see which was chosen when we look at the name card".
+  - *Two keys:* `level` is how strong an AI player is, `character` how it likes to play at any level. Roulette's `style` is `character` now; Texas Hold'em's *Way of playing* and Four in a Row's *Strength* have the common labels. The other repositories follow the same way (extra-games E-319). A table's starting value for a renamed option starts anew.
+  - *Hints everywhere:* each value has its sentence. A number's `hints` hold from their value up to the next one, which Chess's Elo needs. Tables with an older platform show them only at the exact value.
+  - *Random* is in a character's list, in the small window (D-523) and in the form during a game. It draws at once, another one than the player has and, with the table's rule, one nobody else has (D-237).
+  - The name buttons under the game's banner stay for now (Klaus).

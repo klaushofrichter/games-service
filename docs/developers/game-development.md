@@ -162,7 +162,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `localSeat` | Optional edge for a single person at the table when everyone else is remote or AI (they are moved there at the start). For games whose board has a front, like chess. |
 | `dynamicPlayers` | `true`: people who join during a game get a free seat and `onSeatJoined` is called. Default `false`: newcomers wait for the next game. |
 | `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default, label?, when?, random?, hints?, labels?, pictures?, group? }`. Give every setting a `default`: the schema doesn't ask for it, but without one an `int`, `number` or `enum` setting keeps the game from being chosen, and the others reach the rules as `undefined`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. `pictures: { value: { image?, detail? } }` makes a choice a picture choice: a window of cards instead of a pulldown (section 9, *Settings: the table's and the game's*). `group: { id, title, note? }` on a setting starts a group of settings, with a heading and a line between groups; the group runs to the next one, and later settings may name it again by its `id` (section 9, *Groups of settings*). On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
-| `ai` | `{ supported, options, timeoutSeconds = 20 (1–600), worker = false, hostConfig = [], notice? }`. `options` uses the settings format (e.g. a play style), plus `random: true` on an enum to give each new AI player a random value (D-226); each AI player has its own values, shown beside its name in the board's settings. `notice` (up to 600 characters, plain text, `https://` links become links) shows under the AI player's options on the board: credit and licence for an engine the AI uses (D-224). Section 7. |
+| `ai` | `{ supported, options, timeoutSeconds = 20 (1–600), worker = false, hostConfig = [], notice? }`. `options` uses the settings format (a `level`, a `character`), plus `random: true` on an enum to give each new AI player a random value (D-226); each AI player has its own values, shown beside its name in the board's settings. `notice` (up to 600 characters, plain text, `https://` links become links) shows under the AI player's options on the board: credit and licence for an engine the AI uses (D-224). Section 7. |
 | `simulation` | `{ supported, headless }`: AI-only games for testing, without a board. |
 | `boardIntents` | Intent names players may also send by touching the board (section 9). |
 | `skipTimers` | Timer ids the board may fire early, e.g. a pause after a hand (section 9). |
@@ -370,11 +370,15 @@ What this means for a game:
   player sends quiet intents forever.
 - **Errors:** if `ai()` throws or its worker fails, the platform plays `aiFallback()` at once (nothing without one); a
   rejected AI intent is asked for once more after a pause.
-- **Options** come from `ai.options` in the manifest, per AI player, e.g. `{ "key": "style", "type": "enum", "values":
-  ["cautious", "bold"], "default": "cautious", "label": "Play style" }`. With `"random": true` (an enum with
+- **Options** come from `ai.options` in the manifest, per AI player, e.g. `{ "key": "character", "type": "enum", "values":
+  ["cautious", "bold"], "default": "cautious", "label": "Character" }`. Two keys have the same meaning in every game (D-524):
+  **`level`**, how strong it plays, and **`character`**, how it likes to play at any level (labels "Level" and
+  "Character"). Give each value a `hints` sentence: the small window beside the AI player's seat shows it under the
+  choice. A number's `hints` hold from their value on (`"1200"` also for 1300, up to the next one). A `character` can
+  always be drawn: its list offers *Random*, and the AI player's box shows what came. With `"random": true` (an enum with
   `values`), each new AI player gets one of the values at random instead of the default, picked by the table when the
   AI player comes to a table with the game chosen (or the game is chosen) and kept until changed (D-226); with the
-  table rule *AI players get different play styles* (on by default, D-237) the pick leaves out values other AI players
+  table rule *AI players get different characters* (on by default, D-237) the pick leaves out values other AI players
   at the table have, while any are left. Simulations still use the default unless given. The board's settings window shows every AI player's option values beside its name (label and value on hover);
   a tap changes them, during a game from the AI's next move on.
 - **The table's starting values** (D-392): the window that chooses a game shows *New AI players* for a game with AI
@@ -575,7 +579,7 @@ The gear on the board opens one window. What is in it comes from three places, a
 
 | | Whose | Set | Kept |
 | --- | --- | --- | --- |
-| **The table's settings**: sound and volume, fullscreen, the pointer, the screensaver, player colours, the table's rules (an away player replaced by an AI, AI play styles) | the platform's | on the board, any time | by the platform (the table, or this screen's browser) |
+| **The table's settings**: sound and volume, fullscreen, the pointer, the screensaver, player colours, the table's rules (an away player replaced by an AI, AI characters) | the platform's | on the board, any time | by the platform (the table, or this screen's browser) |
 | **The game's settings**: `settings` in the manifest (section 4): how long, how many points, a variant, a house rule | the game's, drawn by the platform | on the board before the start; locked while the game runs | by the platform, per game: the next game begins with what the last one used |
 | **The game's own items**: what `settings()` returns: display choices, things to do (*Deal number*, *Connect again*), a rule that may change during a game | the game's | on the board during the game | display choices with `setPrefs`; a manifest setting with `remember`; anything else in the game's data (section *Data the game keeps on the table*) |
 

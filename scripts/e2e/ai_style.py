@@ -2,7 +2,7 @@
   python3 scripts/e2e/ai_style.py out/
 
 A Table Host of its own (port 8139). Ann and two AI players choose Roulette. Settings › Players shows each AI
-player's style beside its name ("Play style: conservative"), not Ann's. During the game a tap on an AI player's style opens
+player's style beside its name ("Character: Conservative"), not Ann's. During the game a tap on an AI player's style opens
 "How this AI player plays from its next move on"; picking "aggressive" and Save changes it for the running game, and
 the row says so. Nothing in the players' rows overlaps. Then a second table (port 8140) with the Duel test game, whose
 AI options have long labels like Chess's: the rows keep their colours on one line and stay low.
@@ -83,8 +83,8 @@ try:
         styles = board.locator(".overlay.settings .ai-style")
         assert styles.count() == 2, f"{styles.count()} styles shown for 2 AI players"
         for k in range(2):
-            assert styles.nth(k).inner_text() in ("conservative", "aggressive", "erratic"), styles.nth(k).inner_text()
-            assert styles.nth(k).get_attribute("title").startswith("Play style: "), styles.nth(k).get_attribute("title")
+            assert styles.nth(k).inner_text() in ("Conservative", "Aggressive", "Erratic"), styles.nth(k).inner_text()
+            assert styles.nth(k).get_attribute("title").startswith("Character: "), styles.nth(k).get_attribute("title")
         assert board.evaluate(ROWS_CLEAR) == [], board.evaluate(ROWS_CLEAR)
         board.click(".overlay.settings [data-close-overlay]")
 
@@ -95,9 +95,9 @@ try:
         for pl in plates:
             if pl["plays"] is None:
                 continue
-            assert pl["plays"] in ("conservative", "aggressive", "erratic"), pl
+            assert pl["plays"] in ("Conservative", "Aggressive", "Erratic"), pl
             assert pl["status"].startswith("Ready"), pl
-            assert pl["title"].startswith("Play style: "), pl
+            assert pl["title"].startswith("Character: "), pl
             assert pl["oneLine"] and pl["inside"], pl
 
         start_game([ann], a)
@@ -107,13 +107,13 @@ try:
         target = ais[0]
         board.click("#settings-button")
         board.click(f".overlay.settings [data-ai-options='{target['id']}']")
-        board.wait_for_selector(".dialog.form select[name=style]")
+        board.wait_for_selector(".dialog.form select[name=character]")
         assert "from its next move on" in board.inner_text(".dialog.form")
-        board.select_option(".dialog.form select[name=style]", "aggressive")
+        board.select_option(".dialog.form select[name=character]", "aggressive")
         board.screenshot(path=os.path.join(OUT, "ai-style-form.png"))
         board.click(".dialog.form [data-x=yes]")
-        wait(lambda: players(a)[target["name"]].get("aiOptions", {}).get("style") == "aggressive", 10, "the new style")
-        wait(lambda: "aggressive" == board.inner_text(f".overlay.settings [data-ai-options='{target['id']}']"), 10, "the row showing it")
+        wait(lambda: players(a)[target["name"]].get("aiOptions", {}).get("character") == "aggressive", 10, "the new style")
+        wait(lambda: "Aggressive" == board.inner_text(f".overlay.settings [data-ai-options='{target['id']}']"), 10, "the row showing it")
         assert board.evaluate(ROWS_CLEAR) == [], board.evaluate(ROWS_CLEAR)
         board.screenshot(path=os.path.join(OUT, "ai-style-settings.png"))
         board.click(".overlay.settings [data-close-overlay]")

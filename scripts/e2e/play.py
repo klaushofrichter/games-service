@@ -641,15 +641,21 @@ def dialogs(browser, board):
     assert rgb(colour) in ring and "4px" in ring, f"selected card: {ring}, colour {colour}"
     # How it plays is chosen right there, without a window or a Save (D-523): by the list a finger opens.
     menu = f"#seat-menu [data-player='{ai}']"
-    board.wait_for_selector(f"{menu} select[name=style]")
+    board.wait_for_selector(f"{menu} select[name=character]")
     board.click(f"{menu} .pick-cover")
     board.click(f"{menu} .pick-menu [data-val=aggressive]")
     time.sleep(0.5)
     assert board.locator(f"{menu} select").input_value() == "aggressive" and board.locator(".dialog").count() == 0, "the small window went with the choice"
     shot(board, "ai-menu")
     st = api("GET", "/state")
-    assert next(p for p in st["players"] if p["id"] == ai)["aiOptions"] == {"style": "aggressive"}
+    assert next(p for p in st["players"] if p["id"] == ai)["aiOptions"] == {"character": "aggressive"}
     shot(board, "ready-with-ai")
+    # Random draws another character at once, and the AI player's box shows which (D-524).
+    board.click(f"{menu} .pick-cover")
+    board.click(f"{menu} .pick-menu button:has-text('Random')")
+    wait(lambda: next(p for p in api("GET", "/state")["players"] if p["id"] == ai)["aiOptions"]["character"] in ("conservative", "erratic"), 5, "a character by chance")
+    got = next(p for p in api("GET", "/state")["players"] if p["id"] == ai)["aiOptions"]["character"]
+    wait(lambda: got.capitalize() in board.locator(".seat.selected .ai-plays").inner_text(), 5, "the box to show the character drawn")
     # D-230: a tap beside the seats deselects it.
     board.wait_for_selector("#seats .seat.selected")
     board.locator("#center .main .eyebrow").first.click()

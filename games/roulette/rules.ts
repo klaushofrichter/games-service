@@ -345,7 +345,7 @@ export default defineGame<State>({
   ai(view, seat, ctx, options) {
     const v = view as { phase: string; canBet: boolean; myBets: Bet[]; balance: number; minBet: number; maxBet: number; round: number; myDone: boolean };
     if (v.phase !== "betting" || v.myDone) return null;
-    const style = String(options.style ?? "conservative");
+    const style = String(options.character ?? "conservative");
     const target = style === "conservative" ? 1 : style === "aggressive" ? 3 : 1 + ctx.randomInt(0, 3);
     if (!v.canBet || v.myBets.length >= target) return { name: "done" };
     const pct = style === "conservative" ? 0.03 : style === "aggressive" ? 0.12 : 0.02 + ctx.random() * 0.2;
