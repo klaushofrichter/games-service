@@ -306,7 +306,7 @@ describe("the news (D-394)", () => {
     try {
       await start();
       const news = await (await get("/news")).text();
-      for (const [id, words] of [["2027-01-08-tictactoe-by-another-ai", "Create a Tic-Tac-Toe game for Game Table in a new public GitHub repository,"], ["2027-01-11-four-in-a-row", "TOUCH ON THE BOARD"]]) {
+      for (const [id, words] of [["2026-12-31-tictactoe-by-another-ai", "Create a Tic-Tac-Toe game for Game Table in a new public GitHub repository,"], ["2027-01-11-four-in-a-row", "TOUCH ON THE BOARD"]]) {
         const own = await (await get(`/news/${id}`)).text();
         expect(own.match(/<details class="prompt" id="prompt">[\s\S]*?<\/details>/)![0]).toContain(words);
         expect(news).toContain(`<a href="/news/${id}#prompt">The prompt, word for word</a>`);

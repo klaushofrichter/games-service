@@ -99,47 +99,8 @@ export const NEWS: NewsEntry[] = [
     prompt: FOUR_IN_A_ROW_PROMPT,
   },
   {
-    id: "2027-01-08-tictactoe-by-another-ai",
+    id: "2027-01-08-card-library",
     date: "2027-01-08",
-    title: "Tic-Tac-Toe in one go: another AI writes a game",
-    image: { src: "/site/news/tictactoe.webp", alt: "Tic-Tac-Toe on the board and on a phone: a wooden board with brass lines, two yellow crosses for Klaus and two blue rings for the AI player Lena; the phone says Your move and shows the same squares", width: 1600, height: 720 },
-    body: [
-      "Nearly everything on Game Table was written by Claude, the AI that also writes these lines. So we were curious: is what we publish for developers good enough for someone who has never seen the project? Klaus gave the task to another AI, <b>Gemini Neon</b> by Google: read our guide, write a Tic-Tac-Toe for one or two players, and get it running on your own.",
-      "It took <b>one prompt</b>. Gemini read the instructions we keep for language models, wrote the game with its rules, tests and pictures in a repository of its own, and Klaus could play it on a local table right away, without an account and without any help from us. You tap the squares on the board, the phone says whose turn it is, and an AI player in three strengths takes the empty seat. The strongest one lost none of the 3,000 games we simulated.",
-      "Then the two AIs swapped roles, and Claude reviewed the game. The rules were clean, and one real mistake turned up: in a match of several rounds, the board kept old crosses and rings from the round before. The phone had it right all along. Gemini got the list and fixed all of it the same day.",
-      "The other direction was worth just as much. We had asked for a list of everything unclear in our guide, and Gemini found nine points, such as how to say that a game for two can be played alone against an AI player. The guide is better for it, and a small mistake of our own on the board is gone, too.",
-      "The game stays what it was meant to be, an experiment: it is not in our collection, but you can read all of it on GitHub, play it on a table of your own, or use it as a small example. And if you have an idea for a game, ask the AI of your choice. The link to give it is <a href=\"/llms.txt\">games.skylar.technology/llms.txt</a>.",
-    ],
-    links: [
-      { href: "https://github.com/klaushofrichter/tictactoe-game", text: "The Tic-Tac-Toe repository" },
-      { href: "https://github.com/klaushofrichter/tictactoe-game/blob/main/docs/guide-feedback.md", text: "Gemini's feedback on our guide" },
-      { href: "/build", text: "Build a game" },
-      { href: `${GS}/blob/main/docs/developers/game-development.md`, text: "The developer guide" },
-    ],
-    prompt: TICTACTOE_PROMPT,
-  },
-  {
-    id: "2027-01-07-leeward",
-    date: "2027-01-07",
-    title: "Leeward: a sea to chart, tile by tile",
-    image: { src: "/site/leeward.webp", alt: "Leeward on the board: islands with palms and thatched huts, wooden bridges, lighthouses and shoals of fish, laid from square tiles that run into one picture, with small flags on them and mist all round", width: 1600, height: 900 },
-    body: [
-      "Leeward is a new game in extra-games, on every table now. It is a game of our own, made for Game Table, for two to five players, best with three or four; AI players fill empty seats, at three strengths.",
-      "Before you lies a warm sea that nobody has charted. On your turn you get <b>one tile</b> and drag it to a place where its sides match: beach to beach, bridge to bridge, water to water. If you don't like it, you may swap it for the one that lies open. Then you may plant a <b>flag</b> on what you just laid.",
-      "An island pays when its beach is closed all round, a bridge when it has both its ends, and a lighthouse for every tile it sees. The open water between them is a fishing ground and pays at the very end. Two islands may grow together, and then the player with more flags takes all of it. Tap any tile, and the board tells you what it is and what it is worth.",
-      "<b>The map has no edge.</b> It grows wherever you take it, and the board makes room: the tiles shrink step by step, and when even that is not enough, you drag the map along with a finger. A tile changes when you lay it, which no printed tile can do: coasts, huts and bridges run on across the edges, so the tiles melt into one picture, with waves on the beaches, palms in the wind and boats at their ropes, and now and then a whale comes by. When the last tile is down, the sea fills up around your islands.",
-      'Two short videos show the game: <a href="https://youtu.be/OSyjEp7d-Fo">A sea to chart</a> is the invitation, and <a href="https://youtu.be/2whEqtad7lk">How it is played</a> goes through the rules in under two minutes. The pictures and sounds are AI generated, made with Higgsfield.',
-    ],
-    links: [
-      { href: "/games/leeward", text: "Leeward" },
-      { href: "https://youtu.be/OSyjEp7d-Fo", text: "Leeward: a sea to chart (video)" },
-      { href: "https://youtu.be/2whEqtad7lk", text: "How to play Leeward (video)" },
-      { href: "/games/leeward/faq", text: "Leeward: questions and answers" },
-    ],
-  },
-  {
-    id: "2027-01-05-card-library",
-    date: "2027-01-05",
     title: "Ten decks of cards for every game",
     image: { src: "/site/news/card-library.webp", alt: "Five playing cards, a seven, an ace, a king, a queen and a jack, in each of the ten designs: Classic, Modern, Travel posters, Night sky and English pattern above; Berlin pattern, Mosaic, Botanical, Linea and Speakeasy below", width: 1600, height: 640 },
     body: [
@@ -156,8 +117,8 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
-    id: "2027-01-04-holdem-night-train",
-    date: "2027-01-04",
+    id: "2027-01-07-holdem-night-train",
+    date: "2027-01-07",
     title: "All aboard: Texas Hold'em on a night train",
     image: { src: "/site/holdem.webp", alt: "Texas Hold'em on the board, a blue poker table in the wooden saloon car of a train: Clara wins 340 with a royal flush and beats Otto's three kings, said once for each long side; the winning cards are lit, heaps of chips lie before the eight players, and their painted portraits sit beside the names", width: 1600, height: 900 },
     body: [
@@ -175,8 +136,8 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
-    id: "2026-12-31-simulations",
-    date: "2026-12-31",
+    id: "2027-01-05-simulations",
+    date: "2027-01-05",
     title: "How simulated games make our games fairer",
     roundup: true,
     image: { src: "/site/news/simulations.webp", alt: "Three rule changes and what they did, each before and after: Orbit Burn, the last ship on the grid of four wins 19, then 25 of 100 races; Nebula Express, the first of eight companies wins 91, then 101 percent of an even share; Lights On, the crew wins about half of the rounds at every table", width: 1200, height: 675 },
@@ -195,8 +156,8 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
-    id: "2026-12-30-orbit-burn-ai-study",
-    date: "2026-12-30",
+    id: "2027-01-04-orbit-burn-ai-study",
+    date: "2027-01-04",
     title: "Orbit Burn: does the better pilot win?",
     image: { src: "/site/news/orbit-burn-ai-study.webp", alt: "The top of the study's picture, Orbit Burn: does the better pilot win? Four findings in boxes: the better pilot wins, no modifier is a must, the start is fair enough, half the wins are shared; below, the first rows of Easy against Normal and of who shares the win", width: 1200, height: 675 },
     body: [
@@ -210,6 +171,45 @@ export const NEWS: NewsEntry[] = [
       { href: "/games/orbit-burn", text: "Orbit Burn" },
       { href: "/site/games/orbit-burn/ai-study.webp", text: "The whole picture" },
       { href: `${EXTRA}/blob/main/docs/orbit-burn-ai.md`, text: "The study's write-up in extra-games" },
+    ],
+  },
+  {
+    id: "2026-12-31-tictactoe-by-another-ai",
+    date: "2026-12-31",
+    title: "Tic-Tac-Toe in one go: another AI writes a game",
+    image: { src: "/site/news/tictactoe.webp", alt: "Tic-Tac-Toe on the board and on a phone: a wooden board with brass lines, two yellow crosses for Klaus and two blue rings for the AI player Lena; the phone says Your move and shows the same squares", width: 1600, height: 720 },
+    body: [
+      "Nearly everything on Game Table was written by Claude, the AI that also writes these lines. So we were curious: is what we publish for developers good enough for someone who has never seen the project? Klaus gave the task to another AI, <b>Gemini Neon</b> by Google: read our guide, write a Tic-Tac-Toe for one or two players, and get it running on your own.",
+      "It took <b>one prompt</b>. Gemini read the instructions we keep for language models, wrote the game with its rules, tests and pictures in a repository of its own, and Klaus could play it on a local table right away, without an account and without any help from us. You tap the squares on the board, the phone says whose turn it is, and an AI player in three strengths takes the empty seat. The strongest one lost none of the 3,000 games we simulated.",
+      "Then the two AIs swapped roles, and Claude reviewed the game. The rules were clean, and one real mistake turned up: in a match of several rounds, the board kept old crosses and rings from the round before. The phone had it right all along. Gemini got the list and fixed all of it the same day.",
+      "The other direction was worth just as much. We had asked for a list of everything unclear in our guide, and Gemini found nine points, such as how to say that a game for two can be played alone against an AI player. The guide is better for it, and a small mistake of our own on the board is gone, too.",
+      "The game stays what it was meant to be, an experiment: it is not in our collection, but you can read all of it on GitHub, play it on a table of your own, or use it as a small example. And if you have an idea for a game, ask the AI of your choice. The link to give it is <a href=\"/llms.txt\">games.skylar.technology/llms.txt</a>.",
+    ],
+    links: [
+      { href: "https://github.com/klaushofrichter/tictactoe-game", text: "The Tic-Tac-Toe repository" },
+      { href: "https://github.com/klaushofrichter/tictactoe-game/blob/main/docs/guide-feedback.md", text: "Gemini's feedback on our guide" },
+      { href: "/build", text: "Build a game" },
+      { href: `${GS}/blob/main/docs/developers/game-development.md`, text: "The developer guide" },
+    ],
+    prompt: TICTACTOE_PROMPT,
+  },
+  {
+    id: "2026-12-30-leeward",
+    date: "2026-12-30",
+    title: "Leeward: a sea to chart, tile by tile",
+    image: { src: "/site/leeward.webp", alt: "Leeward on the board: islands with palms and thatched huts, wooden bridges, lighthouses and shoals of fish, laid from square tiles that run into one picture, with small flags on them and mist all round", width: 1600, height: 900 },
+    body: [
+      "Leeward is a new game in extra-games, on every table now. It is a game of our own, made for Game Table, for two to five players, best with three or four; AI players fill empty seats, at three strengths.",
+      "Before you lies a warm sea that nobody has charted. On your turn you get <b>one tile</b> and drag it to a place where its sides match: beach to beach, bridge to bridge, water to water. If you don't like it, you may swap it for the one that lies open. Then you may plant a <b>flag</b> on what you just laid.",
+      "An island pays when its beach is closed all round, a bridge when it has both its ends, and a lighthouse for every tile it sees. The open water between them is a fishing ground and pays at the very end. Two islands may grow together, and then the player with more flags takes all of it. Tap any tile, and the board tells you what it is and what it is worth.",
+      "<b>The map has no edge.</b> It grows wherever you take it, and the board makes room: the tiles shrink step by step, and when even that is not enough, you drag the map along with a finger. A tile changes when you lay it, which no printed tile can do: coasts, huts and bridges run on across the edges, so the tiles melt into one picture, with waves on the beaches, palms in the wind and boats at their ropes, and now and then a whale comes by. When the last tile is down, the sea fills up around your islands.",
+      'Two short videos show the game: <a href="https://youtu.be/OSyjEp7d-Fo">A sea to chart</a> is the invitation, and <a href="https://youtu.be/2whEqtad7lk">How it is played</a> goes through the rules in under two minutes. The pictures and sounds are AI generated, made with Higgsfield.',
+    ],
+    links: [
+      { href: "/games/leeward", text: "Leeward" },
+      { href: "https://youtu.be/OSyjEp7d-Fo", text: "Leeward: a sea to chart (video)" },
+      { href: "https://youtu.be/2whEqtad7lk", text: "How to play Leeward (video)" },
+      { href: "/games/leeward/faq", text: "Leeward: questions and answers" },
     ],
   },
   {
