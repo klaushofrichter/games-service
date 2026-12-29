@@ -226,6 +226,8 @@ describe("the news (D-394)", () => {
     // The foot of every page leads here.
     const home = await (await get("/")).text();
     expect(home.slice(home.indexOf("<footer>"))).toContain('<a href="/news">News</a>');
+    // The Instagram account (D-529), in the foot and beside the feed.
+    expect(home.slice(home.indexOf("<footer>"))).toContain('href="https://www.instagram.com/games.skylar.technology/"');
   });
   it("keeps the 15 latest on the page and in the feed; the others on the archive, linked, their old permalinks led there (D-398)", async () => {
     // Test data: 18 published entries a day apart and a draft; the newest first.

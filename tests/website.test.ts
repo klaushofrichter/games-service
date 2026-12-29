@@ -91,7 +91,8 @@ describe("the public website (D-176)", () => {
     // Only first-party resources: no fonts, scripts or images from elsewhere. Links go to the GitHub repositories and
     // to skylar.technology, the company that hosts the project (D-187).
     // One more, the emulator FM-1 Synth is built on, credited to its author (D-284).
-    expect(html).not.toMatch(/(src|href)="https?:\/\/(?!github\.com\/klaushofrichter\/|skylar\.technology"|github\.com\/joakimeriksson\/fm1-emu")/);
+    // And its own Instagram account (D-529).
+    expect(html).not.toMatch(/(src|href)="https?:\/\/(?!www\.instagram\.com\/games\.skylar\.technology\/"|github\.com\/klaushofrichter\/|skylar\.technology"|github\.com\/joakimeriksson\/fm1-emu")/);
     // The private game repositories are never named on the public page.
     expect(html).not.toMatch(/loopy|starforge/i);
   });
@@ -318,7 +319,7 @@ describe("the public website (D-176)", () => {
     // With fifteen longer entries it is full (60 445 bytes, 18 392 compressed, on 24 Dec 2026), and from then on an old entry leaves for each
     // new one; the bounds grow once, to 66 000 (20 000).
     // The entries of late December are longer: 68 022 bytes on 29 Dec 2026, and at most 72 380 (21 687) on any day of the
-    // entries planned until 12 Jan 2027; the bounds are 74 000 (22 300).
+    // entries planned until 12 Jan 2027; the bounds are 74 000 (22 300). The Instagram links (D-529) add 650 bytes.
     // The picture box's styles (D-413) are on every game's page: Skat's went from 16 496 to 16 553 compressed.
     // The USB stick's part of the download section (D-419), its words, three steps and styles: "/" went from 109 452
     // bytes (29 773 compressed) to 113 683 (30 940), over the bounds of 112 000 (30 500); they grow by 4 000 (1 000),
