@@ -317,6 +317,8 @@ describe("the public website (D-176)", () => {
     // page itself grows with its entries (twelve: 40 524 bytes, 12 783 compressed).
     // With fifteen longer entries it is full (60 445 bytes, 18 392 compressed, on 24 Dec 2026), and from then on an old entry leaves for each
     // new one; the bounds grow once, to 66 000 (20 000).
+    // The entries of late December are longer: 68 022 bytes on 29 Dec 2026, and at most 72 380 (21 687) on any day of the
+    // entries planned until 12 Jan 2027; the bounds are 74 000 (22 300).
     // The picture box's styles (D-413) are on every game's page: Skat's went from 16 496 to 16 553 compressed.
     // The USB stick's part of the download section (D-419), its words, three steps and styles: "/" went from 109 452
     // bytes (29 773 compressed) to 113 683 (30 940), over the bounds of 112 000 (30 500); they grow by 4 000 (1 000),
@@ -326,7 +328,7 @@ describe("the public website (D-176)", () => {
     // 3 000 (800).
     // The twentieth (Leeward, D-493) brings it to 119 668 bytes; they grow by 2 000 (600).
     // The boxes' downloads (D-513) bring it to 121 463 bytes; that bound grows by 1 500.
-    const most = { "/": { text: 122_500, gzip: 33_300 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 17_000 }, "/news": { text: 66_000, gzip: 20_000 } };
+    const most = { "/": { text: 122_500, gzip: 33_300 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 17_000 }, "/news": { text: 74_000, gzip: 22_300 } };
     for (const [path, max] of Object.entries(most)) {
       expect(size[path]!.text, `${path}: bytes`).toBeLessThan(max.text);
       expect(size[path]!.gzip, `${path}: bytes compressed`).toBeLessThan(max.gzip);
