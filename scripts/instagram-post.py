@@ -5,7 +5,8 @@
 
 Writes <id>.jpg and <id>.txt. The picture is the entry's own, in Instagram's upright format, with the title above and the
 website's address below; the text is the entry's, word for word, with its date. Nothing of what came later is added. Instagram
-takes 2,200 characters: a longer entry ends after a whole paragraph, and the caption says that it goes on at the website.
+takes 2,200 characters: a longer entry ends after a whole paragraph, and the caption says that it goes on at the website. The caption names
+the entry's own address (its permalink, D-527).
 Needs Node (to read apps/cloud/src/site-news.ts), Playwright with Chromium, and Pillow.
 """
 import html
@@ -48,7 +49,7 @@ def caption(e):
     head = f"{title} ({day(e['date'])})"
     author = e.get("author") or "Claude"
     written = f"Written by {author}, an AI model." if author == "Claude" else f"Written by {author}."
-    end = lambda more: f"{written} {'It goes on' if more else 'The article is'} at {SITE}/news (link in bio).\n\n" + " ".join(f"#{t}" for t in tags)
+    end = lambda more: f"{written} {'It goes on at' if more else 'The article:'} {SITE}/news/{e['id']}\n\n" + " ".join(f"#{t}" for t in tags)
     body = [plain(p) for p in e["body"]]
     for n in range(len(body), 0, -1):
         text = "\n\n".join([head, *body[:n], end(n < len(body))])
