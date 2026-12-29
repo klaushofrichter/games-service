@@ -2,9 +2,14 @@
 // Game Table's accounts on Bluesky and Instagram.
 //
 //   node scripts/social-post.ts check     # logs in to both and reads who they are; posts nothing
+//   node scripts/social-post.ts bluesky   # posts what social/bluesky.json lists and the account doesn't have yet
 //
+// social/bluesky.json holds approved posts only. Each carries its news entry's date, and its picture is the one of the
+// branch instagram-pictures.
 // The keys come from the environment (on GitHub: the repository's secrets) and are never printed: BLUESKY_APP_PASSWORD, an
 // app password without access to direct messages, and INSTAGRAM_TOKEN, a token of Meta's app.
+import { readFile } from "node:fs/promises";
+
 const BLUESKY = "skylar-technology.bsky.social";
 const INSTAGRAM = { id: "17841463776742670", name: "games.skylar.technology" };
 const GRAPH = "https://graph.facebook.com/v27.0";
@@ -48,11 +53,63 @@ async function checkInstagram(token: string) {
   return `Instagram: ${INSTAGRAM.name}, ${String(a.media_count)} posts, may publish${all > 1 ? `; the token reaches ${all} accounts` : ", reaches this account only"}`;
 }
 
-if (process.argv[2] !== "check") {
-  console.error("node scripts/social-post.ts check");
-  process.exit(2);
+export interface Post { id: string; text: string; alt: string }
+/** The parts of a text that can be tapped: its links and hashtags, by their place in bytes, as Bluesky wants them. */
+export function facets(text: string) {
+  const bytes = (s: string) => Buffer.byteLength(s), out: { index: { byteStart: number; byteEnd: number }; features: Record<string, string>[] }[] = [];
+  for (const m of text.matchAll(/(?<=^|\s)(?:games\.skylar\.technology[^\s]*|#[A-Za-z]\w*)/g)) {
+    const byteStart = bytes(text.slice(0, m.index)), index = { byteStart, byteEnd: byteStart + bytes(m[0]) };
+    out.push({ index, features: [m[0].startsWith("#") ? { $type: "app.bsky.richtext.facet#tag", tag: m[0].slice(1) } : { $type: "app.bsky.richtext.facet#link", uri: `https://${m[0]}` }] });
+  }
+  return out;
 }
-const env = (name: string) => process.env[name]?.trim() || Promise.reject(new Error(`${name} is not set`));
-const done = await Promise.allSettled([(async () => checkBluesky(await env("BLUESKY_APP_PASSWORD")))(), (async () => checkInstagram(await env("INSTAGRAM_TOKEN")))()]);
-for (const r of done) console.log(r.status === "fulfilled" ? `ok: ${r.value}` : `FAILED: ${(r.reason as Error).message}`);
-if (done.some((r) => r.status === "rejected")) process.exit(1);
+/** What is wrong with a post before it goes out. */
+export function faults(p: Post): string[] {
+  const long = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(p.text)].length;
+  return [
+    ...(/^\d{4}-\d\d-\d\d-[a-z0-9-]+$/.test(p.id) ? [] : ["its id is not a news entry's"]),
+    ...(long > 300 ? [`${long} characters, 300 are the most`] : []),
+    ...(p.text.includes(`games.skylar.technology/news/${p.id}`) ? [] : ["it doesn't link to its entry"]),
+    ...(p.alt ? [] : ["its picture has no description"]),
+  ];
+}
+/** The post as Bluesky keeps it, on the entry's day at 9 in the morning, US Central, when entries come out. */
+export const record = (p: Post, image: unknown) => ({
+  $type: "app.bsky.feed.post", text: p.text, createdAt: `${p.id.slice(0, 10)}T15:00:00.000Z`, langs: ["en"], facets: facets(p.text),
+  embed: { $type: "app.bsky.embed.images", images: [{ image, alt: p.alt, aspectRatio: { width: 1080, height: 1350 } }] },
+});
+
+async function postBluesky(password: string) {
+  const posts = JSON.parse(await readFile(new URL("../social/bluesky.json", import.meta.url), "utf8")) as Post[];
+  const bad = posts.flatMap((p) => faults(p).map((f) => `${p.id}: ${f}`));
+  if (bad.length) throw new Error(bad.join("; "));
+  const s = await bluesky(password), authorization = `Bearer ${s.token}`, have = new Set<string>();
+  // What the account has already: never twice.
+  for (let cursor = ""; ; ) {
+    const r = await ask("Bluesky posts", `${s.server}/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(s.did)}&collection=app.bsky.feed.post&limit=100${cursor && `&cursor=${encodeURIComponent(cursor)}`}`, { headers: { authorization } });
+    const list = r.records as { value: { text?: string } }[];
+    for (const p of posts) if (list.some((x) => x.value.text?.includes(`/news/${p.id}`))) have.add(p.id);
+    if (!r.cursor || !list.length) break;
+    cursor = String(r.cursor);
+  }
+  for (const p of posts) {
+    if (have.has(p.id)) { console.log(`there already: ${p.id}`); continue; }
+    const pic = await fetch(`https://raw.githubusercontent.com/klaushofrichter/games-service/instagram-pictures/${p.id}.jpg`, { signal: AbortSignal.timeout(30_000) });
+    if (!pic.ok) throw new Error(`${p.id}: no picture on the branch instagram-pictures (${pic.status})`);
+    const bytes = await pic.arrayBuffer();
+    if (bytes.byteLength > 2_000_000) throw new Error(`${p.id}: its picture is larger than 2 MB`);
+    const { blob } = await ask("Bluesky picture", `${s.server}/xrpc/com.atproto.repo.uploadBlob`, { method: "POST", headers: { authorization, "content-type": "image/jpeg" }, body: bytes });
+    const made = await ask("Bluesky post", `${s.server}/xrpc/com.atproto.repo.createRecord`, { method: "POST", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify({ repo: s.did, collection: "app.bsky.feed.post", record: record(p, blob) }) });
+    console.log(`posted: ${p.id} https://bsky.app/profile/${s.handle}/post/${String(made.uri).split("/").at(-1)}`);
+  }
+}
+
+async function main(what: string | undefined) {
+  const env = (name: string) => { const v = process.env[name]?.trim(); if (!v) throw new Error(`${name} is not set`); return v; };
+  if (what === "bluesky") return postBluesky(env("BLUESKY_APP_PASSWORD"));
+  if (what !== "check") throw new Error("node scripts/social-post.ts check | bluesky");
+  const done = await Promise.allSettled([(async () => checkBluesky(env("BLUESKY_APP_PASSWORD")))(), (async () => checkInstagram(env("INSTAGRAM_TOKEN")))()]);
+  for (const r of done) console.log(r.status === "fulfilled" ? `ok: ${r.value}` : `FAILED: ${(r.reason as Error).message}`);
+  if (done.some((r) => r.status === "rejected")) process.exitCode = 1;
+}
+if (import.meta.main) await main(process.argv[2]).catch((e: Error) => { console.error(`FAILED: ${e.message}`); process.exitCode = 1; });

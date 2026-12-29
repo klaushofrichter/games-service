@@ -1,12 +1,13 @@
 name: Social posts
-# Checks the accounts on Bluesky and Instagram (scripts/social-post.ts); posts nothing.
+# Posts the approved posts of social/bluesky.json that the account doesn't have yet (scripts/social-post.ts).
 on:
   push:
     branches: [feat/social-posts]
 permissions:
   contents: read
+concurrency: social-posts # one at a time, so that nothing is posted twice
 jobs:
-  check:
+  post:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -16,7 +17,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - run: node scripts/social-post.ts check
+      - run: node scripts/social-post.ts bluesky
         env:
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
-          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
