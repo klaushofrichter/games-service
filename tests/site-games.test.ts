@@ -27,6 +27,7 @@ const shots = async () => JSON.parse(await readFile(join(SITE_GAMES_DIR, "shots.
 
 /** Every link to another website a game's page may carry (checked live before release, D-344). */
 const EXTERNAL = new Set([
+  "https://www.instagram.com/games.skylar.technology/", // Game Table's own account, in the foot (D-529)
   "https://en.wikipedia.org/wiki/Texas_hold_%27em",
   "https://en.wikipedia.org/wiki/Backgammon",
   "https://en.wikipedia.org/wiki/Roulette",

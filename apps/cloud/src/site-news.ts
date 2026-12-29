@@ -586,7 +586,7 @@ export const NEWS: NewsEntry[] = [
     id: "2026-11-28-build-the-table",
     date: "2026-11-28",
     title: "How we built our table",
-    image: { src: "/site/table-build-1.webp", alt: "The Game Table from above: a wooden table with a touchscreen set flat into its top", width: 1600, height: 1200 },
+    image: { src: "/site/table-photo-05.webp", alt: "The Game Table from its end: a wooden table with a touchscreen set flat into its top, a phone beside it and a power outlet in the side", width: 1280, height: 929 },
     body: [
       "The website has a page on how our Game Table is built: a wooden table with a touchscreen set flat into its top, a small computer underneath, a power outlet and a volume knob in the side.",
       "<a href=\"/build-the-table\">Build the table</a> has thirteen photos, the parts with shop links, the tools, the steps and the software. Some shop links are Amazon affiliate links, which the page says beside the parts list. The steps are an outline for now, and the page says what is still to come.",
