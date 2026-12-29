@@ -37,6 +37,9 @@ async function bluesky(password: string) {
 async function checkBluesky(password: string) {
   const s = await bluesky(password);
   const p = await ask("Bluesky profile", `${s.server}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(s.did)}`, { headers: { authorization: `Bearer ${s.token}` } });
+  // The profile as people see it, the newest on top.
+  const feed = (await ask("Bluesky feed", `${s.server}/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(s.did)}&limit=10`, { headers: { authorization: `Bearer ${s.token}` } })).feed as { post: { uri: string; indexedAt: string; record: { text?: string; createdAt?: string } } }[];
+  for (const { post } of feed) console.log(`  ${post.record.createdAt} (seen ${post.indexedAt}) ${post.uri.split("/").at(-1)} ${post.record.text?.split("\n")[0]}`);
   // A session made with an app password says so in its token; the main password must not be used here.
   const scope = String((JSON.parse(Buffer.from(s.token.split(".")[1] ?? "", "base64url").toString() || "{}") as { scope?: string }).scope ?? "");
   if (!scope.includes("appPass")) throw new Error("Bluesky: this is not an app password; use one, not the account's main password");
