@@ -291,13 +291,23 @@ async function api(method, path, body, { quiet = [] } = {}) {
 }
 const act = (method, path, body) => api(method, path, body).catch(() => {});
 
-/** A short message at the bottom of the board; a longer one, such as a refusal that says why (D-397), stays longer. */
+/** A short message at the edge the board faces (D-525); a longer one, such as a refusal that says why (D-397), stays longer. */
 function toast(msg) {
   const t = document.createElement("div");
   t.className = "toast";
   t.textContent = msg;
   document.body.appendChild(t);
+  placeToast(t);
   setTimeout(() => t.remove(), Math.max(3500, String(msg).length * 50));
+}
+/** Along the edge the board faces, to be read from there, like the windows; also when the board turns meanwhile (render). */
+function placeToast(t) {
+  const edge = state ? overlayEdge() : "south";
+  if (t.dataset.edge === edge) return;
+  t.dataset.edge = edge;
+  const off = 24 + t.offsetHeight / 2; // its middle's way from that edge
+  const [x, y] = { south: ["50%", `calc(100% - ${off}px)`], north: ["50%", `${off}px`], west: [`${off}px`, "50%"], east: [`calc(100% - ${off}px)`, "50%"] }[edge];
+  Object.assign(t.style, { left: x, top: y, bottom: "auto", transform: `translate(-50%, -50%) rotate(${ROT[edge]}deg)` });
 }
 
 // Dialogs and overlays face the current front edge, like the rest of the board. The overlay root lies outside the
@@ -2101,6 +2111,7 @@ function render() {
   if (!REMOTE) statsWindow?.follow?.(overlayEdge()); // and the board turned while it is open (D-349)
   // The pads turn with the board, also while open (D-245).
   for (const p of overlayRoot.querySelectorAll(".overlay.key-pad > .panel")) faceFront(p);
+  for (const t of document.querySelectorAll(".toast")) placeToast(t); // (D-525)
   // Dialogs too (D-252): a pad opened from one turns with the board, and the window behind it must turn with it.
   for (const d of overlayRoot.querySelectorAll(".dialog-backdrop > .dialog")) faceFront(d);
   // And a picture choice's window (D-373), which also goes when its choice can no longer be made.

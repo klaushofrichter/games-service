@@ -710,6 +710,19 @@ def dialogs(browser, board):
     assert board.locator(".dialog").count() == 0, "no Remove dialog for the last player at the table"
     assert any(p["name"] == "Klaus" for p in api("GET", "/state")["players"])
     box("Klaus").click()  # (the same box again puts the small window away)
+    # A message stands at the edge the board faces and is read from there, and it turns with the board (D-525).
+    lies = """() => { const t = [...document.querySelectorAll('.toast')].at(-1), r = t.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(t).transform);
+      const near = { west: r.left, north: r.top, east: innerWidth - r.right, south: innerHeight - r.bottom };
+      return [t.dataset.edge, Object.entries(near).sort((a, b) => a[1] - b[1])[0][0], Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI), Math.min(...Object.values(near)) >= 0]; }"""
+    for edge, turn in (("west", 90), ("north", 180), ("east", -90), ("south", 0)):
+        api("POST", "/face", {"edge": edge})
+        time.sleep(0.3)
+        ask_out("Klaus")
+        board.wait_for_selector(f".toast[data-edge={edge}]")
+        got = board.evaluate(lies)
+        assert got[:2] == [edge, edge] and abs(got[2]) == abs(turn) and got[3], f"the message, facing {edge}: {got}"
+        shot(board, f"toast-{edge}")
+        box("Klaus").click()
     # An online player can be removed while someone else is at the table: Cancel keeps him.
     second = join(browser, "Lea")
     ask_out("Lea")
