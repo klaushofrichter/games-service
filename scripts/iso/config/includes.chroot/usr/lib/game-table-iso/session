@@ -61,6 +61,8 @@ progress_lines() { local n=0; while IFS= read -r line; do printf '%s\n' "$line";
 export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/minor-games klaushofrichter/synth-game klaushofrichter/ge150pro-game klaushofrichter/smartbox-game"
 # A starter that came with an update of the platform has its own list for the stick (D-502).
 export GAME_TABLE_ON=usb-stick
+# The folder with all games, which the starter writes anew at every start, is in the computer's memory (D-546).
+export GAME_TABLE_GAMES_FOLDER=/tmp/game-table/games
 
 NODE=/opt/game-table/node/linux-x64/node
 # A felt-coloured cover over the screen until the browser has drawn the starting page (D-467): Chromium's window can be

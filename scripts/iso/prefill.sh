@@ -15,7 +15,8 @@ EXPECT="holdem,four-in-a-row,backgammon,chess"
 rm -rf "$home"
 # (The platform stays the image's own here; the stick updates it itself at its starts, D-502.)
 GAME_TABLE_NO_PLATFORM_UPDATE=1 GAME_TABLE_PUBLIC_REPOS="$PUBLIC_REPOS" "$pkg/game-table" --smoke-test --repos none --branch production --home "$home" --expect-games "$EXPECT"
-rm -rf "$home/data" "$home/tools" "$home/private-repos.txt" "$home/game-key" "$home/game-key.json"
+# (Also the folder with all games: the stick makes it in memory at every start, D-546.)
+rm -rf "$home/runtime/table-games" "$home/data" "$home/tools" "$home/private-repos.txt" "$home/game-key" "$home/game-key.json"
 # Exactly the public repositories named above, nothing else.
 got="$(cd "$home/repos" && find . -mindepth 2 -maxdepth 2 -type d | sed 's|^\./||' | sort | tr '\n' ' ')"
 want="$(printf '%s\n' $PUBLIC_REPOS | sort | tr '\n' ' ')"

@@ -540,6 +540,10 @@ describe("the browser works in memory (D-546)", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it("has company there: the folder with all games, written anew at every start", () => {
+    expect(read(`${lib}/session`)).toMatch(/^export GAME_TABLE_GAMES_FOLDER=\/tmp\/game-table\/games$/m);
+    expect(read("scripts/package/launch.ts")).toContain('process.env.GAME_TABLE_GAMES_FOLDER || join(runtime, "table-games")');
+  });
   it("is loaded before the browser starts and saved after it has gone", () => {
     const session = read(`${lib}/session`);
     expect(session).toContain("PROFILE=/tmp/game-table-browser");
