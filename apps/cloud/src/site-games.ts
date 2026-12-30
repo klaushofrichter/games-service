@@ -170,7 +170,10 @@ export const GAME_PAGES: GamePage[] = [
       { title: "Its own look", text: "A look of its own on the whole board: its own art behind the platform's seat plates, which it restyles, and the platform's *Awards and Results* button in brass, with styles that apply only while Copper Pipes is on the board (`body:has(.cp-root)`), so no other game changes.", links: ["games/copper-pipes/board.css", "games/copper-pipes/assets/", "#9-the-board-ui-boardjs"] },
     ],
     // Klaus's video (D-401), like Skat's.
-    video: { youtubeId: "SheDK7SQtLQ", title: "Copper Pipes on the Game Table" },
+    video: [
+      { youtubeId: "SheDK7SQtLQ", title: "Copper Pipes on the Game Table" },
+      { youtubeId: "9J8blBodSqc", title: "Copper Pipes: a match for four, with commentary" },
+    ],
     // The AI study's infographic (extra-games E-118, E-119), on the page itself, not as a link to GitHub (D-413, Klaus).
     picture: {
       src: "/site/games/copper-pipes/ai-study-small.webp", width: 720, height: 1001,
@@ -252,6 +255,7 @@ export const GAME_PAGES: GamePage[] = [
     video: [
       { youtubeId: "6BEIutSw_3U", title: "Lights On: crew or stargazer? A game for the Game Table" },
       { youtubeId: "ZB4vYdwE3lo", title: "Lights On: how it works, on the Game Table" },
+      { youtubeId: "Iq3e5jkBL_w", title: "Lights On: a match for five, with commentary" },
     ],
     // The AI study's infographic (extra-games E-229), like Copper Pipes' (D-413).
     picture: {
