@@ -61,6 +61,24 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-15-one-table-many-screens",
+    date: "2027-01-15",
+    title: "One table, many screens: ways to set up your evening",
+    image: { src: "/site/news/screens.webp", alt: "Four drawings: a touchscreen as the board with three phones around it; a laptop that runs the game while a tablet shows the board; a friend far away with a board and a hand of their own; and a friend far away who only looks on", width: 1600, height: 900 },
+    body: [
+      "The first picture of Game Table is always the same: a large touchscreen lies on the table, and everybody holds a phone. It is a good picture. But not everybody has a large touchscreen, and not everybody lives in the same town.",
+      "<b>No touchscreen?</b> Start the table on a laptop, or on a small PC under the desk, and put a tablet on the table. Scan a code with it, and the board moves over, even in the middle of a game. The computer keeps doing the work, and it takes the board back when you ask, or by itself when the tablet has fallen asleep.",
+      "<b>Not in the room?</b> A friend far away opens a link and gets a board of their own, turned to their seat, with their cards beside it. There is nothing to install. Somebody who only wants to look on gets a link for that, and can take over a seat later, while the game keeps its score. And a phone need not be on your Wi-Fi to join; mobile data will do.",
+      "<b>All of it at once</b> works, too: the board on a tablet, two friends playing from afar and a third looking on. We wanted to be sure that nobody ends up in front of a dark screen, so a test now plays thirteen such evenings every week, closes windows at bad moments, and looks after every step whether everybody still has a way on.",
+      "A new page shows the ways to set up a table, with drawings and what to tap. The first two work without the internet. For friends far away, and for phones on mobile data, the table connects to a game service: your own, or ours on request.",
+    ],
+    links: [
+      { href: "/screens", text: "Ways to set up a table" },
+      { href: `${GS}/blob/main/docs/screens-and-remote-play.md`, text: "The whole guide on GitHub" },
+      { href: "/#service", text: "The game service" },
+    ],
+  },
+  {
     id: "2027-01-14-leeward-players",
     date: "2027-01-14",
     title: "Leeward: how many players is best?",

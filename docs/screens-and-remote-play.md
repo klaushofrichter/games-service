@@ -7,7 +7,8 @@ A guide for people who run a Game Table. It covers four things that are easy to 
 - **remote players**: a friend far away plays from their own browser;
 - **watchers**: a friend far away looks on.
 
-This is the first version, on GitHub. A page on the website will follow, with pictures. The analysis behind the first
+A shorter version, with drawings, is on the website: [Ways to set up a table](https://games.skylar.technology/screens).
+The analysis behind the first
 part, with every case we test, is [board-on-another-screen.md](board-on-another-screen.md). Words such as *board*,
 *Table Host* and *remote place* are in the [glossary](glossary.md).
 

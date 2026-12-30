@@ -1,0 +1,113 @@
+<!--
+title: One table, many screens · Game Table
+description: The ways to set up a Game Table: a touchscreen, a tablet as the board, phones from anywhere, friends far away who play or watch, and all of it at once.
+-->
+<style>
+/* The ways to set up a table (/screens, D-553): the short version of docs/screens-and-remote-play.md. The drawings are
+   SVG, made of the three symbols at the top of the page's body. */
+.sx { padding-top: 140px; }
+.sx-pic { display: block; width: 100%; height: auto; font: 400 20px/1 var(--text); }
+.sx-pic text { fill: var(--soft); }
+.sx-pic .sx-b { fill: var(--ink); font-weight: 600; }
+.sx-pic .sx-dim { fill: var(--faint); font-style: italic; }
+.sx-pic .sx-room-t { fill: var(--brass); font: 600 15px/1 var(--text); letter-spacing: .14em; text-transform: uppercase; }
+.sx-room { fill: rgba(255,255,255,.025); stroke: var(--line-2); stroke-width: 1.5; stroke-dasharray: 5 6; }
+.sx-case { fill: #26342f; stroke: var(--faint); stroke-width: 1.5; }
+.sx-lit { fill: #26342f; stroke: var(--brass); stroke-width: 3; }
+.sx-wire { fill: none; stroke: var(--soft); stroke-width: 2.5; }
+.sx-wire.far { stroke: var(--brass); stroke-dasharray: 3 8; stroke-linecap: round; }
+.sx-key { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 15px; }
+.sx-key li { display: flex; align-items: center; gap: 10px; }
+.sx-key svg { width: 36px; height: 16px; flex: none; }
+.sx-cards { display: grid; gap: 28px; margin-top: 72px; }
+.sx-card { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; padding: 26px; border: 1px solid var(--line); border-radius: 22px; background: var(--felt); }
+.sx-card:nth-child(even) > svg { order: 2; }
+.sx-n { font: 600 17px/1 var(--display); color: var(--brass); margin-bottom: 10px; }
+.sx-card h3 { font-size: 28px; margin-bottom: 12px; }
+.sx-card p { color: var(--soft); }
+.sx-card p.sx-n { color: var(--brass); }
+.sx-card p.sx-how { margin-top: 14px; color: var(--ink); }
+.sx-card p.sx-need { margin-top: 16px; font-size: 14.5px; color: var(--faint); }
+.sx-more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; margin-top: 72px; }
+.sx-more h3 { margin-bottom: 10px; }
+.sx-more p { color: var(--soft); }
+.sx-go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 56px; }
+@media (max-width: 900px) { .sx-card { grid-template-columns: 1fr; gap: 22px; } .sx-card:nth-child(even) > svg { order: 0; } .sx-more { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .sx { padding-top: 110px; } .sx-card { padding: 16px; } .sx-all { overflow-x: auto; } .sx-all svg { min-width: 760px; } }
+</style>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="sx-game" viewBox="0 0 150 90"><rect width="150" height="90" rx="5" fill="#1d6b57"/><path d="M0 62 Q40 44 75 60 T150 50 V85 Q150 90 145 90 H5 Q0 90 0 85Z" fill="#17574a"/><g stroke="#0f2a24" stroke-width="1.5"><rect x="45" y="18" width="20" height="20" rx="3" fill="#f3eee2"/><rect x="65" y="18" width="20" height="20" rx="3" fill="#f0c86a"/><rect x="65" y="38" width="20" height="20" rx="3" fill="#f3eee2"/><rect x="85" y="38" width="20" height="20" rx="3" fill="#d2574a"/><rect x="45" y="38" width="20" height="20" rx="3" fill="#63a8e0"/></g><rect x="60" y="79" width="30" height="5" rx="2.5" fill="#f0c86a"/></symbol>
+  <symbol id="sx-phone" viewBox="0 0 34 58"><rect x="1" y="1" width="32" height="56" rx="6" fill="#0a1d19" stroke="#b9b3a3" stroke-width="2"/><rect x="6" y="12" width="13" height="19" rx="2" fill="#f3eee2" transform="rotate(-8 12 21)"/><rect x="15" y="12" width="13" height="19" rx="2" fill="#f0c86a" transform="rotate(8 21 21)"/><rect x="7" y="41" width="20" height="8" rx="4" fill="currentColor"/></symbol>
+  <symbol id="sx-cloud" viewBox="0 -6 110 72"><path d="M28 60a20 20 0 0 1-3-39.7A28 28 0 0 1 78 17a22 22 0 0 1 6 43Z" fill="#133a31" stroke="#d6a94a" stroke-width="2.5"/></symbol>
+</defs></svg>
+<!-- ============ SCREENS ============ -->
+<section class="sx" id="screens">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Ways to set up a table</p>
+      <h2>One table, many screens.</h2>
+      <p class="lede">One computer runs the game. Everything else is a browser that shows something: the board, a player’s hand, or a second board for a friend far away. So the same table fits a living room, a laptop with a tablet, and three towns at once.</p>
+    </div>
+    <div class="sx-all" id="all-of-it" tabindex="0" role="group" aria-label="Everything at once, a drawing"><svg class="sx-pic" viewBox="0 0 1160 330" role="img" aria-label="Everything at once: at home a laptop runs the game, a tablet shows the board and two phones are at the table; far away one friend plays with a board and a hand of their own, and another one watches"><rect class="sx-room" x="8" y="8" width="566" height="314" rx="18"/><text class="sx-room-t" x="26" y="38">At home</text><rect class="sx-room" x="748" y="8" width="404" height="314" rx="18"/><text class="sx-room-t" x="766" y="38">Far away</text><rect class="sx-case" x="42" y="94" width="142" height="90" rx="8"/><rect x="48" y="100" width="130" height="78" rx="4" fill="#0a1d19"/><text x="113" y="145" text-anchor="middle" class="sx-dim">waits</text><path class="sx-case" d="M26 186h174l-8 11h-158z"/><path class="sx-wire" d="M192 148H252M464 128H498M464 190H498"/><rect class="sx-lit" x="259" y="89" width="198" height="124.4" rx="10"/><use href="#sx-game" x="266" y="96" width="184" height="110.4"/><use href="#sx-phone" x="504" y="86" width="38" height="65" style="color:var(--ruby)"/><use href="#sx-phone" x="504" y="166" width="38" height="65" style="color:var(--sky)"/><text x="113" y="240" text-anchor="middle" class="sx-b">Computer</text><text x="113" y="268" text-anchor="middle">runs the game</text><text x="358" y="250" text-anchor="middle" class="sx-b">Tablet</text><text x="358" y="278" text-anchor="middle">shows the board</text><text x="523" y="262" text-anchor="middle" class="sx-b">Phones</text><path class="sx-wire far" d="M160 88C220 44 420 46 610 70"/><path class="sx-wire far" d="M700 66Q770 62 804 92"/><path class="sx-wire far" d="M656 142Q672 246 796 240"/><use href="#sx-cloud" x="602" y="34" width="110" height="72"/><text x="657" y="128" text-anchor="middle" class="sx-b">Game service</text><rect class="sx-case" x="812" y="64" width="132" height="84" rx="8"/><rect x="818" y="70" width="120" height="72" rx="4" fill="#0a1d19"/><use href="#sx-game" x="822" y="82" width="78" height="47" transform="rotate(180 861 105.5)"/><use href="#sx-phone" x="904" y="78" width="30" height="52" style="color:var(--violet)"/><path class="sx-case" d="M796 150h164l-8 11h-148z"/><rect class="sx-case" x="812" y="198" width="132" height="84" rx="8"/><rect x="818" y="204" width="120" height="72" rx="4" fill="#0a1d19"/><use href="#sx-game" x="823" y="207" width="110" height="66"/><path class="sx-case" d="M796 284h164l-8 11h-148z"/><g transform="translate(856 226)"><path d="M0 14Q22-10 44 14Q22 38 0 14Z" fill="#0a1d19" stroke="#f0c86a" stroke-width="2.5"/><circle cx="22" cy="14" r="7" fill="#f0c86a"/></g><text x="974" y="104" text-anchor="start" class="sx-b">A friend plays</text><text x="974" y="132" text-anchor="start">has a seat</text><text x="974" y="238" text-anchor="start" class="sx-b">A friend watches</text><text x="974" y="266" text-anchor="start">no seat</text></svg></div>
+    <ul class="sx-key">
+      <li><svg viewBox="0 0 36 16" aria-hidden="true"><path class="sx-wire" d="M2 8H34"/></svg>the same network at home</li>
+      <li><svg viewBox="0 0 36 16" aria-hidden="true"><path class="sx-wire far" d="M3 8H34"/></svg>over the internet, introduced by a game service</li>
+      <li><svg viewBox="0 0 36 16" aria-hidden="true"><rect class="sx-lit" x="8" y="2" width="20" height="12" rx="3"/></svg>the board: there is exactly one at the table</li>
+    </ul>
+    <div class="sx-cards">
+      <article class="sx-card rv" id="one-table">
+        <svg class="sx-pic" viewBox="0 0 560 330" role="img" aria-label="At home: a touchscreen lies in the middle and shows the board, with three phones around it"><rect class="sx-room" x="8" y="8" width="544" height="314" rx="18"/><text class="sx-room-t" x="26" y="38">At home</text><path class="sx-wire" d="M116 160H190M370 160H444M280 92V76"/><rect class="sx-lit" x="188" y="99" width="184" height="116" rx="10"/><use href="#sx-game" x="195" y="106" width="170" height="102"/><use href="#sx-phone" x="78" y="128" width="38" height="65" style="color:var(--ruby)"/><use href="#sx-phone" x="444" y="128" width="38" height="65" style="color:var(--sky)"/><use href="#sx-phone" x="261" y="16" width="38" height="65" style="color:var(--jade)"/><text x="280" y="256" text-anchor="middle" class="sx-b">The computer’s screen is the board</text><text x="280" y="286" text-anchor="middle">Phones hold the cards</text></svg>
+        <div>
+          <p class="sx-n">1</p><h3>Everybody around one screen</h3>
+          <p>The plain table: a computer whose touchscreen lies flat is the board, and each player’s phone is their hand. Most evenings need nothing else.</p>
+          <p class="sx-how"><b>How:</b> start Game Table, and scan the QR code on the board with each phone.</p>
+          <p class="sx-need">Works without the internet</p>
+        </div>
+      </article>
+      <article class="sx-card rv" id="another-screen">
+        <svg class="sx-pic" viewBox="0 0 560 330" role="img" aria-label="At home: a laptop runs the game and its screen waits; a tablet beside it shows the board and takes the touches; a phone is connected"><rect class="sx-room" x="8" y="8" width="544" height="314" rx="18"/><text class="sx-room-t" x="26" y="38">At home</text><path class="sx-wire" d="M196 146H272M462 146H492"/><rect class="sx-case" x="46" y="86" width="142" height="90" rx="8"/><rect x="52" y="92" width="130" height="78" rx="4" fill="#0a1d19"/><text x="117" y="137" text-anchor="middle" class="sx-dim">waits</text><path class="sx-case" d="M30 178h174l-8 11h-158z"/><rect class="sx-lit" x="277" y="85" width="184" height="116" rx="10"/><use href="#sx-game" x="284" y="92" width="170" height="102"/><use href="#sx-phone" x="498" y="113" width="38" height="65" style="color:var(--sky)"/><text x="117" y="232" text-anchor="middle" class="sx-b">Computer</text><text x="117" y="260" text-anchor="middle">runs the game</text><text x="369" y="232" text-anchor="middle" class="sx-b">Tablet</text><text x="369" y="260" text-anchor="middle">shows the board, takes touches</text></svg>
+        <div>
+          <p class="sx-n">2</p><h3>The board on a tablet</h3>
+          <p>The computer is a laptop, or a small PC under the desk? Then let it do the work, and put a tablet on the table as the board. The game runs on through the move, so you can also do it in the middle of a match.</p>
+          <p class="sx-how"><b>How:</b> on the board, open the settings and <i>Board on another screen…</i>, then scan the code with the tablet. <i>Back to the table’s computer</i> brings it back.</p>
+          <p class="sx-need">Same network · works without the internet</p>
+        </div>
+      </article>
+      <article class="sx-card rv" id="phones-from-anywhere">
+        <svg class="sx-pic" viewBox="0 0 560 330" role="img" aria-label="At home: the board with its QR code and one phone. Next door, a phone on mobile data joins the same table through the game service"><rect class="sx-room" x="8" y="8" width="318" height="314" rx="18"/><text class="sx-room-t" x="26" y="38">At home</text><rect class="sx-room" x="400" y="8" width="152" height="314" rx="18"/><text class="sx-room-t" x="418" y="38">Next door</text><rect class="sx-lit" x="73" y="97" width="184" height="116" rx="10"/><use href="#sx-game" x="80" y="104" width="170" height="102"/><use href="#sx-phone" x="24" y="122" width="38" height="65" style="color:var(--ruby)"/><path class="sx-wire" d="M62 154H73"/><path class="sx-wire far" d="M258 128Q330 40 457 134"/><use href="#sx-cloud" x="312" y="52" width="90" height="58.9091"/><use href="#sx-phone" x="457" y="128" width="38" height="65" style="color:var(--sky)"/><text x="165" y="250" text-anchor="middle" class="sx-b">The board</text><text x="165" y="280" text-anchor="middle">with its QR code</text><text x="476" y="232" text-anchor="middle" class="sx-b">A phone</text><text x="476" y="260" text-anchor="middle">mobile data</text></svg>
+        <div>
+          <p class="sx-n">3</p><h3>A phone that is not on your Wi-Fi</h3>
+          <p>The QR code on the board works from mobile data or a guest network, too. The phone is a player at the table like any other. Whoever holds it has to see the board, so this is for the same room, or for a video call.</p>
+          <p class="sx-how"><b>How:</b> scan the board’s code. That’s all.</p>
+          <p class="sx-need">Needs a game service</p>
+        </div>
+      </article>
+      <article class="sx-card rv" id="remote-player">
+        <svg class="sx-pic" viewBox="0 0 560 330" role="img" aria-label="At home: the board and a phone. Far away: a laptop shows a second board, turned to its player, with the player’s cards beside it. The game service brings the two together"><rect class="sx-room" x="8" y="8" width="262" height="314" rx="18"/><text class="sx-room-t" x="26" y="38">At home</text><rect class="sx-room" x="312" y="8" width="240" height="314" rx="18"/><text class="sx-room-t" x="330" y="38">Far away</text><rect class="sx-lit" x="71" y="101" width="150" height="95.6" rx="10"/><use href="#sx-game" x="78" y="108" width="136" height="81.6"/><use href="#sx-phone" x="17" y="116" width="38" height="65" style="color:var(--ruby)"/><path class="sx-wire" d="M55 149H71"/><path class="sx-wire far" d="M224 126Q290 34 350 108"/><use href="#sx-cloud" x="242" y="46" width="90" height="58.9091"/><rect class="sx-case" x="346" y="102" width="172" height="108" rx="8"/><rect x="352" y="108" width="160" height="96" rx="4" fill="#0a1d19"/><use href="#sx-game" x="357" y="122" width="106" height="64" transform="rotate(180 410 154)"/><use href="#sx-phone" x="468" y="118" width="40" height="70" style="color:var(--violet)"/><path class="sx-case" d="M330 212h204l-8 11h-188z"/><text x="146" y="250" text-anchor="middle" class="sx-b">The board</text><text x="146" y="280" text-anchor="middle">for the room</text><text x="432" y="250" text-anchor="middle" class="sx-b">A board of their own</text><text x="432" y="280" text-anchor="middle">and their hand</text></svg>
+        <div>
+          <p class="sx-n">4</p><h3>A friend plays from far away</h3>
+          <p>They open a link in the browser of their own computer and get a board of their own, turned so that they sit at the bottom, with their hand beside it. No installation, no account.</p>
+          <p class="sx-how"><b>How:</b> in the lobby, <i>Invite…</i> under <i>Remote players</i>, and send the link.</p>
+          <p class="sx-need">Needs a game service · takes one of four remote places</p>
+        </div>
+      </article>
+      <article class="sx-card rv" id="watcher">
+        <svg class="sx-pic" viewBox="0 0 560 330" role="img" aria-label="At home: the board and a phone. Far away: a laptop shows the board to somebody who only watches"><rect class="sx-room" x="8" y="8" width="262" height="314" rx="18"/><text class="sx-room-t" x="26" y="38">At home</text><rect class="sx-room" x="312" y="8" width="240" height="314" rx="18"/><text class="sx-room-t" x="330" y="38">Far away</text><rect class="sx-lit" x="71" y="101" width="150" height="95.6" rx="10"/><use href="#sx-game" x="78" y="108" width="136" height="81.6"/><use href="#sx-phone" x="17" y="116" width="38" height="65" style="color:var(--ruby)"/><path class="sx-wire" d="M55 149H71"/><path class="sx-wire far" d="M224 126Q290 34 350 108"/><use href="#sx-cloud" x="242" y="46" width="90" height="58.9091"/><rect class="sx-case" x="346" y="102" width="172" height="108" rx="8"/><rect x="352" y="108" width="160" height="96" rx="4" fill="#0a1d19"/><use href="#sx-game" x="362" y="113" width="140" height="84"/><path class="sx-case" d="M330 212h204l-8 11h-188z"/><g transform="translate(410 142)"><path d="M0 14Q22-10 44 14Q22 38 0 14Z" fill="#0a1d19" stroke="#f0c86a" stroke-width="2.5"/><circle cx="22" cy="14" r="7" fill="#f0c86a"/></g><text x="146" y="250" text-anchor="middle" class="sx-b">The board</text><text x="146" y="280" text-anchor="middle">for the room</text><text x="432" y="250" text-anchor="middle" class="sx-b">The same board</text><text x="432" y="280" text-anchor="middle">to look at, no seat</text></svg>
+        <div>
+          <p class="sx-n">5</p><h3>A friend looks on</h3>
+          <p>The same link, but with no seat and no cards. A small eye on the board shows how many are watching.</p>
+          <p class="sx-how"><b>How:</b> <i>Invite…</i> with <i>Watch only</i> ticked, also during a game.</p>
+          <p class="sx-need">Needs a game service · takes one of four remote places</p>
+        </div>
+      </article>
+    </div>
+    <div class="sx-more">
+      <div class="rv"><h3>Mix them as you like</h3><p>The board can lie on a tablet while two friends play from afar and a third looks on. Moving the board changes nothing for them. There are four remote places, for players and watchers together.</p></div>
+      <div class="rv"><h3>Change seats in the middle</h3><p><i>Exchange…</i> gives a seat to somebody else while the game keeps its score: a watcher takes over for a few rounds, or an AI player does while you see to the oven.</p></div>
+      <div class="rv"><h3>Nobody gets stuck</h3><p>The tablet fell asleep, or somebody closed a window? The game runs on, and after two minutes at most the computer shows the board again by itself, if its window is still open.</p></div>
+    </div>
+    <div class="sx-go rv"><a class="btn primary" href="https://github.com/klaushofrichter/games-service/blob/main/docs/screens-and-remote-play.md" target="_blank" rel="noopener noreferrer">The whole guide on GitHub →</a><a class="btn" href="/#download">Download</a><a class="btn" href="/#service">About the game service</a><a class="btn" href="/faq#faq-service">Do I need a game service?</a></div>
+  </div>
+</section>
+</main>
