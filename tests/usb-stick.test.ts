@@ -447,6 +447,8 @@ describe("a start that says what it is doing, and games from memory (D-543)", ()
     expect(LIMIT_WITH_MESSAGE_MS).toBeGreaterThan((150 + 90 + 90) * 1000);
     expect(session).toMatch(/says "The browser is taking long on this computer\." "Starting it again\."/);
     expect(session).toMatch(/says "The browser did not start on this computer\."[^\n]*\n\s+"\$NODE" [^\n]*--limit 86400000/);
+    // The cover goes when the page is drawn, never when it has only asked: the window is still white then (D-442).
+    expect(session).not.toMatch(/browser has loaded the starting page[^\n]*\n\s+: >"\$DRAWN"/);
     // The cover never hides the browser completely.
     expect(read(`${lib}/cover.mjs`)).toMatch(/height -= 2;/);
   });
