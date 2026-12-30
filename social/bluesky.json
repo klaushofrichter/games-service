@@ -34,5 +34,10 @@
     "id": "2026-12-07-release-notes",
     "text": "Release notes on GitHub for every release (7 December 2026)\n\nThey start with a summary of what changed since the release before, then what the deploy verified. The public game repositories do the same.\n\ngames.skylar.technology/news/2026-12-07-release-notes\n\n#opensource",
     "alt": "A sheet of release notes, titled v2026.12.07.1, with the headings What changed and Checked at the release."
+  },
+  {
+    "id": "2026-12-11-smart-box",
+    "text": "Smart Box: a guitar pedal on every table (11 December 2026)\n\nNot a game to win: the board is a remote control for a SONICAKE Smart Box pedal on USB, with its signal chain and large faders. The phone recalls sounds and runs the drums.\n\ngames.skylar.technology/news/2026-12-11-smart-box\n\n#guitar",
+    "alt": "The Smart Box board: the pedal's signal chain on top, large faders for the delay, and the list of presets on the right."
   }
 ]
