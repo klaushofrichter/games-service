@@ -174,6 +174,23 @@ export const NEWS: NewsEntry[] = [
     ],
   },
   {
+    id: "2027-01-01-leeward-match",
+    date: "2027-01-01",
+    title: "Leeward: a match for four, with commentary",
+    image: { src: "/site/news/leeward-match.webp", alt: "A match of Leeward on the board, half way: yellow squares show the tiles that a new lighthouse sees in four directions, and below them stands a subtitle of the commentary", width: 1280, height: 720 },
+    body: [
+      "What does a game of <a href=\"/games/leeward\">Leeward</a> look like from beginning to end? There is a video of a whole match now, four and a half minutes long, with two commentators like at a sports event: one tells what happens, and the other has doubts.",
+      "You need not know the game. The two explain the rules as they come up: what a flag on an island pays, how far a lighthouse sees, why fishing takes patience, and what to do when you have planted all six of your flags. It is the short game, with about half the tiles.",
+      "Bea likes islands, Otto likes bridges, Nora likes lighthouses, and Max likes to get in everybody's way. The lead changes hands again and again, and one tile near the end decides more than its player may have wished. We won't say for whom.",
+      "<b>How it was made.</b> The four captains are the game's own AI players, each with a character you can choose in the lobby. We let them play 900 games and took one that stayed open to the end. The match is shown as it was played, every move of it; only three moments are held a little longer, so that the commentators can finish their sentence. Their voices are AI generated, made with Higgsfield, and the words were written from the game's own record of the match.",
+    ],
+    links: [
+      { href: "https://youtu.be/VIDEO", text: "Leeward: a match for four, with commentary (video)" },
+      { href: "/games/leeward", text: "Leeward" },
+      { href: "https://youtu.be/2whEqtad7lk", text: "How to play Leeward (video)" },
+    ],
+  },
+  {
     id: "2026-12-31-tictactoe-by-another-ai",
     date: "2026-12-31",
     title: "Tic-Tac-Toe in one go: another AI writes a game",
