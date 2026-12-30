@@ -144,12 +144,14 @@ describe("the stick in the installers' workflow (D-416)", () => {
   const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  notes:"));
   it("is built and tested with os all or usb-stick, and published only when both succeeded on the packages' commit", () => {
     expect(wf).toMatch(/options: \[all, windows, macos, linux, usb-stick\]/);
-    expect(wf).toMatch(/\n  stick:\n    if: \$\{\{ !inputs\.notes_only && \(\(inputs\.os \|\| 'all'\) == 'all' \|\| inputs\.os == 'usb-stick'\) \}\}/);
+    expect(wf).toMatch(/\n  stick:\n    if: \$\{\{ !inputs\.notes_only && !inputs\.publish && \(\(inputs\.os \|\| 'all'\) == 'all' \|\| inputs\.os == 'usb-stick'\) \}\}/);
     expect(wf).toMatch(/\n  stick-test:\n    needs: stick/);
     expect(wf).toContain("sudo python3 scripts/iso/boot-test.py iso/game-table-usb-stick.iso boot-test");
-    expect(publish).toMatch(/needs: \[build, test-windows, test-macos, test-linux, stick, stick-test\]/);
-    expect(publish).toContain("needs.stick.result == 'success' && needs.stick-test.result == 'success'");
-    expect(publish).toContain('if [ "$STICK_SHA" != "$sha" ]');
+    // Built, tested and from one commit: only then the run keeps "tested-commits", which a publishing run asks for (D-542).
+    const tested = wf.slice(wf.indexOf("\n  tested:"), wf.indexOf("\n  publish:"));
+    expect(tested).toMatch(/needs: \[build, test-windows, test-macos, test-linux, stick, stick-test\]/);
+    expect(tested).toContain('if [ "$STICK_SHA" != "$SHA" ]');
+    expect(tested).toMatch(/name: tested-commits/);
     expect(publish).toContain("sha256sum game-table-windows.exe game-table-macos.pkg game-table-linux.tar.gz game-table-usb-stick.iso > game-table-SHA256SUMS.txt");
     // only the image is in the published artifact; the package list and notes aren't game-table-* files
     expect(wf).toMatch(/name: package-usb-stick\n\s+path: out\/pub\/game-table-usb-stick\.iso/);

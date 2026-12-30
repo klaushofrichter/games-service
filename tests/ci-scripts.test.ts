@@ -73,18 +73,39 @@ describe("the local Docker runbook's CI script (D-357)", () => {
 
 describe("the packages' publish step (D-357)", () => {
   const wf = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "local-table-packages.yml"), "utf8");
-  it("publishes only all three packages together, and refuses a single platform at once", () => {
+  it("publishes only all packages together, from a run that built and tested them all", () => {
     const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  notes:"));
-    expect(publish).toMatch(/if: inputs\.publish && \(inputs\.os \|\| 'all'\) == 'all'/);
     expect(publish).not.toContain("2>/dev/null > game-table-SHA256SUMS.txt"); // a missing package fails the sums
-    expect(wf).toMatch(/name: Publishing needs every package\n\s+if: inputs\.publish && \(inputs\.os \|\| 'all'\) != 'all'/);
+    expect(publish).toContain('gh run download "$FROM_RUN" --name tested-commits --dir tested ||');
+    const tested = wf.slice(wf.indexOf("\n  tested:"), wf.indexOf("\n  publish:"));
+    expect(tested).toMatch(/if: \$\{\{ !inputs\.notes_only && !inputs\.publish && \(inputs\.os \|\| 'all'\) == 'all' \}\}/);
+  });
+
+  it("publishes nothing it built itself: a person starts the stick on a real computer first (D-542)", () => {
+    const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  notes:"));
+    // A publishing run builds and tests nothing; it has no job before it.
+    expect(wf).toMatch(/\n  build:\n    if: \$\{\{ !inputs\.notes_only && !inputs\.publish \}\}/);
+    expect(publish).not.toMatch(/\n    needs:/);
+    expect(publish).toMatch(/if: \$\{\{ inputs\.publish && !inputs\.notes_only \}\}/);
+    // It refuses without the run to publish and without who started that run's stick where.
+    expect(publish).toContain("publish needs from_run");
+    expect(publish).toContain("publish needs stick_confirmed");
+    expect(publish).toContain('if [ "$conclusion" != "success" ]');
+    // The checks come before anything is written to the release.
+    expect(publish.indexOf("publish needs stick_confirmed")).toBeLessThan(publish.indexOf("gh release upload"));
+    expect(publish.indexOf("tested-commits")).toBeLessThan(publish.indexOf("gh release upload"));
+    // A person's words never reach a shell unquoted.
+    expect(publish).not.toMatch(/run: [^\n]*\$\{\{ inputs\.(stick_confirmed|from_run)/);
+    expect(publish.match(/\$\{\{ inputs\.stick_confirmed \}\}/g)).toHaveLength(1);
   });
 
   it("tags the commit the build checked out, not the ref's commit at publish time", () => {
     const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  notes:"));
     expect(wf).toMatch(/outputs:\n\s+sha: \$\{\{ steps\.commit\.outputs\.sha \}\}/);
     expect(wf).toMatch(/id: commit[\s\S]*?git rev-parse HEAD/);
-    expect(publish).toContain("SHA: ${{ needs.build.outputs.sha }}");
+    const tested = wf.slice(wf.indexOf("\n  tested:"), wf.indexOf("\n  publish:"));
+    expect(tested).toContain("SHA: ${{ needs.build.outputs.sha }}");
+    expect(publish).toContain('sha="$(cat tested/commit.txt)"');
     expect(publish).not.toContain("commits/$REF");
   });
 });

@@ -332,6 +332,36 @@ is itself worth knowing. By hand, without the script: the partition is labelled 
 | Samsung Galaxy Book2 Pro 15", NP950XCJ (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone) |
 | HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
 
+## Before a stick is published: one start on a real computer
+
+The workflow starts every image in a virtual PC. That is not enough: the image of 29 December 2026 passed there and
+showed nothing but a grey screen on a laptop (D-541). So no image is published before a person has started it on at
+least one real computer (D-542; Klaus does this for games.skylar.technology).
+
+1. **Build and test:** Actions › *local-table-packages* › Run workflow, with os *all* and without *publish*. The
+   run's summary names its number.
+2. **Start that run's stick on a real computer:** download the artifact `package-usb-stick` from the run (kept for 7
+   days), write it to a stick, and start a computer from it. Look at:
+
+   | | What to see |
+   | --- | --- |
+   | The boot menu | Game Table's picture, and the menu's entries |
+   | The start | The dark starting page with its steps, then the board; how long it took |
+   | The memory | At the very first start, the notice that the stick prepares its memory, and one restart by itself |
+   | The board | A game chosen and started by touch or mouse; sound |
+   | The network | A Wi-Fi chosen on the computer page (*Advanced › This computer*); then the QR code on the board, and a phone that joins |
+   | A second start | The Wi-Fi and the table's name are still there |
+   | The end | *Quit the table* powers the computer off |
+
+   If anything is wrong, run `stick-logs.sh` on the stick ([above](#when-the-stick-does-not-get-to-the-board)) and
+   send the file; nothing is published.
+3. **Publish:** Run workflow again with *publish*, *from_run* = the number of the run of step 1, and
+   *stick_confirmed* = who started it on which computer, and when (for example `Klaus, Samsung NP950XCJ, 31 Dec`).
+   This run builds nothing: it publishes the files of the run that was tried, the installers with the stick. Without
+   the run's number or the confirmation it refuses.
+
+Add the computer and what was seen to [Tested on](#tested-on).
+
 ## For developers
 
 The image is built with the installers by `.github/workflows/local-table-packages.yml` (jobs *stick* and *stick-test*;
