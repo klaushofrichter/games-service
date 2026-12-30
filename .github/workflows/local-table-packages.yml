@@ -6,7 +6,7 @@
 # The USB stick (D-414, D-416): a bootable Debian live image for x86-64 PCs that starts into the board, built from the
 # same ref with live-build (scripts/iso/) and started in QEMU (UEFI with Secure Boot, legacy BIOS; a virtual internal
 # disk must stay byte for byte the same). It is published with the packages, game-table-usb-stick.iso, and its checksum
-# is in the same game-table-SHA256SUMS.txt. os "usb-stick" builds and tests it alone (never published).
+# is in the same game-table-SHA256SUMS.txt. os "usb-stick" builds and tests it alone, and publishes it alone (D-545).
 # Publishing is a run of its own (D-542): a run builds and tests, a person starts that run's USB stick on a real
 # computer, and then a run with "publish", that run's number and who tried the stick where publishes exactly those
 # files. Nothing is built in a publishing run, so what is published is what was tried.
@@ -29,7 +29,7 @@ on:
         type: boolean
         default: false
       from_run:
-        description: 'with publish: the number of the run (os "all", all green) whose files to publish'
+        description: 'with publish: the number of the green run whose files to publish (os "all", or "usb-stick" for the stick alone)'
         default: ""
       stick_confirmed:
         description: 'with publish: who started that run''s USB stick on which real computer, and when'
@@ -439,7 +439,7 @@ jobs:
   # and a person started its USB stick on a real computer and says so here. The stick's test in a virtual PC passed for
   # an image whose browser showed nothing on a laptop (D-541), so no stick is published on that test alone.
   publish:
-    if: ${{ inputs.publish && !inputs.notes_only }}
+    if: ${{ inputs.publish && !inputs.notes_only && inputs.os != 'usb-stick' }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
@@ -475,12 +475,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          FROM_RUN: ${{ inputs.from_run }}
         run: |
           # The commit the build checked out (D-357), not the ref's commit now: a push meanwhile is not what was built.
           sha="$(cat tested/commit.txt)"
           if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::the tested run did not say which commit it built: '$sha'"; exit 1; fi
           # The same sums as a file, so an agent can check its download without copying a hash by hand (Windows review).
           sha256sum game-table-windows.exe game-table-macos.pkg game-table-linux.tar.gz game-table-usb-stick.iso > game-table-SHA256SUMS.txt
+          jq -n --arg commit "$sha" --arg run "$FROM_RUN" '{commit: $commit, run: $run}' > game-table-usb-stick.manifest.json
           notes=$(bash src/scripts/package/release-notes.sh .)
           if gh release view local-table >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/local-table" -f sha="$sha" -F force=true >/dev/null
@@ -489,6 +491,56 @@ jobs:
             gh release create local-table --target "$sha" --title "Game Table for your computer" --notes "$notes" --latest
           fi
           gh release upload local-table game-table-* --clobber
+          gh release view local-table --json assets --jq '.assets[] | "\(.name)  \(.size)"'
+
+  # The USB stick alone (D-545), with os "usb-stick": the image of an earlier run that built and tested it, and that a
+  # person started on a real computer, takes the place of the one on the release. The packages there stay as they are.
+  publish-stick:
+    if: ${{ inputs.publish && !inputs.notes_only && inputs.os == 'usb-stick' }}
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read # the tested run's artifact
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FROM_RUN: ${{ inputs.from_run }}
+    steps:
+      - name: Which run, and who started its stick on a real computer
+        env:
+          CONFIRMED: ${{ inputs.stick_confirmed }}
+        run: |
+          if ! [[ "$FROM_RUN" =~ ^[0-9]+$ ]]; then echo "::error::publish needs from_run: the number of the run whose stick was built and tested"; exit 1; fi
+          if [ "$(printf '%s' "$CONFIRMED" | tr -d '[:space:]' | wc -c)" -lt 12 ]; then echo "::error::publish needs stick_confirmed: who started that run's USB stick on which real computer, and when (D-542)"; exit 1; fi
+          echo "The USB stick of run $FROM_RUN was started on a real computer: $CONFIRMED" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v7
+        with: { path: src, sparse-checkout: scripts/package }
+      - name: The tested run's stick
+        run: |
+          run=$(gh api "repos/$GH_REPO/actions/runs/$FROM_RUN")
+          path=$(jq -r .path <<<"$run"); conclusion=$(jq -r .conclusion <<<"$run")
+          if [ "$path" != ".github/workflows/local-table-packages.yml" ]; then echo "::error::run $FROM_RUN is not a run of local-table-packages ($path)"; exit 1; fi
+          if [ "$conclusion" != "success" ]; then echo "::error::run $FROM_RUN did not succeed ($conclusion)"; exit 1; fi
+          # Built and started in the virtual PC in that run, not skipped.
+          passed=$(gh api "repos/$GH_REPO/actions/runs/$FROM_RUN/jobs?per_page=100" --jq '[.jobs[] | select((.name == "stick" or .name == "stick-test") and .conclusion == "success")] | length')
+          if [ "$passed" != 2 ]; then echo "::error::run $FROM_RUN did not build and test the USB stick"; exit 1; fi
+          gh run download "$FROM_RUN" --name package-usb-stick --dir new
+          ls -l new
+      - name: Replace the stick on the release "local-table"
+        run: |
+          mkdir rel
+          gh release download local-table --dir rel --pattern 'game-table-*.manifest.json' --pattern 'game-table-SHA256SUMS.txt'
+          grep -v ' game-table-usb-stick.iso$' rel/game-table-SHA256SUMS.txt > sums
+          [ "$(wc -l < sums)" = 3 ] || { echo "::error::the release's checksums are not the three packages' and the stick's"; cat sums; exit 1; }
+          (cd new && sha256sum game-table-usb-stick.iso) >> sums
+          mv sums rel/game-table-SHA256SUMS.txt
+          commit=$(gh api "repos/$GH_REPO/actions/runs/$FROM_RUN" --jq .head_sha)
+          jq -n --arg commit "$commit" --arg run "$FROM_RUN" '{commit: $commit, run: $run}' > rel/game-table-usb-stick.manifest.json
+          notes=$(bash src/scripts/package/release-notes.sh rel)
+          gh release upload local-table new/game-table-usb-stick.iso rel/game-table-usb-stick.manifest.json rel/game-table-SHA256SUMS.txt --clobber
+          gh release edit local-table --notes "$notes"
+          tail -n 1 rel/game-table-SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
           gh release view local-table --json assets --jq '.assets[] | "\(.name)  \(.size)"'
 
   # Only the text of the release (D-276): from the release's own manifests and checksums, so the packages stay as they

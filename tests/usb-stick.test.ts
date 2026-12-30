@@ -141,7 +141,7 @@ describe("the stick's boot menus show Game Table's picture (D-507)", () => {
 
 describe("the stick in the installers' workflow (D-416)", () => {
   const wf = read(".github/workflows/local-table-packages.yml");
-  const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  notes:"));
+  const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  publish-stick:"));
   it("is built and tested with os all or usb-stick, and published only when both succeeded on the packages' commit", () => {
     expect(wf).toMatch(/options: \[all, windows, macos, linux, usb-stick\]/);
     expect(wf).toMatch(/\n  stick:\n    if: \$\{\{ !inputs\.notes_only && !inputs\.publish && \(\(inputs\.os \|\| 'all'\) == 'all' \|\| inputs\.os == 'usb-stick'\) \}\}/);
