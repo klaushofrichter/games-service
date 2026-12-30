@@ -353,15 +353,18 @@ least one real computer (D-542; Klaus does this for games.skylar.technology).
 2. **Start that run's stick on a real computer:** download the artifact `package-usb-stick` from the run (kept for 7
    days), write it to a stick, and start a computer from it. Look at:
 
-   | | What to see |
+   | Step | What to do and see |
    | --- | --- |
-   | The boot menu | Game Table's picture, and the menu's entries |
-   | The start | The dark starting page with its steps, then the board; how long it took |
-   | The memory | At the very first start, the notice that the stick prepares its memory, and one restart by itself |
-   | The board | A game chosen and started by touch or mouse; sound |
-   | The network | A Wi-Fi chosen on the computer page (*Advanced › This computer*); then the QR code on the board, and a phone that joins |
-   | A second start | The Wi-Fi and the table's name are still there |
-   | The end | *Quit the table* powers the computer off |
+   | **First start** | |
+   | 1 | Game Table's picture shows (the boot menu) |
+   | 2 | The screen says that the stick is prepared; the computer restarts by itself, once |
+   | 3 | The picture again, *Game Table is starting*, then the lobby |
+   | 4 | Enter the Wi-Fi and a game key (*Advanced › This computer*); the table restarts |
+   | 5 | The private games are in the lobby |
+   | 6 | The power button: the screen says that the stick is still written to; the computer goes off and the stick's light stops |
+   | **Second start** | |
+   | 7 | The lobby after a while, without entering anything: the private games are there |
+   | 8 | The network is on: the board's QR code brings a phone to the table |
 
    If anything is wrong, run `stick-logs.sh` on the stick ([above](#when-the-stick-does-not-get-to-the-board)) and
    send the file; nothing is published.
@@ -370,7 +373,11 @@ least one real computer (D-542; Klaus does this for games.skylar.technology).
    This run builds nothing: it publishes the files of the run that was tried, the installers with the stick. Without
    the run's number or the confirmation it refuses.
 
-Add the computer and what was seen to [Tested on](#tested-on).
+**Write the result down** in this table, also when a step failed, and the computer in [Tested on](#tested-on) when it is new:
+
+| Date | Image (run) | Computer, by whom | Steps seen | Remarks |
+| --- | --- | --- | --- | --- |
+| 2026-12-30 | 52790448264 | Samsung NP950XCJ, Klaus | 1 to 5 and 7 good; 6: off, but without a notice (not in this image); 8: not reported | The restart of step 2 came without an explanation on the screen; the private games were downloaded very fast; the stick's light went on for some 15 s after the screen was dark. All three led to D-544 |
 
 ## For developers
 
