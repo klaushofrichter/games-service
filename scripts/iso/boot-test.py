@@ -342,7 +342,7 @@ def stick_files(label):
             for rel in ["persistence.conf", "game-table-persistence.log", "home/rw/table/.local/share/game-table/data/table-key",
                         "home/rw/table/.local/share/game-table-iso/starter.log", "home/rw/table/.local/share/game-table-iso/session.log",
                         "home/rw/table/.local/share/game-table-iso/computer-page.log", "home/rw/table/.local/share/game-table-iso/keys.log",
-                        "home/rw/table/.local/share/game-table-iso/diagnostics/latest.txt"]:
+                        "home/rw/table/.local/share/game-table-iso/diagnostics/latest.txt", "home/rw/table/.local/share/game-table/kiosk-browser/Local State"]:
                 p = os.path.join(m, rel)
                 if os.path.exists(p):
                     got[rel] = open(p, errors="replace").read()
@@ -459,6 +459,8 @@ if b and a:
     for repo in ["extra-games", "minor-games", "synth-game", "ge150pro-game", "smartbox-game"]:
         expect(f"klaushofrichter/{repo} (production):" in log, f"B: {repo} updated from GitHub at the start")
     expect("could not be downloaded" not in log, "B: no repository failed to update")
+    expect("kiosk-browser/Local State" in " ".join(b), "B: what the browser keeps is on the stick after the end (D-546)")
+    expect("browser: works in the computer's memory" in b.get("home/rw/table/.local/share/game-table-iso/session.log", ""), "B: the browser works in the computer's memory (D-546)")
     # The start's diagnostics (D-540): on the memory partition, with the last snapshot written at shutdown.
     diag = b.get("home/rw/table/.local/share/game-table-iso/diagnostics/latest.txt", "")
     print("  diagnostics: " + diag.splitlines()[0] if diag else "  no diagnostics", flush=True)

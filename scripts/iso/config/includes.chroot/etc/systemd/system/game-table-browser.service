@@ -1,0 +1,17 @@
+# Game Table's USB stick (D-546): what the browser keeps, from the computer's memory back to the stick at the end.
+# Started before the board's session, so it is stopped after the browser has gone.
+[Unit]
+Description=Game Table: what the browser keeps, written to the stick at the end
+RequiresMountsFor=/tmp /home
+Before=display-manager.service user@1000.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=table
+ExecStart=/bin/true
+ExecStop=/usr/lib/game-table-iso/browser-memory save
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

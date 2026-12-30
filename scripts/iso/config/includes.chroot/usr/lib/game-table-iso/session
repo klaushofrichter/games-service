@@ -86,8 +86,10 @@ page=$!
 # shows without waiting for any server. --force-dark-mode: until a page draws, Chromium's window is dark, not white
 # (the board and the games set their own colours; none asks for the system's). --disable-backgrounding-occluded-windows:
 # it draws under the cover too (D-467).
-PROFILE="$HOME/.local/share/game-table/kiosk-browser"
+# Its folder is in the computer's memory (/tmp is a tmpfs), as a slow stick makes it wait when it writes (D-546).
+PROFILE=/tmp/game-table-browser
 pkill -f -- "--user-data-dir=$PROFILE" 2>/dev/null
+/usr/lib/game-table-iso/browser-memory load 2>&1 | stamp
 for i in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/8090) 2>/dev/null && break; sleep 0.25; done
 # The page has set the time zone kept on the stick (D-420) before it answers: the browser starts in it.
 mark "time zone: $(timedatectl show -p Timezone --value 2>&1) ($(cat "$HOME/.config/game-table-iso/time-zone" 2>/dev/null || echo 'none kept'))"
@@ -103,7 +105,7 @@ start_browser() {
   # shellcheck disable=SC2086
   /usr/bin/chromium --kiosk "--user-data-dir=$PROFILE" --no-first-run --noerrdialogs --password-store=basic \
     --autoplay-policy=no-user-gesture-required --disable-pinch --overscroll-history-navigation=0 --force-dark-mode \
-    --disable-backgrounding-occluded-windows --enable-logging=stderr $1 \
+    --disable-backgrounding-occluded-windows --disk-cache-size=200000000 --enable-logging=stderr $1 \
     file:///usr/lib/game-table-iso/starting.html 2>&1 | tail -c 2000000 >>"$LOGDIR/browser.log" &
   # (the pipe's first program is the browser: its process, for "is it still there")
   sleep 0.2
@@ -117,14 +119,14 @@ mark "kiosk browser started (the starting page${first:+, with software drawing})
 
 # A browser that never loads its page (D-541): seen on a laptop where the table answered after 30 s and the screen
 # stayed grey for 92 minutes, the starting page never asking for anything. The page asks the computer page as soon as it
-# runs ($ASKED). If it has not after 150 s (a slow stick needs up to 100 s to start the browser at all), the browser
+# runs ($ASKED). If it has not after 90 s (150 s until D-546, when it still waited for the stick), the browser
 # is started anew, as it was; after 90 s more without the page, once more with software drawing (--disable-gpu), which
 # needs nothing of the graphics driver. What was done is in this log and in browser.log; a computer that needed
 # software drawing gets it at once at its next starts (remembered by its model, on the stick's memory).
 MODEL="$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | tr '\n' ' ')"
 SOFTWARE="$HOME/.config/game-table-iso/browser-software"
 (
-  try=1 limit=150
+  try=1 limit=90
   if [ -n "$MODEL" ] && [ "$(cat "$SOFTWARE" 2>/dev/null)" = "$MODEL" ]; then
     mark "the browser: software drawing, as this computer needed it before ($MODEL)"
     try=3

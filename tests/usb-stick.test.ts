@@ -398,7 +398,7 @@ describe("a browser that never loads its page (D-541)", () => {
     expect(session).toContain('>>"$LOGDIR/browser.log"');
     expect(session).not.toMatch(/starting\.html >\/dev\/null/);
     expect(session).toContain('--asked "$ASKED"');
-    expect(session).toMatch(/try=1 limit=150/);
+    expect(session).toMatch(/try=1 limit=90/);
     expect(session).toMatch(/more=""; \[ "\$try" = 3 \] && more="--disable-gpu"/);
     // The browser's end during a new start is not the table's end.
     expect(session).toMatch(/browser_alive\(\) \{ \[ -e "\$AGAIN" \] \|\|/);
@@ -446,7 +446,7 @@ describe("a start that says what it is doing, and games from memory (D-543)", ()
   });
   it("keeps the cover for as long as the watchdog works, says each new try, and leaves a lasting word at the end", () => {
     expect(session).toContain('cover.mjs --until "$DRAWN" --message "$SAYS"');
-    expect(LIMIT_WITH_MESSAGE_MS).toBeGreaterThan((150 + 90 + 90) * 1000);
+    expect(LIMIT_WITH_MESSAGE_MS).toBeGreaterThan((90 + 90 + 90) * 1000);
     expect(session).toMatch(/says "The browser is taking long on this computer\." "Starting it again\."/);
     expect(session).toMatch(/says "The browser did not start on this computer\."[^\n]*\n\s+"\$NODE" [^\n]*--limit 86400000/);
     // The cover goes when the page is drawn, never when it has only asked: the window is still white then (D-442).
@@ -510,5 +510,45 @@ describe("the notices without a board (D-544)", () => {
     expect(hook).toMatch(/chmod 755 [^\n]*game-table-iso\/notice/);
     expect(hook).toContain("systemctl enable game-table-goodbye.service");
     expect(read("scripts/iso/config/package-lists/game-table.list.chroot")).toMatch(/^kbd$/m);
+  });
+});
+
+describe("the browser works in memory (D-546)", () => {
+  const lib = "scripts/iso/config/includes.chroot/usr/lib/game-table-iso";
+  it("keeps what pages keep, not the caches, and survives a save that was cut short", () => {
+    const dir = mkdtempSync(join(tmpdir(), "browser-memory-")), kept = join(dir, "kept"), profile = join(dir, "profile");
+    const run = (what: string) => spawnSync("bash", [join(root, lib, "browser-memory"), what], { env: { ...process.env, GAME_TABLE_BROWSER_KEPT: kept, GAME_TABLE_BROWSER_PROFILE: profile }, encoding: "utf8" });
+    try {
+      expect(run("load").stdout).toMatch(/works in the computer's memory/);
+      expect(run("save").status).toBe(0);
+      expect(() => statSync(kept)).toThrow(); // no browser ran: nothing written
+      mkdirSync(join(profile, "Default/Local Storage/leveldb"), { recursive: true });
+      mkdirSync(join(profile, "Default/Cache"), { recursive: true });
+      writeFileSync(join(profile, "Local State"), "one");
+      writeFileSync(join(profile, "Default/Local Storage/leveldb/000003.log"), "kept");
+      writeFileSync(join(profile, "Default/Cache/big"), "cache");
+      expect(run("save").status).toBe(0);
+      expect(readdirSync(join(kept, "Default"))).toEqual(["Local Storage"]);
+      // The next start, after a save that stopped between its two renames.
+      execFileSync("mv", [kept, `${kept}.old`]);
+      run("load");
+      expect(readFileSync(join(profile, "Default/Local Storage/leveldb/000003.log"), "utf8")).toBe("kept");
+      expect(readFileSync(join(profile, "Local State"), "utf8")).toBe("one");
+      expect(run("save").status).toBe(0);
+      expect(readdirSync(dir).sort()).toEqual(["kept", "profile"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("is loaded before the browser starts and saved after it has gone", () => {
+    const session = read(`${lib}/session`);
+    expect(session).toContain("PROFILE=/tmp/game-table-browser");
+    expect(session.indexOf("browser-memory load")).toBeLessThan(session.indexOf('start_browser "$first"'));
+    const unit = read("scripts/iso/config/includes.chroot/etc/systemd/system/game-table-browser.service");
+    expect(unit).toMatch(/Before=display-manager\.service user@1000\.service/);
+    expect(unit).toMatch(/User=table[\s\S]*ExecStop=\/usr\/lib\/game-table-iso\/browser-memory save/);
+    const hook = read("scripts/iso/config/hooks/live/0100-game-table.hook.chroot");
+    expect(hook).toMatch(/chmod 755 [^\n]*game-table-iso\/browser-memory/);
+    expect(hook).toContain("systemctl enable game-table-browser.service");
   });
 });

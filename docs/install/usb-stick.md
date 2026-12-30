@@ -169,7 +169,7 @@ At the first start, the stick makes a second partition, labelled `persistence`, 
 | What | Where (on the running system) |
 | --- | --- |
 | The table: its name, settings, game data, game logs, the games updated from GitHub | `/home/table/.local/share/game-table` |
-| The board's browser (Chromium's profile) | `/home/table/.local/share/game-table/kiosk-browser` |
+| What the board and the games keep in the browser, written at the end (the browser itself works in the computer's memory) | `/home/table/.local/share/game-table/kiosk-browser` |
 | The keyboard's layout, the stick's own logs | `/home/table/.config/game-table-iso`, `/home/table/.local/share/game-table-iso` |
 | Wi-Fi networks and their passwords | `/etc/NetworkManager/system-connections` |
 | A game key, and the private games it downloaded | `/home/table/.local/share/game-table` (`game-key`, `repos/`) |
@@ -306,7 +306,7 @@ Left out: Wi-Fi passwords, a saved game key, the browser's profile, game logs an
 Wi-Fi networks the stick saw.
 
 **A screen that stays dark or grey** while the table has started (D-541): the browser did not load its first page.
-The stick notices after two and a half minutes and starts the browser again; if that does not help, once more
+The stick notices after a minute and a half (two and a half on sticks before 31 December 2026) and starts the browser again; if that does not help, once more
 with software drawing, which needs nothing of the computer's graphics driver. A computer that needed it gets it at
 once at its next starts. So wait five minutes before you switch off, and send the logs either way.
 
@@ -373,11 +373,15 @@ least one real computer (D-542; Klaus does this for games.skylar.technology).
    This run builds nothing: it publishes the files of the run that was tried, the installers with the stick. Without
    the run's number or the confirmation it refuses.
 
-**Write the result down** in this table, also when a step failed, and the computer in [Tested on](#tested-on) when it is new:
+**Write the result down** in this table, also when a step failed, and the computer in [Tested on](#tested-on) when it is new.
+
+*How fast do games open?* (optional, for the reading into memory): in the first start open Leeward once, not counted. In
+the second, open it as soon as the lobby shows and count the seconds. In the third, wait ten minutes, then the same.
+The restarts between are needed: a game opened before opens faster anyway.
 
 | Date | Image (run) | Computer, by whom | Steps seen | Remarks |
 | --- | --- | --- | --- | --- |
-| 2026-12-30 | 52790448264 | Samsung NP950XCJ, Klaus | 1 to 5, 7 and 8 good; 6: off, but without a notice (not in this image) | The restart of step 2 came without an explanation on the screen; the private games were downloaded very fast; the stick's light went on for some 15 s after the screen was dark. All three led to D-544 |
+| 2026-12-30 | 52790448264 | Samsung NP950XCJ, Klaus | 1 to 5, 7 and 8 good; 6: off, but without a notice (not in this image) | The restart of step 2 came without an explanation on the screen; the private games were downloaded very fast; the stick's light went on for some 15 s after the screen was dark. All three led to D-544. From the logs: the browser hung at the first start and came at the second try, after 156 s (D-546); 897 MB were read into memory in 7 s |
 
 ## For developers
 
