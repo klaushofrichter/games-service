@@ -720,6 +720,15 @@ function desktopActive(): boolean {
 }
 
 /** What holds a port: another Game Table (its /health names the platform's protocol), or some other program. */
+/**
+ * A start that finds its port taken (D-538): by a Game Table, a plain start that may open a browser opens that
+ * table's board; a check, a command or a start without a browser fails as before, and so does any start when
+ * another program has the port.
+ */
+export function secondStart(holder: "table" | "other", o: { open: boolean; smokeTest: boolean; command?: unknown }): "open" | "fail" {
+  return holder === "table" && o.open && !o.smokeTest && !o.command ? "open" : "fail";
+}
+
 async function portHolder(port: number): Promise<"table" | "other"> {
   try {
     const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
@@ -1172,7 +1181,16 @@ async function main() {
   for (const d of [home, tools, reposDir, dataDir]) await mkdir(d, { recursive: true });
   // Before any download: a taken port would only stop the start after all of it (feedback, 2026-11-01).
   if (!(await portFree(o.port))) {
-    fail((await portHolder(o.port)) === "table"
+    const holder = await portHolder(o.port);
+    // Started again while the table runs (D-538): its board's window was closed, or the board is on another screen,
+    // and a second start is what a person tries. The board opens; the table that runs is left as it is.
+    if (secondStart(holder, o) === "open") {
+      const url = `http://localhost:${o.port}/board/`;
+      say(`Game Table is already running on this computer: opening its board (${url}). To start it anew, quit it first (Advanced › Quit the table… on the board, or close its window).`);
+      if (!(o.screen.kiosk && openKiosk(url, home))) openBrowser(url);
+      return;
+    }
+    fail(holder === "table"
       ? `Port ${o.port} is in use by another Game Table that is still running. Close it (its window, or Ctrl+C), or start with --port ${o.port + 1}.`
       : `Port ${o.port} is in use by another program (not a Game Table). Start with another port, like --port ${o.port + 1}, and give it at every start.`);
   }

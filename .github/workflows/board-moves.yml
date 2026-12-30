@@ -1,0 +1,78 @@
+# The board's moves between the table's computer and another screen (docs/board-on-another-screen.md, D-535): a browser
+# check with Chromium as the table's computer and WebKit, the engine of an iPad's Safari, as the other screen. Not part
+# of a release's checks: started by hand (optionally only some scenarios), once a week, for a pull request that
+# changes the check itself, and whenever the installers and the USB stick are built (local-table-packages.yml, D-536),
+# for the branch that workflow runs from.
+name: Board moves
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: "Scenarios, separated by spaces (empty: all). See scripts/e2e/board_moves.py"
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      scenarios:
+        type: string
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 5 * * 1" # Mondays 05:17 UTC
+  pull_request:
+    paths:
+      - scripts/e2e/board_moves.py
+      - .github/workflows/board-moves.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-board-moves-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  board-moves:
+    # On GitHub's runners, never the self-hosted one (Playwright OOM-kills at its 512Mi).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The branch the workflow runs from, never a ref somebody names: this workflow also runs on a schedule, and code
+      # from a named ref could leave something behind for those runs (CodeQL: cache poisoning).
+      - uses: actions/checkout@v7
+      # (kept for a branch from before the check existed, D-535)
+      - id: there
+        run: |
+          if [ -f scripts/e2e/board_moves.py ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "::notice::this ref has no scripts/e2e/board_moves.py yet: nothing to check"; fi
+      - uses: actions/setup-node@v7
+        if: steps.there.outputs.yes == 'true'
+        with:
+          node-version: 26
+      - uses: actions/setup-python@v7
+        if: steps.there.outputs.yes == 'true'
+        with:
+          python-version: "3.13"
+      - run: npm ci
+        if: steps.there.outputs.yes == 'true'
+      - run: pip install -r scripts/e2e/requirements.txt
+        if: steps.there.outputs.yes == 'true'
+      # Both browsers with the system libraries they need (WebKit's are many: no cache here, the run is rare).
+      - run: python -m playwright install --with-deps chromium webkit
+        if: steps.there.outputs.yes == 'true'
+        timeout-minutes: 15
+      - name: The scenarios
+        if: steps.there.outputs.yes == 'true'
+        timeout-minutes: 10
+        env:
+          SCENARIOS: ${{ inputs.scenarios }}
+        run: |
+          # (only names of scenarios reach the command line)
+          names=$(printf '%s' "$SCENARIOS" | tr -cs 'a-z' ' ')
+          python3 scripts/e2e/board_moves.py e2e-out $names
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.there.outputs.yes == 'true'
+        with:
+          name: board-moves-screenshots
+          path: e2e-out
+          retention-days: 14

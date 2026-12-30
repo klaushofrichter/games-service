@@ -34,6 +34,9 @@ export interface HostOptions extends Partial<TableConfig> {
   allowRemoteBoard?: boolean;
   /** Quit from the board (TABLE_QUIT=1, D-315): what ends the table when its board asks. Absent: the board can't. */
   onQuit?: () => void;
+  /** See the server's options (D-538); for tests. */
+  screenGoneSayMs?: number;
+  screenGoneTakeMs?: number;
   /** What this start asks of the table's own screen (D-319). */
   screen?: ScreenOptions;
   logRetentionDays?: number;
@@ -108,6 +111,8 @@ export async function startHost(o: HostOptions = {}) {
     publicDir: resolve(join(here, "../public")),
     allowRemoteBoard: o.allowRemoteBoard ?? false,
     onQuit: o.onQuit,
+    screenGoneSayMs: o.screenGoneSayMs,
+    screenGoneTakeMs: o.screenGoneTakeMs,
     createInvite: o.cloudUrl ? () => cloud!.createInvite() : undefined,
     setAccessCode: o.cloudUrl ? (code) => cloud!.setAccessCode(code) : undefined,
   });
