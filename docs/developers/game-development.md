@@ -1016,7 +1016,7 @@ Games can live in their own GitHub repository (private or public). The service f
 bundle, and an administrator ticks the repository for the tables that should get its games. [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) is a working
 example of everything below: copy its `scripts/games-service.sh`, `games-service.ref`, `tsconfig.json`,
 `vitest.config.ts`, tests and CI workflow.
-Limits for the `games/` folder of one repository: 1000 files, 5 MB a file, 20 MB in all, paths of at most six parts
+Limits for the `games/` folder of one repository: 1000 files, 5 MB a file, 25 MB in all, paths of at most six parts
 (`games/<id>/assets/img/x.svg` has five). File and folder names use letters, digits, `.`, `-` and `_`, no spaces; hidden
 files are left out. One file or manifest that breaks these rules refuses the whole repository.
 
