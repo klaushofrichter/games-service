@@ -9,7 +9,16 @@
 STATUS=/run/game-table-clock
 NODE=/opt/game-table/node/linux-x64/node
 up() { cut -d. -f1 /proc/uptime; }
-say() { [ "$(cat "$STATUS" 2>/dev/null)" = "$1" ] || { echo "game-table-clock: $1"; printf '%s\n' "$1" > "$STATUS.new" && mv "$STATUS.new" "$STATUS"; }; }
+# The state file has every change; the journal hears a state once, not again for another time of day in it (D-541: a
+# stick offline wrote a line every 2 s, 2,725 in one evening).
+said=""
+say() {
+  [ "$(cat "$STATUS" 2>/dev/null)" = "$1" ] && return
+  printf '%s\n' "$1" > "$STATUS.new" && mv "$STATUS.new" "$STATUS"
+  local kind="${1%% (*}"
+  [ "$kind" = "$said" ] && [ "$kind" = offline ] || echo "game-table-clock: $1"
+  said="$kind"
+}
 online() { ip route show default 2>/dev/null | grep -q . && getent hosts games.skylar.technology >/dev/null 2>&1; }
 # The NTP servers' answer: seconds to add to the system clock, or nothing.
 measure() {

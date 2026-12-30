@@ -2,6 +2,7 @@
 // TABLE_COMPUTER_PAGE): choose a Wi-Fi network and type its password once (NetworkManager keeps it on the stick's memory
 // partition), the keyboard's layout, power off and restart, and back to the board.
 //   node computer-page.mjs --port 8090 --board http://localhost:8080/board/ [--progress FILE] [--drawn FILE]
+// (--asked: written when the starting page first asks for the progress, so the session knows the browser loaded it, D-541.)
 // (--progress: the session's progress file of this start, for the starting page, D-442; --drawn: written once that page
 // is drawn, for the cover over the browser, D-467.)
 // Only on 127.0.0.1, for the board's own browser: requests must name this page as their host, and a form sent to it
@@ -493,7 +494,7 @@ async function stopped(board, ms = 15_000) {
   }
 }
 
-export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile), zones = timeZones(), progress = null, drawn = null, publicRepos = String(env.GAME_TABLE_PUBLIC_REPOS ?? "").split(/[\s,]+/).filter(Boolean) } = {}) {
+export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHONE_PORT_DEFAULT, env = process.env, restartTable = () => restartTableDefault(restartFile), zones = timeZones(), progress = null, drawn = null, asked = null, publicRepos = String(env.GAME_TABLE_PUBLIC_REPOS ?? "").split(/[\s,]+/).filter(Boolean) } = {}) {
   let statusAsked = false;
   // Before a key's download, the clock set from the network (D-417), for at most 20 s.
   const games = gamesControl({ starter, env, phonePort, restartTable, place: "this stick", prepare: () => waitForClock(20_000), qrSvg: async (url) => qrcode().toString(url, { type: "svg", margin: 1, color: { dark: "#000000", light: "#ffffff" } }) });
@@ -514,6 +515,9 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
       // The page is a file (its origin "null"), so this one answer allows any origin: it holds only the start's steps.
       if (req.method === "GET" && url.pathname === "/boot-status.json") {
         if (!statusAsked) (statusAsked = true), console.log("starting page: on the screen, asking for the start's progress");
+        // For the session (D-541): the browser has loaded the starting page. Written again when the session took it away
+        // (it does before it starts the browser anew).
+        if (asked && !existsSync(asked)) await writeFile(asked, "asked\n").catch((e) => console.log(`starting page: ${e.message}`));
         if (drawn && url.searchParams.has("drawn")) await writeFile(drawn, `${(Number(url.searchParams.get("drawn")) || 0) / 1000} s\n`).catch((e) => console.log(`starting page: ${e.message}`));
         return send(200, "application/json", await bootStatusJson(progress, publicRepos), { "access-control-allow-origin": "*" });
       }
@@ -606,7 +610,7 @@ if (import.meta.main) {
     const i = process.argv.indexOf(`--${n}`);
     return i > 0 ? process.argv[i + 1] : d;
   };
-  start(Number(arg("port", "8090")), arg("board", "http://localhost:8080/board/"), { starter: arg("starter", STARTER_DEFAULT), phonePort: Number(arg("phone-port", String(PHONE_PORT_DEFAULT))), progress: arg("progress", null), drawn: arg("drawn", null) });
+  start(Number(arg("port", "8090")), arg("board", "http://localhost:8080/board/"), { starter: arg("starter", STARTER_DEFAULT), phonePort: Number(arg("phone-port", String(PHONE_PORT_DEFAULT))), progress: arg("progress", null), drawn: arg("drawn", null), asked: arg("asked", null) });
   console.log(`computer page on http://127.0.0.1:${arg("port", "8090")}/`);
   try {
     qrcode();

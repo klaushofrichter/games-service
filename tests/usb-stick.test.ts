@@ -387,3 +387,44 @@ describe("the stick's diagnostics and their way off the stick (D-540)", () => {
     }
   });
 });
+
+describe("a browser that never loads its page (D-541)", () => {
+  const session = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/session");
+  it("keeps what the browser says, and starts it anew: as it was, then with software drawing", () => {
+    expect(session).toContain('>>"$LOGDIR/browser.log"');
+    expect(session).not.toMatch(/starting\.html >\/dev\/null/);
+    expect(session).toContain('--asked "$ASKED"');
+    expect(session).toMatch(/try=1 limit=150/);
+    expect(session).toMatch(/more=""; \[ "\$try" = 3 \] && more="--disable-gpu"/);
+    // The browser's end during a new start is not the table's end.
+    expect(session).toMatch(/browser_alive\(\) \{ \[ -e "\$AGAIN" \] \|\|/);
+    expect(session).not.toMatch(/kill -0 "\$browser"/);
+    // Never without the browser's sandbox.
+    expect(session).not.toContain("--no-sandbox");
+  });
+
+  it("the computer page tells the session when the starting page first asks", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "stick-asked-"));
+    const { start } = await import("../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs" as string);
+    const asked = join(dir, "asked");
+    const port = 20000 + (process.pid % 20000); // (the page answers only requests that name its own port)
+    const server = start(port, "http://localhost:8080/board/", { asked, progress: join(dir, "progress"), env: {} });
+    try {
+      await new Promise((r) => (server.listening ? r(null) : server.once("listening", r)));
+      expect(() => statSync(asked)).toThrow();
+      expect((await fetch(`http://127.0.0.1:${port}/boot-status.json`)).status).toBe(200);
+      expect(readFileSync(asked, "utf8")).toBe("asked\n");
+      rmSync(asked); // the session takes it away before it starts the browser anew
+      await fetch(`http://127.0.0.1:${port}/boot-status.json`);
+      expect(readFileSync(asked, "utf8")).toBe("asked\n");
+    } finally {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("the clock's service says offline once in the journal, not every 2 s", () => {
+    const sync = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/clock-sync");
+    expect(sync).toMatch(/\[ "\$kind" = "\$said" \] && \[ "\$kind" = offline \] \|\| echo "game-table-clock: \$1"/);
+  });
+});

@@ -294,12 +294,18 @@ It finds the stick, mounts its memory partition read-only, changes nothing on it
 | File | What it holds |
 | --- | --- |
 | `game-table-iso/session.log`, `starter.log`, `computer-page.log` | The board's session, the table's starter and the computer page, start by start |
+| `game-table-iso/browser.log` | What the browser itself said at the last start, and at the one before (`browser.log.1`). On sticks made from 31 December 2026 on |
 | `game-table-iso/diagnostics/` | A snapshot of each of the last six starts, from inside: the disks and how full the memory is, what failed, the display manager's and the X server's logs, the windows on the screen, the kernel's warnings. Written 45 seconds into a start, then every 2 minutes for 15 minutes, and once more at shutdown (also by the power button). On sticks made from 31 December 2026 on |
 | `journal-start0.txt` … | The system's journal of the last five starts |
 | `memory-partition.txt`, `stick.txt`, `file-system-check.txt` | How full the memory partition is, its largest folders, the stick's partition table |
 
 Left out: Wi-Fi passwords, a saved game key, the browser's profile, game logs and game data. The journal can name
 Wi-Fi networks the stick saw.
+
+**A screen that stays dark or grey** while the table has started (D-541): the browser did not load its first page.
+The stick notices after two and a half minutes and starts the browser again; if that does not help, once more
+with software drawing, which needs nothing of the computer's graphics driver. A computer that needed it gets it at
+once at its next starts. So wait five minutes before you switch off, and send the logs either way.
 
 A stick **without** a memory partition (it is made at the first start) has kept nothing; the script says so, which
 is itself worth knowing. By hand, without the script: the partition is labelled `persistence`, and the logs are in

@@ -37,6 +37,9 @@ run() { timeout 10 "$@" 2>&1 | head -n "${LINES_MAX:-60}"; }
   DISPLAY=:0 XAUTHORITY=/home/table/.Xauthority run xrandr --current | head -n 12
   sec "the start's progress (what the starting page shows)"; tail -n 40 /run/user/*/game-table-iso-progress 2>/dev/null
   sec "the session's log, its end"; tail -n 60 /home/table/.local/share/game-table-iso/session.log 2>/dev/null
+  sec "the browser's processes"; ps -C chromium -o pid,etimes,pcpu,rss,args 2>/dev/null | cut -c1-170 | head -n 20
+  sec "the browser's own log, its end"; tail -n 80 /home/table/.local/share/game-table-iso/browser.log 2>/dev/null | cut -c1-400
+  sec "the computer page's log, its end"; tail -n 15 /home/table/.local/share/game-table-iso/computer-page.log 2>/dev/null
   sec "the session's own errors (~/.xsession-errors)"; tail -n 40 /home/table/.xsession-errors 2>/dev/null
   for f in /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log /var/log/lightdm/seat0-greeter.log /var/log/Xorg.0.log /home/table/.local/share/xorg/Xorg.0.log; do
     [ -f "$f" ] || continue
