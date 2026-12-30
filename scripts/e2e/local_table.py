@@ -3,9 +3,9 @@ browser, no cloud service), the board's QR code carries an address of this compu
 phone that opens it gets the name form. It also may not warn that the address does not answer.
   python3 scripts/e2e/local_table.py out/
 """
-import os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+import json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
-from common import REPO, call, wait, wait_http, watch, errors
+from common import REPO, call, start_table, wait, wait_http, watch, errors
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -76,6 +76,36 @@ try:
 finally:
     os.killpg(proc.pid, 15)
     proc.wait()
+
+# As the packages' starter and the USB stick start it (D-551): all games in one folder, with where each came from. The
+# notice says how many there are; the versions unfold, the built-in games among them.
+one = tempfile.mkdtemp(prefix="e2e-one-folder-")
+for g in ("chess", "holdem", "roulette", "pachisi"):
+    shutil.copytree(os.path.join(REPO, "games", g), os.path.join(one, "games", g))
+os.symlink(os.path.join(REPO, "packages"), os.path.join(one, "packages"))
+with open(os.path.join(one, "games", ".sources.json"), "w") as f:
+    json.dump({"roulette": {"repo": "someone/extra-games", "private": False, "branch": "production", "commit": "abc1234"}, "pachisi": {"repo": "someone/key-game", "private": True, "branch": "production", "via": "package"}}, f)
+proc = start_table(PORT + 1, GAMES_DIR=os.path.join(one, "games"), LOCAL_TABLE="1", CLOUD_URL="")
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        board = b.new_page(viewport={"width": 1280, "height": 800})
+        watch(board, "one folder's board")
+        board.goto(f"http://127.0.0.1:{PORT + 1}/board/")
+        note = board.locator(".local-notice")
+        note.wait_for(timeout=10000)
+        text = note.inner_text()
+        if "4 games are on this computer" not in text or "ownload" in text or "extra-games" in text:
+            problems.append(f"the notice does not just say how many games there are: {text!r}")
+        board.screenshot(path=os.path.join(OUT, "local-notice.png"))
+        note.locator("summary").click()
+        text = note.inner_text()
+        if not (re.search(r"Built in\s+.*Chess", text) and "extra-games" in text and "key-game (game key)" in text and "production" not in text):
+            problems.append(f"the notice's list is not every game with where it is from: {text!r}")
+        board.screenshot(path=os.path.join(OUT, "local-notice-open.png"))
+        b.close()
+finally:
+    proc.terminate()
 
 out = open(log_path).read()
 if "service:   none" not in out:
