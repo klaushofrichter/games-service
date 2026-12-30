@@ -2,7 +2,7 @@
 # check with Chromium as the table's computer and WebKit, the engine of an iPad's Safari, as the other screen. Not part
 # of a release's checks: started by hand (optionally only some scenarios), once a week, for a pull request that
 # changes the check itself, and whenever the installers and the USB stick are built (local-table-packages.yml, D-536),
-# for the ref they are built from.
+# for the branch that workflow runs from.
 name: Board moves
 
 on:
@@ -14,11 +14,6 @@ on:
         default: ""
   workflow_call:
     inputs:
-      ref:
-        description: "The branch, tag or commit to check (empty: the caller's)"
-        type: string
-        required: false
-        default: ""
       scenarios:
         type: string
         required: false
@@ -43,15 +38,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # The branch the workflow runs from, never a ref somebody names: this workflow also runs on a schedule, and code
+      # from a named ref could leave something behind for those runs (CodeQL: cache poisoning).
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref }}
-      # A ref from before the check existed (D-535) has nothing to run.
+      # (kept for a branch from before the check existed, D-535)
       - id: there
         run: |
           if [ -f scripts/e2e/board_moves.py ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "::notice::this ref has no scripts/e2e/board_moves.py yet: nothing to check"; fi
-      # No caches here: the workflow may check out a ref somebody names, and a cache written from it would reach the
-      # default branch's runs (CodeQL: cache poisoning). The run is rare.
       - uses: actions/setup-node@v7
         if: steps.there.outputs.yes == 'true'
         with:

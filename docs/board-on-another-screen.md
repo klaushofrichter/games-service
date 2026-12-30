@@ -268,7 +268,7 @@ brought up to date when a proposal is built.
 
 **When it runs.** In the workflow *Board moves* (`.github/workflows/board-moves.yml`): started by hand, for all
 scenarios or some; every Monday; for a pull request that changes the check; and whenever the installers and the USB
-stick are built, for the ref they are built from (D-536; it reports there, and does not hold the packages back). Not
+stick are built, for the branch that workflow runs from (D-536; it reports there, and does not hold the packages back). Not
 with every release: there
 `board_screen.py` and `one_board.py` stay (scenarios 1, 4, 11, 12, 16 and 19).
 

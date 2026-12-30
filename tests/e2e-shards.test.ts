@@ -62,7 +62,8 @@ describe("the e2e shards (D-375)", () => {
     // And with the installers (D-536), for the ref they are built from, without holding them back.
     const packages = readFileSync(join(root, ".github", "workflows", "local-table-packages.yml"), "utf8");
     expect(wf).toMatch(/workflow_call:/);
-    expect(packages).toMatch(/board-moves:\n\s+if: [^\n]+\n\s+uses: \.\/\.github\/workflows\/board-moves\.yml\n\s+with:\n\s+ref: \$\{\{ inputs\.ref \}\}/);
+    expect(packages).toMatch(/board-moves:\n\s+if: [^\n]+\n\s+uses: \.\/\.github\/workflows\/board-moves\.yml\n/);
+    expect(wf).not.toMatch(/ref: \$\{\{ inputs/); // never a named ref: this workflow also runs on a schedule
     expect(packages.match(/publish:\n\s+needs: \[([^\]]+)\]/)![1]).not.toContain("board-moves");
   });
 
