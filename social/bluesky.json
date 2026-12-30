@@ -29,5 +29,10 @@
     "id": "2026-12-02-request-to-join",
     "text": "Request to join, and shorter codes (2 December 2026)\n\nThe code to join at the table is now 4 digits. Without a code, a phone can ask, and somebody at the board says yes or no. Invite codes for remote players use letters only.\n\ngames.skylar.technology/news/2026-12-02-request-to-join\n\n#boardgames",
     "alt": "Four cards with the digits 4, 8, 2 and 7, the code to join at the table, and below them a button: Request to join."
+  },
+  {
+    "id": "2026-12-07-release-notes",
+    "text": "Release notes on GitHub for every release (7 December 2026)\n\nThey start with a summary of what changed since the release before, then what the deploy verified. The public game repositories do the same.\n\ngames.skylar.technology/news/2026-12-07-release-notes\n\n#opensource",
+    "alt": "A sheet of release notes, titled v2026.12.07.1, with the headings What changed and Checked at the release."
   }
 ]
