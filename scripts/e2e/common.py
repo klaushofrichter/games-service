@@ -278,8 +278,15 @@ def show_game(page, game_id):
 
 def pick_game(page, game_id):
     """Choose a game on the board: bring it into view and press its button."""
-    show_game(page, game_id)
-    page.locator(f".sc-cta [data-game={game_id}], .sc-cta [data-room={game_id}]").click()
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    # The showcase may move on to the next game between the two: then bring it back, rather than wait for a button that is gone.
+    for left in range(5, -1, -1):
+        show_game(page, game_id)
+        try:
+            return page.locator(f".sc-cta [data-game={game_id}], .sc-cta [data-room={game_id}]").click(timeout=5000)
+        except PlaywrightTimeout:
+            if not left:
+                raise
 
 
 # ---------- reading a QR code the table drew (D-409) ----------
