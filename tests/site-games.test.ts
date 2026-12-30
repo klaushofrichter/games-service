@@ -79,6 +79,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/DNGN2SpsXXc", // Orbit Burn, how it flies (D-462)
   "https://youtu.be/OSyjEp7d-Fo", // Leeward, the introduction (D-493)
   "https://youtu.be/2whEqtad7lk", // Leeward, how it is played (D-493)
+  "https://youtu.be/YgQ2HXuFt4E", // Leeward, a match with commentary (D-552)
   "https://youtu.be/pz2sNI6OlaE", // Hold'em on the night train, the introduction (D-471)
 ]);
 
@@ -303,9 +304,9 @@ describe("the games' pages (D-344)", () => {
     try {
       await start();
       const links = async () => { const html = await (await get("/games/four-in-a-row")).text(); return [...html.matchAll(/href="\/news\/([^"#]+)"/g)].map((m) => m[1]); };
-      expect(await links()).toEqual(["2026-12-31-tictactoe-by-another-ai"]);
-      vi.setSystemTime(new Date("2027-01-11T15:00:00Z"));
-      expect(await links()).toEqual(["2027-01-11-four-in-a-row", "2026-12-31-tictactoe-by-another-ai"]);
+      expect(await links()).toEqual(["2027-01-04-tictactoe-by-another-ai"]);
+      vi.setSystemTime(new Date("2027-01-12T15:00:00Z"));
+      expect(await links()).toEqual(["2027-01-12-four-in-a-row", "2027-01-04-tictactoe-by-another-ai"]);
     } finally {
       vi.useRealTimers();
     }

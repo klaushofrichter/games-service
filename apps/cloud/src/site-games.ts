@@ -298,10 +298,11 @@ export const GAME_PAGES: GamePage[] = [
   },
   {
     id: "leeward", from: "extra",
-    // Two videos (D-493): the introduction, and how it is played.
+    // Three videos (D-493, D-552): the introduction, how it is played, and a match with commentary.
     video: [
       { youtubeId: "OSyjEp7d-Fo", title: "Leeward: a sea to chart, on the Game Table" },
       { youtubeId: "2whEqtad7lk", title: "How to play Leeward on the Game Table" },
+      { youtubeId: "YgQ2HXuFt4E", title: "Leeward: a match for four, with commentary" },
     ],
     line: "Chart a warm sea tile by tile: islands, bridges, lighthouses, and your flags on them.",
     lede: "A warm sea lies before you, and nobody has charted it. Lay it tile by tile: islands with thatched villages, long wooden bridges, lighthouses and fishing grounds. Plant your flags in the right places, and hold more of the sea than the others. The map has no fixed size and no edge: it grows wherever you take it, and the board shrinks it, turns it and scrolls it along. Laid tiles melt into one picture with waves on the beaches, palms in the wind, and now and then a whale. For two to five players, best with three or four; AI players with styles of their own take the empty seats. An original game; the art and the sounds are AI generated, made with Higgsfield.",
@@ -401,7 +402,7 @@ export const GAME_PAGES: GamePage[] = [
     id: "four-in-a-row", from: "built-in",
     line: "Drop discs, line up four. The field turns to whoever plays next.",
     lede: "Two players drop discs into a field of seven columns and six rows; four in a line wins, across, down or diagonally. You play with a finger on the board: touch a column, see where your disc will land, slide to another one, and lift to drop it. With two people at the table the field turns to the next player. On your own you play against an AI player at one of three strengths. The game was written by another AI, Google's Gemini, from one prompt and our developer guide. After a review it was taken as it was, and it has been one of the built-in games since December 2026.",
-    news: ["2027-01-11-four-in-a-row", "2026-12-31-tictactoe-by-another-ai"],
+    news: ["2027-01-12-four-in-a-row", "2027-01-04-tictactoe-by-another-ai"],
     prompt: FOUR_IN_A_ROW_PROMPT,
     links: [{ href: `${W}Connect_Four`, label: "Connect Four on Wikipedia", note: "The game this is a version of, and why the first player can always win." }, { href: "https://github.com/klaushofrichter/four-in-a-row-game", label: "Gemini's own repository", note: "The game as Gemini wrote it, with its notes on our developer guide." }],
     dev: [
