@@ -64,7 +64,7 @@ describe("the e2e shards (D-375)", () => {
     expect(wf).toMatch(/workflow_call:/);
     expect(packages).toMatch(/board-moves:\n\s+if: [^\n]+\n\s+uses: \.\/\.github\/workflows\/board-moves\.yml\n/);
     expect(wf).not.toMatch(/ref: \$\{\{ inputs/); // never a named ref: this workflow also runs on a schedule
-    expect(packages.match(/publish:\n\s+needs: \[([^\]]+)\]/)![1]).not.toContain("board-moves");
+    expect(packages.match(/\n  tested:\n\s+needs: \[([^\]]+)\]/)![1]).not.toContain("board-moves");
   });
 
   it("refuses a shard that does not exist", () => {
