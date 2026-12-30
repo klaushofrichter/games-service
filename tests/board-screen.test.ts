@@ -140,3 +140,59 @@ describe("handing the board back (D-389)", () => {
     expect((await get("/api/v1/board/home")).status).toBe(401); // without the table key
   });
 });
+
+describe("nobody gets stuck between the table's computer and a screen (D-538)", () => {
+  it("asked first, a screen keeps the board when no window waits on the table's computer; sure, it hands it back", async () => {
+    const cookie = await screenCookie();
+    const screen = await board({ tab: "s" }, SCREEN, cookie);
+    const ask = (sure: boolean) => screen.ws.send(JSON.stringify({ v: 1, ch: "system", type: "handback", seq: 8, payload: { sure } }));
+    ask(false);
+    await until(() => screen.messages.find((m) => m.type === "nobodyhome"));
+    expect(screen.closeCode).toBeNull();
+    expect((await home()).takeBack).toBe(false);
+    // (that question counts as a window waiting there for 5 s: asked first now, the board goes back at once)
+    ask(false);
+    expect((await until(() => screen.messages.find((m) => m.type === "handedback"))).payload).toEqual({ waiting: true });
+    await until(() => screen.closeCode === 4011);
+  });
+
+  it("a screen that is gone without handing back is said to be gone after a while, and then the board is taken back", async () => {
+    await t.close();
+    t = await testHost({ screenGoneSayMs: 150, screenGoneTakeMs: 600 });
+    const cookie = await screenCookie();
+    const own = await board({ tab: "a" });
+    const screen = await board({ tab: "s", takeover: true }, SCREEN, cookie);
+    await until(() => own.closeCode === 4009);
+    expect(await home()).toEqual({ takeBack: false });
+    screen.ws.close();
+    const said = await until(async () => ((await home()).gone ? await home() : null));
+    expect(said).toMatchObject({ takeBack: false, gone: true });
+    expect(said.takesIn).toBe(1);
+    await until(async () => (await home()).takeBack === true);
+    // Taken: nothing is gone any more. And a screen that comes back before that is not gone either.
+    const again = await board({ tab: "a", takeover: true });
+    expect(again.answer.type).toBe("welcome");
+    expect(await home()).toEqual({ takeBack: false });
+    const back = await board({ tab: "s", takeover: true }, SCREEN, cookie);
+    back.ws.close();
+    await until(async () => (await home()).gone === true);
+    await board({ tab: "s", takeover: true }, SCREEN, cookie);
+    expect(await home()).toEqual({ takeBack: false });
+  });
+
+  it("a window on a screen is told that it is not the table's computer, so it never waits for a hand-back", async () => {
+    const cookie = await screenCookie();
+    const first = await board({ tab: "s1" }, SCREEN, cookie);
+    const second = await board({ tab: "s2", takeover: true }, "127.0.0.3", (await get("/board/screen?key=test-key", { from: "127.0.0.3" })).headers["set-cookie"]!.toString().split(";")[0]);
+    expect(second.answer.type).toBe("welcome");
+    const told = await until(() => first.messages.find((m) => m.type === "replaced"));
+    expect(told.payload).toMatchObject({ from: "127.0.0.3", local: false, home: false });
+    // The table's computer, replaced by a screen, is not told so: it waits.
+    const own = await board({ tab: "a", takeover: true });
+    await board({ tab: "s1", takeover: true }, SCREEN, cookie);
+    expect((await until(() => own.messages.find((m) => m.type === "replaced"))).payload.home).toBeUndefined();
+    // A screen that asks while another screen has the board hears it too.
+    const third = await board({ tab: "s3" }, "127.0.0.3", cookie);
+    expect(third.answer).toMatchObject({ type: "elsewhere", payload: { screen: true, home: false } });
+  });
+});

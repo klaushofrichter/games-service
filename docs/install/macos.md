@@ -220,6 +220,10 @@ Game repositories can belong to any GitHub account or organization. Give their f
 Opening the board a second time on this computer shows *The board is open in another window*, with a choice
 of what to do.
 
+**The board's window was closed?** Start Game Table again. While the table is running, a second start opens its
+board and leaves the table as it is (D-538). The address `http://localhost:8080/board/` in a browser on this computer
+does the same.
+
 The board can also show on another screen on the same network: a TV, an iPad or another computer. The board's own
 address, `http://<address>:<port>/board/`, opens only on this Mac; from anywhere else it answers 403. Use the board's
 settings › *Board on another screen…*: it shows a QR code and the link. The link is
