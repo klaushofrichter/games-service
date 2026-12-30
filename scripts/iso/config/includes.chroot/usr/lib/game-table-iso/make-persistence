@@ -51,8 +51,8 @@ make_memory() {
   printf '%s' "$LOG" > "$mnt/game-table-persistence.log"
   umount "$mnt" && rmdir "$mnt"
   sync
-  /usr/lib/game-table-iso/notice "The stick is ready" "The computer restarts now." "Leave the stick in." || true
-  sleep 4
+  /usr/lib/game-table-iso/notice "The stick is ready" "The computer restarts now. Leave the stick in." "If Windows starts instead of Game Table:" "restart, and choose the stick in the boot menu again." || true
+  sleep 8
   systemctl reboot --no-block
   exit 0
 }
