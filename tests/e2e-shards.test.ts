@@ -11,6 +11,8 @@ const dir = join(root, "scripts", "e2e");
 const RUN_ALL = join(dir, "run-all.sh");
 // Modules the checks import, not checks themselves.
 const HELPERS = ["common.py", "game_check.py"];
+// Checks that run on demand and weekly in a workflow of their own, not with every release (D-535).
+const ON_DEMAND = ["board_moves.py"];
 
 const text = readFileSync(RUN_ALL, "utf8");
 const table = text.slice(text.indexOf("CHECKS=("), text.indexOf("\n)\n", text.indexOf("CHECKS=(")));
@@ -35,7 +37,7 @@ describe("the e2e shards (D-375)", () => {
   });
 
   it("runs every script of scripts/e2e/ in some shard (helpers aside)", () => {
-    const scripts = readdirSync(dir).filter((f) => f.endsWith(".py") && !HELPERS.includes(f));
+    const scripts = readdirSync(dir).filter((f) => f.endsWith(".py") && !HELPERS.includes(f) && !ON_DEMAND.includes(f));
     const listed = new Set(rows.map((r) => r.check.split(/\s+/)[0]));
     expect(scripts.filter((f) => !listed.has(f)), "scripts in no shard (add them to run-all.sh's CHECKS)").toEqual([]);
     expect([...listed].filter((f) => !scripts.includes(f)), "checks without a script").toEqual([]);
@@ -47,6 +49,16 @@ describe("the e2e shards (D-375)", () => {
     expect(sharded.slice().sort()).toEqual(all.slice().sort());
     expect(new Set(all).size).toBe(all.length);
     expect(all.length).toBe(rows.length);
+  });
+
+  it("runs the checks kept for a workflow of their own there, and in no shard", () => {
+    const wf = readFileSync(join(root, ".github", "workflows", "board-moves.yml"), "utf8");
+    for (const f of ON_DEMAND) {
+      expect(wf, f).toContain(`scripts/e2e/${f}`);
+      expect(rows.map((r) => r.check.split(/\s+/)[0])).not.toContain(f);
+    }
+    expect(wf).toMatch(/workflow_dispatch:/);
+    expect(wf).toMatch(/schedule:/);
   });
 
   it("refuses a shard that does not exist", () => {

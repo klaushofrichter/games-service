@@ -1,7 +1,8 @@
 # The board on another screen: use case, scenarios and what to test
 
-An analysis of 30 December 2026, for platform v2026.12.30.2 (D-534). It describes what the table does today, where a
-person can get stuck, and what we should decide, build and test. Nothing in the platform changes with this page.
+An analysis of 30 December 2026, for platform v2026.12.30.2 (D-534), and the browser check that came of it (D-535). It
+describes what the table does today, where a person can get stuck, and what we should decide, build and test. Nothing
+in the platform's behaviour changes with this page.
 
 Each statement about today's behaviour says how we know it:
 
@@ -113,7 +114,7 @@ board at all, a game of AI players moved on). The table never pauses a game for 
 
 ## 5. Findings
 
-Seven findings: A to F, with C2.
+Eight findings: A to G, with C2.
 
 ### A. No way back to the board on the table's computer without knowing its address ❌
 
@@ -153,8 +154,8 @@ lobby. So the fault needs something this run did not have: people playing with t
 or the order of events on that evening.
 
 **To find it:** the same on the iPad with a phone as a player, and which of the three buttons was the one without
-effect. Until then it stays open, and the weekly check plays a game to its end on the screen with a phone at the
-table.
+effect. Klaus (30 December): no deeper search now; the scenarios are tested, and it may show again there. The check's
+`end` scenario plays a game to its end on the screen with a phone at the table, and passes.
 
 ### C2. On a tablet the table's own buttons are small ⚠️
 
@@ -176,6 +177,12 @@ was on a screen, and let the computer's window wait for a few seconds for that s
 
 With the board shown nowhere, the phones show nothing unusual. A line on the phones ("The board is not shown
 anywhere right now") would tell the players why nothing moves in a game that is played on the board.
+
+### G. A screen that loses the board to a second screen asks a question it may not ask
+
+Found by the browser check. The first screen then asks the table whether the board was handed back, which only the
+table's computer may ask, and is refused once (403). Nobody sees it but the browser's console; the screen's notice
+and its *Show the board here* are right. To fix with the next change to the board.
 
 ### F. What an iPad does is not known ?
 
@@ -226,36 +233,52 @@ To measure, on a mini PC and on a MacBook, with the heaviest public games:
 
 ## 8. Tests
 
-### Run on demand and once a week, not for every release
+### The browser check: on demand and once a week
 
-A new browser check, `scripts/e2e/board_moves.py`, in a workflow of its own that is started by hand or weekly. It
-plays the scenarios of section 4 with two browsers, Chromium as the computer and WebKit at a tablet's size as the
-screen:
+`scripts/e2e/board_moves.py` (D-535) plays the moves with two browsers, Chromium as the table's computer and WebKit at
+a tablet's size as the screen, and a phone as a player where it matters. After every step it looks at every board
+window: each must show the board, or say where the board is and offer *Show the board here*; and the board never
+shows twice. All eleven scenarios take about 75 seconds together.
 
-1. the move in the lobby and during a game; the game shows where it stands; *Lobby* and the settings open (2, 3); a game played to its end there with a
-   phone as a player, and on to the lobby (3a);
-2. hand back with a window waiting, and with none; then the board opened on the computer (4, 5, 6);
-3. the screen closed without handing back; the computer's notice; *Show the board here* (7);
-4. both closed, a game of AI players goes on, the board comes back on either side (8);
-5. the screen returns without the link (9); a second screen takes over (10);
-6. the table started again while the screen has the board (13);
-7. with a remote player and a watcher at the table, their places stay (17);
+| Scenario | What it plays | Section 4 |
+| --- | --- | --- |
+| `lobby` | The move in the lobby, taken back by the computer, taken again by the screen | 1, 11 |
+| `game` | The move during a game with a phone at the table: the phone plays on; *Lobby* and the settings on the screen; *End game* from the screen and on to the lobby | 2, 3 |
+| `end` | A game played to its end by a phone, with the board on the screen before the end and moved there after it: from the last picture to the result card and the lobby | 3a |
+| `handback` | *Back to the table's computer* with a window waiting, and with none; the board opened on the computer later | 4, 5, 6 |
+| `closed` | The screen's browser closed without handing back; the computer takes the board; the screen comes back | 7, 9 |
+| `both` | Both closed: a game of AI players goes on; the board comes back on either side | 8 |
+| `returns` | The remembered screen returns without the link; a second screen takes the board; its hand-back | 9, 10 |
+| `restart` | The table started again while the screen has the board | 13 |
+| `remote` | A watcher from afar (through a game service) stays, with their remote place, while the board moves and comes back | 17 |
+| `windows` | An exchange window that holds the game, open on the computer or on the screen, when the board moves or the screen closes: it closes, the game goes on | (D-357) |
+| `quit` | *Quit the table* from the screen: the table stops, the screen says that it is gone | 12 |
 
-Today's checks stay in every release: `board_screen.py` and `one_board.py` cover 1, 4, 11, 12, 16 and 19.
+**Known gaps.** The check also looks at the findings that are not built yet (A, B, D and G). One that is still there
+is listed at the end of the run and does not fail it. One that is gone fails it, so that the check and this page are
+brought up to date when a proposal is built.
 
-A second script measures section 7's numbers and writes them to the run's summary, without failing on them until we
-know what is normal.
+**When it runs.** In the workflow *Board moves* (`.github/workflows/board-moves.yml`): started by hand, for all
+scenarios or some; every Monday; and for a pull request that changes the check. Not with every release: there
+`board_screen.py` and `one_board.py` stay (scenarios 1, 4, 11, 12, 16 and 19).
 
-### By hand, on real devices
+```sh
+python3 scripts/e2e/board_moves.py out/              # all
+python3 scripts/e2e/board_moves.py out/ game end     # some
+```
 
-A short list for an iPad (and one Android tablet) with a mini PC and with a MacBook, since no test here runs Safari
-on an iPad: the six points of finding F, and scenarios 2 to 8 once each. To be written as a checklist when the
-findings are decided.
+**Not played by it:** the starter's part of finding A (a second start), a table started with `--kiosk` (14), *Play
+from the board* (15), a tablet held upright (18), and everything only an iPad shows (20).
+
+### Still to build
+
+- The measurements of section 7, as a script that writes its numbers to the run's summary.
+- The checklist for real devices: an iPad (and one Android tablet) with a mini PC and with a MacBook, for finding F and
+  for the scenarios above once each. This is also where finding C should show again.
 
 ## 9. Next steps
 
-1. Klaus: finding C on the iPad once more, and which proposals of A, B, D and E to build.
-2. Build the weekly check for what works today, so that what we change is seen against it.
-3. Build the chosen proposals, each with its scenario in that check.
-4. The checklist for real devices, and the measurements of section 7.
-5. Later: this page, shortened, as a guide on the website.
+1. Klaus: which proposals of A, B, D and E to build. Each one built turns its known gap in the check into a step
+   that must pass.
+2. The checklist for real devices, and the measurements of section 7.
+3. Later: this page, shortened, as a guide on the website.
