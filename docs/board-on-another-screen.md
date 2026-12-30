@@ -107,7 +107,7 @@ board at all, a game of AI players moved on). The table never pauses a game for 
 | 15 | *Play from the board* is on (a developer setting) | *Board on another screen…* is not offered | read | ✅ |
 | 16 | The tablet is not on the same network, or the link is typed wrong | No board: the table answers 403 | checked | ✅ |
 | 17 | Remote players or watchers are at the table while the board moves | Their boards are their own and stay. Their remote places are not touched | read | ✅ |
-| 18 | The tablet is held upright | The board is as wide as the screen and fills less than half its height; the settings button is 25 points wide | tried | ⚠️ |
+| 18 | The tablet is held upright | The board is as wide as the screen and fills less than half its height; the settings button is 25 points wide | tried; stays so (finding C2) | ⚠️ |
 | 19 | The link is opened from the camera app, a message or a mail | Works since D-389 | checked | ✅ |
 | 20 | An iPad: auto-lock, its browser's bars, *Add to Home Screen*, sound | Not known | open | ? |
 
@@ -163,9 +163,8 @@ comes out 72 × 26 points and the settings button 36 × 36; held upright, 50 × 
 needs about 44. It was not what stopped Klaus, but it is easy to miss them. A remote player's board has the same
 buttons at the same size.
 
-Proposal: the table's own buttons (*Lobby*, settings, the corner arrows) keep a size a finger can hit, whatever the
-board's scale. And held upright, the board could turn a quarter so that it fills the tablet, as a remote board
-already can (D-101).
+**Decided (Klaus, 30 December): nothing changes.** "It is designed for the size, and we don't do extra effort for
+small screens." The board stays a picture of 1920 × 1080 made smaller, buttons included.
 
 ### D. Starting again: who gets the board is left to chance ⚠️
 
@@ -241,7 +240,6 @@ screen:
 5. the screen returns without the link (9); a second screen takes over (10);
 6. the table started again while the screen has the board (13);
 7. with a remote player and a watcher at the table, their places stay (17);
-8. the size of the table's own buttons on the tablet, upright and flat (18), once finding C2 is decided.
 
 Today's checks stay in every release: `board_screen.py` and `one_board.py` cover 1, 4, 11, 12, 16 and 19.
 
@@ -256,7 +254,7 @@ findings are decided.
 
 ## 9. Next steps
 
-1. Klaus: finding C on the iPad once more, and which proposals of A, B, C2, D and E to build.
+1. Klaus: finding C on the iPad once more, and which proposals of A, B, D and E to build.
 2. Build the weekly check for what works today, so that what we change is seen against it.
 3. Build the chosen proposals, each with its scenario in that check.
 4. The checklist for real devices, and the measurements of section 7.
