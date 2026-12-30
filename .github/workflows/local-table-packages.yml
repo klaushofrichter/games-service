@@ -279,7 +279,7 @@ jobs:
       sha: ${{ steps.commit.outputs.sha }}
     env:
       # The public game repositories on the stick (their production branch). Never a private one (D-414).
-      GAME_TABLE_PUBLIC_REPOS: klaushofrichter/extra-games klaushofrichter/minor-games klaushofrichter/synth-game klaushofrichter/ge150pro-game
+      GAME_TABLE_PUBLIC_REPOS: klaushofrichter/extra-games klaushofrichter/minor-games
     steps:
       - uses: actions/checkout@v7
         with:

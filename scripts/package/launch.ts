@@ -44,7 +44,7 @@ const ALL_PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/minor-games`, `${OWN
  * leave public repositories out, never add one; the others stay public (shown and linked as public).
  */
 /** On the USB stick (GAME_TABLE_ON=usb-stick): this list, which comes with the platform, not the stick's own (D-502). */
-export const STICK_REPOS = ["extra-games", "minor-games", "synth-game", "ge150pro-game"].map((r) => `${OWNER}/${r}`);
+export const STICK_REPOS = ["extra-games", "minor-games", "synth-game", "ge150pro-game", "smartbox-game"].map((r) => `${OWNER}/${r}`);
 export function publicRepos(named = process.env.GAME_TABLE_ON === "usb-stick" ? STICK_REPOS.join(" ") : process.env.GAME_TABLE_PUBLIC_REPOS): string[] {
   const want = (named ?? "").split(/[\s,]+/).filter(Boolean).map((r) => r.toLowerCase());
   return want.length ? ALL_PUBLIC_REPOS.filter((r) => want.includes(r.toLowerCase())) : [...ALL_PUBLIC_REPOS];

@@ -55,9 +55,10 @@ progress() { printf '## %s\n' "$*" >>"$PROGRESS"; }
 # hours, stays in the starter's log only).
 progress_lines() { local n=0; while IFS= read -r line; do printf '%s\n' "$line"; n=$((n + 1)); [ "$n" -le 400 ] && printf '%s\n' "$line" >>"$PROGRESS"; done; }
 
-# Only the public game repositories the stick carries; never a sign-in, never private repositories. (The starting
+# Only the public game repositories: extra-games and minor-games are on the stick, the three that need a device or
+# firmware come with the first start that has the internet (D-544). Never a sign-in, never private repositories. (The starting
 # page names these; any other repository is "private games" there.)
-export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/minor-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
+export GAME_TABLE_PUBLIC_REPOS="klaushofrichter/extra-games klaushofrichter/minor-games klaushofrichter/synth-game klaushofrichter/ge150pro-game klaushofrichter/smartbox-game"
 # A starter that came with an update of the platform has its own list for the stick (D-502).
 export GAME_TABLE_ON=usb-stick
 

@@ -21,23 +21,25 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 const files = (dir: string): string[] =>
   readdirSync(join(root, dir)).flatMap((n) => (n === "__pycache__" ? [] : statSync(join(root, dir, n)).isDirectory() ? files(join(dir, n)) : [join(dir, n)]));
 
-const ON_STICK = ["klaushofrichter/extra-games", "klaushofrichter/minor-games", "klaushofrichter/synth-game", "klaushofrichter/ge150pro-game"];
+const ON_STICK = ["klaushofrichter/extra-games", "klaushofrichter/minor-games", "klaushofrichter/synth-game", "klaushofrichter/ge150pro-game", "klaushofrichter/smartbox-game"];
+/** In the image itself (D-544); the others need a device or firmware, and come with the first start that has the internet. */
+const IN_IMAGE = ON_STICK.slice(0, 2);
 
 describe("the USB stick's sources (D-414)", () => {
   const sources = [...files("scripts/iso"), ".github/workflows/local-table-packages.yml", "docs/install/usb-stick.md"];
 
-  it("name only games-service and the three public game repositories on the stick", () => {
+  it("name only games-service and the public game repositories", () => {
     for (const f of sources) {
       const named = new Set([...read(f).matchAll(/klaushofrichter\/([A-Za-z0-9._-]+)/g)].map((m) => `klaushofrichter/${m[1]}`));
       for (const r of named) expect([...ON_STICK, "klaushofrichter/games-service"], `${f} names ${r}`).toContain(r);
     }
   });
 
-  it("the workflow, the prefill and the session give the starter the same three", () => {
+  it("the workflow, the prefill and the session agree on what is in the image and what a start with the internet brings", () => {
     const list = (text: string) => (text.match(/GAME_TABLE_PUBLIC_REPOS[:=] ?"?([^"\n]+)"?/)?.[1] ?? "").trim().split(/\s+/);
-    expect(list(read(".github/workflows/local-table-packages.yml"))).toEqual(ON_STICK);
+    expect(list(read(".github/workflows/local-table-packages.yml"))).toEqual(IN_IMAGE);
     expect(list(read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/session"))).toEqual(ON_STICK);
-    expect(read("scripts/iso/prefill.sh")).toContain(`PUBLIC_REPOS="${ON_STICK.join(" ")}"`);
+    expect(read("scripts/iso/prefill.sh")).toContain(`PUBLIC_REPOS="${IN_IMAGE.join(" ")}"`);
     expect(STICK_REPOS).toEqual(ON_STICK);
   });
 
@@ -474,5 +476,39 @@ describe("a start that says what it is doing, and games from memory (D-543)", ()
     const d = read(`${lib}/diagnostics`);
     for (const t of ["## the computer", "MemTotal|MemAvailable", "/speed", "iflag=direct", "of=/dev/null"]) expect(d.includes(t) || d.includes(`sec "${t.slice(3)}"`), t).toBe(true);
     expect(d).not.toMatch(/dd [^\n]*of=\/dev\/(?!null)/);
+  });
+});
+
+describe("the notices without a board (D-544)", () => {
+  const lib = "scripts/iso/config/includes.chroot/usr/lib/game-table-iso";
+  it("draws a title and lines in the middle of the text screen, and never fails its caller", () => {
+    const dir = mkdtempSync(join(tmpdir(), "notice-")), tty = join(dir, "tty");
+    try {
+      writeFileSync(tty, "");
+      const run = (t: string, ...args: string[]) => spawnSync("bash", [join(root, lib, "notice"), ...args], { env: { ...process.env, GAME_TABLE_NOTICE_TTY: t }, encoding: "utf8" });
+      expect(run(tty, "Preparing the stick", "Once").status).toBe(0);
+      const out = readFileSync(tty, "utf8");
+      expect(out.startsWith("\x1b[0m\x1b[2J")).toBe(true);
+      expect(out).toContain("\x1b[10;31H\x1b[1;33mPreparing the stick"); // 25 rows, 80 columns
+      expect(out).toContain("\x1b[12;39H\x1b[1;37mOnce");
+      expect(run(join(dir, "none"), "x").status).toBe(0);
+      run(tty, "goodbye");
+      expect(readFileSync(tty, "utf8")).toMatch(/Game Table is switching off[\s\S]*still being written to/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("shows them at the first start, before its restart, and after the board has gone at the end", () => {
+    const make = read(`${lib}/make-persistence`);
+    expect(make).toMatch(/say_wait\(\) \{[\s\S]*?notice "Preparing the stick"[^\n]*restarts by itself/);
+    expect(make.indexOf('notice "The stick is ready"')).toBeLessThan(make.indexOf("systemctl reboot --no-block"));
+    const unit = read("scripts/iso/config/includes.chroot/etc/systemd/system/game-table-goodbye.service");
+    // Units stop in the reverse order of their start: this one after the display manager and the login prompt.
+    expect(unit).toMatch(/Before=display-manager\.service getty@tty1\.service/);
+    expect(unit).toMatch(/ExecStop=\/usr\/lib\/game-table-iso\/notice goodbye/);
+    const hook = read("scripts/iso/config/hooks/live/0100-game-table.hook.chroot");
+    expect(hook).toMatch(/chmod 755 [^\n]*game-table-iso\/notice/);
+    expect(hook).toContain("systemctl enable game-table-goodbye.service");
+    expect(read("scripts/iso/config/package-lists/game-table.list.chroot")).toMatch(/^kbd$/m);
   });
 });

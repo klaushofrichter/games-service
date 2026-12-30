@@ -15,11 +15,14 @@ computer is as it was (D-414).
   [Linux](linux.md)).
 - **Inside:** Debian Linux (stable, "trixie"), Chromium, Node.js 26 and the table (the [Linux package](linux.md)),
   with its built-in games and the games of [extra-games](https://github.com/klaushofrichter/extra-games) and
-  [minor-games](https://github.com/klaushofrichter/minor-games),
-  FM-1 Synth from [synth-game](https://github.com/klaushofrichter/synth-game) and GE150 Pro from
-  [ge150pro-game](https://github.com/klaushofrichter/ge150pro-game), as they were on their `production` branch when
+  [minor-games](https://github.com/klaushofrichter/minor-games), as they were on their `production` branch when
   the stick's image was built. Nothing needs to be downloaded: the table starts without the internet. With the
   internet, it brings these games up to date from GitHub at every start.
+- **With the internet also:** FM-1 Synth from [synth-game](https://github.com/klaushofrichter/synth-game), GE150 Pro from
+  [ge150pro-game](https://github.com/klaushofrichter/ge150pro-game) and Smart Box from
+  [smartbox-game](https://github.com/klaushofrichter/smartbox-game), which need a device or firmware. The first start
+  that has the internet downloads them (or the restart of the table after a game key is entered); from then on they are
+  on the stick.
 - **Local only:** the table runs without the Game Table service, as a local table does: players here, on the same
   network, no remote players and no join from anywhere. No account, no secrets are on the stick.
 - **It updates itself:** at a start with the internet the stick downloads new versions of the games and of Game Table
@@ -311,6 +314,13 @@ once at its next starts. So wait five minutes before you switch off, and send th
 moment the board's session begins until the starting page is drawn. After 40 seconds it adds that this can take a
 few minutes on a slow stick, and it says so when the browser is started again. If the browser never comes, the
 words stay: switch off with the power button and send the logs.
+
+The dots only show that the computer is alive; they don't measure anything. How far the start is, the starting page
+says, with its steps, as soon as the browser draws it.
+
+**The other two moments without a board** (D-544) have a notice in the middle of the dark screen: at the very first
+start, that the stick is being prepared and the computer restarts by itself; and at the end, that the stick is still
+being written to. **Take the stick out only when the computer is off** (its own light is out, and the stick's too).
 
 **Games from memory** (D-543): a stick reads far slower than a disk, which shows when a game opens for the first
 time. Once the board is up, the stick reads its system and its games into the computer's memory, quietly, if at

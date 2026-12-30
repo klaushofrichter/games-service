@@ -1,0 +1,15 @@
+# Game Table's USB stick (D-544): at the end the board goes at once, but the stick is written to for a while longer. This
+# says so on the text screen. Started before the board and the login prompt, so it is stopped after both have gone.
+[Unit]
+Description=Game Table: the notice while the computer switches off
+Before=display-manager.service getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/lib/game-table-iso/notice goodbye
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

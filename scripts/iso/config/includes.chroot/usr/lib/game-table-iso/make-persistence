@@ -51,6 +51,8 @@ make_memory() {
   printf '%s' "$LOG" > "$mnt/game-table-persistence.log"
   umount "$mnt" && rmdir "$mnt"
   sync
+  /usr/lib/game-table-iso/notice "The stick is ready" "The computer restarts now." "Leave the stick in." || true
+  sleep 4
   systemctl reboot --no-block
   exit 0
 }
@@ -147,7 +149,11 @@ last=$disk_size
 count=$((last - first))
 [ "$count" -ge $((MIN_MB * 2048)) ] || refuse "less than $MIN_MB MB free after the image on $dev"
 
-say_wait() { log "preparing the stick's memory: do not switch off or unplug; the computer restarts by itself when it is done"; }
+say_wait() {
+  # In large on the screen (D-544): a computer that restarts by itself looks like a fault to whoever doesn't expect it.
+  /usr/lib/game-table-iso/notice "Preparing the stick" "This happens once, at the first start." "The computer restarts by itself when the stick is ready." "Do not switch off, and leave the stick in." || true
+  log "preparing the stick's memory: do not switch off or unplug; the computer restarts by itself when it is done"
+}
 if [ -n "$ours" ]; then
   # The Linux entry is this script's only where it would put it now, and its file system is none or this script's.
   nr=$((ours + 1))

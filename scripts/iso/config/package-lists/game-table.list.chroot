@@ -45,6 +45,8 @@ brightnessctl
 e2fsprogs
 fdisk
 util-linux
+# chvt: brings the text screen with a notice to the front (D-544).
+kbd
 
 # Firmware for laptops and PCs: Intel/AMD graphics, Intel/Realtek/MediaTek/Atheros/Broadcom Wi-Fi and Bluetooth,
 # Intel SOF sound, CPU microcode

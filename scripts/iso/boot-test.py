@@ -100,6 +100,20 @@ def ppm_to_png(ppm, png):
     open(png, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
+def is_notice(ppm):
+    """A notice on the text screen (D-544): almost all black, with the yellow letters of its title."""
+    raw = open(ppm, "rb").read()
+    w, h = (int(x) for x in raw.split(None, 3)[1:3])
+    px = raw[len(raw) - w * h * 3:]
+    n = black = yellow = 0
+    for k in range(0, len(px) - 2, 3 * 7):
+        r, g, b = px[k], px[k + 1], px[k + 2]
+        n += 1
+        black += r < 12 and g < 12 and b < 12
+        yellow += r > 200 and g > 200 and b < 130
+    return n > 0 and black / n > 0.9 and yellow / n > 0.0004
+
+
 def ppm_stats(ppm):
     """How much of a screendump is white, and how much the board's felt (the starting page, D-442): fractions 0..1."""
     data = open(ppm, "rb").read()
@@ -146,6 +160,7 @@ class Vm:
         print("+", " ".join(cmd), flush=True)
         self.proc = subprocess.Popen(cmd)
         self.t0 = time.time()
+        self.notice, self.notices = 0, 0  # when a notice was seen on the text screen (D-544), and how many
         time.sleep(2)
 
     def monitor(self, command):
@@ -206,6 +221,10 @@ class Vm:
                     break
                 time.sleep(0.2)
             white, felt, w, h = ppm_stats(ppm)
+            if not self.notice and is_notice(ppm):
+                self.notice = time.time() - self.t0
+                ppm_to_png(ppm, os.path.join(WORK, f"{self.name}-notice{self.notices}.png"))
+                self.notices += 1
             return (time.time() - self.t0, white, felt, w, h, ppm)
         except Exception as e:  # no display yet (firmware), or the dump not finished
             print(f"no frame {label}: {e}", flush=True)
@@ -262,8 +281,13 @@ class Vm:
         print(f"{self.name}: serial lines from the stick:\n  " + "\n  ".join(lines), flush=True)
         return text
 
-    def power_off(self):
+    def power_off(self, look=False):
+        """The power button. `look`: also whether the notice for the end is on the screen on the way (D-544)."""
         self.monitor("system_powerdown")
+        self.notice = 0
+        while look and self.proc.poll() is None and not self.notice and time.time() - self.t0 < 7200:
+            self.frame(f"{self.name}-off")
+            time.sleep(0.3)
         try:
             self.proc.wait(timeout=180)
             return True
@@ -346,14 +370,16 @@ def stick_files(label):
 
 # --- A: UEFI, Secure Boot, stick, offline -------------------------------------------------------------------------
 vm = Vm("A-uefi-secureboot-offline", [*UEFI_SB, *STICK, *DISK, *OFFLINE])
-up = vm.wait_table(15)
+up = vm.wait_table(15, [])
 expect(up, "A: the table answers on /health (UEFI, Secure Boot on, offline, after the first start's restart)")
 if up:
     code, html = vm.board_page()
     expect(code == 200, f"A: / answers ({code})")
     time.sleep(40)  # the kiosk browser draws the board
 vm.screenshot("A-board")
-expect(vm.power_off(), "A: powers off cleanly (power button)")
+expect(vm.notice, "A: the first start shows on the screen that it prepares the stick and restarts (D-544)")
+expect(vm.power_off(look=True), "A: powers off cleanly (power button)")
+expect(vm.notice, "A: the end says on the screen that the stick is still being written to (D-544)")
 vm.serial_log()
 a = stick_files("A")
 expect(a is not None, "A: the stick has its memory partition (label persistence)")
@@ -430,7 +456,7 @@ b = stick_files("B")
 if b and a:
     expect(b.get("home/rw/table/.local/share/game-table/data/table-key") == a.get("home/rw/table/.local/share/game-table/data/table-key"), "B: the table's key from start A is kept (memory between starts)")
     log = b.get("home/rw/table/.local/share/game-table-iso/starter.log", "")
-    for repo in ["extra-games", "minor-games", "synth-game", "ge150pro-game"]:
+    for repo in ["extra-games", "minor-games", "synth-game", "ge150pro-game", "smartbox-game"]:
         expect(f"klaushofrichter/{repo} (production):" in log, f"B: {repo} updated from GitHub at the start")
     expect("could not be downloaded" not in log, "B: no repository failed to update")
     # The start's diagnostics (D-540): on the memory partition, with the last snapshot written at shutdown.

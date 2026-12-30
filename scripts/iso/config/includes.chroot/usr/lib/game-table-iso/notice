@@ -1,0 +1,31 @@
+#!/bin/bash
+# Game Table's USB stick (D-544): a notice in the middle of the text screen, for the times without a board: the first
+# start, which prepares the stick and restarts, and the end, while the stick is still being written to.
+#   notice "Title" "line" ...     draws it, and brings the text screen to the front
+#   notice goodbye                the end's own words: switching off, or restarting
+# It never fails the caller: without a text screen it does nothing.
+tty="${GAME_TABLE_NOTICE_TTY:-/dev/tty1}"
+[ -w "$tty" ] || exit 0
+if [ "${1:-}" = goodbye ]; then
+  if systemctl list-jobs 2>/dev/null | grep -q 'reboot\.target'; then
+    set -- "Game Table is restarting" "The stick is being written to." "Please leave it in."
+  else
+    set -- "Game Table is switching off" "The stick is still being written to." "Please wait until the computer is off" "before you take it out."
+  fi
+fi
+case "$tty" in /dev/tty[0-9]*) chvt "${tty#/dev/tty}" 2>/dev/null || true ;; esac
+read -r rows cols < <(stty size <"$tty" 2>/dev/null)
+[ "${rows:-0}" -gt 0 ] && [ "${cols:-0}" -gt 0 ] || { rows=25; cols=80; }
+{
+  # The screen cleared, the cursor hidden.
+  printf '\033[0m\033[2J\033[?25l'
+  row=$(( (rows - $# * 2) / 2 )); [ "$row" -ge 1 ] || row=1
+  ink='\033[1;33m'
+  for text in "$@"; do
+    col=$(( (cols - ${#text}) / 2 + 1 )); [ "$col" -ge 1 ] || col=1
+    printf "\033[%d;%dH$ink%s\033[0m" "$row" "$col" "$text"
+    row=$((row + 2)); ink='\033[1;37m'
+  done
+  printf '\033[%d;1H' "$rows"
+} >"$tty" 2>/dev/null
+exit 0
