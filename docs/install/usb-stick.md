@@ -377,7 +377,7 @@ least one real computer (D-542; Klaus does this for games.skylar.technology).
 
 | Date | Image (run) | Computer, by whom | Steps seen | Remarks |
 | --- | --- | --- | --- | --- |
-| 2026-12-30 | 52790448264 | Samsung NP950XCJ, Klaus | 1 to 5 and 7 good; 6: off, but without a notice (not in this image); 8: not reported | The restart of step 2 came without an explanation on the screen; the private games were downloaded very fast; the stick's light went on for some 15 s after the screen was dark. All three led to D-544 |
+| 2026-12-30 | 52790448264 | Samsung NP950XCJ, Klaus | 1 to 5 and 7 good; 6: off, but without a notice (not in this image); 8: not tried yet | The restart of step 2 came without an explanation on the screen; the private games were downloaded very fast; the stick's light went on for some 15 s after the screen was dark. All three led to D-544 |
 
 ## For developers
 
