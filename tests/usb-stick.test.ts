@@ -45,7 +45,7 @@ describe("the USB stick's sources (D-414)", () => {
 
   it("boot with the safety options: no swap, no resume, memory only on a removable USB stick, the medium by its name", () => {
     const line = read("scripts/iso/build-iso.sh").match(/^BOOTAPPEND="([^"]+)"/m)?.[1].split(" ") ?? [];
-    for (const o of ["boot=live", "live-media=/dev/disk/by-label/GAMETABLE", "persistence", "persistence-label=persistence", "persistence-media=removable-usb", "persistence-storage=filesystem", "noswap", "noresume", "systemd.swap=0", "systemd.gpt_auto=0", "consoleblank=0"]) {
+    for (const o of ["boot=live", "live-media=/dev/disk/by-label/GAMETABLE", "persistence", "persistence-label=persistence", "persistence-media=removable-usb", "persistence-storage=filesystem", "noswap", "noresume", "systemd.swap=0", "systemd.gpt_auto=0", "consoleblank=0", "quiet", "loglevel=3"]) {
       expect(line).toContain(o);
     }
     expect(line).not.toContain("toram");
