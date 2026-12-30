@@ -206,7 +206,12 @@ def device_relay(port, table_port, source="127.0.0.2"):
             c, _ = srv.accept()
             u = socket.socket()
             u.bind((source, 0))
-            u.connect(("127.0.0.1", table_port))
+            try:
+                u.connect(("127.0.0.1", table_port))
+            except OSError:  # the table is down for a moment (a restart): this connection fails, the relay stays
+                c.close()
+                u.close()
+                continue
             threading.Thread(target=pipe, args=(c, u), daemon=True).start()
             threading.Thread(target=pipe, args=(u, c), daemon=True).start()
 
