@@ -94,3 +94,15 @@ describe("the public game repositories (D-365)", () => {
     for (const os of ["linux", "macos", "windows"]) for (const r of launch) expect(read("docs", "install", `${os}.md`), `${os}: ${r}`).toContain(`https://github.com/klaushofrichter/${r}`);
   });
 });
+
+describe("a start that finds the table running (D-538)", () => {
+  it("opens that table's board; a check, a start without a browser or another program on the port fails as before", async () => {
+    const { secondStart } = await import("../scripts/package/launch.ts");
+    const plain = { open: true, smokeTest: false };
+    expect(secondStart("table", plain)).toBe("open");
+    expect(secondStart("other", plain)).toBe("fail");
+    expect(secondStart("table", { ...plain, open: false })).toBe("fail");
+    expect(secondStart("table", { ...plain, smokeTest: true })).toBe("fail");
+    expect(secondStart("table", { ...plain, command: "installed-games" })).toBe("fail");
+  });
+});

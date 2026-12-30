@@ -24,6 +24,9 @@ interface ServerOptions {
   allowRemoteBoard: boolean;
   /** End the table when its own board asks (D-315); absent: the board can't. */
   onQuit?: () => void;
+  /** A screen that is gone without handing the board back (D-538): after how long the table's computer says so, and takes the board. */
+  screenGoneSayMs?: number;
+  screenGoneTakeMs?: number;
   /** Ask the cloud for an invite (remote play); absent when the table runs without the cloud. */
   createInvite?: () => Promise<{ token: string; url: string; expiresAt: string }>;
   /** Set or clear the access code typed on the board (D-113); absent when the table runs without the cloud. */
@@ -233,6 +236,14 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   let handedBack = false;
   let homeAsked = 0;
   const HOME_WAITS_MS = 5000;
+  /**
+   * A screen that is gone without handing the board back (D-538: its browser closed, the tablet asleep): since when no
+   * local board is connected (0: one is). The window that waits on the table's computer says so after a while, and
+   * later takes the board by itself, as it does at once for a board handed back.
+   */
+  let boardGoneAt = 0;
+  const GONE_SAY_MS = opts.screenGoneSayMs ?? 30_000;
+  const GONE_TAKE_MS = opts.screenGoneTakeMs ?? 120_000;
 
   // ---------- broadcasting ----------
 
@@ -538,7 +549,11 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     if (m === "GET" && path === "/board/home") {
       if (remote || !isLoopback(req)) return json(res, 403, { error: "only the table's computer takes the board back" });
       homeAsked = Date.now();
-      return json(res, 200, { takeBack: handedBack && !localBoards().length });
+      const away = !localBoards().length && boardGoneAt ? Date.now() - boardGoneAt : 0;
+      const takeBack = !localBoards().length && (handedBack || away >= GONE_TAKE_MS);
+      // Gone without a word (D-538): said, with the seconds until this window takes the board by itself.
+      const gone = !handedBack && !takeBack && away >= GONE_SAY_MS;
+      return json(res, 200, { takeBack, ...(gone ? { gone: true, takesIn: Math.ceil((GONE_TAKE_MS - away) / 1000) } : {}) });
     }
     // The table's own board starts or ends its screensaver (D-328); never a remote board (that is someone's own screen).
     if (m === "POST" && path === "/board/resting" && !remote) return (table.setBoardResting(body.on === true), ok());
@@ -857,7 +872,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
   /** Moves a client out because a newer window took its place (D-132, D-133): it is told so and closed. */
   const replaceClient = (o: Client, by?: IncomingMessage) => {
     // Where the board went (D-190): the table's own computer, or another screen on the network.
-    send(o.ws, envelope("system", "replaced", by ? { from: address(by), local: isLoopback(by) } : {}));
+    // (`home: false`: the window told is itself on another screen, which never waits for a hand-back, D-538.)
+    send(o.ws, envelope("system", "replaced", by ? { from: address(by), local: isLoopback(by), ...(o.screen ? { home: false } : {}) } : {}));
     o.ws.close(4009, "opened in another window");
     clients.delete(o);
     boardGone(o); // before its close event: the table's board is the new one already (D-357)
@@ -934,6 +950,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
               // A board on another screen is told so: it offers to hand the board back (D-389).
               if (!remote) c.screen = isScreen(req);
               if (!remote) handedBack = false; // a local board has the table again
+              if (!remote) boardGoneAt = 0;
               reply("welcome", { role: "board", remote, ...(remote ? {} : { board: c.boardId, ...(c.screen ? { screen: true } : {}) }) }, msg.seq);
               welcomeState();
             };
@@ -975,7 +992,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
                 const st = table.state();
                 // On another screen (D-389): a window on the table's computer waits for it to be handed back.
                 const screen = there.some((o) => o.screen);
-                return reply("elsewhere", { phase: st.phase, game: st.game?.name ?? null, ...(screen ? { screen: true } : {}) }, msg.seq);
+                return reply("elsewhere", { phase: st.phase, game: st.game?.name ?? null, ...(screen ? { screen: true } : {}), ...(isScreen(req) ? { home: false } : {}) }, msg.seq);
               }
               for (const o of others()) (o.ws.terminate(), clients.delete(o));
               acceptBoard();
@@ -1029,8 +1046,12 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
           // board, not the table's computer, never over remote play). It is told whether a window there waits for it,
           // and closed; the waiting window takes the board over by itself.
           if (c.role !== "board" || remote || !c.screen) throw new TableError(403, "only a board on another screen hands the board back");
+          const waiting = Date.now() - homeAsked < HOME_WAITS_MS;
+          // Asked first (`sure: false`, D-538): with no window waiting there the board would show nowhere, so the
+          // screen keeps it and asks its person; `sure` left out or true hands it back whatever waits.
+          if (!waiting && (msg.payload as { sure?: unknown } | undefined)?.sure === false) return send(ws, envelope("system", "nobodyhome", {}, { seq: msg.seq }));
           handedBack = true;
-          send(ws, envelope("system", "handedback", { waiting: Date.now() - homeAsked < HOME_WAITS_MS }, { seq: msg.seq }));
+          send(ws, envelope("system", "handedback", { waiting }, { seq: msg.seq }));
           ws.close(4011, "handed back to the table's computer");
           return;
         }
@@ -1118,7 +1139,10 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
       const c = client as Client;
       held.delete(c);
       boardGone(c);
-      if (listed && c.role === "board" && !c.remote && !localBoards().length) table.setLocalBoard(false);
+      if (listed && c.role === "board" && !c.remote && !localBoards().length) {
+        table.setLocalBoard(false);
+        boardGoneAt = Date.now();
+      }
       if (c.counted && c.session) table.remoteBoardClosed(c.session);
       if (c.role === "deck") {
         const id = c.playerId;
