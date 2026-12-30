@@ -1,0 +1,15 @@
+# Game Table's USB stick (D-540): the last snapshot when the computer shuts down (also by the power button, when the
+# screen shows nothing to press).
+[Unit]
+Description=Game Table: diagnostics at shutdown, kept on the memory partition
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/lib/game-table-iso/diagnostics stop
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

@@ -278,6 +278,33 @@ stick out. The next start is the computer's own system.
 - **The time zone** is UTC until a phone at the table opens the join page or joins (or one is chosen on the computer
   page); a stick that travels keeps the first zone until it is changed there.
 
+## When the stick does not get to the board
+
+The stick keeps what it knows about its starts on its memory partition, and another Linux computer can read it
+(D-540). Plug the stick in there, and run:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/klaushofrichter/games-service/main/scripts/iso/stick-logs.sh
+sudo bash stick-logs.sh
+```
+
+It finds the stick, mounts its memory partition read-only, changes nothing on it, and writes
+`game-table-stick-logs-<date>.tar.gz` into the folder you are in. Send that file with your report. In it:
+
+| File | What it holds |
+| --- | --- |
+| `game-table-iso/session.log`, `starter.log`, `computer-page.log` | The board's session, the table's starter and the computer page, start by start |
+| `game-table-iso/diagnostics/` | A snapshot of each of the last six starts, from inside: the disks and how full the memory is, what failed, the display manager's and the X server's logs, the windows on the screen, the kernel's warnings. Written 45 seconds into a start, then every 2 minutes for 15 minutes, and once more at shutdown (also by the power button). On sticks made from 31 December 2026 on |
+| `journal-start0.txt` … | The system's journal of the last five starts |
+| `memory-partition.txt`, `stick.txt`, `file-system-check.txt` | How full the memory partition is, its largest folders, the stick's partition table |
+
+Left out: Wi-Fi passwords, a saved game key, the browser's profile, game logs and game data. The journal can name
+Wi-Fi networks the stick saw.
+
+A stick **without** a memory partition (it is made at the first start) has kept nothing; the script says so, which
+is itself worth knowing. By hand, without the script: the partition is labelled `persistence`, and the logs are in
+`home/rw/table/.local/share/game-table-iso/` and `var/log/journal/rw/` on it.
+
 ## Tested on
 
 | Computer | Firmware | Result |

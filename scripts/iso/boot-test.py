@@ -317,7 +317,8 @@ def stick_files(label):
             got = {}
             for rel in ["persistence.conf", "game-table-persistence.log", "home/rw/table/.local/share/game-table/data/table-key",
                         "home/rw/table/.local/share/game-table-iso/starter.log", "home/rw/table/.local/share/game-table-iso/session.log",
-                        "home/rw/table/.local/share/game-table-iso/computer-page.log", "home/rw/table/.local/share/game-table-iso/keys.log"]:
+                        "home/rw/table/.local/share/game-table-iso/computer-page.log", "home/rw/table/.local/share/game-table-iso/keys.log",
+                        "home/rw/table/.local/share/game-table-iso/diagnostics/latest.txt"]:
                 p = os.path.join(m, rel)
                 if os.path.exists(p):
                     got[rel] = open(p, errors="replace").read()
@@ -432,6 +433,10 @@ if b and a:
     for repo in ["extra-games", "minor-games", "synth-game", "ge150pro-game"]:
         expect(f"klaushofrichter/{repo} (production):" in log, f"B: {repo} updated from GitHub at the start")
     expect("could not be downloaded" not in log, "B: no repository failed to update")
+    # The start's diagnostics (D-540): on the memory partition, with the last snapshot written at shutdown.
+    diag = b.get("home/rw/table/.local/share/game-table-iso/diagnostics/latest.txt", "")
+    print("  diagnostics: " + diag.splitlines()[0] if diag else "  no diagnostics", flush=True)
+    expect("Game Table USB stick diagnostics" in diag and "## the display manager" in diag and "port 8080:" in diag, "B: the start's diagnostics are on the memory partition (D-540)")
     # The clock (D-417): set from the network, the RTC left alone.
     sess = b.get("home/rw/table/.local/share/game-table-iso/session.log", "")
     sess = sess[sess.rfind("=== "):]
