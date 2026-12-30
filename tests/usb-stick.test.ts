@@ -492,7 +492,9 @@ describe("the notices without a board (D-544)", () => {
       expect(out).toContain("\x1b[10;31H\x1b[1;33mPreparing the stick"); // 25 rows, 80 columns
       expect(out).toContain("\x1b[12;39H\x1b[1;37mOnce");
       expect(run(join(dir, "none"), "x").status).toBe(0);
+      const t0 = Date.now();
       run(tty, "goodbye");
+      expect(Date.now() - t0).toBeGreaterThan(1900); // it stays long enough to be read
       expect(readFileSync(tty, "utf8")).toMatch(/Game Table is switching off[\s\S]*still being written to/);
     } finally {
       rmSync(dir, { recursive: true, force: true });

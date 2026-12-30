@@ -7,6 +7,7 @@
 tty="${GAME_TABLE_NOTICE_TTY:-/dev/tty1}"
 [ -w "$tty" ] || exit 0
 if [ "${1:-}" = goodbye ]; then
+  stay=2
   if systemctl list-jobs 2>/dev/null | grep -q 'reboot\.target'; then
     set -- "Game Table is restarting" "The stick is being written to." "Please leave it in."
   else
@@ -28,4 +29,6 @@ read -r rows cols < <(stty size <"$tty" 2>/dev/null)
   done
   printf '\033[%d;1H' "$rows"
 } >"$tty" 2>/dev/null
+# At the end the computer may be off a moment later: long enough to be read.
+[ -z "${stay:-}" ] || sleep "$stay"
 exit 0
