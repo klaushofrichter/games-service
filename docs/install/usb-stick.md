@@ -339,8 +339,13 @@ is itself worth knowing. By hand, without the script: the partition is labelled 
 | --- | --- | --- |
 | QEMU/KVM, OVMF (UEFI, Secure Boot on, Microsoft keys), USB stick | UEFI | the workflow's test: board, memory partition, internal disk unchanged |
 | QEMU/KVM, SeaBIOS, CD | legacy BIOS | the workflow's test: board, no memory partition, internal disk unchanged |
+<<<<<<< HEAD
 | Samsung Galaxy Book2 Pro 15", NP950XCJ (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone) |
 | HP ENVY 16-h1xxx, 32 GB, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | the image of 2026-12-30: the first start after one restart of its own (USB is first in its boot order), Wi-Fi, private games with a game key, phones, sound keys. Still to be seen: Windows starts afterwards without the recovery key and with the right time |
+=======
+| Samsung Galaxy Book2 Pro 15", NP950XCJ (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone). The image of 2026-12-30 (D-541, D-543), after the one of 29 December had stayed grey there: the boot picture, one restart to prepare the memory, *Game Table is starting*, the lobby; Wi-Fi and a game key entered and private games downloaded quickly; the power button switches it off (the screen is dark at once, the stick is written to for some 15 s more); the next start works as expected |
+| HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
+>>>>>>> origin/main
 
 ## Before a stick is published: one start on a real computer
 
@@ -373,6 +378,7 @@ least one real computer (D-542; Klaus does this for games.skylar.technology).
    This run builds nothing: it publishes the files of the run that was tried, the installers with the stick. Without
    the run's number or the confirmation it refuses.
 
+<<<<<<< HEAD
 **Write the result down** in this table, also when a step failed, and the computer in [Tested on](#tested-on) when it is new.
 
 *How fast do games open?* (optional, for the reading into memory): in the first start open Leeward once, not counted. In
@@ -383,6 +389,12 @@ The restarts between are needed: a game opened before opens faster anyway.
 | --- | --- | --- | --- | --- |
 | 2026-12-30 | 52790448264 | Samsung NP950XCJ, Klaus | 1 to 5, 7 and 8 good; 6: off, but without a notice (not in this image) | The restart of step 2 came without an explanation on the screen; the private games were downloaded very fast; the stick's light went on for some 15 s after the screen was dark. All three led to D-544. From the logs: the browser hung at the first start and came at the second try, after 156 s (D-546); 897 MB were read into memory in 7 s |
 | 2026-12-30 | 52790448264 | HP ENVY 16-h1xxx, Klaus | 1 to 5, 7 and 8 good; 6: off, without a notice (not in this image) | Harmless firmware errors on the screen at the first start (D-544). The key for a darker screen did nothing (fixed, D-544), sound keys good. Two fingers did not move the lobby's big picture (D-547). From the logs: the browser hung at the first start here too and came at the second try, after 153 s; copying the games took 52 s (D-546) |
+=======
+**The stick alone** (D-545): the same three steps with os *usb-stick* in both runs. The packages on the release stay as
+they are; the release's text names the stick's own commit.
+
+Add the computer and what was seen to [Tested on](#tested-on).
+>>>>>>> origin/main
 
 ## For developers
 

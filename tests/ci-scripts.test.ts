@@ -74,7 +74,7 @@ describe("the local Docker runbook's CI script (D-357)", () => {
 describe("the packages' publish step (D-357)", () => {
   const wf = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "local-table-packages.yml"), "utf8");
   it("publishes only all packages together, from a run that built and tested them all", () => {
-    const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  notes:"));
+    const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  publish-stick:"));
     expect(publish).not.toContain("2>/dev/null > game-table-SHA256SUMS.txt"); // a missing package fails the sums
     expect(publish).toContain('gh run download "$FROM_RUN" --name tested-commits --dir tested ||');
     const tested = wf.slice(wf.indexOf("\n  tested:"), wf.indexOf("\n  publish:"));
@@ -82,11 +82,11 @@ describe("the packages' publish step (D-357)", () => {
   });
 
   it("publishes nothing it built itself: a person starts the stick on a real computer first (D-542)", () => {
-    const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  notes:"));
+    const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  publish-stick:"));
     // A publishing run builds and tests nothing; it has no job before it.
     expect(wf).toMatch(/\n  build:\n    if: \$\{\{ !inputs\.notes_only && !inputs\.publish \}\}/);
     expect(publish).not.toMatch(/\n    needs:/);
-    expect(publish).toMatch(/if: \$\{\{ inputs\.publish && !inputs\.notes_only \}\}/);
+    expect(publish).toMatch(/if: \$\{\{ inputs\.publish && !inputs\.notes_only && inputs\.os != 'usb-stick' \}\}/);
     // It refuses without the run to publish and without who started that run's stick where.
     expect(publish).toContain("publish needs from_run");
     expect(publish).toContain("publish needs stick_confirmed");
@@ -99,8 +99,21 @@ describe("the packages' publish step (D-357)", () => {
     expect(publish.match(/\$\{\{ inputs\.stick_confirmed \}\}/g)).toHaveLength(1);
   });
 
+  it("publishes the stick alone from a run that built and tested it, with the same confirmation (D-545)", () => {
+    const alone = wf.slice(wf.indexOf("\n  publish-stick:"), wf.indexOf("\n  notes:"));
+    expect(alone).toMatch(/if: \$\{\{ inputs\.publish && !inputs\.notes_only && inputs\.os == 'usb-stick' \}\}/);
+    const upload = alone.indexOf("gh release upload");
+    for (const guard of ["publish needs from_run", "publish needs stick_confirmed", 'if [ "$conclusion" != "success" ]', 'if [ "$passed" != 2 ]', '[ "$(wc -l < sums)" = 3 ]']) {
+      expect(alone).toContain(guard);
+      expect(alone.indexOf(guard)).toBeLessThan(upload);
+    }
+    expect(alone).not.toMatch(/run: [^\n]*\$\{\{ inputs/);
+    // The packages on the release stay: only the image, its manifest and the checksums are uploaded.
+    expect(alone.match(/gh release upload local-table (.*)/)![1]).toBe("new/game-table-usb-stick.iso rel/game-table-usb-stick.manifest.json rel/game-table-SHA256SUMS.txt --clobber");
+  });
+
   it("tags the commit the build checked out, not the ref's commit at publish time", () => {
-    const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  notes:"));
+    const publish = wf.slice(wf.indexOf("\n  publish:"), wf.indexOf("\n  publish-stick:"));
     expect(wf).toMatch(/outputs:\n\s+sha: \$\{\{ steps\.commit\.outputs\.sha \}\}/);
     expect(wf).toMatch(/id: commit[\s\S]*?git rev-parse HEAD/);
     const tested = wf.slice(wf.indexOf("\n  tested:"), wf.indexOf("\n  publish:"));
