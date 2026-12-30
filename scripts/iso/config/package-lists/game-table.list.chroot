@@ -8,6 +8,7 @@ lightdm
 matchbox-window-manager
 xserver-xorg
 x11-xserver-utils
+x11-utils
 x11-xkb-utils
 chromium
 fonts-dejavu-core

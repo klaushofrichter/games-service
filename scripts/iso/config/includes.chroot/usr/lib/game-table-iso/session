@@ -66,9 +66,18 @@ NODE=/opt/game-table/node/linux-x64/node
 # white for a moment before that. The page tells the computer page, which writes the file.
 DRAWN="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-drawn"
 rm -f "$DRAWN"
-"$NODE" /usr/lib/game-table-iso/cover.mjs --until "$DRAWN" 2>&1 | stamp &
+# The cover says "Game Table is starting" with dots that move (D-543), and below it what this file holds: what the
+# session is doing about a browser that takes long. So nobody looks at a dark screen and wonders.
+SAYS="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-cover-says"
+: >"$SAYS"
+says() { printf '%s\n' "$@" >"$SAYS"; }
+"$NODE" /usr/lib/game-table-iso/cover.mjs --until "$DRAWN" --message "$SAYS" 2>&1 | stamp &
+(sleep 40; [ -e "$DRAWN" ] || [ -s "$SAYS" ] || says "This can take a few minutes on a slow stick.") &
 
-"$NODE" /usr/lib/game-table-iso/computer-page.mjs --port 8090 --board http://localhost:8080/board/ --progress "$PROGRESS" --drawn "$DRAWN" >>"$LOGDIR/computer-page.log" 2>&1 &
+# The browser has loaded the starting page (D-541): the computer page writes this file when the page first asks it.
+ASKED="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-asked"
+rm -f "$ASKED"
+"$NODE" /usr/lib/game-table-iso/computer-page.mjs --port 8090 --board http://localhost:8080/board/ --progress "$PROGRESS" --drawn "$DRAWN" --asked "$ASKED" >>"$LOGDIR/computer-page.log" 2>&1 &
 page=$!
 
 # The kiosk browser, as the starter would open it (scripts/package/launch.ts kioskArgs, its profile), but at once, on
@@ -81,12 +90,74 @@ pkill -f -- "--user-data-dir=$PROFILE" 2>/dev/null
 for i in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/8090) 2>/dev/null && break; sleep 0.25; done
 # The page has set the time zone kept on the stick (D-420) before it answers: the browser starts in it.
 mark "time zone: $(timedatectl show -p Timezone --value 2>&1) ($(cat "$HOME/.config/game-table-iso/time-zone" 2>/dev/null || echo 'none kept'))"
-/usr/bin/chromium --kiosk "--user-data-dir=$PROFILE" --no-first-run --noerrdialogs --password-store=basic \
-  --autoplay-policy=no-user-gesture-required --disable-pinch --overscroll-history-navigation=0 --force-dark-mode \
-  --disable-backgrounding-occluded-windows \
-  file:///usr/lib/game-table-iso/starting.html >/dev/null 2>&1 &
-browser=$!
-mark "kiosk browser started (the starting page)"
+# What the browser itself says goes to browser.log (D-541), this start's and the one before (browser.log.1): on a
+# computer where it shows nothing, that is the only place that says why.
+[ -f "$LOGDIR/browser.log" ] && mv -f "$LOGDIR/browser.log" "$LOGDIR/browser.log.1"
+BROWSER_PID="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-browser.pid"
+AGAIN="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-browser-again"
+rm -f "$AGAIN"
+# $1: more options for this try (none, or software drawing).
+start_browser() {
+  echo "=== $(date -u +%FT%TZ) [$(up) s] chromium $*" >>"$LOGDIR/browser.log"
+  # shellcheck disable=SC2086
+  /usr/bin/chromium --kiosk "--user-data-dir=$PROFILE" --no-first-run --noerrdialogs --password-store=basic \
+    --autoplay-policy=no-user-gesture-required --disable-pinch --overscroll-history-navigation=0 --force-dark-mode \
+    --disable-backgrounding-occluded-windows --enable-logging=stderr $1 \
+    file:///usr/lib/game-table-iso/starting.html 2>&1 | tail -c 2000000 >>"$LOGDIR/browser.log" &
+  # (the pipe's first program is the browser: its process, for "is it still there")
+  sleep 0.2
+  pgrep -o -f -- "--user-data-dir=$PROFILE" >"$BROWSER_PID" 2>/dev/null
+}
+browser_alive() { [ -e "$AGAIN" ] || pgrep -f -- "--user-data-dir=$PROFILE" >/dev/null 2>&1; }
+first=""
+[ -n "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" ] && [ "$(cat "$HOME/.config/game-table-iso/browser-software" 2>/dev/null)" = "$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | tr '\n' ' ')" ] && first="--disable-gpu"
+start_browser "$first"
+mark "kiosk browser started (the starting page${first:+, with software drawing})"
+
+# A browser that never loads its page (D-541): seen on a laptop where the table answered after 30 s and the screen
+# stayed grey for 92 minutes, the starting page never asking for anything. The page asks the computer page as soon as it
+# runs ($ASKED). If it has not after 150 s (a slow stick needs up to 100 s to start the browser at all), the browser
+# is started anew, as it was; after 90 s more without the page, once more with software drawing (--disable-gpu), which
+# needs nothing of the graphics driver. What was done is in this log and in browser.log; a computer that needed
+# software drawing gets it at once at its next starts (remembered by its model, on the stick's memory).
+MODEL="$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | tr '\n' ' ')"
+SOFTWARE="$HOME/.config/game-table-iso/browser-software"
+(
+  try=1 limit=150
+  if [ -n "$MODEL" ] && [ "$(cat "$SOFTWARE" 2>/dev/null)" = "$MODEL" ]; then
+    mark "the browser: software drawing, as this computer needed it before ($MODEL)"
+    try=3
+  fi
+  while [ "$try" -le 3 ]; do
+    for i in $(seq 1 $((limit * 2))); do [ -e "$ASKED" ] && break; sleep 0.5; done
+    if [ -e "$ASKED" ]; then
+      mark "the browser has loaded the starting page (try $try)"
+      : >"$DRAWN" # (the cover goes, whatever the page says about its frames)
+      [ "$try" = 3 ] && [ -n "$MODEL" ] && { mkdir -p "$(dirname "$SOFTWARE")"; printf '%s\n' "$MODEL" >"$SOFTWARE"; }
+      exit 0
+    fi
+    if [ "$try" = 3 ]; then
+      mark "the browser never loaded the starting page, also with software drawing: see browser.log"
+      # Said on the screen for as long as the computer is on (the first cover has gone by now, or goes soon).
+      says "The browser did not start on this computer." "Switch the computer off with its power button." "Then please send the stick's logs:" "games.skylar.technology/docs/install/usb-stick"
+      "$NODE" /usr/lib/game-table-iso/cover.mjs --until "$DRAWN" --message "$SAYS" --limit 86400000 2>&1 | stamp &
+      exit 0
+    fi
+    try=$((try + 1))
+    more=""; [ "$try" = 3 ] && more="--disable-gpu"
+    mark "the browser has not loaded the starting page after $limit s: starting it anew (try $try${more:+, with software drawing})"
+    if [ -n "$more" ]; then says "The browser still shows nothing." "Starting it once more, with software drawing."; else says "The browser is taking long on this computer." "Starting it again."; fi
+    : >"$AGAIN" # (the browser's end is not the table's end now)
+    pkill -f -- "--user-data-dir=$PROFILE" 2>/dev/null
+    for i in $(seq 1 20); do pgrep -f -- "--user-data-dir=$PROFILE" >/dev/null 2>&1 || break; sleep 0.25; done
+    pkill -KILL -f -- "--user-data-dir=$PROFILE" 2>/dev/null
+    rm -f "$PROFILE"/Singleton* "$ASKED"
+    start_browser "$more"
+    sleep 1
+    rm -f "$AGAIN"
+    limit=90
+  done
+) &
 
 export TABLE_COMPUTER_PAGE=http://127.0.0.1:8090/
 export TABLE_COMPUTER_PAGE_LABEL="Wi-Fi, private games (game key), keyboard and power"
@@ -104,6 +175,14 @@ export TABLE_NAME="${TABLE_NAME:-Game Table}"
   # The clock (D-417): the system clock from the network, the hardware clock never written ("System clock
   # synchronized: no" means the kernel doesn't write the RTC either).
   { echo "date -u: $(date -u +%FT%TZ)"; echo "clock-sync: $(cat /run/game-table-clock 2>/dev/null)"; timedatectl; chronyc -n tracking; } 2>&1 | sed 's/^/  clock: /'
+) &
+
+# The stick's files into memory (D-543), once the board is up and the start is over: games then open from memory. Only
+# with memory to spare; see the script.
+(
+  until [ -e "$ASKED" ] && (exec 3<>/dev/tcp/127.0.0.1/8080) 2>/dev/null; do sleep 2; done
+  sleep 30
+  /usr/lib/game-table-iso/warm 2>&1 | stamp
 ) &
 
 attempt=0
@@ -145,16 +224,17 @@ while [ "$attempt" -lt 3 ]; do
   fi
   # Quit the table (the board's Advanced), or the browser closed: the computer powers off.
   [ "$rc" = 0 ] && break
-  kill -0 "$browser" 2>/dev/null || break
+  browser_alive || break
   sleep 3
 done &
 starter=$!
 
 # The browser and the table belong together: closing the browser (Alt+F4) ends the table, and the table's end (Quit
 # the table) ends the session.
-while kill -0 "$starter" 2>/dev/null && kill -0 "$browser" 2>/dev/null; do sleep 1; done
+while kill -0 "$starter" 2>/dev/null && browser_alive; do sleep 1; done
 mark "browser or table gone: powering off"
 pkill -TERM -f "scripts/package/launch.ts" 2>/dev/null
-kill "$browser" "$page" 2>/dev/null
+pkill -f -- "--user-data-dir=$PROFILE" 2>/dev/null
+kill "$page" 2>/dev/null
 sleep 1
 systemctl poweroff

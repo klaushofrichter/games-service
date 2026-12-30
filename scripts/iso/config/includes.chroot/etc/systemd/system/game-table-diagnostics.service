@@ -1,0 +1,11 @@
+# Game Table's USB stick (D-540): a snapshot of this start for the memory partition (see the script).
+[Unit]
+Description=Game Table: diagnostics of this start, kept on the memory partition
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/game-table-iso/diagnostics timer
+TimeoutStartSec=120
+Nice=10
+IOSchedulingClass=idle

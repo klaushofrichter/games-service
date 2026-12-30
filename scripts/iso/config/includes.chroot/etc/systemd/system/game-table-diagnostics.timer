@@ -1,0 +1,11 @@
+# Game Table's USB stick (D-540): at 45 s, then every 2 minutes; the script itself stops after the first 15 minutes.
+[Unit]
+Description=Game Table: diagnostics of this start, a few times while it starts
+
+[Timer]
+OnBootSec=45
+OnUnitActiveSec=120
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target

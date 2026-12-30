@@ -1,7 +1,7 @@
 // Game Table on a USB stick (D-414): what the image may carry and how it starts, checked from its sources (the image
 // itself is built and started in QEMU with the installers by .github/workflows/local-table-packages.yml), the starter's narrowed public repositories,
 // the table's link to a page of its computer, and that page's parsing and request checks.
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ import { downloadingLine, publicRepos, STICK_REPOS } from "../scripts/package/la
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
 import { allowed, bootStatusJson, parseSavedWifi, parseWifiList, splitTerse } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs";
 // @ts-expect-error: a plain ES module without types (it runs on the stick with the package's Node.js)
-import { cookieOf, displayNumber } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/cover.mjs";
+import { cookieOf, displayNumber, LIMIT_WITH_MESSAGE_MS, textRects, textWidth, wrap } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/cover.mjs";
 // @ts-expect-error
 import { bootStatus, plainLine, statusJson } from "../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/boot-progress.mjs";
 import { testHost } from "./helpers.ts";
@@ -332,5 +332,143 @@ describe("the stick's starting page: the start's progress (D-442)", () => {
     got = JSON.parse(await bootStatusJson(join(dir, "missing"), ON_STICK));
     expect(got.now).toBe("Getting ready…");
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("the stick's diagnostics and their way off the stick (D-540)", () => {
+  const script = "scripts/iso/config/includes.chroot/usr/lib/game-table-iso/diagnostics";
+  it("writes one file per start and the newest as latest.txt, and keeps six starts", () => {
+    const dir = mkdtempSync(join(tmpdir(), "stick-diag-"));
+    try {
+      for (let i = 0; i < 8; i++) writeFileSync(join(dir, `start-2026010${i}T000000Z-0000000${i}.txt`), "old");
+      const env = { ...process.env, GAME_TABLE_DIAGNOSTICS_DIR: dir };
+      execFileSync("bash", [script, "stop"], { env });
+      execFileSync("bash", [script, "stop"], { env }); // again in the same start: the same file
+      const files = readdirSync(dir).filter((f) => f.startsWith("start-"));
+      expect(files).toHaveLength(6);
+      const latest = readFileSync(join(dir, "latest.txt"), "utf8");
+      expect(latest).toMatch(/^Game Table USB stick diagnostics \(D-540\)/);
+      for (const part of ["## the memory partition and the disks", "## the display manager", "## windows on the screen", "## the session's log, its end", "## the journal's errors of this start"]) expect(latest).toContain(part);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("is started by a timer early in a start and once more at shutdown, and is on the stick", () => {
+    const hook = read("scripts/iso/config/hooks/live/0100-game-table.hook.chroot");
+    expect(hook).toContain("systemctl enable game-table-diagnostics.timer game-table-diagnostics-last.service");
+    expect(read("scripts/iso/config/includes.chroot/etc/systemd/system/game-table-diagnostics.timer")).toMatch(/OnBootSec=45\nOnUnitActiveSec=120/);
+    expect(read("scripts/iso/config/includes.chroot/etc/systemd/system/game-table-diagnostics-last.service")).toMatch(/ExecStop=\/usr\/lib\/game-table-iso\/diagnostics stop/);
+    expect(read(script)).toMatch(/\[ "\$up" -le 900 \] \|\| exit 0/); // not for hours
+  });
+
+  it("stick-logs.sh collects the logs from a memory partition and leaves passwords, keys and the browser's profile out", () => {
+    const dir = mkdtempSync(join(tmpdir(), "stick-logs-"));
+    try {
+      const own = join(dir, "p/home/rw/table/.local/share/game-table-iso");
+      for (const d of [join(own, "diagnostics"), join(dir, "p/home/rw/table/.local/share/game-table/kiosk-browser"), join(dir, "p/etc/NetworkManager/system-connections/rw"), join(dir, "p/var/log/journal/rw")]) mkdirSync(d, { recursive: true });
+      writeFileSync(join(dir, "p/persistence.conf"), "/home union\n");
+      writeFileSync(join(own, "session.log"), "=== session starts\n");
+      writeFileSync(join(own, "diagnostics/latest.txt"), "Game Table USB stick diagnostics\n");
+      writeFileSync(join(own, "game-key"), "gtk_secret\n");
+      writeFileSync(join(dir, "p/etc/NetworkManager/system-connections/rw/home.nmconnection"), "psk=hunter2\n");
+      writeFileSync(join(dir, "p/home/rw/table/.local/share/game-table/kiosk-browser/cookies.log"), "cookie\n");
+      execFileSync("bash", [join(process.cwd(), "scripts/iso/stick-logs.sh"), "--dir", join(dir, "p")], { cwd: dir, stdio: "pipe" });
+      const tgz = readdirSync(dir).find((f) => /^game-table-stick-logs-.*\.tar\.gz$/.test(f))!;
+      const names = execFileSync("tar", ["tzf", join(dir, tgz)], { encoding: "utf8" });
+      expect(names).toContain("logs/game-table-iso/session.log");
+      expect(names).toContain("logs/game-table-iso/diagnostics/latest.txt");
+      expect(names).toContain("logs/memory-partition.txt");
+      expect(names).not.toMatch(/game-key|nmconnection|kiosk-browser/);
+      const all = execFileSync("tar", ["xzf", join(dir, tgz), "-O"], { encoding: "utf8" });
+      expect(all).not.toMatch(/hunter2|gtk_secret|cookie/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a browser that never loads its page (D-541)", () => {
+  const session = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/session");
+  it("keeps what the browser says, and starts it anew: as it was, then with software drawing", () => {
+    expect(session).toContain('>>"$LOGDIR/browser.log"');
+    expect(session).not.toMatch(/starting\.html >\/dev\/null/);
+    expect(session).toContain('--asked "$ASKED"');
+    expect(session).toMatch(/try=1 limit=150/);
+    expect(session).toMatch(/more=""; \[ "\$try" = 3 \] && more="--disable-gpu"/);
+    // The browser's end during a new start is not the table's end.
+    expect(session).toMatch(/browser_alive\(\) \{ \[ -e "\$AGAIN" \] \|\|/);
+    expect(session).not.toMatch(/kill -0 "\$browser"/);
+    // Never without the browser's sandbox.
+    expect(session).not.toContain("--no-sandbox");
+  });
+
+  it("the computer page tells the session when the starting page first asks", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "stick-asked-"));
+    const { start } = await import("../scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs" as string);
+    const asked = join(dir, "asked");
+    const port = 20000 + (process.pid % 20000); // (the page answers only requests that name its own port)
+    const server = start(port, "http://localhost:8080/board/", { asked, progress: join(dir, "progress"), env: {} });
+    try {
+      await new Promise((r) => (server.listening ? r(null) : server.once("listening", r)));
+      expect(() => statSync(asked)).toThrow();
+      expect((await fetch(`http://127.0.0.1:${port}/boot-status.json`)).status).toBe(200);
+      expect(readFileSync(asked, "utf8")).toBe("asked\n");
+      rmSync(asked); // the session takes it away before it starts the browser anew
+      await fetch(`http://127.0.0.1:${port}/boot-status.json`);
+      expect(readFileSync(asked, "utf8")).toBe("asked\n");
+    } finally {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("the clock's service says offline once in the journal, not every 2 s", () => {
+    const sync = read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/clock-sync");
+    expect(sync).toMatch(/\[ "\$kind" = "\$said" \] && \[ "\$kind" = offline \] \|\| echo "game-table-clock: \$1"/);
+  });
+});
+
+describe("a start that says what it is doing, and games from memory (D-543)", () => {
+  const lib = "scripts/iso/config/includes.chroot/usr/lib/game-table-iso";
+  const session = read(`${lib}/session`);
+  it("draws the cover's words itself: every character the session uses has dots, and long lines are broken", () => {
+    const said = [...session.matchAll(/says ((?:"[^"]*" ?)+)/g)].flatMap((m) => [...m[1].matchAll(/"([^"]*)"/g)].map((q) => q[1])).filter((t) => !t.startsWith("$"));
+    expect(said.length).toBeGreaterThanOrEqual(6);
+    for (const text of ["Game Table is starting", ...said])
+      for (const ch of text.replaceAll(" ", "")) expect(textRects(ch, 0, 0, 2).length, `"${ch}" in "${text}"`).toBeGreaterThan(0);
+    expect(textWidth("AB", 3)).toBe(33);
+    for (const line of wrap(said.find((t) => t.includes("that this can") || t.includes("slow stick")), 30)) expect(line.length).toBeLessThanOrEqual(30);
+  });
+  it("keeps the cover for as long as the watchdog works, says each new try, and leaves a lasting word at the end", () => {
+    expect(session).toContain('cover.mjs --until "$DRAWN" --message "$SAYS"');
+    expect(LIMIT_WITH_MESSAGE_MS).toBeGreaterThan((150 + 90 + 90) * 1000);
+    expect(session).toMatch(/says "The browser is taking long on this computer\." "Starting it again\."/);
+    expect(session).toMatch(/says "The browser did not start on this computer\."[^\n]*\n\s+"\$NODE" [^\n]*--limit 86400000/);
+    // The cover never hides the browser completely.
+    expect(read(`${lib}/cover.mjs`)).toMatch(/height -= 2;/);
+  });
+  it("reads the stick into memory only with memory to spare, after the board is up, and never writes anywhere", () => {
+    expect(session).toMatch(/sleep 30\n\s+\/usr\/lib\/game-table-iso\/warm 2>&1 \| stamp/);
+    expect(read("scripts/iso/config/hooks/live/0100-game-table.hook.chroot")).toMatch(/chmod 755 [^\n]*game-table-iso\/warm/);
+    const warm = read(`${lib}/warm`);
+    expect(warm.replace(/^\s*#.*$/gm, "")).not.toMatch(/(^|[\s;|])(cp|dd|mount|rsync|tee) |tmpfs|>\s*[^\/&\s]/m);
+    const home = mkdtempSync(join(tmpdir(), "warm-"));
+    try {
+      mkdirSync(join(home, ".local/share/game-table/table-games"), { recursive: true });
+      writeFileSync(join(home, ".local/share/game-table/table-games/a.bin"), Buffer.alloc(2 << 20));
+      const run = (env: Record<string, string>, ...args: string[]) => execFileSync("bash", [join(root, lib, "warm"), ...args], { env: { ...process.env, HOME: home, ...env }, encoding: "utf8" });
+      expect(run({ GAME_TABLE_WARM_RESERVE_MB: "1" })).toMatch(/memory: \d+ MB in this computer[\s\S]*read into memory in/);
+      expect(run({ GAME_TABLE_WARM_RESERVE_MB: "1" }, "--plan")).toMatch(/would read \d+ MB/);
+      expect(run({ GAME_TABLE_WARM_RESERVE_MB: "99999999" })).toMatch(/not read into memory: -?\d+ MB would stay free/);
+      expect(run({ GAME_TABLE_WARM: "off" })).toMatch(/switched off/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+  it("writes the computer's size and the stick's speed into the diagnostics", () => {
+    const d = read(`${lib}/diagnostics`);
+    for (const t of ["## the computer", "MemTotal|MemAvailable", "/speed", "iflag=direct", "of=/dev/null"]) expect(d.includes(t) || d.includes(`sec "${t.slice(3)}"`), t).toBe(true);
+    expect(d).not.toMatch(/dd [^\n]*of=\/dev\/(?!null)/);
   });
 });

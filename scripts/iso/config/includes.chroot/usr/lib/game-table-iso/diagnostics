@@ -1,0 +1,69 @@
+#!/bin/bash
+# Game Table's USB stick (D-540): what this start looks like from inside, written to the memory partition, so that a
+# stick that does not get to the board can be read on another computer (scripts/iso/stick-logs.sh there). The session's
+# own log says nothing when the session never starts, and the display manager's and the X server's logs are not in the
+# journal: they are copied here.
+# Run as root by game-table-diagnostics.timer at 45 s and then every 2 minutes for the first 15 minutes of a start, and
+# once more when the computer shuts down. One file per start, written anew each time (the last 6 starts are kept), and
+# the newest also as latest.txt. Without the memory partition /home is in memory, and nothing of this is kept.
+# Nothing secret: no Wi-Fi passwords, no keys, no command lines' arguments beyond the stick's own programs.
+set -u
+DIR="${GAME_TABLE_DIAGNOSTICS_DIR:-/home/table/.local/share/game-table-iso/diagnostics}" # (another folder: for the tests)
+up=$(cut -d. -f1 /proc/uptime)
+# After the first 15 minutes only at shutdown ("stop"): a table that runs for hours is not written to all the time.
+[ "${1:-}" = stop ] || [ "$up" -le 900 ] || exit 0
+mkdir -p "$DIR" || exit 0
+boot=$(tr -d - </proc/sys/kernel/random/boot_id | cut -c1-8)
+out="$DIR/start-$(date -u +%Y%m%dT%H%M%SZ -d "@$(($(date +%s) - up))" 2>/dev/null || echo unknown)-$boot.txt"
+# (the clock can be set during a start: one file per start all the same)
+old=$(ls "$DIR"/start-*-"$boot".txt 2>/dev/null | head -n 1)
+[ -n "$old" ] && out="$old"
+sec() { printf '\n## %s\n' "$*"; }
+run() { timeout 10 "$@" 2>&1 | head -n "${LINES_MAX:-60}"; }
+{
+  echo "Game Table USB stick diagnostics (D-540); the newest snapshot of this start: ${1:-timer}, $up s after the computer started, $(date -u +%FT%TZ)"
+  echo "image built: $(cat /usr/lib/game-table-iso/build-time 2>/dev/null)   package: $(cat /opt/game-table/VERSION 2>/dev/null)"
+  sec "kernel command line"; cat /proc/cmdline
+  sec "the memory partition and the disks"; run lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,TRAN,RM,MOUNTPOINTS; run df -h /home /var/log/journal /run/live/persistence/* 2>/dev/null
+  sec "the computer"
+  echo "model: $(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | tr '\n' ' ')"
+  echo "processor: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2-) x $(nproc 2>/dev/null)"
+  grep -E '^(MemTotal|MemAvailable|Cached|SwapTotal):' /proc/meminfo
+  sec "the stick: how it is connected, and how fast it reads"
+  stick=$(lsblk -rno PKNAME,LABEL 2>/dev/null | awk '$2 == "GAMETABLE" { print $1; exit }')
+  if [ -n "$stick" ]; then
+    p=$(readlink -f "/sys/block/$stick/device"); while [ "$p" != / ] && [ ! -f "$p/speed" ]; do p=$(dirname "$p"); done
+    echo "/dev/$stick: $(cat "/sys/block/$stick/device/vendor" "/sys/block/$stick/device/model" 2>/dev/null | tr -s ' \n' ' '), USB at $(cat "$p/speed" 2>/dev/null || echo '?') Mbit/s, scheduler $(cat "/sys/block/$stick/queue/scheduler" 2>/dev/null)"
+    # 32 MB straight from the stick, past the kernel's memory: what a first read of a game costs. Read only.
+    run dd if="/dev/$stick" of=/dev/null bs=1M count=32 skip=$(( (up * 7) % 600 + 100 )) iflag=direct 2>&1 | tail -n 1
+  else
+    echo "(no disk with the volume GAMETABLE)"
+  fi
+  sec "memory"; run free -m
+  sec "units that failed"; run systemctl --failed --no-pager --no-legend
+  sec "jobs still running"; run systemctl list-jobs --no-pager --no-legend
+  sec "the display manager"; LINES_MAX=25 run systemctl status lightdm --no-pager -n 15
+  sec "sessions"; run loginctl list-sessions --no-legend
+  sec "the stick's programs (uptime $up s)"; ps -eo pid,etimes,pcpu,pmem,stat,comm --sort=-pcpu 2>/dev/null | head -n 25
+  sec "is the table answering"; (exec 3<>/dev/tcp/127.0.0.1/8080) 2>/dev/null && echo "port 8080: yes" || echo "port 8080: no"; (exec 3<>/dev/tcp/127.0.0.1/8090) 2>/dev/null && echo "port 8090 (the computer page): yes" || echo "port 8090 (the computer page): no"
+  sec "windows on the screen"
+  if command -v xwininfo >/dev/null; then DISPLAY=:0 XAUTHORITY=/home/table/.Xauthority LINES_MAX=30 run xwininfo -root -tree; else echo "(xwininfo is not on the stick)"; fi
+  DISPLAY=:0 XAUTHORITY=/home/table/.Xauthority run xrandr --current | head -n 12
+  sec "the start's progress (what the starting page shows)"; tail -n 40 /run/user/*/game-table-iso-progress 2>/dev/null
+  sec "the session's log, its end"; tail -n 60 /home/table/.local/share/game-table-iso/session.log 2>/dev/null
+  sec "the browser's processes"; ps -C chromium -o pid,etimes,pcpu,rss,args 2>/dev/null | cut -c1-170 | head -n 20
+  sec "the browser's own log, its end"; tail -n 80 /home/table/.local/share/game-table-iso/browser.log 2>/dev/null | cut -c1-400
+  sec "the computer page's log, its end"; tail -n 15 /home/table/.local/share/game-table-iso/computer-page.log 2>/dev/null
+  sec "the session's own errors (~/.xsession-errors)"; tail -n 40 /home/table/.xsession-errors 2>/dev/null
+  for f in /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log /var/log/lightdm/seat0-greeter.log /var/log/Xorg.0.log /home/table/.local/share/xorg/Xorg.0.log; do
+    [ -f "$f" ] || continue
+    sec "$f, its end"; tail -n 80 "$f"
+  done
+  sec "the kernel's warnings and errors"; LINES_MAX=80 run dmesg --level=emerg,alert,crit,err,warn
+  sec "the journal's errors of this start"; LINES_MAX=80 run journalctl -b -p err --no-pager -o short-monotonic
+} >"$out.new" 2>&1
+mv "$out.new" "$out"
+cp "$out" "$DIR/latest.txt"
+chown -R table:table "$DIR" 2>/dev/null
+ls -t "$DIR"/start-*.txt 2>/dev/null | tail -n +7 | xargs -r rm -f
+exit 0
