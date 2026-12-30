@@ -6755,4 +6755,4 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - **Not tried:** either pedal on a stick; there is none in the virtual PC. To be tried with the real ones.
 - **D-550 · 2026-12-30 · Klaus** — **Two fingers move the page the way one finger does, on the Samsung too.** Klaus: dragging with one finger "grabs" the page, but two fingers up move the scrollbar to the top, "so this is opposite of the one-finger". D-506 had turned the touchpad's direction, and the X server's log shows the option on. The same touchpad is there twice, though, as *Touchpad* and as *Mouse*, and only the first was turned. Both are now (a mouse on USB or Bluetooth stays as it is), and the session's log lists the pointers with their direction.
   - Not turned in the lobby: on a Mac or in Windows the direction is right already, and there it would become wrong.
-  - **Not known:** whether the Samsung's scrolling really comes from the second one. The next start there shows it.
+  - Klaus tried it on the Samsung the same day: the direction is right now, sideways as well as up and down (sideways it moves fast, which may stay).
