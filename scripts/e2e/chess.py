@@ -146,6 +146,9 @@ def main():
             shot(board, "board-picked-up")
             tap(board, '.ch-sq[data-sq="e4"]')
             wait(lambda: len(moves()) == 1, 10, "e4")
+            # The last move is marked: where it came from, and a frame where it went (D-533).
+            board.wait_for_selector('.ch-mark.last.to[data-sq="e4"]')
+            assert board.locator('.ch-mark.last:not(.to)').get_attribute("data-sq") == "e2", "the last move's start"
             play(board, "e7", "e5", 2)
             # A draw offer and its answer on the phones.
             # Offering a draw asks first: Cancel sends nothing, the confirmation sends the offer.

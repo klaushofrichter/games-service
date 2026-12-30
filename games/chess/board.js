@@ -106,7 +106,7 @@ export function mount(root, ctx) {
     };
     if (view.last) {
       mark(view.last.from, "last");
-      mark(view.last.to, "last");
+      mark(view.last.to, "last to");
     }
     if (view.check) mark(view.check, "check");
     if (selected) {
