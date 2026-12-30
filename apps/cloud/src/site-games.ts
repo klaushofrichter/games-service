@@ -121,7 +121,7 @@ export const GAME_PAGES: GamePage[] = [
     ],
   },
   {
-    id: "chess", from: "extra",
+    id: "chess", from: "built-in",
     line: "Tap or drag your pieces on the board; clocks, and AI players from Elo 400 to 2200.",
     lede: "Classic chess for two, on the board: tap a piece, then its square, or drag it there. Chess clocks from bullet to 30 minutes, or none. AI players use the game's own engine at an Elo from 400 to 2200, or Stockfish or the Lichess cloud over the internet, and the board says which engine made each move.",
     links: [{ href: `${W}Chess`, label: "Chess on Wikipedia", note: "The rules, the openings and the game's history." }],

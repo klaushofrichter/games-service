@@ -31,7 +31,7 @@ describe("lobby API input", () => {
       ["POST", "/seats/move", { playerId: id, seat: -1 }, [400, 409]],
       ["POST", "/seats/move", { playerId: "p_nobody", seat: 1 }, [404]],
       ["DELETE", "/players/p_nobody", undefined, [404]],
-      ["POST", "/game/select", { gameId: "chess" }, [404]],
+      ["POST", "/game/select", { gameId: "no-such-game" }, [404]],
       ["POST", "/game/select", { gameId: "../roulette" }, [404]],
       ["POST", "/game/start", {}, [409]],
       ["POST", "/game/end", {}, [409]],
@@ -66,7 +66,7 @@ describe("lobby API input", () => {
 describe("simulation API", () => {
   it("validates the game, the player count and the settings", async () => {
     const t = await host();
-    expect((await t.api("POST", "/simulation", { gameId: "chess", players: 2 })).status).toBe(404);
+    expect((await t.api("POST", "/simulation", { gameId: "no-such-game", players: 2 })).status).toBe(404);
     expect((await t.api("POST", "/simulation", { gameId: "quartet", players: 4 })).status).toBe(409); // no AI
     for (const players of [0, 9, "two", null]) expect((await t.api("POST", "/simulation", { gameId: "pachisi", players })).status, String(players)).toBe(400);
     expect((await t.api("POST", "/simulation", { gameId: "pachisi", players: 2, settings: { tokens: 9 } })).status).toBe(400);

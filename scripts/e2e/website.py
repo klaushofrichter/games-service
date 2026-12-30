@@ -386,14 +386,14 @@ try:
                 # The games: filters and the close-up.
                 page.locator("#games").scroll_into_view_if_needed()
                 page.click(".filters [data-f=extra]")
-                assert page.locator(".game:not(.hide)").count() == 9, "extra-games has nine games"
+                assert page.locator(".game:not(.hide)").count() == 8, "extra-games has eight games"
                 # The source badge stays on top while the card is hovered and its picture zooms.
                 card = page.locator(".game:not(.hide)").first
                 card.hover()
                 time.sleep(0.9)
                 assert card.locator(".src").evaluate("e => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === t || e.contains(t); }"), "the badge is hidden under the hovered picture"
                 page.click(".filters [data-f=built-in]")
-                assert page.locator(".game:not(.hide)").count() == 5, "five built-in games"
+                assert page.locator(".game:not(.hide)").count() == 6, "six built-in games"
                 # Solo (D-292): FreeCell, FM-1 Synth and GE150 Pro.
                 page.click(".filters [data-f=solo]")
                 solo = page.locator(".game:not(.hide) h3").all_inner_texts()
