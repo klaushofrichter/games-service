@@ -393,6 +393,15 @@ jobs:
           path: boot-test
           retention-days: 7
 
+  # The board's moves between the table's computer and another screen (D-535), for the ref that is packaged (D-536):
+  # this check is not part of a release's checks, and the packages are built from time to time. It reports; the
+  # packages are published whatever it says.
+  board-moves:
+    if: ${{ !inputs.notes_only && (inputs.os || 'all') == 'all' }}
+    uses: ./.github/workflows/board-moves.yml
+    with:
+      ref: ${{ inputs.ref }}
+
   publish:
     needs: [build, test-windows, test-macos, test-linux, stick, stick-test]
     # Every package and the USB stick, built and tested (D-416): a failed or skipped stick keeps the release as it is.

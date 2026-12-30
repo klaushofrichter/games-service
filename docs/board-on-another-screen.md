@@ -259,7 +259,9 @@ is listed at the end of the run and does not fail it. One that is gone fails it,
 brought up to date when a proposal is built.
 
 **When it runs.** In the workflow *Board moves* (`.github/workflows/board-moves.yml`): started by hand, for all
-scenarios or some; every Monday; and for a pull request that changes the check. Not with every release: there
+scenarios or some; every Monday; for a pull request that changes the check; and whenever the installers and the USB
+stick are built, for the ref they are built from (D-536; it reports there, and does not hold the packages back). Not
+with every release: there
 `board_screen.py` and `one_board.py` stay (scenarios 1, 4, 11, 12, 16 and 19).
 
 ```sh
@@ -276,9 +278,26 @@ from the board* (15), a tablet held upright (18), and everything only an iPad sh
 - The checklist for real devices: an iPad (and one Android tablet) with a mini PC and with a MacBook, for finding F and
   for the scenarios above once each. This is also where finding C should show again.
 
-## 9. Next steps
+## 9. Recommendation
 
-1. Klaus: which proposals of A, B, D and E to build. Each one built turns its known gap in the check into a step
-   that must pass.
+| | Proposal | Size | Recommended |
+| --- | --- | --- | --- |
+| A1 | The desktop icon opens the board when the table already runs | Small (the starter) | **Now.** It is what a person tries first, and it would have helped on the mini PC |
+| A2 | The tablet's notice names the address to open on the computer | Tiny | **Now**, with A1 |
+| – | Before handing back with no window waiting on the computer, the tablet asks first (section 6) | Small | **Now**: it stops the board from going where nobody shows it |
+| B | The computer's window notices that the tablet is gone: it says so after 30 seconds, and takes the board by itself after 2 minutes | Small to medium | **Now.** A board shown nowhere helps nobody; a tablet that comes back gets it again with one tap |
+| G | A screen that lost the board no longer asks the computer's question | Tiny | **Now**, with B (the same code) |
+| D | After a restart the table remembers that the board was on a screen, and the computer waits a few seconds for it | Medium | **Next.** Rare, and nobody is stuck today: one tap decides it |
+| E | The phones say when the board is shown nowhere | Small | **Later, if it turns out to be missed.** With B the board is seldom nowhere for long |
+| A3 | A button on the tablet that opens the browser on the table's computer | Large | **Not now.** A1, A2 and the question before a hand-back cover the case |
+| – | Prevent moves at certain moments | – | **No** (section 6) |
+| C2 | Larger buttons on a tablet | – | **No** (decided) |
+
+The four marked *now* make one change to the board's page and one to the starter. Each turns a known gap of the
+browser check into a step that must pass. Finding C stays open until it shows again, in the check or on the iPad.
+
+## 10. Next steps
+
+1. Klaus: yes or no to the recommendation.
 2. The checklist for real devices, and the measurements of section 7.
 3. Later: this page, shortened, as a guide on the website.
