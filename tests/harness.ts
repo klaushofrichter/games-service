@@ -6,6 +6,10 @@ import type { GameDefinition, SeatInfo } from "../packages/sdk/src/index.ts";
 import { GameRuntime, replay, VirtualClock } from "../apps/table-host/src/runtime.ts";
 import { settingsWithDefaults } from "../apps/table-host/src/games.ts";
 
+export { GameRuntime, VirtualClock, settingsWithDefaults };
+export type { SeatInfo };
+export type Game = { manifest: Manifest; def: GameDefinition<any> };
+
 export async function loadGame(id: string): Promise<{ manifest: Manifest; def: GameDefinition<any> }> {
   const own = join(import.meta.dirname, "games", id); // the tests' own (D-491)
   const dir = existsSync(own) ? own : join(import.meta.dirname, "..", "games", id);

@@ -28,7 +28,7 @@ Part B adds games from other repositories, public or private; Part C, rarely nee
 | Works locally (Part A) | Needs a cloud service (Part C, or not at all) |
 | --- | --- |
 | Board and phones over plain `http://` on the LAN, joining by QR code | Remote players outside the room |
-| The built-in games (Four in a Row, FreeCell, Hold'em, Pachisi, Roulette), AI players, statistics | Installing extra-game repositories through a console (Part B adds games without one) |
+| The built-in games (Chess, Four in a Row, FreeCell, Hold'em, Pachisi, Roulette), AI players, statistics | Installing extra-game repositories through a console (Part B adds games without one) |
 | Game logs, saves, the Game Viewer, simulations, the board control API | Uploading logs, table metrics, the admin console |
 
 Without a cloud service the table runs in *development mode*: nothing to pair, no pairing code, games start at once.
@@ -183,13 +183,14 @@ folders next to the built-in ones, and point the table at that folder. A **priva
 
 ### B1. Games from a public repository
 
-The example is the public [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) (Chess,
-Backgammon, Skat, Copper Pipes, Nebula Express, Mahjong, Lights On, Orbit Burn). Use its `production` branch, the one tables run. Put all game folders, the built-in ones included, into one folder and point the table at it:
+The example is the public [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) (Backgammon,
+Skat, Copper Pipes, Nebula Express, Mahjong, Lights On, Orbit Burn). Use its `production` branch, the one tables run. Put all game folders, the built-in ones included, into one folder and point the table at it:
 
 ```sh
 git clone -b production https://github.com/klaushofrichter/extra-games ../extra-games
 mkdir -p ../table-games
-cp -r games/* ../extra-games/games/* ../table-games/
+cp -r ../extra-games/games/* ../table-games/
+cp -r games/* ../table-games/      # last: Chess is in both for now, and the built-in one is used (D-532)
 grep -q '^GAMES=' deploy/local/.env || echo "GAMES=\"$(cd ../table-games && pwd)\"" >> deploy/local/.env
 docker compose -f deploy/local/docker-compose.yml up -d
 ```

@@ -29,7 +29,8 @@ if [ -n "${EXTRA_GAMES_SHA:-}" ]; then
   git -C ../extra-games checkout -q FETCH_HEAD
 fi
 mkdir -p ../table-games
-cp -r games/* ../extra-games/games/* ../table-games/
+cp -r ../extra-games/games/* ../table-games/
+cp -r games/* ../table-games/
 echo "GAMES=\"$(cd ../table-games && pwd)\"" >> deploy/local/.env
 $C up -d
 sleep 3

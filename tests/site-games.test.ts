@@ -397,8 +397,8 @@ describe("the counts and lists of games (D-393)", () => {
     const c = gameCounts();
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
     expect(c.GameCountWord).toBe("Twenty-one");
-    expect(c.builtInWord).toBe("five");
-    expect(c.extraWord).toBe("nine");
+    expect(c.builtInWord).toBe("six");
+    expect(c.extraWord).toBe("eight");
     expect(c.minorWord).toBe("four");
     await start();
     const home = await (await get("/")).text();

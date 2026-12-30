@@ -16,10 +16,13 @@ let failures = 0;
 
 for (const g of games.values()) {
   if (!g.manifest.simulation.supported) continue;
-  const styles = g.manifest.ai.options[0]?.values ?? [undefined];
+  // The option the soak varies: the game's first one, a play style; for Chess its Elo at two quick levels, so that its
+  // first option, the engine, stays the game's own: hundreds of soak games would lean on the free online engines (D-532).
+  const option = g.manifest.id === "chess" ? { key: "elo", values: [400, 600] } : g.manifest.ai.options[0];
+  const styles: (string | number | undefined)[] = option?.values ?? [undefined];
   for (const players of allowedPlayerCounts(g.manifest)) {
     const t0 = Date.now();
-    const aiOptions = Array.from({ length: players }, (_, i) => (styles[i % styles.length] ? { [g.manifest.ai.options[0].key]: styles[i % styles.length] } : {}));
+    const aiOptions = Array.from({ length: players }, (_, i) => (styles[i % styles.length] ? { [option.key]: styles[i % styles.length] } : {}));
     const settings = g.manifest.id === "holdem" ? { hands: 40 } : {};
     const r = await runSimulation(g, { players, games: perConfig, seed: players * 1000 + 7, aiOptions, settings }, logs, "soak");
     const { games: recs } = await LogStore.unzip((await logs.read(r.logId))!);

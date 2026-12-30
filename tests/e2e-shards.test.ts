@@ -10,7 +10,7 @@ const root = join(import.meta.dirname, "..");
 const dir = join(root, "scripts", "e2e");
 const RUN_ALL = join(dir, "run-all.sh");
 // Modules the checks import, not checks themselves.
-const HELPERS = ["common.py"];
+const HELPERS = ["common.py", "game_check.py"];
 
 const text = readFileSync(RUN_ALL, "utf8");
 const table = text.slice(text.indexOf("CHECKS=("), text.indexOf("\n)\n", text.indexOf("CHECKS=(")));
