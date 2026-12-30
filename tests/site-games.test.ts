@@ -80,6 +80,8 @@ const EXTERNAL = new Set([
   "https://youtu.be/OSyjEp7d-Fo", // Leeward, the introduction (D-493)
   "https://youtu.be/2whEqtad7lk", // Leeward, how it is played (D-493)
   "https://youtu.be/YgQ2HXuFt4E", // Leeward, a match with commentary (D-552)
+  "https://youtu.be/9J8blBodSqc", // Copper Pipes, a match with commentary (D-554)
+  "https://youtu.be/Iq3e5jkBL_w", // Lights On, a match with commentary (D-554)
   "https://youtu.be/pz2sNI6OlaE", // Hold'em on the night train, the introduction (D-471)
 ]);
 
@@ -314,7 +316,7 @@ describe("the games' pages (D-344)", () => {
   it("shows a second video box after the first where a game has two videos (D-428)", async () => {
     await start();
     const two = GAME_PAGES.filter((g) => Array.isArray(g.video) && g.video.length > 1);
-    expect(two.map((g) => g.id)).toEqual(["nebula-express", "mahjong", "lights-on", "orbit-burn", "leeward"]);
+    expect(two.map((g) => g.id)).toEqual(["copper-pipes", "nebula-express", "mahjong", "lights-on", "orbit-burn", "leeward"]);
     for (const page of two) {
       const videos = page.video as { youtubeId: string; title: string }[];
       const html = await (await get(`/games/${page.id}`)).text();
