@@ -50,6 +50,9 @@ try {
 let quit = () => {};
 const host = await startHost({
   onQuit: env.TABLE_QUIT === "1" ? () => quit() : undefined,
+  // For the browser checks (D-538): how soon a screen that is gone is said to be, and the board taken back.
+  ...(env.SCREEN_GONE_SAY_S ? { screenGoneSayMs: Number(env.SCREEN_GONE_SAY_S) * 1000 } : {}),
+  ...(env.SCREEN_GONE_TAKE_S ? { screenGoneTakeMs: Number(env.SCREEN_GONE_TAKE_S) * 1000 } : {}),
   computerPage,
   timeZoneUrl,
   // Private games with a game key, as the starter found them (D-417): a safe summary, never the key.

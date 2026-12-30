@@ -11,8 +11,9 @@ Each scenario starts a table of its own:
   lobby      the board moves in the lobby, and back with "Show the board here"
   game       it moves during a game with a phone at the table: Lobby and the settings work on the screen, the phone plays on
   end        a game is played to its end on the screen; from the last picture on to the lobby (also moved after the end)
-  handback   "Back to the table's computer": a waiting window takes the board by itself; with none, the screen says so
-  closed     the screen's browser is closed without handing back; the computer's window takes the board again
+  handback   "Back to the table's computer": a waiting window takes the board by itself; with none, the screen asks first
+             and says how to open the board on the computer
+  closed     the screen's browser is closed without handing back: the computer's window says so and takes the board by itself
   both       both are closed: a game of AI players goes on; the board comes back on either side
   returns    the screen comes back without the link; a second screen takes the board over with the link
   restart    the table is started again while the screen has the board: one of the two shows it, the other can take it
@@ -179,10 +180,16 @@ def take_here(page):
     wait(lambda: has_board(page), 10, "the board after Show the board here")
 
 
-def hand_back(screen):
-    """On the screen: settings, "Back to the table's computer"."""
+def hand_back(screen, nobody=None):
+    """On the screen: settings, "Back to the table's computer". `nobody`: no window waits on the table's computer, so
+    the screen asks first (D-538); "cancel" keeps the board, "anyway" hands it back."""
     screen.locator("#settings-button").click()
     screen.locator(".overlay.settings [data-screen-back]").click()
+    if nobody:
+        screen.locator(".dialog >> text=Hand the board back?").wait_for()
+        screen.locator(f".dialog [data-x={'yes' if nobody == 'anyway' else 'no'}]").click()
+        if nobody == "cancel":
+            return
     wait(lambda: what(screen) == "notice", 10, "the screen's notice after handing back")
 
 
@@ -297,17 +304,29 @@ def handback(t):
     wait(lambda: what(home) == "game", 8, "the computer to take the board by itself")
     s = t.nobody_stuck("handed back to a waiting window", home, screen)[1]
     assert s["title"] == "The board went back to the table's computer" and "shows it again" in s["text"], s
-    # No window on the table's computer: the screen says so, and can take the board again.
+    # No window on the table's computer: the screen asks first, and says how to open the board there (D-538).
     take_here(screen)
     wait(lambda: what(home) == "notice", 10, "the computer's notice")
     home.close()
     time.sleep(6)  # (a window that asked in the last 5 s counts as waiting)
-    hand_back(screen)
+    hand_back(screen, nobody="cancel")
+    asked = screen.locator(".dialog").inner_text() if screen.locator(".dialog").count() else ""
+    time.sleep(0.5)
+    assert what(screen) == "game", f"Cancel handed the board back: {shows(screen)}"
+    if screen.locator(".overlay.settings [data-close-overlay]").count():
+        screen.locator(".overlay.settings [data-close-overlay]").click()
+    time.sleep(6)  # (the question itself counted as a window waiting there)
+    screen.locator("#settings-button").click()
+    screen.locator(".overlay.settings [data-screen-back]").click()
+    screen.locator(".dialog >> text=Hand the board back?").wait_for()
+    said = screen.locator(".dialog").inner_text()
+    assert f"http://localhost:{t.port + 1}/board/" in said or "localhost" in said, f"the question does not name the address on the computer: {said}"
+    t.shot(screen, "hand-back-asks")
+    screen.locator(".dialog [data-x=yes]").click()
+    wait(lambda: what(screen) == "notice", 10, "the screen's notice after handing back anyway")
     s = t.nobody_stuck("handed back with no window on the computer", screen)[0]
-    assert "No board window is open on the table's computer" in s["text"], s
+    assert "No board window is open on the table's computer" in s["text"] and "localhost" in s["text"] and "start Game Table there again" in s["text"], s
     t.shot(screen, "handed-back-nobody")
-    # Finding A: the screen does not say how to open the board on the computer (its address there).
-    gap("A", "localhost" not in s["text"] and str(t.port) not in s["text"], "handed back with no window on the table's computer, the screen does not name the address to open there")
     assert t.phase() == "active", "the game stopped with the board shown nowhere"
     # The board opened on the table's computer later: it shows at once.
     home = t.home()
@@ -319,23 +338,42 @@ def handback(t):
 
 
 def closed(t):
+    # (this table says after 3 s that a screen is gone, and takes the board back after 9: see ENV)
     home = t.home()
     t.ai_game()
     screen = t.screen()
     wait(lambda: what(screen) == "game", 15, "the game on the screen")
     wait(lambda: what(home) == "notice", 10, "the computer's notice")
+    assert shows(home)["title"] == "The board moved to another screen"
+    # The screen's browser is closed without handing back: the computer's window says so, then takes the board by itself.
     screen.close()
-    time.sleep(8)
+    wait(lambda: shows(home).get("title") == "The other screen is not connected any more", 8, "the computer to say that the screen is gone")
     s = t.nobody_stuck("the screen was closed without handing back", home)[0]
-    # Finding B: the computer's window does not notice that the screen is gone.
-    gap("B", s["title"] == "The board moved to another screen", "the screen's browser closed without handing back, the computer's window still says that the board is there")
+    assert "comes back here by itself" in s["text"], s
+    t.shot(home, "screen-gone")
     assert t.phase() == "active", "the game stopped when the screen closed"
-    take_here(home)
-    assert what(home) == "game", shows(home)
-    # The screen's tablet wakes later: it finds the board on the computer, and can ask for it.
+    wait(lambda: what(home) == "game", 12, "the computer to take the board by itself")
+    # The tablet wakes later: it finds the board on the computer, and can ask for it.
     screen = t.screen(link=False)
     wait(lambda: what(screen) == "notice", 10, "the returning screen's notice")
     t.nobody_stuck("the screen came back", home, screen)
+    # Gone again, and somebody at the computer does not wait: "Show the board here" at once.
+    take_here(screen)
+    wait(lambda: what(home) == "notice", 10, "the computer's notice")
+    screen.close()
+    wait(lambda: shows(home).get("title") == "The other screen is not connected any more", 8, "the computer to say so again")
+    take_here(home)
+    # A screen that only dozed off comes back before the computer says anything: it has the board again, no notice changes.
+    screen = t.screen(link=False)
+    take_here(screen)
+    wait(lambda: what(home) == "notice", 10, "the computer's notice")
+    screen.close()
+    time.sleep(1)
+    screen = t.screen(link=False)
+    wait(lambda: what(screen) == "game", 10, "the board on the screen that came back in time")
+    time.sleep(4)
+    assert shows(home)["title"] == "The board moved to another screen", shows(home)
+    t.nobody_stuck("the screen dozed off and came back", home, screen)
 
 
 def both(t):
@@ -380,12 +418,9 @@ def returns(t):
     wait(lambda: what(screen) == "notice", 10, "the first screen's notice")
     seen = t.nobody_stuck("a second screen took the board", home, screen, second)
     assert seen[1]["title"] == "The board moved to another screen" and "127.0.0.3" in seen[1]["text"], seen[1]
-    # Finding G: the first screen then asks what only the table's computer may ask (is the board handed back?), and is
-    # refused once. Nobody sees it but the browser's console.
-    asked = [e for e in errors if "returns: the screen" in e and "403" in e]
-    gap("G", t.refused == ["api/v1/board/home"] and len(asked) == 1, "a screen that loses the board to a second screen asks the table's computer's question once, and is refused (403)")
-    for e in asked:
-        errors.remove(e)
+    # The first screen does not ask what only the table's computer may ask (D-538): nothing is refused.
+    time.sleep(2.5)
+    assert t.refused == [], f"the table refused a screen: {t.refused}"
     # Handed back by the second screen: the computer's window, waiting all the while, takes it.
     hand_back(second)
     wait(lambda: what(home) == "lobby", 8, "the computer to take the board from the second screen")
@@ -654,6 +689,8 @@ def quit(t):
         t.shot(screen, "table-gone")
 
 
+# What a scenario's table is started with: `closed` does not wait 30 s and 2 minutes for a screen that is gone.
+ENV = {"closed": {"SCREEN_GONE_SAY_S": "3", "SCREEN_GONE_TAKE_S": "9"}}
 SCENARIOS = {f.__name__: f for f in (lobby, game, end, handback, closed, both, returns, restart, watcher, player, transitions, windows, quit)}
 
 
@@ -670,7 +707,7 @@ def main():
                 if name in ("watcher", "player", "transitions"):
                     admin, url = "admin-token-for-e2e-0001", f"http://127.0.0.1:{_next_port[0] + 3}"
                     cloud = start_cloud(_next_port[0] + 3, ADMIN_TOKEN=admin, PUBLIC_URL=url, ICE_SERVERS="[]")
-                t = Table(p, name, cloud=url if cloud else None)
+                t = Table(p, name, cloud=url if cloud else None, **ENV.get(name, {}))
                 if cloud:
                     pair_table(url, admin, t.a)
                 before = len(errors)

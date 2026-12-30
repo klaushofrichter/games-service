@@ -4046,11 +4046,16 @@ const elsewhereLayer = document.createElement("div");
 elsewhereLayer.id = "elsewhere-layer";
 elsewhereLayer.hidden = true;
 document.body.appendChild(elsewhereLayer);
+/** Where the table's computer shows its board: said on a screen that has to send somebody there (D-538). */
+const HOME_ADDRESS = `http://localhost:${location.port || 80}/board/`;
+let noticeInfo = {}; // what the notice shown was told
 function renderElsewhere(why, info = {}) {
   elsewhere = why;
+  noticeInfo = info;
   elsewhereLayer.hidden = !why;
   // A window on the table's computer whose board went to another screen waits for it to come back (D-389).
-  waitForHandBack(!REMOTE && ((why === "replaced" && info.from && !info.local) || (why === "elsewhere" && info.screen === true)));
+  // Only there (`home: false`: this window is itself on another screen, D-538).
+  waitForHandBack(!REMOTE && info.home !== false && ((why === "replaced" && info.from && !info.local) || (why === "elsewhere" && info.screen === true)));
   if (!why) return void (elsewhereLayer.innerHTML = "");
   // The board is shown elsewhere: its exchange windows close and stop renewing their holds (D-357).
   for (const close of [...exchangeClosers]) close();
@@ -4058,12 +4063,16 @@ function renderElsewhere(why, info = {}) {
   // Where it went (D-190): another screen on the network, or back to the table's own computer.
   const screen = why === "replaced" && info.from && !info.local;
   const home = why === "replaced" && info.local && !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  const title = why === "back" ? "The board went back to the table's computer" : screen ? "The board moved to another screen" : home ? "The board moved back to the table's computer" : why === "replaced" ? "The board moved to another window" : "The board is open in another window";
-  const text =
-    why === "back"
+  // The screen that had the board is gone without handing it back (D-538): said, with what happens next.
+  const gone = info.gone === true && (screen || (why === "elsewhere" && info.screen === true));
+  const soon = !info.takesIn ? "" : info.takesIn > 90 ? `in about ${Math.round(info.takesIn / 60)} minutes` : info.takesIn > 20 ? "in about a minute" : "in a moment";
+  const title = gone ? "The other screen is not connected any more" : why === "back" ? "The board went back to the table's computer" : screen ? "The board moved to another screen" : home ? "The board moved back to the table's computer" : why === "replaced" ? "The board moved to another window" : "The board is open in another window";
+  const text = gone
+    ? `Its browser was closed, or it sleeps. The board comes back here by itself${soon ? ` ${soon}` : ""}, or now with the button.`
+    : why === "back"
       ? info.waiting
         ? "The table's computer shows it again. This screen can take it again at any time."
-        : "No board window is open on the table's computer right now: open the board there (or start Game Table there again), or take it again here."
+        : `No board window is open on the table's computer right now. To show the board there, start Game Table there again, or open ${HOME_ADDRESS} in its browser. Or take it again here.`
       : screen
       ? `It shows on the screen at ${esc(info.from)} now, opened with the board's link. Only one screen shows the board at a time, so that a game is never shown twice.`
       : why === "replaced"
@@ -4095,7 +4104,12 @@ function waitForHandBack(on) {
     }
     if (r.status === 403 || r.status === 401) return waitForHandBack(false);
     const a = await r.json().catch(() => ({}));
-    if (!a.takeBack || !handBackTimer) return;
+    if (!handBackTimer) return;
+    // The screen is gone without a word (D-538): the notice says so, and how soon the board comes back here.
+    if (!a.takeBack && (a.gone === true) !== (noticeInfo.gone === true) && elsewhere) {
+      return void renderElsewhere(elsewhere, { ...noticeInfo, gone: a.gone === true, takesIn: a.takesIn }); // (asks on from there)
+    }
+    if (!a.takeBack) return;
     takeover = true;
     renderElsewhere(null);
     if (ws && ws.readyState <= 1) ws.close();
@@ -4105,8 +4119,14 @@ function waitForHandBack(on) {
   ask(); // at once too: the table then knows a window waits here
 }
 /** On another screen (D-389): give the board back to the table's computer. The table answers "handedback" and closes. */
-function handBack() {
-  if (ws?.readyState === 1) ws.send(JSON.stringify({ v: 1, ch: "system", type: "handback", seq: ++wsSeq }));
+function handBack(sure = false) {
+  // Asked first (D-538): with no window waiting on the table's computer, the table answers "nobodyhome" and this
+  // screen asks its person before the board goes where nobody shows it.
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ v: 1, ch: "system", type: "handback", payload: { sure }, seq: ++wsSeq }));
+}
+async function nobodyHome() {
+  const yes = await confirmDialog("Hand the board back?", `No board window is open on the table's computer right now, so the board would show nowhere. To open one there, start Game Table there again, or open ${HOME_ADDRESS} in its browser.`, "Hand back anyway");
+  if (yes) handBack(true);
 }
 elsewhereLayer.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-elsewhere]");
@@ -4179,6 +4199,7 @@ function connect() {
       return;
     }
     if (m.ch === "system" && m.type === "handedback") return void renderElsewhere("back", m.payload ?? {});
+    if (m.ch === "system" && m.type === "nobodyhome") return void nobodyHome();
     // A phone at the table opened the join page or joined (D-420): as a touch, it ends the screensaver.
     if (m.ch === "system" && m.type === "wake") return void (!IN_PLAY && noteInput(null));
     if (m.ch === "system" && (m.type === "elsewhere" || m.type === "replaced")) {
