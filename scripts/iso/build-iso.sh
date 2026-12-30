@@ -23,7 +23,9 @@ out="$(cd "$3" && pwd)"
 #                              computer's mounted or used by systemd's automatic discovery
 #   overlay.redirect_dir=on    the table's starter can replace folders that came with the image (its game updates)
 #   consoleblank=0             the screen never blanks
-BOOTAPPEND="boot=live live-media=/dev/disk/by-label/GAMETABLE persistence persistence-label=persistence persistence-media=removable-usb persistence-storage=filesystem noswap noresume systemd.swap=0 systemd.gpt_auto=0 overlay.redirect_dir=on consoleblank=0 quiet"
+#   quiet loglevel=3           no kernel lines on the screen below "critical": many laptops' firmware has harmless
+#                              errors (ACPI), which look like a fault of the stick (D-544); they are in the journal
+BOOTAPPEND="boot=live live-media=/dev/disk/by-label/GAMETABLE persistence persistence-label=persistence persistence-media=removable-usb persistence-storage=filesystem noswap noresume systemd.swap=0 systemd.gpt_auto=0 overlay.redirect_dir=on consoleblank=0 quiet loglevel=3"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq

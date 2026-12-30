@@ -467,6 +467,10 @@ export function mount(root, ctx) {
   (`info.seatPositions`), so keep the middle for the game and the edges for seat plates (`seatPlates(layer, info,
   extra, { active })` draws them with names and colours; `extra(seat, player)` returns markup for a second line, and
   `active` is the seat whose turn it is, which you pass).
+- **Full HD, 16:9, is the target.** Bigger screens scale the surface up, so what is drawn there (text, CSS, SVG, a canvas
+  that follows the screen's pixels) gets sharper by itself, and a photo or painting does not. Draw with SVG or CSS where
+  it suits the look: signs, boards, cards, icons. Pictures stay at the size a Full HD board shows; larger ones only
+  make the table slower and downloads bigger (D-548).
 - **Lists that scroll:** the table's screen is touched with fingers, and the browser's thin scrollbar is hard to hit.
   `touchScroll(element)` from the board kit gives an element that scrolls up and down a wide bar of its own and lets
   one finger or two drag the content, whichever way the board is turned; call it once: it follows the content when

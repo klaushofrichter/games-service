@@ -15,11 +15,14 @@ computer is as it was (D-414).
   [Linux](linux.md)).
 - **Inside:** Debian Linux (stable, "trixie"), Chromium, Node.js 26 and the table (the [Linux package](linux.md)),
   with its built-in games and the games of [extra-games](https://github.com/klaushofrichter/extra-games) and
-  [minor-games](https://github.com/klaushofrichter/minor-games),
-  FM-1 Synth from [synth-game](https://github.com/klaushofrichter/synth-game) and GE150 Pro from
-  [ge150pro-game](https://github.com/klaushofrichter/ge150pro-game), as they were on their `production` branch when
+  [minor-games](https://github.com/klaushofrichter/minor-games), as they were on their `production` branch when
   the stick's image was built. Nothing needs to be downloaded: the table starts without the internet. With the
   internet, it brings these games up to date from GitHub at every start.
+- **With the internet also:** FM-1 Synth from [synth-game](https://github.com/klaushofrichter/synth-game), GE150 Pro from
+  [ge150pro-game](https://github.com/klaushofrichter/ge150pro-game) and Smart Box from
+  [smartbox-game](https://github.com/klaushofrichter/smartbox-game), which need a device or firmware. The first start
+  that has the internet downloads them (or the restart of the table after a game key is entered); from then on they are
+  on the stick.
 - **Local only:** the table runs without the Game Table service, as a local table does: players here, on the same
   network, no remote players and no join from anywhere. No account, no secrets are on the stick.
 - **It updates itself:** at a start with the internet the stick downloads new versions of the games and of Game Table
@@ -166,7 +169,7 @@ At the first start, the stick makes a second partition, labelled `persistence`, 
 | What | Where (on the running system) |
 | --- | --- |
 | The table: its name, settings, game data, game logs, the games updated from GitHub | `/home/table/.local/share/game-table` |
-| The board's browser (Chromium's profile) | `/home/table/.local/share/game-table/kiosk-browser` |
+| What the board and the games keep in the browser, written at the end (the browser itself works in the computer's memory) | `/home/table/.local/share/game-table/kiosk-browser` |
 | The keyboard's layout, the stick's own logs | `/home/table/.config/game-table-iso`, `/home/table/.local/share/game-table-iso` |
 | Wi-Fi networks and their passwords | `/etc/NetworkManager/system-connections` |
 | A game key, and the private games it downloaded | `/home/table/.local/share/game-table` (`game-key`, `repos/`) |
@@ -278,14 +281,113 @@ stick out. The next start is the computer's own system.
 - **The time zone** is UTC until a phone at the table opens the join page or joins (or one is chosen on the computer
   page); a stick that travels keeps the first zone until it is changed there.
 
+## When the stick does not get to the board
+
+The stick keeps what it knows about its starts on its memory partition, and another Linux computer can read it
+(D-540). Plug the stick in there, and run:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/klaushofrichter/games-service/main/scripts/iso/stick-logs.sh
+sudo bash stick-logs.sh
+```
+
+It finds the stick, mounts its memory partition read-only, changes nothing on it, and writes
+`game-table-stick-logs-<date>.tar.gz` into the folder you are in. Send that file with your report. In it:
+
+| File | What it holds |
+| --- | --- |
+| `game-table-iso/session.log`, `starter.log`, `computer-page.log` | The board's session, the table's starter and the computer page, start by start |
+| `game-table-iso/browser.log` | What the browser itself said at the last start, and at the one before (`browser.log.1`). On sticks made from 31 December 2026 on |
+| `game-table-iso/diagnostics/` | A snapshot of each of the last six starts, from inside: the disks and how full the memory is, what failed, the display manager's and the X server's logs, the windows on the screen, the kernel's warnings. Written 45 seconds into a start, then every 2 minutes for 15 minutes, and once more at shutdown (also by the power button). On sticks made from 31 December 2026 on |
+| `journal-start0.txt` … | The system's journal of the last five starts |
+| `memory-partition.txt`, `stick.txt`, `file-system-check.txt` | How full the memory partition is, its largest folders, the stick's partition table |
+
+Left out: Wi-Fi passwords, a saved game key, the browser's profile, game logs and game data. The journal can name
+Wi-Fi networks the stick saw.
+
+**A screen that stays dark or grey** while the table has started (D-541): the browser did not load its first page.
+The stick notices after a minute and a half (two and a half on sticks before 31 December 2026) and starts the browser again; if that does not help, once more
+with software drawing, which needs nothing of the computer's graphics driver. A computer that needed it gets it at
+once at its next starts. So wait five minutes before you switch off, and send the logs either way.
+
+**What the screen says while it starts** (D-543): *Game Table is starting*, with three dots that move, from the
+moment the board's session begins until the starting page is drawn. After 40 seconds it adds that this can take a
+few minutes on a slow stick, and it says so when the browser is started again. If the browser never comes, the
+words stay: switch off with the power button and send the logs.
+
+The dots only show that the computer is alive; they don't measure anything. How far the start is, the starting page
+says, with its steps, as soon as the browser draws it.
+
+**The other two moments without a board** (D-544) have a notice in the middle of the dark screen: at the very first
+start, that the stick is being prepared and the computer restarts by itself; and at the end, that the stick is still
+being written to. **Take the stick out only when the computer is off** (its own light is out, and the stick's too).
+
+**Games from memory** (D-543): a stick reads far slower than a disk, which shows when a game opens for the first
+time. Once the board is up, the stick reads its system and its games into the computer's memory, quietly, if at
+least 3 GB stay free for the table afterwards; from then on games open from memory. Nothing is copied to the
+computer's disks, and the memory is given back by itself when programs need it. `session.log` says what it did
+(`memory: 31824 MB in this computer, … read into memory in 95 s (21 MB/s)`), and the diagnostics hold the
+computer's processor and memory, the speed of the USB port the stick is in, and how fast the stick read 32 MB.
+
+A stick **without** a memory partition (it is made at the first start) has kept nothing; the script says so, which
+is itself worth knowing. By hand, without the script: the partition is labelled `persistence`, and the logs are in
+`home/rw/table/.local/share/game-table-iso/` and `var/log/journal/rw/` on it.
+
 ## Tested on
 
 | Computer | Firmware | Result |
 | --- | --- | --- |
 | QEMU/KVM, OVMF (UEFI, Secure Boot on, Microsoft keys), USB stick | UEFI | the workflow's test: board, memory partition, internal disk unchanged |
 | QEMU/KVM, SeaBIOS, CD | legacy BIOS | the workflow's test: board, no memory partition, internal disk unchanged |
-| Samsung Galaxy Book2 Pro 15", NP950XCJ (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone) |
-| HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
+| Samsung Galaxy Book2 Pro 15", NP950XCJ (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone). The image of 2026-12-30 (D-541, D-543), after the one of 29 December had stayed grey there: the boot picture, one restart to prepare the memory, *Game Table is starting*, the lobby; Wi-Fi and a game key entered and private games downloaded quickly; the power button switches it off (the screen is dark at once, the stick is written to for some 15 s more); the next start works as expected |
+| HP ENVY 16-h1xxx, 32 GB, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | the image of 2026-12-30: the first start after one restart of its own (USB is first in its boot order), Wi-Fi, private games with a game key, phones, sound keys. Still to be seen: Windows starts afterwards without the recovery key and with the right time |
+
+## Before a stick is published: one start on a real computer
+
+The workflow starts every image in a virtual PC. That is not enough: the image of 29 December 2026 passed there and
+showed nothing but a grey screen on a laptop (D-541). So no image is published before a person has started it on at
+least one real computer (D-542; Klaus does this for games.skylar.technology).
+
+1. **Build and test:** Actions › *local-table-packages* › Run workflow, with os *all* and without *publish*. The
+   run's summary names its number.
+2. **Start that run's stick on a real computer:** download the artifact `package-usb-stick` from the run (kept for 7
+   days), write it to a stick, and start a computer from it. Look at:
+
+   | Step | What to do and see |
+   | --- | --- |
+   | **First start** | |
+   | 1 | Game Table's picture shows (the boot menu) |
+   | 2 | The screen says that the stick is prepared; the computer restarts by itself, once |
+   | 3 | The picture again, *Game Table is starting*, then the lobby |
+   | 4 | Enter the Wi-Fi and a game key (*Advanced › This computer*); the table restarts |
+   | 5 | The private games are in the lobby |
+   | 6 | The power button: the screen says that the stick is still written to; the computer goes off and the stick's light stops |
+   | **Second start** | |
+   | 7 | The lobby after a while, without entering anything: the private games are there |
+   | 8 | The network is on: the board's QR code brings a phone to the table |
+
+   If anything is wrong, run `stick-logs.sh` on the stick ([above](#when-the-stick-does-not-get-to-the-board)) and
+   send the file; nothing is published.
+3. **Publish:** Run workflow again with *publish*, *from_run* = the number of the run of step 1, and
+   *stick_confirmed* = who started it on which computer, and when (for example `Klaus, Samsung NP950XCJ, 31 Dec`).
+   This run builds nothing: it publishes the files of the run that was tried, the installers with the stick. Without
+   the run's number or the confirmation it refuses.
+
+**The stick alone** (D-545): the same three steps with os *usb-stick* in both runs. The packages on the release stay as
+they are; the release's text names the stick's own commit.
+
+**Write the result down** in this table, also when a step failed, and the computer in [Tested on](#tested-on) when it is new.
+
+*How fast do games open?* (optional, for the reading into memory): in the first start open Leeward once, not counted. In
+the second, open it as soon as the lobby shows and count the seconds. In the third, wait two minutes, then the same.
+The restarts between are needed: a game opened before opens faster anyway. A minute after the lobby is enough where the
+stick reads itself into memory within seconds, as on both laptops below.
+
+| Date | Image (run) | Computer, by whom | Steps seen | Remarks |
+| --- | --- | --- | --- | --- |
+| 2026-12-30 | 52790448264 | Samsung NP950XCJ, Klaus | 1 to 5, 7 and 8 good; 6: off, but without a notice (not in this image) | The restart of step 2 came without an explanation on the screen; the private games were downloaded very fast; the stick's light went on for some 15 s after the screen was dark. All three led to D-544. From the logs: the browser hung at the first start and came at the second try, after 156 s (D-546); 897 MB were read into memory in 7 s |
+| 2026-12-30 | 52790448264 | HP ENVY 16-h1xxx, Klaus | 1 to 5, 7 and 8 good; 6: off, without a notice (not in this image) | Harmless firmware errors on the screen at the first start (D-544). The key for a darker screen did nothing (fixed, D-544), sound keys good. Two fingers did not move the lobby's big picture (D-547). From the logs: the browser hung at the first start here too and came at the second try, after 153 s; copying the games took 52 s (D-546) |
+| 2026-12-30 | 52813227030 | Samsung NP950XCJ, Klaus | 1 to 8 good; published | Both notices shown. From the first picture to the lobby a few minutes at the first start, restart included; less than a minute at the second. No hang (D-546). About 10 s of black screen after the picture, while Linux loads from the stick. Two fingers scroll the way one finger drags (D-550); Smart Box, FM-1 Synth and GE150 Pro came with the network. Not tried: the pedals, the key for a darker screen |
 
 ## For developers
 

@@ -12,7 +12,11 @@ case "$1" in
   volume-down) as_user wpctl set-volume "$sink" 5%- ;;
   mute) as_user wpctl set-mute "$sink" toggle ;;
   brightness-up) brightnessctl -q -c backlight set 10%+ ;;
-  brightness-down) brightnessctl -q -c backlight -n 5% set 10%- ;;
+  brightness-down)
+    # brightnessctl takes the lowest value only as a number, and only attached to its option (D-544): "-n 5%" made "5%"
+    # the command, and the screen never went darker.
+    max=$(brightnessctl -c backlight max 2>/dev/null)
+    brightnessctl -q -c backlight "-n$(( ${max:-20} / 20 > 0 ? ${max:-20} / 20 : 1 ))" set 10%- ;;
   *) exit 1 ;;
 esac
 # What it did, for the computer page's "About this computer" and for finding problems (the last 100 keys).

@@ -1,0 +1,40 @@
+#!/bin/bash
+# Game Table's USB stick (D-546): the browser works in the computer's memory, not on the stick. A slow stick stalls for
+# up to half a minute when it is written to, and a browser that waits for its own files shows nothing meanwhile. What
+# the board and the games keep in the browser is read from the stick at the start and written back at the end.
+#   browser-memory load    the kept files into the browser's folder (the session, before the browser starts)
+#   browser-memory save    back to the stick (game-table-browser.service, once the browser has gone)
+set -u
+KEPT="${GAME_TABLE_BROWSER_KEPT:-/home/table/.local/share/game-table/kiosk-browser}"
+PROFILE="${GAME_TABLE_BROWSER_PROFILE:-/tmp/game-table-browser}"
+# Settings, what pages keep, and cookies. No caches, no history.
+FILES=("Local State" "Default/Preferences" "Default/Local Storage" "Default/IndexedDB" "Default/Cookies" "Default/Network/Cookies")
+take() { # FROM TO
+  local f
+  for f in "${FILES[@]}"; do
+    [ -e "$1/$f" ] || continue
+    mkdir -p "$2/$(dirname "$f")" && cp -a "$1/$f" "$2/$f" || return 1
+  done
+}
+case "${1:-}" in
+  load)
+    rm -rf "$PROFILE"
+    mkdir -p -m 700 "$PROFILE" || exit 1
+    # A save that was cut short left the one before in place, or beside it.
+    from="$KEPT"; [ -d "$from" ] || from="$KEPT.old"
+    [ -d "$from" ] && take "$from" "$PROFILE"
+    echo "browser: works in the computer's memory; $(du -sk "$PROFILE" 2>/dev/null | cut -f1) kB from the stick"
+    ;;
+  save)
+    [ -d "$PROFILE/Default" ] || exit 0 # (no browser ran)
+    for _ in $(seq 1 20); do pgrep -f -- "--user-data-dir=$PROFILE" >/dev/null 2>&1 || break; sleep 0.25; done
+    rm -rf "$KEPT.new"
+    mkdir -p "$KEPT.new" && take "$PROFILE" "$KEPT.new" || { rm -rf "$KEPT.new"; exit 1; }
+    sync -f "$KEPT.new" 2>/dev/null
+    rm -rf "$KEPT.old"
+    [ -d "$KEPT" ] && mv "$KEPT" "$KEPT.old"
+    mv "$KEPT.new" "$KEPT" && rm -rf "$KEPT.old"
+    ;;
+  *) echo "usage: browser-memory load|save" >&2; exit 2 ;;
+esac
+exit 0

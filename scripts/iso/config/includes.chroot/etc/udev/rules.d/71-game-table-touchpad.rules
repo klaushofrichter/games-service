@@ -1,0 +1,4 @@
+# Game Table's USB stick (D-550): a laptop's touchpad (on the I2C bus) also shows up as a mouse, and on some laptops the two
+# fingers' scrolling comes from there. Tagged, so the X server turns its direction like the touchpad's
+# (xorg.conf.d/50-game-table-touchpad.conf). A mouse that is plugged in is on USB or Bluetooth, and stays as it is.
+SUBSYSTEM=="input", KERNEL=="event*", SUBSYSTEMS=="i2c", ENV{ID_INPUT_MOUSE}=="1", ENV{ID_INPUT.tags}="game-table-touchpad"

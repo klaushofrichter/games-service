@@ -8,7 +8,8 @@ ConditionKernelCommandLine=persistence
 [Service]
 Type=oneshot
 ExecStart=/usr/lib/game-table-iso/make-persistence
-StandardOutput=journal+console
+# (On the screen it shows notices, D-544; its lines are in the journal and on the computer page.)
+StandardOutput=journal
 # Time enough even for a slow stick (D-445); one cut off half way is made again at the next start.
 TimeoutStartSec=1800
 

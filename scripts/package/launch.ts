@@ -18,7 +18,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { chmod, cp, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer, connect } from "node:net";
 import { homedir, userInfo, platform as osPlatform, arch as osArch } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -44,7 +44,7 @@ const ALL_PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/minor-games`, `${OWN
  * leave public repositories out, never add one; the others stay public (shown and linked as public).
  */
 /** On the USB stick (GAME_TABLE_ON=usb-stick): this list, which comes with the platform, not the stick's own (D-502). */
-export const STICK_REPOS = ["extra-games", "minor-games", "synth-game", "ge150pro-game"].map((r) => `${OWNER}/${r}`);
+export const STICK_REPOS = ["extra-games", "minor-games", "synth-game", "ge150pro-game", "smartbox-game"].map((r) => `${OWNER}/${r}`);
 export function publicRepos(named = process.env.GAME_TABLE_ON === "usb-stick" ? STICK_REPOS.join(" ") : process.env.GAME_TABLE_PUBLIC_REPOS): string[] {
   const want = (named ?? "").split(/[\s,]+/).filter(Boolean).map((r) => r.toLowerCase());
   return want.length ? ALL_PUBLIC_REPOS.filter((r) => want.includes(r.toLowerCase())) : [...ALL_PUBLIC_REPOS];
@@ -1017,12 +1017,20 @@ async function installedGames(o: Options, home: string, reposDir: string): Promi
   return code;
 }
 
-/** All games in one folder inside the runtime, with where each came from (.sources.json, games.json). */
+/** All games in one folder, inside the runtime unless GAME_TABLE_GAMES_FOLDER names another, with where each came from (.sources.json, games.json). */
 async function buildGamesFolder(home: string, runtime: string, reposDir: string, have: string[]) {
   // All games in one folder inside the runtime: games-service's own first, then each repository's.
-  const gamesDir = join(runtime, "table-games");
+  // The USB stick has this folder in the computer's memory (D-546): it is written anew at every start, and a slow stick
+  // stalls everything else meanwhile (52 s on a laptop).
+  const gamesDir = process.env.GAME_TABLE_GAMES_FOLDER || join(runtime, "table-games");
   await rm(gamesDir, { recursive: true, force: true });
   await mkdir(gamesDir, { recursive: true });
+  // The built-in games find the SDK beside the folder they are in (../../packages/sdk), as in the runtime.
+  if (process.env.GAME_TABLE_GAMES_FOLDER) {
+    const beside = join(dirname(gamesDir), "packages");
+    await rm(beside, { force: true });
+    await symlink(join(runtime, "packages"), beside, "dir");
+  }
   const from = new Map<string, string>(), versions = new Map<string, string>();
   const sources: [string, string][] = [["games-service", join(runtime, "games")], ...have.map((r): [string, string] => [r, join(repoDir(reposDir, r).dir, "games")])];
   for (const [label, dir] of sources) {

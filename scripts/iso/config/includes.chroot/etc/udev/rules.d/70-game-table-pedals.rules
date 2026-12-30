@@ -1,0 +1,3 @@
+# Game Table's USB stick (D-549): the board's browser may open the GE150 Pro guitar pedal (WebHID), as its README asks for
+# on Linux. Smart Box is a USB MIDI device, which the system's own rules already allow.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5703", MODE="0660", TAG+="uaccess"

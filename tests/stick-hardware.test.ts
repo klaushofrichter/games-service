@@ -1,5 +1,6 @@
 // The USB stick on real laptops (D-418): sound at a level that is heard, the volume and brightness keys without a
 // desktop, sound and brightness on the computer page, and "About this computer" for finding hardware problems.
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -33,7 +34,10 @@ describe("the stick's sound, keys and hardware (D-418)", () => {
     const k = lib("keys");
     expect(k).toContain('runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid"');
     expect(k).toContain("wpctl set-volume -l 1.0"); // never above 100 %
-    expect(k).toContain("brightnessctl -q -c backlight -n 5% set 10%-"); // the screen only, never dark
+    // The screen only, never dark: the lowest value is a number, attached to its option, or brightnessctl does nothing.
+    const line = k.split("\n").find((l) => l.includes("set 10%-"))!.trim().replace(/ ;;$/, "");
+    const args = execFileSync("bash", ["-c", `brightnessctl() { printf '%s\\n' "$@"; }; max=8000; ${line}`], { encoding: "utf8" }).trim().split("\n");
+    expect(args).toEqual(["-q", "-c", "backlight", "-n400", "set", "10%-"]);
     expect(k).not.toMatch(/brightnessctl -q set/);
     // thd runs the commands as root (not "nobody"): no --user in its command line
     const unit = iso("config/includes.chroot/etc/systemd/system/triggerhappy.service.d/game-table.conf");
