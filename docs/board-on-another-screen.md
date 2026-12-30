@@ -91,7 +91,8 @@ board at all, a game of AI players moved on). The table never pauses a game for 
 | --- | --- | --- | --- | --- |
 | 1 | In the lobby, the board moves to the tablet with the link | The tablet shows the lobby; the computer's window says where the board went | checked | ✅ |
 | 2 | During a game, the board moves to the tablet | The tablet shows the game where it stands. *Lobby* and the settings work there | tried, with three games | ✅ |
-| 3 | On the tablet during a game: *Lobby* › *End game*, or settings | Both windows open and work, but their buttons are small: see finding C | tried | ⚠️ |
+| 3 | On the tablet during a game: *Lobby* › *End game*, or settings | Both windows open and work, but their buttons are small: see finding C2 | tried | ⚠️ |
+| 3a | A game ends on the tablet (the board moved there before the end, or after it) | *Awards & Results*, its *Done* and *Back to lobby* work with AI players only. With people playing, Klaus got no way to the lobby: see finding C | tried; Klaus's report | ❌ |
 | 4 | *Back to the table's computer* on the tablet, the computer's window is open | The computer takes the board by itself within two seconds; nobody has to touch it | checked | ✅ |
 | 5 | *Back to the table's computer*, but the computer's window was closed | The tablet says that no board window is open there, and offers to take the board again. The computer shows nothing until somebody opens the board there | tried | ⚠️ |
 | 6 | The computer's window was closed and somebody wants the board there | Opening `http://localhost:8080/board/` in a browser there works. The desktop icon does not: it says the port is in use by a Game Table that is still running | tried (the address); read (the icon) | ❌ |
@@ -111,6 +112,8 @@ board at all, a game of AI players moved on). The table never pauses a game for 
 | 20 | An iPad: auto-lock, its browser's bars, *Add to Home Screen*, sound | Not known | open | ? |
 
 ## 5. Findings
+
+Seven findings: A to F, with C2.
 
 ### A. No way back to the board on the table's computer without knowing its address ❌
 
@@ -138,19 +141,31 @@ the board by itself. That is right for a table nobody touches, and wrong when a 
 and its owner wants it back; a tablet that returns would then find the board on the computer and has to ask for it
 (scenario 9). A middle way: take it by itself only after some minutes.
 
-### C. On a tablet the table's own buttons are too small ⚠️
+### C. At the end of a game on the tablet, the way to the lobby did nothing ❌ (not reproduced)
+
+Klaus, with Leeward, the board moved to the iPad during the game: "the Lobby button did nothing, I could go back to
+'Awards and Results'. It was not about the size of the button."
+
+At a game's end the corner shows *Awards & Results ›* in place of *Lobby* (D-216); its *Done* leads to the result card
+with *Play again*, *Awards & Results* and *Back to lobby*. **Tried** here with Leeward and AI players only, the board
+moved before the end and after it: the corner button, *Done* and *Back to lobby* all worked, and the table went to the
+lobby. So the fault needs something this run did not have: people playing with their phones, the iPad's Safari itself,
+or the order of events on that evening.
+
+**To find it:** the same on the iPad with a phone as a player, and which of the three buttons was the one without
+effect. Until then it stays open, and the weekly check plays a game to its end on the screen with a phone at the
+table.
+
+### C2. On a tablet the table's own buttons are small ⚠️
 
 The board is drawn for a screen of 1920 × 1080 and made smaller to fit. On a tablet of 1180 × 820 the *Lobby* button
 comes out 72 × 26 points and the settings button 36 × 36; held upright, 50 × 18 and 25 × 25 (**tried**). A finger
-needs about 44. This may be why Klaus "could not go back to the lobby on the tablet": in all three games tried, the
-button was there and worked, but it is easy to miss. A remote player's board has the same buttons at the same size.
+needs about 44. It was not what stopped Klaus, but it is easy to miss them. A remote player's board has the same
+buttons at the same size.
 
 Proposal: the table's own buttons (*Lobby*, settings, the corner arrows) keep a size a finger can hit, whatever the
 board's scale. And held upright, the board could turn a quarter so that it fills the tablet, as a remote board
 already can (D-101).
-
-**To ask Klaus:** which game it was, whether the tablet lay flat or stood upright, and what a tap on *Lobby* did. If
-the button did nothing at all, this is another fault, and we need it on the iPad itself.
 
 ### D. Starting again: who gets the board is left to chance ⚠️
 
@@ -218,14 +233,15 @@ A new browser check, `scripts/e2e/board_moves.py`, in a workflow of its own that
 plays the scenarios of section 4 with two browsers, Chromium as the computer and WebKit at a tablet's size as the
 screen:
 
-1. the move in the lobby and during a game; the game shows where it stands; *Lobby* and the settings open (2, 3);
+1. the move in the lobby and during a game; the game shows where it stands; *Lobby* and the settings open (2, 3); a game played to its end there with a
+   phone as a player, and on to the lobby (3a);
 2. hand back with a window waiting, and with none; then the board opened on the computer (4, 5, 6);
 3. the screen closed without handing back; the computer's notice; *Show the board here* (7);
 4. both closed, a game of AI players goes on, the board comes back on either side (8);
 5. the screen returns without the link (9); a second screen takes over (10);
 6. the table started again while the screen has the board (13);
 7. with a remote player and a watcher at the table, their places stay (17);
-8. the size of the table's own buttons on the tablet, upright and flat (18), once finding C is decided.
+8. the size of the table's own buttons on the tablet, upright and flat (18), once finding C2 is decided.
 
 Today's checks stay in every release: `board_screen.py` and `one_board.py` cover 1, 4, 11, 12, 16 and 19.
 
@@ -240,7 +256,7 @@ findings are decided.
 
 ## 9. Next steps
 
-1. Klaus: the questions in finding C, and which proposals of A, B, D and E to build.
+1. Klaus: finding C on the iPad once more, and which proposals of A, B, C2, D and E to build.
 2. Build the weekly check for what works today, so that what we change is seen against it.
 3. Build the chosen proposals, each with its scenario in that check.
 4. The checklist for real devices, and the measurements of section 7.
