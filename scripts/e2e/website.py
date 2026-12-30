@@ -236,6 +236,26 @@ try:
             page.wait_for_timeout(300)
             page.screenshot(path=os.path.join(OUT, f"website-desktop-images-{width}.png"))
             ctx.close()
+        # The ways to set up a table (D-553), at both widths: from the foot, five drawings and the one of all at once, nothing cut off.
+        for width in (1280, 390):
+            ctx = b.new_context(viewport={"width": width, "height": 850})
+            page = ctx.new_page()
+            watch(page, f"screens-{width}")
+            page.goto(BASE + "/")
+            page.click("footer a[href='/screens']")
+            page.wait_for_url(BASE + "/screens")
+            assert page.locator(".sx-card").count() == 5 and page.locator("svg.sx-pic").count() == 6, "the drawings"
+            cut = page.evaluate("""[...document.querySelectorAll('svg.sx-pic')].flatMap((s) => { const v = s.viewBox.baseVal; return [...s.querySelectorAll(':scope > text')].filter((t) => { const b = t.getBBox(); return b.x < 8 || b.x + b.width > v.width - 8; }).map((t) => t.textContent); })""")
+            assert not cut, f"labels cut off in the drawings: {cut}"
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            assert wide <= 0, f"/screens scrolls sideways by {wide}px at {width}px"
+            for y in range(0, page.evaluate("document.body.scrollHeight"), 500):
+                page.evaluate(f"window.scrollTo(0, {y})")
+                page.wait_for_timeout(120)
+            hidden = page.evaluate("[...document.querySelectorAll('.rv')].filter((e) => getComputedStyle(e).opacity === '0').length")
+            assert hidden == 0, f"/screens: {hidden} elements never revealed at {width}px"
+            check_links(page, f"/screens at {width}px")
+            ctx.close()
         # The news (D-394), at both widths: the foot of the landing page leads there; the disclosure, the feed's button and
         # the head's feed link; every entry with its date, author, own anchor and a link to more; every picture loads and
         # has alt text; nothing sticks out sideways. The feed parses as XML (a real parser), newest first, absolute links.
