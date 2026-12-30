@@ -21,29 +21,31 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 const files = (dir: string): string[] =>
   readdirSync(join(root, dir)).flatMap((n) => (n === "__pycache__" ? [] : statSync(join(root, dir, n)).isDirectory() ? files(join(dir, n)) : [join(dir, n)]));
 
-const ON_STICK = ["klaushofrichter/extra-games", "klaushofrichter/minor-games", "klaushofrichter/synth-game", "klaushofrichter/ge150pro-game"];
+const ON_STICK = ["klaushofrichter/extra-games", "klaushofrichter/minor-games", "klaushofrichter/synth-game", "klaushofrichter/ge150pro-game", "klaushofrichter/smartbox-game"];
+/** In the image itself (D-544); the others need a device or firmware, and come with the first start that has the internet. */
+const IN_IMAGE = ON_STICK.slice(0, 2);
 
 describe("the USB stick's sources (D-414)", () => {
   const sources = [...files("scripts/iso"), ".github/workflows/local-table-packages.yml", "docs/install/usb-stick.md"];
 
-  it("name only games-service and the three public game repositories on the stick", () => {
+  it("name only games-service and the public game repositories", () => {
     for (const f of sources) {
       const named = new Set([...read(f).matchAll(/klaushofrichter\/([A-Za-z0-9._-]+)/g)].map((m) => `klaushofrichter/${m[1]}`));
       for (const r of named) expect([...ON_STICK, "klaushofrichter/games-service"], `${f} names ${r}`).toContain(r);
     }
   });
 
-  it("the workflow, the prefill and the session give the starter the same three", () => {
+  it("the workflow, the prefill and the session agree on what is in the image and what a start with the internet brings", () => {
     const list = (text: string) => (text.match(/GAME_TABLE_PUBLIC_REPOS[:=] ?"?([^"\n]+)"?/)?.[1] ?? "").trim().split(/\s+/);
-    expect(list(read(".github/workflows/local-table-packages.yml"))).toEqual(ON_STICK);
+    expect(list(read(".github/workflows/local-table-packages.yml"))).toEqual(IN_IMAGE);
     expect(list(read("scripts/iso/config/includes.chroot/usr/lib/game-table-iso/session"))).toEqual(ON_STICK);
-    expect(read("scripts/iso/prefill.sh")).toContain(`PUBLIC_REPOS="${ON_STICK.join(" ")}"`);
+    expect(read("scripts/iso/prefill.sh")).toContain(`PUBLIC_REPOS="${IN_IMAGE.join(" ")}"`);
     expect(STICK_REPOS).toEqual(ON_STICK);
   });
 
   it("boot with the safety options: no swap, no resume, memory only on a removable USB stick, the medium by its name", () => {
     const line = read("scripts/iso/build-iso.sh").match(/^BOOTAPPEND="([^"]+)"/m)?.[1].split(" ") ?? [];
-    for (const o of ["boot=live", "live-media=/dev/disk/by-label/GAMETABLE", "persistence", "persistence-label=persistence", "persistence-media=removable-usb", "persistence-storage=filesystem", "noswap", "noresume", "systemd.swap=0", "systemd.gpt_auto=0", "consoleblank=0"]) {
+    for (const o of ["boot=live", "live-media=/dev/disk/by-label/GAMETABLE", "persistence", "persistence-label=persistence", "persistence-media=removable-usb", "persistence-storage=filesystem", "noswap", "noresume", "systemd.swap=0", "systemd.gpt_auto=0", "consoleblank=0", "quiet", "loglevel=3"]) {
       expect(line).toContain(o);
     }
     expect(line).not.toContain("toram");
@@ -396,7 +398,7 @@ describe("a browser that never loads its page (D-541)", () => {
     expect(session).toContain('>>"$LOGDIR/browser.log"');
     expect(session).not.toMatch(/starting\.html >\/dev\/null/);
     expect(session).toContain('--asked "$ASKED"');
-    expect(session).toMatch(/try=1 limit=150/);
+    expect(session).toMatch(/try=1 limit=90/);
     expect(session).toMatch(/more=""; \[ "\$try" = 3 \] && more="--disable-gpu"/);
     // The browser's end during a new start is not the table's end.
     expect(session).toMatch(/browser_alive\(\) \{ \[ -e "\$AGAIN" \] \|\|/);
@@ -444,7 +446,7 @@ describe("a start that says what it is doing, and games from memory (D-543)", ()
   });
   it("keeps the cover for as long as the watchdog works, says each new try, and leaves a lasting word at the end", () => {
     expect(session).toContain('cover.mjs --until "$DRAWN" --message "$SAYS"');
-    expect(LIMIT_WITH_MESSAGE_MS).toBeGreaterThan((150 + 90 + 90) * 1000);
+    expect(LIMIT_WITH_MESSAGE_MS).toBeGreaterThan((90 + 90 + 90) * 1000);
     expect(session).toMatch(/says "The browser is taking long on this computer\." "Starting it again\."/);
     expect(session).toMatch(/says "The browser did not start on this computer\."[^\n]*\n\s+"\$NODE" [^\n]*--limit 86400000/);
     // The cover goes when the page is drawn, never when it has only asked: the window is still white then (D-442).
@@ -474,5 +476,112 @@ describe("a start that says what it is doing, and games from memory (D-543)", ()
     const d = read(`${lib}/diagnostics`);
     for (const t of ["## the computer", "MemTotal|MemAvailable", "/speed", "iflag=direct", "of=/dev/null"]) expect(d.includes(t) || d.includes(`sec "${t.slice(3)}"`), t).toBe(true);
     expect(d).not.toMatch(/dd [^\n]*of=\/dev\/(?!null)/);
+  });
+});
+
+describe("the notices without a board (D-544)", () => {
+  const lib = "scripts/iso/config/includes.chroot/usr/lib/game-table-iso";
+  it("draws a title and lines in the middle of the text screen, and never fails its caller", () => {
+    const dir = mkdtempSync(join(tmpdir(), "notice-")), tty = join(dir, "tty");
+    try {
+      writeFileSync(tty, "");
+      const run = (t: string, ...args: string[]) => spawnSync("bash", [join(root, lib, "notice"), ...args], { env: { ...process.env, GAME_TABLE_NOTICE_TTY: t }, encoding: "utf8" });
+      expect(run(tty, "Preparing the stick", "Once").status).toBe(0);
+      const out = readFileSync(tty, "utf8");
+      expect(out.startsWith("\x1b[0m\x1b[2J")).toBe(true);
+      expect(out).toContain("\x1b[10;31H\x1b[1;33mPreparing the stick"); // 25 rows, 80 columns
+      expect(out).toContain("\x1b[12;39H\x1b[1;37mOnce");
+      expect(run(join(dir, "none"), "x").status).toBe(0);
+      const t0 = Date.now();
+      run(tty, "goodbye");
+      expect(Date.now() - t0).toBeGreaterThan(1900); // it stays long enough to be read
+      expect(readFileSync(tty, "utf8")).toMatch(/Game Table is switching off[\s\S]*still being written to/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("shows them at the first start, before its restart, and after the board has gone at the end", () => {
+    const make = read(`${lib}/make-persistence`);
+    expect(make).toMatch(/say_wait\(\) \{[\s\S]*?notice "Preparing the stick"[^\n]*restarts by itself/);
+    expect(make.indexOf('notice "The stick is ready"')).toBeLessThan(make.indexOf("systemctl reboot --no-block"));
+    const unit = read("scripts/iso/config/includes.chroot/etc/systemd/system/game-table-goodbye.service");
+    // Units stop in the reverse order of their start: this one after the display manager and the login prompt.
+    expect(unit).toMatch(/Before=display-manager\.service getty@tty1\.service/);
+    expect(unit).toMatch(/ExecStop=\/usr\/lib\/game-table-iso\/notice goodbye/);
+    const hook = read("scripts/iso/config/hooks/live/0100-game-table.hook.chroot");
+    expect(hook).toMatch(/chmod 755 [^\n]*game-table-iso\/notice/);
+    expect(hook).toContain("systemctl enable game-table-goodbye.service");
+    expect(read("scripts/iso/config/package-lists/game-table.list.chroot")).toMatch(/^kbd$/m);
+  });
+});
+
+describe("the browser works in memory (D-546)", () => {
+  const lib = "scripts/iso/config/includes.chroot/usr/lib/game-table-iso";
+  it("keeps what pages keep, not the caches, and survives a save that was cut short", () => {
+    const dir = mkdtempSync(join(tmpdir(), "browser-memory-")), kept = join(dir, "kept"), profile = join(dir, "profile");
+    const run = (what: string) => spawnSync("bash", [join(root, lib, "browser-memory"), what], { env: { ...process.env, GAME_TABLE_BROWSER_KEPT: kept, GAME_TABLE_BROWSER_PROFILE: profile }, encoding: "utf8" });
+    try {
+      expect(run("load").stdout).toMatch(/works in the computer's memory/);
+      expect(run("save").status).toBe(0);
+      expect(() => statSync(kept)).toThrow(); // no browser ran: nothing written
+      mkdirSync(join(profile, "Default/Local Storage/leveldb"), { recursive: true });
+      mkdirSync(join(profile, "Default/Cache"), { recursive: true });
+      writeFileSync(join(profile, "Local State"), "one");
+      writeFileSync(join(profile, "Default/Local Storage/leveldb/000003.log"), "kept");
+      writeFileSync(join(profile, "Default/Cache/big"), "cache");
+      expect(run("save").status).toBe(0);
+      expect(readdirSync(join(kept, "Default"))).toEqual(["Local Storage"]);
+      // The next start, after a save that stopped between its two renames.
+      execFileSync("mv", [kept, `${kept}.old`]);
+      run("load");
+      expect(readFileSync(join(profile, "Default/Local Storage/leveldb/000003.log"), "utf8")).toBe("kept");
+      expect(readFileSync(join(profile, "Local State"), "utf8")).toBe("one");
+      expect(run("save").status).toBe(0);
+      expect(readdirSync(dir).sort()).toEqual(["kept", "profile"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("has company there: the folder with all games, written anew at every start", () => {
+    expect(read(`${lib}/session`)).toMatch(/^export GAME_TABLE_GAMES_FOLDER=\/tmp\/game-table\/games$/m);
+    expect(read("scripts/package/launch.ts")).toContain('process.env.GAME_TABLE_GAMES_FOLDER || join(runtime, "table-games")');
+  });
+  it("is loaded before the browser starts and saved after it has gone", () => {
+    const session = read(`${lib}/session`);
+    expect(session).toContain("PROFILE=/tmp/game-table-browser");
+    expect(session.indexOf("browser-memory load")).toBeLessThan(session.indexOf('start_browser "$first"'));
+    const unit = read("scripts/iso/config/includes.chroot/etc/systemd/system/game-table-browser.service");
+    expect(unit).toMatch(/Before=display-manager\.service user@1000\.service/);
+    expect(unit).toMatch(/User=table[\s\S]*ExecStop=\/usr\/lib\/game-table-iso\/browser-memory save/);
+    const hook = read("scripts/iso/config/hooks/live/0100-game-table.hook.chroot");
+    expect(hook).toMatch(/chmod 755 [^\n]*game-table-iso\/browser-memory/);
+    expect(hook).toContain("systemctl enable game-table-browser.service");
+  });
+});
+
+describe("pedals and the screen's size on the stick (D-549)", () => {
+  const root = "scripts/iso/config/includes.chroot";
+  it("lets the board's browser open the GE150 Pro, and nothing else, without asking", () => {
+    const rules = read(`${root}/etc/udev/rules.d/70-game-table-pedals.rules`).split("\n").filter((l) => l && !l.startsWith("#"));
+    expect(rules).toEqual(['SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5703", MODE="0660", TAG+="uaccess"']);
+    const policy = JSON.parse(read(`${root}/etc/chromium/policies/managed/game-table.json`));
+    expect(policy).toEqual({ WebHidAllowDevicesForUrls: [{ devices: [{ vendor_id: 0x0483, product_id: 0x5703 }], urls: ["http://localhost:8080", "http://127.0.0.1:8080"] }] });
+  });
+  it("writes the screen's size into the session's log", () => {
+    const line = read(`${root}/usr/lib/game-table-iso/session`).match(/awk '([^']+\*[^']+)'/)![1];
+    const out = execFileSync("awk", [line], { input: "Screen 0: minimum 320 x 200, current 2560 x 1600\neDP-1 connected primary 2560x1600+0+0 (normal) 344mm x 215mm\n   2560x1600    120.00*+  60.00\n   1920x1080     60.00\nHDMI-1 disconnected (normal)\n", encoding: "utf8" });
+    expect(out.trim()).toBe("eDP-1 2560x1600");
+  });
+});
+
+describe("two fingers on a touchpad that also shows up as a mouse (D-550)", () => {
+  it("turns the direction of both, and never of a mouse that is plugged in", () => {
+    const rule = read("scripts/iso/config/includes.chroot/etc/udev/rules.d/71-game-table-touchpad.rules").split("\n").filter((l) => l && !l.startsWith("#"));
+    expect(rule).toHaveLength(1);
+    expect(rule[0]).toContain('SUBSYSTEMS=="i2c", ENV{ID_INPUT_MOUSE}=="1", ENV{ID_INPUT.tags}="game-table-touchpad"');
+    const conf = read("scripts/iso/config/includes.chroot/etc/X11/xorg.conf.d/50-game-table-touchpad.conf");
+    const classes = conf.split('Section "InputClass"').slice(1);
+    expect(classes).toHaveLength(2);
+    for (const c of classes) expect(c).toMatch(/(MatchIsTouchpad "on"|MatchTag "game-table-touchpad")[\s\S]*Option "NaturalScrolling" "on"/);
   });
 });

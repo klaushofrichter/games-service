@@ -15,11 +15,14 @@ computer is as it was (D-414).
   [Linux](linux.md)).
 - **Inside:** Debian Linux (stable, "trixie"), Chromium, Node.js 26 and the table (the [Linux package](linux.md)),
   with its built-in games and the games of [extra-games](https://github.com/klaushofrichter/extra-games) and
-  [minor-games](https://github.com/klaushofrichter/minor-games),
-  FM-1 Synth from [synth-game](https://github.com/klaushofrichter/synth-game) and GE150 Pro from
-  [ge150pro-game](https://github.com/klaushofrichter/ge150pro-game), as they were on their `production` branch when
+  [minor-games](https://github.com/klaushofrichter/minor-games), as they were on their `production` branch when
   the stick's image was built. Nothing needs to be downloaded: the table starts without the internet. With the
   internet, it brings these games up to date from GitHub at every start.
+- **With the internet also:** FM-1 Synth from [synth-game](https://github.com/klaushofrichter/synth-game), GE150 Pro from
+  [ge150pro-game](https://github.com/klaushofrichter/ge150pro-game) and Smart Box from
+  [smartbox-game](https://github.com/klaushofrichter/smartbox-game), which need a device or firmware. The first start
+  that has the internet downloads them (or the restart of the table after a game key is entered); from then on they are
+  on the stick.
 - **Local only:** the table runs without the Game Table service, as a local table does: players here, on the same
   network, no remote players and no join from anywhere. No account, no secrets are on the stick.
 - **It updates itself:** at a start with the internet the stick downloads new versions of the games and of Game Table
@@ -166,7 +169,7 @@ At the first start, the stick makes a second partition, labelled `persistence`, 
 | What | Where (on the running system) |
 | --- | --- |
 | The table: its name, settings, game data, game logs, the games updated from GitHub | `/home/table/.local/share/game-table` |
-| The board's browser (Chromium's profile) | `/home/table/.local/share/game-table/kiosk-browser` |
+| What the board and the games keep in the browser, written at the end (the browser itself works in the computer's memory) | `/home/table/.local/share/game-table/kiosk-browser` |
 | The keyboard's layout, the stick's own logs | `/home/table/.config/game-table-iso`, `/home/table/.local/share/game-table-iso` |
 | Wi-Fi networks and their passwords | `/etc/NetworkManager/system-connections` |
 | A game key, and the private games it downloaded | `/home/table/.local/share/game-table` (`game-key`, `repos/`) |
@@ -303,7 +306,7 @@ Left out: Wi-Fi passwords, a saved game key, the browser's profile, game logs an
 Wi-Fi networks the stick saw.
 
 **A screen that stays dark or grey** while the table has started (D-541): the browser did not load its first page.
-The stick notices after two and a half minutes and starts the browser again; if that does not help, once more
+The stick notices after a minute and a half (two and a half on sticks before 31 December 2026) and starts the browser again; if that does not help, once more
 with software drawing, which needs nothing of the computer's graphics driver. A computer that needed it gets it at
 once at its next starts. So wait five minutes before you switch off, and send the logs either way.
 
@@ -311,6 +314,13 @@ once at its next starts. So wait five minutes before you switch off, and send th
 moment the board's session begins until the starting page is drawn. After 40 seconds it adds that this can take a
 few minutes on a slow stick, and it says so when the browser is started again. If the browser never comes, the
 words stay: switch off with the power button and send the logs.
+
+The dots only show that the computer is alive; they don't measure anything. How far the start is, the starting page
+says, with its steps, as soon as the browser draws it.
+
+**The other two moments without a board** (D-544) have a notice in the middle of the dark screen: at the very first
+start, that the stick is being prepared and the computer restarts by itself; and at the end, that the stick is still
+being written to. **Take the stick out only when the computer is off** (its own light is out, and the stick's too).
 
 **Games from memory** (D-543): a stick reads far slower than a disk, which shows when a game opens for the first
 time. Once the board is up, the stick reads its system and its games into the computer's memory, quietly, if at
@@ -330,7 +340,7 @@ is itself worth knowing. By hand, without the script: the partition is labelled 
 | QEMU/KVM, OVMF (UEFI, Secure Boot on, Microsoft keys), USB stick | UEFI | the workflow's test: board, memory partition, internal disk unchanged |
 | QEMU/KVM, SeaBIOS, CD | legacy BIOS | the workflow's test: board, no memory partition, internal disk unchanged |
 | Samsung Galaxy Book2 Pro 15", NP950XCJ (Klaus) | UEFI | boots from a 2 GB stick, memory partition and all (slowly: a slow USB stick), the board and the built-in phone work, Wi-Fi through the computer page works. Found: the QR code stayed on 127.0.0.1 after Wi-Fi was connected (the table started without a network); fixed by D-415, the QR code now follows the network. A restart with a saved Wi-Fi and the internet: the Debian logo after 12 s, a black screen with the pointer (X) after 60 s, Chromium's white window after 125 s, the board's *Pick a game* after 140 s; then the QR code had 192.168.1.40 and phones joined. *Quit the table* powers off within seconds. (Measured before the browser opened at once on a starting page; to be measured again.). Later stick (2026-12-16): works well; a private game played with a game key entered from the phone, and after a restart the Wi-Fi and the game key were kept. The clock is set from the network (the CERT_NOT_YET_VALID of the stick before is gone). The image of 2026-12-30 (D-541, D-543), after the one of 29 December had stayed grey there: the boot picture, one restart to prepare the memory, *Game Table is starting*, the lobby; Wi-Fi and a game key entered and private games downloaded quickly; the power button switches it off (the screen is dark at once, the stick is written to for some 15 s more); the next start works as expected |
-| HP laptop, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | pending: boot menu (Esc, F9), board, Wi-Fi, sound, touchpad, memory after a restart, Windows starts afterwards without the recovery key and with the right time |
+| HP ENVY 16-h1xxx, 32 GB, Windows 11, BitLocker (Klaus) | UEFI, Secure Boot on | the image of 2026-12-30: the first start after one restart of its own (USB is first in its boot order), Wi-Fi, private games with a game key, phones, sound keys. Still to be seen: Windows starts afterwards without the recovery key and with the right time |
 
 ## Before a stick is published: one start on a real computer
 
@@ -343,15 +353,18 @@ least one real computer (D-542; Klaus does this for games.skylar.technology).
 2. **Start that run's stick on a real computer:** download the artifact `package-usb-stick` from the run (kept for 7
    days), write it to a stick, and start a computer from it. Look at:
 
-   | | What to see |
+   | Step | What to do and see |
    | --- | --- |
-   | The boot menu | Game Table's picture, and the menu's entries |
-   | The start | The dark starting page with its steps, then the board; how long it took |
-   | The memory | At the very first start, the notice that the stick prepares its memory, and one restart by itself |
-   | The board | A game chosen and started by touch or mouse; sound |
-   | The network | A Wi-Fi chosen on the computer page (*Advanced › This computer*); then the QR code on the board, and a phone that joins |
-   | A second start | The Wi-Fi and the table's name are still there |
-   | The end | *Quit the table* powers the computer off |
+   | **First start** | |
+   | 1 | Game Table's picture shows (the boot menu) |
+   | 2 | The screen says that the stick is prepared; the computer restarts by itself, once |
+   | 3 | The picture again, *Game Table is starting*, then the lobby |
+   | 4 | Enter the Wi-Fi and a game key (*Advanced › This computer*); the table restarts |
+   | 5 | The private games are in the lobby |
+   | 6 | The power button: the screen says that the stick is still written to; the computer goes off and the stick's light stops |
+   | **Second start** | |
+   | 7 | The lobby after a while, without entering anything: the private games are there |
+   | 8 | The network is on: the board's QR code brings a phone to the table |
 
    If anything is wrong, run `stick-logs.sh` on the stick ([above](#when-the-stick-does-not-get-to-the-board)) and
    send the file; nothing is published.
@@ -363,7 +376,17 @@ least one real computer (D-542; Klaus does this for games.skylar.technology).
 **The stick alone** (D-545): the same three steps with os *usb-stick* in both runs. The packages on the release stay as
 they are; the release's text names the stick's own commit.
 
-Add the computer and what was seen to [Tested on](#tested-on).
+**Write the result down** in this table, also when a step failed, and the computer in [Tested on](#tested-on) when it is new.
+
+*How fast do games open?* (optional, for the reading into memory): in the first start open Leeward once, not counted. In
+the second, open it as soon as the lobby shows and count the seconds. In the third, wait two minutes, then the same.
+The restarts between are needed: a game opened before opens faster anyway. A minute after the lobby is enough where the
+stick reads itself into memory within seconds, as on both laptops below.
+
+| Date | Image (run) | Computer, by whom | Steps seen | Remarks |
+| --- | --- | --- | --- | --- |
+| 2026-12-30 | 52790448264 | Samsung NP950XCJ, Klaus | 1 to 5, 7 and 8 good; 6: off, but without a notice (not in this image) | The restart of step 2 came without an explanation on the screen; the private games were downloaded very fast; the stick's light went on for some 15 s after the screen was dark. All three led to D-544. From the logs: the browser hung at the first start and came at the second try, after 156 s (D-546); 897 MB were read into memory in 7 s |
+| 2026-12-30 | 52790448264 | HP ENVY 16-h1xxx, Klaus | 1 to 5, 7 and 8 good; 6: off, without a notice (not in this image) | Harmless firmware errors on the screen at the first start (D-544). The key for a darker screen did nothing (fixed, D-544), sound keys good. Two fingers did not move the lobby's big picture (D-547). From the logs: the browser hung at the first start here too and came at the second try, after 153 s; copying the games took 52 s (D-546) |
 
 ## For developers
 

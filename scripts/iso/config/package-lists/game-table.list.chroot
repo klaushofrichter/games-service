@@ -9,6 +9,8 @@ matchbox-window-manager
 xserver-xorg
 x11-xserver-utils
 x11-utils
+# xinput: the touchpad's settings as the X server has them, for the diagnostics (D-550).
+xinput
 x11-xkb-utils
 chromium
 fonts-dejavu-core
@@ -45,6 +47,8 @@ brightnessctl
 e2fsprogs
 fdisk
 util-linux
+# chvt: brings the text screen with a notice to the front (D-544).
+kbd
 
 # Firmware for laptops and PCs: Intel/AMD graphics, Intel/Realtek/MediaTek/Atheros/Broadcom Wi-Fi and Bluetooth,
 # Intel SOF sound, CPU microcode

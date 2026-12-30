@@ -21,6 +21,7 @@ import { pathToFileURL } from "node:url";
 
 export const FELT = 0x0a1d19;
 export const LIMIT_MS = 45_000;
+export const SETTLE_MS = 1200;
 export const LIMIT_WITH_MESSAGE_MS = 420_000;
 const BRASS = 0xd6a94a, SOFT = 0x8fa39b;
 
@@ -194,7 +195,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`cover: gone after ${((performance.now() - t0) / 1000).toFixed(1)} s (${why})`);
     process.exit(0);
   };
-  let away = null, said = null;
+  let away = null, said = null, drawn = 0;
   try {
     away = await cover();
     console.log("cover: on the screen");
@@ -210,7 +211,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       } catch {}
       if (now !== said) (said = now), away.say(now.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 4));
     }
-    if (until && existsSync(until)) end("the starting page is drawn");
+    // A moment longer than the page says: its first picture reaches the screen in pieces, white between them (D-546).
+    if (until && !drawn && existsSync(until)) drawn = performance.now();
+    if (drawn && performance.now() - drawn > SETTLE_MS) end("the starting page is drawn");
     if (performance.now() - t0 > limit) end("the starting page didn't say that it is drawn");
   }, 50);
 }
