@@ -1,0 +1,247 @@
+# The board on another screen: use case, scenarios and what to test
+
+An analysis of 30 December 2026, for platform v2026.12.30.2 (D-534). It describes what the table does today, where a
+person can get stuck, and what we should decide, build and test. Nothing in the platform changes with this page.
+
+Each statement about today's behaviour says how we know it:
+
+- **tried**: run for this analysis, on a table started here, with Chromium as the table's computer and WebKit (the
+  engine of the iPad's Safari) at an iPad's size as the other screen;
+- **checked**: covered by an existing test (`tests/board-screen.test.ts`, `tests/one-board.test.ts`,
+  `scripts/e2e/board_screen.py`, `scripts/e2e/one_board.py`);
+- **read**: taken from the code, not run;
+- **open**: not known yet. An iPad itself could not be used here.
+
+## 1. The use case
+
+Somebody has a computer that can run Game Table, but its screen is not one to play on: a MacBook, a mini PC under
+the desk, a computer without a touchscreen. They also have a tablet. The computer runs the table, and the tablet lies
+on the table and shows the board.
+
+```mermaid
+flowchart LR
+  subgraph computer["The table's computer (a MacBook, a mini PC)"]
+    host["Table Host<br>rules, AI players, logs"]
+    window["Browser window<br>shows a notice while the tablet has the board"]
+  end
+  tablet["Tablet on the table<br>shows the board, takes every touch"]
+  phones["The players' phones<br>their decks"]
+  host <-->|"same network"| tablet
+  host <-->|"same network"| phones
+  host --- window
+```
+
+What the person does today:
+
+1. Start Game Table on the computer. Its browser opens the board.
+2. On the board: settings › *Board on another screen…*. A QR code and a link show.
+3. Scan the code with the tablet's camera, or open the link in its browser. The tablet shows the board; the
+   computer's window says *The board moved to another screen*.
+4. Play. The phones join with the QR code on the tablet's board, as always.
+5. To end: on the tablet, settings › *Back to the table's computer*, or on the computer, *Show the board here*.
+
+The tablet's browser is remembered for a year (a cookie), so from then on it gets the board at the table's address
+without the link. The link carries the table's key: whoever has it runs the table. It works only from the same network
+(D-190).
+
+Only one screen shows the table's board at a time, so that a game is never shown twice and a move is never made
+twice (D-132).
+
+## 2. Four ways to see a board, side by side
+
+| | Board on the table's computer | Board on another screen | Remote player | Watcher |
+| --- | --- | --- | --- | --- |
+| What it is | The table's board | The same board, moved | A board of their own, turned to their seat, with their deck beside it | A board of their own, to look at |
+| How it gets there | The starter opens it | The board's link or QR code, once | An invite link | An invite link |
+| Network | The computer itself | The same network only | The internet, through the Game Table service | The internet, through the service |
+| May run the table (choose games, settings, exchange players, quit) | Yes | Yes, all of it | Only if the table allows board control | No |
+| How many | One | One, in place of the computer's | Four remote places together with watchers (by default) | See left |
+| AI players wait until it has shown a move (D-141) | Yes | Yes | No | No |
+| Takes a seat | No | No | Yes | No |
+
+So the board on another screen is not a kind of remote play. It is the table's one board in another place. A remote
+player or a watcher is added to the table; another screen replaces the computer's window. A table can have both: the
+board on a tablet, and remote players through the service.
+
+## 3. Where the board can be
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  computer: On the table's computer
+  screen: On another screen
+  nowhere: Shown nowhere
+  computer --> screen: the link, or the remembered screen taps Show the board here
+  screen --> computer: Back to the table's computer (taken over by itself), or Show the board here on the computer
+  computer --> nowhere: the window is closed
+  screen --> nowhere: the tablet sleeps, or its browser is closed
+  nowhere --> computer: the board is opened there
+  nowhere --> screen: the tablet opens the table's address again
+```
+
+*Shown nowhere* is a state the table allows. The Table Host keeps running, and so does a game: AI players move at
+their own delay, phones keep playing, and a game that needs a touch on the board waits for one (**tried**: with no
+board at all, a game of AI players moved on). The table never pauses a game for it.
+
+## 4. Scenarios
+
+✅ works as it should · ⚠️ works, but a person can get lost · ❌ a dead end
+
+| # | Situation | What happens today | How we know | |
+| --- | --- | --- | --- | --- |
+| 1 | In the lobby, the board moves to the tablet with the link | The tablet shows the lobby; the computer's window says where the board went | checked | ✅ |
+| 2 | During a game, the board moves to the tablet | The tablet shows the game where it stands. *Lobby* and the settings work there | tried, with three games | ✅ |
+| 3 | On the tablet during a game: *Lobby* › *End game*, or settings | Both windows open and work, but their buttons are small: see finding C | tried | ⚠️ |
+| 4 | *Back to the table's computer* on the tablet, the computer's window is open | The computer takes the board by itself within two seconds; nobody has to touch it | checked | ✅ |
+| 5 | *Back to the table's computer*, but the computer's window was closed | The tablet says that no board window is open there, and offers to take the board again. The computer shows nothing until somebody opens the board there | tried | ⚠️ |
+| 6 | The computer's window was closed and somebody wants the board there | Opening `http://localhost:8080/board/` in a browser there works. The desktop icon does not: it says the port is in use by a Game Table that is still running | tried (the address); read (the icon) | ❌ |
+| 7 | The tablet's browser is closed, or the tablet sleeps, without handing back | The computer's window keeps saying *The board moved to another screen*, also minutes later. *Show the board here* works | tried | ⚠️ |
+| 8 | Both are closed | The table and the game go on unseen. The board comes back on whichever side opens the table's address first | tried | ⚠️ |
+| 9 | The tablet comes back later (the same browser) | Without the link: it shows the board at once if nobody else has it, else *The board is open in another window* with *Show the board here* | tried | ✅ |
+| 10 | A second tablet opens the link | It takes the board; the first says that the board moved to another screen | read | ✅ |
+| 11 | The computer takes the board back with *Show the board here* | The tablet says that the board moved back to the table's computer | checked | ✅ |
+| 12 | *Quit the table* on the tablet | The table stops on its computer; the dialog says so | checked | ✅ |
+| 13 | The table is started again while the tablet has the board | The tablet connects again by itself; so does a window the starter opens. Which of the two gets the board is not decided | read | ⚠️ |
+| 14 | A table started with `--kiosk`: its browser is closed | The table stops with its browser (by design), so the tablet loses it too | read | ⚠️ |
+| 15 | *Play from the board* is on (a developer setting) | *Board on another screen…* is not offered | read | ✅ |
+| 16 | The tablet is not on the same network, or the link is typed wrong | No board: the table answers 403 | checked | ✅ |
+| 17 | Remote players or watchers are at the table while the board moves | Their boards are their own and stay. Their remote places are not touched | read | ✅ |
+| 18 | The tablet is held upright | The board is as wide as the screen and fills less than half its height; the settings button is 25 points wide | tried | ⚠️ |
+| 19 | The link is opened from the camera app, a message or a mail | Works since D-389 | checked | ✅ |
+| 20 | An iPad: auto-lock, its browser's bars, *Add to Home Screen*, sound | Not known | open | ? |
+
+## 5. Findings
+
+### A. No way back to the board on the table's computer without knowing its address ❌
+
+This is what happened to Klaus: the browser on the mini PC was closed, and nothing on its desktop brings the board
+back. The starter refuses a second start. The tablet says "open the board there (or start Game Table there again)",
+which does not say how, and starting again fails.
+
+Proposals, the first two small:
+
+1. **The starter opens the board when the table already runs.** A double-click on the desktop icon with a table
+   running on that port opens the board's window there instead of failing. This is what a person tries first.
+2. **The tablet's notice names the address to type on the computer**: `http://localhost:8080/board/`.
+3. **A button on the tablet: *Open the board on the table's computer*.** The table's computer opens its own browser
+   when the screen asks for it. It needs the starter to stay in charge of the browser, so it is the largest of the
+   three, and not possible in Docker. Worth it only if 1 and 2 are not enough.
+
+### B. The computer does not notice that the tablet is gone ⚠️
+
+When the tablet sleeps or its browser is closed, the table knows at once that no board is connected, but the
+computer's window still says that the board is on another screen. A touch table that waits there looks stuck.
+
+Proposal: after the screen has been away for a while (say 30 seconds), the computer's window says so: *The other
+screen is not connected any more*, with *Show the board here* as the first button. To decide: whether it then takes
+the board by itself. That is right for a table nobody touches, and wrong when a tablet only dozed off for a moment
+and its owner wants it back; a tablet that returns would then find the board on the computer and has to ask for it
+(scenario 9). A middle way: take it by itself only after some minutes.
+
+### C. On a tablet the table's own buttons are too small ⚠️
+
+The board is drawn for a screen of 1920 × 1080 and made smaller to fit. On a tablet of 1180 × 820 the *Lobby* button
+comes out 72 × 26 points and the settings button 36 × 36; held upright, 50 × 18 and 25 × 25 (**tried**). A finger
+needs about 44. This may be why Klaus "could not go back to the lobby on the tablet": in all three games tried, the
+button was there and worked, but it is easy to miss. A remote player's board has the same buttons at the same size.
+
+Proposal: the table's own buttons (*Lobby*, settings, the corner arrows) keep a size a finger can hit, whatever the
+board's scale. And held upright, the board could turn a quarter so that it fills the tablet, as a remote board
+already can (D-101).
+
+**To ask Klaus:** which game it was, whether the tablet lay flat or stood upright, and what a tap on *Lobby* did. If
+the button did nothing at all, this is another fault, and we need it on the iPad itself.
+
+### D. Starting again: who gets the board is left to chance ⚠️
+
+After a restart the tablet and the computer's new window both ask for the board; the first one has it. The dialog
+promises "It shows the board from then on, also after a restart". To decide: the table could remember that the board
+was on a screen, and let the computer's window wait for a few seconds for that screen to return.
+
+### E. Nobody at the table can see where the board is ⚠️
+
+With the board shown nowhere, the phones show nothing unusual. A line on the phones ("The board is not shown
+anywhere right now") would tell the players why nothing moves in a game that is played on the board.
+
+### F. What an iPad does is not known ?
+
+To try on the iPad itself: what happens at auto-lock and wake, whether Safari's bars cover the board, whether
+*Add to Home Screen* gives a board without bars and still knows the screen (a home-screen app keeps its own cookies,
+so it may have to open the link itself), whether full screen is offered, and whether sound starts after the first
+tap. The board does not keep the screen awake today (**read**: no wake lock): a tablet with auto-lock on goes dark
+during a long turn.
+
+## 6. Should some moves be prevented?
+
+The recommendation is no: every move between the two states is safe today, also in the middle of a game, since the
+game runs in the Table Host and a board only shows it. What goes wrong is finding the way back, not the move.
+
+Two cases are worth a question before the move, not a refusal:
+
+- **During a game, from the computer.** The dialog could say that the game goes on, on the other screen.
+- **Handing back when no window waits on the computer** (scenario 5). The tablet knows this before it lets go: it
+  could ask first ("No board window is open on the table's computer. Hand the board back anyway?").
+
+One move stays refused as today: the link from outside the network, and through a remote player's connection.
+
+## 7. Load on the table's computer
+
+What costs something, and where:
+
+| Work | Where it runs |
+| --- | --- |
+| The rules and the log | The Table Host, on the table's computer |
+| AI players (some in worker threads, with a time limit) | The Table Host |
+| Drawing the board, animations, sound | The browser that shows the board: the tablet, when the board is there |
+| A phone's deck | The phone |
+| A remote player's or watcher's board | Their own browser; the Table Host sends each of them the game's messages over its own connection |
+
+So moving the board to a tablet takes work off the computer: its window shows a notice and asks the table once every
+two seconds whether the board was handed back. The drawing, the heaviest part for games with a living picture, moves
+to the tablet, which may be the weaker of the two. A tablet that draws slowly also slows the game for everybody,
+since AI players wait for the board to have shown a move, up to 20 seconds each (D-141).
+
+Remote players and watchers add work on the computer for each connection (encryption, and a turned view for each
+player), up to four of them by default. Nothing of that was measured for this analysis.
+
+To measure, on a mini PC and on a MacBook, with the heaviest public games:
+
+1. the Table Host's processor time and memory with the board on the computer, on a tablet, and shown nowhere;
+2. the same with four remote players or watchers;
+3. on the tablet: frames per second, and how long the board takes to report a move as shown.
+
+## 8. Tests
+
+### Run on demand and once a week, not for every release
+
+A new browser check, `scripts/e2e/board_moves.py`, in a workflow of its own that is started by hand or weekly. It
+plays the scenarios of section 4 with two browsers, Chromium as the computer and WebKit at a tablet's size as the
+screen:
+
+1. the move in the lobby and during a game; the game shows where it stands; *Lobby* and the settings open (2, 3);
+2. hand back with a window waiting, and with none; then the board opened on the computer (4, 5, 6);
+3. the screen closed without handing back; the computer's notice; *Show the board here* (7);
+4. both closed, a game of AI players goes on, the board comes back on either side (8);
+5. the screen returns without the link (9); a second screen takes over (10);
+6. the table started again while the screen has the board (13);
+7. with a remote player and a watcher at the table, their places stay (17);
+8. the size of the table's own buttons on the tablet, upright and flat (18), once finding C is decided.
+
+Today's checks stay in every release: `board_screen.py` and `one_board.py` cover 1, 4, 11, 12, 16 and 19.
+
+A second script measures section 7's numbers and writes them to the run's summary, without failing on them until we
+know what is normal.
+
+### By hand, on real devices
+
+A short list for an iPad (and one Android tablet) with a mini PC and with a MacBook, since no test here runs Safari
+on an iPad: the six points of finding F, and scenarios 2 to 8 once each. To be written as a checklist when the
+findings are decided.
+
+## 9. Next steps
+
+1. Klaus: the questions in finding C, and which proposals of A, B, D and E to build.
+2. Build the weekly check for what works today, so that what we change is seen against it.
+3. Build the chosen proposals, each with its scenario in that check.
+4. The checklist for real devices, and the measurements of section 7.
+5. Later: this page, shortened, as a guide on the website.
