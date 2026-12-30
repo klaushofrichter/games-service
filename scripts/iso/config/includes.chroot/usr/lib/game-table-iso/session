@@ -132,7 +132,6 @@ SOFTWARE="$HOME/.config/game-table-iso/browser-software"
     for i in $(seq 1 $((limit * 2))); do [ -e "$ASKED" ] && break; sleep 0.5; done
     if [ -e "$ASKED" ]; then
       mark "the browser has loaded the starting page (try $try)"
-      : >"$DRAWN" # (the cover goes, whatever the page says about its frames)
       [ "$try" = 3 ] && [ -n "$MODEL" ] && { mkdir -p "$(dirname "$SOFTWARE")"; printf '%s\n' "$MODEL" >"$SOFTWARE"; }
       exit 0
     fi
