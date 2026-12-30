@@ -50,17 +50,16 @@ jobs:
       - id: there
         run: |
           if [ -f scripts/e2e/board_moves.py ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "::notice::this ref has no scripts/e2e/board_moves.py yet: nothing to check"; fi
+      # No caches here: the workflow may check out a ref somebody names, and a cache written from it would reach the
+      # default branch's runs (CodeQL: cache poisoning). The run is rare.
       - uses: actions/setup-node@v7
         if: steps.there.outputs.yes == 'true'
         with:
           node-version: 26
-          cache: npm
       - uses: actions/setup-python@v7
         if: steps.there.outputs.yes == 'true'
         with:
           python-version: "3.13"
-          cache: pip
-          cache-dependency-path: scripts/e2e/requirements.txt
       - run: npm ci
         if: steps.there.outputs.yes == 'true'
       - run: pip install -r scripts/e2e/requirements.txt
