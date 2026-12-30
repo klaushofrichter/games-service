@@ -21,6 +21,11 @@ mark "session starts (X is up)"
 xsetroot -solid '#0a1d19' 2>/dev/null
 # The screen's size, for finding out how a board looked (D-549).
 mark "screen: $(xrandr --current 2>/dev/null | awk '/ connected/ { o = $1 } /\*/ { print o, $1 }' | tr '\n' ' ')"
+# The pointers, and which way they scroll (D-550): 1 is with the fingers.
+xinput list --id-only 2>/dev/null | while read -r id; do
+  n="$(xinput list-props "$id" 2>/dev/null | awk '/^Device/ { d = $0 } /Natural Scrolling Enabled \(/ { print d, "natural scrolling", $NF }')"
+  [ -n "$n" ] && mark "$n"
+done
 # The screen never blanks (a laptop on battery too); the keyboard as chosen on the computer page.
 xset s off s noblank -dpms 2>/dev/null
 layout="$(cat "$HOME/.config/game-table-iso/keyboard" 2>/dev/null)"

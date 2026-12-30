@@ -571,3 +571,15 @@ describe("pedals and the screen's size on the stick (D-549)", () => {
     expect(out.trim()).toBe("eDP-1 2560x1600");
   });
 });
+
+describe("two fingers on a touchpad that also shows up as a mouse (D-550)", () => {
+  it("turns the direction of both, and never of a mouse that is plugged in", () => {
+    const rule = read("scripts/iso/config/includes.chroot/etc/udev/rules.d/71-game-table-touchpad.rules").split("\n").filter((l) => l && !l.startsWith("#"));
+    expect(rule).toHaveLength(1);
+    expect(rule[0]).toContain('SUBSYSTEMS=="i2c", ENV{ID_INPUT_MOUSE}=="1", ENV{ID_INPUT.tags}="game-table-touchpad"');
+    const conf = read("scripts/iso/config/includes.chroot/etc/X11/xorg.conf.d/50-game-table-touchpad.conf");
+    const classes = conf.split('Section "InputClass"').slice(1);
+    expect(classes).toHaveLength(2);
+    for (const c of classes) expect(c).toMatch(/(MatchIsTouchpad "on"|MatchTag "game-table-touchpad")[\s\S]*Option "NaturalScrolling" "on"/);
+  });
+});

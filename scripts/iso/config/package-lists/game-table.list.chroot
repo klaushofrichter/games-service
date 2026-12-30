@@ -9,6 +9,8 @@ matchbox-window-manager
 xserver-xorg
 x11-xserver-utils
 x11-utils
+# xinput: the touchpad's settings as the X server has them, for the diagnostics (D-550).
+xinput
 x11-xkb-utils
 chromium
 fonts-dejavu-core
