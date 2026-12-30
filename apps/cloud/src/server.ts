@@ -55,9 +55,9 @@ const SITE_PAGES_DIR = fileURLToPath(new URL("../public/site-pages/", import.met
  * the top bar, the landing page's table section and the foot since D-333. "/desktop-images" (D-390), the table PC's
  * desktop backgrounds, from the landing page's table section and the foot. "/news" (D-394), the news with its RSS feed
  * ("/news.xml"), from the foot; its entries are in site-news.ts. "/news/archive" (D-398), the older entries, from the same
- * file with its own words.
+ * file with its own words. "/screens" (D-553), the ways to set up a table, from the foot and its news article.
  */
-export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games", "/desktop-images": "desktop-images", "/scan": "scan", "/news": "news", "/news/archive": "news" } as const;
+export const SITE_PAGES = { "/": "home", "/build": "build", "/faq": "faq", "/build-the-table": "table", "/games": "games", "/desktop-images": "desktop-images", "/scan": "scan", "/screens": "screens", "/news": "news", "/news/archive": "news" } as const;
 export type SitePath = keyof typeof SITE_PAGES;
 
 /**
