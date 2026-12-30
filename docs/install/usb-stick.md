@@ -307,6 +307,18 @@ The stick notices after two and a half minutes and starts the browser again; if 
 with software drawing, which needs nothing of the computer's graphics driver. A computer that needed it gets it at
 once at its next starts. So wait five minutes before you switch off, and send the logs either way.
 
+**What the screen says while it starts** (D-543): *Game Table is starting*, with three dots that move, from the
+moment the board's session begins until the starting page is drawn. After 40 seconds it adds that this can take a
+few minutes on a slow stick, and it says so when the browser is started again. If the browser never comes, the
+words stay: switch off with the power button and send the logs.
+
+**Games from memory** (D-543): a stick reads far slower than a disk, which shows when a game opens for the first
+time. Once the board is up, the stick reads its system and its games into the computer's memory, quietly, if at
+least 3 GB stay free for the table afterwards; from then on games open from memory. Nothing is copied to the
+computer's disks, and the memory is given back by itself when programs need it. `session.log` says what it did
+(`memory: 31824 MB in this computer, … read into memory in 95 s (21 MB/s)`), and the diagnostics hold the
+computer's processor and memory, the speed of the USB port the stick is in, and how fast the stick read 32 MB.
+
 A stick **without** a memory partition (it is made at the first start) has kept nothing; the script says so, which
 is itself worth knowing. By hand, without the script: the partition is labelled `persistence`, and the logs are in
 `home/rw/table/.local/share/game-table-iso/` and `var/log/journal/rw/` on it.

@@ -66,7 +66,13 @@ NODE=/opt/game-table/node/linux-x64/node
 # white for a moment before that. The page tells the computer page, which writes the file.
 DRAWN="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-drawn"
 rm -f "$DRAWN"
-"$NODE" /usr/lib/game-table-iso/cover.mjs --until "$DRAWN" 2>&1 | stamp &
+# The cover says "Game Table is starting" with dots that move (D-543), and below it what this file holds: what the
+# session is doing about a browser that takes long. So nobody looks at a dark screen and wonders.
+SAYS="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-cover-says"
+: >"$SAYS"
+says() { printf '%s\n' "$@" >"$SAYS"; }
+"$NODE" /usr/lib/game-table-iso/cover.mjs --until "$DRAWN" --message "$SAYS" 2>&1 | stamp &
+(sleep 40; [ -e "$DRAWN" ] || [ -s "$SAYS" ] || says "This can take a few minutes on a slow stick.") &
 
 # The browser has loaded the starting page (D-541): the computer page writes this file when the page first asks it.
 ASKED="${XDG_RUNTIME_DIR:-/tmp}/game-table-iso-asked"
@@ -126,13 +132,21 @@ SOFTWARE="$HOME/.config/game-table-iso/browser-software"
     for i in $(seq 1 $((limit * 2))); do [ -e "$ASKED" ] && break; sleep 0.5; done
     if [ -e "$ASKED" ]; then
       mark "the browser has loaded the starting page (try $try)"
+      : >"$DRAWN" # (the cover goes, whatever the page says about its frames)
       [ "$try" = 3 ] && [ -n "$MODEL" ] && { mkdir -p "$(dirname "$SOFTWARE")"; printf '%s\n' "$MODEL" >"$SOFTWARE"; }
       exit 0
     fi
-    [ "$try" = 3 ] && { mark "the browser never loaded the starting page, also with software drawing: see browser.log"; exit 0; }
+    if [ "$try" = 3 ]; then
+      mark "the browser never loaded the starting page, also with software drawing: see browser.log"
+      # Said on the screen for as long as the computer is on (the first cover has gone by now, or goes soon).
+      says "The browser did not start on this computer." "Switch the computer off with its power button." "Then please send the stick's logs:" "games.skylar.technology/docs/install/usb-stick"
+      "$NODE" /usr/lib/game-table-iso/cover.mjs --until "$DRAWN" --message "$SAYS" --limit 86400000 2>&1 | stamp &
+      exit 0
+    fi
     try=$((try + 1))
     more=""; [ "$try" = 3 ] && more="--disable-gpu"
     mark "the browser has not loaded the starting page after $limit s: starting it anew (try $try${more:+, with software drawing})"
+    if [ -n "$more" ]; then says "The browser still shows nothing." "Starting it once more, with software drawing."; else says "The browser is taking long on this computer." "Starting it again."; fi
     : >"$AGAIN" # (the browser's end is not the table's end now)
     pkill -f -- "--user-data-dir=$PROFILE" 2>/dev/null
     for i in $(seq 1 20); do pgrep -f -- "--user-data-dir=$PROFILE" >/dev/null 2>&1 || break; sleep 0.25; done
@@ -161,6 +175,14 @@ export TABLE_NAME="${TABLE_NAME:-Game Table}"
   # The clock (D-417): the system clock from the network, the hardware clock never written ("System clock
   # synchronized: no" means the kernel doesn't write the RTC either).
   { echo "date -u: $(date -u +%FT%TZ)"; echo "clock-sync: $(cat /run/game-table-clock 2>/dev/null)"; timedatectl; chronyc -n tracking; } 2>&1 | sed 's/^/  clock: /'
+) &
+
+# The stick's files into memory (D-543), once the board is up and the start is over: games then open from memory. Only
+# with memory to spare; see the script.
+(
+  until [ -e "$ASKED" ] && (exec 3<>/dev/tcp/127.0.0.1/8080) 2>/dev/null; do sleep 2; done
+  sleep 30
+  /usr/lib/game-table-iso/warm 2>&1 | stamp
 ) &
 
 attempt=0

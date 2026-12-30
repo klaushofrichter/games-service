@@ -15,7 +15,7 @@ chown -R root:root /opt/game-table
 
 systemctl enable game-table-persistence.service
 # What a start looks like from inside, kept on the memory partition for a stick that does not get to the board (D-540).
-chmod 755 /usr/lib/game-table-iso/diagnostics
+chmod 755 /usr/lib/game-table-iso/diagnostics /usr/lib/game-table-iso/warm
 systemctl enable game-table-diagnostics.timer game-table-diagnostics-last.service
 # The system clock from the network, never the hardware clock (D-417): clock-sync measures with `chronyd -Q` and sets
 # the clock with `date`. No chrony daemon: as a daemon it marks the kernel's clock synchronised, and the kernel then

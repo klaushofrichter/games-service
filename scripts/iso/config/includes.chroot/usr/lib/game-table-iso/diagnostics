@@ -25,6 +25,20 @@ run() { timeout 10 "$@" 2>&1 | head -n "${LINES_MAX:-60}"; }
   echo "image built: $(cat /usr/lib/game-table-iso/build-time 2>/dev/null)   package: $(cat /opt/game-table/VERSION 2>/dev/null)"
   sec "kernel command line"; cat /proc/cmdline
   sec "the memory partition and the disks"; run lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,TRAN,RM,MOUNTPOINTS; run df -h /home /var/log/journal /run/live/persistence/* 2>/dev/null
+  sec "the computer"
+  echo "model: $(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | tr '\n' ' ')"
+  echo "processor: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2-) x $(nproc 2>/dev/null)"
+  grep -E '^(MemTotal|MemAvailable|Cached|SwapTotal):' /proc/meminfo
+  sec "the stick: how it is connected, and how fast it reads"
+  stick=$(lsblk -rno PKNAME,LABEL 2>/dev/null | awk '$2 == "GAMETABLE" { print $1; exit }')
+  if [ -n "$stick" ]; then
+    p=$(readlink -f "/sys/block/$stick/device"); while [ "$p" != / ] && [ ! -f "$p/speed" ]; do p=$(dirname "$p"); done
+    echo "/dev/$stick: $(cat "/sys/block/$stick/device/vendor" "/sys/block/$stick/device/model" 2>/dev/null | tr -s ' \n' ' '), USB at $(cat "$p/speed" 2>/dev/null || echo '?') Mbit/s, scheduler $(cat "/sys/block/$stick/queue/scheduler" 2>/dev/null)"
+    # 32 MB straight from the stick, past the kernel's memory: what a first read of a game costs. Read only.
+    run dd if="/dev/$stick" of=/dev/null bs=1M count=32 skip=$(( (up * 7) % 600 + 100 )) iflag=direct 2>&1 | tail -n 1
+  else
+    echo "(no disk with the volume GAMETABLE)"
+  fi
   sec "memory"; run free -m
   sec "units that failed"; run systemctl --failed --no-pager --no-legend
   sec "jobs still running"; run systemctl list-jobs --no-pager --no-legend

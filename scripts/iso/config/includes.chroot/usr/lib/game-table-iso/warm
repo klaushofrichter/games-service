@@ -1,0 +1,38 @@
+#!/bin/bash
+# Game Table's USB stick (D-543): reads the stick's files into the computer's memory once the board is up, when there
+# is memory to spare, so that games open from memory, not from a slow stick. Nothing is copied anywhere: the kernel
+# keeps what was read (its page cache) and lets go of it by itself when programs need the memory. The computer's own
+# disks are never touched. Run by the session as the user; what it says goes to the session's log.
+#   warm            read, if there is room
+#   warm --plan     only say what it would do
+# It keeps RESERVE_MB free for the table, the browser and the games beyond what it reads (Klaus: what the table needs
+# comes first, "any extra could be a cache"). GAME_TABLE_WARM=off in the session's environment switches it off.
+set -u
+RESERVE_MB="${GAME_TABLE_WARM_RESERVE_MB:-3072}"
+mem() { awk -v k="$1" '$1 == k ":" { printf "%d", $2 / 1024 }' /proc/meminfo; }
+total=$(mem MemTotal); free=$(mem MemAvailable)
+# The stick's system (one packed file on the medium) and what the table keeps on the stick's memory: the games and a
+# platform brought up to date. Not the browser's profile, not logs.
+files=()
+for f in /run/live/medium/live/*.squashfs /lib/live/mount/medium/live/*.squashfs; do [ -f "$f" ] && files+=("$f"); done
+home="${HOME:-/home/table}/.local/share/game-table"
+dirs=()
+for d in "$home/table-games" "$home/platform" "$home/runtime" "$home/repos"; do [ -d "$d" ] && dirs+=("$d"); done
+size_mb() { du -cm "$@" 2>/dev/null | tail -n 1 | cut -f1; }
+need=0
+[ "${#files[@]}" -gt 0 ] && need=$((need + $(size_mb "${files[@]}")))
+[ "${#dirs[@]}" -gt 0 ] && need=$((need + $(size_mb "${dirs[@]}")))
+echo "memory: $total MB in this computer, $free MB free; the stick's system and games are $need MB; kept free for the table: $RESERVE_MB MB"
+[ "${GAME_TABLE_WARM:-on}" = off ] && { echo "memory: not read into memory (switched off)"; exit 0; }
+[ "$need" -gt 0 ] || { echo "memory: nothing found to read into memory"; exit 0; }
+if [ $((free - need)) -lt "$RESERVE_MB" ]; then
+  echo "memory: not read into memory: $((free - need)) MB would stay free, less than $RESERVE_MB MB"
+  exit 0
+fi
+[ "${1:-}" = --plan ] && { echo "memory: would read $need MB into memory"; exit 0; }
+t0=$(date +%s.%N)
+# Quietly: after the others for the processor and, where the disk's scheduler knows of it, for the stick.
+for f in "${files[@]}"; do nice -n 19 ionice -c 3 cat "$f" >/dev/null 2>&1; done
+[ "${#dirs[@]}" -gt 0 ] && nice -n 19 ionice -c 3 find "${dirs[@]}" -type f -exec cat {} + >/dev/null 2>&1
+awk -v a="$t0" -v b="$(date +%s.%N)" -v n="$need" 'BEGIN { s = b - a; if (s < 0.01) s = 0.01; printf "memory: %d MB read into memory in %.0f s (%.0f MB/s); games open from memory now\n", n, s, n / s }'
+echo "memory: $(mem MemAvailable) MB free afterwards"
