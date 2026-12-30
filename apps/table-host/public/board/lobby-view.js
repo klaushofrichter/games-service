@@ -449,6 +449,29 @@ export function createLobby(ctx) {
     wheelRest = setTimeout(rest, 200);
   }, { passive: true });
 
+  // Two fingers sideways over the big picture move it as a finger on the screen does (D-547): a quarter of the way
+  // brings the next game, less goes back once they rest. One game for one move: what still arrives after that (a
+  // trackpad runs on by itself) does nothing until the fingers have been still for a moment.
+  let twoFingers = null, still = 0;
+  center.addEventListener("wheel", (e) => {
+    if (!parts || !e.target.closest?.(".sc-stage")) return;
+    const d = localFrame(parts.stage)(e.deltaX, e.deltaY);
+    if (!twoFingers) {
+      if (swipe || ctx.games.length < 2 || Math.abs(d.x) <= Math.abs(d.y) * 1.2) return;
+      twoFingers = swipe = { id: -1, dx: 0, way: 0, moving: true, dead: false, goes: undefined, stage: parts.stage, hero: parts.hero, width: parts.stage.clientWidth + PAGE_GAP, beside: null };
+      swipe.stage.classList.add("swiping");
+    }
+    const s = twoFingers;
+    clearTimeout(still);
+    still = setTimeout(() => {
+      twoFingers = null;
+      if (swipe === s && s.goes === undefined) settleSwipe(s, false);
+    }, 160);
+    if (swipe !== s || s.goes !== undefined) return;
+    swiped(s, Math.max(-s.width, Math.min(s.width, s.dx - d.x)));
+    if (Math.abs(s.dx) > s.width / 4) settleSwipe(s, true);
+  }, { passive: true });
+
   // ---------- the tour ----------
   // Nobody at the board for a while: the lobby shows its games one after another, until someone touches it. Not with
   // reduced motion, not under a window or the screensaver, and not on a page nobody sees.
