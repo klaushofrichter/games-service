@@ -229,6 +229,17 @@ try:
             board.mouse.up()
             wait(lambda: board.locator(".sc-stage.swiping, .sc-hero.beside").count() == 0, 3, "the swipe to come to rest")
             return beside
+        def fingers(way, each, times):
+            """Two fingers on a trackpad over the game in view: `times` moves of `each` px along the lobby's right (1) or left."""
+            box = board.locator(".sc-stage").bounding_box()
+            ux, uy = turned[a("GET", "/state")["frontEdge"]]
+            board.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            for _ in range(times):
+                board.mouse.wheel(ux * way * each, uy * way * each)
+                board.wait_for_timeout(16)
+            wait(lambda: board.locator(".sc-stage.swiping, .sc-hero.beside").count() == 0, 3, "the picture to come to rest")
+            board.wait_for_timeout(250)
+            return ribbon(board)["inView"]
         name = lambda i: games[i % len(games)]["name"]
         for edge in ("east", "north", "west", "south"):
             a("POST", "/face", {"edge": edge})
@@ -240,6 +251,10 @@ try:
             assert swipe(1, 330) == name(i) and ribbon(board)["inView"] == ids[i], f"facing {edge}: a swipe right did not go back"
             swipe(-1, 90)
             assert ribbon(board)["inView"] == ids[i], f"facing {edge}: a short, slow swipe changed the game"
+            # Two fingers on a trackpad do the same (D-547): one game for one move, however long it runs on.
+            assert fingers(1, 60, 14) == ids[(i + 1) % len(ids)], f"facing {edge}: two fingers did not bring the next game, and only that"
+            assert fingers(-1, 60, 14) == ids[i], f"facing {edge}: two fingers did not go back"
+            assert fingers(1, 20, 3) == ids[i], f"facing {edge}: two fingers a little way changed the game"
         swipe(-1, 120, steps=2, hold_ms=0)
         assert ribbon(board)["inView"] == ids[(i + 1) % len(ids)], "a flick did not bring the next game"
         swipe(1, 400, frm=".sc-cta button")
