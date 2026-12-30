@@ -192,7 +192,25 @@ if [ "$NEXTRA" -gt 0 ]; then
   for dir in "${EXTRA[@]}"; do
     case "$dir" in /*) ;; *) dir="${LOCAL_TABLE_CWD:-$PWD}/$dir" ;; esac
     [ -d "$dir/games" ] || { echo "--extra $dir: no games/ folder there" >&2; exit 1; }
-    for g in "$dir"/games/*/; do ln -sfn "$(cd "$g" && pwd)" "$GAMES_DIR/"; done
+    for g in "$dir"/games/*/; do
+      id="$(basename "$g")"
+      # A game in two places while it moves from one to the other (D-502, D-532): the newer version is used, the
+      # checkout named here if they are the same, since that one may be at work.
+      if [ -e "$GAMES_DIR/$id" ]; then
+        use="$(node -e '
+          const { readFileSync } = require("node:fs");
+          const { compareVersions } = require(process.argv[1]);
+          const [had, here] = process.argv.slice(2).map((d) => JSON.parse(readFileSync(d + "/manifest.json", "utf8")).version);
+          const other = compareVersions(had, here) > 0;
+          console.log((other ? "other" : "here") + " " + (other ? had + ", newer than " + here : here + " (the other one is " + had + ")"));
+        ' "$PWD/packages/protocol/src/game-version.ts" "$GAMES_DIR/$id" "${g%/}")" || use="here version unknown"
+        case "$use" in
+          other*) echo "$id is in two places: the built-in or earlier one is used, ${use#other } in $dir"; continue ;;
+          *) echo "$id is in two places: the one from $dir is used, ${use#here }" ;;
+        esac
+      fi
+      ln -sfn "$(cd "$g" && pwd)" "$GAMES_DIR/"
+    done
     echo "Extra games from $dir ($(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')): $(cd "$dir/games" && ls -d */ | tr -d / | tr '\n' ' ')"
   done
   export GAMES_DIR

@@ -11,13 +11,13 @@ request.
   `https://games.skylar.technology/llms.txt`; this page at
   `https://games.skylar.technology/docs/game-development.md`, and with the index and the Docker runbook in one file at
   `https://games.skylar.technology/llms-full.txt`.
-- **Example game repository:** [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) (public): Chess, Backgammon, Skat and others in a repository of their own, with
+- **Example game repository:** [`klaushofrichter/extra-games`](https://github.com/klaushofrichter/extra-games) (public): Backgammon, Skat, Mahjong and others in a repository of their own, with
   the test setup and CI against this repository (section 15).
 - **Reference games:** [Coin Flip](https://github.com/klaushofrichter/minor-games/tree/main/games/coin-flip) in minor-games
   (the smallest complete game: simultaneous turns, timers, statistics, players joining mid-game); in this repository
-  `games/four-in-a-row` (two players, moves by touch on a board that turns to the next one), `games/pachisi` (turns,
-  dice, moves made by touching the board), `games/holdem` (private cards, AI styles, a skippable wait, sounds),
-  `games/roulette` (simultaneous betting, AI styles). Read one of them next to this page.
+  `games/four-in-a-row` (two players, moves by touch on a board that turns to the next one), `games/chess` (pieces
+  tapped or dragged, clocks, an AI engine in a worker), `games/pachisi` (turns, dice, moves made by touching the
+  board), `games/holdem` (private cards, AI styles, a skippable wait, sounds), `games/roulette` (simultaneous betting, AI styles). Read one of them next to this page.
 
 ## Contents
 
@@ -1031,7 +1031,8 @@ my-games/
 ```
 
 - Rules import `@game-table/sdk` by name. The host maps it to its own SDK, so the same code runs on every table.
-- A game id must not be a built-in game's or another repository's.
+- A game id must not be a built-in game's or another repository's. The one exception is a game on its way from one
+  package to another, in both for a while: the newer version is used, and the built-in one if they are the same (D-502).
 - Test against games-service `main` regularly (a weekly scheduled check is a good idea): platform changes show up
   there first.
 - An optional hook a game uses must be one the tables have. New hooks are optional, so an older host simply does not

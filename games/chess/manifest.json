@@ -1,0 +1,59 @@
+{
+  "id": "chess",
+  "name": "Chess",
+  "version": "2026.12.29.1",
+  "sdk": "^0.1",
+  "description": "Classic chess for two, played on the board: tap a piece, then its square, or drag it there. Chess clocks from bullet to classical, or none. AI players at a strength you choose, with the game's own engine, Stockfish or the Lichess cloud.",
+  "players": [2],
+  "turnModel": "sequential",
+  "seatLayouts": [2],
+  "edges": ["north", "south"],
+  "localSeat": "south",
+  "seatConstraints": null,
+  "dynamicPlayers": false,
+  "saveGame": false,
+  "settings": [
+    { "key": "timeControl", "type": "enum", "values": ["no clock", "1+0", "3+2", "5+3", "10+0", "10+5", "15+10", "30+0"], "default": "no clock", "label": "Time control (minutes + seconds per move)" },
+    { "key": "whiteSeat", "type": "enum", "values": ["south", "north", "random"], "default": "south", "label": "White plays from" },
+    { "key": "aiEval", "type": "enum", "values": ["off", "on"], "default": "off", "label": "Show the AI's evaluation of its moves" }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [
+      { "key": "engine", "type": "enum", "values": ["own engine", "Stockfish (stockfish.online)", "Lichess cloud"], "default": "own engine", "label": "Engine",
+        "labels": { "own engine": "Own engine", "Stockfish (stockfish.online)": "Stockfish (online)", "Lichess cloud": "Lichess cloud (online)" },
+        "hints": {
+          "own engine": "The game's own: plays at the level below, also without the internet.",
+          "Stockfish (stockfish.online)": "Very strong at every level: a higher one only looks deeper. Without an answer the own engine moves.",
+          "Lichess cloud": "Knows openings and endgames people have analysed; the own engine plays the rest at the level below."
+        } },
+      { "key": "elo", "type": "int", "min": 400, "max": 2200, "step": 100, "default": 1200, "label": "Level (Elo)",
+        "hints": {
+          "400": "A beginner: often overlooks a piece.",
+          "800": "Knows the rules well, and still makes clear mistakes.",
+          "1200": "Plays at home now and then: few clear mistakes, short plans.",
+          "1600": "A club player: rarely gives anything away.",
+          "2000": "A strong club player: no mistakes on purpose, and it thinks longest."
+        } }
+    ],
+    "notice": "Online engines need the table host on the internet; without an answer in 10 s the own engine moves. Stockfish (GPL-3.0, https://stockfishchess.org) runs at https://stockfish.online, free for non-commercial use (https://stockfish.online/LICENSE); its search depth (6–15) follows the Elo, and even 6 is strong. Lichess cloud gives the evaluations of positions players have analysed on https://lichess.org (free, open source, AGPL-3.0), and perfect moves from its tablebase with 7 pieces or fewer; in other positions the own engine plays at the Elo chosen.",
+    "hostConfig": [],
+    "timeoutSeconds": 30,
+    "worker": true
+  },
+  "simulation": {
+    "supported": true,
+    "headless": true
+  },
+  "remoteBoardControl": true,
+  "boardIntents": ["move"],
+  "lobbyButton": "top-right",
+  "viewer": { "columns": [{ "key": "san", "label": "Move" }, { "key": "clock", "label": "Clock after" }] },
+  "permissions": [],
+  "poster": {
+    "wide": "assets/lobby/wide.webp",
+    "square": "assets/lobby/square.webp",
+    "card": "assets/lobby/card.webp",
+    "tagline": "The oldest duel at the table, with a clock if you like."
+  }
+}
