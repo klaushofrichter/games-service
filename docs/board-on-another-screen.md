@@ -238,7 +238,7 @@ To measure, on a mini PC and on a MacBook, with the heaviest public games:
 `scripts/e2e/board_moves.py` (D-535) plays the moves with two browsers, Chromium as the table's computer and WebKit at
 a tablet's size as the screen, and a phone as a player where it matters. After every step it looks at every board
 window: each must show the board, or say where the board is and offer *Show the board here*; and the board never
-shows twice. All eleven scenarios take about 75 seconds together.
+shows twice. All thirteen scenarios take about two minutes together.
 
 | Scenario | What it plays | Section 4 |
 | --- | --- | --- |
@@ -250,7 +250,9 @@ shows twice. All eleven scenarios take about 75 seconds together.
 | `both` | Both closed: a game of AI players goes on; the board comes back on either side | 8 |
 | `returns` | The remembered screen returns without the link; a second screen takes the board; its hand-back | 9, 10 |
 | `restart` | The table started again while the screen has the board | 13 |
-| `remote` | A watcher from afar (through a game service) stays, with their remote place, while the board moves and comes back | 17 |
+| `watcher` | A watcher from afar (through a game service) stays, with their remote place, while the board moves and comes back; a second one is invited from the screen | 17 |
+| `player` | A remote player keeps her seat, board and deck while the board moves during the game, and while it is shown nowhere | 17 |
+| `transitions` | A watcher takes an AI player's seat and plays, then goes back to watching: done once on the screen and once on the computer, with a move of the board while she plays | 17 |
 | `windows` | An exchange window that holds the game, open on the computer or on the screen, when the board moves or the screen closes: it closes, the game goes on | (D-357) |
 | `quit` | *Quit the table* from the screen: the table stops, the screen says that it is gone | 12 |
 
