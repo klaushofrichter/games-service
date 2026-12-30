@@ -471,7 +471,7 @@ function noticeDialog(title, text, okLabel = "OK") {
  * --all-games or --extra) run those clones at their branches, not what GitHub has. The other games' repositories too
  * (D-289): those the service delivers (its configured repositories, as GitHub has them now) and those the packages'
  * starter downloaded, each with its branch, and the packages it installed with a game key (D-362: as released then, not
- * GitHub as it is now). Each game with its version, and games-service with the platform's: versions
+ * GitHub as it is now); those two as one number, with the list folded (D-551). Each game with its version, and games-service with the platform's: versions
  * people compare, not commits (D-290). The service's arrive a moment after the board starts, so an open notice fills
  * in as they come. Shown after the board starts, until dismissed; it comes back only when what it says
  * changes (another branch, the service back). Not on a remote board.
@@ -489,8 +489,8 @@ function localNoticeBody() {
     return g ? `${esc(g.name)} <span class="version">${esc(g.version)}</span>` : esc(id);
   };
   const service = noService
-    ? `<p><b>No Game Table service.</b> This table runs on its own, without the service and its console: only people here can join,
-        by the QR code on this network. Remote players and watchers can't join, and there are no invites.</p>`
+    ? `<p><b>No Game Table service.</b> This table runs on its own: people here join by the QR code, on the same network.
+        Remote players and watchers can't join.</p>`
     : "";
   const repoLine = (r) =>
     `<li><b>${esc(r.name)}</b>${r.platform && localNoticePlatform ? ` ${esc(localNoticePlatform)}` : ""}${r.branch ? ` · branch <code>${esc(r.branch)}</code>` : ""}${r.changed ? ", with changes not committed" : ""}<br><span class="faint">${r.games.map(named).join(", ")}</span></li>`;
@@ -516,16 +516,20 @@ function localNoticeBody() {
           comes to this table when the service has it.</p><ul class="local-checkouts">${served.map(repoLine).join("")}</ul>`
       : `<p><b>Other games come from the Game Table service</b>: the repositories configured there, as GitHub has them now.
           They show up here as they arrive.</p>`;
-  const downloaded = byRepo("download");
-  const downloads = downloaded.length
-    ? `<p><b>Games downloaded from GitHub</b> when this table started.</p><ul class="local-checkouts">${downloaded.map(repoLine).join("")}</ul>`
-    : "";
-  const packaged = byRepo("package");
-  const packages = packaged.length
-    ? `<p><b>Games installed from packages</b> of the Game Table service (a game key): each as it was released when it was
-        downloaded, not GitHub as it is now.</p><ul class="local-checkouts">${packaged.map(repoLine).join("")}</ul>`
-    : "";
-  return `${service}${clones}${downloads}${packages}${fromService}`;
+  // What the packages' starter brought (D-551): how many games are here and that they stay up to date, the list with the
+  // versions on a tap. Not "downloaded when this table started": without the internet they are those from before, and
+  // on the USB stick those that came with it. The built-in games are kept up to date the same way (D-502).
+  const downloaded = byRepo("download"), packaged = byRepo("package");
+  let own = "";
+  if (downloaded.length || packaged.length) {
+    const builtIn = games.filter((g) => !g.repo && !checkouts.some((c) => c.games.includes(g.id))).map((g) => g.id);
+    const lines = [...(builtIn.length ? [{ name: "Built in", games: builtIn }] : []), ...downloaded, ...packaged.map((r) => ({ ...r, name: `${r.name} (game key)` }))]
+      .map((r) => (r.branch === "production" ? { ...r, branch: "" } : r));
+    const n = lines.reduce((sum, r) => sum + r.games.length, 0);
+    own = `<p><b>${n} games are on this computer.</b> When the table starts with the internet, it looks for newer versions of them.</p>
+      <details><summary>Games and versions</summary><ul class="local-checkouts">${lines.map(repoLine).join("")}</ul></details>`;
+  }
+  return `${service}${clones}${own}${fromService}`;
 }
 function showLocalNotice() {
   if (localNotice) return putHtml(localNotice, localNoticeBody());
