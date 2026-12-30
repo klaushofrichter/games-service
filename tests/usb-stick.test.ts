@@ -556,3 +556,18 @@ describe("the browser works in memory (D-546)", () => {
     expect(hook).toContain("systemctl enable game-table-browser.service");
   });
 });
+
+describe("pedals and the screen's size on the stick (D-549)", () => {
+  const root = "scripts/iso/config/includes.chroot";
+  it("lets the board's browser open the GE150 Pro, and nothing else, without asking", () => {
+    const rules = read(`${root}/etc/udev/rules.d/70-game-table-pedals.rules`).split("\n").filter((l) => l && !l.startsWith("#"));
+    expect(rules).toEqual(['SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5703", MODE="0660", TAG+="uaccess"']);
+    const policy = JSON.parse(read(`${root}/etc/chromium/policies/managed/game-table.json`));
+    expect(policy).toEqual({ WebHidAllowDevicesForUrls: [{ devices: [{ vendor_id: 0x0483, product_id: 0x5703 }], urls: ["http://localhost:8080", "http://127.0.0.1:8080"] }] });
+  });
+  it("writes the screen's size into the session's log", () => {
+    const line = read(`${root}/usr/lib/game-table-iso/session`).match(/awk '([^']+\*[^']+)'/)![1];
+    const out = execFileSync("awk", [line], { input: "Screen 0: minimum 320 x 200, current 2560 x 1600\neDP-1 connected primary 2560x1600+0+0 (normal) 344mm x 215mm\n   2560x1600    120.00*+  60.00\n   1920x1080     60.00\nHDMI-1 disconnected (normal)\n", encoding: "utf8" });
+    expect(out.trim()).toBe("eDP-1 2560x1600");
+  });
+});
