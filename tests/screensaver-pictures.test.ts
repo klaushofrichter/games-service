@@ -23,7 +23,7 @@ describe("the screensaver's pictures (D-435)", () => {
       expect(buf.subarray(0, 4).toString("latin1")).toBe("RIFF");
       expect(buf.subarray(8, 12).toString("latin1")).toBe("WEBP");
     }
-    // Small enough to come with every table host (nineteen pictures; the JPEGs are about 6 MB together).
+    // Small enough to come with every table host (twenty pictures; the JPEGs are about 6 MB together).
     const total = files.reduce((s, f) => s + statSync(join(HOST_DIR, f)).size, 0);
     expect(total).toBeLessThan(3 * 1024 * 1024);
   });

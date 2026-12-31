@@ -67,6 +67,7 @@ export const WALLPAPERS = [
   "game-table-skat-court",
   "game-table-freecell-castle",
   "game-table-roulette-noir",
+  "game-table-roulette-velvet",
   "game-table-backgammon",
   "game-table-chess",
   "game-table-copper-pipes",
