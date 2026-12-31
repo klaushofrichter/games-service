@@ -82,6 +82,8 @@ const EXTERNAL = new Set([
   "https://youtu.be/YgQ2HXuFt4E", // Leeward, a match with commentary (D-552)
   "https://youtu.be/9J8blBodSqc", // Copper Pipes, a match with commentary (D-554)
   "https://youtu.be/Iq3e5jkBL_w", // Lights On, a match with commentary (D-554)
+  "https://youtu.be/WurSKieK65c", // Orbit Burn, a race with commentary (D-555)
+  "https://youtu.be/0hDpkBniQ6s", // Nebula Express, a match with commentary (D-555)
   "https://youtu.be/pz2sNI6OlaE", // Hold'em on the night train, the introduction (D-471)
 ]);
 
