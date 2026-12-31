@@ -78,5 +78,5 @@ export function whoBet(id, bets, asks = []) {
   }
   return [...out.values()].filter((b) => b.amount > 0).sort((a, b) => (a.note ? 1 : 0) - (b.note ? 1 : 0) || (a.on ? 1 : 0) - (b.on ? 1 : 0) || b.amount - a.amount);
 }
-/** How many chips an amount takes, at least. */
-export const chipsOf = (amount) => { let n = 0; for (const v of [500, 100, 50, 10]) { n += Math.floor(amount / v); amount %= v; } return n; };
+/** The chips that make up an amount, the largest first. @param {number} amount @returns {number[]} */
+export const chipsOf = (amount) => { const out = []; for (const v of [500, 100, 50, 10]) for (; amount >= v; amount -= v) out.push(v); return out; };

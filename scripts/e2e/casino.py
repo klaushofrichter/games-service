@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 a = table_api(BASE, KEY)
 mid = lambda e: (lambda b: (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2))(e.bounding_box())
 WIDE = "() => [...document.querySelectorAll('.cd *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => e.className || e.tagName).concat(document.documentElement.scrollWidth > innerWidth ? ['the page'] : [])"
+ONE = ".cs-chips > .cs-chip[data-seat='SEAT'], .cs-wait > .cs-chip[data-seat='SEAT'], .cs-held > .cs-chip[data-seat='SEAT']"
 CHIPS = "() => [...document.querySelectorAll('.cs-chips .cs-chip')].length"
 
 
@@ -60,11 +61,11 @@ def main():
             wait(lambda: heard() and heard()["track"] in {"velvet": ("salon", "harbour", "midnight"), "silver": ("piano", "closing", "cafe")}[os.environ.get("LOOK", "velvet")] and heard()["room"], 8, "the music")
             t0 = heard()["at"]
             wait(lambda: heard()["at"] > t0 + 1, 8, "the music to go on")
-            a("POST", "/game/prefs", {"prefs": {"background": "room"}})
+            a("POST", "/game/prefs", {"prefs": {"music": "off"}})
             wait(lambda: heard()["track"] is None and heard()["room"], 5, "the room alone")
-            a("POST", "/game/prefs", {"prefs": {"background": "off"}})
-            wait(lambda: heard()["room"] is None and heard()["level"] == 0, 5, "silence")
-            a("POST", "/game/prefs", {"prefs": {"background": "music"}})
+            a("POST", "/game/prefs", {"prefs": {"music": "off", "room": "off"}})
+            wait(lambda: heard()["room"] is None and heard()["music"] == 0, 5, "silence")
+            a("POST", "/game/prefs", {"prefs": {"music": "quiet", "room": "quiet"}})
             wait(lambda: heard()["track"], 5, "the music again")
             # One piece fades into the next.
             first = heard()["track"]
@@ -78,7 +79,7 @@ def main():
             tray = lambda n: board.locator(f".cs-tray[data-seat='{seat[n]}']")
             cell = lambda n: board.locator(f".cs-cloth [data-n='{n}']")
             view = lambda d: d.locator(".cd-pts b").inner_text()
-            wait(lambda: board.locator(".cs-tray.ready").count() == 4, 12, "the AI players to bet")
+            wait(lambda: board.locator(".cs-tray.ready").count() == 4, 30, "the AI players to bet, one chip after the other")
             board.wait_for_timeout(900)
             before = board.evaluate(CHIPS)
 
@@ -121,13 +122,39 @@ def main():
             own = board.locator(f".cs-chips .cs-chip.own[data-seat='{seat['Klaus']}']")
             red = mid(board.locator(".cs-cell em.red"))
             for answer, lies in (("no", "17"), ("yes", "red")):
+                board.wait_for_timeout(700)  # (it may still be gliding back)
                 pull(board, mid(own), red)
                 klaus.locator(".cd-ask", has_text="Move 100 from 17 to Red").wait_for()
-                wait(lambda: board.locator(".cs-chips .leaving").count() == 1, 3, "the old bet, faintly")
+                wait(lambda: board.locator(".cs-ring").count() == 1, 3, "a ring where the bet was")
+                chips = board.locator(ONE.replace("SEAT", str(seat["Klaus"]))).evaluate_all("(l) => l.map((e) => [e.className, e.dataset.spot, e.parentElement.className, e.textContent])")
+                assert len(chips) == 1, f"the chip is there twice: {chips}"
                 board.wait_for_timeout(300)
                 board.screenshot(path=f"{OUT}/asking.png")
                 klaus.click(f".cd-ask [data-yes={answer}][data-ask]")
                 wait(lambda: own.evaluate_all("(l) => l.map((e) => e.dataset.spot)") == [lies], 4, f"the chip on {lies} after {answer}")
+            # Pulled off the cloth the chip waits beside the tray: one chip, never two, whatever is said.
+            one = ONE.replace("SEAT", str(seat["Klaus"]))
+            most = lambda ms: board.evaluate("([q, ms]) => new Promise((ok) => { let m = 0; const t0 = performance.now(), f = () => { m = Math.max(m, [...document.querySelectorAll(q)].filter((e) => getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity > 0.05).length); performance.now() - t0 < ms ? requestAnimationFrame(f) : ok(m); }; f(); })", [one, ms])
+            for answer in ("no", "yes"):
+                board.wait_for_timeout(700)
+                pull(board, mid(own), (870, 910))
+                assert most(900) == 1, "the chip moved twice"
+                klaus.locator(".cd-ask", has_text="Take 100 off Red").wait_for()
+                assert board.locator(".cs-wait > .cs-chip").count() == 1 and board.locator(".cs-ring").count() == 1
+                board.screenshot(path=f"{OUT}/beside.png")
+                klaus.click(f".cd-ask [data-yes={answer}][data-ask]")
+                assert most(900) == 1, f"the chip was there twice after {answer}"
+                wait(lambda: board.locator(one).count() == (1 if answer == "no" else 0) and board.locator(".cs-ring").count() == 0, 3, f"the chip after {answer}")
+            wait(lambda: view(klaus) == "1000", 3, "the points to be back")
+            # What can't be is said in the player's own field.
+            pull(board, mid(tray("Klaus").locator("[data-v='100']")), red)
+            klaus.click(".cd-ask [data-yes=yes][data-ask]")
+            wait(lambda: view(klaus) == "900", 3, "the bet on red")
+            pull(board, mid(tray("Klaus").locator("[data-v='100']")), mid(board.locator("[data-s=black]")))
+            board.locator(f".cs-seats [data-of='{seat['Klaus']}'] .cs-why", has_text="together").wait_for()
+            assert board.locator(".toast").count() == 0, "the table says it, too"
+            board.screenshot(path=f"{OUT}/refused.png")
+            assert most(700) <= 2
             # Two hands at once: two players each drag a chip of their own.
             cdp = board.context.new_cdp_session(board)
             hands = [(mid(tray("Klaus").locator("[data-v='10']")), mid(cell(5))), (mid(tray("Mira").locator("[data-v='50']")), mid(cell(32)))]
@@ -242,12 +269,13 @@ def main():
 
             for n in range(2):
                 board.locator(".cs-hub [data-do=spin]").click()
-                board.locator(".cs-sign.near", has_text="No more bets").wait_for(timeout=12000)
+                cutoff = "Rien ne va plus" if os.environ.get("LOOK") == "silver" else "No more bets"
+                board.locator(".cs-sign.near", has_text=cutoff).wait_for(timeout=12000)
                 if n == 0:
                     board.wait_for_timeout(3500)
                     board.screenshot(path=f"{OUT}/run.png")
                 assert "No more bets" in klaus.locator(".cd-say").inner_text()
-                assert board.locator(".cs-sign.near").inner_text().startswith("No more bets")
+                assert board.locator(".cs-sign.near").inner_text().startswith(cutoff)
                 board.locator(".cs-number").wait_for(timeout=16000)
                 board.wait_for_timeout(500)
                 board.screenshot(path=f"{OUT}/number-{n}.png")
@@ -255,6 +283,7 @@ def main():
                 # The slip: bet by bet, and what each player won or lost; a tapped line shows its chips and whose they were.
                 slip = board.locator(".cs-bill.out")
                 slip.wait_for(timeout=9000)
+                assert board.locator(".cs-seats em").count() >= 5, "the name fields say what the spin brought"
                 board.wait_for_timeout(800)
                 slip.locator("[data-by=bets]").click()
                 line = slip.locator(".cs-rows > button", has_text="Klaus" if n == 0 else "").first
@@ -280,22 +309,18 @@ def main():
                     card.click()
                 assert board.locator(".cs-people button").count() == 0
                 if n == 0:
+                    klaus.screenshot(path=f"{OUT}/klaus-stats.png", full_page=True)
+                    assert board.locator(".cs-cell.win").get_attribute("data-n") == won
                     slip.locator("[data-slip=close]").click()
                     wait(lambda: not board.locator(".cs-bill").is_visible() and board.locator(".cs-chips .past").count() == 0, 3, "the slip to slide back")
-                    board.locator(".cs-pull").click()
-                    slip.wait_for()
-                assert board.locator(".cs-cell.win").get_attribute("data-n") == won
-                assert won in board.locator(".cs-sign.near .cs-say").inner_text(), "the sign doesn't say the number"
-                if n == 0:  # (after the last spin the phone goes to its results)
-                    wait(lambda: won in klaus.locator(".cd-say").inner_text(), 3, "the number on the phone")
+                assert n == 0 or won in board.locator(".cs-sign.near .cs-say").inner_text(), "the sign doesn't say the number"
                 if n < 1:
-                    slip.locator("[data-do=next]").wait_for(timeout=9000)
-                    if n == 0:
-                        klaus.screenshot(path=f"{OUT}/klaus-stats.png", full_page=True)
+                    # Put away, it opened the next round; the tab at the frame brings it back.
+                    board.locator(".cs-hub [data-do=spin]").wait_for(timeout=5000)
+                    board.locator(".cs-slot:not(.right) .cs-pull").click()
+                    slip.wait_for()
                     past = board.locator(".cs-chips .past").count()
-                    slip.locator("[data-do=next]").click()
-                    slip.locator("[data-do=spin]").wait_for(timeout=5000)
-                    wait(lambda: board.locator(".cs-tray.ready").count() >= 5, 12, "the AI players to bet again")
+                    wait(lambda: board.locator(".cs-tray.ready").count() >= 5, 30, "the AI players to bet again")
                     # Still looking back: the new bets lie there only when the slip is put away.
                     assert board.locator(".cs-chips .past").count() == past and board.locator(".cs-chips .cs-chip:not(.past)").count() == 0
                     assert "Looking back" in board.locator(".cs-sign.near").inner_text()
@@ -321,6 +346,25 @@ def main():
                     assert mine.evaluate("(e) => e.same") == 1, "the first card was made anew"
                     board.wait_for_timeout(300)
                     board.screenshot(path=f"{OUT}/cards.png")
+            # The evening is over: the winner's slip from the right, and both can be brought back.
+            final = board.locator(".cs-final.out")
+            final.wait_for(timeout=9000)
+            board.wait_for_timeout(2600)
+            board.screenshot(path=f"{OUT}/final.png")
+            assert "tonight" in final.locator(".cs-bank").inner_text()
+            for k in ("bank", "top", "fav"):
+                final.locator(f"[data-key={k}]").click()
+                final.locator(".cs-more").wait_for()
+            final.locator(".cs-podium .top").click()
+            board.wait_for_timeout(300)
+            board.screenshot(path=f"{OUT}/final-player.png")
+            final.locator("[data-close]").click()
+            board.locator(".cs-pull.right.show").wait_for()
+            slip.locator("[data-slip=close]").click()
+            board.locator(".cs-slot:not(.right) .cs-pull.show").click()
+            slip.wait_for()
+            board.locator(".cs-pull.right.show").click()
+            final.wait_for()
             board.locator("#stats-button").wait_for(timeout=15000)
             board.wait_for_timeout(500)
             board.screenshot(path=f"{OUT}/end.png")

@@ -10,11 +10,14 @@ const STEP = (2 * Math.PI) / 37, DT = 1 / 480, BALL = 0.021, TAU = 2 * Math.PI;
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const mod = (x, m) => ((x % m) + m) % m;
 
-/** One run on a wheel. `rotor0`: how it stands. Gives a sample every 1/120 s: [ball angle, radius, height, rotor angle], and what was hit. */
-export function run(seed, rotor0, wheel = "velvet") {
+/** One run on a wheel. `rotor0`: how it stands; `from`: a ball that runs already, { th, w }. Gives a sample every 1/120 s: [ball angle, radius, height, rotor angle], and what was hit. */
+export function run(seed, rotor0, wheel = "velvet", from = null) {
   const R = WHEELS[wheel], mid = (R.pocketOut + R.pocketIn) / 2;
   const rnd = rng(seed), out = [], hits = [];
   let th = rnd() * TAU, r = R.track, w = 10 + rnd() * 3.4, vr = 0, z = 0, vz = 0, rot = rotor0, wr = -2.5 - rnd() * 0.6, still = 0, left = false, last = -1, hops = 0;
+  // (Where a running ball slows down is never quite the same: so every number can still come.)
+  const drag = from ? 0.9 + rnd() * 0.2 : 1;
+  if (from) { th = from.th; w = from.w; }
   const G = 5.4, GZ = 7.5, idle = -0.55;
   for (let k = 0; k < 480 * 22; k++) {
     const t = k * DT;
@@ -23,7 +26,7 @@ export function run(seed, rotor0, wheel = "velvet") {
     const air = z > 0.002;
     if (r >= R.lip && !left) {
       // On the track: rolling friction and air; it leaves when it is too slow for the slope.
-      w -= (0.26 + 0.036 * w * w) * DT;
+      w -= drag * (0.26 + 0.036 * w * w) * DT;
       if (w * w * r < G) { left = true; hits.push([t, "leave", 0.2]); }
       r = R.track + 0.004 * Math.sin(th * 2 + 1) * Math.min(1, 6 / w);
     } else if (r > R.rotor) {
@@ -70,9 +73,13 @@ export function run(seed, rotor0, wheel = "velvet") {
   return { samples: out, hits, hops, pocket: last, seconds: out.length / 4 / 120 };
 }
 /** A run that ends in `number`, no longer than `longest` seconds, and in which the ball hops before it lies: one that drops in at once is dull (Klaus). */
-export function runTo(number, seed, rotor0, wheel, longest = 12.4) {
-  for (let i = 0; i < 3000; i++) { const x = run(seed + i * 7919, rotor0, wheel); if (x.pocket >= 0 && ORDER[x.pocket] === number && x.seconds < longest && (x.hops > 1 || i > 1500)) return { ...x, tried: i + 1 }; }
+export function runTo(number, seed, rotor0, wheel, longest = 12.4, from = null) {
+  for (let i = 0; i < 3000; i++) { const x = run(seed + i * 7919, rotor0, wheel, from); if (x.pocket >= 0 && ORDER[x.pocket] === number && x.seconds < longest && (x.hops > 1 || i > 1500)) return { ...x, tried: i + 1 }; }
   return null;
 }
-/** The turning wheel left alone (radians a second, to the left): ever slower, and after about a minute it stands. */
-export const slower = (turn, dt) => Math.min(0, turn + (0.006 - 0.025 * turn) * dt);
+/** The turning wheel left alone (radians a second, to the left): ever slower, and after half a minute it stands. */
+export const slower = (turn, dt) => Math.min(0, turn + (0.02 - 0.055 * turn) * dt);
+/** While last bets are taken the ball keeps its place at the rim, a little slower every second: so fast it is after t seconds, and so far it has come. */
+const FAST = 15, CALM = 11.6, OVER = 8;
+export const rollSpeed = (t) => FAST - ((FAST - CALM) * Math.min(t, OVER)) / OVER;
+export const rollAngle = (t) => { const k = Math.min(t, OVER); return FAST * k - ((FAST - CALM) * k * k) / (2 * OVER) + CALM * Math.max(0, t - OVER); };

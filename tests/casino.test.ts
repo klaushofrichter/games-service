@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ORDER, pays, SPOTS, spotAt, SIZE, chipsOf, colorOf, whoBet } from "../games/casino/assets/spots.js";
-import { run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
+import { rollAngle, rollSpeed, run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
 import { CHARACTERS, FACES } from "../games/casino/people.ts";
 import { betsOf } from "../games/casino/ai/agent.ts";
 import type { State } from "../games/casino/rules.ts";
@@ -46,13 +46,22 @@ describe("the ball", () => {
       expect(r.hops).toBeGreaterThan(1);
     }
   });
-  it("lets the wheel come to rest about a minute after the ball", () => {
+  it("lets the wheel come to rest within half a minute after the ball", () => {
     for (const seed of [1, 2, 3]) {
       const s = run(seed, 0).samples, k = s.length - 4;
       let turn = (s[k + 3]! - s[k - 1]!) * 120, t = 0;
       expect(turn).toBeLessThan(-0.5);
       for (; turn && t < 200; t += 1 / 60) turn = slower(turn, 1 / 60);
-      expect(t).toBeGreaterThan(40); expect(t).toBeLessThan(80);
+      expect(t).toBeGreaterThan(14); expect(t).toBeLessThan(30);
+    }
+  });
+  it("goes on from a ball that runs already, to any number, without a jump", () => {
+    for (const wheel of Object.keys(WHEELS)) for (const t of [0.5, 4, 8, 9]) for (let n = 1; n < 37; n += 5) {
+      const from = { th: rollAngle(t) % 6.283, w: rollSpeed(t) }, r = runTo(n, 77 + n, n, wheel, undefined, from)!;
+      expect(r, `${wheel} ${t} ${n}`).toBeTruthy();
+      expect(ORDER[r.pocket]).toBe(n);
+      expect(Math.abs(r.samples[0]! - from.th)).toBeLessThan(0.1);
+      expect(r.seconds * 1000).toBeLessThan(SPIN_MS - 1000);
     }
   });
   it("favours no pocket", () => {
@@ -282,7 +291,7 @@ it("says who has bet on a field, and on a number's lines", () => {
   const asks = [{ seat: 1, from: "red", to: "16", amount: 60 }, { seat: 0, from: null, to: "16", amount: 10 }];
   expect(whoBet("red", bets, asks).map((b) => [b.amount, b.note])).toEqual([[40, ""], [60, "about to move"]]);
   expect(whoBet("16", bets, asks).slice(2).map((b) => [b.seat, b.amount, b.note])).toEqual([[1, 60, "from Red, waiting for a yes"], [0, 10, "waiting for a yes"]]);
-  expect([10, 100, 500, 600, 660, 40].map(chipsOf)).toEqual([1, 1, 1, 2, 4, 4]);
+  expect([10, 500, 20, 660].map(chipsOf)).toEqual([[10], [500], [10, 10], [500, 100, 50, 10]]);
   expect(whoBet("0", bets)).toEqual([]);
 });
 

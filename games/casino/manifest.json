@@ -22,9 +22,9 @@
     { "key": "bettingSeconds", "type": "int", "min": 0, "max": 180, "step": 5, "default": 0, "label": "Seconds to bet (0 = until all are ready)" },
     { "key": "resultSeconds", "type": "int", "min": 0, "max": 60, "default": 12, "label": "Next spin after seconds (0 = wait)" },
     {
-      "key": "confirm", "type": "enum", "values": ["auto", "yes", "no"], "default": "auto", "label": "Chips moved on the board need a yes on the phone",
+      "key": "confirm", "type": "enum", "values": ["auto", "yes", "no"], "default": "auto", "label": "Ask the phone about moved chips",
       "labels": { "auto": "Automatic", "yes": "Yes", "no": "No" },
-      "hints": { "auto": "Only when more than one person sits at the table. AI players and remote players don't count.", "yes": "Always, also when you play alone.", "no": "Never: what lies on the cloth counts." }
+      "hints": { "auto": "Only with two or more people at the table; AI and remote players don't count.", "yes": "Always, also when you play alone.", "no": "Never: chips count at once." }
     },
     { "key": "credit", "type": "bool", "default": true, "label": "The house lends points to whoever runs out" }
   ],

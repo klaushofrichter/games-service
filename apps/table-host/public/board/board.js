@@ -2926,11 +2926,12 @@ function controlSeats() {
 }
 
 /** Send an intent for the player in `seat`, made by touching the board. Resolves { ok, reason }; a rejection toasts. */
-function boardAct(seat, name, payload) {
+/** `quiet`: the game says itself why something can't be, where it belongs (Casino: in the player's name field, D-565). */
+function boardAct(seat, name, payload, { quiet = false } = {}) {
   const p = state?.players.find((x) => x.seat === seat);
   if (!p) return Promise.resolve({ ok: false, reason: "nobody sits there" });
   return wsSend("game", "intent", { playerId: p.id, name, payload }).then((r) => {
-    if (!r.ok && r.reason) toast(r.reason);
+    if (!r.ok && r.reason && !quiet) toast(r.reason);
     return r;
   });
 }

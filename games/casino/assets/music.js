@@ -4,18 +4,18 @@
 import { audio } from "/shared/board-kit.js";
 const TRACKS = { velvet: ["salon", "harbour", "midnight"], silver: ["piano", "closing", "cafe"] };
 /** The room's file is a circle with a little of itself before and after, so that no seam is heard. */
-const PAD = 0.5, OUT = 8, IN = 6, GAP = 3.5, LEVEL = { quiet: 0.1, middle: 0.18, loud: 0.32 }, ROOM = 0.8, MUSIC = 0.5;
+const PAD = 0.5, OUT = 8, IN = 6, GAP = 3.5, MUSIC = { off: 0, quiet: 0.05, middle: 0.09, loud: 0.16 }, ROOM = { off: 0, quiet: 0.08, middle: 0.145, loud: 0.26 };
 
 export function background(url, box) {
   let want = null, look = null, playing = null, room = null, bus = null, rest = 0, gone = false, turn = Math.floor(Math.random() * 3);
   const to = (g, v, s) => g.gain.setTargetAtTime(v, g.context.currentTime, s / 4);
-  const tell = () => { window.casinoMusic = { track: playing?.name ?? null, room: room?.look ?? null, level: want?.level ?? 0, at: playing?.el.currentTime ?? 0, hurry: () => { if (playing) playing.el.playbackRate = 16; } }; };
+  const tell = () => { window.casinoMusic = { track: playing?.name ?? null, room: room?.look ?? null, music: want?.music ?? 0, roomLevel: want?.room ?? 0, at: playing?.el.currentTime ?? 0, hurry: () => { if (playing) playing.el.playbackRate = 16; } }; };
   function stopMusic(s = 1.5) { clearTimeout(rest); rest = 0; const p = playing; playing = null; if (p) { to(p.fade, 0, s); setTimeout(() => { p.el.pause(); p.el.removeAttribute("src"); p.el.load(); p.src.disconnect(); p.g.disconnect(); }, s * 1200 + 200); } }
   function stopRoom(s = 1.5) { const r = room; room = null; if (r?.g) { to(r.g, 0, s); r.src.stop(r.g.context.currentTime + s + 0.3); } }
   function startMusic(ac) {
     const name = TRACKS[look][turn++ % TRACKS[look].length], el = new Audio(url(`music/${name}.mp3`)), src = ac.createMediaElementSource(el), fade = ac.createGain(), g = ac.createGain(), p = { name, el, src, fade, g };
     fade.gain.value = 0;
-    g.gain.value = MUSIC;
+    g.gain.value = want.music;
     src.connect(fade).connect(g).connect(bus);
     playing = p;
     // Towards its end it fades, and the next comes in from under it, so that no piece breaks off and none begins at once (Klaus).
@@ -31,7 +31,7 @@ export function background(url, box) {
       if (room !== r) return;
       const src = ac.createBufferSource(), g = ac.createGain();
       Object.assign(src, { buffer, loop: true, loopStart: PAD, loopEnd: buffer.duration - PAD });
-      g.gain.value = 0; to(g, ROOM, 3);
+      g.gain.value = 0; to(g, want.room, 3);
       src.connect(g).connect(bus); src.start(0, PAD);
       Object.assign(r, { src, g }); tell();
     }).catch(() => { if (room === r) room = null; });
@@ -39,14 +39,15 @@ export function background(url, box) {
   function apply() {
     if (gone || !want) return;
     if (want.look !== look) { stopMusic(); stopRoom(); look = want.look; turn = Math.floor(Math.random() * 3); }
-    if (!want.level) { stopMusic(); stopRoom(); return tell(); }
+    if (!want.music) stopMusic();
+    if (!want.room) stopRoom();
+    if (!want.music && !want.room) return tell();
     const ac = audio();
     if (!ac || ac.state !== "running") return;
-    if (bus?.context !== ac) { bus = ac.createGain(); bus.gain.value = 0; bus.connect(ac.destination); }
-    to(bus, want.level, 0.6);
-    if (!room) startRoom(ac);
-    if (!want.music) stopMusic(); else if (!playing && !rest) startMusic(ac);
-    if (playing) to(playing.g, want.low ? MUSIC / 2 : MUSIC, want.low ? 1.2 : 2.5);
+    if (bus?.context !== ac) { bus = ac.createGain(); bus.connect(ac.destination); }
+    if (want.room && !room) startRoom(ac); else if (room?.g) to(room.g, want.room, 0.8);
+    if (want.music && !playing && !rest) startMusic(ac);
+    if (playing) to(playing.g, want.low ? want.music / 2 : want.music, want.low ? 1.2 : 2.5);
     tell();
   }
   const touched = () => setTimeout(apply, 120);
@@ -54,7 +55,7 @@ export function background(url, box) {
   // The table wakes the sound by itself, too; and a board in another tab may have lost it.
   const timer = setInterval(apply, 2000);
   return {
-    set(v, info) { const p = info.prefs ?? {}, kind = p.background ?? "music"; want = { look: v.look, music: kind === "music", low: v.phase === "spin", level: info.sound === false || kind === "off" ? 0 : (LEVEL[p.musicLevel] ?? LEVEL.quiet) }; apply(); },
+    set(v, info) { const p = info.prefs ?? {}, on = info.sound !== false; want = { look: v.look, low: v.phase === "spin" || v.closing, music: on ? (MUSIC[p.music] ?? MUSIC.quiet) : 0, room: on ? (ROOM[p.room] ?? ROOM.quiet) : 0 }; apply(); },
     destroy() { gone = true; clearInterval(timer); box.removeEventListener("pointerdown", touched, true); stopMusic(0.6); stopRoom(0.6); delete window.casinoMusic; },
   };
 }

@@ -1,7 +1,7 @@
 // The wheel: three pictures made once for each look (the bowl, the part that turns, the room's light on both) and the ball,
 // which runs as physics.js worked it out. Lengths in wheel radii.
 import { ORDER, RED } from "./spots.js";
-import { runTo, WHEELS, slower } from "./physics.js";
+import { runTo, WHEELS, slower, rollAngle, rollSpeed } from "./physics.js";
 
 const TAU = 2 * Math.PI, STEP = TAU / 37, PX = 900, C = PX / 2, U = C * 0.985;
 const LOOK = {
@@ -98,7 +98,7 @@ const PUSH = 0.7, LAG = 1.5;
 export function wheel(canvas, woodUrl) {
   const g = canvas.getContext("2d"), art = {}, wood = new Image();
   canvas.width = canvas.height = PX;
-  let look = "velvet", rot = 0.3, ball = null, lock = null, trail = [], play = null, then = performance.now(), raf = 0, odd = 0, gone = false, turn = -0.5, stale = true;
+  let look = "velvet", rot = 0.3, ball = null, lock = null, trail = [], play = null, then = performance.now(), raf = 0, odd = 0, gone = false, turn = -0.5, stale = true, rolling = null;
   const fresh = () => { for (const k of Object.keys(art)) delete art[k]; stale = true; };
   wood.onload = fresh; wood.src = woodUrl;
   document.fonts?.ready.then(fresh);
@@ -120,27 +120,35 @@ export function wheel(canvas, woodUrl) {
     if (play) {
       const s = play.samples, i = Math.min(s.length / 4 - 1, Math.max(0, Math.floor(((now - play.t0) / 1000) * 120))), k = i * 4;
       if (ball) { trail.push([ball[0], ball[1]]); if (trail.length > 6) trail.shift(); }
-      ball = [s[k], s[k + 1], s[k + 2]]; rot = s[k + 3] - LAG * Math.exp((play.t0 - now) / 1000 / PUSH);
+      ball = [s[k], s[k + 1], s[k + 2]]; rot = s[k + 3] - play.lag * Math.exp((play.t0 - now) / 1000 / PUSH);
       if (i === s.length / 4 - 1) { lock = ball[0] - rot; turn = (s[k + 3] - s[k - 1]) * 120; play = null; trail = []; }
+    } else if (rolling) {
+      // Last bets: the ball runs along the rim, against the wheel.
+      const t = (now - rolling.t0) / 1000;
+      if (ball) { trail.push([ball[0], ball[1]]); if (trail.length > 6) trail.shift(); }
+      ball = [rolling.th + rollAngle(t), WHEELS[look].track + 0.002 * Math.sin(t * 9), 0];
+      turn += (-2.7 - turn) * Math.min(1, dt / PUSH); rot += turn * dt;
     } else if (turn) {
-      // Left alone it turns ever slower, and after about a minute it stands (Klaus).
+      // Left alone it turns ever slower, and after half a minute it stands (Klaus).
       turn = slower(turn, dt); rot += turn * dt;
       if (ball) ball[0] = rot + lock;
     }
     // Slowly turning, half the frames are enough; standing still, none.
-    if (play || stale || (turn && (odd ^= 1))) { stale = false; draw(); }
+    if (play || rolling || stale || (turn && (odd ^= 1))) { stale = false; draw(); }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
   return {
     look(l) { if (l !== look) stale = true; look = l; },
     /** The ball runs to `n`; `late`: ms of its run that are over already (a board that comes in meanwhile). Gives the run, for its sounds. */
-    spin(n, seed, late = 0) { const r = runTo(n, seed, (rot % TAU) + LAG, look); if (!r) return null; trail = []; play = { ...r, t0: performance.now() - late }; return r; },
+    spin(n, seed, late = 0) { const now = performance.now(), on = rolling && ball && { th: ball[0] % TAU, w: rollSpeed((now - rolling.t0) / 1000) }, lag = on ? 0 : LAG, r = runTo(n, seed, (rot % TAU) + lag, look, undefined, on || null); rolling = null; if (!r) return null; if (!on) trail = []; play = { ...r, lag, t0: now - late }; return r; },
+    /** The ball sets out and stays at the rim until it is told where to go; `late`: ms that it has been running already. */
+    roll(late = 0) { if (rolling || play) return; trail = []; rolling = { t0: performance.now() - late, th: Math.random() * TAU }; },
     /** The ball lies in the pocket of `n`, without a run (a board that comes in later). */
     rest(n) { if (play || ball) return; const R = WHEELS[look]; lock = ORDER.indexOf(n) * STEP; ball = [rot + lock, (R.pocketIn + R.pocketOut) / 2 - 0.01, 0]; stale = true; },
-    get running() { return !!play; },
+    get running() { return !!play || !!rolling; },
     /** How fast it turns, in radians a second. */
-    get turning() { return play ? 2 : Math.abs(turn); },
+    get turning() { return play || rolling ? 2 : Math.abs(turn); },
     destroy() { gone = true; cancelAnimationFrame(raf); },
   };
 }
