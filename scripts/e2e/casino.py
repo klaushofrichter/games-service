@@ -54,6 +54,18 @@ def main():
             wait(lambda: all(x["ready"] for x in a("GET", "/state")["players"]), 5, "everyone to be ready")
             a("POST", "/game/start")
             board.wait_for_selector(".cs-tray.own")
+            # The music of the look, and the room; both go when the table wants none.
+            board.mouse.click(960, 12)
+            heard = lambda: board.evaluate("window.casinoMusic")
+            wait(lambda: heard() and heard()["track"] in {"velvet": ("salon", "riviera"), "silver": ("piano", "swing")}[os.environ.get("LOOK", "velvet")] and heard()["room"], 8, "the music")
+            t0 = heard()["at"]
+            wait(lambda: heard()["at"] > t0 + 1, 8, "the music to go on")
+            a("POST", "/game/prefs", {"prefs": {"background": "room"}})
+            wait(lambda: heard()["track"] is None and heard()["room"], 5, "the room alone")
+            a("POST", "/game/prefs", {"prefs": {"background": "off"}})
+            wait(lambda: heard()["room"] is None and heard()["level"] == 0, 5, "silence")
+            a("POST", "/game/prefs", {"prefs": {"background": "music"}})
+            wait(lambda: heard()["track"], 5, "the music again")
             # Two people in the south: every number is printed once, as on a real table.
             assert board.locator(".cs-root").get_attribute("data-num") == "one" and not board.locator(".cs-cell[data-n='17'] i").is_visible()
             seat = {x["name"]: x["seat"] for x in a("GET", "/state")["players"]}

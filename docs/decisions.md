@@ -6778,4 +6778,5 @@ Klaus asked for the repo to follow kube-setup's conventions (its Obsidian vault 
   - *Sixteen guests for each look*, eight women and eight men, in evening dress or in the clothes of the forties. An AI player's picture suits its name and its character; people get one that suits theirs and may choose any that is free, on the phone.
   - *Eight characters for the AI players, no levels* (Klaus): nobody plays roulette better.
   - *The phone* bets, too, and shows what the wheel did, everybody's points as a graph, and who won what.
-  - The pictures were made with Higgsfield; the sounds are made in the browser.
+  - *Music and the room* (Klaus: "for the theme we would like to have contemporary music or background effects"): two pieces for each look, one after the other: cool jazz and a bossa nova for the sixties, a piano and a small swing band for the forties, those two in mono and narrow as on an old record; under them the voices of the room. Quiet, lower while the ball runs, off with the table's sound; the board's settings turn the music off, or all of it, and set how loud. All new pieces, no known tune asked for.
+  - The pictures, the music and the rooms' voices were made with Higgsfield; the other sounds are made in the browser.

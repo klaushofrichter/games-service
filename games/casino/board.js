@@ -4,6 +4,7 @@
 import { esc, inkOn, localFrame, playerColor, playSound, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
 import { cell, CH, colorOf, CW, DH, EVEN, SIZE, SPOTS, spotAt, ZW, CO } from "./assets/spots.js";
 import { wheel } from "./assets/wheel.js";
+import { background } from "./assets/music.js";
 import { back, bell, chip, number, payOut, rake, run, tick } from "./assets/sounds.js";
 
 const VALUES = [10, 50, 100, 500], CLOTH = { x: 822, y: 227 }, HUB = { x: 518, y: 540 }, SPIN_MS = 13_000; // as in rules.ts
@@ -31,6 +32,7 @@ export function mount(root, ctx) {
     <div class="cs-trays"></div><div class="cs-sign far"></div><div class="cs-sign near"></div><div class="cs-seats"></div><div class="cs-free"></div><div class="cs-grain"></div><div class="cs-held"></div></div>`);
   const box = root.lastElementChild, $ = (s) => box.querySelector(s), chipsEl = $(".cs-chips"), hub = $(".cs-hub"), clothEl = $(".cs-cloth"), marker = $(".cs-marker");
   const w = wheel($(".cs-wheel"), "/games/casino/assets/wood.webp");
+  const sound = background(ctx.assetUrl ?? ((p) => `/games/casino/assets/${p}`), box);
   let view = null, info = null, gone = false, told = false, trusted = false, late = null, busy = Promise.resolve(), armed = null, lastSec = null;
   /** The points while the bets are still being paid; null: as they are. */
   let held = null;
@@ -268,6 +270,7 @@ export function mount(root, ctx) {
       view = v; info = i;
       if (box.dataset.look !== v.look) { box.dataset.look = v.look; $(".cs-trays").dataset.html = ""; }
       w.look(v.look);
+      sound.set(v, i);
       // A remote player's own board is touched by nobody else: there is nothing to ask.
       const me = i.remote ? v.players.find((p) => i.controlSeats.includes(p.seat)) : null;
       if (me && !me.free && !trusted) { trusted = true; ctx.act(me.seat, "trust", { on: true }); }
@@ -298,10 +301,12 @@ export function mount(root, ctx) {
       return [
         ...(view && seat !== undefined ? [{ type: "choice", setting: "look", label: "Look", value: view.look, options: LOOKS, onChange: async (look) => { if ((await ctx.act(seat, "look", { look })).ok) remember?.({ look }); } }] : []),
         { type: "choice", label: "Numbers on the cloth", value: i.prefs?.cloth ?? "auto", options: [{ value: "auto", label: "By who sits there", hint: "Printed once, as on a real table; for both sides when people sit north and south." }, { value: "one", label: "Once", hint: "As on a real table, facing the side the board faces." }, { value: "both", label: "For both sides", hint: "Every number twice, to be read from north and south." }], onChange: (cloth) => setPrefs({ cloth }) },
+        { type: "choice", label: "In the background", value: i.prefs?.background ?? "music", options: [{ value: "music", label: "Music and the room" }, { value: "room", label: "Only the room", hint: "Voices far away, a glass now and then." }, { value: "off", label: "Nothing" }], onChange: (b) => setPrefs({ background: b }) },
+        ...(i.prefs?.background !== "off" ? [{ type: "choice", label: "How loud the background is", value: i.prefs?.musicLevel ?? "quiet", options: [{ value: "quiet", label: "Quiet" }, { value: "middle", label: "Middle" }, { value: "loud", label: "Loud" }], onChange: (musicLevel) => setPrefs({ musicLevel }) }] : []),
         ...(view?.look === "silver" ? [{ type: "toggle", label: "Fan and film grain", value: i.prefs?.film !== false, hint: "The shadow of the fan overhead, and the grain of an old film.", onChange: (film) => setPrefs({ film }) }] : []),
       ];
     },
-    destroy() { gone = true; clearInterval(timer); w.destroy(); box.remove(); },
+    destroy() { gone = true; sound.destroy(); clearInterval(timer); w.destroy(); box.remove(); },
   };
 }
 const svg = (d) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

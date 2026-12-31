@@ -1,0 +1,56 @@
+// What is heard in the background: two pieces of music for each look, one after the other, and the room itself. Through the
+// board kit's audio, below the chips and the ball; lower while the ball runs. Silent when the table's sound is off. A board
+// that nobody has touched yet may not play (D-195): then it begins with the first touch.
+import { audio } from "/shared/board-kit.js";
+const TRACKS = { velvet: ["salon", "riviera"], silver: ["piano", "swing"] };
+/** The room's file is a circle with a little of itself before and after, so that no seam is heard. */
+const PAD = 0.5, REST = 5, LEVEL = { quiet: 0.12, middle: 0.24, loud: 0.42 }, ROOM = 0.8;
+
+export function background(url, box) {
+  let want = null, look = null, playing = null, room = null, bus = null, rest = 0, gone = false, turn = Math.floor(Math.random() * 2);
+  const to = (g, v, s) => g.gain.setTargetAtTime(v, g.context.currentTime, s / 3);
+  const tell = () => { window.casinoMusic = { track: playing?.name ?? null, room: room?.look ?? null, level: want?.level ?? 0, at: playing?.el.currentTime ?? 0 }; };
+  function stopMusic(s = 1.5) { clearTimeout(rest); rest = 0; const p = playing; playing = null; if (p) { to(p.g, 0, s); setTimeout(() => { p.el.pause(); p.el.removeAttribute("src"); p.el.load(); p.src.disconnect(); p.g.disconnect(); }, s * 1000 + 300); } }
+  function stopRoom(s = 1.5) { const r = room; room = null; if (r?.g) { to(r.g, 0, s); r.src.stop(r.g.context.currentTime + s + 0.3); } }
+  function startMusic(ac) {
+    const name = TRACKS[look][turn++ % 2], el = new Audio(url(`music/${name}.mp3`)), src = ac.createMediaElementSource(el), g = ac.createGain(), p = { name, el, src, g };
+    src.connect(g).connect(bus);
+    playing = p;
+    const on = () => { if (playing !== p) return; stopMusic(0.1); rest = setTimeout(() => { rest = 0; apply(); }, REST * 1000); tell(); };
+    el.onended = on;
+    el.onerror = () => { if (playing === p) { playing = null; rest = setTimeout(() => { rest = 0; apply(); }, 30_000); } };
+    el.play().catch(() => { if (playing === p) { playing = null; src.disconnect(); } });
+  }
+  function startRoom(ac) {
+    const r = (room = { look });
+    fetch(url(`music/room-${look}.mp3`)).then((x) => x.arrayBuffer()).then((b) => ac.decodeAudioData(b)).then((buffer) => {
+      if (room !== r) return;
+      const src = ac.createBufferSource(), g = ac.createGain();
+      Object.assign(src, { buffer, loop: true, loopStart: PAD, loopEnd: buffer.duration - PAD });
+      g.gain.value = 0; to(g, ROOM, 3);
+      src.connect(g).connect(bus); src.start(0, PAD);
+      Object.assign(r, { src, g }); tell();
+    }).catch(() => { if (room === r) room = null; });
+  }
+  function apply() {
+    if (gone || !want) return;
+    if (want.look !== look) { stopMusic(); stopRoom(); look = want.look; turn = Math.floor(Math.random() * 2); }
+    if (!want.level) { stopMusic(); stopRoom(); return tell(); }
+    const ac = audio();
+    if (!ac || ac.state !== "running") return;
+    if (bus?.context !== ac) { bus = ac.createGain(); bus.gain.value = 0; bus.connect(ac.destination); }
+    to(bus, want.level, 0.6);
+    if (!room) startRoom(ac);
+    if (!want.music) stopMusic(); else if (!playing && !rest) startMusic(ac);
+    if (playing) to(playing.g, want.low ? 0.5 : 1, want.low ? 1.2 : 2.5);
+    tell();
+  }
+  const touched = () => setTimeout(apply, 120);
+  box.addEventListener("pointerdown", touched, true);
+  // The table wakes the sound by itself, too; and a board in another tab may have lost it.
+  const timer = setInterval(apply, 2000);
+  return {
+    set(v, info) { const p = info.prefs ?? {}, kind = p.background ?? "music"; want = { look: v.look, music: kind === "music", low: v.phase === "spin", level: info.sound === false || kind === "off" ? 0 : (LEVEL[p.musicLevel] ?? LEVEL.quiet) }; apply(); },
+    destroy() { gone = true; clearInterval(timer); box.removeEventListener("pointerdown", touched, true); stopMusic(0.6); stopRoom(0.6); delete window.casinoMusic; },
+  };
+}
