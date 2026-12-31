@@ -67,8 +67,8 @@ export interface GamePage {
   dev?: DevPoint[];
   /** A video about the game (D-356), in a box under the links; none: no box. Several (D-428): one box each, in order. */
   video?: GameVideo | GameVideo[];
-  /** A picture about the game (D-413), in a box under the video; none: no box. */
-  picture?: GamePicture;
+  /** A picture about the game (D-413), in a box under the video; none: no box. Several (D-561): one box each, in order. */
+  picture?: GamePicture | GamePicture[];
   /** Questions and answers (D-430): a page of their own at /games/<id>/faq, linked first under "More about". */
   faq?: GameFaq;
 }
@@ -315,21 +315,28 @@ export const GAME_PAGES: GamePage[] = [
     line: "Chart a warm sea tile by tile: islands, bridges, lighthouses, and your flags on them.",
     lede: "A warm sea lies before you, and nobody has charted it. Lay it tile by tile: islands with thatched villages, long wooden bridges, lighthouses and fishing grounds. Plant your flags in the right places, and hold more of the sea than the others. The map has no fixed size and no edge: it grows wherever you take it, and the board shrinks it, turns it and scrolls it along. Laid tiles melt into one picture with waves on the beaches, palms in the wind, and now and then a whale. For two to five players, best with three or four; AI players with styles of their own take the empty seats. An original game; the art and the sounds are AI generated, made with Higgsfield.",
     links: [],
-    picture: {
+    picture: [{
       src: "/site/games/leeward/players-small.webp", width: 720, height: 993,
       full: "/site/games/leeward/players.webp",
       head: "How many players?",
       title: "Leeward is for two to five",
       alt: "Leeward: how many players? Best with three or four; six were tried and are too many, so the game seats up to five. Bars for two to six players: how many tiles everybody lays, how often the leader at half time wins, how many games are close, how much comes at the last count, how often a clever player wins among easy ones, and an expert among clever ones.",
       note: "Three or four is best. We played 1,000 simulated games with every number of players. Six was too many, so Leeward stops at five. A click or tap opens the whole picture.",
-    },
+    }, {
+      src: "/site/games/leeward/points-small.webp", width: 720, height: 974,
+      full: "/site/games/leeward/points.webp",
+      head: "Where do the points come from?",
+      title: "Islands bring the most, lighthouses win",
+      alt: "Leeward: where do the points come from? Bars for islands, lighthouses, bridges and fishing: the points in a game, what one flag brings, winners against the others, the points from lighthouses with two to five players, the flags planted, and how often the player with the most points of a kind wins. Winners get twice as many points from lighthouses as the others.",
+      note: "4,000 simulated games: what paid, and what the winners had more of. A click or tap opens the whole picture.",
+    }],
     dev: [
       { title: "A growing map", text: "A map larger than the table. The rules know places, not pixels, and the map may grow any way it likes. The board shows all of it as long as it can: the tiles start large and shrink, in seven sizes, as the map grows. When even the smallest don't fit, the map scrolls: drag it with a finger, or tap the small overview in the corner. The players can also turn the map to suit the table. One camera does all of it, on the board and on the phones: moving, shrinking, turning and jumping to a place run together in one motion.", links: ["games/leeward/assets/fit.js", "games/leeward/assets/mapview.js", "#9-the-board-ui-boardjs"] },
       { title: "Living tiles", text: "Tiles that change when they are laid, which no printed tile can do. In your hand a tile looks the same every time; on the map it transforms to fit its place: coasts bend toward the next tile, huts, palms and bridges run on across the edges, and the neighbours change with it. A village grows when its island is closed, and a bridge gets railings and lanterns when it has both its ends. A painter in a worker draws each tile from what lies on it and round it, and a new tile repaints only its neighbours.", links: ["games/leeward/assets/paint.js", "games/leeward/assets/shape.js", "games/leeward/assets/studio.js"] },
       { title: "Animation", text: "A lot of animation: waves on the beaches, palms in the wind, fish, boats and gulls, mist that clears, a rare whale, lighthouse beams, points that rise, and a sea that fills up at the end. It is drawn with WebGL, watches how fast the screen keeps up, and does less when it doesn't; without WebGL a still sea takes its place.", links: ["games/leeward/assets/life.js", "games/leeward/assets/finale.js"] },
       { title: "Its own look", text: "The platform's own parts in the game's look: seat plates, the arrows in the corners, *Show result* and the *Awards and Results* window become teak, brass and sea chart. It takes little more than a style sheet; places, words and what a tap does stay the platform's.", links: ["games/leeward/board.css", "docs/platform-overrides.md", "#8-the-end-of-a-game"] },
       { title: "No phone needed", text: "The whole game can be played on the board, which not every game offers: once everybody has joined, the phones may stay in the pockets. Nothing in Leeward is secret, so every move is there on the board, too: take the tile, turn it, lay it, plant a flag or cash one in. The phone does the same for whoever sits too far away, with a map of its own.", links: ["games/leeward/board.js", "#9-the-board-ui-boardjs"] },
-      { title: "Tested by simulation", text: "The number of players, the points and the turn order were measured with simulated games before they were settled.", links: ["scripts/leeward-fairness.ts", "scripts/leeward-levels.ts", "docs/leeward-players.md", "#7-ai-players"] },
+      { title: "Tested by simulation", text: "The number of players, the points and the turn order were measured with simulated games before they were settled.", links: ["scripts/leeward-fairness.ts", "scripts/leeward-levels.ts", "scripts/leeward-points.ts", "docs/leeward-players.md", "docs/leeward-points.md", "#7-ai-players"] },
     ],
     faq: LEEWARD_FAQ,
   },
@@ -682,15 +689,13 @@ function oneVideoBox(v: GameVideo, i: number): string {
       </a>`;
 }
 
-/** The picture box (D-413): the small copy, its title and note; the whole box opens the whole picture in a new tab. */
+/** The picture boxes (D-413): the small copy, its title and note; the whole box opens the whole picture in a new tab. */
 function pictureBox(page: GamePage): string {
-  const p = page.picture;
-  if (!p) return "";
-  return `<a class="video-card picture-card rv" style="--d:.2s" id="picture" href="${esc(p.full)}" target="_blank" rel="noopener" aria-label="${esc(`${p.title}: open the whole picture`)}">
+  return [page.picture ?? []].flat().map((p, i) => `<a class="video-card picture-card rv" style="--d:.2s" id="picture${i ? `-${i + 1}` : ""}" href="${esc(p.full)}" target="_blank" rel="noopener" aria-label="${esc(`${p.title}: open the whole picture`)}">
         <span class="vc-head">${esc(p.head)}</span>
         <span class="pc-tile"><img src="${esc(p.src)}" alt="${esc(p.alt)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async"></span>
         <span class="vc-title">${esc(p.title)}</span>${p.note ? `\n        <span class="vc-note">${esc(p.note)}</span>` : ""}
-      </a>`;
+      </a>`).join("\n      ");
 }
 
 /** A picture's own width and height from its file: an SVG's width and height (or viewBox), a PNG's, GIF's or WebP's header. */
