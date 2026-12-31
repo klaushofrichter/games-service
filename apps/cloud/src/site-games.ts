@@ -304,12 +304,13 @@ export const GAME_PAGES: GamePage[] = [
   },
   {
     id: "leeward", from: "extra",
-    // Four videos (D-493, D-552, D-558): the introduction, how it is played, a match with commentary, and tips.
+    // Five videos (D-493, D-552, D-558, D-559): the introduction, how it is played, a match with commentary, tips, and strategy.
     video: [
       { youtubeId: "OSyjEp7d-Fo", title: "Leeward: a sea to chart, on the Game Table" },
       { youtubeId: "2whEqtad7lk", title: "How to play Leeward on the Game Table" },
       { youtubeId: "YgQ2HXuFt4E", title: "Leeward: a match for four, with commentary" },
       { youtubeId: "eVEuPirtDTM", title: "Leeward: good to know, tips for your next game" },
+      { youtubeId: "ZI6bMpnMEts", title: "Leeward: playing to win, where the points are" },
     ],
     line: "Chart a warm sea tile by tile: islands, bridges, lighthouses, and your flags on them.",
     lede: "A warm sea lies before you, and nobody has charted it. Lay it tile by tile: islands with thatched villages, long wooden bridges, lighthouses and fishing grounds. Plant your flags in the right places, and hold more of the sea than the others. The map has no fixed size and no edge: it grows wherever you take it, and the board shrinks it, turns it and scrolls it along. Laid tiles melt into one picture with waves on the beaches, palms in the wind, and now and then a whale. For two to five players, best with three or four; AI players with styles of their own take the empty seats. An original game; the art and the sounds are AI generated, made with Higgsfield.",
