@@ -6,8 +6,9 @@ import { cell, CH, colorOf, CW, DH, EVEN, SIZE, SPOTS, spotAt, ZW, CO } from "./
 import { wheel } from "./assets/wheel.js";
 import { back, bell, chip, number, payOut, rake, run, tick } from "./assets/sounds.js";
 
-const VALUES = [10, 50, 100, 500], CLOTH = { x: 826, y: 291 }, HUB = { x: 535, y: 540 }, SPIN_MS = 13_000; // as in rules.ts
-const TRAY = { south: [0, 858], north: [0, 222], west: [221, 540], east: [1699, 540] };
+const VALUES = [10, 50, 100, 500], CLOTH = { x: 822, y: 227 }, HUB = { x: 518, y: 540 }, SPIN_MS = 13_000; // as in rules.ts
+const TRAY = { south: [0, 902], north: [0, 178], west: [184, 540], east: [1736, 540] };
+const EDGE = 60; // px from the board's edge to the middle of a name card: nearer than the platform's, so that the cloth can be large (Klaus)
 const short = (n) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export const LOOKS = [{ value: "velvet", label: "Velvet", hint: "A private salon on the Riviera in the sixties." }, { value: "silver", label: "Silver screen", hint: "A night club in a film of the forties, black and white." }];
@@ -34,7 +35,7 @@ export function mount(root, ctx) {
   /** The points while the bets are still being paid; null: as they are. */
   let held = null;
   const shown = new Map(); // chips on the cloth: "seat|spot" → { el, amount }
-  const seatOf = (seat) => info.seatPositions[seat];
+  const seatOf = (seat) => { const p = info.seatPositions[seat]; return p && (p.edge === "south" ? { ...p, y: 1080 - EDGE } : p.edge === "north" ? { ...p, y: EDGE } : { ...p, x: p.edge === "west" ? EDGE : 1920 - EDGE }); };
   const trayAt = (seat) => { const p = seatOf(seat), [x, y] = TRAY[p.edge]; return { x: x || p.x, y, rot: p.rot }; };
   const mine = (seat) => info.controlSeats.includes(seat) && view.players.some((p) => p.seat === seat && !p.done);
   const color = (seat) => playerColor(info, seat);
@@ -43,7 +44,7 @@ export function mount(root, ctx) {
   /** The numbers are printed once, as on a real table, facing the side the board faces; for both long sides when people sit at both (Klaus), or as set. */
   const twice = () => { const how = info.prefs?.cloth ?? "auto", at = (edge) => info.players.some((p) => p.kind === "human" && p.location === "local" && p.seat !== null && info.seatEdges[p.seat] === edge); return how === "both" || (how === "auto" && !info.remote && at("north") && at("south")); };
   /** With the number in the middle of its field a chip lies a little nearer to the reader, so that it can still be read. */
-  const lower = () => { if (box.dataset.num === "both") return [0, 0]; const a = ((info.rotation ?? 0) * Math.PI) / 180; return Math.abs(Math.sin(a)) > 0.5 ? [0, 0] : [0, 27 * Math.cos(a)]; };
+  const lower = () => { if (box.dataset.num === "both") return [0, 0]; const a = ((info.rotation ?? 0) * Math.PI) / 180; return Math.abs(Math.sin(a)) > 0.5 ? [0, 0] : [0, 36 * Math.cos(a)]; };
   const anyone = () => info.controlSeats.find((s) => view.players.some((p) => p.seat === s));
 
   // ---------- chips on the cloth: bets, and what fingers did that nobody has said yes to yet ----------
@@ -70,10 +71,10 @@ export function mount(root, ctx) {
       else { up = true; const ways = c.from ? { x: SPOTS.get(c.from).x, y: SPOTS.get(c.from).y } : home(c.seat); fly(c.el, c, ways, 380).then(() => c.el.remove()); }
     }
     for (const [spot, keys] of at) {
-      const s = SPOTS.get(spot), m = keys.length, wide = s.kind === "even" || s.kind === "dozen", r = m === 1 || wide ? 0 : 11 + 2.2 * m;
+      const s = SPOTS.get(spot), m = keys.length, wide = s.kind === "even" || s.kind === "dozen", r = m === 1 || wide ? 0 : 13 + 2.3 * m;
       keys.sort((a, b) => (a.slice(2) < b.slice(2) ? -1 : 1)).forEach((k, j) => {
         const p = now.get(k), a = (j / m) * 6.283 + 0.6;
-        const x = s.x + (wide ? (j - (m - 1) / 2) * Math.min(26, (s.kind === "even" ? 74 : 180) / m) : Math.cos(a) * r) + (s.kind === "number" && spot !== "0" ? ox : 0), y = s.y + (wide ? 0 : Math.sin(a) * r) + (s.kind === "number" && spot !== "0" ? oy : 0);
+        const x = s.x + (wide ? (j - (m - 1) / 2) * Math.min(30, (s.kind === "even" ? 78 : 190) / m) : Math.cos(a) * r) + (s.kind === "number" && spot !== "0" ? ox : 0), y = s.y + (wide ? 0 : Math.sin(a) * r) + (s.kind === "number" && spot !== "0" ? oy : 0);
         let c = shown.get(k);
         const fresh = !c;
         if (fresh) { chipsEl.insertAdjacentHTML("beforeend", disc(p.seat, p.amount, p.how ?? "")); c = { el: chipsEl.lastElementChild, amount: 0 }; shown.set(k, c); Object.assign(c.el.dataset, { seat: p.seat, spot, ...(p.ask ? { ask: p.ask } : {}) }); }
@@ -201,7 +202,7 @@ export function mount(root, ctx) {
   const points = (p) => (held ? (held.get(p.seat) ?? p.points) : p.points);
   function plates() {
     const best = view.over && !held ? Math.max(...view.players.map((p) => p.points - p.owed)) : null, layer = $(".cs-seats");
-    seatPlates(layer, info, (seat) => {
+    seatPlates(layer, { ...info, seatPositions: info.seatPositions.map((_, s) => seatOf(s)) }, (seat) => {
       const p = view.players.find((x) => x.seat === seat);
       if (!p) return "sits down";
       const won = view.last && !held ? view.last.net[seat] : undefined;
@@ -230,7 +231,7 @@ export function mount(root, ctx) {
   function mark(n) {
     clothEl.classList.toggle("won", n !== null);
     for (const e of clothEl.querySelectorAll("[data-n]")) e.classList.toggle("win", n !== null && Number(e.dataset.n) === n);
-    if (n !== null) { const [x, y, a, b] = cell(n); marker.style.left = `${x + a / 2}px`; marker.style.top = `${y + b / 2 - (n ? 30 : 60) * (box.dataset.face === "north" ? -1 : 1)}px`; }
+    if (n !== null) { const [x, y, a, b] = cell(n); marker.style.left = `${x + a / 2}px`; marker.style.top = `${y + b / 2 - (n ? 38 : 74) * (box.dataset.face === "north" ? -1 : 1)}px`; }
     marker.classList.toggle("show", n !== null);
   }
   function draw() { trays(); plates(); signs(); middle(); }
@@ -247,12 +248,12 @@ export function mount(root, ctx) {
     playSound(info, "casino-number", number(wins));
     await wait(900); if (gone) return;
     const lost = [...shown].filter(([k]) => !v.paid.some((p) => `b|${p.seat}|${p.spot}` === k));
-    if (lost.length) { playSound(info, "casino-rake", rake); await Promise.all(lost.map(([k, c]) => { shown.delete(k); return fly(c.el, c, { x: HUB.x + 250 - CLOTH.x, y: HUB.y - CLOTH.y }, 720).then(() => c.el.remove()); })); }
+    if (lost.length) { playSound(info, "casino-rake", rake); await Promise.all(lost.map(([k, c]) => { shown.delete(k); return fly(c.el, c, { x: HUB.x + 270 - CLOTH.x, y: HUB.y - CLOTH.y }, 720).then(() => c.el.remove()); })); }
     if (gone) return;
     if (wins) {
       playSound(info, "casino-pay", payOut);
       const heaps = v.paid.filter((p) => shown.has(`b|${p.seat}|${p.spot}`));
-      await Promise.all(heaps.map((p) => { const c = shown.get(`b|${p.seat}|${p.spot}`); chipsEl.insertAdjacentHTML("beforeend", disc(p.seat, p.back, "gain")); const el = chipsEl.lastElementChild, x = c.x + 30, y = c.y - 6; Object.assign(el.style, { left: `${x}px`, top: `${y}px` }); c.gain = el; return fly(el, { x, y }, { x: HUB.x + 250 - CLOTH.x, y: HUB.y - CLOTH.y }, 600, true); }));
+      await Promise.all(heaps.map((p) => { const c = shown.get(`b|${p.seat}|${p.spot}`); chipsEl.insertAdjacentHTML("beforeend", disc(p.seat, p.back, "gain")); const el = chipsEl.lastElementChild, x = c.x + 30, y = c.y - 6; Object.assign(el.style, { left: `${x}px`, top: `${y}px` }); c.gain = el; return fly(el, { x, y }, { x: HUB.x + 270 - CLOTH.x, y: HUB.y - CLOTH.y }, 600, true); }));
       await wait(750); if (gone) return;
       await Promise.all(heaps.flatMap((p) => { const k = `b|${p.seat}|${p.spot}`, c = shown.get(k); shown.delete(k); return [c.el, c.gain].map((el, i) => fly(el, { x: c.x + 30 * i, y: c.y - 6 * i }, home(p.seat), 640).then(() => el.remove())); }));
     }

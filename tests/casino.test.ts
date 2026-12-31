@@ -29,9 +29,9 @@ describe("the cloth", () => {
   });
   it("finds a bet everywhere among the numbers, mostly the number itself, and none beside the cloth", () => {
     let own = 0, all = 0;
-    for (let x = 60; x < 740; x += 5) for (let y = 2; y < 352; y += 5) { const s = spotAt(x, y); expect(s, `${x},${y}`).not.toBeNull(); all++; if (s!.kind === "number") own++; }
+    for (let x = 62; x < 800; x += 5) for (let y = 2; y < 448; y += 5) { const s = spotAt(x, y); expect(s, `${x},${y}`).not.toBeNull(); all++; if (s!.kind === "number") own++; }
     expect(own / all).toBeGreaterThan(0.35);
-    for (const [x, y] of [[-20, 50], [SIZE.w + 20, 50], [20, 420], [SIZE.w - 10, 420]]) expect(spotAt(x!, y!)).toBeNull();
+    for (const [x, y] of [[-20, 50], [SIZE.w + 20, 50], [20, 500], [SIZE.w - 10, 500]]) expect(spotAt(x!, y!)).toBeNull();
   });
 });
 

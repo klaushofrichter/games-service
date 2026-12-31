@@ -5,7 +5,7 @@
 export const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 export const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 export const colorOf = (n) => (n === 0 ? "zero" : RED.has(n) ? "red" : "black");
-export const ZW = 58, CW = 57, CH = 118, CO = 66, DH = 72;
+export const ZW = 62, CW = 62, CH = 150, CO = 68, DH = 88;
 export const SIZE = { w: ZW + 12 * CW + CO, h: 3 * CH + 2 * DH };
 const all = Array.from({ length: 36 }, (_, i) => i + 1);
 /** @type {[string, string, (n: number) => boolean][]} */
@@ -48,11 +48,11 @@ export function spotAt(x, y) {
     return SPOTS.get(y < bottom + DH ? `dozen${1 + Math.floor((x - ZW) / (4 * CW) - 1e-9)}` : EVEN[Math.floor((x - ZW) / (2 * CW) - 1e-9)][0]) ?? null;
   }
   if (x > ZW + 12 * CW + 4) return y < bottom ? SPOTS.get(`column${3 - Math.min(2, Math.max(0, Math.floor(y / CH)))}`) : null;
-  if (x < ZW - 13) return y < bottom ? SPOTS.get("0") : null;
+  if (x < ZW - 14) return y < bottom ? SPOTS.get("0") : null;
   // Among the numbers: a line only near it, so that a number is easily hit.
   let best = null, near = Infinity;
   const c = Math.min(11, Math.max(0, Math.floor((x - ZW) / CW))), r = Math.min(2, Math.max(0, Math.floor(y / CH))), dx = x - ZW - c * CW, dy = y - r * CH;
-  const side = dx < 13 ? 0 : dx > CW - 13 ? 1 : 0.5, edge = dy < 17 ? 0 : dy > CH - 17 ? 1 : 0.5, u = ZW + (c + side) * CW, v = (r + edge) * CH;
+  const side = dx < 14 ? 0 : dx > CW - 14 ? 1 : 0.5, edge = dy < 22 ? 0 : dy > CH - 22 ? 1 : 0.5, u = ZW + (c + side) * CW, v = (r + edge) * CH;
   for (const s of SPOTS.values()) { const d = Math.hypot(s.x - u, s.y - v); if (d < near) { near = d; best = s; } }
   return near < 1 ? best : SPOTS.get(String(c * 3 + 3 - r));
 }
