@@ -90,7 +90,7 @@ export const GUIDE: Record<string, string> = {
 };
 
 const W = "https://en.wikipedia.org/wiki/";
-/** The twenty public games, in the order of the landing page's list. */
+/** The public games, in the order of the landing page's list. */
 /** In the order of the website's lists: Hold'em first, then those with the most to see; at the end the games that still wait for it (D-505). */
 export const GAME_PAGES: GamePage[] = [
   {
@@ -339,6 +339,20 @@ export const GAME_PAGES: GamePage[] = [
       { title: "Tested by simulation", text: "The number of players, the points and the turn order were measured with simulated games before they were settled.", links: ["scripts/leeward-fairness.ts", "scripts/leeward-levels.ts", "scripts/leeward-points.ts", "docs/leeward-players.md", "docs/leeward-points.md", "#7-ai-players"] },
     ],
     faq: LEEWARD_FAQ,
+  },
+  {
+    id: "casino", from: "built-in",
+    line: "Roulette for eight, in velvet and brass or as a black and white film.",
+    lede: "An evening at a large roulette table, for up to eight. Drag your chips onto the cloth, several of you at once, or bet on your phone. Then the ball runs: past the stops, down to the wheel, over the frets and into a pocket, by the laws of physics. After every spin the cloth looks back at who bet what and won what, and at the end of the evening a panel shows the winner, everybody's points and what the house made of it. There are two looks to choose from: Velvet, a salon on the Riviera in the 1960s, and Silver screen, a night club in a film of the 1940s, each with its own wheel, guests and music. AI players with eight characters take the empty seats, and people can still sit down while the game runs. Points only, never money. The art and the music are AI generated, made with Higgsfield.",
+    links: [{ href: `${W}Roulette`, label: "Roulette on Wikipedia", note: "The wheel, the bets and what each pays." }],
+    dev: [
+      { title: "A smooth wheel", text: "The wheel, the ball and its shadow are layers of their own, and their whole way is handed to the browser at once, worked out beforehand (Web Animations). So the graphics move them by themselves, and they don't stutter while the page is busy with chips, panels and names. On a page kept busy on purpose the wheel got 241 pictures in five seconds, where a wheel drawn frame by frame got 104. A finger can still grab it and push it.", links: ["games/casino/assets/wheel.js"] },
+      { title: "Background music", text: "Three slow pieces for each look, jazz and bossa nova for the salon, piano and violin for the night club, and under them the voices of the room. One piece fades out before the next comes in, the room plays in a circle without a seam, and both go lower while the ball runs. The table's settings have a volume for each, and the table's own sound switch and the screensaver silence them. All of it runs through the board kit's audio, in one small file that another game can take.", links: ["games/casino/assets/music.js", "games/casino/assets/music/", "#9-the-board-ui-boardjs"] },
+      { title: "Confirmed on the phone", text: "On a shared touchscreen the table can't tell whose finger it was. So everything happens on the board, where it is fun, several hands at once, but with more than one person at the table a moved chip is only a proposal: it lies there in a pulsing ring, and the phone of the player whose chips they are asks *Move 50 from Black to Red?* Until the yes all stays as it was, and what has no yes when the bets close is not bet. Alone at the table nobody is asked; a player or the table can also turn the question off.", links: ["games/casino/rules.ts", "games/casino/deck.js", "#9-the-board-ui-boardjs"] },
+      { title: "A real run of the ball", text: "The rules draw the number; the board then looks for a run of the ball that ends there by itself: friction on the track, eight stops, frets and hops, worked out beforehand in small steps. Nothing pushes the ball at the end, and a test makes sure that no pocket is favoured.", links: ["games/casino/assets/physics.js", "games/casino/board.js"] },
+      { title: "Sitting down later", text: "Free seats stay on the board during the game (`dynamicPlayers`). A tap invites somebody at the table, somebody far away or an AI player into exactly that seat (`ctx.invite`).", links: ["games/casino/board.js", "#6-players-and-seats"] },
+      { title: "AI players with habits", text: "Nobody plays roulette better than anybody else, so the AI players have characters instead of levels. They take their time, put down one chip after the other, and change their minds while somebody still thinks.", links: ["games/casino/ai/agent.ts", "#7-ai-players"] },
+    ],
   },
   {
     id: "freecell", from: "built-in",

@@ -99,9 +99,11 @@ try:
         page.screenshot(path=os.path.join(OUT, "admin-approved.png"), full_page=True)
         # D-105: scrollbars in the felt colours, not white. Fill the Game logs box past its height so it scrolls.
         box = page.locator("#logs").locator("xpath=ancestor::div[1]")
-        page.evaluate("""() => { const t = document.getElementById('logs');
-          t.innerHTML = Array.from({ length: 30 }, (_, k) => `<tr><td>log ${k}</td><td>-</td><td>-</td><td></td></tr>`).join(''); }""")
-        assert box.evaluate("(e) => e.scrollHeight > e.clientHeight"), "the Game logs box should scroll"
+        # (Filled and measured in one go: the console draws the list anew every few seconds.)
+        scrolls = page.evaluate("""() => { const t = document.getElementById('logs'); let box = t; while (box.tagName !== 'DIV') box = box.parentElement;
+          t.innerHTML = Array.from({ length: 30 }, (_, k) => `<tr><td>log ${k}</td><td>-</td><td>-</td><td></td></tr>`).join('');
+          return box.scrollHeight > box.clientHeight; }""")
+        assert scrolls, "the Game logs box should scroll"
         colors = box.evaluate("(e) => getComputedStyle(e).scrollbarColor")
         assert colors == "rgb(47, 100, 87) rgb(15, 42, 36)", f"Game logs scrollbar colours: {colors}"
         assert page.evaluate("() => getComputedStyle(document.documentElement).colorScheme") == "dark"
