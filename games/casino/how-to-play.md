@@ -5,7 +5,7 @@ Roulette for up to eight: whoever has the most points after the last spin wins. 
 ## In short
 
 - Drag chips on the board, several of you at once, and say **Yes** on your phone. Or bet on the phone alone.
-- Tap **Spin** on your phone. When all have, the wheel turns and the ball runs.
+- Tap **Spin**: on the wheel, in your tray or on your phone, it is the same. The ball runs, and everybody has about eight seconds for last bets.
 - One number pays 35 to 1, red or black 1 to 1. The fewer numbers a bet covers, the more it pays.
 - Most points after the last spin wins.
 
@@ -15,7 +15,7 @@ Roulette for up to eight: whoever has the most points after the last spin wins. 
 
 **Your phone asks** about everything that was done with your chips on the board: *Move 50 from Black to Red?* Until you say yes the chip only lies there in a pulsing ring, and all stays as it was. So everybody may reach across the table, and nobody can bet for you. If you don't want to be asked, turn it off at the bottom of the phone's page. Up to eight questions can wait at a time. What has no yes when the bets close is not bet.
 
-**On your phone** choose a chip, then tap the cloth, or drag the chip there. Tap the chosen chip again to have an empty hand: then a tap on a field only shows who has bet there, and offers chips to put down. Tap a field where you have a bet to take it back or to put more there. **Spin** at the top says yes to what is still open from the board, and that you are ready.
+**On your phone** choose a chip, then tap the cloth, or drag the chip there. Tap the chosen chip again to have an empty hand: then a tap on a field only shows who has bet there, and offers chips to put down. Tap a field where you have a bet to take it back or to put more there. **Spin** at the top says yes to what is still open from the board, and sets the ball going.
 
 On the board a tap on any field, also one under chips, shows what it is and who has bet there. Until *No more bets* you may take back or move what you like, as at a real table. When something can't be, the player's name field says why. Only bets against each other are not taken, such as red and black, or all three dozens: together they can't win.
 
@@ -33,9 +33,9 @@ A bet that wins comes back with what it pays. **Zero** is neither red nor black,
 
 ## The spin
 
-When everybody is ready the ball sets out by itself. **Spin** in the middle of the wheel does it sooner. As at a real table you may still bet while the ball runs, for about eight seconds: the ball is the clock. When the board says **No more bets** (in the night club **Rien ne va plus**), chips without a yes go back. The number is chance's alone; it doesn't matter who taps. While no ball runs you can push the ring of numbers with a finger. It changes nothing, and the house doesn't like it.
+**Spin** in the middle of the wheel, in a tray or on a phone sets the ball going; anybody may. As at a real table you may all still bet while the ball runs, for about eight seconds: the ball is the clock. When the board says **No more bets** (in the night club **Rien ne va plus**), chips without a yes go back. The number is chance's alone; it doesn't matter who taps. While no ball runs you can push the ring of numbers with a finger. It changes nothing, and the house doesn't like it.
 
-After the spin a slip slides out beside the wheel, and the cloth looks back: the last spin's bets lie there again, those that won with a ring. **Bets** lists every bet and what it brought, **Results** what each player won or lost. Tap a line, and its chip comes to the top and the player lights up. The round arrow plays the last spin again. While somebody reads, the next spin waits. New bets go on meanwhile; they come into view when the slip is put away with the cross, or when somebody takes a chip. The small tab at the frame brings the slip back. A tap on a player's picture on the board shows how their evening goes, with the points after each spin.
+After the spin a slip slides out beside the wheel, and the cloth looks back: the last spin's bets lie there again, those that won with a ring. **Bets** lists every bet and what it brought, **Results** what each player won or lost. Tap a line, and its chip comes to the top and the player lights up. A tap on a field says who had bet there, and what each bet won or that it was lost. The round arrow plays the last spin again. While somebody reads, the next spin waits. New bets go on meanwhile; they come into view when the slip is put away with the cross, or when somebody takes a chip. The small tab at the frame brings the slip back. A tap on a player's picture on the board shows how their evening goes, with the points after each spin.
 
 ## The end
 
@@ -69,7 +69,7 @@ Nobody plays roulette better than anybody else, so they have no levels, only hab
 | Spins | 10 | How long the evening is |
 | Starting points | 1000 | What everybody begins with |
 | Most on one spot, for each player | 500 | The largest bet |
-| Seconds to bet (0 = until all are ready) | 0 | With a time, the wheel turns when it is over |
+| Seconds to bet (0 = until somebody taps Spin) | 0 | With a time, the wheel turns when it is over |
 | Next spin after seconds (0 = wait) | 12 | With 0, somebody taps *Next spin* |
 | Ask the phone about moved chips | Automatic | Automatic: only when more than one person sits at the table; AI players and remote players don't count. *Yes* asks always, *No* never |
 | The house lends points to whoever runs out | on | See *When the points run out* |

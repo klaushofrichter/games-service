@@ -14,7 +14,7 @@ const mod = (x, m) => ((x % m) + m) % m;
 export function run(seed, rotor0, wheel = "velvet", from = null) {
   const R = WHEELS[wheel], mid = (R.pocketOut + R.pocketIn) / 2;
   const rnd = rng(seed), out = [], hits = [];
-  let th = rnd() * TAU, r = R.track, w = 6.2 + rnd() * 1.6, vr = 0, z = 0, vz = 0, rot = rotor0, wr = -2.5 - rnd() * 0.6, still = 0, left = false, last = -1, hops = 0;
+  let th = rnd() * TAU, r = R.track, w = 4.9 + rnd() * 0.9, vr = 0, z = 0, vz = 0, rot = rotor0, wr = -2.5 - rnd() * 0.6, still = 0, left = false, last = -1, hops = 0;
   // (Where a running ball slows down is never quite the same: so every number can still come.)
   const drag = from ? 0.9 + rnd() * 0.2 : 1;
   if (from) { th = from.th; w = from.w; }
@@ -82,7 +82,8 @@ export function runTo(number, seed, rotor0, wheel, longest = 12.4, from = null) 
 export const slower = (turn, dt, byHand = false) => { const v = Math.abs(turn), left = v - (byHand ? 0.45 + 0.4 * v : 0.11 + 0.02 * v) * dt; return left > 0 ? Math.sign(turn) * left : 0; };
 /** As fast as a hand may push it. */
 export const PUSHED = 4.2;
-/** While last bets are taken the ball keeps its place at the rim, a little slower every second: so fast it is after t seconds, and so far it has come. */
-const FAST = 7.6, CALM = 6.2, OVER = 8;
-export const rollSpeed = (t) => FAST - ((FAST - CALM) * Math.min(t, OVER)) / OVER;
-export const rollAngle = (t) => { const k = Math.min(t, OVER); return FAST * k - ((FAST - CALM) * k * k) / (2 * OVER) + CALM * Math.max(0, t - OVER); };
+/** While last bets are taken the ball keeps its place at the rim: a hand sets it going, then it is a little slower every
+ * second (Klaus: not too fast at first). So fast it is after t seconds, and so far it has come. */
+const FAST = 5.2, CALM = 4.7, OVER = 8, HAND = 0.45;
+export const rollSpeed = (t) => FAST - ((FAST - CALM) * Math.min(t, OVER)) / OVER - FAST * Math.exp(-t / HAND);
+export const rollAngle = (t) => { const k = Math.min(t, OVER); return FAST * k - ((FAST - CALM) * k * k) / (2 * OVER) + CALM * Math.max(0, t - OVER) - FAST * HAND * (1 - Math.exp(-t / HAND)); };

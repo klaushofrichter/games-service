@@ -34,7 +34,7 @@ def pull(page, frm, to, steps=10):
 
 
 def main():
-    proc = start_table(PORT, TABLE_KEY=KEY, SHOW_TEST_GAMES="1", GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
+    proc = start_table(PORT, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
     try:
         with sync_playwright() as p:
             br = p.chromium.launch()
@@ -76,7 +76,7 @@ def main():
             # A hand turns the ring of numbers for fun: it goes on a little, and stands; the middle and the rim don't.
             disc = board.locator(".cs-wheel").bounding_box()
             cx, cy, rad = disc["x"] + disc["width"] / 2, disc["y"] + disc["height"] / 2, disc["width"] / 2
-            pic = lambda: board.evaluate("document.querySelector('.cs-wheel').toDataURL().length + document.querySelector('.cs-wheel').toDataURL().slice(20000, 90000)")
+            pic = lambda: board.evaluate("getComputedStyle(document.querySelector('.cs-wheel .rotor')).transform")
             def still(sec):
                 end = time.time() + sec
                 was = pic()
@@ -153,16 +153,6 @@ def main():
             klaus.click(".cd-ask [data-yes=yes][data-ask]")
             wait(lambda: view(klaus) == "900", 4, "the bet to count")
             wait(lambda: board.locator(".cs-chips .cs-chip.ask").count() == 0, 4, "the chip to lie still")
-            # Spin is the yes and the ready in one; once more, and it is taken back.
-            pull(board, mid(tray("Klaus").locator("[data-v='10']")), mid(cell(5)))
-            klaus.locator(".cd-ask", has_text="10 on 5").wait_for()
-            klaus.click(".cd-spin")
-            board.locator(f".cs-tray.ready[data-seat='{seat['Klaus']}']").wait_for()
-            wait(lambda: view(klaus) == "890" and klaus.locator(".cd-ask").is_hidden(), 3, "Spin to be the yes, too")
-            klaus.click(".cd-spin")
-            wait(lambda: not klaus.locator(".cd-spin.on").count(), 3, "the phone to bet again")
-            klaus.click("[data-do=undo]")
-            wait(lambda: view(klaus) == "900", 3, "the ten to come back")
             # Moved on to red by a finger, no; and again, yes. Meanwhile the old bet stays, faintly.
             own = board.locator(f".cs-chips .cs-chip.own[data-seat='{seat['Klaus']}']")
             red = mid(board.locator(".cs-cell em.red"))
@@ -217,13 +207,15 @@ def main():
             wait(lambda: board.locator(".cs-chips .ask").count() == 0, 4, "both chips to go back")
             # Another player's phone is not asked, and an AI player's chips stay where they are.
             other = board.locator(".cs-chips .cs-chip:not(.own)").first
-            was = other.get_attribute("data-spot"), board.evaluate(CHIPS)
-            pull(board, mid(other), (900, 850))
+            # (It may change its own mind meanwhile: what counts is that no finger holds it, and nobody is asked.)
+            board.mouse.move(*mid(other)); board.mouse.down(); board.mouse.move(900, 700, steps=6)
+            assert board.locator(".cs-held .cs-chip").count() == 0, "an AI player's chip was taken"
+            board.mouse.move(900, 850, steps=4); board.mouse.up()
             board.wait_for_timeout(300)
-            assert (other.get_attribute("data-spot"), board.evaluate(CHIPS)) == was, "an AI player's chip was moved"
+            assert board.locator(".cs-chip.ask").count() == 0, "an AI player's chip was moved"
             # A tap on a chip, then on the cloth; whoever trusts the board isn't asked.
             mira.locator(".cd-locker").click()
-            tray("Mira").locator("[data-do=done]").wait_for()
+            tray("Mira").locator("[data-do=spin]").wait_for()
             tray("Mira").locator("[data-v='50']").click()
             cell(8).click()
             wait(lambda: view(mira) == "950", 4, "the tapped bet")
@@ -325,7 +317,15 @@ def main():
             a("POST", "/game/prefs", {"prefs": {"cloth": "auto"}})
 
             for n in range(2):
-                board.locator(".cs-hub [data-do=spin]").click()
+                # On the wheel, or on a phone: the ball sets out, and everybody has a last moment.
+                if n == 0:
+                    board.locator(".cs-hub [data-do=spin]").click()
+                else:
+                    klaus.locator(".cd-spin", has_text="Spin").click()
+                board.locator(".cs-sign.near", has_text="Last bets").wait_for(timeout=3000)
+                wait(lambda: klaus.locator(".cd-spin.last").count() and mira.locator(".cd-spin.last").count(), 3, "the phones to count down")
+                klaus.screenshot(path=f"{OUT}/last-bets.png")
+                assert tray("Mira").locator("[data-do=spin]").is_disabled()
                 cutoff = "Rien ne va plus" if os.environ.get("LOOK") == "silver" else "No more bets"
                 board.locator(".cs-sign.near", has_text=cutoff).wait_for(timeout=12000)
                 if n == 0:
@@ -371,6 +371,13 @@ def main():
                 if n == 0:
                     klaus.screenshot(path=f"{OUT}/klaus-stats.png", full_page=True)
                     assert board.locator(".cs-cell.win").get_attribute("data-n") == won
+                    # A tapped field says what each bet brought.
+                    board.locator(".cs-cell[data-s=red]").click(position={"x": 6, "y": 6})
+                    said = board.locator(".cs-info.show p", has_text="Klaus").locator("b small").inner_text()
+                    assert said == ("won 100" if board.locator(f".cs-cell.red[data-n='{won}']").count() else "lost"), said
+                    board.wait_for_timeout(600)
+                    board.screenshot(path=f"{OUT}/info-won.png")
+                    board.mouse.click(520, 1010)
                     slip.locator("[data-slip=close]").click()
                     wait(lambda: not board.locator(".cs-bill").is_visible() and board.locator(".cs-chips .past").count() == 0, 3, "the slip to slide back")
                 assert n == 0 or won in board.locator(".cs-sign.near .cs-say").inner_text(), "the sign doesn't say the number"

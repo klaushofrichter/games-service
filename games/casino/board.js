@@ -33,7 +33,7 @@ export function mount(root, ctx) {
   root.insertAdjacentHTML("beforeend", `<div class="cs-root" data-look="velvet"><div class="cs-room"></div><div class="cs-fan"></div>
     <div class="cs-table"><div class="cs-felt"></div></div><div class="cs-bowl"></div>
     <div class="cs-cloth" style="left:${CLOTH.x}px;top:${CLOTH.y}px;width:${SIZE.w}px;height:${SIZE.h}px">${cloth()}<div class="cs-chips"></div><div class="cs-marker"></div></div><div class="cs-wait" style="left:${CLOTH.x}px;top:${CLOTH.y}px"></div>
-    <canvas class="cs-wheel"></canvas><div class="cs-hub" style="left:${HUB.x}px;top:${HUB.y}px"></div>
+    <div class="cs-wheel"></div><div class="cs-hub" style="left:${HUB.x}px;top:${HUB.y}px"></div>
     <div class="cs-trays"></div><div class="cs-slot"><button type="button" class="cs-pull" aria-label="What the last spin brought">${ICON.list}</button><div class="cs-bill"><div></div></div></div><div class="cs-slot right"><button type="button" class="cs-pull right" aria-label="How the evening ended">${ICON.cup}</button><div class="cs-final"><div></div></div></div><div class="cs-rain"></div><div class="cs-people"></div><div class="cs-info"><div></div></div><div class="cs-sign far"></div><div class="cs-sign near"></div><div class="cs-seats"></div><div class="cs-free"></div><div class="cs-grain"></div><div class="cs-held"></div></div>`);
   const box = root.lastElementChild, $ = (s) => box.querySelector(s), chipsEl = $(".cs-chips"), waitEl = $(".cs-wait"), hub = $(".cs-hub"), clothEl = $(".cs-cloth"), marker = $(".cs-marker");
   // Nobody but the croupier turns the wheel. A hand may, for fun, while no ball runs; the table doesn't like it (Klaus).
@@ -252,8 +252,8 @@ export function mount(root, ctx) {
     layer.classList.toggle("show", !!s);
     if (!s) return;
     const fresh = !layer.dataset.at; layer.dataset.at = s.id;
-    const all = whoBet(s.id, seen(), slip.open ? [] : view.asks).filter((b) => view.players.some((p) => p.seat === b.seat));
-    put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span></h4>${all.map((b) => { const p = view.players.find((x) => x.seat === b.seat), more = [b.on && `on ${b.on}`, b.note].filter(Boolean).join(", "); return `<p class="${b.note ? "asks" : ""}" style="--c:${color(b.seat)}"><img src="${face(p.face)}" alt=""><span>${esc(p.name)}${more ? `<small>${esc(more)}</small>` : ""}</span><b>${b.amount}</b></p>`; }).join("") || "<p class=\"none\">Nobody has bet here.</p>"}`);
+    const n = slip.open ? view.bill.n : null, all = whoBet(s.id, seen(), slip.open ? [] : view.asks).filter((b) => view.players.some((p) => p.seat === b.seat));
+    put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span></h4>${all.map((b) => { const p = view.players.find((x) => x.seat === b.seat), more = [b.on && `on ${b.on}`, b.note].filter(Boolean).join(", "), won = SPOTS.get(b.spot).n.includes(n); return `<p class="${b.note ? "asks" : ""}" style="--c:${color(b.seat)}"><img src="${face(p.face)}" alt=""><span>${esc(p.name)}${more ? `<small>${esc(more)}</small>` : ""}</span><b>${b.amount}${n === null ? "" : `<small class="${won ? "won" : "lost"}">${won ? `won ${b.amount * pays(b.spot)}` : "lost"}</small>`}</b></p>`; }).join("") || "<p class=\"none\">Nobody has bet here.</p>"}`);
     const front = box.dataset.front, side = front === "east" || front === "west", hw = (side ? el.offsetHeight : el.offsetWidth) / 2, hh = (side ? el.offsetWidth : el.offsetHeight) / 2, x = CLOTH.x + s.x, y = CLOTH.y + s.y, within = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
     if (fresh) el.style.transition = "none";
     el.style.left = `${within(side ? x + (s.x < SIZE.w / 2 ? 1 : -1) * (40 + hw) : x, 840 + hw, 1712 - hw)}px`; el.style.top = `${within(side ? y : y + (s.y < SIZE.h / 2 ? 1 : -1) * (40 + Math.abs(lower(s)) + hh), 124 + hh, 956 - hh)}px`; el.style.rotate = `${TURN[front] ?? 0}deg`;
@@ -292,7 +292,7 @@ export function mount(root, ctx) {
     if (!b) return;
     look(false);
     const seat = Number(b.closest(".cs-tray").dataset.seat), p = view.players.find((x) => x.seat === seat);
-    if (b.dataset.do === "done") return void act(seat, "done", { done: b.dataset.on !== "1" });
+    if (b.dataset.do === "spin") return void act(seat, "spin", null);
     // The last chip back, or the same bets again: proposals like any other from the board.
     if (b.dataset.do === "again") { for (const x of p.before) if (!(await act(seat, "put", { to: x.spot, amount: x.amount })).ok) break; return; }
     const a = view.asks.filter((x) => x.seat === seat).at(-1), last = view.bets.filter((x) => x.seat === seat).at(-1);
@@ -308,7 +308,7 @@ export function mount(root, ctx) {
       const t = trayAt(p.seat), own = info.controlSeats.includes(p.seat) && !view.over, bets = view.phase === "bet" && !p.done, asks = view.asks.filter((a) => a.seat === p.seat), any = p.staked || asks.length, again = !any && p.before.length;
       const back = own ? `<button data-do="${again ? "again" : "undo"}" ${bets && (any || again) ? "" : "disabled"} aria-label="${again ? "The same bets again" : "Take the last chip back"}">${again ? ICON.again : ICON.undo}</button>` : "";
       // Ready is said on the phone; on the board only by those whose chips count there at once.
-      const done = !own ? "" : p.free ? `<button data-do="done" data-on="${p.done ? 1 : 0}" class="${p.done ? "on" : ""}" ${view.phase === "bet" && p.points + p.staked >= view.minBet ? "" : "disabled"} aria-label="${p.done ? "Bet more" : "Ready"}">${ICON.done}</button>` : `<span class="cs-phone ${asks.length ? "ask" : ""} ${p.done ? "on" : ""}">${p.done ? ICON.done : ICON.phone}</span>`;
+      const done = !own ? "" : p.free ? `<button data-do="spin" class="cs-go" ${view.phase === "bet" && !view.closing ? "" : "disabled"}>Spin</button>` : `<span class="cs-phone ${asks.length ? "ask" : ""} ">${ICON.phone}</span>`;
       return `<div class="cs-tray ${p.done ? "ready" : ""} ${own ? "own" : ""}" data-seat="${p.seat}" style="left:${t.x}px;top:${t.y}px;transform:translate(-50%,-50%) rotate(${t.rot}deg)">${back}${VALUES.map((v) => disc(p.seat, v, p.points < v ? "off" : "").replace("<div ", `<div data-v="${v}" `)).join("")}${done}</div>`;
     }).join(""));
     if (armed && (!mine(armed.it.seat) || view.phase !== "bet")) disarm();
@@ -617,7 +617,7 @@ export function mount(root, ctx) {
 }
 const svg = (d) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
-  undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), again: svg('<path d="M20 11a8 8 0 1 0-2.3 6"/><path d="M20 4v7h-7"/>'), done: svg('<path d="m5 13 4.5 4.5L19 7"/>'),
+  undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), again: svg('<path d="M20 11a8 8 0 1 0-2.3 6"/><path d="M20 4v7h-7"/>'),
   cup: svg('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3.5 4M17 6h3a3 3 0 0 1-3.5 4M12 14v4M8 20h8"/>'), replay: svg('<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.500"/><path d="M4 3.500v5h5"/>'),
   list: svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'), close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   phone: svg('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'), seat: svg('<path d="M12 5v14M5 12h14"/>'),

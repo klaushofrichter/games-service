@@ -1,5 +1,6 @@
 // The wheel: three pictures made once for each look (the bowl, the part that turns, the room's light on both) and the ball,
-// which runs as physics.js worked it out. Lengths in wheel radii.
+// which runs as physics.js worked it out. Lengths in wheel radii. What moves is a layer of its own, and its whole way is
+// handed to the browser beforehand: so the graphics turn it by themselves, evenly, also while the page is busy (Klaus).
 import { ORDER, RED } from "./spots.js";
 import { PUSHED, runTo, WHEELS, slower, rollAngle, rollSpeed } from "./physics.js";
 
@@ -94,87 +95,132 @@ function paint(look, wood) {
 
 /** A wheel that stands, or nearly, is pushed: it takes PUSH seconds to gather its speed, and is LAG behind the run until then. */
 const PUSH = 0.7, LAG = 1.5;
+/** So long the ball runs at the rim at most, seconds: it is told where to go before. */
+const ROLL = 14;
 /** `pushed`: a hand turned the wheel, which nobody but the croupier may.
- * @param {HTMLCanvasElement} canvas @param {string} woodUrl @param {() => void} [pushed] */
-export function wheel(canvas, woodUrl, pushed) {
-  const g = canvas.getContext("2d"), art = {}, wood = new Image();
-  canvas.width = canvas.height = PX;
-  let look = "velvet", rot = 0.3, ball = null, lock = null, trail = [], play = null, then = performance.now(), raf = 0, odd = 0, gone = false, turn = -0.5, stale = true, rolling = null;
-  /** The hand on the ring of numbers and pockets: where it holds it, and how fast it went lately. */
-  let grab = null, byHand = false;
-  const under = (e) => { const b = canvas.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2; return { th: Math.atan2(y, x), r: Math.hypot(x, y) / (b.width / 2) / (U / C) }; };
-  const onRing = (e) => { const { r } = under(e); return !play && !rolling && r < WHEELS[look].rotor + 0.01 && r > WHEELS[look].pocketIn - 0.01; };
-  canvas.addEventListener("pointerdown", (e) => {
+ * @param {HTMLElement} el @param {string} woodUrl @param {() => void} [pushed] */
+export function wheel(el, woodUrl, pushed) {
+  const art = {}, wood = new Image(), add = (cls, tag = "i") => { const e = document.createElement(tag); e.className = cls; el.append(e); return e; };
+  const [bowl, rotor] = ["bowl", "rotor"].map((c) => add(c, "canvas")), shade = add("shade"), ghosts = [4, 3, 2, 1].map((n) => { const e = add("ball ghost"); e.style.opacity = 0.05 * (5 - n); return { e, late: n * 17 }; }), ballEl = add("ball"), light = add("light", "canvas");
+  for (const c of [bowl, rotor, light]) c.width = c.height = PX;
+  let look = "velvet", shown = "", gone = false, raf = 0;
+  /** The way that is under way: { at: seconds of each point, rot: the wheel's angle there, ball: [angle, radius, height] or null, until: when the ball lies }. */
+  let way = null, clock = null, moving = [], rot = 0.3, lock = null, rolling = false;
+  function draw() {
+    if (gone) return;
+    const A = (art[look] ??= paint(look, wood));
+    for (const [c, pic] of [[bowl, A.bowl], [rotor, A.rotor], [light, A.light]]) { const g = c.getContext("2d"); g.clearRect(0, 0, PX, PX); g.drawImage(pic, 0, 0); }
+    shown = look; const [a, b, c] = LOOK[look].ball; el.style.setProperty("--b1", a); el.style.setProperty("--b2", b); el.style.setProperty("--b3", c);
+  }
+  const fresh = () => { for (const k of Object.keys(art)) delete art[k]; draw(); };
+  wood.onload = fresh; wood.src = woodUrl;
+  document.fonts?.ready.then(fresh);
+  // ---------- where everything is ----------
+  const R = () => (el.offsetWidth / 2) * (U / C), turnOf = (a) => `rotate(${a.toFixed(5)}rad)`;
+  const spot = ([th, r, z], dx = 0, dy = 0, s = 1) => `translate(${(Math.cos(th) * r * R() + dx).toFixed(2)}px, ${(Math.sin(th) * r * R() + dy).toFixed(2)}px) scale(${s.toFixed(3)})`;
+  const ballAt = (b) => spot(b, 0, 0, 1 + b[2] * 1.6), shadeAt = (b) => spot(b, 2.6 + b[2] * 45, 3.9 + b[2] * 64, (1 + b[2] * 1.6) * (1 + b[2]));
+  const now = () => (clock ? clock.currentTime / 1000 : 0);
+  /** The point of the way before `t`, and how far on to the next one. */
+  function near(t) { const { at } = way; let a = 0, b = at.length - 1; if (t >= at[b]) return [b, b, 0]; while (b - a > 1) { const m = (a + b) >> 1; if (at[m] <= t) a = m; else b = m; } return [a, b, Math.max(0, (t - at[a]) / (at[b] - at[a]))]; }
+  const angle = (t = now()) => { if (!way) return rot; const [a, b, k] = near(t); return way.rot[a] + (way.rot[b] - way.rot[a]) * k; };
+  /** How fast it turns, radians a second. */
+  const speed = () => (way ? (angle(now() + 0.02) - angle(now() - 0.02)) / 0.04 : 0);
+  /** It stands (or a hand holds it) at `rot`. */
+  function stand() {
+    for (const m of moving) m.cancel();
+    moving = []; way = clock = null; rotor.style.transform = turnOf(rot);
+    const b = lock === null ? null : [rot + lock, resting(), 0];
+    el.classList.toggle("empty", !b); for (const g of ghosts) g.e.hidden = true;
+    if (b) { ballEl.style.transform = ballAt(b); shade.style.transform = shadeAt(b); }
+  }
+  const resting = () => (WHEELS[look].pocketIn + WHEELS[look].pocketOut) / 2 - 0.01;
+  /** The whole way at once, `late` seconds of it over already; at its end everything stands. */
+  function go(next, late = 0) {
+    const long = next.at.at(-1), offs = next.at.map((t) => t / long), frames = (f) => offs.map((offset, i) => ({ offset, transform: f(i) })), time = { duration: long * 1000, fill: "both" };
+    const start = document.timeline.currentTime - late * 1000, run = (e, f, behind = 0) => { const m = e.animate(f, time); m.startTime = start + behind; return m; }, old = moving;
+    way = next;
+    clock = run(rotor, frames((i) => turnOf(next.rot[i])));
+    moving = [clock];
+    el.classList.toggle("empty", !next.ball);
+    if (next.ball) {
+      const f = frames((i) => ballAt(next.ball[i]));
+      moving.push(run(ballEl, f), run(shade, frames((i) => shadeAt(next.ball[i]))));
+      for (const g of ghosts) { g.e.hidden = !next.until; if (next.until) moving.push(run(g.e, f, g.late)); }
+    }
+    for (const m of old) m.cancel();
+    clock.onfinish = () => { rot = next.rot.at(-1); if (next.until) lock = next.ball.at(-1)[0] - rot; rolling = false; stand(); };
+  }
+  /** Left alone it turns ever slower, until it stands (Klaus): the points of that, from `rot` on. */
+  function coast(from, turn, byHand, t0 = 0) {
+    const at = [], out = []; let a = from, v = turn, t = 0;
+    while (v && t < 60) { for (let i = 0; i < 4 && v; i++) { v = slower(v, 1 / 60, byHand); a += v / 60; t += 1 / 60; } at.push(t0 + t); out.push(a); }
+    return { at, rot: out };
+  }
+  const withBall = (rots) => (lock === null ? null : rots.map((a) => [a + lock, resting(), 0]));
+  function leave(turn, byHand) { const c = coast(rot, turn, byHand); if (!c.at.length) return stand(); const rots = [rot, ...c.rot]; go({ at: [0, ...c.at], rot: rots, ball: withBall(rots) }); }
+  // ---------- a hand on the ring of numbers and pockets ----------
+  let grab = null, then = 0;
+  const under = (e) => { const b = el.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2; return { th: Math.atan2(y, x), r: Math.hypot(x, y) / (b.width / 2) / (U / C) }; };
+  const running = () => rolling || (!!way?.until && now() < way.until);
+  const onRing = (e) => { const { r } = under(e); return !running() && r < WHEELS[look].rotor + 0.01 && r > WHEELS[look].pocketIn - 0.01; };
+  /** It is heavy: it follows the hand a little behind, and goes on as fast as it went. */
+  function follow(ms) {
+    if (gone || !grab) return;
+    const dt = Math.min(0.05, (ms - then) / 1000), d = (grab.to - rot) * (1 - Math.exp(-dt * 22)); then = ms;
+    rot += d; if (dt) grab.v += (d / dt - grab.v) * Math.min(1, dt * 14);
+    if (Math.abs(d) > 1e-5) stand();
+    raf = requestAnimationFrame(follow);
+  }
+  el.addEventListener("pointerdown", (e) => {
     if (grab || e.button > 0 || !onRing(e)) return;
-    e.preventDefault(); canvas.setPointerCapture(e.pointerId);
-    grab = { id: e.pointerId, th: under(e).th, to: rot, from: rot, told: false, v: 0 }; turn = 0; byHand = true; canvas.style.cursor = "grabbing";
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    if (way) { rot = angle(); if (way.until) lock = way.ball.at(-1)[0] - way.rot.at(-1); }
+    stand();
+    grab = { id: e.pointerId, th: under(e).th, to: rot, from: rot, told: false, v: 0 }; el.style.cursor = "grabbing"; then = performance.now(); raf = requestAnimationFrame(follow);
   });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!grab) canvas.style.cursor = onRing(e) ? "grab" : "";
+  el.addEventListener("pointermove", (e) => {
+    if (!grab) el.style.cursor = onRing(e) ? "grab" : "";
     if (grab?.id !== e.pointerId) return;
     const { th } = under(e), d = th - grab.th;
     grab.th = th; grab.to += d - TAU * Math.round(d / TAU);
     if (!grab.told && Math.abs(grab.to - grab.from) > 0.09) { grab.told = true; pushed?.(); }
   });
-  const letGo = (e) => { if (grab?.id !== e.pointerId) return; turn = Math.max(-PUSHED, Math.min(PUSHED, grab.v)); if (Math.abs(turn) < 0.12) turn = 0; grab = null; canvas.style.cursor = ""; };
-  for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, letGo);
-  const fresh = () => { for (const k of Object.keys(art)) delete art[k]; stale = true; };
-  wood.onload = fresh; wood.src = woodUrl;
-  document.fonts?.ready.then(fresh);
-  function draw() {
-    const A = (art[look] ??= paint(look, wood)), L = LOOK[look];
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, PX, PX); g.drawImage(A.bowl, 0, 0);
-    g.translate(C, C); g.save(); g.rotate(rot); g.drawImage(A.rotor, -C, -C); g.restore();
-    if (ball) {
-      const [th, r, z] = ball, x = Math.cos(th) * r * U, y = Math.sin(th) * r * U, s = 0.027 * U * (1 + z * 1.6);
-      trail.forEach(([a, q], i) => { g.globalAlpha = 0.055 * i; g.fillStyle = L.ball[0]; g.beginPath(); g.arc(Math.cos(a) * q * U, Math.sin(a) * q * U, s * 0.9, 0, TAU); g.fill(); }); g.globalAlpha = 1;
-      g.fillStyle = `rgba(0,0,0,${0.55 / (1 + z * 6)})`; g.beginPath(); g.arc(x + 4 + z * 70, y + 6 + z * 100, s * (1 + z), 0, TAU); g.fill();
-      const q = g.createRadialGradient(x - s * 0.35, y - s * 0.4, 1, x, y, s); q.addColorStop(0, L.ball[0]); q.addColorStop(0.55, L.ball[1]); q.addColorStop(1, L.ball[2]); g.fillStyle = q; g.beginPath(); g.arc(x, y, s, 0, TAU); g.fill();
-    }
-    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(A.light, 0, 0);
-  }
-  function frame(now) {
-    if (gone) return;
-    const dt = Math.min(0.05, (now - then) / 1000); then = now;
-    if (play || rolling) { grab = null; byHand = false; }
-    if (play) {
-      const s = play.samples, i = Math.min(s.length / 4 - 1, Math.max(0, Math.floor(((now - play.t0) / 1000) * 120))), k = i * 4;
-      if (ball) { trail.push([ball[0], ball[1]]); if (trail.length > 6) trail.shift(); }
-      ball = [s[k], s[k + 1], s[k + 2]]; rot = s[k + 3] - play.lag * Math.exp((play.t0 - now) / 1000 / PUSH);
-      if (i === s.length / 4 - 1) { lock = ball[0] - rot; turn = (s[k + 3] - s[k - 1]) * 120; play = null; trail = []; }
-    } else if (rolling) {
-      // Last bets: the ball runs along the rim, against the wheel.
-      const t = (now - rolling.t0) / 1000;
-      if (ball) { trail.push([ball[0], ball[1]]); if (trail.length > 6) trail.shift(); }
-      ball = [rolling.th + rollAngle(t), WHEELS[look].track + 0.002 * Math.sin(t * 9), 0];
-      turn += (-2.7 - turn) * Math.min(1, dt / PUSH); rot += turn * dt;
-    } else if (grab) {
-      // It is heavy: it follows the hand a little behind, and goes on as fast as it went.
-      const d = (grab.to - rot) * (1 - Math.exp(-dt * 22));
-      rot += d; if (dt) grab.v += (d / dt - grab.v) * Math.min(1, dt * 14);
-      if (Math.abs(d) > 1e-5) stale = true;
-      if (ball) ball[0] = rot + lock;
-    } else if (turn) {
-      // Left alone it turns ever slower, until it stands (Klaus).
-      turn = slower(turn, dt, byHand); rot += turn * dt;
-      if (ball) ball[0] = rot + lock;
-    }
-    // Slowly turning, half the frames are enough; standing still, none.
-    if (play || rolling || stale || (turn && (byHand || (odd ^= 1)))) { stale = false; draw(); }
-    raf = requestAnimationFrame(frame);
-  }
-  raf = requestAnimationFrame(frame);
+  const drop = () => { grab = null; cancelAnimationFrame(raf); el.style.cursor = ""; };
+  const letGo = (e) => { if (grab?.id !== e.pointerId) return; const v = Math.max(-PUSHED, Math.min(PUSHED, grab.v)); drop(); if (Math.abs(v) >= 0.12) leave(v, true); };
+  for (const n of ["pointerup", "pointercancel"]) el.addEventListener(n, letGo);
+  draw(); stand(); leave(-0.5, false);
   return {
-    look(l) { if (l !== look) stale = true; look = l; },
+    look(l) { if (l === look && shown === l) return; look = l; draw(); if (!way) stand(); },
     /** The ball runs to `n`; `late`: ms of its run that are over already (a board that comes in meanwhile). Gives the run, for its sounds. */
-    spin(n, seed, late = 0) { const now = performance.now(), on = rolling && ball && { th: ball[0] % TAU, w: rollSpeed((now - rolling.t0) / 1000) }, lag = on ? 0 : LAG, r = runTo(n, seed, (rot % TAU) + lag, look, undefined, on || null); rolling = null; if (!r) return null; if (!on) trail = []; play = { ...r, lag, t0: now - late }; return r; },
+    spin(n, seed, late = 0) {
+      let on = null;
+      if (rolling && way) { const t = now(), [a, b, k] = near(t); on = { th: (way.ball[a][0] + (way.ball[b][0] - way.ball[a][0]) * k) % TAU, w: rollSpeed(t) }; }
+      rot = angle() % TAU; drop();
+      const lag = on ? 0 : LAG, r = runTo(n, seed, rot + lag, look, undefined, on);
+      rolling = false;
+      if (!r) return null;
+      const s = r.samples, at = [], rots = [], ball = [], end = s.length / 4 - 1, put = (i) => { at.push(i / 120); rots.push(s[i * 4 + 3] - lag * Math.exp(-i / 120 / PUSH)); ball.push([s[i * 4], s[i * 4 + 1], s[i * 4 + 2]]); };
+      for (let i = 0; i < end; i += 2) put(i);
+      put(end);
+      // It goes on with the ball in its pocket until it stands.
+      const until = at.at(-1), last = rots.at(-1), rest = ball.at(-1), c = coast(last, (rots.at(-1) - rots.at(-2)) / (at.at(-1) - at.at(-2)), false, until);
+      c.at.forEach((x, i) => { at.push(x); rots.push(c.rot[i]); ball.push([rest[0] + c.rot[i] - last, rest[1], 0]); });
+      go({ at, rot: rots, ball, until }, late / 1000);
+      return r;
+    },
     /** The ball sets out and stays at the rim until it is told where to go; `late`: ms that it has been running already. */
-    roll(late = 0) { if (rolling || play) return; trail = []; rolling = { t0: performance.now() - late, th: Math.random() * TAU }; },
+    roll(late = 0) {
+      if (running()) return;
+      const th = Math.random() * TAU, at = [], rots = [], ball = []; let a = (rot = angle()), v = speed(); drop();
+      for (let i = 0; i <= ROLL * 60; i++) { const t = i / 60; at.push(t); rots.push(a); ball.push([th + rollAngle(t), WHEELS[look].track + 0.002 * Math.sin(t * 9), 0]); v += (-2.7 - v) / 60 / PUSH; a += v / 60; }
+      rolling = true; lock = null;
+      go({ at, rot: rots, ball, until: ROLL }, late / 1000);
+    },
     /** The ball lies in the pocket of `n`, without a run (a board that comes in later). */
-    rest(n) { if (play || ball) return; const R = WHEELS[look]; lock = ORDER.indexOf(n) * STEP; ball = [rot + lock, (R.pocketIn + R.pocketOut) / 2 - 0.01, 0]; stale = true; },
-    get running() { return !!play || !!rolling; },
+    rest(n) { if (running() || lock !== null) return; lock = ORDER.indexOf(n) * STEP; const v = speed(); rot = angle(); if (v) leave(v, false); else stand(); },
+    get running() { return running(); },
     /** How fast it turns, in radians a second. */
-    get turning() { return play || rolling ? 2 : Math.abs(turn); },
-    destroy() { gone = true; cancelAnimationFrame(raf); },
+    get turning() { return running() ? 2 : Math.abs(speed()); },
+    destroy() { gone = true; cancelAnimationFrame(raf); for (const m of moving) m.cancel(); },
   };
 }
