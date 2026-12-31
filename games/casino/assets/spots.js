@@ -56,3 +56,24 @@ export function spotAt(x, y) {
   for (const s of SPOTS.values()) { const d = Math.hypot(s.x - u, s.y - v); if (d < near) { near = d; best = s; } }
   return near < 1 ? best : SPOTS.get(String(c * 3 + 3 - r));
 }
+
+/** Bets that make each other pointless: together one always wins what the other loses, and only the zero is left (Klaus). */
+const AGAINST = [["red", "black"], ["odd", "even"], ["low", "high"], ["dozen1", "dozen2", "dozen3"], ["column1", "column2", "column3"]];
+/** Why a player who has bets on `has` may not bet on `to`, or null. @param {Set<string>} has @param {string} to */
+export function against(has, to) {
+  const g = AGAINST.find((l) => l.includes(to));
+  if (!g || !g.every((x) => x === to || has.has(x))) return null;
+  return g.length === 2 ? `${g.map((x) => SPOTS.get(x).name).join(" and ")} together can’t win.` : `All three ${to.startsWith("dozen") ? "dozens" : "columns"} together can’t win.`;
+}
+
+/** Who has bet there, the most first: on the field itself, and on its lines when it is a number (then `on` names those). @param {string} id @param {{ seat: number, spot: string, amount: number }[]} bets */
+export function whoBet(id, bets) {
+  const at = SPOTS.get(id), out = new Map();
+  for (const b of bets) {
+    const s = SPOTS.get(b.spot);
+    if (b.spot !== id && !(at.kind === "number" && s.n.length < 7 && s.n.includes(at.n[0]))) continue;
+    const k = `${b.seat}|${b.spot}`, q = out.get(k);
+    if (q) q.amount += b.amount; else out.set(k, { seat: b.seat, amount: b.amount, on: b.spot === id ? "" : s.name });
+  }
+  return [...out.values()].sort((a, b) => (a.on ? 1 : 0) - (b.on ? 1 : 0) || b.amount - a.amount);
+}

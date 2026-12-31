@@ -1,6 +1,6 @@
 // Casino's phone: the same cloth, upright, to bet on; the player's chips; and what the wheel and the others have done so far.
 import { esc, inkOn, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
-import { cell, CH, colorOf, CO, CW, DH, EVEN, pays, SIZE, SPOTS, spotAt, ZW } from "./assets/spots.js";
+import { cell, CH, colorOf, CO, CW, DH, EVEN, pays, SIZE, SPOTS, spotAt, whoBet, ZW } from "./assets/spots.js";
 
 const VALUES = [10, 50, 100, 500];
 const CHARACTERS = ["cautious", "colours", "numbers", "sectors", "system", "roller", "follower", "lucky"], FACES = CHARACTERS.flatMap((c) => [`${c}-m`, `${c}-w`]);
@@ -21,7 +21,7 @@ export function mount(root, ctx) {
   root.innerHTML = `<div class="cd" data-look="velvet"><div class="cd-top"><button type="button" class="cd-me" aria-label="Choose your picture"></button><div class="cd-pts"><b></b><span></span></div><button type="button" class="cd-spin" data-do="done"></button><div class="cd-say"><b></b><span></span></div></div>
     <div class="cd-ask" hidden></div>
     <div class="cd-play"><div class="cd-chips">${VALUES.map((v) => `<button type="button" data-v="${v}" class="cd-chip"><span>${v}</span></button>`).join("")}<button type="button" class="cd-small" data-do="undo">↶<small>Back</small></button><button type="button" class="cd-small" data-do="again">⟳<small>Again</small></button></div>
-    <div class="cd-cloth">${cloth()}<div class="cd-bets"></div></div><div class="cd-foot"><div class="cd-hint"></div><button type="button" data-do="clear">Clear</button></div></div>
+    <div class="cd-cloth">${cloth()}<div class="cd-bets"></div><div class="cd-card" hidden></div></div><div class="cd-foot"><div class="cd-hint"></div><button type="button" data-do="clear">Clear</button></div></div>
     <div class="cd-stats"></div><button type="button" class="cd-locker"></button><div class="cd-sheet" hidden></div></div>`;
   const box = root.firstElementChild, $ = (s) => box.querySelector(s), field = $(".cd-cloth");
   let view = null, info = null, value = 50, round = 0, asked = 0;
@@ -56,10 +56,35 @@ export function mount(root, ctx) {
     had = { round: view.round, bets: now };
   }
   const light = (s) => { aim = s; for (const e of field.querySelectorAll("[data-n]")) e.classList.toggle("on", !!s?.n.includes(Number(e.dataset.n))); hint(); };
-  field.addEventListener("pointerdown", (e) => { if (can()) { const s = spotOf(e); light(s); } });
-  field.addEventListener("pointermove", (e) => { if (aim && e.pointerType === "touch") light(spotOf(e)); });
-  field.addEventListener("pointercancel", () => light(null));
-  field.addEventListener("pointerup", async () => { const s = aim; light(null); if (!s || !can()) return; ctx.vibrate?.(12); await ctx.send("bet", { bets: [{ spot: s.id, amount: value }] }); });
+  // Where the player has a bet already, or when no bets are taken, a tap shows what is there; a finger that rests shows it anywhere (Klaus).
+  let rest = 0, first = null, card = null;
+  const own = (id) => view.mine.some((b) => b.spot === id);
+  field.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".cd-card") || !view) return;
+    if (card) return showCard(null);
+    const s = (first = spotOf(e));
+    if (!s) return;
+    if (can()) light(s);
+    rest = setTimeout(() => { if (first) { ctx.vibrate?.(20); light(null); showCard(first); first = null; } }, 480);
+  });
+  field.addEventListener("pointermove", (e) => { if (!first || e.pointerType !== "touch") return; const s = spotOf(e); if (s?.id !== first.id) { clearTimeout(rest); first = s; } if (can()) light(s); });
+  field.addEventListener("pointercancel", () => { clearTimeout(rest); first = null; light(null); });
+  field.addEventListener("pointerup", async () => {
+    const s = first; clearTimeout(rest);
+    if (!s) return; // (a chip that was dragged here, or a finger that rested)
+    first = null; light(null);
+    if (!can() || own(s.id)) return showCard(s);
+    ctx.vibrate?.(12); await ctx.send("bet", { bets: [{ spot: s.id, amount: value }] });
+  });
+  function showCard(s) { card = s?.id ?? null; drawCard(); }
+  function drawCard() {
+    const el = $(".cd-card"), s = card && SPOTS.get(card);
+    el.hidden = !s;
+    if (!s) return;
+    const all = whoBet(s.id, view.bets).filter((b) => view.players.some((p) => p.seat === b.seat)), [, t] = at(s.x, s.y), low = t > 50;
+    el.style.top = low ? "auto" : `calc(${t}% + 20px)`; el.style.bottom = low ? `calc(${100 - t}% + 20px)` : "auto";
+    put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span></h4>${all.map((b) => `<p><i style="background:${playerColor(info, b.seat)}"></i>${b.seat === view.seat ? "You" : esc(view.players.find((p) => p.seat === b.seat).name)}${b.on ? ` <small>on ${esc(b.on)}</small>` : ""}<b>${b.amount}</b></p>`).join("") || "<p>Nobody has bet here.</p>"}${can() ? `<div>${own(s.id) ? `<button type="button" data-take="${s.id}">Take it back</button>` : ""}<button type="button" class="primary" data-more="${s.id}" ${view.points < value ? "disabled" : ""}>Put ${value}${own(s.id) ? " more" : ""}</button></div>` : ""}`);
+  }
   // Or a chip is pulled out of the row onto the cloth: held where it was taken, but on this small cloth it rises above a finger as it goes, so that the number is seen. Let go beside the cloth it glides back.
   $(".cd-chips").addEventListener("pointerdown", (e) => {
     const b = e.target.closest("[data-v]");
@@ -99,11 +124,13 @@ export function mount(root, ctx) {
   function hint() {
     const s = aim, mine = view ? new Map() : null;
     for (const b of view?.mine ?? []) mine.set(b.spot, (mine.get(b.spot) ?? 0) + b.amount);
-    put($(".cd-hint"), s ? `<b>${esc(s.name)}</b> pays ${pays(s.id)} to 1` : mine?.size ? [...mine].map(([id, n]) => `${esc(SPOTS.get(id).name)} <b>${n}</b>`).join(" · ") : "Tap a number or the line between numbers, or drag a chip there. Hold to see what it is for.");
+    put($(".cd-hint"), s ? `<b>${esc(s.name)}</b> pays ${pays(s.id)} to 1` : mine?.size ? [...mine].map(([id, n]) => `${esc(SPOTS.get(id).name)} <b>${n}</b>`).join(" · ") : "Tap a number or the line between numbers, or drag a chip there. Hold a field to see who bet there.");
   }
   box.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.dataset.take) { showCard(null); return void ctx.send("take", { spot: b.dataset.take }); }
+    if (b.dataset.more) { showCard(null); return void ctx.send("bet", { bets: [{ spot: b.dataset.more, amount: value }] }); }
     if (b.dataset.v) { value = Number(b.dataset.v); return draw(); }
     if (b.dataset.yes) return void ctx.send(b.dataset.yes, { ...(b.dataset.ask ? { ask: Number(b.dataset.ask) } : {}) });
     // Spin says it all: yes to what is still open from the board, and ready. (Once more: not yet.)
@@ -167,7 +194,7 @@ export function mount(root, ctx) {
     put($(".cd-bets"), [...sums].map(([id, by]) => { const s = SPOTS.get(id), [l, t] = at(s.x, s.y), mine = by.get(view.seat), won = last && view.paid.some((x) => x.seat === view.seat && x.spot === id); return `<div data-at="${id}" style="left:${l}%;top:${t}%">${mine ? `<b class="${won ? "won" : last ? "lost" : ""}">${mine}</b>` : ""}<span>${[...by.keys()].filter((x) => x !== view.seat).map((x) => `<i style="background:${playerColor(info, x)}"></i>`).join("")}</span></div>`; }).join(""));
     moved();
     for (const e of field.querySelectorAll("[data-n]")) e.classList.toggle("win", !!last && Number(e.dataset.n) === last.n);
-    field.classList.toggle("off", !can()); hint();
+    field.classList.toggle("off", !can()); hint(); if (card) drawCard();
     put($(".cd-stats"), stats());
     const lock = $(".cd-locker"); lock.textContent = p.free ? "Your chips on the board count at once. Tap to be asked here first." : "This phone asks you about every chip moved on the board. Tap to let them count at once.";
   }

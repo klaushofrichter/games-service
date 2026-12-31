@@ -8,3 +8,5 @@ export function cell(n: number): [number, number, number, number];
 export const SPOTS: Map<string, Spot>;
 export function pays(id: string): number;
 export function spotAt(x: number, y: number): Spot | null;
+export function against(has: Set<string>, to: string): string | null;
+export function whoBet(id: string, bets: { seat: number; spot: string; amount: number }[]): { seat: number; amount: number; on: string }[];

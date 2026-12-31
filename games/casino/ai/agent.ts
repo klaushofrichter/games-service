@@ -1,7 +1,7 @@
 // The AI players. Nobody can beat a wheel, so they don't play better or worse: each has a way to bet, for the company.
 // They read only what everybody sees: the numbers that came, the chips on the cloth, their own points.
 import { createRng } from "../../../packages/sdk/src/index.ts";
-import { ORDER, pays, RED, SPOTS } from "../spots.ts";
+import { against, ORDER, pays, RED, SPOTS } from "../spots.ts";
 import type { CharacterId } from "../people.ts";
 import type { View } from "../rules.ts";
 
@@ -62,7 +62,7 @@ export function betsOf(v: View, seat: number, who: CharacterId, salt: number): {
   let left = P;
   for (const [spot, want] of finish(v, seat, who, pick) ?? plan()) {
     const amount = Math.min(want, left, v.maxBet - (out.get(spot) ?? 0));
-    if (amount < v.minBet || !SPOTS.has(spot)) continue;
+    if (amount < v.minBet || !SPOTS.has(spot) || against(new Set(out.keys()), spot)) continue;
     out.set(spot, (out.get(spot) ?? 0) + amount);
     left -= amount;
   }

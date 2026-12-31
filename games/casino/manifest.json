@@ -20,7 +20,7 @@
     { "key": "startPoints", "type": "int", "min": 200, "max": 10000, "step": 100, "default": 1000, "label": "Starting points" },
     { "key": "maxBet", "type": "int", "min": 100, "max": 5000, "step": 100, "default": 500, "label": "Most on one spot, for each player" },
     { "key": "bettingSeconds", "type": "int", "min": 0, "max": 180, "step": 5, "default": 0, "label": "Seconds to bet (0 = until all are ready)" },
-    { "key": "resultSeconds", "type": "int", "min": 0, "max": 60, "default": 6, "label": "Next spin after seconds (0 = wait)" },
+    { "key": "resultSeconds", "type": "int", "min": 0, "max": 60, "default": 12, "label": "Next spin after seconds (0 = wait)" },
     { "key": "confirm", "type": "bool", "default": true, "label": "Chips moved on the board need a yes on the phone" },
     { "key": "credit", "type": "bool", "default": true, "label": "The house lends points to whoever runs out" }
   ],
@@ -45,7 +45,7 @@
     ]
   },
   "simulation": { "supported": true, "headless": true },
-  "boardIntents": ["put", "move", "done", "spin", "next", "look", "trust"],
+  "boardIntents": ["put", "move", "done", "spin", "next", "hold", "look", "trust"],
   "quietIntents": ["sit", "face", "look", "trust"],
   "lobbyButton": "top-right",
   "viewer": { "columns": [{ "key": "round", "label": "Spin" }, { "key": "bet", "label": "Bet" }, { "key": "number", "label": "Number" }] },

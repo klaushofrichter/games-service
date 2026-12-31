@@ -3,8 +3,8 @@
 import { ORDER } from "./spots.js";
 /** The two wheels, by their look. The old one has deep pockets with high frets between them: the ball hops less and lies sooner. */
 export const WHEELS = {
-  velvet: { track: 0.79, lip: 0.735, stud: 0.675, rotor: 0.615, pocketOut: 0.505, pocketIn: 0.385, fret: 0.034, hop: 1, again: 0.9 },
-  silver: { track: 0.79, lip: 0.735, stud: 0.675, rotor: 0.615, pocketOut: 0.52, pocketIn: 0.35, fret: 0.045, hop: 0.92, again: 0.72 },
+  velvet: { track: 0.79, lip: 0.735, stud: 0.675, rotor: 0.615, pocketOut: 0.505, pocketIn: 0.385, fret: 0.034, hop: 1.08, again: 0.96 },
+  silver: { track: 0.79, lip: 0.735, stud: 0.675, rotor: 0.615, pocketOut: 0.52, pocketIn: 0.35, fret: 0.045, hop: 1.05, again: 0.88 },
 };
 const STEP = (2 * Math.PI) / 37, DT = 1 / 480, BALL = 0.021, TAU = 2 * Math.PI;
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -14,7 +14,7 @@ const mod = (x, m) => ((x % m) + m) % m;
 export function run(seed, rotor0, wheel = "velvet") {
   const R = WHEELS[wheel], mid = (R.pocketOut + R.pocketIn) / 2;
   const rnd = rng(seed), out = [], hits = [];
-  let th = rnd() * TAU, r = R.track, w = 10 + rnd() * 3.4, vr = 0, z = 0, vz = 0, rot = rotor0, wr = -1.9 - rnd() * 0.5, still = 0, left = false, last = -1;
+  let th = rnd() * TAU, r = R.track, w = 10 + rnd() * 3.4, vr = 0, z = 0, vz = 0, rot = rotor0, wr = -2.5 - rnd() * 0.6, still = 0, left = false, last = -1, hops = 0;
   const G = 5.4, GZ = 7.5, idle = -0.55;
   for (let k = 0; k < 480 * 22; k++) {
     const t = k * DT;
@@ -44,7 +44,7 @@ export function run(seed, rotor0, wheel = "velvet") {
     } else {
       // On the turning wheel: the numbers' ring slopes down to the pockets.
       const inPocket = r < R.pocketOut, rel = w - wr;
-      if (!air) { w -= rel * (inPocket ? 1.5 : 0.45) * DT; vr -= vr * (inPocket ? 3 : 0.6) * DT; }
+      if (!air) { w -= rel * (inPocket ? 1.1 : 0.4) * DT; vr -= vr * (inPocket ? 3 : 0.6) * DT; }
       vr += (r * w * w * 0.6 - (r > mid ? G * 0.55 : (-G * 0.35 * (mid - r)) / (mid - R.pocketIn))) * DT;
       if (r < R.pocketIn + BALL) { r = R.pocketIn + BALL; if (vr < 0) { hits.push([t, "cone", Math.min(1, -vr)]); vr = -vr * 0.45; } }
       if (inPocket || r < R.pocketOut + 0.01) {
@@ -54,24 +54,24 @@ export function run(seed, rotor0, wheel = "velvet") {
           if (going) {
             const v = Math.abs(rv) * r;
             hits.push([t, "fret", Math.min(1, v / 1.4)]);
-            if (v > 0.32 && z < 0.01 && rnd() < R.again) { vz = R.hop * (0.42 + v * (0.3 + rnd() * 0.34)); z = R.fret + 0.002; w = wr + rv * (0.72 + rnd() * 0.16); vr += (rnd() - 0.35) * v * 0.7; }
+            if (v > 0.2 && z < 0.012 && rnd() < R.again) { hops++; vz = R.hop * (0.4 + v * (0.34 + rnd() * 0.42)); z = R.fret + 0.002; w = wr + rv * (0.74 + rnd() * 0.2); vr += (rnd() - 0.3) * v * 0.8; }
             else w = wr - rv * (0.32 + rnd() * 0.2);
           }
           if (z < R.fret) th += (low ? half - into : STEP - half - into);
         }
       }
     }
-    if (z > 0 || vz > 0) { vz -= GZ * DT; z += vz * DT; if (z <= 0) { z = 0; if (vz < -0.25) { hits.push([t, "land", Math.min(1, -vz)]); vz = -vz * 0.38; } else vz = 0; } }
+    if (z > 0 || vz > 0) { vz -= GZ * DT; z += vz * DT; if (z <= 0) { z = 0; if (vz < -0.25) { hits.push([t, "land", Math.min(1, -vz)]); vz = -vz * 0.5; } else vz = 0; } }
     r = Math.max(R.pocketIn, r + (left ? vr * DT : 0));
     th += w * DT;
     if (k % 4 === 0) out.push(th, r, z, rot);
     if (left && r < R.pocketOut && z === 0 && Math.abs(w - wr) * r < 0.05 && Math.abs(vr) < 0.05) { if (++still > 200) { last = Math.floor(mod(mod(th - rot, TAU) + STEP / 2, TAU) / STEP); break; } } else still = 0;
   }
-  return { samples: out, hits, pocket: last, seconds: out.length / 4 / 120 };
+  return { samples: out, hits, hops, pocket: last, seconds: out.length / 4 / 120 };
 }
-/** A run that ends in `number`, no longer than `longest` seconds. */
-export function runTo(number, seed, rotor0, wheel, longest = 11.4) {
-  for (let i = 0; i < 3000; i++) { const x = run(seed + i * 7919, rotor0, wheel); if (x.pocket >= 0 && ORDER[x.pocket] === number && x.seconds < longest) return { ...x, tried: i + 1 }; }
+/** A run that ends in `number`, no longer than `longest` seconds, and in which the ball hops before it lies: one that drops in at once is dull (Klaus). */
+export function runTo(number, seed, rotor0, wheel, longest = 12.4) {
+  for (let i = 0; i < 3000; i++) { const x = run(seed + i * 7919, rotor0, wheel); if (x.pocket >= 0 && ORDER[x.pocket] === number && x.seconds < longest && (x.hops > 1 || i > 1500)) return { ...x, tried: i + 1 }; }
   return null;
 }
 /** The turning wheel left alone (radians a second, to the left): ever slower, and after about a minute it stands. */

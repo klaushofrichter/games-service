@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf } from "../games/casino/assets/spots.js";
+import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf, whoBet } from "../games/casino/assets/spots.js";
 import { run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
 import { CHARACTERS, FACES } from "../games/casino/people.ts";
 import { betsOf } from "../games/casino/ai/agent.ts";
@@ -43,6 +43,7 @@ describe("the ball", () => {
       expect(ORDER[Math.round(at / ((2 * Math.PI) / 37)) % 37]).toBe(n);
       expect(r.seconds * 1000).toBeLessThan(SPIN_MS - 1000);
       expect(r.seconds).toBeGreaterThan(6);
+      expect(r.hops).toBeGreaterThan(1);
     }
   });
   it("lets the wheel come to rest about a minute after the ball", () => {
@@ -113,11 +114,11 @@ describe("a round", () => {
     expect([s().bets, p().points, s().asks]).toEqual([[{ seat: 0, spot: "black", amount: 150 }], 850, []]);
     // From black to red, no: from there half of it, yes.
     go(0, "move", { from: "black", to: "red" }); expect(s().bets[0]!.spot).toBe("black"); go(0, "no");
-    go(0, "move", { from: "black", to: "red", amount: 50 });
+    go(0, "move", { from: "black", to: "17", amount: 50 });
     expect(go(0, "move", { from: "black", to: "odd", amount: 110 }).ok).toBe(false); // 50 of them are on their way already
     go(0, "yes");
-    expect(s().bets).toEqual([{ seat: 0, spot: "black", amount: 100 }, { seat: 0, spot: "red", amount: 50 }]);
-    go(0, "move", { from: "red", to: null }); go(0, "yes");
+    expect(s().bets).toEqual([{ seat: 0, spot: "black", amount: 100 }, { seat: 0, spot: "17", amount: 50 }]);
+    go(0, "move", { from: "17", to: null }); go(0, "yes");
     expect([s().bets, p().points]).toEqual([[{ seat: 0, spot: "black", amount: 100 }], 900]);
     for (const bad of [go(0, "put", { to: "black", amount: 110 }), go(0, "put", { to: "99", amount: 10 }), go(0, "put", { amount: 10 }), go(0, "move", { from: "red", to: "17" }), go(0, "move", { ask: 9, to: "17" }), go(0, "yes"), go(0, "no")]) expect(bad).toMatchObject({ ok: false, reason: expect.any(String) });
     // What was moved of a bet the phone takes back is forgotten; whoever trusts the board isn't asked.
@@ -125,6 +126,24 @@ describe("a round", () => {
     expect([s().asks, s().bets, p().points]).toEqual([[], [], 1000]);
     go(0, "trust", { on: true }); go(0, "put", { to: "0", amount: 10 });
     expect([s().asks, s().bets]).toEqual([[], [{ seat: 0, spot: "0", amount: 10 }]]);
+  });
+  it("takes no bets against each other: red and black, or all three dozens", () => {
+    const { rt } = start(game, 2, {}, 6), go = (name: string, payload: unknown = null) => rt.submit(0, { name, payload }, "human") as any, s = () => state(rt), bet = (...spots: string[]) => go("bet", { bets: spots.map((spot) => ({ spot, amount: 50 })) });
+    expect(bet("odd", "dozen1", "dozen2").ok).toBe(true);
+    expect(bet("even").reason).toMatch(/^Odd and Even together/);
+    expect(bet("dozen3").reason).toBe("All three dozens together can’t win.");
+    expect(bet("red", "black").ok).toBe(false);
+    expect(s().players[0]!.points).toBe(850);
+    // By a finger: the whole bet may change sides, a second one may not, also not while the first waits for its yes.
+    expect(go("put", { to: "even", amount: 10 }).ok).toBe(false);
+    expect(go("move", { from: "odd", to: "even", amount: 50 }).ok).toBe(true);
+    expect(go("put", { to: "odd", amount: 10 }).ok).toBe(false);
+    expect(go("yes").ok).toBe(true);
+    expect(s().bets.filter((b) => b.seat === 0).map((b) => b.spot).sort()).toEqual(["dozen1", "dozen2", "even"]);
+    // Off one field on the phone.
+    expect(go("take", { spot: "red" }).ok).toBe(false);
+    expect(go("take", { spot: "dozen2" }).ok).toBe(true);
+    expect([s().players[0]!.points, bet("dozen3").ok]).toEqual([900, true]);
   });
   it("lets go of everything without a yes when no more bets are taken", () => {
     const { rt, clock } = start(game, 2, {}, 6), go = (seat: number, name: string, payload: unknown = null) => rt.submit(seat, { name, payload }, "human") as any;
@@ -207,6 +226,24 @@ it("some characters go for the win on the last spin, with what it takes and no m
     expect(at(700, who, salt).reduce((a, b) => a + b.amount, 0)).toBe(10);
   }
   for (let salt = 0; salt < 40; salt++) expect(at(1700, "cautious", salt).reduce((a, b) => a + b.amount, 0)).toBeLessThanOrEqual(60);
+});
+
+it("says who has bet on a field, and on a number's lines", () => {
+  const bets = [["16", 10], ["16-17", 50], ["16", 20], ["red", 100], ["dozen2", 10]].map(([spot, amount], i) => ({ seat: i % 2, spot: spot as string, amount: amount as number }));
+  expect(whoBet("16", bets)).toEqual([{ seat: 0, amount: 30, on: "" }, { seat: 1, amount: 50, on: "16 and 17" }]);
+  expect(whoBet("red", bets)).toEqual([{ seat: 1, amount: 100, on: "" }]);
+  expect(whoBet("0", bets)).toEqual([]);
+});
+
+it("the last spin holds the next one back while somebody reads what it brought", () => {
+  const { rt, clock } = start(game, 1, { rounds: 3 }, 5), go = (name: string, payload: unknown = null) => rt.submit(0, { name, payload }, "human") as any;
+  expect(go("hold").ok).toBe(false);
+  go("bet", { bets: [{ spot: "red", amount: 50 }, { spot: "7", amount: 10 }], done: true });
+  clock.advance();
+  expect(state(rt).bill!.bets.length).toBe(2);
+  expect(state(rt).bill!.bets.reduce((a, b) => a + b.back - b.amount, 0)).toBe(state(rt).log[0]!.net[0]);
+  expect(go("hold").ok).toBe(true);
+  expect([(rt.view(0) as any).wait, go("next").ok, (rt.view(0) as any).wait]).toEqual([true, true, false]);
 });
 
 it("AI players of every character play whole games that replay exactly", () => {

@@ -4,7 +4,7 @@
 import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent, type StepDescription, type StepInfo } from "../../packages/sdk/src/index.ts";
 import { betsOf } from "./ai/agent.ts";
 import { CHARACTERS, faceFor, FACES, suits, type CharacterId } from "./people.ts";
-import { colorOf, pays, SPOTS } from "./spots.ts";
+import { against, colorOf, pays, SPOTS } from "./spots.ts";
 
 export interface Bet { seat: number; spot: string; amount: number }
 /** What a finger did on the board, until the player says yes on the phone (Klaus): chips from the tray (`from` null), from one
@@ -50,12 +50,16 @@ export interface State {
   /** What each bet that won brings, itself included. */
   paid: { seat: number; spot: string; back: number }[];
   log: Round[];
+  /** The last spin, bet by bet, the largest win first. */
+  bill: { round: number; n: number; bets: { seat: number; spot: string; amount: number; back: number }[] } | null;
+  /** Somebody reads what the spin brought: the next one waits until it is asked for. */
+  held: boolean;
   /** The wheel will be spun in a moment: the last bets. */
   closing: boolean;
 }
 
-/** From the last bet until the number is out: the ball needs up to 11.5 s, and everybody a moment to see where it lies. */
-export const SPIN_MS = 13_000;
+/** From the last bet until the number is out: the ball needs up to 12.5 s, and everybody a moment to see where it lies. */
+export const SPIN_MS = 14_000;
 const CLOSING_MS = 8_000, MIN = 10;
 const LOOKS = ["velvet", "silver"];
 const noFeats = (): Feats => ({ staked: 0, played: 0, won: 0, streak: 0, best: 0, biggest: 0, hits: 0, kinds: {}, zero: 0, red: 0, black: 0, out: 0, loans: 0, low: 1e9, allIn: 0 });
@@ -68,7 +72,7 @@ function sitDown(s: { players: Player[]; confirm: boolean }, x: { seat: number; 
   return { seat: x.seat, name: x.name, kind: x.kind, face: faceFor(x.name, x.seat, s.players.map((p) => p.face)), points, owed: 0, done: false, free: !s.confirm, before: [], feats: noFeats() };
 }
 function openBets(s: State, ctx: GameContext, events: GameEvent[]) {
-  Object.assign(s, { phase: "bet", bets: [], asks: [], spin: null, paid: [], closing: false });
+  Object.assign(s, { phase: "bet", bets: [], asks: [], spin: null, paid: [], closing: false, held: false });
   for (const p of s.players) {
     if (p.points < s.minBet && s.credit) {
       const loan = Math.max(s.minBet, Math.round(s.start / 2 / 10) * 10);
@@ -97,6 +101,7 @@ function settle(s: State, ctx: GameContext, events: GameEvent[]) {
   const n = s.spin!.n, net: Record<number, number> = {};
   s.phase = "pay";
   s.paid = [];
+  s.bill = { round: s.round, n, bets: [] };
   for (const p of s.players) {
     const spots = new Map<string, number>(), f = p.feats;
     for (const b of mine(s, p.seat)) spots.set(b.spot, (spots.get(b.spot) ?? 0) + b.amount);
@@ -109,8 +114,9 @@ function settle(s: State, ctx: GameContext, events: GameEvent[]) {
       if (spot === "0") f.zero++;
       if (spot === "red") f.red++;
       if (spot === "black") f.black++;
-      if (!at.n.includes(n)) continue;
-      const b = amount * (pays(spot) + 1);
+      const b = at.n.includes(n) ? amount * (pays(spot) + 1) : 0;
+      s.bill.bets.push({ seat: p.seat, spot, amount, back: b });
+      if (!b) continue;
       back += b;
       if (at.kind === "number") f.hits++;
       s.paid.push({ seat: p.seat, spot, back: b });
@@ -126,6 +132,7 @@ function settle(s: State, ctx: GameContext, events: GameEvent[]) {
     f.biggest = Math.max(f.biggest, back - staked);
     f.low = Math.min(f.low, worth(p));
   }
+  s.bill.bets.sort((a, b) => b.back - b.amount - (a.back - a.amount));
   s.log.push({ n, net });
   events.push({ name: "landed", data: { n } });
   if (s.round >= s.rounds || !s.players.some((p) => p.points >= s.minBet || s.credit)) { s.phase = "over"; events.push({ name: "over" }); }
@@ -137,9 +144,9 @@ const ready = (s: State) => s.players.every((p) => p.done);
 function open(s: State) {
   const last = s.phase === "pay" || s.phase === "over" ? s.log.at(-1)! : null;
   return {
-    phase: s.phase, look: s.look, round: s.round, rounds: s.rounds, minBet: s.minBet, maxBet: s.maxBet, credit: s.credit, closing: s.closing, wait: !s.payMs,
-    players: s.players.map((p) => ({ seat: p.seat, name: p.name, kind: p.kind, face: p.face, points: p.points, owed: p.owed, done: p.done, free: p.free, staked: s.phase === "bet" || s.phase === "spin" ? sum(mine(s, p.seat)) : 0, before: p.before })),
-    bets: s.bets, asks: s.asks, paid: s.paid, last, log: s.log, over: s.phase === "over",
+    phase: s.phase, look: s.look, round: s.round, rounds: s.rounds, minBet: s.minBet, maxBet: s.maxBet, credit: s.credit, start: s.start, closing: s.closing, wait: !s.payMs || s.held,
+    players: s.players.map((p) => ({ seat: p.seat, name: p.name, kind: p.kind, face: p.face, points: p.points, owed: p.owed, done: p.done, free: p.free, evening: { staked: p.feats.staked, played: p.feats.played, won: p.feats.won, biggest: p.feats.biggest, streak: p.feats.best }, staked: s.phase === "bet" || s.phase === "spin" ? sum(mine(s, p.seat)) : 0, before: p.before })),
+    bets: s.bets, asks: s.asks, paid: s.paid, last, bill: s.phase === "spin" ? null : s.bill, log: s.log, over: s.phase === "over",
   };
 }
 const viewOf = (s: State, seat: number) => {
@@ -152,6 +159,8 @@ const on = (s: State, seat: number, spot: string) => sum(mine(s, seat).filter((b
 const asksOf = (s: State, seat: number) => s.asks.filter((a) => a.seat === seat);
 /** What of a bet has not been moved by a finger already. */
 const still = (s: State, seat: number, spot: string) => on(s, seat, spot) - sum(asksOf(s, seat).filter((a) => a.from === spot));
+/** Where a player has bets, or has moved chips that wait for a yes; chips that would leave their place wholly don't count there. */
+const placed = (s: State, seat: number, from: string | null = null, amount = 0) => new Set([...mine(s, seat).filter((b) => on(s, seat, b.spot) > (b.spot === from ? amount : 0)).map((b) => b.spot), ...asksOf(s, seat).flatMap((a) => (a.to ? [a.to] : []))]);
 /** Why a finger can't do that, or null. The chips it moves are not yet among the asks. */
 function cant(s: State, p: Player, a: { from: string | null; to: string | null; amount: number }): string | null {
   if (!Number.isInteger(a.amount) || a.amount < s.minBet) return `The smallest bet is ${s.minBet}.`;
@@ -159,7 +168,7 @@ function cant(s: State, p: Player, a: { from: string | null; to: string | null; 
   if (a.from === null && a.amount > p.points - sum(asksOf(s, p.seat).filter((x) => x.from === null))) return "There are not that many points left.";
   if (a.from !== null && a.amount > still(s, p.seat, a.from)) return "Those chips are not there any more.";
   if (a.to !== null && still(s, p.seat, a.to) + sum(asksOf(s, p.seat).filter((x) => x.to === a.to)) + a.amount > s.maxBet) return `No more than ${s.maxBet} on one spot.`;
-  return null;
+  return a.to === null ? null : against(placed(s, p.seat, a.from, a.amount), a.to);
 }
 /** The player said yes, or needs not be asked. */
 function carryOut(s: State, p: Player, a: { from: string | null; to: string | null; amount: number }) {
@@ -186,6 +195,8 @@ function put(s: State, p: Player, bets: unknown): string | null {
     if (!Number.isInteger(amount) || (amount as number) < s.minBet) return `The smallest bet is ${s.minBet}.`;
     if ((amount as number) > p.points) return "You don’t have that many points left.";
     if (sum(mine(s, p.seat).filter((x) => x.spot === at.id)) + (amount as number) > s.maxBet) return `No more than ${s.maxBet} on one spot.`;
+    const why = against(placed(s, p.seat), at.id);
+    if (why) return why;
     p.points -= amount as number;
     s.bets.push({ seat: p.seat, spot: at.id, amount: amount as number });
   }
@@ -199,7 +210,7 @@ function describe({ intent, timer, accepted, reason, events, after }: StepInfo<S
   if (timer === "next") return { text: `Spin ${round} opens`, columns: { round } };
   if (!intent) return null;
   const p = intent.payload as { bets?: Bet[]; character?: string; face?: string; look?: string; on?: boolean } | null;
-  const said: Record<string, string> = { undo: "takes a bet back", again: "bets the same again", clear: "takes all bets back", done: "is ready", spin: "has the wheel spun", next: "goes on to the next spin", sit: `sits down: ${p?.character}`, face: `chooses a picture: ${p?.face}`, look: `changes the look: ${p?.look}`, trust: p?.on ? "lets the board count at once" : "wants to be asked about the board", put: "puts a chip on the cloth, on the board", move: "moves chips on the board", yes: "says yes to the board", no: "says no to the board" };
+  const said: Record<string, string> = { undo: "takes a bet back", again: "bets the same again", clear: "takes all bets back", take: "takes a bet back", done: "is ready", spin: "has the wheel spun", next: "goes on to the next spin", hold: "reads what the spin brought", sit: `sits down: ${p?.character}`, face: `chooses a picture: ${p?.face}`, look: `changes the look: ${p?.look}`, trust: p?.on ? "lets the board count at once" : "wants to be asked about the board", put: "puts a chip on the cloth, on the board", move: "moves chips on the board", yes: "says yes to the board", no: "says no to the board" };
   if (intent.name === "bet") return { text: `bets ${list((p?.bets ?? []).map((b) => `${b.amount} on ${SPOTS.get(b.spot)?.name}`))}`, columns: { round, bet: sum(p?.bets ?? []) } };
   return { text: said[intent.name] ?? intent.name, columns: { round } };
 }
@@ -209,7 +220,7 @@ export default defineGame<State>({
     const num = (k: string, d: number) => Number(settings[k] ?? d), start = num("startPoints", 1000);
     const s: State = {
       phase: "bet", look: LOOKS.includes(String(settings.look)) ? String(settings.look) : "velvet", round: 1, rounds: num("rounds", 10), minBet: MIN, maxBet: num("maxBet", 500),
-      betMs: num("bettingSeconds", 0) * 1000, payMs: num("resultSeconds", 6) * 1000, start, credit: settings.credit !== false, players: [], bets: [], asks: [], asked: 0, confirm: settings.confirm !== false, spin: null, paid: [], log: [], closing: false,
+      betMs: num("bettingSeconds", 0) * 1000, payMs: num("resultSeconds", 6) * 1000, start, credit: settings.credit !== false, players: [], bets: [], asks: [], asked: 0, confirm: settings.confirm !== false, spin: null, paid: [], log: [], bill: null, held: false, closing: false,
     };
     for (const x of ctx.seats) s.players.push(sitDown(s, x, start));
     openBets(s, ctx, []);
@@ -237,6 +248,11 @@ export default defineGame<State>({
     if (intent.name === "trust") return ((p.free = data.on === true), { state: s });
 
     if (s.phase === "over") return { reject: "The evening is over." };
+    if (intent.name === "hold") {
+      if (s.phase !== "pay") return { reject: "There is nothing to hold." };
+      ctx.clearTimer("next");
+      return { state: { ...s, held: true } };
+    }
     if (intent.name === "next") {
       if (s.phase !== "pay") return { reject: "The next spin comes after this one." };
       ctx.clearTimer("next");
@@ -298,6 +314,16 @@ export default defineGame<State>({
       if (why) return { reject: why };
       prune(s, p);
       if (data.done === true) { p.done = true; if (ready(s)) closeBets(s, ctx, events); }
+      return { state: s, events };
+    }
+    if (intent.name === "take") {
+      // Off one field, wherever it lies: as at a real table, until no more bets are taken.
+      const n = typeof data.spot === "string" ? on(s, seat, data.spot) : 0;
+      if (!n) return { reject: "You have no chips there." };
+      if (p.done) return { reject: "You are ready: take that back first." };
+      s.bets = s.bets.filter((b) => b.seat !== seat || b.spot !== data.spot);
+      p.points += n;
+      prune(s, p);
       return { state: s, events };
     }
     if (intent.name === "again") {

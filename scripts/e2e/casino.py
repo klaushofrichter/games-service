@@ -107,7 +107,7 @@ def main():
             klaus.locator(".cd-ask", has_text="10 on 5").wait_for()
             klaus.click(".cd-spin")
             board.locator(f".cs-tray.ready[data-seat='{seat['Klaus']}']").wait_for()
-            assert view(klaus) == "890" and klaus.locator(".cd-ask").is_hidden()
+            wait(lambda: view(klaus) == "890" and klaus.locator(".cd-ask").is_hidden(), 3, "Spin to be the yes, too")
             klaus.click(".cd-spin")
             wait(lambda: not klaus.locator(".cd-spin.on").count(), 3, "the phone to bet again")
             klaus.click("[data-do=undo]")
@@ -168,6 +168,24 @@ def main():
             pull(mira, mid(ten), (160, 30))
             wait(lambda: mira.locator(".cd-held").count() == 0, 3, "the chip to go back")
             assert int(view(mira)) == had - 10, "a chip let go beside the cloth became a bet"
+            # A tap on an own bet shows who is there, and takes it back.
+            twenty = mid(mira.locator(".cd-cloth [data-n='20']"))
+            mira.mouse.click(*twenty)
+            mira.locator(".cd-card p", has_text="You").first.wait_for()
+            mira.screenshot(path=f"{OUT}/card.png")
+            mira.click(".cd-card [data-take='20']")
+            wait(lambda: int(view(mira)) == had + 40 and not mira.locator(".cd-card").is_visible(), 4, "the bet to come back")
+            # On the board a tap on a field says what it is and who has bet there, also under chips.
+            for held in board.locator(".cs-tray .cs-chip.armed").all():
+                held.click()
+            for place in (red, mid(cell(25))):  # (the first is a chip of Klaus: a tap does not pick it up)
+                board.mouse.click(*place)
+                board.locator(".cs-info h4").wait_for()
+                board.wait_for_timeout(300)
+                board.screenshot(path=f"{OUT}/info.png" if place is red else f"{OUT}/info-25.png")
+            assert "35 to 1" in board.locator(".cs-info h4").inner_text()
+            board.mouse.click(*place)
+            wait(lambda: board.locator(".cs-info h4").count() == 0, 3, "the note to go")
             # Another picture, one nobody has.
             klaus.click(".cd-me")
             klaus.screenshot(path=f"{OUT}/faces.png")
@@ -226,6 +244,36 @@ def main():
                 board.wait_for_timeout(500)
                 board.screenshot(path=f"{OUT}/number-{n}.png")
                 won = board.locator(".cs-number").inner_text()
+                # The slip: bet by bet, and what each player won or lost; a tapped line shows its chips and whose they were.
+                slip = board.locator(".cs-bill.out")
+                slip.wait_for(timeout=9000)
+                board.wait_for_timeout(800)
+                slip.locator("[data-by=bets]").click()
+                line = slip.locator(".cs-rows > button", has_text="Klaus" if n == 0 else "").first
+                line.click()
+                board.locator(".cs-recall .cs-chip").wait_for()
+                assert board.locator(".cs-lit i").count() == 1 and board.locator(".cs-cell.on").count() > 0
+                board.wait_for_timeout(300)
+                board.screenshot(path=f"{OUT}/slip-{n}.png")
+                slip.locator("[data-by=net]").click()
+                assert slip.locator(".cs-rows > button").count() == 8
+                slip.locator(".cs-rows > button", has_text="Klaus").click()
+                board.wait_for_timeout(300)
+                board.screenshot(path=f"{OUT}/slip-net-{n}.png")
+                # A tap on somebody's picture shows their evening; another one puts it away.
+                board.locator(f".cs-seats [data-of='{seat['Klaus']}'] .cs-face").click()
+                board.locator(".cs-seats .cs-face").nth(4).click()
+                wait(lambda: board.locator(".cs-people button").count() == 2, 3, "two players' evenings")
+                board.wait_for_timeout(350)
+                board.screenshot(path=f"{OUT}/people-{n}.png")
+                for card in board.locator(".cs-people button").all()[::-1]:
+                    card.click()
+                assert board.locator(".cs-people button").count() == 0
+                if n == 0:
+                    slip.locator("[data-slip=close]").click()
+                    wait(lambda: not board.locator(".cs-bill").is_visible() and board.locator(".cs-recall .cs-chip").count() == 0, 3, "the slip to slide back")
+                    board.locator(".cs-pull").click()
+                    slip.wait_for()
                 assert board.locator(".cs-cell.win").get_attribute("data-n") == won
                 assert won in board.locator(".cs-sign.near .cs-say").inner_text(), "the sign doesn't say the number"
                 if n == 0:  # (after the last spin the phone goes to its results)

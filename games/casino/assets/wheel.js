@@ -54,7 +54,7 @@ function paint(look, wood) {
     const c = n === 0 ? L.zero : RED.has(n) ? L.red : L.black, k = old ? 0.2 : 0;
     seat(R.rotor - 0.016, R.pocketOut, c); seat(R.pocketOut, R.pocketIn, c);
     seat(R.pocketOut, R.pocketIn, radial(r, R.pocketIn, R.pocketOut, [[0, `rgba(0,0,0,${0.7 + k / 2})`], [0.55, `rgba(0,0,0,${0.34 + k})`], [0.92, `rgba(0,0,0,${0.18 + k})`], [1, "rgba(0,0,0,.65)"]]));
-    r.save(); r.translate(((R.rotor + R.pocketOut) / 2 - 0.004) * U, 0); r.rotate(Math.PI / 2); r.font = old ? `400 ${0.063 * U}px "Casino Film", Georgia, serif` : `700 ${0.064 * U}px Georgia, serif`; r.textAlign = "center"; r.textBaseline = "middle";
+    r.save(); r.translate(((R.rotor + R.pocketOut) / 2 - 0.004) * U, 0); r.rotate(Math.PI / 2); r.font = old ? `400 ${0.063 * U}px "Casino Film", Georgia, serif` : `700 ${0.064 * U}px "Times New Roman", Times, serif`; r.textAlign = "center"; r.textBaseline = "middle";
     if (old) { r.fillStyle = "rgba(0,0,0,.6)"; r.fillText(String(n), 0, 3); }
     r.fillStyle = RED.has(n) ? L.inkRed : L.ink; r.fillText(String(n), 0, 1.5); r.restore(); r.restore();
   });
