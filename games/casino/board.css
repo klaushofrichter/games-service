@@ -47,9 +47,7 @@
 .won .cs-cell[data-n]:not(.win) { opacity: .5; } .cs-cell.win { background: color-mix(in srgb, var(--hi) 55%, transparent); box-shadow: 0 0 40px 6px color-mix(in srgb, var(--hi) 60%, transparent); z-index: 1; }
 .cs-chips { position: absolute; inset: 0; z-index: 2; pointer-events: none; } .cs-wait { width: 0; height: 0; z-index: 6; pointer-events: none; }
 .cs-chip { transition: --c .4s; position: absolute; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, var(--c) 0 47%, transparent 48%), repeating-conic-gradient(from -11deg, #fdfaf2 0 22deg, var(--c) 22deg 60deg); box-shadow: 0 1px 0 1px rgba(0, 0, 0, .45), 0 5px 9px rgba(0, 0, 0, .6), inset 0 0 0 1.5px rgba(0, 0, 0, .35), inset 0 2px 5px rgba(255, 255, 255, .5); }
-/* More than one chip: each lies on the one below, and a tag says what they make together. */
-.cs-chip > i { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; font-style: normal; translate: 0 calc(var(--k) * -5px); background: radial-gradient(circle, var(--c) 0 47%, transparent 48%), repeating-conic-gradient(from -11deg, #fdfaf2 0 22deg, var(--c) 22deg 60deg); box-shadow: 0 1.5px 0 1px rgba(0, 0, 0, .5), inset 0 0 0 1.5px rgba(0, 0, 0, .35), inset 0 2px 5px rgba(255, 255, 255, .5); }
-.cs-chip > em { position: absolute; left: 68%; top: calc(var(--k) * -5px - 9px); padding: 2px 6px; border-radius: 9px; background: #17100a; color: #fff; border: 1.5px solid var(--c); font: 800 14px/1.1 system-ui, sans-serif; z-index: 1; white-space: nowrap; }
+.cs-chip > em { position: absolute; padding: 2px 6px; border-radius: 9px; background: #17100a; color: #fff; border: 1.5px solid var(--c); font: 800 14px/1.1 system-ui, sans-serif; z-index: 1; white-space: nowrap; }
 /* Where a chip lay that waits elsewhere for a yes: only its place. */
 .cs-ring { position: absolute; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; border: 3px dashed color-mix(in srgb, var(--c) 80%, #fff); opacity: .75; animation: cs-in .25s; }
 .cs-chip span { color: var(--ink, #111); font: 800 16px/1 system-ui, sans-serif; }
@@ -63,7 +61,7 @@
 .cs-phone { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); opacity: .7; } .cs-phone.on { background: var(--gold); color: #17100a; opacity: 1; } .cs-phone.ask { opacity: 1; color: var(--hi); animation: cs-ask 1s ease-in-out infinite alternate; }
 /* What a finger did waits for the player's yes: half there, in a pulsing ring. */
 :is(.cs-chips, .cs-wait) .cs-chip.own { pointer-events: auto; cursor: grab; touch-action: none; } .cs-chip.taken { visibility: hidden; }
-.cs-chip.ask > span, .cs-chip.ask > i { animation: none; } .cs-chip.ask { box-shadow: none; } .cs-chip.ask::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px dashed var(--c); filter: drop-shadow(0 0 3px #000); animation: cs-ask .8s ease-in-out infinite alternate, cs-turn 6s linear infinite; }
+.cs-chip.ask > span { animation: none; } .cs-chip.ask { box-shadow: none; } .cs-chip.ask::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px dashed var(--c); filter: drop-shadow(0 0 3px #000); animation: cs-ask .8s ease-in-out infinite alternate, cs-turn 6s linear infinite; }
 .cs-asks { animation: cs-ask .8s ease-in-out infinite alternate; }
 @keyframes cs-ask { from { opacity: 1; scale: 1.08; } to { opacity: .45; scale: .96; } } @keyframes cs-turn { to { rotate: 360deg; } }
 .cs-held .cs-chip { width: 62px; height: 62px; margin: -31px 0 0 -31px; box-shadow: 0 22px 26px rgba(0, 0, 0, .55), inset 0 2px 5px rgba(255, 255, 255, .5); } .cs-held .cs-chip span { font-size: 18px; } .cs-held { z-index: 7; }

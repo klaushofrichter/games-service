@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ORDER, pays, SPOTS, spotAt, SIZE, chipsOf, colorOf, whoBet } from "../games/casino/assets/spots.js";
+import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf, whoBet } from "../games/casino/assets/spots.js";
 import { rollAngle, rollSpeed, run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
 import { CHARACTERS, FACES } from "../games/casino/people.ts";
 import { betsOf } from "../games/casino/ai/agent.ts";
@@ -291,7 +291,6 @@ it("says who has bet on a field, and on a number's lines", () => {
   const asks = [{ seat: 1, from: "red", to: "16", amount: 60 }, { seat: 0, from: null, to: "16", amount: 10 }];
   expect(whoBet("red", bets, asks).map((b) => [b.amount, b.note])).toEqual([[40, ""], [60, "about to move"]]);
   expect(whoBet("16", bets, asks).slice(2).map((b) => [b.seat, b.amount, b.note])).toEqual([[1, 60, "from Red, waiting for a yes"], [0, 10, "waiting for a yes"]]);
-  expect([10, 500, 20, 660].map(chipsOf)).toEqual([[10], [500], [10, 10], [500, 100, 50, 10]]);
   expect(whoBet("0", bets)).toEqual([]);
 });
 

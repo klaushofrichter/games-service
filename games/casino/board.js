@@ -2,7 +2,7 @@
 // tray at their seat. Fingers may put chips down and move them, several at once; what they did waits, pulsing, until the player
 // whose chips they are says yes on the phone. So everybody may reach over the table, and nobody can bet for another.
 import { esc, inkOn, localFrame, playerColor, playSound, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
-import { cell, CH, colorOf, CW, DH, EVEN, SIZE, SPOTS, spotAt, whoBet, chipsOf, ZW, CO, pays } from "./assets/spots.js";
+import { cell, CH, colorOf, CW, DH, EVEN, SIZE, SPOTS, spotAt, whoBet, ZW, CO, pays } from "./assets/spots.js";
 import { graph } from "./assets/graph.js";
 import { wheel } from "./assets/wheel.js";
 import { background } from "./assets/music.js";
@@ -13,7 +13,7 @@ const TURN = { south: 0, north: 180, east: -90, west: 90 };
 const VALUES = [10, 50, 100, 500], CLOTH = { x: 822, y: 227 }, HUB = { x: 518, y: 540 }, SPIN_MS = 14_000, CLOSING_MS = 8_000; // as in rules.ts
 const TRAY = { south: [0, 902], north: [0, 178], west: [184, 540], east: [1736, 540] };
 const EDGE = 60; // px from the board's edge to the middle of a name card: nearer than the platform's, so that the cloth can be large (Klaus)
-const short = (n) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
+const short = (n) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : String(n));
 /** How chips move by themselves: they gather speed and slow down as they arrive, and longer ways take longer. */
 const MOVE = "cubic-bezier(.45,.05,.2,1)", span = (dx, dy) => Math.min(850, 190 + 0.55 * Math.hypot(dx, dy));
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -47,8 +47,8 @@ export function mount(root, ctx) {
   const mine = (seat) => info.controlSeats.includes(seat) && view.players.some((p) => p.seat === seat && !p.done);
   const color = (seat) => playerColor(info, seat);
   const face = (f) => `/games/casino/assets/${view.look}/${f}.webp`;
-  /** Chips as they lie: each with its own value, the largest at the bottom; more than one has a tag with the sum (Klaus). */
-  const inside = (amount) => { const all = chipsOf(amount), few = all.length > 6 ? [...all.slice(0, 3), ...all.slice(-3)] : all; return `<span>${short(few[0] ?? amount)}</span>${few.slice(1).map((v, i) => `<i style="--k:${i + 1}"><span>${v}</span></i>`).join("")}${all.length > 1 ? `<em style="--k:${few.length - 1}">${short(amount)}</em>` : ""}`; };
+  /** One chip for a player's bet on a field, with all of it on it (Klaus). */
+  const inside = (amount) => `<span>${short(amount)}</span>`;
   const disc = (seat, amount, cls = "") => `<div class="cs-chip ${cls}" style="--c:${color(seat)};--ink:${inkOn(color(seat))}">${inside(amount)}</div>`;
   /** How the cloth is printed (Klaus): for one side, as on a real table, or for north and south, every number twice. As set for this board, or by where people sit: for both sides when they sit at both, else as the board is turned. AI players don't read. */
   const printed = () => {
@@ -358,7 +358,7 @@ export function mount(root, ctx) {
     marker.classList.toggle("show", n !== null);
   }
   // ---------- what the last spin brought: a slip that slides out from under the golden frame, over the wheel's edge; meanwhile the cloth looks back (Klaus) ----------
-  let slip = { open: false, by: "bets", at: null, read: false }, rise = 10;
+  let slip = { open: false, by: "bets", at: null, read: false }, rise = 20;
   /** Back to the last spin, or to now: the chips of the one go home, and those of the other come. */
   function look(open) {
     if (slip.open === open || (open && !view.bill)) return;
