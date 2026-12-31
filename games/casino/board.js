@@ -122,10 +122,11 @@ export function mount(root, ctx) {
     if (dragged && spot) dropped = { seat: it.seat, spot: spot.id };
     const to = spot?.id ?? null, r = it.ask ? await ctx.act(it.seat, "move", { ask: it.ask, to }) : it.spot ? await ctx.act(it.seat, "move", { from: it.spot, to, amount: it.amount }) : await ctx.act(it.seat, "put", { to, amount: it.amount });
     if (!r.ok) dropped = null;
+    return r.ok;
   }
   const read = (el) => ({ seat: Number(el.dataset.seat), amount: Number(el.dataset.v), ...(el.dataset.ask ? { ask: Number(el.dataset.ask) } : el.dataset.spot ? { spot: el.dataset.spot } : {}) });
   function take(e, el, it, X, Y) {
-    const f = localFrame(box), a = (trayAt(it.seat).rot * Math.PI) / 180, inTray = !it.spot && !it.ask;
+    const f = localFrame(box), inTray = !it.spot && !it.ask;
     let h = null, spot = null;
     const move = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
@@ -135,8 +136,8 @@ export function mount(root, ctx) {
         $(".cs-held").insertAdjacentHTML("beforeend", disc(it.seat, it.amount)); h = $(".cs-held").lastElementChild; h.style.rotate = `${trayAt(it.seat).rot}deg`; disarm();
         if (!inTray) el.classList.add("taken");
       }
-      // The chip floats a little above the finger, as its player sees it, and lands where it is seen.
-      const x = X + d.x + Math.sin(a) * 46, y = Y + d.y - Math.cos(a) * 46;
+      // The chip stays under the finger or the pointer just as it was taken (Klaus); the numbers it is for light up around it.
+      const x = X + d.x, y = Y + d.y;
       h.style.left = `${x}px`; h.style.top = `${y}px`;
       aim(e.pointerId, (spot = spotAt(x - CLOTH.x, y - CLOTH.y)));
     };
@@ -145,9 +146,12 @@ export function mount(root, ctx) {
       for (const [n, g] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.removeEventListener(n, g);
       aim(e.pointerId, null);
       if (!h) return ev.type === "pointerup" ? tapped(el, it, ev) : undefined;
-      h.remove(); el.classList.remove("taken");
-      if (ev.type !== "pointerup" || view.phase !== "bet") return;
-      if (inTray ? spot : spot?.id !== (it.spot ?? view.asks.find((q) => q.id === it.ask)?.to)) send(it, spot, true);
+      // Let go where it can't lie, it glides back to where it came from (Klaus); off the cloth, into its player's tray.
+      const there = (x, y) => { const c = h; c.classList.add("back"); c.animate([{ left: c.style.left, top: c.style.top }, { left: `${x}px`, top: `${y}px` }], { duration: 160 + Math.min(340, Math.hypot(x - parseFloat(c.style.left), y - parseFloat(c.style.top)) * 0.45), easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" }).finished.catch(() => {}).then(() => { c.remove(); el.classList.remove("taken"); }); };
+      const sent = ev.type === "pointerup" && view.phase === "bet" && (inTray ? spot : spot?.id !== (it.spot ?? view.asks.find((q) => q.id === it.ask)?.to));
+      if (!sent) return there(X, Y);
+      if (!spot) { const t = trayAt(it.seat); there(t.x, t.y); }
+      send(it, spot, true).then((ok) => { if (!ok) there(X, Y); else if (spot) { h.remove(); el.classList.remove("taken"); } });
     };
     for (const [n, g] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.addEventListener(n, g);
   }

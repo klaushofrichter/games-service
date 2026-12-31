@@ -38,11 +38,42 @@ export function mount(root, ctx) {
   field.addEventListener("pointermove", (e) => { if (aim && e.pointerType === "touch") light(spotOf(e)); });
   field.addEventListener("pointercancel", () => light(null));
   field.addEventListener("pointerup", async () => { const s = aim; light(null); if (!s || !can()) return; ctx.vibrate?.(12); await ctx.send("bet", { bets: [{ spot: s.id, amount: value }] }); });
+  // Or a chip is pulled out of the row onto the cloth: held where it was taken, but on this small cloth it rises above a finger as it goes, so that the number is seen. Let go beside the cloth it glides back.
+  $(".cd-chips").addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("[data-v]");
+    if (!b || b.disabled || e.button > 0 || !can()) return;
+    const amount = Number(b.dataset.v), from = b.getBoundingClientRect(), x0 = from.left + from.width / 2, y0 = from.top + from.height / 2 + scrollY;
+    let h = null, x = 0, y = 0, slide = 0;
+    const over = () => { const s = can() ? spotOf({ clientX: x, clientY: y }) : null; if (s?.id !== aim?.id) light(s); };
+    const place = () => { h.style.left = `${x}px`; h.style.top = `${y}px`; over(); };
+    const move = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!h) {
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 10) return;
+        h = b.cloneNode(true); h.className = "cd-chip cd-held"; h.removeAttribute("data-v"); h.style.width = `${from.width}px`; box.append(h); value = amount; draw(); ctx.vibrate?.(8);
+        // At the screen's lower or upper edge the page moves on, as long as some of the cloth is out of sight there.
+        slide = setInterval(() => { const r = field.getBoundingClientRect(), by = y > innerHeight - 70 && r.bottom > innerHeight - 8 ? 7 : y < 40 && r.top < 8 ? -7 : 0; if (by) { scrollBy(0, by); over(); } }, 16);
+      }
+      x = x0 + ev.clientX - e.clientX; y = from.top + from.height / 2 + ev.clientY - e.clientY - (e.pointerType === "mouse" ? 0 : Math.min(44, 0.5 * Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY))); place();
+    };
+    const up = async (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      for (const [n, g] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.removeEventListener(n, g);
+      clearInterval(slide);
+      if (!h) return;
+      const s = ev.type === "pointerup" && can() ? aim : null;
+      light(null);
+      if (s) { ctx.vibrate?.(12); const r = await ctx.send("bet", { bets: [{ spot: s.id, amount }] }); if (r?.ok !== false) return h.remove(); }
+      await h.animate([{ left: `${x}px`, top: `${y}px` }, { left: `${x0}px`, top: `${y0 - scrollY}px` }], { duration: 260, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" }).finished.catch(() => {});
+      h.remove();
+    };
+    for (const [n, g] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.addEventListener(n, g);
+  });
   const can = () => view && view.phase === "bet" && me() && !me().done;
   function hint() {
     const s = aim, mine = view ? new Map() : null;
     for (const b of view?.mine ?? []) mine.set(b.spot, (mine.get(b.spot) ?? 0) + b.amount);
-    put($(".cd-hint"), s ? `<b>${esc(s.name)}</b> pays ${pays(s.id)} to 1` : mine?.size ? [...mine].map(([id, n]) => `${esc(SPOTS.get(id).name)} <b>${n}</b>`).join(" · ") : "Tap a number, or the line between numbers. Hold and move to see what a chip there is for.");
+    put($(".cd-hint"), s ? `<b>${esc(s.name)}</b> pays ${pays(s.id)} to 1` : mine?.size ? [...mine].map(([id, n]) => `${esc(SPOTS.get(id).name)} <b>${n}</b>`).join(" · ") : "Tap a number or the line between numbers, or drag a chip there. Hold to see what it is for.");
   }
   box.addEventListener("click", (e) => {
     const b = e.target.closest("button");

@@ -82,11 +82,21 @@ def main():
             board.wait_for_timeout(900)
             before = board.evaluate(CHIPS)
 
-            # From the own tray onto a number: a proposal, until the phone says yes. (The chip floats 46 px above the finger.)
+            # From the own tray onto a number: a proposal, until the phone says yes. The chip stays under the pointer as it was taken.
             x, y = mid(cell(17))
-            pull(board, mid(tray("Klaus").locator("[data-v='100']")), (x, y + 46))
+            pull(board, mid(tray("Klaus").locator("[data-v='100']")), (x, y))
             board.locator(".cs-chips .cs-chip.ask").wait_for()
             klaus.locator(".cd-ask", has_text="100 on 17").wait_for()
+            # Let go beside the cloth, a chip glides back into its tray. Held off its middle, it stays off the pointer's.
+            ten = mid(tray("Klaus").locator("[data-v='10']"))
+            board.mouse.move(ten[0] + 12, ten[1] + 8)
+            board.mouse.down()
+            board.mouse.move(700, 700, steps=6)
+            h = mid(board.locator(".cs-held .cs-chip"))
+            assert abs(h[0] - 688) < 2 and abs(h[1] - 692) < 2, f"the chip jumped to the pointer: {h}"
+            board.mouse.up()
+            seen = board.evaluate("() => new Promise((ok) => { const l = [], t = setInterval(() => { const c = document.querySelector('.cs-held .cs-chip'); if (!c) { clearInterval(t); return ok(l); } l.push(c.getBoundingClientRect().x + c.offsetWidth / 2); }, 20); })")
+            assert len(seen) > 4 and abs(seen[-1] - ten[0]) < 60, f"the chip did not glide back: {seen}"
             assert view(klaus) == "1000", "a chip counts before the player said yes"
             klaus.screenshot(path=f"{OUT}/ask.png")
             klaus.click(".cd-ask [data-yes=yes][data-ask]")
@@ -96,7 +106,7 @@ def main():
             own = board.locator(f".cs-chips .cs-chip.own[data-seat='{seat['Klaus']}']")
             red = mid(board.locator(".cs-cell em.red"))
             for answer, lies in (("no", "17"), ("yes", "red")):
-                pull(board, mid(own), (red[0], red[1] + 46))
+                pull(board, mid(own), red)
                 klaus.locator(".cd-ask", has_text="Move 100 from 17 to Red").wait_for()
                 wait(lambda: board.locator(".cs-chips .leaving").count() == 1, 3, "the old bet, faintly")
                 board.wait_for_timeout(300)
@@ -106,7 +116,7 @@ def main():
             # Two hands at once: two players each drag a chip of their own.
             cdp = board.context.new_cdp_session(board)
             hands = [(mid(tray("Klaus").locator("[data-v='10']")), mid(cell(5))), (mid(tray("Mira").locator("[data-v='50']")), mid(cell(32)))]
-            at = lambda k: [{"x": a_[0] + (b_[0] - a_[0]) * k, "y": a_[1] + (b_[1] + 46 - a_[1]) * k, "id": i} for i, (a_, b_) in enumerate(hands)]
+            at = lambda k: [{"x": a_[0] + (b_[0] - a_[0]) * k, "y": a_[1] + (b_[1] - a_[1]) * k, "id": i} for i, (a_, b_) in enumerate(hands)]
             cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": at(0)})
             for k in range(1, 9):
                 cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": at(k / 8)})
@@ -139,6 +149,16 @@ def main():
             wait(lambda: view(mira) == "950", 4, "the phone's bet")
             mira.mouse.click(r["x"] + r["width"] / 2, r["y"] + 1)
             wait(lambda: "17 and 20" in mira.locator(".cd-hint").inner_text(), 4, "the bet on two numbers")
+            # And a chip pulled there: onto the cloth it is a bet, beside it it goes back.
+            ten = mira.locator(".cd-chip[data-v='10']")
+            ten.scroll_into_view_if_needed()
+            had = int(view(mira))
+            pull(mira, mid(ten), mid(mira.locator(".cd-cloth [data-n='2']")))
+            wait(lambda: int(view(mira)) == had - 10 and mira.locator(".cd-held").count() == 0, 4, "the pulled chip to be a bet")
+            assert "2 <b>10</b>" in mira.locator(".cd-hint").inner_html(), mira.locator(".cd-hint").inner_html()
+            pull(mira, mid(ten), (160, 30))
+            wait(lambda: mira.locator(".cd-held").count() == 0, 3, "the chip to go back")
+            assert int(view(mira)) == had - 10, "a chip let go beside the cloth became a bet"
             # Another picture, one nobody has.
             klaus.click(".cd-me")
             klaus.screenshot(path=f"{OUT}/faces.png")

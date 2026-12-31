@@ -74,3 +74,5 @@ export function runTo(number, seed, rotor0, wheel, longest = 11.4) {
   for (let i = 0; i < 3000; i++) { const x = run(seed + i * 7919, rotor0, wheel); if (x.pocket >= 0 && ORDER[x.pocket] === number && x.seconds < longest) return { ...x, tried: i + 1 }; }
   return null;
 }
+/** The turning wheel left alone (radians a second, to the left): ever slower, and after about a minute it stands. */
+export const slower = (turn, dt) => Math.min(0, turn + (0.006 - 0.025 * turn) * dt);

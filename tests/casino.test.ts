@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf } from "../games/casino/assets/spots.js";
-import { run, runTo, WHEELS } from "../games/casino/assets/physics.js";
+import { run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
 import { CHARACTERS, FACES } from "../games/casino/people.ts";
 import { betsOf } from "../games/casino/ai/agent.ts";
 import type { State } from "../games/casino/rules.ts";
@@ -43,6 +43,15 @@ describe("the ball", () => {
       expect(ORDER[Math.round(at / ((2 * Math.PI) / 37)) % 37]).toBe(n);
       expect(r.seconds * 1000).toBeLessThan(SPIN_MS - 1000);
       expect(r.seconds).toBeGreaterThan(6);
+    }
+  });
+  it("lets the wheel come to rest about a minute after the ball", () => {
+    for (const seed of [1, 2, 3]) {
+      const s = run(seed, 0).samples, k = s.length - 4;
+      let turn = (s[k + 3]! - s[k - 1]!) * 120, t = 0;
+      expect(turn).toBeLessThan(-0.5);
+      for (; turn && t < 200; t += 1 / 60) turn = slower(turn, 1 / 60);
+      expect(t).toBeGreaterThan(40); expect(t).toBeLessThan(80);
     }
   });
   it("favours no pocket", () => {
