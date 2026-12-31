@@ -81,6 +81,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/2whEqtad7lk", // Leeward, how it is played (D-493)
   "https://youtu.be/YgQ2HXuFt4E", // Leeward, a match with commentary (D-552)
   "https://youtu.be/eVEuPirtDTM", // Leeward, tips (D-558)
+  "https://youtu.be/QEATE1rV5bc", // Leeward, strategy (D-559)
   "https://youtu.be/9J8blBodSqc", // Copper Pipes, a match with commentary (D-554)
   "https://youtu.be/Iq3e5jkBL_w", // Lights On, a match with commentary (D-554)
   "https://youtu.be/WurSKieK65c", // Orbit Burn, a race with commentary (D-555)
