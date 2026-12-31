@@ -18,11 +18,10 @@ const worth = (p) => p.points - p.owed, signed = (n) => `${n > 0 ? "+" : n < 0 ?
 
 export function mount(root, ctx) {
   useStyles("/games/casino/deck.css");
-  root.innerHTML = `<div class="cd" data-look="velvet"><div class="cd-top"><button type="button" class="cd-me" aria-label="Choose your picture"></button><div class="cd-pts"><b></b><span></span></div><div class="cd-say"><b></b><span></span></div></div>
+  root.innerHTML = `<div class="cd" data-look="velvet"><div class="cd-top"><button type="button" class="cd-me" aria-label="Choose your picture"></button><div class="cd-pts"><b></b><span></span></div><button type="button" class="cd-spin" data-do="done"></button><div class="cd-say"><b></b><span></span></div></div>
     <div class="cd-ask" hidden></div>
     <div class="cd-play"><div class="cd-chips">${VALUES.map((v) => `<button type="button" data-v="${v}" class="cd-chip"><span>${v}</span></button>`).join("")}<button type="button" class="cd-small" data-do="undo">↶<small>Back</small></button><button type="button" class="cd-small" data-do="again">⟳<small>Again</small></button></div>
-    <div class="cd-cloth">${cloth()}<div class="cd-bets"></div></div><div class="cd-hint"></div>
-    <div class="cd-go"><button type="button" data-do="clear">Clear</button><button type="button" class="primary" data-do="done"></button></div></div>
+    <div class="cd-cloth">${cloth()}<div class="cd-bets"></div></div><div class="cd-foot"><div class="cd-hint"></div><button type="button" data-do="clear">Clear</button></div></div>
     <div class="cd-stats"></div><button type="button" class="cd-locker"></button><div class="cd-sheet" hidden></div></div>`;
   const box = root.firstElementChild, $ = (s) => box.querySelector(s), field = $(".cd-cloth");
   let view = null, info = null, value = 50, round = 0, asked = 0;
@@ -33,6 +32,29 @@ export function mount(root, ctx) {
   // A tap puts a chip there; near a line it is for all the numbers that touch it, and the text below says which.
   const spotOf = (e) => { const r = field.getBoundingClientRect(); return spotAt(((e.clientY - r.top) / r.height) * SIZE.w, (1 - (e.clientX - r.left) / r.width) * SIZE.h); };
   let aim = null;
+  // Chips that come and go here move, too: from the row to their place and back, gathering speed and slowing down as they arrive.
+  const MOVE = "cubic-bezier(.45,.05,.2,1)", span = (a, b) => Math.min(600, 190 + 0.6 * Math.hypot(a[0] - b[0], a[1] - b[1]));
+  const placeOf = (id) => { const r = field.getBoundingClientRect(), s = SPOTS.get(id), [l, t] = at(s.x, s.y); return [r.left + (r.width * l) / 100, r.top + (r.height * t) / 100]; };
+  const chipFor = (n) => { const v = VALUES.includes(n) ? n : ([...VALUES].reverse().find((x) => x <= n) ?? 10); return $(`.cd-chips [data-v="${v}"]`); };
+  const midOf = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  function copy(b) { const h = b.cloneNode(true); h.className = "cd-chip cd-held"; h.disabled = false; h.removeAttribute("data-v"); h.style.width = `${b.getBoundingClientRect().width}px`; box.append(h); return h; }
+  function go(h, a, b, small) { return h.animate([{ left: `${a[0]}px`, top: `${a[1]}px`, ...(small < 0 ? { scale: 0.55 } : {}) }, { left: `${b[0]}px`, top: `${b[1]}px`, ...(small > 0 ? { scale: 0.55 } : {}) }], { duration: span(a, b), easing: MOVE, fill: "forwards" }).finished.catch(() => {}).then(() => h.remove()); }
+  let had = null, letGo = null; // what lay there before; and where a chip was just let go
+  function moved() {
+    const now = new Map(); for (const b of view.mine) now.set(b.spot, (now.get(b.spot) ?? 0) + b.amount);
+    if (had && had.round === view.round && view.phase === "bet") for (const id of new Set([...now.keys(), ...had.bets.keys()])) {
+      const by = (now.get(id) ?? 0) - (had.bets.get(id) ?? 0), row = by && chipFor(Math.abs(by));
+      if (!by) continue;
+      const a = midOf(row), b = placeOf(id);
+      if (by > 0) {
+        const from = letGo?.spot === id ? letGo.at : a, label = !had.bets.has(id) && field.querySelector(`.cd-bets [data-at="${id}"] b`);
+        if (letGo?.spot === id) { letGo.h.remove(); letGo = null; }
+        go(copy(row), from, b, 1);
+        if (label) label.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], span(from, b));
+      } else go(copy(row), b, a, -1);
+    }
+    had = { round: view.round, bets: now };
+  }
   const light = (s) => { aim = s; for (const e of field.querySelectorAll("[data-n]")) e.classList.toggle("on", !!s?.n.includes(Number(e.dataset.n))); hint(); };
   field.addEventListener("pointerdown", (e) => { if (can()) { const s = spotOf(e); light(s); } });
   field.addEventListener("pointermove", (e) => { if (aim && e.pointerType === "touch") light(spotOf(e)); });
@@ -50,9 +72,9 @@ export function mount(root, ctx) {
       if (ev.pointerId !== e.pointerId) return;
       if (!h) {
         if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 10) return;
-        h = b.cloneNode(true); h.className = "cd-chip cd-held"; h.removeAttribute("data-v"); h.style.width = `${from.width}px`; box.append(h); value = amount; draw(); ctx.vibrate?.(8);
+        h = copy(b); value = amount; draw(); ctx.vibrate?.(8);
         // At the screen's lower or upper edge the page moves on, as long as some of the cloth is out of sight there.
-        slide = setInterval(() => { const r = field.getBoundingClientRect(), by = y > innerHeight - 70 && r.bottom > innerHeight - 8 ? 7 : y < 40 && r.top < 8 ? -7 : 0; if (by) { scrollBy(0, by); over(); } }, 16);
+        slide = setInterval(() => { const r = field.getBoundingClientRect(), by = y > innerHeight - 70 && r.bottom > innerHeight - 8 ? 7 : y < 110 && r.top < 80 ? -7 : 0; if (by) { scrollBy(0, by); over(); } }, 16);
       }
       x = x0 + ev.clientX - e.clientX; y = from.top + from.height / 2 + ev.clientY - e.clientY - (e.pointerType === "mouse" ? 0 : Math.min(44, 0.5 * Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY))); place();
     };
@@ -63,9 +85,13 @@ export function mount(root, ctx) {
       if (!h) return;
       const s = ev.type === "pointerup" && can() ? aim : null;
       light(null);
-      if (s) { ctx.vibrate?.(12); const r = await ctx.send("bet", { bets: [{ spot: s.id, amount }] }); if (r?.ok !== false) return h.remove(); }
-      await h.animate([{ left: `${x}px`, top: `${y}px` }, { left: `${x0}px`, top: `${y0 - scrollY}px` }], { duration: 260, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" }).finished.catch(() => {});
-      h.remove();
+      if (s) {
+        ctx.vibrate?.(12);
+        const mine = (letGo = { spot: s.id, at: [x, y], h }), r = await ctx.send("bet", { bets: [{ spot: s.id, amount }] });
+        if (r?.ok !== false) return void setTimeout(() => { if (letGo === mine) letGo = null; h.remove(); }, 1200);
+        if (letGo === mine) letGo = null;
+      }
+      go(h, [x, y], [x0, y0 - scrollY], 0);
     };
     for (const [n, g] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.addEventListener(n, g);
   });
@@ -79,8 +105,9 @@ export function mount(root, ctx) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.v) { value = Number(b.dataset.v); return draw(); }
-    if (b.dataset.yes) return void ctx.send(b.dataset.yes, { ...(b.dataset.ask ? { ask: Number(b.dataset.ask) } : {}), ...(b.dataset.ready ? { done: true } : {}) });
-    if (b.dataset.do === "done") return void ctx.send("done", { done: !me().done });
+    if (b.dataset.yes) return void ctx.send(b.dataset.yes, { ...(b.dataset.ask ? { ask: Number(b.dataset.ask) } : {}) });
+    // Spin says it all: yes to what is still open from the board, and ready. (Once more: not yet.)
+    if (b.dataset.do === "done") return void (view.phase === "pay" ? ctx.send("next", null) : view.asks.some((a) => a.seat === view.seat) ? ctx.send("yes", { done: true }) : ctx.send("done", { done: !me().done }));
     if (b.dataset.do) return void ctx.send(b.dataset.do, null);
     if (b.classList.contains("cd-locker")) return void ctx.send("trust", { on: !me().free });
     if (b.classList.contains("cd-me")) return sheet(true);
@@ -97,7 +124,7 @@ export function mount(root, ctx) {
   function questions() {
     const all = view.asks.filter((a) => a.seat === view.seat), el = $(".cd-ask");
     el.hidden = !all.length;
-    put(el, all.length ? `<h3>From the board</h3>${all.map((a) => `<div><span>${words(a)}</span><button type="button" data-yes="no" data-ask="${a.id}">No</button><button type="button" class="primary" data-yes="yes" data-ask="${a.id}">Yes</button></div>`).join("")}<div class="cd-all">${all.length > 1 ? `<button type="button" data-yes="no">None of them</button><button type="button" class="primary" data-yes="yes">Yes to all</button>` : ""}<button type="button" data-yes="yes" data-ready="1">Yes, and I’m ready</button></div>` : "");
+    put(el, all.length ? `${all.map((a) => `<div><span>${words(a)}</span><button type="button" data-yes="no" data-ask="${a.id}">No</button><button type="button" class="primary" data-yes="yes" data-ask="${a.id}">Yes</button></div>`).join("")}${all.length > 1 ? `<div class="cd-all"><button type="button" data-yes="no">None of them</button><button type="button" class="primary" data-yes="yes">Yes to all</button></div>` : ""}` : "");
     const newest = Math.max(0, ...all.map((a) => a.id));
     if (newest > asked) { ctx.vibrate?.(40); if (scrollY > 80) scrollTo({ top: 0, behavior: "smooth" }); }
     asked = Math.max(asked, newest);
@@ -129,13 +156,16 @@ export function mount(root, ctx) {
     $(".cd-pts b").textContent = p.points; $(".cd-pts span").textContent = p.owed ? `${p.owed} lent by the house` : p.staked ? `${p.staked} on the cloth` : "points";
     const ms = view.phase === "bet" ? remainingMs(info, "bets") : null, sec = ms === null ? "" : ` · ${Math.ceil(ms / 1000)} s`;
     put($(".cd-say"), last ? `<b><u class="${colorOf(last.n)}">${last.n}</u>${net === undefined ? "" : `<em class="${net > 0 ? "up" : net < 0 ? "down" : ""}">${signed(net)}</em>`}</b><span>${net === undefined ? "You sat this one out" : net > 0 ? "You won" : net < 0 ? "The house takes it" : "Even"}</span>`
-      : `<b>${view.phase === "spin" ? "No more bets" : view.closing ? `Last bets${sec}` : p.done ? "You are ready" : `Your bets${sec}`}</b><span>${view.phase === "spin" ? "Watch the ball on the board" : p.done ? "Waiting for the others" : `Spin ${view.round} of ${view.rounds}`}</span>`);
+      : `<b>${view.phase === "spin" ? "No more bets" : view.closing ? `Last bets${sec}` : p.done ? "You are ready" : `Your bets${sec}`}</b><span>${view.phase === "spin" ? "Watch the ball on the board" : p.done ? "Waiting for others" : `Spin ${view.round} of ${view.rounds}`}</span>`);
     questions();
     for (const b of box.querySelectorAll("[data-v]")) { b.classList.toggle("sel", Number(b.dataset.v) === value); b.disabled = !can() || Number(b.dataset.v) > p.points; }
     $("[data-do=undo]").disabled = $("[data-do=clear]").disabled = !can() || !view.mine.length; $("[data-do=again]").disabled = !can() || !view.before.length;
-    const go = $("[data-do=done]"); const open = view.asks.some((a) => a.seat === view.seat); go.disabled = view.phase !== "bet" || open || p.points + p.staked < view.minBet; go.textContent = view.phase !== "bet" ? "No more bets" : open ? "Yes or no first" : p.done ? "Bet more" : view.mine.length ? "I’m ready" : "Skip this spin";
+    const go = $(".cd-spin"), open = view.asks.some((a) => a.seat === view.seat), next = view.phase === "pay" && view.wait;
+    go.disabled = !next && (view.phase !== "bet" || p.points + p.staked < view.minBet); go.classList.toggle("on", view.phase === "bet" && p.done);
+    put(go, next ? "Next" : view.phase === "bet" && p.done ? "✓<small>Undo</small>" : view.mine.length || open ? "Spin" : "Spin<small>no bet</small>");
     const sums = new Map(); for (const b of view.bets) { const s = sums.get(b.spot) ?? new Map(); s.set(b.seat, (s.get(b.seat) ?? 0) + b.amount); sums.set(b.spot, s); }
-    put($(".cd-bets"), [...sums].map(([id, by]) => { const s = SPOTS.get(id), [l, t] = at(s.x, s.y), mine = by.get(view.seat), won = last && view.paid.some((x) => x.seat === view.seat && x.spot === id); return `<div style="left:${l}%;top:${t}%">${mine ? `<b class="${won ? "won" : last ? "lost" : ""}">${mine}</b>` : ""}<span>${[...by.keys()].filter((x) => x !== view.seat).map((x) => `<i style="background:${playerColor(info, x)}"></i>`).join("")}</span></div>`; }).join(""));
+    put($(".cd-bets"), [...sums].map(([id, by]) => { const s = SPOTS.get(id), [l, t] = at(s.x, s.y), mine = by.get(view.seat), won = last && view.paid.some((x) => x.seat === view.seat && x.spot === id); return `<div data-at="${id}" style="left:${l}%;top:${t}%">${mine ? `<b class="${won ? "won" : last ? "lost" : ""}">${mine}</b>` : ""}<span>${[...by.keys()].filter((x) => x !== view.seat).map((x) => `<i style="background:${playerColor(info, x)}"></i>`).join("")}</span></div>`; }).join(""));
+    moved();
     for (const e of field.querySelectorAll("[data-n]")) e.classList.toggle("win", !!last && Number(e.dataset.n) === last.n);
     field.classList.toggle("off", !can()); hint();
     put($(".cd-stats"), stats());

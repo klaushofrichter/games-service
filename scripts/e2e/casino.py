@@ -102,6 +102,16 @@ def main():
             klaus.click(".cd-ask [data-yes=yes][data-ask]")
             wait(lambda: view(klaus) == "900", 4, "the bet to count")
             wait(lambda: board.locator(".cs-chips .cs-chip.ask").count() == 0, 4, "the chip to lie still")
+            # Spin is the yes and the ready in one; once more, and it is taken back.
+            pull(board, mid(tray("Klaus").locator("[data-v='10']")), mid(cell(5)))
+            klaus.locator(".cd-ask", has_text="10 on 5").wait_for()
+            klaus.click(".cd-spin")
+            board.locator(f".cs-tray.ready[data-seat='{seat['Klaus']}']").wait_for()
+            assert view(klaus) == "890" and klaus.locator(".cd-ask").is_hidden()
+            klaus.click(".cd-spin")
+            wait(lambda: not klaus.locator(".cd-spin.on").count(), 3, "the phone to bet again")
+            klaus.click("[data-do=undo]")
+            wait(lambda: view(klaus) == "900", 3, "the ten to come back")
             # Moved on to red by a finger, no; and again, yes. Meanwhile the old bet stays, faintly.
             own = board.locator(f".cs-chips .cs-chip.own[data-seat='{seat['Klaus']}']")
             red = mid(board.locator(".cs-cell em.red"))
@@ -143,7 +153,7 @@ def main():
             tray("Mira").locator("[data-do=undo]").click()
             wait(lambda: view(mira) == "1000", 4, "the bet to come back")
             # The phone bets with a tap; near a line it is for both numbers.
-            mira.locator(".cd-cloth").scroll_into_view_if_needed()
+            mira.evaluate("scrollTo(0, document.querySelector('.cd-chips').getBoundingClientRect().top + scrollY - 90)")
             r = mira.locator(".cd-cloth [data-n='20']").bounding_box()
             mira.mouse.click(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
             wait(lambda: view(mira) == "950", 4, "the phone's bet")
@@ -151,7 +161,6 @@ def main():
             wait(lambda: "17 and 20" in mira.locator(".cd-hint").inner_text(), 4, "the bet on two numbers")
             # And a chip pulled there: onto the cloth it is a bet, beside it it goes back.
             ten = mira.locator(".cd-chip[data-v='10']")
-            ten.scroll_into_view_if_needed()
             had = int(view(mira))
             pull(mira, mid(ten), mid(mira.locator(".cd-cloth [data-n='2']")))
             wait(lambda: int(view(mira)) == had - 10 and mira.locator(".cd-held").count() == 0, 4, "the pulled chip to be a bet")

@@ -11,6 +11,8 @@ const VALUES = [10, 50, 100, 500], CLOTH = { x: 822, y: 227 }, HUB = { x: 518, y
 const TRAY = { south: [0, 902], north: [0, 178], west: [184, 540], east: [1736, 540] };
 const EDGE = 60; // px from the board's edge to the middle of a name card: nearer than the platform's, so that the cloth can be large (Klaus)
 const short = (n) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
+/** How chips move by themselves: they gather speed and slow down as they arrive, and longer ways take longer. */
+const MOVE = "cubic-bezier(.45,.05,.2,1)", span = (dx, dy) => Math.min(850, 190 + 0.55 * Math.hypot(dx, dy));
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export const LOOKS = [{ value: "velvet", label: "Velvet", hint: "A private salon on the Riviera in the sixties." }, { value: "silver", label: "Silver screen", hint: "A night club in a film of the forties, black and white." }];
 
@@ -76,7 +78,7 @@ export function mount(root, ctx) {
       // (A chip that is agreed to becomes a bet where it lies: no other way than that.)
       const stays = now.has(`b|${c.seat}|${c.spot}`) && c.how; if (stays) went.add(`${c.seat}|${c.spot}`);
       if (quiet || stays || c.how === "leaving" || (c.how !== "ask" && now.has(`l|${c.seat}|${c.spot}`))) c.el.remove();
-      else { up = true; const ways = c.from ? { x: SPOTS.get(c.from).x, y: SPOTS.get(c.from).y } : home(c.seat); fly(c.el, c, ways, 380).then(() => c.el.remove()); }
+      else { up = true; const ways = c.from ? { x: SPOTS.get(c.from).x, y: SPOTS.get(c.from).y } : home(c.seat); fly(c.el, c, ways, span(c.x - ways.x, c.y - ways.y)).then(() => c.el.remove()); }
     }
     for (const [spot, keys] of at) {
       const s = SPOTS.get(spot), m = keys.length, wide = s.kind === "even" || s.kind === "dozen", r = m === 1 || wide ? 0 : 13 + 2.3 * m;
@@ -84,32 +86,42 @@ export function mount(root, ctx) {
         const p = now.get(k), a = (j / m) * 6.283 + 0.6;
         const x = s.x + (wide ? (j - (m - 1) / 2) * Math.min(30, (s.kind === "even" ? 78 : 190) / m) : Math.cos(a) * r) + (s.kind === "number" && spot !== "0" ? ox : 0), y = s.y + (wide ? 0 : Math.sin(a) * r) + (s.kind === "number" && spot !== "0" ? oy : 0);
         let c = shown.get(k);
-        const fresh = !c;
+        const fresh = !c, hand = drops.get(`${p.seat}|${spot}`), before = c && { x: c.x, y: c.y };
         if (fresh) { chipsEl.insertAdjacentHTML("beforeend", disc(p.seat, p.amount, p.how ?? "")); c = { el: chipsEl.lastElementChild, amount: 0 }; shown.set(k, c); Object.assign(c.el.dataset, { seat: p.seat, spot, ...(p.ask ? { ask: p.ask } : {}) }); }
         Object.assign(c.el.style, { left: `${x}px`, top: `${y}px` });
+        c.el.dataset.spot = spot;
+        // A chip out of a hand glides on from where it was let go; one that makes room for others moves over. None jumps (Klaus).
+        const landed = hand && p.how !== "leaving" && (c.el === hand.el || p.amount > c.amount);
+        if (landed) {
+          drops.delete(`${p.seat}|${spot}`); hand.el.classList.remove("taken"); fell = true;
+          if (fresh || c.el === hand.el) { hand.h.remove(); glide(c.el, hand.x - CLOTH.x - x, hand.y - CLOTH.y - y, 1.24); }
+          else bring(hand.h, CLOTH.x + x, CLOTH.y + y).then(() => { hand.h.remove(); c.el.animate([{ scale: 1.18 }, { scale: 1 }], 160); });
+        } else if (before && !quiet && (before.x !== x || before.y !== y)) glide(c.el, before.x - x, before.y - y);
         c.el.classList.toggle("own", p.how !== "leaving" && mine(p.seat) && v.phase === "bet");
         if (c.amount !== p.amount) {
           c.el.firstElementChild.textContent = short(p.amount); c.el.dataset.high = Math.min(3, Math.floor(Math.log10(p.amount / 5))); c.el.dataset.v = p.amount;
-          if (p.amount > c.amount && !quiet && p.how !== "leaving") {
+          if (p.amount > c.amount && !quiet && !landed && p.how !== "leaving") {
             if (went.has(`${p.seat}|${spot}`)) { fell = true; c.el.animate([{ scale: 1.35, filter: "brightness(1.6)" }, { scale: 1, filter: "none" }], 320); }
-            else if (dropped?.seat === p.seat && dropped.spot === spot) { fell = true; c.el.animate([{ scale: 1.25 }, { scale: 1 }], 140); }
-            else if (!(fresh && [...shown.values()].some((q) => q !== c && q.seat === p.seat && q.how === "leaving" && q.spot === spot))) { fell = true; fly(c.el, { x, y }, home(p.seat), 520 + 70 * Math.min(8, i++), true); }
+            else if (!(fresh && [...shown.values()].some((q) => q !== c && q.seat === p.seat && q.how === "leaving" && q.spot === spot))) { fell = true; const h = home(p.seat); fly(c.el, { x, y }, h, span(x - h.x, y - h.y) + 70 * Math.min(8, i++), true); }
           }
         }
         Object.assign(c, { ...p, x, y });
       });
     }
-    dropped = null;
     if (!quiet && fell) playSound(info, "casino-chip", chip); else if (!quiet && up) playSound(info, "casino-back", back);
   }
   const home = (seat) => { const t = trayAt(seat); return { x: t.x - CLOTH.x, y: t.y - CLOTH.y }; };
   function fly(el, here, there, ms, from = false) {
-    const away = { translate: `${there.x - here.x}px ${there.y - here.y}px`, scale: 1.3 }, lies = { translate: "0 0", scale: 1 };
-    return el.animate(from ? [away, { ...lies, scale: 1.14, offset: 0.86 }, lies] : [lies, { ...away, opacity: 0.2 }], { duration: ms, easing: "cubic-bezier(.3,.7,.3,1)", fill: from ? "none" : "forwards" }).finished.catch(() => {});
+    const away = { translate: `${there.x - here.x}px ${there.y - here.y}px`, scale: 1.12 }, lies = { translate: "0 0", scale: 1 }, up = { scale: 1.3, offset: 0.5 };
+    return el.animate(from ? [away, up, lies] : [{ ...lies, opacity: 1 }, up, { opacity: 1, offset: 0.9 }, { ...away, opacity: 0.2 }], { duration: ms, easing: MOVE, fill: from ? "none" : "forwards" }).finished.catch(() => {});
   }
+  /** A chip that lies there already comes from a little way off, beside whatever else moves it. */
+  function glide(el, dx, dy, big = 1) { el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: span(dx, dy), easing: MOVE, composite: "add" }); if (big !== 1) el.animate([{ scale: big }, { scale: 1 }], { duration: span(dx, dy), easing: MOVE }); }
+  /** A chip in a hand goes somewhere by itself. */
+  function bring(h, x, y) { const x0 = parseFloat(h.style.left), y0 = parseFloat(h.style.top); return h.animate([{ left: `${x0}px`, top: `${y0}px` }, { left: `${x}px`, top: `${y}px` }], { duration: span(x - x0, y - y0), easing: MOVE, fill: "forwards" }).finished.catch(() => {}); }
 
   // ---------- fingers: a chip out of a tray, or one that lies on the cloth; as many at once as there are hands ----------
-  let dropped = null;
+  const drops = new Map(); // "seat|spot" → the chip that was let go there, until it is on the cloth
   const aims = new Map(); // finger → the numbers under its chip
   function aim(id, spot) {
     if (spot) aims.set(id, spot); else aims.delete(id);
@@ -118,10 +130,8 @@ export function mount(root, ctx) {
   }
   function disarm() { armed = null; for (const e of box.querySelectorAll(".cs-chip.armed")) e.classList.remove("armed"); }
   /** Chips go to a spot; null: off the cloth. `it`: { seat, amount } from the tray, with `spot` or `ask` from the cloth. */
-  async function send(it, spot, dragged) {
-    if (dragged && spot) dropped = { seat: it.seat, spot: spot.id };
+  async function send(it, spot) {
     const to = spot?.id ?? null, r = it.ask ? await ctx.act(it.seat, "move", { ask: it.ask, to }) : it.spot ? await ctx.act(it.seat, "move", { from: it.spot, to, amount: it.amount }) : await ctx.act(it.seat, "put", { to, amount: it.amount });
-    if (!r.ok) dropped = null;
     return r.ok;
   }
   const read = (el) => ({ seat: Number(el.dataset.seat), amount: Number(el.dataset.v), ...(el.dataset.ask ? { ask: Number(el.dataset.ask) } : el.dataset.spot ? { spot: el.dataset.spot } : {}) });
@@ -133,7 +143,7 @@ export function mount(root, ctx) {
       const d = f(ev.clientX - e.clientX, ev.clientY - e.clientY);
       if (!h) {
         if (Math.hypot(d.x, d.y) < 12) return;
-        $(".cs-held").insertAdjacentHTML("beforeend", disc(it.seat, it.amount)); h = $(".cs-held").lastElementChild; h.style.rotate = `${trayAt(it.seat).rot}deg`; disarm();
+        $(".cs-held").insertAdjacentHTML("beforeend", disc(it.seat, it.amount)); h = $(".cs-held").lastElementChild; h.style.rotate = `${trayAt(it.seat).rot}deg`; h.animate([{ scale: inTray ? 0.9 : 0.8 }, { scale: 1 }], 140); disarm();
         if (!inTray) el.classList.add("taken");
       }
       // The chip stays under the finger or the pointer just as it was taken (Klaus); the numbers it is for light up around it.
@@ -147,11 +157,13 @@ export function mount(root, ctx) {
       aim(e.pointerId, null);
       if (!h) return ev.type === "pointerup" ? tapped(el, it, ev) : undefined;
       // Let go where it can't lie, it glides back to where it came from (Klaus); off the cloth, into its player's tray.
-      const there = (x, y) => { const c = h; c.classList.add("back"); c.animate([{ left: c.style.left, top: c.style.top }, { left: `${x}px`, top: `${y}px` }], { duration: 160 + Math.min(340, Math.hypot(x - parseFloat(c.style.left), y - parseFloat(c.style.top)) * 0.45), easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" }).finished.catch(() => {}).then(() => { c.remove(); el.classList.remove("taken"); }); };
+      const key = `${it.seat}|${spot?.id}`, there = (x, y) => bring(h, x, y).then(() => { h.remove(); el.classList.remove("taken"); });
       const sent = ev.type === "pointerup" && view.phase === "bet" && (inTray ? spot : spot?.id !== (it.spot ?? view.asks.find((q) => q.id === it.ask)?.to));
       if (!sent) return there(X, Y);
       if (!spot) { const t = trayAt(it.seat); there(t.x, t.y); }
-      send(it, spot, true).then((ok) => { if (!ok) there(X, Y); else if (spot) { h.remove(); el.classList.remove("taken"); } });
+      if (spot) drops.set(key, { h, el, x: parseFloat(h.style.left), y: parseFloat(h.style.top) });
+      const mineStill = () => spot && drops.get(key)?.h === h && drops.delete(key);
+      send(it, spot).then((ok) => { if (!ok) { mineStill(); there(X, Y); } else setTimeout(() => { if (mineStill()) { h.remove(); el.classList.remove("taken"); } }, 1500); });
     };
     for (const [n, g] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.addEventListener(n, g);
   }

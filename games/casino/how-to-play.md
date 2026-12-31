@@ -5,7 +5,7 @@ Roulette for up to eight: whoever has the most points after the last spin wins. 
 ## In short
 
 - Drag chips on the board, several of you at once, and say **Yes** on your phone. Or bet on the phone alone.
-- Tap **I’m ready**. When all are ready the wheel turns and the ball runs.
+- Tap **Spin** on your phone. When all have, the wheel turns and the ball runs.
 - One number pays 35 to 1, red or black 1 to 1. The fewer numbers a bet covers, the more it pays.
 - Most points after the last spin wins.
 
