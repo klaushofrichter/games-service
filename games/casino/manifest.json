@@ -21,7 +21,11 @@
     { "key": "maxBet", "type": "int", "min": 100, "max": 5000, "step": 100, "default": 500, "label": "Most on one spot, for each player" },
     { "key": "bettingSeconds", "type": "int", "min": 0, "max": 180, "step": 5, "default": 0, "label": "Seconds to bet (0 = until all are ready)" },
     { "key": "resultSeconds", "type": "int", "min": 0, "max": 60, "default": 12, "label": "Next spin after seconds (0 = wait)" },
-    { "key": "confirm", "type": "bool", "default": true, "label": "Chips moved on the board need a yes on the phone" },
+    {
+      "key": "confirm", "type": "enum", "values": ["auto", "yes", "no"], "default": "auto", "label": "Chips moved on the board need a yes on the phone",
+      "labels": { "auto": "Automatic", "yes": "Yes", "no": "No" },
+      "hints": { "auto": "Only when more than one person sits at the table. AI players and remote players don't count.", "yes": "Always, also when you play alone.", "no": "Never: what lies on the cloth counts." }
+    },
     { "key": "credit", "type": "bool", "default": true, "label": "The house lends points to whoever runs out" }
   ],
   "ai": {
@@ -45,8 +49,8 @@
     ]
   },
   "simulation": { "supported": true, "headless": true },
-  "boardIntents": ["put", "move", "done", "spin", "next", "hold", "look", "trust"],
-  "quietIntents": ["sit", "face", "look", "trust"],
+  "boardIntents": ["put", "move", "done", "spin", "next", "hold", "look", "trust", "confirm"],
+  "quietIntents": ["sit", "face", "look", "trust", "confirm"],
   "lobbyButton": "top-right",
   "viewer": { "columns": [{ "key": "round", "label": "Spin" }, { "key": "bet", "label": "Bet" }, { "key": "number", "label": "Number" }] },
   "poster": { "wide": "assets/lobby/wide.webp", "square": "assets/lobby/square.webp", "card": "assets/lobby/card.webp", "tagline": "Eight at the table, one small white ball." }

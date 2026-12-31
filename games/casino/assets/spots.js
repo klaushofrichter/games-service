@@ -66,14 +66,17 @@ export function against(has, to) {
   return g.length === 2 ? `${g.map((x) => SPOTS.get(x).name).join(" and ")} together can’t win.` : `All three ${to.startsWith("dozen") ? "dozens" : "columns"} together can’t win.`;
 }
 
-/** Who has bet there, the most first: on the field itself, and on its lines when it is a number (then `on` names those). @param {string} id @param {{ seat: number, spot: string, amount: number }[]} bets */
-export function whoBet(id, bets) {
-  const at = SPOTS.get(id), out = new Map();
-  for (const b of bets) {
-    const s = SPOTS.get(b.spot);
-    if (b.spot !== id && !(at.kind === "number" && s.n.length < 7 && s.n.includes(at.n[0]))) continue;
-    const k = `${b.seat}|${b.spot}`, q = out.get(k);
-    if (q) q.amount += b.amount; else out.set(k, { seat: b.seat, amount: b.amount, on: b.spot === id ? "" : s.name });
+/** Who has bet there, the most first: on the field itself, and on its lines when it is a number (then `on` names those). Chips a finger
+ *  moved wait for a yes; `note` says so. @param {string} id @param {{ seat: number, spot: string, amount: number }[]} bets @param {{ seat: number, from: string | null, to: string | null, amount: number }[]} asks */
+export function whoBet(id, bets, asks = []) {
+  const at = SPOTS.get(id), out = new Map(), here = (spot) => spot !== null && (spot === id || (at.kind === "number" && SPOTS.get(spot).n.length < 7 && SPOTS.get(spot).n.includes(at.n[0])));
+  const add = (seat, spot, amount, note = "") => { const k = `${seat}|${spot}|${note}`, q = out.get(k); if (q) q.amount += amount; else out.set(k, { seat, amount, on: spot === id ? "" : SPOTS.get(spot).name, note }); };
+  for (const b of bets) if (here(b.spot)) add(b.seat, b.spot, b.amount);
+  for (const a of asks) {
+    if (here(a.from)) { add(a.seat, a.from, -a.amount); add(a.seat, a.from, a.amount, a.to === null ? "about to be taken back" : "about to move"); }
+    if (here(a.to)) add(a.seat, a.to, a.amount, `${a.from ? `from ${SPOTS.get(a.from).name}, ` : ""}waiting for a yes`);
   }
-  return [...out.values()].sort((a, b) => (a.on ? 1 : 0) - (b.on ? 1 : 0) || b.amount - a.amount);
+  return [...out.values()].filter((b) => b.amount > 0).sort((a, b) => (a.note ? 1 : 0) - (b.note ? 1 : 0) || (a.on ? 1 : 0) - (b.on ? 1 : 0) || b.amount - a.amount);
 }
+/** How many chips an amount takes, at least. */
+export const chipsOf = (amount) => { let n = 0; for (const v of [500, 100, 50, 10]) { n += Math.floor(amount / v); amount %= v; } return n; };

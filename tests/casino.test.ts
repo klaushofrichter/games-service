@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf, whoBet } from "../games/casino/assets/spots.js";
+import { ORDER, pays, SPOTS, spotAt, SIZE, chipsOf, colorOf, whoBet } from "../games/casino/assets/spots.js";
 import { run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
 import { CHARACTERS, FACES } from "../games/casino/people.ts";
 import { betsOf } from "../games/casino/ai/agent.ts";
@@ -230,9 +230,28 @@ it("some characters go for the win on the last spin, with what it takes and no m
 
 it("says who has bet on a field, and on a number's lines", () => {
   const bets = [["16", 10], ["16-17", 50], ["16", 20], ["red", 100], ["dozen2", 10]].map(([spot, amount], i) => ({ seat: i % 2, spot: spot as string, amount: amount as number }));
-  expect(whoBet("16", bets)).toEqual([{ seat: 0, amount: 30, on: "" }, { seat: 1, amount: 50, on: "16 and 17" }]);
-  expect(whoBet("red", bets)).toEqual([{ seat: 1, amount: 100, on: "" }]);
+  expect(whoBet("16", bets)).toEqual([{ seat: 0, amount: 30, on: "", note: "" }, { seat: 1, amount: 50, on: "16 and 17", note: "" }]);
+  expect(whoBet("red", bets)).toEqual([{ seat: 1, amount: 100, on: "", note: "" }]);
+  // Chips that wait for a yes: gone from one field, on their way to the other.
+  const asks = [{ seat: 1, from: "red", to: "16", amount: 60 }, { seat: 0, from: null, to: "16", amount: 10 }];
+  expect(whoBet("red", bets, asks).map((b) => [b.amount, b.note])).toEqual([[40, ""], [60, "about to move"]]);
+  expect(whoBet("16", bets, asks).slice(2).map((b) => [b.seat, b.amount, b.note])).toEqual([[1, 60, "from Red, waiting for a yes"], [0, 10, "waiting for a yes"]]);
+  expect([10, 100, 500, 600, 660, 40].map(chipsOf)).toEqual([1, 1, 1, 2, 4, 4]);
   expect(whoBet("0", bets)).toEqual([]);
+});
+
+it("asks the phone only when more than one person sits at the table, or as set", () => {
+  const { rt } = start(game, 2, {}, 6, {}, [...seats(1), ...seats(2, "ai").slice(1)]), go = (name: string, payload: unknown = null) => rt.submit(0, { name, payload }, "human") as any, s = () => state(rt), put = () => { go("put", { to: "17", amount: 10 }); return [s().asks.length, s().bets.length]; };
+  expect(put()).toEqual([0, 1]);
+  go("confirm", { mode: "yes" }); expect(put()).toEqual([1, 1]); go("no");
+  go("confirm", { mode: "no" }); expect(put()).toEqual([0, 2]);
+  expect(go("confirm", { mode: "maybe" }).ok).toBe(false);
+  // A second person comes: asked from then on, unless they play at a board of their own.
+  go("confirm", { mode: "auto" });
+  rt.seatJoined({ seat: 4, playerId: "d", name: "Dora", kind: "human" });
+  expect((rt.view(0) as any).asking).toBe(true); expect(put()).toEqual([1, 2]); go("no");
+  rt.submit(4, { name: "trust", payload: { on: true, remote: true } }, "human");
+  expect(put()).toEqual([0, 3]);
 });
 
 it("the last spin holds the next one back while somebody reads what it brought", () => {

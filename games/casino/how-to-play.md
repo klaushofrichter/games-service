@@ -35,7 +35,7 @@ A bet that wins comes back with what it pays. **Zero** is neither red nor black,
 
 When everybody is ready the ball sets out by itself. **Spin** in the middle of the wheel does it sooner: whoever still bets has eight seconds more. When the board says **No more bets**, chips without a yes go back. The number is chance's alone; it doesn't matter who taps.
 
-After the spin a slip slides out beside the wheel: **Bets** lists every bet and what it brought, **Results** what each player won or lost. Tap a line, and the cloth shows where the chips lay and whose they were. While somebody reads, the next spin waits for *Next spin*. The cross puts the slip away, the small tab at the frame brings it back. A tap on a player's picture on the board shows how their evening goes.
+After the spin a slip slides out beside the wheel, and the cloth looks back: the last spin's bets lie there again, those that won with a ring. **Bets** lists every bet and what it brought, **Results** what each player won or lost. Tap a line, and its chip comes to the top and the player lights up. While somebody reads, the next spin waits for *Next spin*. New bets go on meanwhile; they come into view when the slip is put away with the cross, or when somebody takes a chip. The small tab at the frame brings the slip back. A tap on a player's picture on the board shows how their evening goes.
 
 ## When the points run out
 
@@ -67,5 +67,5 @@ Nobody plays roulette better than anybody else, so they have no levels, only hab
 | Most on one spot, for each player | 500 | The largest bet |
 | Seconds to bet (0 = until all are ready) | 0 | With a time, the wheel turns when it is over |
 | Next spin after seconds (0 = wait) | 12 | With 0, somebody taps *Next spin* |
-| Chips moved on the board need a yes on the phone | on | Off: they count at once, for everybody |
+| Chips moved on the board need a yes on the phone | Automatic | Automatic: only when more than one person sits at the table; AI players and remote players don't count. *Yes* asks always, *No* never |
 | The house lends points to whoever runs out | on | See *When the points run out* |

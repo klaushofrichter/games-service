@@ -87,6 +87,11 @@ def main():
             pull(board, mid(tray("Klaus").locator("[data-v='100']")), (x, y))
             board.locator(".cs-chips .cs-chip.ask").wait_for()
             klaus.locator(".cd-ask", has_text="100 on 17").wait_for()
+            assert board.locator(".cs-info.show").count() == 0, "a chip that was dragged was taken for a tap"
+            # Tapped, the field says that the chip waits.
+            board.mouse.click(x, y)
+            board.locator(".cs-info.show p.asks", has_text="waiting for a yes").wait_for()
+            board.mouse.click(x, y)
             # Let go beside the cloth, a chip glides back into its tray. Held off its middle, it stays off the pointer's.
             ten = mid(tray("Klaus").locator("[data-v='10']"))
             board.mouse.move(ten[0] + 12, ten[1] + 8)
@@ -183,12 +188,12 @@ def main():
                 held.click()
             for place in (red, mid(cell(25))):  # (the first is a chip of Klaus: a tap does not pick it up)
                 board.mouse.click(*place)
-                board.locator(".cs-info h4").wait_for()
+                board.locator(".cs-info.show h4").wait_for()
                 board.wait_for_timeout(300)
                 board.screenshot(path=f"{OUT}/info.png" if place is red else f"{OUT}/info-25.png")
             assert "35 to 1" in board.locator(".cs-info h4").inner_text()
             board.mouse.click(*place)
-            wait(lambda: board.locator(".cs-info h4").count() == 0, 3, "the note to go")
+            wait(lambda: board.locator(".cs-info.show").count() == 0, 3, "the note to go")
             # Another picture, one nobody has.
             klaus.click(".cd-me")
             klaus.screenshot(path=f"{OUT}/faces.png")
@@ -254,7 +259,9 @@ def main():
                 slip.locator("[data-by=bets]").click()
                 line = slip.locator(".cs-rows > button", has_text="Klaus" if n == 0 else "").first
                 line.click()
-                board.locator(".cs-recall .cs-chip").wait_for()
+                board.locator(".cs-chips .past.sel").wait_for()
+                top = board.locator(".cs-chips .past.sel").first.evaluate("(e) => { const r = e.getBoundingClientRect(), l = [...document.querySelectorAll('.cs-chips .cs-chip')].filter((c) => c !== e && Math.hypot(c.getBoundingClientRect().x - r.x, c.getBoundingClientRect().y - r.y) < 50); return l.every((c) => Number(c.style.zIndex || 0) < Number(e.style.zIndex)); }")
+                assert top, "the tapped chip is not on top of its pile"
                 assert board.locator(".cs-lit i").count() == 1 and board.locator(".cs-cell.on").count() > 0
                 board.wait_for_timeout(300)
                 board.screenshot(path=f"{OUT}/slip-{n}.png")
@@ -274,7 +281,7 @@ def main():
                 assert board.locator(".cs-people button").count() == 0
                 if n == 0:
                     slip.locator("[data-slip=close]").click()
-                    wait(lambda: not board.locator(".cs-bill").is_visible() and board.locator(".cs-recall .cs-chip").count() == 0, 3, "the slip to slide back")
+                    wait(lambda: not board.locator(".cs-bill").is_visible() and board.locator(".cs-chips .past").count() == 0, 3, "the slip to slide back")
                     board.locator(".cs-pull").click()
                     slip.wait_for()
                 assert board.locator(".cs-cell.win").get_attribute("data-n") == won
@@ -282,12 +289,38 @@ def main():
                 if n == 0:  # (after the last spin the phone goes to its results)
                     wait(lambda: won in klaus.locator(".cd-say").inner_text(), 3, "the number on the phone")
                 if n < 1:
-                    board.locator(".cs-hub [data-do=next]").wait_for(timeout=9000)
+                    slip.locator("[data-do=next]").wait_for(timeout=9000)
                     if n == 0:
                         klaus.screenshot(path=f"{OUT}/klaus-stats.png", full_page=True)
-                    board.click(".cs-hub [data-do=next]")
-                    board.locator(".cs-hub [data-do=spin]").wait_for(timeout=5000)
+                    past = board.locator(".cs-chips .past").count()
+                    slip.locator("[data-do=next]").click()
+                    slip.locator("[data-do=spin]").wait_for(timeout=5000)
                     wait(lambda: board.locator(".cs-tray.ready").count() >= 5, 12, "the AI players to bet again")
+                    # Still looking back: the new bets lie there only when the slip is put away.
+                    assert board.locator(".cs-chips .past").count() == past and board.locator(".cs-chips .cs-chip:not(.past)").count() == 0
+                    assert "Looking back" in board.locator(".cs-sign.near").inner_text()
+                    board.screenshot(path=f"{OUT}/back.png")
+                    a("POST", "/face", {"edge": "north"})
+                    board.locator(".cs-root[data-front=north]").wait_for()
+                    board.wait_for_timeout(700)
+                    board.screenshot(path=f"{OUT}/back-north.png")
+                    a("POST", "/face", {"edge": "south"})
+                    board.locator(".cs-root[data-front=south]").wait_for()
+                    board.wait_for_timeout(600)
+                    slip.locator("[data-slip=close]").click()
+                    wait(lambda: board.locator(".cs-chips .past").count() == 0 and board.locator(".cs-chips .cs-chip").count() > 3, 4, "the bets of now")
+                    board.wait_for_timeout(700)
+                    board.screenshot(path=f"{OUT}/now.png")
+                    # A player's card tells what lies there now, and stays as it is when another one opens.
+                    board.locator(f".cs-seats [data-of='{seat['Klaus']}'] .cs-face").click()
+                    mine = board.locator(f".cs-people [data-of='{seat['Klaus']}'] button")
+                    assert "Has not placed a bet" in mine.inner_text(), mine.inner_text()
+                    mine.evaluate("(e) => (e.same = 1)")
+                    board.locator(".cs-seats .cs-face").nth(5).click()
+                    assert "On the cloth" in board.locator(".cs-people button").nth(1).inner_text()
+                    assert mine.evaluate("(e) => e.same") == 1, "the first card was made anew"
+                    board.wait_for_timeout(300)
+                    board.screenshot(path=f"{OUT}/cards.png")
             board.locator("#stats-button").wait_for(timeout=15000)
             board.wait_for_timeout(500)
             board.screenshot(path=f"{OUT}/end.png")

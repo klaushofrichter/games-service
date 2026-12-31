@@ -81,9 +81,9 @@ export function mount(root, ctx) {
     const el = $(".cd-card"), s = card && SPOTS.get(card);
     el.hidden = !s;
     if (!s) return;
-    const all = whoBet(s.id, view.bets).filter((b) => view.players.some((p) => p.seat === b.seat)), [, t] = at(s.x, s.y), low = t > 50;
+    const all = whoBet(s.id, view.bets, view.asks).filter((b) => view.players.some((p) => p.seat === b.seat)), [, t] = at(s.x, s.y), low = t > 50;
     el.style.top = low ? "auto" : `calc(${t}% + 20px)`; el.style.bottom = low ? `calc(${100 - t}% + 20px)` : "auto";
-    put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span></h4>${all.map((b) => `<p><i style="background:${playerColor(info, b.seat)}"></i>${b.seat === view.seat ? "You" : esc(view.players.find((p) => p.seat === b.seat).name)}${b.on ? ` <small>on ${esc(b.on)}</small>` : ""}<b>${b.amount}</b></p>`).join("") || "<p>Nobody has bet here.</p>"}${can() ? `<div>${own(s.id) ? `<button type="button" data-take="${s.id}">Take it back</button>` : ""}<button type="button" class="primary" data-more="${s.id}" ${view.points < value ? "disabled" : ""}>Put ${value}${own(s.id) ? " more" : ""}</button></div>` : ""}`);
+    put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span></h4>${all.map((b) => `<p><i style="background:${playerColor(info, b.seat)}"></i>${b.seat === view.seat ? "You" : esc(view.players.find((p) => p.seat === b.seat).name)}${b.on || b.note ? ` <small>${esc([b.on && `on ${b.on}`, b.note].filter(Boolean).join(", "))}</small>` : ""}<b>${b.amount}</b></p>`).join("") || "<p>Nobody has bet here.</p>"}${can() ? `<div>${own(s.id) ? `<button type="button" data-take="${s.id}">Take it back</button>` : ""}<button type="button" class="primary" data-more="${s.id}" ${view.points < value ? "disabled" : ""}>Put ${value}${own(s.id) ? " more" : ""}</button></div>` : ""}`);
   }
   // Or a chip is pulled out of the row onto the cloth: held where it was taken, but on this small cloth it rises above a finger as it goes, so that the number is seen. Let go beside the cloth it glides back.
   $(".cd-chips").addEventListener("pointerdown", (e) => {
@@ -136,7 +136,7 @@ export function mount(root, ctx) {
     // Spin says it all: yes to what is still open from the board, and ready. (Once more: not yet.)
     if (b.dataset.do === "done") return void (view.phase === "pay" ? ctx.send("next", null) : view.asks.some((a) => a.seat === view.seat) ? ctx.send("yes", { done: true }) : ctx.send("done", { done: !me().done }));
     if (b.dataset.do) return void ctx.send(b.dataset.do, null);
-    if (b.classList.contains("cd-locker")) return void ctx.send("trust", { on: !me().free });
+    if (b.classList.contains("cd-locker")) return void ctx.send("trust", { on: !me().trusts });
     if (b.classList.contains("cd-me")) return sheet(true);
     if (b.dataset.face) { sheet(false); return void ctx.send("face", { face: b.dataset.face }); }
     if (b.dataset.close !== undefined) sheet(false);
@@ -196,7 +196,7 @@ export function mount(root, ctx) {
     for (const e of field.querySelectorAll("[data-n]")) e.classList.toggle("win", !!last && Number(e.dataset.n) === last.n);
     field.classList.toggle("off", !can()); hint(); if (card) drawCard();
     put($(".cd-stats"), stats());
-    const lock = $(".cd-locker"); lock.textContent = p.free ? "Your chips on the board count at once. Tap to be asked here first." : "This phone asks you about every chip moved on the board. Tap to let them count at once.";
+    const lock = $(".cd-locker"); lock.hidden = !view.asking; lock.textContent = p.trusts ? "Your chips on the board count at once. Tap to be asked here first." : "This phone asks you about every chip moved on the board. Tap to let them count at once.";
   }
   const timer = setInterval(() => view?.phase === "bet" && remainingMs(info, "bets") !== null && draw(), 500);
   return {
