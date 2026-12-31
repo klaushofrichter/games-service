@@ -4,7 +4,7 @@
 import { audio } from "/shared/board-kit.js";
 const TRACKS = { velvet: ["salon", "harbour", "midnight"], silver: ["piano", "closing", "cafe"] };
 /** The room's file is a circle with a little of itself before and after, so that no seam is heard. */
-const PAD = 0.5, REST = 5, LEVEL = { quiet: 0.1, middle: 0.18, loud: 0.32 }, ROOM = 0.8;
+const PAD = 0.5, REST = 5, LEVEL = { quiet: 0.05, middle: 0.1, loud: 0.18 }, ROOM = 0.8;
 
 export function background(url, box) {
   let want = null, look = null, playing = null, room = null, bus = null, rest = 0, gone = false, turn = Math.floor(Math.random() * 3);
