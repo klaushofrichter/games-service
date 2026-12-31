@@ -1,5 +1,6 @@
-# Posts on Instagram and Bluesky
+# Posts on Bluesky and Instagram
 
-- `bluesky.json`: what is on Bluesky, in order. **Adding an entry posts it**: the workflow *Social posts* puts out whatever the account doesn't have yet.
-- `approved.json`: approved by Klaus and waiting, with the planned time and both texts. Nothing reads it by itself.
-- The pictures are on the branch `instagram-pictures`.
+`approved.json` holds the posts Klaus has approved, each with its time (UTC), the description of its picture and both
+texts. main's workflow *Social posts* (`.github/workflows/social-posts.yml`, D-567) reads it on its schedule and posts
+what is due and not there yet. **An entry here goes out by itself**: add one only after Klaus' OK. The pictures are on the
+branch `instagram-pictures`, named after the entry. This branch is data only.
