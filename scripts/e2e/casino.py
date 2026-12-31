@@ -291,7 +291,7 @@ def main():
                 board.locator(".cs-chips .past.sel").wait_for()
                 top = board.locator(".cs-chips .past.sel").first.evaluate("(e) => { const r = e.getBoundingClientRect(), l = [...document.querySelectorAll('.cs-chips .cs-chip')].filter((c) => c !== e && Math.hypot(c.getBoundingClientRect().x - r.x, c.getBoundingClientRect().y - r.y) < 50); return l.every((c) => Number(c.style.zIndex || 0) < Number(e.style.zIndex)); }")
                 assert top, "the tapped chip is not on top of its pile"
-                assert board.locator(".cs-lit i").count() == 1 and board.locator(".cs-cell.on").count() > 0
+                assert board.locator(".cs-seats .kit-plate.lit").count() == 1 and board.locator(".cs-cell.on").count() > 0
                 board.wait_for_timeout(300)
                 board.screenshot(path=f"{OUT}/slip-{n}.png")
                 slip.locator("[data-by=net]").click()
@@ -302,12 +302,13 @@ def main():
                 # A tap on somebody's picture shows their evening; another one puts it away.
                 board.locator(f".cs-seats [data-of='{seat['Klaus']}'] .cs-face").click()
                 board.locator(".cs-seats .cs-face").nth(4).click()
-                wait(lambda: board.locator(".cs-people button").count() == 2, 3, "two players' evenings")
-                board.wait_for_timeout(350)
+                wait(lambda: board.locator(".cs-drawer.out").count() == 2, 3, "two players' evenings")
+                board.wait_for_timeout(700)
                 board.screenshot(path=f"{OUT}/people-{n}.png")
-                for card in board.locator(".cs-people button").all()[::-1]:
+                for card in board.locator(".cs-drawer.out button").all()[::-1]:
                     card.click()
-                assert board.locator(".cs-people button").count() == 0
+                board.wait_for_timeout(100)
+                assert board.locator(".cs-drawer.out").count() == 0
                 if n == 0:
                     klaus.screenshot(path=f"{OUT}/klaus-stats.png", full_page=True)
                     assert board.locator(".cs-cell.win").get_attribute("data-n") == won
@@ -338,16 +339,19 @@ def main():
                     board.screenshot(path=f"{OUT}/now.png")
                     # A player's card tells what lies there now, and stays as it is when another one opens.
                     board.locator(f".cs-seats [data-of='{seat['Klaus']}'] .cs-face").click()
-                    mine = board.locator(f".cs-people [data-of='{seat['Klaus']}'] button")
+                    mine = board.locator(f".cs-drawer.out[data-of='{seat['Klaus']}'] button")
                     assert "No bet on this spin yet" in mine.inner_text(), mine.inner_text()
                     mine.evaluate("(e) => (e.same = 1)")
                     board.locator(".cs-seats .cs-face").nth(5).click()
-                    assert "On the cloth" in board.locator(".cs-people button").nth(1).inner_text()
+                    assert "On the cloth" in board.locator(".cs-drawer.out button").nth(1).inner_text()
                     assert mine.evaluate("(e) => e.same") == 1, "the first card was made anew"
-                    board.wait_for_timeout(300)
+                    board.wait_for_timeout(700)
                     board.screenshot(path=f"{OUT}/cards.png")
             # The evening is over: the winner's slip from the right, and both can be brought back.
             final = board.locator(".cs-final.out")
+            board.wait_for_timeout(2600)  # (it comes by itself; a line tapped in the other slip sends it away)
+            if not final.count():
+                board.locator(".cs-pull.right.show").click()
             final.wait_for(timeout=9000)
             board.wait_for_timeout(2600)
             board.screenshot(path=f"{OUT}/final.png")
@@ -355,6 +359,9 @@ def main():
             for k in ("bank", "top", "fav"):
                 final.locator(f"[data-key={k}]").click()
                 final.locator(".cs-more").wait_for()
+                if k == "bank":
+                    board.screenshot(path=f"{OUT}/final-bank.png")
+                final.locator(".cs-more").click(position={"x": 4, "y": 4})
             final.locator(".cs-podium .top").click()
             board.wait_for_timeout(300)
             board.screenshot(path=f"{OUT}/final-player.png")

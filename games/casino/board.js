@@ -61,7 +61,7 @@ export function mount(root, ctx) {
     return s.kind === "even" ? 19 * to : s.kind === "column" ? 34 * to : s.kind === "number" && s.id !== "0" && box.dataset.num === "one" ? 36 * to : 0;
   };
   /** In a dozen there is room beside the words, on the reader's right. */
-  const beside = (s) => (s.kind === "dozen" ? 92 * ({ south: 1, north: -1 }[box.dataset.face] ?? 0) : 0);
+  const beside = (s) => (s.kind === "dozen" ? 80 * ({ south: 1, north: -1 }[box.dataset.face] ?? 0) : 0);
   const anyone = () => info.controlSeats.find((s) => view.players.some((p) => p.seat === s));
 
   // ---------- chips on the cloth: bets, and what fingers did that nobody has said yes to yet ----------
@@ -91,7 +91,7 @@ export function mount(root, ctx) {
     for (const [k, p] of now) if (p.spot !== null) at.set(p.spot, [...(at.get(p.spot) ?? []), k]); else place.set(k, besideTray(p.seat, p.nth));
     for (const [spot, keys] of at) {
       const s = SPOTS.get(spot), m = keys.length, wide = s.kind === "even" || s.kind === "dozen", rad = m === 1 || wide ? 0 : 13 + 2.3 * m;
-      keys.sort((a, b) => (a.slice(2) < b.slice(2) ? -1 : 1)).forEach((k, j) => { const a = (j / m) * 6.283 + 0.6; place.set(k, { x: s.x + beside(s) + (wide ? (j - (m - 1) / 2) * Math.min(30, (s.kind === "even" ? 78 : 56) / m) : Math.cos(a) * rad), y: s.y + (wide ? 0 : Math.sin(a) * rad) + lower(s) }); });
+      keys.sort((a, b) => (a.slice(2) < b.slice(2) ? -1 : 1)).forEach((k, j) => { const a = (j / m) * 6.283 + 0.6; place.set(k, { x: s.x + beside(s) + (wide ? (j - (m - 1) / 2) * Math.min(30, (s.kind === "even" ? 78 : 46) / m) : Math.cos(a) * rad), y: s.y + (wide ? 0 : Math.sin(a) * rad) + lower(s) }); });
     }
     let i = 0, fell = false, up = false;
     const gone = [...shown].filter(([k]) => !now.has(k)), past = (p) => p.how === "past", find = (f) => { const at = gone.findIndex(([, c]) => c.how !== "ring" && !past(c) && f(c)); return at < 0 ? null : gone.splice(at, 1)[0]; };
@@ -313,7 +313,10 @@ export function mount(root, ctx) {
     if (armed && !armed.el.isConnected) { const e = armed.it.spot || armed.it.ask ? null : box.querySelector(`.cs-tray[data-seat="${armed.it.seat}"] [data-v="${armed.it.amount}"]`); if (e) { armed.el = e; e.classList.add("armed"); } else armed = null; }
   }
   /** Whose name field is lit: whose bets were tapped in the slip, or who won the evening. */
-  const lit = () => (slip.open && slip.at !== null ? (slip.at[0] === "s" ? Number(slip.at.slice(1)) : (picked()[0]?.seat ?? null)) : final.open ? (final.at?.[0] === "s" ? Number(final.at.slice(1)) : (ranked()[0]?.seat ?? null)) : null);
+  const lit = () => {
+    if (final.open) { if (final.at?.[0] === "s") return [Number(final.at.slice(1))]; const all = ranked(), top = all[0].points - all[0].owed; return all.filter((p) => p.points - p.owed === top).map((p) => p.seat); }
+    return slip.open && slip.at !== null ? (slip.at[0] === "s" ? [Number(slip.at.slice(1))] : picked().map((x) => x.seat)) : [];
+  };
   const points = (p) => (held ? (held.get(p.seat) ?? p.points) : p.points);
   function plates() {
     const best = view.over && !held ? Math.max(...view.players.map((p) => p.points - p.owed)) : null, layer = $(".cs-seats");
@@ -328,7 +331,7 @@ export function mount(root, ctx) {
       const won = view.last && !held ? view.last.net[seat] : undefined, wait = view.asks.some((a) => a.seat === seat);
       return `${badge}<b>${points(p)}</b>${p.owed ? `<small title="Lent by the house">− ${p.owed} lent</small>` : ""}${won ? sign(won) : wait ? `<small class="cs-asks">asks the phone</small>` : p.staked ? `<small>${p.staked} on the cloth</small>` : ""}`;
     });
-    layer.querySelectorAll(".kit-plate").forEach((e, i) => { const who = info.players.filter((p) => p.seat !== null && seatOf(p.seat))[i], p = view.players.find((x) => x.seat === who?.seat); if (!p) return; e.dataset.of = p.seat; e.classList.toggle("lit", lit() === p.seat); e.style.setProperty("--c", color(p.seat)); e.style.setProperty("--h", `${e.offsetHeight}px`); if (!e.querySelector(".cs-face")) e.insertAdjacentHTML("afterbegin", `<img class="cs-face" alt="" draggable="false">`); const g = e.querySelector(".cs-face"); if (g.getAttribute("src") !== face(p.face)) g.src = face(p.face); });
+    layer.querySelectorAll(".kit-plate").forEach((e, i) => { const who = info.players.filter((p) => p.seat !== null && seatOf(p.seat))[i], p = view.players.find((x) => x.seat === who?.seat); if (!p) return; e.dataset.of = p.seat; e.classList.toggle("lit", lit().includes(p.seat)); e.style.setProperty("--c", color(p.seat)); e.style.setProperty("--h", `${e.offsetHeight}px`); if (!e.querySelector(".cs-face")) e.insertAdjacentHTML("afterbegin", `<img class="cs-face" alt="" draggable="false">`); const g = e.querySelector(".cs-face"); if (g.getAttribute("src") !== face(p.face)) g.src = face(p.face); });
     put($(".cs-free"), ctx.invite && !view.over ? (info.openSeats ?? []).filter((s) => seatOf(s)).map((s) => { const p = seatOf(s); return `<button data-seat="${s}" style="left:${p.x}px;top:${p.y}px;transform:translate(-50%,-50%) rotate(${p.rot}deg)">${ICON.seat}<span>Free seat</span></button>`; }).join("") : "");
   }
   function signs() {
@@ -518,7 +521,8 @@ export function mount(root, ctx) {
   $(".cs-final").addEventListener("click", (e) => {
     const t = e.target.closest("button");
     final.read = true;
-    if (!t) return;
+    // (Beside the buttons, or on what they told: back to the evening's facts.)
+    if (!t) { if (final.at !== null) { final.at = null; drawFinal(); plates(); } return; }
     if (t.dataset.close !== undefined) return evening(false);
     final.at = final.at === t.dataset.key ? null : t.dataset.key;
     drawFinal(); plates();
