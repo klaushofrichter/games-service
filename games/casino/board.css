@@ -1,0 +1,89 @@
+@font-face { font-family: "Casino Velvet"; src: url(/games/casino/assets/fonts/marcellus.woff2) format("woff2"); }
+@font-face { font-family: "Casino Film"; src: url(/games/casino/assets/fonts/limelight.woff2) format("woff2"); }
+/* ---------- the two looks ---------- */
+.cs-root { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; color: #f7ead0;
+  --title: "Casino Velvet", Georgia, serif; --gold: #d9ab4c; --hi: #fff1b8; --felt: #0c4a3a; --felt2: #06291f; --line: rgba(247, 226, 170, .8); --num: #fff6de; --redc: #a3151f; --blackc: #131112; --zeroc: #0f7a4c; --plate: linear-gradient(#431318, #24090c); }
+.cs-root[data-look="silver"] { color: #ededed; --title: "Casino Film", Georgia, serif; --gold: #b9b9b9; --hi: #fff; --felt: #4b4b4b; --felt2: #1f1f1f; --line: rgba(255, 255, 255, .72); --num: #f4f4f4; --redc: #cfcfcf; --blackc: #0e0e0e; --zeroc: #707070; --plate: linear-gradient(#2e2e2e, #111); }
+.cs-root > div, .cs-wheel { position: absolute; }
+.cs-room, .cs-trays, .cs-seats, .cs-free, .cs-held { inset: 0; pointer-events: none; }
+.cs-room { background: radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0, 0, 0, .62)), url(/games/casino/assets/velvet/room.webp) center / 100% 100%; }
+[data-look="silver"] .cs-room { background: radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0, 0, 0, .62)), url(/games/casino/assets/silver/room.webp) center / 100% 100%; }
+.cs-table { left: 142px; top: 142px; width: 1636px; height: 796px; border-radius: 150px; background: linear-gradient(145deg, rgba(255, 230, 190, .35), transparent 22%, transparent 70%, rgba(0, 0, 0, .55)), url(/games/casino/assets/wood.webp) 0 0 / 620px; box-shadow: 0 30px 70px 12px rgba(0, 0, 0, .75), inset 0 0 0 2px rgba(255, 235, 190, .25), inset 0 -8px 18px rgba(0, 0, 0, .7), inset 0 8px 14px rgba(255, 220, 170, .25); }
+[data-look="silver"] .cs-table { filter: grayscale(1) contrast(1.15); }
+.cs-felt { position: absolute; inset: 34px; border-radius: 118px; box-shadow: 0 0 0 4px var(--gold), 0 0 0 5px rgba(0, 0, 0, .6), inset 0 0 90px 24px rgba(0, 0, 0, .62), inset 0 14px 26px rgba(0, 0, 0, .7); background: radial-gradient(ellipse 60% 75% at 50% 45%, color-mix(in srgb, var(--felt) 82%, #fff 10%), var(--felt) 55%, var(--felt2)); overflow: hidden; }
+.cs-felt::after { content: ""; position: absolute; inset: 0; opacity: .3; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 1.6 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
+/* ---------- the wheel ---------- */
+.cs-bowl, .cs-wheel { left: 265px; top: 270px; width: 540px; height: 540px; border-radius: 50%; }
+.cs-bowl { box-shadow: 0 14px 34px 8px rgba(0, 0, 0, .7); }
+.cs-hub { width: 0; height: 0; z-index: 2; }
+.cs-hub > * { position: absolute; translate: -50% -50%; width: 124px; height: 124px; border-radius: 50%; display: grid; place-items: center; }
+.cs-hub button { padding: 0; border: 0; color: #1c0f06; font: 400 30px/1.05 var(--title); background: radial-gradient(circle at 38% 32%, #fff, var(--hi) 22%, var(--gold) 60%, #6d4b18); box-shadow: 0 8px 18px rgba(0, 0, 0, .6), inset 0 -4px 10px rgba(0, 0, 0, .3); }
+[data-look="silver"] .cs-hub button { background: radial-gradient(circle at 38% 32%, #fff, #e8e8e8 30%, #8d8d8d); color: #111; }
+.cs-hub button:disabled { opacity: 1; } .cs-hub button b { font: 400 58px/1 var(--title); }
+.cs-number { font: 400 72px/1 var(--title); color: #fff6de; border: 4px solid var(--gold); box-shadow: 0 10px 24px rgba(0, 0, 0, .7), inset 0 3px 10px rgba(255, 255, 255, .25); animation: cs-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.cs-number i { position: absolute; bottom: 20px; width: 36px; height: 5px; background: currentColor; } /* 6 and 9, seen from both sides */
+.cs-number.red, .cs-sign u.red { background: var(--redc); } .cs-number.black, .cs-sign u.black { background: var(--blackc); } .cs-number.zero, .cs-sign u.zero { background: var(--zeroc); }
+[data-look="silver"] :is(.cs-number.red, .cs-sign u.red) { color: #111; }
+@keyframes cs-pop { from { scale: .3; opacity: 0; } }
+/* ---------- the cloth ---------- */
+.cs-cell { position: absolute; border: 1.5px solid var(--line); display: grid; place-items: center; color: var(--num); transition: background .15s, opacity .4s; }
+.cs-cell span { font: 400 22px var(--title); white-space: nowrap; }
+.cs-cell b, .cs-cell i { position: absolute; font: 700 27px/36px Georgia, serif; left: 5px; right: 5px; height: 36px; text-align: center; border-radius: 50%; }
+.cs-cell b { bottom: 6px; } .cs-cell i { top: 6px; rotate: 180deg; }
+.cs-cell.zero { border-radius: 58px 0 0 58px; } .cs-cell.zero b { inset: 0; margin: auto 6px; background: var(--zeroc); }
+.cs-cell.red :is(b, i) { background: var(--redc); } .cs-cell.black :is(b, i) { background: var(--blackc); } [data-look="silver"] .cs-cell.red :is(b, i) { color: #111; }
+.cs-cell em { width: 74px; height: 40px; background: var(--blackc); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); } .cs-cell em.red { background: var(--redc); }
+/* What isn't written twice turns to whoever the board faces. */
+[data-face="north"] :is(.cs-cell.out span, .cs-cell.zero b, .cs-hub > *) { rotate: 180deg; } [data-face="east"] :is(.cs-cell.out span, .cs-cell.zero b, .cs-hub > *) { rotate: -90deg; } [data-face="west"] :is(.cs-cell.out span, .cs-cell.zero b, .cs-hub > *) { rotate: 90deg; }
+.cs-cell.on { background: color-mix(in srgb, var(--hi) 36%, transparent); }
+.won .cs-cell[data-n]:not(.win) { opacity: .5; } .cs-cell.win { background: color-mix(in srgb, var(--hi) 55%, transparent); box-shadow: 0 0 40px 6px color-mix(in srgb, var(--hi) 60%, transparent); z-index: 1; }
+.cs-chips { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.cs-chip { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, var(--c) 0 47%, transparent 48%), repeating-conic-gradient(from -11deg, #fdfaf2 0 22deg, var(--c) 22deg 60deg); box-shadow: 0 1px 0 1px rgba(0, 0, 0, .45), 0 5px 9px rgba(0, 0, 0, .6), inset 0 0 0 1.5px rgba(0, 0, 0, .35), inset 0 2px 5px rgba(255, 255, 255, .5); }
+.cs-chip span { color: var(--ink, #111); font: 800 14px/1 system-ui, sans-serif; }
+.cs-chips .cs-chip[data-high="1"] { box-shadow: 0 1px 0 1px rgba(0, 0, 0, .45), 0 4px 0 0 var(--c), 0 5px 0 1px rgba(0, 0, 0, .4), 0 9px 10px rgba(0, 0, 0, .6), inset 0 0 0 1.5px rgba(0, 0, 0, .35), inset 0 2px 5px rgba(255, 255, 255, .5); }
+.cs-chips .cs-chip:is([data-high="2"], [data-high="3"], .gain) { box-shadow: 0 1px 0 1px rgba(0, 0, 0, .45), 0 4px 0 0 var(--c), 0 5px 0 1px rgba(0, 0, 0, .4), 0 8px 0 0 var(--c), 0 9px 0 1px rgba(0, 0, 0, .4), 0 13px 12px rgba(0, 0, 0, .6), inset 0 0 0 1.5px rgba(0, 0, 0, .35), inset 0 2px 5px rgba(255, 255, 255, .5); }
+.cs-marker { position: absolute; z-index: 3; width: 36px; height: 54px; margin: -27px 0 0 -18px; opacity: 0; translate: 0 -60px; transition: opacity .4s, translate .4s; border-radius: 18px 18px 15px 15px; background: linear-gradient(100deg, transparent 0 18%, rgba(255, 255, 255, .85) 30%, transparent 46%), radial-gradient(ellipse at 50% 80%, #fff, var(--gold) 70%, #4a3210); box-shadow: 0 10px 14px rgba(0, 0, 0, .6); pointer-events: none; }
+.cs-marker.show { opacity: .92; translate: 0 0; }
+/* ---------- the players: a tray each, their picture, their points ---------- */
+.cs-tray { position: absolute; display: flex; align-items: center; gap: 9px; padding: 6px 13px; border-radius: 40px; background: rgba(0, 0, 0, .34); box-shadow: inset 0 3px 9px rgba(0, 0, 0, .75), 0 1px 0 rgba(255, 255, 255, .16); transition: opacity .3s; }
+.cs-tray.own { pointer-events: auto; } .cs-tray .cs-chip { position: static; margin: 0; width: 56px; height: 56px; touch-action: none; flex: none; } .cs-tray .cs-chip span { font-size: 16px; } .cs-tray.own .cs-chip { cursor: grab; }
+.cs-tray .cs-chip.off { opacity: .25; } .cs-tray.ready .cs-chip { filter: brightness(.55); } .cs-chip.armed { outline: 4px solid var(--hi); outline-offset: 3px; }
+.cs-tray button { width: 50px; height: 50px; min-height: 50px; padding: 0; border-radius: 50%; border: 1.5px solid var(--gold); background: rgba(0, 0, 0, .45); color: var(--hi); display: grid; place-items: center; box-shadow: none; } .cs-tray button:disabled { opacity: .3; } .cs-tray button.on { background: var(--gold); color: #17100a; opacity: 1; }
+.cs-lock { width: 50px; display: grid; place-items: center; color: var(--gold); }
+.cs-held .cs-chip { width: 62px; height: 62px; margin: -31px 0 0 -31px; box-shadow: 0 22px 26px rgba(0, 0, 0, .55), inset 0 2px 5px rgba(255, 255, 255, .5); } .cs-held .cs-chip span { font-size: 18px; } .cs-held { z-index: 9; }
+.cs-seats .kit-plate { min-width: 300px; padding: 9px 20px 9px 112px; text-align: left; border: 1.5px solid var(--gold); background: var(--plate); border-radius: 50px; box-shadow: 0 6px 18px rgba(0, 0, 0, .6); }
+.cs-seats .kit-plate.away { border-style: dashed; }
+.cs-seats .kit-name { font: 400 27px/1.1 var(--title); color: inherit; } .cs-seats .kit-dot { display: none; }
+.cs-seats .kit-extra { font: 600 19px/1.15 system-ui, sans-serif; color: inherit; display: flex; gap: 9px; align-items: baseline; white-space: nowrap; } .cs-seats .kit-extra b { font-size: 22px; } .cs-seats .kit-extra small { font-size: 15px; font-weight: 500; opacity: .75; }
+.cs-seats em { font-style: normal; } .cs-seats em.up { color: #8ff0b4; } .cs-seats em.down { color: #ff9d94; } [data-look="silver"] .cs-seats em { color: #fff; } [data-look="silver"] .cs-seats em.down { color: #aaa; }
+.cs-face { position: absolute; left: -10px; top: 50%; translate: 0 -50%; width: 108px; height: 108px; border-radius: 50%; border: 5px solid var(--seat); box-shadow: 0 6px 18px rgba(0, 0, 0, .7), 0 0 0 2px rgba(0, 0, 0, .6); object-fit: cover; background: #222; }
+.cs-badge { position: absolute; top: -18px; right: 26px; padding: 3px 11px 2px; border-radius: 10px 10px 4px 4px; background: #ffd23f; color: #1b1407; font: 700 13px system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+.cs-free button { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 12px; width: 230px; height: 72px; justify-content: center; border: 2px dashed color-mix(in srgb, var(--gold) 80%, transparent); border-radius: 40px; background: rgba(0, 0, 0, .35); color: inherit; font: 400 22px var(--title); opacity: .75; box-shadow: none; }
+/* ---------- two signs, for both long sides ---------- */
+.cs-sign { width: 300px; height: 104px; padding: 10px 16px; border-radius: 16px; background: var(--plate); border: 1.5px solid var(--gold); box-shadow: 0 6px 18px rgba(0, 0, 0, .6); display: grid; align-content: space-between; }
+.cs-sign.near { right: 24px; bottom: 24px; } .cs-sign.far { left: 24px; top: 24px; transform: rotate(180deg); }
+.cs-say { display: flex; align-items: center; gap: 10px; min-height: 42px; } .cs-say b { font: 400 27px/1 var(--title); color: var(--hi); white-space: nowrap; }
+.cs-sign u { display: grid; place-items: center; text-decoration: none; border-radius: 50%; color: #fff6de; font: 700 15px/1 Georgia, serif; width: 27px; height: 27px; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); } .cs-say u { width: 42px; height: 42px; font-size: 24px; }
+.cs-log { display: flex; gap: 5px; align-items: center; } .cs-log small { font: 500 14px system-ui, sans-serif; opacity: .8; margin-right: auto; white-space: nowrap; } .cs-log u:nth-of-type(n+6) { opacity: .6; }
+/* ---------- the film: the shadow of a fan, a little grain ---------- */
+.cs-fan, .cs-grain { display: none; pointer-events: none; }
+[data-look="silver"] .cs-fan { display: block; left: 50%; top: 50%; width: 2300px; height: 2300px; margin: -1150px 0 0 -1150px; background: repeating-conic-gradient(rgba(0, 0, 0, 0) 0 36deg, rgba(0, 0, 0, .3) 56deg 66deg, rgba(0, 0, 0, 0) 86deg 90deg); animation: cs-fan 11s linear infinite; will-change: rotate; z-index: 1; }
+[data-look="silver"] .cs-grain { display: block; inset: -80px; opacity: .1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"); animation: cs-grain .8s steps(1) infinite; will-change: translate; z-index: 8; }
+.cs-root.still :is(.cs-fan, .cs-grain) { display: none; }
+.cs-trays, .cs-seats, .cs-free, .cs-sign, .cs-hub, .cs-cloth, .cs-wheel { z-index: 2; }
+@keyframes cs-fan { to { rotate: 360deg; } } @keyframes cs-grain { 0% { translate: 0 0; } 20% { translate: -60px 40px; } 40% { translate: 50px -70px; } 60% { translate: -30px -30px; } 80% { translate: 70px 60px; } }
+@media (prefers-reduced-motion: reduce) { .cs-fan, .cs-grain, .cs-number { animation: none !important; } }
+/* ---------- the platform's buttons and its Awards and Results in the same style (looks only) ---------- */
+body:has(.cs-root) :is(#lobby-button, #result-button, #stats-button) { border: 2px solid #d9ab4c; border-radius: 26px; background: linear-gradient(#431318, #24090c); color: #fff1b8; font-family: "Casino Velvet", Georgia, serif; font-weight: 400; box-shadow: 0 6px 16px rgba(0, 0, 0, .6); }
+body:has(.cs-root) :is(#flip-button, #settings-button, #tools-button) { background: rgba(36, 9, 12, .75); border-color: rgba(217, 171, 76, .7); color: #e9cf95; opacity: .85; } body:has(.cs-root[data-look="silver"]) :is(#flip-button, #settings-button, #tools-button) { background: rgba(20, 20, 20, .75); border-color: #8d8d8d; color: #ddd; }
+body:has(.cs-root) :is(#result-button, #stats-button, .of-game .stats-head .primary) { color: #1c0f06; background: linear-gradient(#fff3c4, #dcae50 45%, #a9772a); }
+body:has(.cs-root) .overlay.statistics.of-game .panel { color: #f7ead0; border: 3px solid #d9ab4c; border-radius: 26px; background: linear-gradient(rgba(20, 4, 6, .5), rgba(20, 4, 6, .72)), url(/games/casino/assets/velvet/room.webp) center / cover; }
+body:has(.cs-root) .of-game .stats-head { background: none; border-bottom: 1.5px solid rgba(217, 171, 76, .6); } body:has(.cs-root) .of-game :is(.stats-head h2, .stats-body h4, .award h3) { font-family: "Casino Velvet", Georgia, serif; font-weight: 400; color: #fff1b8; }
+body:has(.cs-root) .of-game .stats-head button:not(.primary) { background: rgba(0, 0, 0, .35); border: 1.5px solid #d9ab4c; color: #fff1b8; }
+body:has(.cs-root) .of-game :is(.award, .stats-table) { background: linear-gradient(rgba(12, 74, 58, .92), rgba(6, 41, 31, .95)); border: 1.5px solid rgba(217, 171, 76, .75); border-radius: 14px; color: #f7ead0; } body:has(.cs-root) .of-game .stats-table { border-collapse: separate; border-spacing: 0; } body:has(.cs-root) .of-game .stats-table th { color: #d9ab4c; } body:has(.cs-root) .of-game .stats-table td { border-top-color: rgba(217, 171, 76, .3); }
+body:has(.cs-root) .of-game :is(.award small, .award em, .award-holders, .stats-note, .stats-result, .stats-turn) { color: #e9d9b6; }
+body:has(.cs-root[data-look="silver"]) :is(#lobby-button, .of-game .stats-head button:not(.primary)) { border-color: #b9b9b9; background: linear-gradient(#2e2e2e, #111); color: #fff; font-family: "Casino Film", Georgia, serif; }
+body:has(.cs-root[data-look="silver"]) :is(#result-button, #stats-button, .of-game .stats-head .primary) { border-color: #fff; background: linear-gradient(#fff, #c9c9c9 50%, #8d8d8d); color: #111; font-family: "Casino Film", Georgia, serif; }
+body:has(.cs-root[data-look="silver"]) .overlay.statistics.of-game .panel { color: #ededed; border-color: #cfcfcf; border-radius: 0; box-shadow: 0 0 0 8px #0a0a0a, 0 0 0 10px #8d8d8d; background: linear-gradient(rgba(0, 0, 0, .6), rgba(0, 0, 0, .75)), url(/games/casino/assets/silver/room.webp) center / cover; }
+body:has(.cs-root[data-look="silver"]) .of-game :is(.stats-head h2, .stats-body h4, .award h3) { font-family: "Casino Film", Georgia, serif; color: #fff; } body:has(.cs-root[data-look="silver"]) .of-game .stats-head { border-bottom-color: #8d8d8d; }
+body:has(.cs-root[data-look="silver"]) .of-game :is(.award, .stats-table) { background: linear-gradient(rgba(52, 52, 52, .94), rgba(18, 18, 18, .96)); border-color: #8d8d8d; color: #ededed; } body:has(.cs-root[data-look="silver"]) .of-game .stats-table th { color: #cfcfcf; } body:has(.cs-root[data-look="silver"]) .of-game .stats-table td { border-top-color: rgba(255, 255, 255, .25); } body:has(.cs-root[data-look="silver"]) .of-game :is(.award small, .award em, .award-holders, .stats-note, .stats-result, .stats-turn) { color: #d2d2d2; }

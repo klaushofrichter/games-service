@@ -1,0 +1,174 @@
+"""Browser check for Casino on a real Table Host: the board and two phones (390 and 320 px) with AI players.
+
+  - a chip dragged from a player's own tray lies where it is let go; chips on the cloth, another player's too, can't be moved;
+  - a tray locked on the phone bets no more on the board;
+  - the ball runs and comes to rest in the pocket of the number that is then paid, in both looks;
+  - a free seat on the board invites an AI player, and somebody with a phone, into the running game;
+  - the phone keeps to its width, bets with a tap, and shows what has been; no error on any page.
+
+  python3 scripts/e2e/casino.py out/
+"""
+import os, sys, time
+from playwright.sync_api import sync_playwright
+from common import errors, join_deck, start_table, table_api, wait, watch
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
+os.makedirs(OUT, exist_ok=True)
+PORT = int(os.environ.get("PORT", "8371"))
+BASE, KEY = f"http://127.0.0.1:{PORT}", "k"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+a = table_api(BASE, KEY)
+mid = lambda e: (lambda b: (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2))(e.bounding_box())
+WIDE = "() => [...document.querySelectorAll('.cd *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => e.className || e.tagName).concat(document.documentElement.scrollWidth > innerWidth ? ['the page'] : [])"
+CHIPS = "() => [...document.querySelectorAll('.cs-chips .cs-chip')].length"
+
+
+def pull(page, frm, to, steps=10):
+    page.mouse.move(*frm)
+    page.mouse.down()
+    for k in range(1, steps + 1):
+        page.mouse.move(frm[0] + (to[0] - frm[0]) * k / steps, frm[1] + (to[1] - frm[1]) * k / steps)
+        page.wait_for_timeout(12)
+    page.mouse.up()
+
+
+def main():
+    proc = start_table(PORT, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
+    try:
+        with sync_playwright() as p:
+            br = p.chromium.launch()
+            board = br.new_page(viewport={"width": 1920, "height": 1080})
+            watch(board, "board")
+            board.goto(BASE + "/board/")
+            phones = []
+            for name, w in (("Klaus", 390), ("Mira", 320)):
+                d = br.new_context(viewport={"width": w, "height": 780}, device_scale_factor=2, has_touch=True).new_page()
+                watch(d, name, ignore=("navigator.vibrate",))
+                phones.append(join_deck(d, a("GET", "/join")["url"], name))
+            klaus, mira = phones
+            a("POST", "/game/select", {"gameId": "casino", "settings": {"rounds": 2, "resultSeconds": 0, "look": os.environ.get("LOOK", "velvet")}})
+            for _ in range(4):
+                a("POST", "/ai", {})
+            for d in phones:
+                d.click("#ready")
+            wait(lambda: all(x["ready"] for x in a("GET", "/state")["players"]), 5, "everyone to be ready")
+            a("POST", "/game/start")
+            board.wait_for_selector(".cs-tray.own")
+            seat = {x["name"]: x["seat"] for x in a("GET", "/state")["players"]}
+            tray = lambda n: board.locator(f".cs-tray[data-seat='{seat[n]}']")
+            cell = lambda n: board.locator(f".cs-cloth [data-n='{n}']")
+            view = lambda d: d.locator(".cd-pts b").inner_text()
+            wait(lambda: board.locator(".cs-tray.ready").count() == 4, 12, "the AI players to bet")
+            board.wait_for_timeout(900)
+            before = board.evaluate(CHIPS)
+
+            # From the own tray onto a number. (The chip floats 46 px above the finger.)
+            x, y = mid(cell(17))
+            pull(board, mid(tray("Klaus").locator("[data-v='100']")), (x, y + 46))
+            wait(lambda: view(klaus) == "900", 4, "the bet to count")
+            klaus.locator(".cd-hint").get_by_text("17").wait_for()
+            board.wait_for_timeout(400)
+            assert board.evaluate(CHIPS) == before + 1
+            # What lies there can't be taken off again, by nobody.
+            pull(board, (x, y), (x + 300, y + 200))
+            pull(board, mid(board.locator(".cs-chips .cs-chip").first), (900, 850))
+            board.wait_for_timeout(300)
+            assert board.evaluate(CHIPS) == before + 1 and view(klaus) == "900", "a chip on the cloth was moved"
+            # A tap on a chip, then on the cloth; the arrow takes it back.
+            tray("Mira").locator("[data-v='50']").click()
+            cell(8).click()
+            wait(lambda: view(mira) == "950", 4, "the tapped bet")
+            tray("Mira").locator("[data-do=undo]").click()
+            wait(lambda: view(mira) == "1000", 4, "the bet to come back")
+            # Locked on the phone: the tray does nothing on the board any more.
+            mira.locator(".cd-locker").click()
+            board.locator(".cs-lock").wait_for()
+            pull(board, mid(tray("Mira").locator("[data-v='50']")), (x, y + 46))
+            board.wait_for_timeout(300)
+            assert view(mira) == "1000", "a locked tray bet all the same"
+            # The phone bets with a tap; near a line it is for both numbers.
+            mira.locator(".cd-cloth").scroll_into_view_if_needed()
+            r = mira.locator(".cd-cloth [data-n='20']").bounding_box()
+            mira.mouse.click(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
+            wait(lambda: view(mira) == "950", 4, "the phone's bet")
+            mira.mouse.click(r["x"] + r["width"] / 2, r["y"] + 1)
+            wait(lambda: "17 and 20" in mira.locator(".cd-hint").inner_text(), 4, "the bet on two numbers")
+            # Another picture, one nobody has.
+            klaus.click(".cd-me")
+            klaus.screenshot(path=f"{OUT}/faces.png")
+            free = klaus.locator(".cd-sheet [data-face]:not([disabled]):not(.own)").first
+            face = free.get_attribute("data-face")
+            free.click()
+            board.locator(f".cs-face[src*='{face}']").wait_for()
+            for d, n in ((klaus, "klaus"), (mira, "mira")):
+                d.evaluate("scrollTo(0, 0)")
+                d.screenshot(path=f"{OUT}/{n}-bets.png", full_page=True)
+                assert not d.evaluate(WIDE), f"{n}: {d.evaluate(WIDE)}"
+            board.screenshot(path=f"{OUT}/bets.png")
+
+            # An AI player on a free seat, chosen on the board.
+            free = board.locator(".cs-free button")
+            assert free.count() == 2, f"{free.count()} free seats"
+            free.first.click()
+            board.locator(".free-seat [data-in=ai]").wait_for()
+            board.screenshot(path=f"{OUT}/invite.png")
+            board.click(".free-seat [data-in=ai]")
+            board.get_by_role("button", name="Sit down").click()
+            wait(lambda: len(a("GET", "/state")["players"]) == 7, 5, "the AI player to sit down")
+            wait(lambda: board.locator(".cs-free button").count() == 1, 5, "one free seat")
+            board.locator(".cs-free button").click()
+            board.click(".free-seat [data-in=local]")
+            board.locator(".free-seat .join-big img").wait_for()
+            late = br.new_context(viewport={"width": 390, "height": 780}, has_touch=True).new_page()
+            watch(late, "late", ignore=("navigator.vibrate",))
+            late.goto(a("GET", "/join")["url"])
+            late.fill("input[name=name]", "Bea")
+            late.click("button[type=submit]")
+            late.locator(".cd-cloth").wait_for()
+            wait(lambda: board.locator(".free-seat").count() == 0, 5, "the window to close")
+            assert board.locator(".cs-tray").count() == 8
+
+            for n in range(2):
+                board.locator(".cs-hub [data-do=spin]").click()
+                board.locator(".cs-sign.near", has_text="No more bets").wait_for(timeout=9000)
+                if n == 0:
+                    board.wait_for_timeout(3500)
+                    board.screenshot(path=f"{OUT}/run.png")
+                assert "No more bets" in klaus.locator(".cd-say").inner_text()
+                assert board.locator(".cs-sign.near").inner_text().startswith("No more bets")
+                board.locator(".cs-number").wait_for(timeout=16000)
+                board.wait_for_timeout(500)
+                board.screenshot(path=f"{OUT}/number-{n}.png")
+                won = board.locator(".cs-number").inner_text()
+                assert board.locator(".cs-cell.win").get_attribute("data-n") == won
+                assert won in board.locator(".cs-sign.near .cs-say").inner_text(), "the sign doesn't say the number"
+                if n == 0:  # (after the last spin the phone goes to its results)
+                    wait(lambda: won in klaus.locator(".cd-say").inner_text(), 3, "the number on the phone")
+                if n < 1:
+                    board.locator(".cs-hub [data-do=next]").wait_for(timeout=9000)
+                    if n == 0:
+                        klaus.screenshot(path=f"{OUT}/klaus-stats.png", full_page=True)
+                    board.click(".cs-hub [data-do=next]")
+                    board.locator(".cs-hub [data-do=spin]").wait_for(timeout=5000)
+                    wait(lambda: board.locator(".cs-tray.ready").count() >= 5, 12, "the AI players to bet again")
+            board.locator("#stats-button").wait_for(timeout=15000)
+            board.wait_for_timeout(500)
+            board.screenshot(path=f"{OUT}/end.png")
+            board.click("#stats-button")
+            board.locator(".of-game .award").first.wait_for()
+            board.wait_for_timeout(600)
+            board.screenshot(path=f"{OUT}/awards.png")
+            klaus.wait_for_timeout(500)
+            klaus.screenshot(path=f"{OUT}/klaus-end.png")
+            br.close()
+    finally:
+        proc.terminate()
+        proc.wait()
+    if errors:
+        print("BROWSER ERRORS:\n" + "\n".join(errors))
+        sys.exit(1)
+    print("casino: ok")
+
+
+if __name__ == "__main__":
+    main()

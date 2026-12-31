@@ -1,0 +1,52 @@
+{
+  "id": "casino",
+  "name": "Casino",
+  "version": "2026.12.31.1",
+  "sdk": "^0.1",
+  "description": "Roulette for eight at a large table, in velvet and brass or as a black and white film. Drag your chips onto the cloth, and watch the ball. Points only, no real-world value.",
+  "players": { "min": 1, "max": 8 },
+  "turnModel": "simultaneous",
+  "seatLayouts": [8],
+  "edges": ["north", "south", "east", "west"],
+  "dynamicPlayers": true,
+  "settings": [
+    {
+      "key": "look", "type": "enum", "values": ["velvet", "silver"], "default": "velvet", "label": "Look",
+      "labels": { "velvet": "Velvet", "silver": "Silver screen" },
+      "hints": { "velvet": "A private salon on the Riviera in the sixties.", "silver": "A night club in a film of the forties, black and white." },
+      "pictures": { "velvet": { "image": "assets/looks/velvet.webp", "detail": "The sixties, in colour" }, "silver": { "image": "assets/looks/silver.webp", "detail": "The forties, black and white" } }
+    },
+    { "key": "rounds", "type": "int", "min": 1, "max": 50, "default": 10, "label": "Spins" },
+    { "key": "startPoints", "type": "int", "min": 200, "max": 10000, "step": 100, "default": 1000, "label": "Starting points" },
+    { "key": "maxBet", "type": "int", "min": 100, "max": 5000, "step": 100, "default": 500, "label": "Most on one spot, for each player" },
+    { "key": "bettingSeconds", "type": "int", "min": 0, "max": 180, "step": 5, "default": 0, "label": "Seconds to bet (0 = until all are ready)" },
+    { "key": "resultSeconds", "type": "int", "min": 0, "max": 60, "default": 6, "label": "Next spin after seconds (0 = wait)" },
+    { "key": "credit", "type": "bool", "default": true, "label": "The house lends points to whoever runs out" }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [
+      {
+        "key": "character", "type": "enum", "random": true, "default": "cautious", "label": "Character",
+        "values": ["cautious", "colours", "numbers", "sectors", "system", "roller", "follower", "lucky"],
+        "labels": { "cautious": "Cautious", "colours": "Red or black", "numbers": "Number hunter", "sectors": "Wheel reader", "system": "System player", "roller": "High roller", "follower": "Follower", "lucky": "Superstitious" },
+        "hints": {
+          "cautious": "Small bets on dozens, columns and even chances.",
+          "colours": "Always red or black, and stays with a colour that wins.",
+          "numbers": "A handful of single numbers in every round.",
+          "sectors": "Numbers that lie side by side on the wheel.",
+          "system": "Doubles the bet after every loss, and begins again after a win.",
+          "roller": "Few bets, but large ones.",
+          "follower": "Bets where the others have put their chips.",
+          "lucky": "The same lucky numbers all evening, and whatever came last."
+        }
+      }
+    ]
+  },
+  "simulation": { "supported": true, "headless": true },
+  "boardIntents": ["bet", "undo", "again", "clear", "done", "spin", "next", "look"],
+  "quietIntents": ["sit", "face", "look", "lock"],
+  "lobbyButton": "top-right",
+  "viewer": { "columns": [{ "key": "round", "label": "Spin" }, { "key": "bet", "label": "Bet" }, { "key": "number", "label": "Number" }] },
+  "poster": { "wide": "assets/lobby/wide.webp", "square": "assets/lobby/square.webp", "card": "assets/lobby/card.webp", "tagline": "Eight at the table, one small white ball." }
+}

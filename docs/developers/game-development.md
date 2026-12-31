@@ -160,7 +160,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `seatLayouts` | Table layouts (1, 2, 4, 6, 8 seats) the game can be played in. `1` is one seat at the south, for solo games (D-282). |
 | `edges` | Edges seats may be on; must include `north` and `south`. |
 | `localSeat` | Optional edge for a single person at the table when everyone else is remote or AI (they are moved there at the start). For games whose board has a front, like chess. |
-| `dynamicPlayers` | `true`: people who join during a game get a free seat and `onSeatJoined` is called. Default `false`: newcomers wait for the next game. |
+| `dynamicPlayers` | `true`: people who join during a game, and AI players the board adds then, get a free seat and `onSeatJoined` is called; offer the free seats with `ctx.invite` (section 9, D-562). Default `false`: newcomers wait for the next game. |
 | `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default, label?, when?, random?, hints?, labels?, pictures?, group? }`. Give every setting a `default`: the schema doesn't ask for it, but without one an `int`, `number` or `enum` setting keeps the game from being chosen, and the others reach the rules as `undefined`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. `pictures: { value: { image?, detail? } }` makes a choice a picture choice: a window of cards instead of a pulldown (section 9, *Settings: the table's and the game's*). `group: { id, title, note? }` on a setting starts a group of settings, with a heading and a line between groups; the group runs to the next one, and later settings may name it again by its `id` (section 9, *Groups of settings*). On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
 | `ai` | `{ supported, options, timeoutSeconds = 20 (1–600), worker = false, hostConfig = [], notice? }`. `options` uses the settings format (a `level`, a `character`), plus `random: true` on an enum to give each new AI player a random value (D-226); each AI player has its own values, shown beside its name in the board's settings. `notice` (up to 600 characters, plain text, `https://` links become links) shows under the AI player's options on the board: credit and licence for an engine the AI uses (D-224). Section 7. |
 | `simulation` | `{ supported, headless }`: AI-only games for testing, without a board. |
@@ -319,7 +319,7 @@ The platform owns everything about players. A game must not reimplement any of t
 | What happens | What the platform does | What the game gets |
 | --- | --- | --- |
 | Players join, take seats, pick colours, change names, move seats | In the lobby, before the game. Seats are fixed when the game starts. | `ctx.seats` in `setup`. |
-| Someone joins during a game | Seated only if the manifest says `"dynamicPlayers": true` and a seat is free; else they wait for the next game. | `onSeatJoined`. |
+| Someone joins during a game | Seated only if the manifest says `"dynamicPlayers": true` and a seat is free; else they wait for the next game. The game's board can offer its free seats (`info.openSeats`): `ctx.invite(seat)` opens the platform's window, which brings in somebody at the table (the join code), a remote player (an invite), a watcher or an AI player with its options (D-562). | `onSeatJoined`. |
 | The board starts the game without waiting for everyone's Ready (a long press on **Start game**, D-499) | Everyone seated plays. A phone that is away at that moment is away from the first move on, as in the next row. | `ctx.seats` in `setup`, as always. |
 | A player's phone goes away (locked, out of range, closed) | Their seat **waits, with no time limit**; the game goes on and simply waits when it is their move. After 15 s the board shows "… is away" at their seat with **Exchange …**. The phone rejoins by itself when it is back. With the table rule *A player away this long is replaced by an AI player* (3 or 5 minutes; off by default, D-236), an AI player takes the seat once that time is up, as an exchange would. | Nothing (the state does not change). If the game answers `{ wait }` in `canContinueWithout`, the game pauses meanwhile. |
 | A player taps **Leave the game** on their phone | Their phone is done with this game. The seat is handled like an away player's at once: "… left the game" with **Exchange …**. Scanning the join code again with the same name brings a player at the table back to their seat; a remote player's browser keeps watching. | Nothing until the seat is exchanged. |
@@ -452,7 +452,7 @@ import { esc, html, playerColor, seatPlates, remainingMs, playSound, useStyles }
 
 export function mount(root, ctx) {
   useStyles("/games/my-game/board.css");
-  // ctx: { gameId, assetUrl(path), act(seat, name, payload), skipTimer(id), store? }
+  // ctx: { gameId, assetUrl(path), act(seat, name, payload), skipTimer(id), invite(seat), store? }
   return {
     update(view, events, info) { /* draw boardView; animate events */ },
     destroy() { /* stop timers, remove listeners */ },
@@ -687,6 +687,7 @@ places itself on the plate.
 | `seatColors` | Always empty since a running game keeps all its players; kept so older UI code still works. Use `playerColor(info, seat)` for a seat's colour. |
 | `seatEdges`, `seatPositions` | Each seat's edge; each seat's position on the surface. |
 | `frontEdge`, `rotation` | Which way the game faces on this board. |
+| `openSeats` | Free seats of a running game with `dynamicPlayers` that this board may offer (D-562); a tap on one should call `ctx.invite(seat)`. Empty otherwise. |
 | `controlSeats`, `boardControl` | Seats this board may act for; whether it may use table controls. |
 | `remote` | `true` on a remote player's or watcher's own board, `false` on the table's (D-487). A remote player's `controlSeats` holds their seat, a watcher's is empty. |
 | `settings`, `prefs` | The game's settings for this game; display choices. |

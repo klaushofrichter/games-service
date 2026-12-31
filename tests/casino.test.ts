@@ -1,0 +1,174 @@
+// Casino: the cloth, the ball's run, the rules, the AI players, and people who come later.
+import { beforeAll, describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf } from "../games/casino/assets/spots.js";
+import { run, runTo, WHEELS } from "../games/casino/assets/physics.js";
+import { CHARACTERS, FACES } from "../games/casino/people.ts";
+import type { State } from "../games/casino/rules.ts";
+import { SPIN_MS } from "../games/casino/rules.ts";
+import { expectReplay, loadGame, seats, start } from "./harness.ts";
+
+let game: Awaited<ReturnType<typeof loadGame>>;
+beforeAll(async () => { game = await loadGame("casino"); });
+const state = (rt: any) => rt.state as State;
+
+describe("the cloth", () => {
+  it("has every bet of a European table, each where a finger finds it, and each as fair as the others", () => {
+    const kinds: Record<string, number> = {};
+    for (const s of SPOTS.values()) {
+      kinds[s.kind] = (kinds[s.kind] ?? 0) + 1;
+      expect(spotAt(s.x, s.y)?.id, s.id).toBe(s.id);
+      expect((pays(s.id) + 1) * s.n.length, s.id).toBe(36); // of 37 numbers: the house keeps one in 37 on every bet
+      expect(new Set(s.n).size).toBe(s.n.length);
+    }
+    expect(kinds).toEqual({ number: 37, split: 60, corner: 23, street: 14, line: 11, dozen: 3, column: 3, even: 6 });
+    expect(SPOTS.get("8-12")!.n).toEqual([8, 9, 11, 12]);
+    expect(SPOTS.get("31-36")!.n).toEqual([31, 32, 33, 34, 35, 36]);
+    expect([pays("17"), pays("17-20"), pays("dozen1"), pays("red")]).toEqual([35, 17, 2, 1]);
+  });
+  it("finds a bet everywhere among the numbers, mostly the number itself, and none beside the cloth", () => {
+    let own = 0, all = 0;
+    for (let x = 60; x < 740; x += 5) for (let y = 2; y < 352; y += 5) { const s = spotAt(x, y); expect(s, `${x},${y}`).not.toBeNull(); all++; if (s!.kind === "number") own++; }
+    expect(own / all).toBeGreaterThan(0.35);
+    for (const [x, y] of [[-20, 50], [SIZE.w + 20, 50], [20, 420], [SIZE.w - 10, 420]]) expect(spotAt(x!, y!)).toBeNull();
+  });
+});
+
+describe("the ball", () => {
+  it("runs to the number the game drew, from any turn of the wheel, in time, on both wheels", () => {
+    for (const wheel of Object.keys(WHEELS)) for (let n = 0; n < 37; n += 3) {
+      const r = runTo(n, 1000 + n * 77, n, wheel)!, [th, , , rot] = r.samples.slice(-4) as [number, number, number, number], at = (((th - rot) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      expect(ORDER[Math.round(at / ((2 * Math.PI) / 37)) % 37]).toBe(n);
+      expect(r.seconds * 1000).toBeLessThan(SPIN_MS - 1000);
+      expect(r.seconds).toBeGreaterThan(6);
+    }
+  });
+  it("favours no pocket", () => {
+    for (const wheel of Object.keys(WHEELS)) {
+      const n = Array(37).fill(0), N = 1850;
+      for (let i = 0; i < N; i++) n[run(i * 101 + 3, i, wheel).pocket]++;
+      expect(n.reduce((a, x) => a + (x - N / 37) ** 2 / (N / 37), 0)).toBeLessThan(70); // 36 on average; above 70 once in 1,700
+    }
+  });
+});
+
+describe("a round", () => {
+  it("takes bets from everybody at once, spins when all are ready, and pays what the cloth says", () => {
+    const { rt, clock } = start(game, 2, { rounds: 3 }, 5), bet = (seat: number, spot: string, amount: number) => rt.submit(seat, { name: "bet", payload: { bets: [{ spot, amount }] } }, "human");
+    for (const s of SPOTS.keys()) if (s !== "red" && SPOTS.get(s)!.kind === "number") expect(bet(0, s, 10).ok).toBe(true);
+    expect(bet(1, "17-20", 50).ok).toBe(true);
+    expect((rt.view(0) as any).points).toBe(1000 - 370);
+    expect(rt.submit(0, { name: "done", payload: null }, "human").ok).toBe(true);
+    expect(bet(0, "red", 10)).toMatchObject({ ok: false });
+    expect(state(rt).phase).toBe("bet");
+    rt.submit(1, { name: "done", payload: null }, "human");
+    expect(state(rt).phase).toBe("spin");
+    // The phones don't tell what is coming; only the boards know, to let the ball run there.
+    expect(JSON.stringify(rt.view(0))).not.toContain("seed");
+    expect((rt.view(0) as any).last).toBeNull();
+    const n = state(rt).spin!.n;
+    clock.advance();
+    expect(state(rt).phase).toBe("pay");
+    const won = [17, 20].includes(n);
+    expect((rt.view(0) as any).points).toBe(1000 - 370 + 360);
+    expect((rt.view(1) as any).points).toBe(won ? 1000 + 17 * 50 : 950);
+    expect(state(rt).log).toEqual([{ n, net: { 0: -10, 1: won ? 850 : -50 } }]);
+    clock.advance();
+    expect(state(rt)).toMatchObject({ phase: "bet", round: 2, bets: [] });
+    expect(rt.submit(1, { name: "again", payload: null }, "human").ok).toBe(true);
+    expect((rt.view(1) as any).mine).toEqual([{ seat: 1, spot: "17-20", amount: 50 }]);
+  });
+  it("refuses what can't be, and says why; nobody can take back another player's chips", () => {
+    const { rt } = start(game, 2, { maxBet: 200 }, 6), go = (seat: number, name: string, payload: unknown = null) => rt.submit(seat, { name, payload }, "human") as any;
+    const one = (spot: unknown, amount: unknown) => go(0, "bet", { bets: [{ spot, amount }] }), was = structuredClone(rt.state);
+    for (const bad of [one("99", 10), one("17", 5), one("17", 10.5), one("17", 2000), one("17", 210), one(17, 10), go(0, "bet", {}), go(0, "bet", { bets: [] }), go(0, "undo"), go(0, "clear"), go(0, "again"), go(0, "cheat"), go(0, "look", { look: "neon" }), go(0, "face", { face: "me" }), go(0, "sit", { character: "roller" })]) expect(bad).toMatchObject({ ok: false, reason: expect.any(String) });
+    expect(rt.state).toEqual(was);
+    one("17", 100); one("red", 50);
+    expect(go(1, "undo").ok).toBe(false);
+    expect(go(1, "clear").ok).toBe(false);
+    expect(go(0, "undo").ok).toBe(true);
+    expect(state(rt).bets).toEqual([{ seat: 0, spot: "17", amount: 100 }]);
+    expect(go(0, "lock", { on: true }).ok).toBe(true);
+    expect((rt.boardView() as any).players[0].locked).toBe(true);
+  });
+  it("gives a last moment to those who still bet when somebody has the wheel spun", () => {
+    const { rt, clock } = start(game, 3, {}, 7);
+    rt.submit(0, { name: "bet", payload: { bets: [{ spot: "red", amount: 10 }] } }, "human");
+    expect(rt.submit(0, { name: "spin", payload: null }, "human").ok).toBe(true);
+    expect(state(rt)).toMatchObject({ phase: "bet", closing: true });
+    expect(rt.submit(1, { name: "bet", payload: { bets: [{ spot: "black", amount: 10 }] } }, "human").ok).toBe(true);
+    clock.advance();
+    expect(state(rt).phase).toBe("spin");
+    const alone = start(game, 1, {}, 7).rt;
+    alone.submit(0, { name: "spin", payload: null }, "human");
+    expect(state(alone).phase).toBe("spin");
+  });
+  it("lends points to whoever runs out, and takes them off at the end; without credit they look on", () => {
+    for (const credit of [true, false]) {
+      let broke = false;
+      for (let seed = 1; seed < 40 && !broke; seed++) {
+        const { rt, clock } = start(game, 2, { credit, startPoints: 200, maxBet: 200, rounds: 2 }, seed);
+        rt.submit(0, { name: "bet", payload: { bets: [{ spot: "red", amount: 200 }] } }, "human");
+        rt.submit(0, { name: "done", payload: null }, "human"); rt.submit(1, { name: "done", payload: null }, "human");
+        clock.advance();
+        if ((broke = (rt.view(0) as any).points === 0)) {
+          clock.advance();
+          const p = state(rt).players[0]!;
+          expect([p.points, p.owed, p.done]).toEqual(credit ? [100, 100, false] : [0, 0, true]);
+          rt.submit(0, { name: "done", payload: null }, "human"); rt.submit(1, { name: "done", payload: null }, "human");
+          clock.advance();
+          expect(rt.over).toBe(true);
+          expect((rt.summary as any).table.rows.at(-1).slice(0, 3)).toEqual(["Ann", 0, "-200"]);
+        }
+      }
+      expect(broke).toBe(true);
+    }
+  });
+});
+
+describe("people", () => {
+  it("come in during the game, with the starting points, and bet at once", () => {
+    const { rt, clock } = start(game, 2, { rounds: 2 }, 8);
+    rt.seatJoined({ seat: 5, playerId: "x", name: "Klaus", kind: "human", edge: "north" });
+    expect((rt.view(5) as any).points).toBe(1000);
+    expect(rt.submit(5, { name: "bet", payload: { bets: [{ spot: "zero", amount: 10 }] } }, "human").ok).toBe(false);
+    expect(rt.submit(5, { name: "bet", payload: { bets: [{ spot: "0", amount: 10 }], done: true } }, "human").ok).toBe(true);
+    for (const s of [0, 1]) rt.submit(s, { name: "done", payload: null }, "human");
+    // While the ball runs somebody else sits down: they wait for the next round.
+    rt.seatJoined({ seat: 6, playerId: "y", name: "Mia (AI)", kind: "ai", edge: "east" });
+    clock.advance(); clock.advance();
+    expect(state(rt).players.map((p) => [p.seat, p.done])).toEqual([[0, false], [1, false], [5, false], [6, false]]);
+    expect(new Set(state(rt).players.map((p) => p.face)).size).toBe(4);
+    rt.seatChanged({ seat: 0, playerId: "z", name: "Bea", kind: "human", edge: "south" });
+    expect(state(rt).players[0]!.name).toBe("Bea");
+    for (const s of [0, 1, 5, 6]) rt.submit(s, { name: "done", payload: null }, "human");
+    clock.advance();
+    expect(expectReplay(game, rt)).toBe(true);
+  });
+  it("have a picture in each look for every way to bet, a man and a woman", () => {
+    expect(FACES.length).toBe(2 * CHARACTERS.length);
+    for (const look of ["velvet", "silver"]) for (const f of FACES) expect(existsSync(join(import.meta.dirname, `../games/casino/assets/${look}/${f}.webp`)), `${look} ${f}`).toBe(true);
+  });
+});
+
+it("AI players of every character play whole games that replay exactly", () => {
+  for (const [n, seed] of [[1, 1], [3, 2], [8, 3]] as const) {
+    const { rt, clock } = start(game, n, { rounds: 12 }, seed, {}, seats(n, "ai"));
+    let k = 0;
+    while (!rt.over && ++k < 4000) {
+      const p = state(rt).players.find((x) => state(rt).phase === "bet" && !x.done);
+      if (!p) { clock.advance(); continue; }
+      const m = game.def.ai!(rt.view(p.seat), p.seat, { random: () => 0.37, randomInt: () => 1, signal: new AbortController().signal, deadline: 0 } as any, { character: CHARACTERS[p.seat % 8] }) as any;
+      expect(m, `seat ${p.seat}`).toBeTruthy();
+      const r = rt.submit(p.seat, m, "ai") as any;
+      expect(r.ok, `${CHARACTERS[p.seat % 8]}: ${JSON.stringify(m)} ${r.reason}`).toBe(true);
+    }
+    expect(rt.over).toBe(true);
+    if (n === 8) { expect(new Set(state(rt).players.map((p) => p.face.split("-")[0])).size).toBe(8); expect((rt.summary as any).awards.length).toBeGreaterThan(5); }
+    // Every point is explained: what one has is the start, what was lent, and all that was won and lost.
+    for (const p of state(rt).players) expect(p.points).toBe(1000 + p.owed + state(rt).log.reduce((a, r) => a + (r.net[p.seat] ?? 0), 0));
+    expect(state(rt).log.every((r) => colorOf(r.n))).toBe(true);
+    expect(expectReplay(game, rt)).toBe(true);
+  }
+});

@@ -612,6 +612,8 @@ export interface LobbyState {
   screen?: { start: number; screensaver?: number; pointer?: boolean; sound?: number; kiosk?: boolean };
   /** Why nobody can take a seat now (every seat taken, or the chosen game is full), or null (D-129). */
   noSeat: string | null;
+  /** Free seats of the running game that a newcomer may take now (D-562); empty between games and in games with fixed players. */
+  openSeats: number[];
   /** "Player N" for someone joining without a name (D-244): the deck's name field and the invite start with it. */
   suggestedName: string;
   /**

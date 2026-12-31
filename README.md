@@ -89,6 +89,7 @@ board moves there; the table's own window says "The board moved to another scree
 | `apps/table-host/public` | Board and deck pages (plain HTML/CSS/JS), the board's Game Viewer (`board/viewer.js`) and statistics window (`board/stats.js`), the board with one player's deck beside it (`board/play.html`, D-175); `shared/` has the board kit, the sling (`sling.js`, D-189), the rules renderer (`markdown.js`) and the players' terms of service (`terms.md`) |
 | `apps/cloud/src` | Cloud service: pairing, access codes (`access-codes.ts`), heartbeat, metrics, log upload/download, download tokens, invites and WebRTC signaling; its persistent state (`store.ts`, SQLite), Google sign-in for admins (`auth.ts`), log metadata (`log-meta.ts`) |
 | `apps/cloud/public` | The public website (`/`, `site/`, the terms of service at `/terms`), the console (`/admin`, on its own host when `CONSOLE_URL` is set) and the remote player's invite page (`/i/CODE`) with its service worker; the service also serves `llms.txt`, `llms-full.txt` and the developer guide and Docker runbook under `/docs/` |
+| `games/casino` | Roulette for up to eight at a large table, in two looks (velvet, or a black and white film); a real run of the ball, all bets on the board or the phone, joining during the game |
 | `games/roulette` | European roulette, 1–6 players, simultaneous betting, three AI styles |
 | `games/pachisi` | Ludo-style race with dice and captures, 2–4 players, two AI levels |
 | `games/holdem` | Fixed-limit Texas Hold'em, 2–8 players, private hole cards, side pots, two AI styles |

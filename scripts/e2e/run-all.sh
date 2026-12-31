@@ -20,6 +20,7 @@ CHECKS=(
   "2   10  play.py holdem"
   "2    9  play.py coinflip"
   "3   20  play.py fourinarow"
+  "2   75  casino.py"
   "2   14  chess.py"
   "2    9  play.py endings"
   "2    9  play.py dialogs"
