@@ -473,6 +473,7 @@ export class Table extends EventEmitter {
       // For the table's own screen, this start (D-319); `start` tells the board one start from the next.
       ...(this.config.screen ? { screen: { start: this.startedAt, ...this.config.screen } } : {}),
       noSeat: this.noFreeSeat(),
+      openSeats: this.openSeats(),
       suggestedName: this.suggestedName(),
       joinRequest: this.joinRequests.boardView(),
       localTable: this.localTable,
@@ -950,7 +951,7 @@ export class Table extends EventEmitter {
   /** In the lobby, let a watcher take a free seat: their page opens the deck and they join as a player (D-168). */
   letWatcherPlay(id: unknown) {
     const s = this.watcherSession(id);
-    if (this.playing)
+    if (this.playing && !this.openSeats().length)
       throw new TableError(409, "during a game, exchange a player for the watcher instead");
     const noSeat = this.noFreeSeat();
     if (noSeat) throw new TableError(409, noSeat, "no-seat");
@@ -1346,6 +1347,19 @@ export class Table extends EventEmitter {
     return larger ? "There is no free seat. Choose more seats on the board, or remove a player there." : "There is no free seat. Remove a player on the board first.";
   }
 
+  /** The free seats of the running game that somebody may take now (D-562): only in a game that takes players as it goes on
+   *  (`dynamicPlayers`), and none once it has as many as it takes. */
+  openSeats(): number[] {
+    const m = this.runningGame?.manifest;
+    return this.inGame && this.runtime && !this.runtime.over && m?.dynamicPlayers && !this.noFreeSeat() ? this.freeSeats() : [];
+  }
+  /** The free seat the board's invitation is for (D-562): whoever comes in next sits there, if it is still free. */
+  private wantedSeat: number | null = null;
+  wantSeat(seat: unknown) {
+    if (seat !== null && !this.openSeats().includes(Number(seat))) throw new TableError(409, "that seat is not free");
+    this.wantedSeat = seat === null ? null : Number(seat);
+  }
+
   private seated() {
     return [...this.players.values()].filter((p) => p.seat !== null).sort((a, b) => a.seat! - b.seat!);
   }
@@ -1361,10 +1375,12 @@ export class Table extends EventEmitter {
   private seatNewcomer(p: Player) {
     if (this.inGame && this.runtime) {
       if (!this.selected!.game.manifest.dynamicPlayers) return; // waits for the next game
-      const seat = this.freeSeats()[0];
+      const free = this.freeSeats(), seat = this.wantedSeat !== null && free.includes(this.wantedSeat) ? this.wantedSeat : free[0];
       if (seat === undefined) return;
+      this.wantedSeat = null;
       p.seat = seat;
-      this.runtime.seatJoined(this.seatInfo(p));
+      p.ready = true;
+      this.runtime.seatJoined(this.seatInfo(p), p.kind === "ai" ? (p.aiOptions ?? {}) : undefined);
       this.scheduleAi();
       return;
     }
@@ -1455,7 +1471,8 @@ export class Table extends EventEmitter {
     this.changed();
   }
 
-  addAi(seat?: number) {
+  addAi(seat?: number, aiOptions?: unknown) {
+    if (this.openSeats().length) return this.lateAi(seat, aiOptions);
     this.assertNotPlaying("add AI players");
     const m = this.phase === "ready" ? this.selected?.game.manifest : undefined;
     if (m && !m.ai.supported) throw new TableError(409, `${m.name} has no AI players`);
@@ -1467,6 +1484,21 @@ export class Table extends EventEmitter {
     if (m) this.startAiOptions(m, p); // D-226, D-237, D-392
     this.players.set(p.id, p);
     if (this.phase === "ready") this.revalidateSelection();
+    this.changed();
+    return p.id;
+  }
+
+  /** An AI player who comes in during the game, on a free seat (D-562); how it plays as in an exchange (D-352). */
+  private lateAi(seat: number | undefined, aiOptions: unknown) {
+    const m = this.runningGame!.manifest;
+    if (!m.ai.supported) throw new TableError(409, `${m.name} has no AI players`);
+    if (seat !== undefined) this.wantSeat(seat);
+    if (aiOptions !== undefined) this.checkAiOptions(aiOptions);
+    const given = (aiOptions as Record<string, unknown> | undefined) ?? {}, tableChose = this.newAiChosen(m), startWith = newAiStart(m, tableChose), chosen: { aiOptions?: Record<string, unknown> } = { aiOptions: { ...given } };
+    fillAiOptions(m, chosen, startWith, this.otherAiOptions({}), new Set(Object.keys(tableChose)));
+    const p = newAi(this.aiName(), null, { aiOptions: aiDefaults(m, chosen.aiOptions), aiStartOf: m.id });
+    this.players.set(p.id, p);
+    this.seatNewcomer(p);
     this.changed();
     return p.id;
   }

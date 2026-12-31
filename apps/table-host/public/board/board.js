@@ -1564,7 +1564,7 @@ function watcherRows() {
   return (state.watchers ?? [])
     .map((w) => `<div class="row"><span class="pname"><span class="eye-dot">${EYE}</span>${esc(w.name)}</span><span class="row-actions">${
       canManageWatchers()
-        ? `${lobbyPhase() && !state.noSeat ? `<button data-watcher-play="${esc(w.id)}">Let play</button>` : ""}<button class="danger" data-watcher-remove="${esc(w.id)}">Remove</button>`
+        ? `${(lobbyPhase() || state.openSeats?.length) && !state.noSeat ? `<button data-watcher-play="${esc(w.id)}">Let play</button>` : ""}<button class="danger" data-watcher-remove="${esc(w.id)}">Remove</button>`
         : ""
     }</span></div>`)
     .join("");
@@ -2268,7 +2268,7 @@ function inviteButton(label) {
     return `<button data-invite disabled title="Remote play needs the connection to the Game Table service">${label}</button>`;
   if (remotePlaces().full) return `<button data-invite disabled title="All remote places are taken (players and watchers)">${label}</button>`;
   // During a game a person comes in only through an exchange (D-159), so the lobby's invite is for watching.
-  const why = inRunningGame() ? "During a game, a remote player comes in through an exchange" : state.noSeat;
+  const why = inRunningGame() && !state.openSeats?.length ? "During a game, a remote player comes in through an exchange" : state.noSeat;
   return why ? `<button data-invite="watch" title="${esc(why)}: invite someone to watch">Invite a watcher…</button>` : `<button data-invite>${label}</button>`;
 }
 
@@ -2280,7 +2280,7 @@ function remoteJoinText() {
   if (state.cloud?.status !== "online") return `Someone remote, with an invite link <span class="faint">· needs the Game Table service</span>`;
   const what = r.full
     ? "Someone remote, with an invite link"
-    : inRunningGame()
+    : inRunningGame() && !state.openSeats?.length
       ? "Someone remote, as a watcher; tap a player's name below to give them a seat"
       : state.noSeat
         ? "Someone remote, as a watcher: every seat is taken"
@@ -2806,6 +2806,76 @@ function openExchange(playerId) {
 }
 
 /**
+ * A free seat of a running game that takes players as it goes on (D-562): somebody at the table scans the join code, a
+ * remote player gets an invite, a watcher takes it from their window, or an AI player sits down. The game goes on meanwhile.
+ */
+let freeSeatOpen = null;
+function openFreeSeat(seat) {
+  if (freeSeatOpen || !state?.openSeats?.includes(seat)) return;
+  const o = document.createElement("div");
+  o.className = "overlay exchange free-seat";
+  let scan = false, error = "";
+  const here = new Set(state.players.map((p) => p.id));
+  const close = () => {
+    if (freeSeatOpen !== close) return;
+    freeSeatOpen = null;
+    if (!REMOTE) api("POST", "/open-seat", { seat: null }, { quiet: [409] }).catch(() => {});
+    unsub();
+    o.remove();
+  };
+  const draw = () => {
+    if (!state || !inRunningGame() || (REMOTE && !state.remote?.boardControl)) return close();
+    const came = state.players.find((p) => p.seat === seat);
+    if (came) {
+      if (!here.has(came.id)) toast(`${came.name} joins the game`);
+      return close();
+    }
+    if (!state.openSeats?.includes(seat)) return close();
+    const g = games.find((q) => q.id === state.game?.id), online = state.cloud?.status === "online", full = remotePlaces().full;
+    if (scan)
+      return setPanel(o, `<div class="panel exchange-panel"><h2>Join the game</h2>
+        <div class="join-big"><img src="/qr.svg?u=${qrKey()}" alt="QR code to join this table">${joinNote()}<div>${linkLine(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(state.joinUrl.split("/").pop())}</div></div></div>
+        <p class="muted">Scan this with the new player's phone. They type their name and play from this seat.</p>
+        <div class="actions settings-actions"><button data-back>Back</button><button class="primary" data-close-overlay>Close</button></div></div>`);
+    const choice = (id, title, text, off = false) => `<button class="choice" data-in="${id}" ${off ? "disabled" : ""}><b>${title}</b><span>${text}</span></button>`;
+    setPanel(o, `<div class="panel exchange-panel"><h2>A free seat</h2>
+      <p class="muted">Who comes in plays along from now on. The game goes on meanwhile.</p>
+      <div class="choices">${[
+        REMOTE || state.developer?.boardDeck ? "" : choice("local", "Someone at the table", "A QR code to scan with their phone"),
+        REMOTE || noInvites() ? "" : choice("remote", "A remote player", !online ? "Needs the connection to the Game Table service" : full ? "All remote places are taken (players and watchers)" : "An invite link to send", !online || full),
+        ...(REMOTE ? [] : (state.watchers ?? []).map((w) => choice(`watcher:${esc(w.id)}`, `${esc(w.name)}, watching`, "Takes the seat from their own window"))),
+        g?.ai && !REMOTE ? choice("ai", "An AI player", g.aiOptions?.length ? `Choose how it plays (${esc(g.aiOptions.map((f) => (f.label ?? f.key).toLowerCase()).join(", "))})` : "Sits down at once") : "",
+      ].join("")}</div>
+      ${error ? `<p class="exchange-error">${esc(error)}</p>` : ""}
+      <div class="actions settings-actions"><button class="primary" data-close-overlay>Cancel</button></div></div>`);
+  };
+  const unsub = onState(draw);
+  freeSeatOpen = close;
+  o.addEventListener("click", async (e) => {
+    const b = e.target.closest("button");
+    if ((e.target === o && !scan) || b?.dataset.closeOverlay !== undefined) return close();
+    if (b?.dataset.back !== undefined) return (scan = false), draw();
+    const what = b?.dataset.in;
+    if (!what) return;
+    const ask = (path, body) => api("POST", path, body).catch((err) => ((error = err?.message ?? "That did not work"), null));
+    error = "";
+    if (what === "local") { if (await ask("/open-seat", { seat })) scan = true; return draw(); }
+    if (what === "remote") { if (!(await ask("/open-seat", { seat }))) return draw(); close(); await api("POST", "/open-seat", { seat }, { quiet: [409] }).catch(() => {}); return openInvite(); }
+    if (what.startsWith("watcher:")) { if (await ask("/open-seat", { seat })) await ask(`/watchers/${what.slice(8)}/play`, {}); return draw(); }
+    const g = games.find((q) => q.id === state.game?.id), fields = g?.aiOptions ?? [];
+    let aiOptions;
+    if (fields.length) {
+      aiOptions = await formDialog("An AI player sits down", "How it plays:", fields, newAiOptions(g), "Sit down", null, g?.aiNotice);
+      if (!aiOptions || freeSeatOpen !== close) return;
+    }
+    await ask("/ai", { seat, ...(aiOptions ? { aiOptions } : {}) });
+    draw();
+  });
+  draw();
+  overlayRoot.appendChild(o);
+}
+
+/**
  * Players away during a game whose seat waits for them (D-144): a card at the seat says so and offers to exchange them
  * (D-159). The game is not paused; it waits by itself when it is their move.
  */
@@ -2855,12 +2925,15 @@ function controlSeats() {
   return state.players.filter((p) => p.kind === "human" && p.location === "local" && p.seat !== null).map((p) => p.seat);
 }
 
-/** Send an intent for the player in `seat`, made by touching the board. Resolves { ok, reason }; a rejection toasts. */
-function boardAct(seat, name, payload) {
+/**
+ * Send an intent for the player in `seat`, made by touching the board. Resolves { ok, reason }; a rejection toasts,
+ * unless `quiet`: then the game says why, where it belongs (Casino: in the player's name field, D-565).
+ */
+function boardAct(seat, name, payload, { quiet = false } = {}) {
   const p = state?.players.find((x) => x.seat === seat);
   if (!p) return Promise.resolve({ ok: false, reason: "nobody sits there" });
   return wsSend("game", "intent", { playerId: p.id, name, payload }).then((r) => {
-    if (!r.ok && r.reason) toast(r.reason);
+    if (!r.ok && r.reason && !quiet) toast(r.reason);
     return r;
   });
 }
@@ -2902,6 +2975,8 @@ function gameInfo() {
     over: gameMsg?.over ?? false,
     // AI players thinking for more than a moment (D-112): { playerId, seat, since, deadline } in host time.
     aiThinking: state.aiThinking ?? [],
+    // Free seats of a game that takes players as it goes on (D-562), if this board may offer them: ctx.invite(seat).
+    openSeats: !REMOTE || state.remote?.boardControl ? (state.openSeats ?? []) : [],
   };
 }
 
@@ -2929,7 +3004,7 @@ async function showGame() {
     mine.loading = false;
     // What the game keeps on the table between games (D-302), if its manifest says `storage`.
     mine.store = state.game.storage ? gameStore((type, payload) => wsSend("store", type, payload), state.game.id) : null;
-    mine.inst = mod.mount(gameLayer, { gameId: state.game.id, assetUrl: (p) => `/games/${state.game.id}/assets/${p}`, act: boardAct, skipTimer, store: mine.store?.store });
+    mine.inst = mod.mount(gameLayer, { gameId: state.game.id, assetUrl: (p) => `/games/${state.game.id}/assets/${p}`, act: boardAct, skipTimer, invite: openFreeSeat, store: mine.store?.store });
   }
   if (game.inst && gameMsg) {
     game.inst.update(gameMsg.view, [], gameInfo());

@@ -55,7 +55,7 @@ since the start with paused time left out, and the time the board showed an AI p
   record: the table let it take the place of the one before when, replayed alone from the state before that one, it
   gives the same state, with no randomness and no timers in either; so replay is exact.
 - `timer`: a timer the game set fired (`id`), with `events`, or `error`.
-- `seatJoined`: a player took a seat during the game (`seat` as in `start`). Nobody leaves a running game: who plays a
+- `seatJoined`: a player took a seat during the game (`seat` as in `start`, `aiOptions` when it is an AI player). Nobody leaves a running game: who plays a
   seat is exchanged instead (`seatChanged`).
 - `seatChanged`: another player took over a seat (D-159, the board's exchange): `seat` as in `start` with the new
   player's `playerId`, `name` and `kind`, `aiOptions` when the new player is an AI, and the game's `events` (its
