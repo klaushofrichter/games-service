@@ -208,7 +208,7 @@ function noteFullscreenForNextPage() {
  * Web Audio (some games connect straight to the speakers, FM-1 Synth's emulator too) or <audio>, goes through one
  * gain per audio context in front of the speakers, set by a slider in the settings. Kept per screen in this browser,
  * like the pointer: the table's speaker and a remote player's laptop want different levels. Sound effects On/Off
- * (D-092) stays the table's.
+ * (D-092) stays the table's. While the screensaver shows, nothing is heard (D-564); the volume itself stays as it is set.
  */
 const VOLUME_KEY = "gametable.volume";
 const keptVolume = () => {
@@ -217,6 +217,8 @@ const keptVolume = () => {
   return raw !== null && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
 };
 let masterVolume = keptVolume();
+let hushed = false; // the screensaver shows
+const heardVolume = () => (hushed ? 0 : masterVolume);
 const masterGains = new Map(); // a context's speakers -> the gain in front of them
 if (typeof AudioNode === "function" && typeof AudioDestinationNode === "function") {
   const connect = AudioNode.prototype.connect;
@@ -225,7 +227,7 @@ if (typeof AudioNode === "function" && typeof AudioDestinationNode === "function
     let g = masterGains.get(dest);
     if (!g) {
       g = dest.context.createGain();
-      g.gain.value = masterVolume;
+      g.gain.value = heardVolume();
       connect.call(g, dest);
       masterGains.set(dest, g);
       // A closed context (a game that was left) is forgotten: a table runs for days.
@@ -248,7 +250,7 @@ function scaleMedia(el) {
   if (!(el instanceof HTMLMediaElement)) return;
   let v = mediaVolumes.get(el);
   if (!v || Math.abs(el.volume - v.set) > 1e-4) mediaVolumes.set(el, (v = { own: el.volume, set: el.volume }));
-  v.set = v.own * masterVolume;
+  v.set = v.own * heardVolume();
   if (el.volume !== v.set) el.volume = v.set;
 }
 document.addEventListener("play", (e) => scaleMedia(e.target), true);
@@ -259,9 +261,15 @@ function setMasterVolume(v) {
   changedHere("sound");
   applyMasterVolume();
 }
-function applyMasterVolume() {
-  for (const g of masterGains.values()) g.gain.setTargetAtTime(masterVolume, g.context.currentTime, 0.02);
+function applyMasterVolume(fade = 0.02) {
+  for (const g of masterGains.values()) g.gain.setTargetAtTime(heardVolume(), g.context.currentTime, fade);
   for (const m of document.querySelectorAll("audio, video")) scaleMedia(m);
+}
+/** Silent with the screensaver, fading as the board does; as loud as before as soon as somebody is there again (D-564). */
+function hush(on) {
+  if (hushed === on) return;
+  hushed = on;
+  applyMasterVolume(on ? 0.6 : 0.1);
 }
 const watchBtn = document.getElementById("watchers-button");
 const serviceNote = document.getElementById("service-note");
@@ -3720,6 +3728,7 @@ function scheduleSaver() {
   }, Math.max(1000, lastInput + SAVER_AFTER_MS - Date.now()));
 }
 function showSaver() {
+  hush(true);
   saverEl = document.createElement("div");
   saverEl.id = "gt-saver";
   if (saverKind === "pictures") return showPictureSaver();
@@ -3876,6 +3885,7 @@ function tellResting(on) {
   if (!REMOTE) act("POST", "/board/resting", { on }).catch(() => {});
 }
 function hideSaver() {
+  hush(false);
   if (saverEl) tellResting(false);
   clearInterval(saverTick);
   clearTimeout(pictureTimer);
