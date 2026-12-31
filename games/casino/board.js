@@ -40,6 +40,10 @@ export function mount(root, ctx) {
   const color = (seat) => playerColor(info, seat);
   const face = (f) => `/games/casino/assets/${view.look}/${f}.webp`;
   const disc = (seat, amount, cls = "") => `<div class="cs-chip ${cls}" style="--c:${color(seat)};--ink:${inkOn(color(seat))}"><span>${short(amount)}</span></div>`;
+  /** The numbers are printed once, as on a real table, facing the side the board faces; for both long sides when people sit at both (Klaus), or as set. */
+  const twice = () => { const how = info.prefs?.cloth ?? "auto", at = (edge) => info.players.some((p) => p.kind === "human" && p.location === "local" && p.seat !== null && info.seatEdges[p.seat] === edge); return how === "both" || (how === "auto" && !info.remote && at("north") && at("south")); };
+  /** With the number in the middle of its field a chip lies a little nearer to the reader, so that it can still be read. */
+  const lower = () => { if (box.dataset.num === "both") return [0, 0]; const a = ((info.rotation ?? 0) * Math.PI) / 180; return Math.abs(Math.sin(a)) > 0.5 ? [0, 0] : [0, 27 * Math.cos(a)]; };
   const anyone = () => info.controlSeats.find((s) => view.players.some((p) => p.seat === s));
 
   // ---------- chips on the cloth: bets, and what fingers did that nobody has said yes to yet ----------
@@ -56,9 +60,10 @@ export function mount(root, ctx) {
   function layChips(v, quiet) {
     const now = piles(v), at = new Map(), went = new Set();
     for (const [k, p] of now) at.set(p.spot, [...(at.get(p.spot) ?? []), k]);
+    const [ox, oy] = lower();
     let i = 0, fell = false, up = false;
     for (const [k, c] of shown) if (!now.has(k)) {
-      shown.delete(k);
+      shown.delete(k); c.el.classList.remove("own");
       // (A chip that is agreed to becomes a bet where it lies: no other way than that.)
       const stays = now.has(`b|${c.seat}|${c.spot}`) && c.how; if (stays) went.add(`${c.seat}|${c.spot}`);
       if (quiet || stays || c.how === "leaving" || (c.how !== "ask" && now.has(`l|${c.seat}|${c.spot}`))) c.el.remove();
@@ -68,7 +73,7 @@ export function mount(root, ctx) {
       const s = SPOTS.get(spot), m = keys.length, wide = s.kind === "even" || s.kind === "dozen", r = m === 1 || wide ? 0 : 11 + 2.2 * m;
       keys.sort((a, b) => (a.slice(2) < b.slice(2) ? -1 : 1)).forEach((k, j) => {
         const p = now.get(k), a = (j / m) * 6.283 + 0.6;
-        const x = s.x + (wide ? (j - (m - 1) / 2) * Math.min(26, (s.kind === "even" ? 74 : 180) / m) : Math.cos(a) * r), y = s.y + (wide ? 0 : Math.sin(a) * r);
+        const x = s.x + (wide ? (j - (m - 1) / 2) * Math.min(26, (s.kind === "even" ? 74 : 180) / m) : Math.cos(a) * r) + (s.kind === "number" && spot !== "0" ? ox : 0), y = s.y + (wide ? 0 : Math.sin(a) * r) + (s.kind === "number" && spot !== "0" ? oy : 0);
         let c = shown.get(k);
         const fresh = !c;
         if (fresh) { chipsEl.insertAdjacentHTML("beforeend", disc(p.seat, p.amount, p.how ?? "")); c = { el: chipsEl.lastElementChild, amount: 0 }; shown.set(k, c); Object.assign(c.el.dataset, { seat: p.seat, spot, ...(p.ask ? { ask: p.ask } : {}) }); }
@@ -225,7 +230,7 @@ export function mount(root, ctx) {
   function mark(n) {
     clothEl.classList.toggle("won", n !== null);
     for (const e of clothEl.querySelectorAll("[data-n]")) e.classList.toggle("win", n !== null && Number(e.dataset.n) === n);
-    if (n !== null) { const [x, y, a, b] = cell(n); marker.style.left = `${x + a / 2}px`; marker.style.top = `${y + b / 2 - (n ? 26 : 60)}px`; }
+    if (n !== null) { const [x, y, a, b] = cell(n); marker.style.left = `${x + a / 2}px`; marker.style.top = `${y + b / 2 - (n ? 30 : 60) * (box.dataset.face === "north" ? -1 : 1)}px`; }
     marker.classList.toggle("show", n !== null);
   }
   function draw() { trays(); plates(); signs(); middle(); }
@@ -266,6 +271,7 @@ export function mount(root, ctx) {
       const me = i.remote ? v.players.find((p) => i.controlSeats.includes(p.seat)) : null;
       if (me && !me.free && !trusted) { trusted = true; ctx.act(me.seat, "trust", { on: true }); }
       box.dataset.face = i.frontEdge ?? "south";
+      box.dataset.num = twice() ? "both" : "one";
       box.classList.toggle("still", i.prefs?.film === false);
       if (v.phase === "spin" && (first || was.phase !== "spin") && v.spin) {
         // The ball sets out; a board that comes in later finds it on its way.
@@ -290,6 +296,7 @@ export function mount(root, ctx) {
       const seat = anyone();
       return [
         ...(view && seat !== undefined ? [{ type: "choice", setting: "look", label: "Look", value: view.look, options: LOOKS, onChange: async (look) => { if ((await ctx.act(seat, "look", { look })).ok) remember?.({ look }); } }] : []),
+        { type: "choice", label: "Numbers on the cloth", value: i.prefs?.cloth ?? "auto", options: [{ value: "auto", label: "By who sits there", hint: "Printed once, as on a real table; for both sides when people sit north and south." }, { value: "one", label: "Once", hint: "As on a real table, facing the side the board faces." }, { value: "both", label: "For both sides", hint: "Every number twice, to be read from north and south." }], onChange: (cloth) => setPrefs({ cloth }) },
         ...(view?.look === "silver" ? [{ type: "toggle", label: "Fan and film grain", value: i.prefs?.film !== false, hint: "The shadow of the fan overhead, and the grain of an old film.", onChange: (film) => setPrefs({ film }) }] : []),
       ];
     },

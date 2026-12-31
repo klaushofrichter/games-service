@@ -54,6 +54,8 @@ def main():
             wait(lambda: all(x["ready"] for x in a("GET", "/state")["players"]), 5, "everyone to be ready")
             a("POST", "/game/start")
             board.wait_for_selector(".cs-tray.own")
+            # Two people in the south: every number is printed once, as on a real table.
+            assert board.locator(".cs-root").get_attribute("data-num") == "one" and not board.locator(".cs-cell[data-n='17'] i").is_visible()
             seat = {x["name"]: x["seat"] for x in a("GET", "/state")["players"]}
             tray = lambda n: board.locator(f".cs-tray[data-seat='{seat[n]}']")
             cell = lambda n: board.locator(f".cs-cloth [data-n='{n}']")
@@ -82,7 +84,7 @@ def main():
                 board.wait_for_timeout(300)
                 board.screenshot(path=f"{OUT}/asking.png")
                 klaus.click(f".cd-ask [data-yes={answer}][data-ask]")
-                wait(lambda: own.count() == 1 and own.get_attribute("data-spot") == lies, 4, f"the chip on {lies} after {answer}")
+                wait(lambda: own.evaluate_all("(l) => l.map((e) => e.dataset.spot)") == [lies], 4, f"the chip on {lies} after {answer}")
             # Two hands at once: two players each drag a chip of their own.
             cdp = board.context.new_cdp_session(board)
             hands = [(mid(tray("Klaus").locator("[data-v='10']")), mid(cell(5))), (mid(tray("Mira").locator("[data-v='50']")), mid(cell(32)))]
@@ -153,6 +155,11 @@ def main():
             late.locator(".cd-cloth").wait_for()
             wait(lambda: board.locator(".free-seat").count() == 0, 5, "the window to close")
             assert board.locator(".cs-tray").count() == 8
+            a("POST", "/game/prefs", {"prefs": {"cloth": "both"}})
+            board.locator(".cs-root[data-num=both]").wait_for()
+            board.locator(".cs-cell[data-n='17'] i").wait_for()
+            board.screenshot(path=f"{OUT}/both.png")
+            a("POST", "/game/prefs", {"prefs": {"cloth": "auto"}})
 
             for n in range(2):
                 board.locator(".cs-hub [data-do=spin]").click()

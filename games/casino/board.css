@@ -33,6 +33,9 @@
 .cs-cell.zero { border-radius: 58px 0 0 58px; } .cs-cell.zero b { inset: 0; margin: auto 6px; background: var(--zeroc); }
 .cs-cell.red :is(b, i) { background: var(--redc); } .cs-cell.black :is(b, i) { background: var(--blackc); } [data-look="silver"] .cs-cell.red :is(b, i) { color: #111; }
 .cs-cell em { width: 74px; height: 40px; background: var(--blackc); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); } .cs-cell em.red { background: var(--redc); }
+/* Printed once, as on a real table: larger, in the middle of the field. */
+[data-num="one"] .cs-cell[data-n] i { display: none; } [data-num="one"] .cs-cell[data-n]:not(.zero) b { inset: 0; margin: auto 3px; height: 50px; font-size: 34px; line-height: 50px; }
+[data-num="one"][data-face="north"] .cs-cell[data-n]:not(.zero) b { rotate: 180deg; } [data-num="one"][data-face="east"] .cs-cell[data-n]:not(.zero) b { rotate: -90deg; } [data-num="one"][data-face="west"] .cs-cell[data-n]:not(.zero) b { rotate: 90deg; }
 /* What isn't written twice turns to whoever the board faces. */
 [data-face="north"] :is(.cs-cell.out span, .cs-cell.zero b, .cs-hub > *) { rotate: 180deg; } [data-face="east"] :is(.cs-cell.out span, .cs-cell.zero b, .cs-hub > *) { rotate: -90deg; } [data-face="west"] :is(.cs-cell.out span, .cs-cell.zero b, .cs-hub > *) { rotate: 90deg; }
 .cs-cell.on { background: color-mix(in srgb, var(--hi) 36%, transparent); }

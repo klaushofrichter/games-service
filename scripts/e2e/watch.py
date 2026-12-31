@@ -33,9 +33,11 @@ try:
         start_game([ann], api)
         ann.wait_for_selector("[data-guess=heads]")
 
-        # Invite a watcher: during a game the seats are full, so the lobby's button invites a watcher.
+        # Invite a watcher. Coin Flip takes players as it goes on (D-562), so the button invites a player first.
         board.click("#lobby-button")
-        board.click("button[data-invite=watch]")
+        board.click("button[data-invite]")
+        board.wait_for_selector(".panel.invite input[name=watch]")
+        board.check(".panel.invite input[name=watch]", force=True)
         board.wait_for_selector(".panel.invite input[name=watch]:checked")
         link = board.inner_text(".invite-body .url").strip()
         assert "watch=1" in link, link
@@ -125,11 +127,12 @@ try:
         board.wait_for_selector("#watchers-button", state="hidden")
         wanda.screenshot(path=os.path.join(OUT, "watch-removed.png"))
 
-        # Settings › Joining also invites someone remote (D-169): during a game, as a watcher.
-        board.wait_for_selector(".overlay.settings button[data-invite=watch]:has-text('Invite a watcher')")
-        assert "Someone remote, as a watcher" in board.inner_text(".overlay.settings")
+        # Settings › Joining also invites someone remote (D-169): during a game that takes players late, as a player or to watch (D-562).
+        board.wait_for_selector(".overlay.settings button[data-invite]:has-text('Invite remote player')")
+        assert "Someone remote, with an invite link (or to watch only)" in board.inner_text(".overlay.settings")
         board.screenshot(path=os.path.join(OUT, "watch-settings-joining.png"))
-        board.click(".overlay.settings button[data-invite=watch]")
+        board.click(".overlay.settings button[data-invite]")
+        board.check(".panel.invite input[name=watch]", force=True)
         board.wait_for_selector(".panel.invite input[name=watch]:checked")
         board.click(".panel.invite [data-x=close]")
 finally:
