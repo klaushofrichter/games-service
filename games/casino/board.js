@@ -36,7 +36,8 @@ export function mount(root, ctx) {
     <canvas class="cs-wheel"></canvas><div class="cs-hub" style="left:${HUB.x}px;top:${HUB.y}px"></div>
     <div class="cs-trays"></div><div class="cs-slot"><button type="button" class="cs-pull" aria-label="What the last spin brought">${ICON.list}</button><div class="cs-bill"><div></div></div></div><div class="cs-slot right"><button type="button" class="cs-pull right" aria-label="How the evening ended">${ICON.cup}</button><div class="cs-final"><div></div></div></div><div class="cs-rain"></div><div class="cs-people"></div><div class="cs-info"><div></div></div><div class="cs-sign far"></div><div class="cs-sign near"></div><div class="cs-seats"></div><div class="cs-free"></div><div class="cs-grain"></div><div class="cs-held"></div></div>`);
   const box = root.lastElementChild, $ = (s) => box.querySelector(s), chipsEl = $(".cs-chips"), waitEl = $(".cs-wait"), hub = $(".cs-hub"), clothEl = $(".cs-cloth"), marker = $(".cs-marker");
-  const w = wheel($(".cs-wheel"), "/games/casino/assets/wood.webp");
+  // Nobody but the croupier turns the wheel. A hand may, for fun, while no ball runs; the table doesn't like it (Klaus).
+  const w = wheel($(".cs-wheel"), "/games/casino/assets/wood.webp", () => { if (view) playSound(info, "casino-no", no(view.look)); });
   const sound = background(ctx.assetUrl ?? ((p) => `/games/casino/assets/${p}`), box);
   let view = null, info = null, gone = false, told = false, trusted = null, late = null, busy = Promise.resolve(), armed = null, lastSec = null;
   /** The points while the bets are still being paid; null: as they are. */
@@ -62,7 +63,7 @@ export function mount(root, ctx) {
     return s.kind === "even" ? 19 * to : s.kind === "column" ? 34 * to : s.kind === "number" && s.id !== "0" && box.dataset.num === "one" ? 36 * to : 0;
   };
   /** In a dozen there is room beside the words, on the reader's right. */
-  const beside = (s) => (s.kind === "dozen" ? 80 * ({ south: 1, north: -1 }[box.dataset.face] ?? 0) : 0);
+  const beside = (s) => (s.kind === "dozen" ? 88 * ({ south: 1, north: -1 }[box.dataset.face] ?? 0) : 0);
   const anyone = () => info.controlSeats.find((s) => view.players.some((p) => p.seat === s));
 
   // ---------- chips on the cloth: bets, and what fingers did that nobody has said yes to yet ----------
@@ -489,7 +490,7 @@ export function mount(root, ctx) {
     requestAnimationFrame(up);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const rain = $(".cs-rain"), some = Array.from({ length: 46 }, (_, i) => `<b style="left:${Math.random() * 100}%;--c:${i % 3 ? "var(--gold)" : color(goal.seat)};--s:${0.55 + Math.random() * 0.75};animation-delay:${(Math.random() * 1.9).toFixed(2)}s;animation-duration:${(1.9 + Math.random() * 1.6).toFixed(2)}s"></b>`).join("");
-    rain.innerHTML = some; setTimeout(() => { rain.innerHTML = ""; }, 5600);
+    rain.innerHTML = `<div>${some}</div>`; setTimeout(() => { rain.innerHTML = ""; }, 5600);
   }
   function drawFinal() {
     const over = view.over && !held, el = $(".cs-final"), inner = el.firstElementChild;
@@ -510,12 +511,14 @@ export function mount(root, ctx) {
     // What was tapped, in the lower half.
     const at = final.at, who = at?.[0] === "s" ? view.players.find((p) => p.seat === Number(at.slice(1))) : null; let more = "";
     if (who) { const nets = view.log.map((x) => x.net[who.seat]).filter((n) => n !== undefined); more = `<p>${esc(who.name)}: best spin <b>${nets.length ? plus(Math.max(...nets)) : "–"}</b>, worst <b>${nets.length ? plus(Math.min(...nets)) : "–"}</b>, ${who.evening.won} of ${who.evening.played} spins won</p>${chart(curve((x) => x.net[who.seat] ?? 0), color(who.seat))}`; }
+    // Everybody together, each in their colour, the winner on top (Klaus); the bank makes room for it.
+    else if (at === "all") more = graph([...all].reverse().map((p) => { const c = curve((x) => x.net[p.seat] ?? 0); return { values: c.map((v) => v + view.start), color: color(p.seat), own: p === all[0] }; }), { w: 600, h: 184, base: view.start, size: 13, most: 4 });
     else if (at === "bank") more = `<p>The bank after each spin</p>${chart(curve((x) => -Object.values(x.net).reduce((a, b) => a + b, 0)), "var(--gold)")}`;
     else if (at === "top") { const x = view.log[top.i]; more = `<p>Spin ${top.i + 1}: the ball lay on <u class="${colorOf(x.n)}">${x.n}</u>, and ${name(top.seat)} won ${plus(top.n)}</p><p>${Object.entries(x.net).filter(([s]) => Number(s) !== top.seat).map(([s, n]) => `${name(Number(s))} ${plus(n)}`).join(" · ") || "Nobody else had bet."}</p>`; }
     else if (at === "run") more = `<p>${esc(run.p.name)} came out ahead ${run.n} times in a row.</p>${chart(curve((x) => x.net[run.p.seat] ?? 0), color(run.p.seat))}`;
     else if (at === "fav") more = `<p>All the numbers of the evening</p><p class="cs-nums">${view.log.map((x) => `<u class="${colorOf(x.n)}">${x.n}</u>`).join("")}</p>`;
     inner.dataset.to = box.dataset.front;
-    put(inner, `<header><span>${view.look === "silver" ? "The End" : "The evening"}</span><button type="button" data-close aria-label="Put it away">${ICON.close}</button></header><div class="cs-podium">${places.join("")}</div>${rest.length ? `<div class="cs-rest">${rest.map((p) => one(p, "rest", "")).join("")}</div>` : ""}<button type="button" class="cs-bank ${at === "bank" ? "sel" : ""}" data-key="bank">${bank === 0 ? "The house came out even tonight" : `The house ${bank > 0 ? "won" : "lost"} <b>${Math.abs(bank)}</b> tonight`}</button>${more ? `<div class="cs-more">${more}</div>` : `<div class="cs-tales">${facts}</div>`}`);
+    put(inner, `<header><button type="button" data-key="all" class="cs-title ${at === "all" ? "sel" : ""}" title="Everybody’s points">${view.look === "silver" ? "The End" : "The evening"}<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4v16h16M7 15l4-5 3 3 5-7"/></svg></button><button type="button" data-close aria-label="Put it away">${ICON.close}</button></header><div class="cs-podium">${places.join("")}</div>${rest.length ? `<div class="cs-rest">${rest.map((p) => one(p, "rest", "")).join("")}</div>` : ""}${at === "all" ? "" : `<button type="button" class="cs-bank ${at === "bank" ? "sel" : ""}" data-key="bank">${bank === 0 ? "The house came out even tonight" : `The house ${bank > 0 ? "won" : "lost"} <b>${Math.abs(bank)}</b> tonight`}</button>`}${more ? `<div class="cs-more ${at === "all" ? "all" : ""}">${more}</div>` : `<div class="cs-tales">${facts}</div>`}`);
   }
   $(".cs-pull.right").addEventListener("click", () => evening(true));
   $(".cs-final").addEventListener("click", (e) => {

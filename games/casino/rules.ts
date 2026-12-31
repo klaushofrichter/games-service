@@ -2,7 +2,7 @@
 // has the wheel spun) the game's chance draws the number, the ball runs, and the bets are paid. Whoever has the most points
 // after the last spin wins. The cloth, its bets and what they pay: assets/spots.js.
 import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent, type StepDescription, type StepInfo } from "../../packages/sdk/src/index.ts";
-import { planOf } from "./ai/agent.ts";
+import { planOf, thoughtOf } from "./ai/agent.ts";
 import { CHARACTERS, faceFor, FACES, suits, type CharacterId } from "./people.ts";
 import { against, colorOf, pays, SPOTS } from "./spots.ts";
 
@@ -66,6 +66,8 @@ export interface State {
   held: boolean;
   /** The ball runs, and the last bets are taken until it slows down. */
   closing: boolean;
+  /** How often an AI player has had second thoughts in this round, while people take their time. */
+  minds: number;
 }
 
 /** From the last bet until the number is out: the ball needs up to 12.5 s, and everybody a moment to see where it lies. */
@@ -86,7 +88,7 @@ function sitDown(s: { players: Player[] }, x: { seat: number; name: string; kind
   return { seat: x.seat, name: x.name, kind: x.kind, face: faceFor(x.name, x.seat, s.players.map((p) => p.face)), points, owed: 0, done: false, free: false, remote: false, before: [], feats: noFeats(), awake: false, planned: false, steps: [] };
 }
 function openBets(s: State, ctx: GameContext, events: GameEvent[]) {
-  Object.assign(s, { phase: "bet", bets: [], asks: [], spin: null, paid: [], closing: false, held: false });
+  Object.assign(s, { phase: "bet", bets: [], asks: [], spin: null, paid: [], closing: false, held: false, minds: 0 });
   for (const p of s.players) {
     if (p.points < s.minBet && s.credit) {
       const loan = Math.max(s.minBet, Math.round(s.start / 2 / 10) * 10);
@@ -97,6 +99,7 @@ function openBets(s: State, ctx: GameContext, events: GameEvent[]) {
   }
   if (s.betMs > CLOSING_MS) ctx.setTimer("roll", s.betMs - CLOSING_MS); else if (s.betMs) roll(s, ctx, events);
   for (const p of s.players) if (p.kind === "ai" && !p.done) think(s, p, ctx);
+  wonder(s, ctx);
   events.push({ name: "open", data: { round: s.round } });
 }
 /** AI players take their time, each in its own way (Klaus): from … to seconds until the first chip. */
@@ -106,6 +109,17 @@ function think(s: State, p: Player, ctx: GameContext) {
   Object.assign(p, { awake: false, planned: false, steps: [] });
   const [a, b] = PACE[p.face.split("-")[0] as CharacterId] ?? [3, 8], k = s.betMs ? Math.min(1, s.betMs / 15_000) : 1;
   ctx.setTimer(`ai${p.seat}`, s.closing ? ctx.randomInt(300, 1500) : ctx.randomInt(a * 1000 * k, b * 1000 * k));
+}
+/** While people take their time, now and then an AI player that was ready changes something (Klaus): often at first, then ever more seldom, and not all night. */
+const MOST_MINDS = 40;
+function wonder(s: State, ctx: GameContext) {
+  if (s.minds < MOST_MINDS && s.players.some((p) => p.kind === "human") && s.players.some((p) => p.kind === "ai")) { const k = 1000 * (1 + s.minds / 12); ctx.setTimer("mind", ctx.randomInt(3 * k, 7 * k)); }
+}
+function rethink(s: State, ctx: GameContext) {
+  if (s.closing || !waited(s)) return;
+  const who = s.players.filter((p) => p.kind === "ai" && p.done && on(s, p.seat, null) > 0);
+  if (who.length) { const p = who[ctx.randomInt(0, who.length - 1)]!; Object.assign(p, { done: false, planned: false, awake: true, steps: [] }); s.minds++; }
+  wonder(s, ctx);
 }
 /** Nobody has to wait for them: when all people are ready, or the ball runs, they hurry. */
 function hurry(s: State, ctx: GameContext) {
@@ -120,8 +134,7 @@ function roll(s: State, ctx: GameContext, events: GameEvent[]) {
   events.push({ name: "closing" });
 }
 function closeBets(s: State, ctx: GameContext, events: GameEvent[]) {
-  ctx.clearTimer("bets");
-  ctx.clearTimer("roll");
+  for (const t of ["bets", "roll", "mind"]) ctx.clearTimer(t);
   s.closing = false;
   s.phase = "spin";
   // Nothing goes any more: what nobody said yes to never was.
@@ -194,7 +207,8 @@ const viewOf = (s: State, seat: number) => {
 };
 export type View = ReturnType<typeof viewOf>;
 
-const on = (s: State, seat: number, spot: string) => sum(mine(s, seat).filter((b) => b.spot === spot));
+/** What a player has on a spot, or (null) altogether. */
+const on = (s: State, seat: number, spot: string | null) => sum(mine(s, seat).filter((b) => spot === null || b.spot === spot));
 const asksOf = (s: State, seat: number) => s.asks.filter((a) => a.seat === seat);
 /** What of a bet has not been moved by a finger already. */
 const still = (s: State, seat: number, spot: string) => on(s, seat, spot) - sum(asksOf(s, seat).filter((a) => a.from === spot));
@@ -275,7 +289,7 @@ export default defineGame<State>({
     const num = (k: string, d: number) => Number(settings[k] ?? d), start = num("startPoints", 1000);
     const s: State = {
       phase: "bet", look: LOOKS.includes(String(settings.look)) ? String(settings.look) : "velvet", round: 1, rounds: num("rounds", 10), minBet: MIN, maxBet: num("maxBet", 500),
-      betMs: num("bettingSeconds", 0) * 1000, payMs: num("resultSeconds", 6) * 1000, start, credit: settings.credit !== false, players: [], bets: [], asks: [], asked: 0, confirm: CONFIRM.includes(settings.confirm) ? (settings.confirm as Confirm) : "auto", spin: null, paid: [], log: [], bill: null, held: false, closing: false,
+      betMs: num("bettingSeconds", 0) * 1000, payMs: num("resultSeconds", 6) * 1000, start, credit: settings.credit !== false, players: [], bets: [], asks: [], asked: 0, confirm: CONFIRM.includes(settings.confirm) ? (settings.confirm as Confirm) : "auto", spin: null, paid: [], log: [], bill: null, held: false, minds: 0, closing: false,
     };
     for (const x of ctx.seats) s.players.push(sitDown(s, x, start));
     openBets(s, ctx, []);
@@ -416,6 +430,7 @@ export default defineGame<State>({
     const ai = id.startsWith("ai") ? s.players.find((p) => p.seat === Number(id.slice(2)) && p.kind === "ai") : undefined;
     if (ai && s.phase === "bet" && !ai.done) { if (ai.planned) act(s, ai, ctx, events); else ai.awake = true; }
     else if (id === "roll" && s.phase === "bet") { roll(s, ctx, events); hurry(s, ctx); }
+    else if (id === "mind" && s.phase === "bet") rethink(s, ctx);
     else if (id === "bets" && s.phase === "bet") closeBets(s, ctx, events);
     else if (id === "land" && s.phase === "spin") settle(s, ctx, events);
     else if (id === "next" && s.phase === "pay") { s.round++; openBets(s, ctx, events); }
@@ -479,7 +494,8 @@ export default defineGame<State>({
     const own = `${who}-${suits(me.name, seat)}`;
     if (me.face !== own && !v.players.some((p) => p.face === own)) return { name: "sit", payload: { character: who } };
     if (!v.myTurn) return null;
-    return { name: "plan", payload: { steps: planOf(v, seat, who, v.round * 101 + seat * 17 + Math.floor(ctx.random() * 1e6)) } };
+    const salt = v.round * 101 + seat * 17 + Math.floor(ctx.random() * 1e6);
+    return { name: "plan", payload: { steps: v.mine.length ? thoughtOf(v, seat, who, salt) : planOf(v, seat, who, salt) } };
   },
   describe,
 });

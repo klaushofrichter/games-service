@@ -33,7 +33,7 @@ export const roll = (left, look, t1) => (a, t0, out) => {
   const s = a.createBufferSource(), g = a.createGain();
   Object.assign(s, { buffer: files.roll, loop: true, loopStart: 0.5, loopEnd: files.roll.duration - 0.5 });
   g.gain.setValueAtTime(0.0001, t0);
-  for (let at = 0.05; at < left; at += 0.05) { const v = rollSpeed(t1 + at); g.gain.linearRampToValueAtTime(Math.min(1, at / 0.6) * 0.011 * v * (1 + 0.25 * Math.cos(rollAngle(t1 + at))), t0 + at); s.playbackRate.linearRampToValueAtTime((old(look) ? 0.48 : 0.55) + 0.04 * v, t0 + at); }
+  for (let at = 0.05; at < left; at += 0.05) { const v = rollSpeed(t1 + at); g.gain.linearRampToValueAtTime(Math.min(1, at / 0.6) * 0.02 * v * (1 + 0.25 * Math.cos(rollAngle(t1 + at))), t0 + at); s.playbackRate.linearRampToValueAtTime((old(look) ? 0.48 : 0.55) + 0.07 * v, t0 + at); }
   s.connect(g).connect(out); s.start(t0, 0.5); s.stop(t0 + left + 1);
   circling = { a, g };
 };
@@ -47,8 +47,8 @@ export const run = (r, late, dark) => (a, t0, out) => {
     g.gain.setValueAtTime(0.0001, t0);
     for (let at = late + 0.05; at < end; at += 0.05) {
       const k = 4 * Math.floor(at * 120), v = Math.abs(r.samples[k + 4] - r.samples[k]) * 120;
-      g.gain.linearRampToValueAtTime(Math.min(1, at / 0.4) * 0.011 * v * (1 + 0.25 * Math.cos(r.samples[k])), t + at);
-      s.playbackRate.linearRampToValueAtTime((dark ? 0.48 : 0.55) + 0.04 * v, t + at);
+      g.gain.linearRampToValueAtTime(Math.min(1, at / 0.4) * 0.02 * v * (1 + 0.25 * Math.cos(r.samples[k])), t + at);
+      s.playbackRate.linearRampToValueAtTime((dark ? 0.48 : 0.55) + 0.07 * v, t + at);
     }
     g.gain.linearRampToValueAtTime(0.0001, t + end + 0.4);
     s.connect(g).connect(out); s.start(t0, 0.5); s.stop(t + end + 0.5);

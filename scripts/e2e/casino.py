@@ -34,7 +34,7 @@ def pull(page, frm, to, steps=10):
 
 
 def main():
-    proc = start_table(PORT, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
+    proc = start_table(PORT, TABLE_KEY=KEY, SHOW_TEST_GAMES="1", GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
     try:
         with sync_playwright() as p:
             br = p.chromium.launch()
@@ -73,6 +73,34 @@ def main():
             board.evaluate("window.casinoMusic.hurry()")
             wait(lambda: heard()["track"] is None, 12, "the piece to fade")
             wait(lambda: heard()["track"] not in (None, first), 8, "the next piece")
+            # A hand turns the ring of numbers for fun: it goes on a little, and stands; the middle and the rim don't.
+            disc = board.locator(".cs-wheel").bounding_box()
+            cx, cy, rad = disc["x"] + disc["width"] / 2, disc["y"] + disc["height"] / 2, disc["width"] / 2
+            pic = lambda: board.evaluate("document.querySelector('.cs-wheel').toDataURL().length + document.querySelector('.cs-wheel').toDataURL().slice(20000, 90000)")
+            def still(sec):
+                end = time.time() + sec
+                was = pic()
+                while time.time() < end:
+                    board.wait_for_timeout(300)
+                    now = pic()
+                    if now == was:
+                        return True
+                    was = now
+                return False
+            assert still(20), "the wheel does not come to rest"
+            stood = pic()
+            pull(board, (cx + rad * 0.9, cy - 20), (cx + rad * 0.9, cy + 90))
+            board.wait_for_timeout(200)
+            assert pic() == stood, "the rim is not for turning"
+            pull(board, (cx + rad * 0.5, cy - 60), (cx + rad * 0.5, cy + 90), 7)
+            board.wait_for_timeout(150)
+            one = pic()
+            board.wait_for_timeout(250)
+            assert one != stood and pic() != one, "the wheel does not go on turning"
+            assert still(8), "a pushed wheel turns too long"
+            # The words of a dozen begin at the same distance from their line, and end before the next.
+            words = board.evaluate("() => [...document.querySelectorAll('.cs-cell[data-s^=dozen]')].map((c) => { const a = c.getBoundingClientRect(), b = c.firstElementChild.getBoundingClientRect(); return [Math.round(b.left - a.left), Math.round(a.right - b.right)]; })")
+            assert len({w[0] for w in words}) == 1 and words[0][0] > 8 and min(w[1] for w in words) > 50, words
             # The settings: no choice is cut off, whichever is on.
             board.click("#settings-button")
             asks = board.locator(".overlay.settings [data-setting=confirm]")
@@ -393,11 +421,28 @@ def main():
                 if k == "bank":
                     board.screenshot(path=f"{OUT}/final-bank.png")
                 final.locator(".cs-more").click(position={"x": 4, "y": 4})
+            final.locator("[data-key=all]").click()
+            board.wait_for_timeout(300)
+            assert final.locator(".graph polyline").count() == 8, "everybody's points in one graph"
+            assert final.locator(".sel").count() == 1
+            board.screenshot(path=f"{OUT}/final-all.png")
             final.locator(".cs-podium .top").first.click()
             board.wait_for_timeout(300)
             board.screenshot(path=f"{OUT}/final-player.png")
             final.locator("[data-close]").click()
             board.locator(".cs-pull.right.show").wait_for()
+            # Read from the north: the signs on the tabs and the falling chips turn with the board.
+            a("POST", "/face", {"edge": "north"})
+            board.locator(".cs-root[data-front=north]").wait_for()
+            board.locator(".cs-pull.right.show").click()
+            board.wait_for_timeout(1900)
+            turned = board.evaluate("() => ['.cs-pull svg', '.cs-pull.right svg', '.cs-rain > div'].map((q) => getComputedStyle(document.querySelector(q)).rotate)")
+            board.screenshot(path=f"{OUT}/final-north.png")
+            assert turned == ["180deg"] * 3, turned
+            final.locator("[data-close]").click()
+            a("POST", "/face", {"edge": "south"})
+            board.locator(".cs-root[data-front=south]").wait_for()
+            board.wait_for_timeout(700)
             slip.locator("[data-slip=close]").click()
             board.locator(".cs-slot:not(.right) .cs-pull.show").click()
             slip.wait_for()

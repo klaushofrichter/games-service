@@ -69,17 +69,34 @@ export function betsOf(v: View, seat: number, who: CharacterId, salt: number): {
   return [...out].map(([spot, amount]) => ({ spot, amount }));
 }
 
-/** How often somebody changes their mind after the chips are down (Klaus): a system is a system. */
-const MOODS: Record<CharacterId, number> = { cautious: 0.14, colours: 0.12, numbers: 0.16, sectors: 0.1, system: 0, roller: 0.14, follower: 0.28, lucky: 0.3 };
+/** How often somebody changes their mind just after the chips are down (Klaus): a system is a system. */
+const MOODS: Record<CharacterId, number> = { cautious: 0.3, colours: 0.25, numbers: 0.4, sectors: 0.3, system: 0, roller: 0.3, follower: 0.5, lucky: 0.5 };
+/** One second thought about these bets: another field of the same kind; or, with several, one less. Null: they stay. */
+function second(bets: { spot: string; amount: number }[], rnd: () => number): Step | null {
+  if (!bets.length) return null;
+  const b = bets[Math.floor(rnd() * bets.length)]!, kind = SPOTS.get(b.spot)!.kind, held = new Set(bets.map((x) => x.spot)), rest = new Set([...held].filter((x) => x !== b.spot));
+  if (bets.length > 1 && rnd() < 0.3) return { from: b.spot, to: null, amount: b.amount };
+  const others = [...SPOTS.values()].filter((s) => s.kind === kind && !held.has(s.id) && !against(rest, s.id));
+  return others.length ? { from: b.spot, to: others[Math.floor(rnd() * others.length)]!.id, amount: b.amount } : null;
+}
+/** (On the last spin those who go for the win mean what they bet.) */
+const firm = (v: View, who: CharacterId) => who === "system" || (v.round >= v.rounds && !!FINISH[who]);
 /** What the player does in this round, chip by chip: its bets, and now and then second thoughts. */
 export function planOf(v: View, seat: number, who: CharacterId, salt: number): Step[] {
   const rnd = createRng(salt * 3 + 7), bets = betsOf(v, seat, who, salt), steps: Step[] = bets.map((b) => ({ to: b.spot, amount: b.amount }));
-  // (On the last spin those who go for the win mean what they bet.)
-  if (!bets.length || rnd() >= MOODS[who] || (v.round >= v.rounds && FINISH[who])) return steps;
-  const b = bets[Math.floor(rnd() * bets.length)]!, kind = SPOTS.get(b.spot)!.kind, held = new Set(bets.map((x) => x.spot));
-  // Another of the same kind, that goes with the rest; or, with several bets, one less.
-  const others = [...SPOTS.values()].filter((s) => s.kind === kind && !held.has(s.id) && !against(new Set([...held].filter((x) => x !== b.spot)), s.id));
-  if (bets.length > 1 && rnd() < 0.3) steps.push({ from: b.spot, to: null, amount: b.amount });
-  else if (others.length) steps.push({ from: b.spot, to: others[Math.floor(rnd() * others.length)]!.id, amount: b.amount });
-  return steps;
+  const x = !firm(v, who) && rnd() < MOODS[who] ? second(bets, rnd) : null;
+  return x ? [...steps, x] : steps;
+}
+/** Its chips lie, and somebody else still takes their time: it moves one, takes one back, or puts down another. */
+export function thoughtOf(v: View, seat: number, who: CharacterId, salt: number): Step[] {
+  if (firm(v, who)) return [];
+  const rnd = createRng(salt * 5 + 11), lies = new Map<string, number>();
+  for (const b of v.mine) lies.set(b.spot, (lies.get(b.spot) ?? 0) + b.amount);
+  const bets = [...lies].map(([spot, amount]) => ({ spot, amount }));
+  if (bets.length < 5 && rnd() < 0.35) {
+    const more = betsOf(v, seat, who, salt).find((b) => !lies.has(b.spot) && !against(new Set(lies.keys()), b.spot));
+    if (more) return [{ to: more.spot, amount: more.amount }];
+  }
+  const x = second(bets, rnd);
+  return x ? [x] : [];
 }

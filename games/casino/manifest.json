@@ -53,5 +53,6 @@
   "quietIntents": ["sit", "face", "look", "trust", "confirm"],
   "lobbyButton": "top-right",
   "viewer": { "columns": [{ "key": "round", "label": "Spin" }, { "key": "bet", "label": "Bet" }, { "key": "number", "label": "Number" }] },
-  "poster": { "wide": "assets/lobby/wide.webp", "square": "assets/lobby/square.webp", "card": "assets/lobby/card.webp", "tagline": "Eight at the table, one small white ball." }
+  "poster": { "wide": "assets/lobby/wide.webp", "square": "assets/lobby/square.webp", "card": "assets/lobby/card.webp", "tagline": "Eight at the table, one small white ball." },
+  "test": true
 }

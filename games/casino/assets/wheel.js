@@ -1,7 +1,7 @@
 // The wheel: three pictures made once for each look (the bowl, the part that turns, the room's light on both) and the ball,
 // which runs as physics.js worked it out. Lengths in wheel radii.
 import { ORDER, RED } from "./spots.js";
-import { runTo, WHEELS, slower, rollAngle, rollSpeed } from "./physics.js";
+import { PUSHED, runTo, WHEELS, slower, rollAngle, rollSpeed } from "./physics.js";
 
 const TAU = 2 * Math.PI, STEP = TAU / 37, PX = 900, C = PX / 2, U = C * 0.985;
 const LOOK = {
@@ -94,11 +94,30 @@ function paint(look, wood) {
 
 /** A wheel that stands, or nearly, is pushed: it takes PUSH seconds to gather its speed, and is LAG behind the run until then. */
 const PUSH = 0.7, LAG = 1.5;
-/** @param {HTMLCanvasElement} canvas @param {string} woodUrl */
-export function wheel(canvas, woodUrl) {
+/** `pushed`: a hand turned the wheel, which nobody but the croupier may.
+ * @param {HTMLCanvasElement} canvas @param {string} woodUrl @param {() => void} [pushed] */
+export function wheel(canvas, woodUrl, pushed) {
   const g = canvas.getContext("2d"), art = {}, wood = new Image();
   canvas.width = canvas.height = PX;
   let look = "velvet", rot = 0.3, ball = null, lock = null, trail = [], play = null, then = performance.now(), raf = 0, odd = 0, gone = false, turn = -0.5, stale = true, rolling = null;
+  /** The hand on the ring of numbers and pockets: where it holds it, and how fast it went lately. */
+  let grab = null, byHand = false;
+  const under = (e) => { const b = canvas.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2; return { th: Math.atan2(y, x), r: Math.hypot(x, y) / (b.width / 2) / (U / C) }; };
+  const onRing = (e) => { const { r } = under(e); return !play && !rolling && r < WHEELS[look].rotor + 0.01 && r > WHEELS[look].pocketIn - 0.01; };
+  canvas.addEventListener("pointerdown", (e) => {
+    if (grab || e.button > 0 || !onRing(e)) return;
+    e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+    grab = { id: e.pointerId, th: under(e).th, to: rot, from: rot, told: false, v: 0 }; turn = 0; byHand = true; canvas.style.cursor = "grabbing";
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!grab) canvas.style.cursor = onRing(e) ? "grab" : "";
+    if (grab?.id !== e.pointerId) return;
+    const { th } = under(e), d = th - grab.th;
+    grab.th = th; grab.to += d - TAU * Math.round(d / TAU);
+    if (!grab.told && Math.abs(grab.to - grab.from) > 0.09) { grab.told = true; pushed?.(); }
+  });
+  const letGo = (e) => { if (grab?.id !== e.pointerId) return; turn = Math.max(-PUSHED, Math.min(PUSHED, grab.v)); if (Math.abs(turn) < 0.12) turn = 0; grab = null; canvas.style.cursor = ""; };
+  for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, letGo);
   const fresh = () => { for (const k of Object.keys(art)) delete art[k]; stale = true; };
   wood.onload = fresh; wood.src = woodUrl;
   document.fonts?.ready.then(fresh);
@@ -117,6 +136,7 @@ export function wheel(canvas, woodUrl) {
   function frame(now) {
     if (gone) return;
     const dt = Math.min(0.05, (now - then) / 1000); then = now;
+    if (play || rolling) { grab = null; byHand = false; }
     if (play) {
       const s = play.samples, i = Math.min(s.length / 4 - 1, Math.max(0, Math.floor(((now - play.t0) / 1000) * 120))), k = i * 4;
       if (ball) { trail.push([ball[0], ball[1]]); if (trail.length > 6) trail.shift(); }
@@ -128,13 +148,19 @@ export function wheel(canvas, woodUrl) {
       if (ball) { trail.push([ball[0], ball[1]]); if (trail.length > 6) trail.shift(); }
       ball = [rolling.th + rollAngle(t), WHEELS[look].track + 0.002 * Math.sin(t * 9), 0];
       turn += (-2.7 - turn) * Math.min(1, dt / PUSH); rot += turn * dt;
+    } else if (grab) {
+      // It is heavy: it follows the hand a little behind, and goes on as fast as it went.
+      const d = (grab.to - rot) * (1 - Math.exp(-dt * 22));
+      rot += d; if (dt) grab.v += (d / dt - grab.v) * Math.min(1, dt * 14);
+      if (Math.abs(d) > 1e-5) stale = true;
+      if (ball) ball[0] = rot + lock;
     } else if (turn) {
-      // Left alone it turns ever slower, and after half a minute it stands (Klaus).
-      turn = slower(turn, dt); rot += turn * dt;
+      // Left alone it turns ever slower, until it stands (Klaus).
+      turn = slower(turn, dt, byHand); rot += turn * dt;
       if (ball) ball[0] = rot + lock;
     }
     // Slowly turning, half the frames are enough; standing still, none.
-    if (play || rolling || stale || (turn && (odd ^= 1))) { stale = false; draw(); }
+    if (play || rolling || stale || (turn && (byHand || (odd ^= 1)))) { stale = false; draw(); }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);

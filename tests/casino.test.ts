@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf, whoBet } from "../games/casino/assets/spots.js";
-import { rollAngle, rollSpeed, run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
+import { PUSHED, rollAngle, rollSpeed, run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
 import { CHARACTERS, FACES } from "../games/casino/people.ts";
 import { betsOf } from "../games/casino/ai/agent.ts";
 import type { State } from "../games/casino/rules.ts";
@@ -46,13 +46,20 @@ describe("the ball", () => {
       expect(r.hops).toBeGreaterThan(1);
     }
   });
-  it("lets the wheel come to rest within half a minute after the ball", () => {
+  it("lets the wheel turn once or twice after the ball, and stop", () => {
     for (const seed of [1, 2, 3]) {
       const s = run(seed, 0).samples, k = s.length - 4;
-      let turn = (s[k + 3]! - s[k - 1]!) * 120, t = 0;
+      let turn = (s[k + 3]! - s[k - 1]!) * 120, t = 0, far = 0;
       expect(turn).toBeLessThan(-0.5);
-      for (; turn && t < 200; t += 1 / 60) turn = slower(turn, 1 / 60);
-      expect(t).toBeGreaterThan(14); expect(t).toBeLessThan(30);
+      for (; turn && t < 200; t += 1 / 60) { turn = slower(turn, 1 / 60); far -= turn / 60; }
+      expect(far / 6.283).toBeGreaterThan(0.8); expect(far / 6.283).toBeLessThan(2); expect(t).toBeLessThan(15);
+    }
+  });
+  it("stops soon when a hand has pushed the wheel, either way, and never at once", () => {
+    for (const push of [PUSHED, -PUSHED, 1]) {
+      let turn = push, t = 0, most = 0;
+      for (; turn && t < 60; t += 1 / 60) { const was = turn; turn = slower(turn, 1 / 60, true); most = Math.max(most, Math.abs(was - turn)); }
+      expect(t).toBeGreaterThan(1); expect(t).toBeLessThan(5); expect(most).toBeLessThan(0.05);
     }
   });
   it("goes on from a ball that runs already, to any number, without a jump", () => {
@@ -280,7 +287,30 @@ it("AI players bet chip by chip, take their time, and hurry when nobody else is 
     expect([state(rt).phase, clock.now() - t1], `seed ${seed}`).toEqual(["spin", 0]);
   }
   expect(first).toBeGreaterThan(1900); expect(last).toBeGreaterThan(9000); expect(last).toBeLessThan(22_000);
-  expect(moved / (59 * 7)).toBeGreaterThan(0.06); expect(moved / (59 * 7)).toBeLessThan(0.3);
+  expect(moved / (59 * 7)).toBeGreaterThan(0.06); expect(moved / (59 * 7)).toBeLessThan(0.7);
+});
+
+it("AI players change their minds while a person takes their time, but not all night, and never against the rules", () => {
+  const early: number[] = [], late: number[] = [];
+  for (let seed = 1; seed < 20; seed++) {
+    const { rt, clock } = start(game, 8, { rounds: 5 }, seed, {}, [...seats(1), ...seats(8, "ai").slice(1)]), t0 = clock.now();
+    let was = "", changes = 0, soon = 0, r = seed;
+    for (let k = 0; k < 3000; k++) {
+      const p = state(rt).players.find((x) => x.awake && !x.done);
+      if (p) {
+        const m = game.def.ai!(rt.view(p.seat), p.seat, { random: () => (r = (r * 16807) % 2147483647) / 2147483647, randomInt: () => 1, signal: new AbortController().signal, deadline: 0 } as any, { character: CHARACTERS[p.seat] }) as any;
+        expect((rt.submit(p.seat, m, "ai") as any).ok).toBe(true);
+      } else if (!clock.advance()) break;
+      const now = JSON.stringify(state(rt).bets), t = clock.now() - t0;
+      if (now !== was && t > 25_000) { changes++; if (t < 85_000) soon++; }
+      was = now;
+      for (const x of state(rt).players) expect(x.points).toBeGreaterThanOrEqual(0);
+    }
+    expect(state(rt).phase).toBe("bet");
+    early.push(soon); late.push(changes);
+  }
+  const mean = (l: number[]) => l.reduce((a, b) => a + b) / l.length;
+  expect(mean(early)).toBeGreaterThan(4); expect(mean(early)).toBeLessThan(12); expect(Math.max(...late)).toBeLessThan(45);
 });
 
 it("says who has bet on a field, and on a number's lines", () => {

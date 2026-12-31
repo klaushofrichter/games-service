@@ -14,7 +14,7 @@ const mod = (x, m) => ((x % m) + m) % m;
 export function run(seed, rotor0, wheel = "velvet", from = null) {
   const R = WHEELS[wheel], mid = (R.pocketOut + R.pocketIn) / 2;
   const rnd = rng(seed), out = [], hits = [];
-  let th = rnd() * TAU, r = R.track, w = 10 + rnd() * 3.4, vr = 0, z = 0, vz = 0, rot = rotor0, wr = -2.5 - rnd() * 0.6, still = 0, left = false, last = -1, hops = 0;
+  let th = rnd() * TAU, r = R.track, w = 6.2 + rnd() * 1.6, vr = 0, z = 0, vz = 0, rot = rotor0, wr = -2.5 - rnd() * 0.6, still = 0, left = false, last = -1, hops = 0;
   // (Where a running ball slows down is never quite the same: so every number can still come.)
   const drag = from ? 0.9 + rnd() * 0.2 : 1;
   if (from) { th = from.th; w = from.w; }
@@ -77,9 +77,12 @@ export function runTo(number, seed, rotor0, wheel, longest = 12.4, from = null) 
   for (let i = 0; i < 3000; i++) { const x = run(seed + i * 7919, rotor0, wheel, from); if (x.pocket >= 0 && ORDER[x.pocket] === number && x.seconds < longest && (x.hops > 1 || i > 1500)) return { ...x, tried: i + 1 }; }
   return null;
 }
-/** The turning wheel left alone (radians a second, to the left): ever slower, and after half a minute it stands. */
-export const slower = (turn, dt) => Math.min(0, turn + (0.02 - 0.055 * turn) * dt);
+/** The turning wheel left alone (radians a second, either way): ever slower, until it stands. After the ball's run once
+ * round, or a little more, in some ten seconds; pushed by a hand it stops sooner (Klaus). */
+export const slower = (turn, dt, byHand = false) => { const v = Math.abs(turn), left = v - (byHand ? 0.45 + 0.4 * v : 0.11 + 0.02 * v) * dt; return left > 0 ? Math.sign(turn) * left : 0; };
+/** As fast as a hand may push it. */
+export const PUSHED = 4.2;
 /** While last bets are taken the ball keeps its place at the rim, a little slower every second: so fast it is after t seconds, and so far it has come. */
-const FAST = 15, CALM = 11.6, OVER = 8;
+const FAST = 7.6, CALM = 6.2, OVER = 8;
 export const rollSpeed = (t) => FAST - ((FAST - CALM) * Math.min(t, OVER)) / OVER;
 export const rollAngle = (t) => { const k = Math.min(t, OVER); return FAST * k - ((FAST - CALM) * k * k) / (2 * OVER) + CALM * Math.max(0, t - OVER); };

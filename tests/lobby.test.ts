@@ -262,13 +262,13 @@ describe("game selection gating", () => {
 
   it("lists featured games first, then standard ones, then developer examples, then test games; by name in each (D-425)", async () => {
     const games = await t.ok("GET", "/games");
-    expect(games.map((g: any) => g.id)).toEqual(["casino", "chess", "four-in-a-row", "freecell", "holdem", "pachisi", "roulette", "coin-flip", "card-sling", "lamps", "quartet"]);
-    expect(games.map((g: any) => g.lobby)).toEqual(["standard", "standard", "standard", "standard", "standard", "standard", "standard", "example", "standard", "standard", "standard"]);
+    expect(games.map((g: any) => g.id)).toEqual(["chess", "four-in-a-row", "freecell", "holdem", "pachisi", "roulette", "coin-flip", "card-sling", "casino", "lamps", "quartet"]);
+    expect(games.map((g: any) => g.lobby)).toEqual(["standard", "standard", "standard", "standard", "standard", "standard", "example", "standard", "standard", "standard", "standard"]);
   });
 
   it("marks test games as such and no other game (D-437)", async () => {
     const games = await t.ok("GET", "/games");
-    expect(games.filter((g: any) => g.test).map((g: any) => g.id)).toEqual(["card-sling", "lamps", "quartet"]);
+    expect(games.filter((g: any) => g.test).map((g: any) => g.id)).toEqual(["card-sling", "casino", "lamps", "quartet"]);
     expect(games.filter((g: any) => "test" in g && !g.test)).toEqual([]);
   });
 

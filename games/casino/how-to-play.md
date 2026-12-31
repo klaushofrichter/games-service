@@ -33,13 +33,13 @@ A bet that wins comes back with what it pays. **Zero** is neither red nor black,
 
 ## The spin
 
-When everybody is ready the ball sets out by itself. **Spin** in the middle of the wheel does it sooner. As at a real table you may still bet while the ball runs, for about eight seconds: the ball is the clock. When the board says **No more bets** (in the night club **Rien ne va plus**), chips without a yes go back. The number is chance's alone; it doesn't matter who taps.
+When everybody is ready the ball sets out by itself. **Spin** in the middle of the wheel does it sooner. As at a real table you may still bet while the ball runs, for about eight seconds: the ball is the clock. When the board says **No more bets** (in the night club **Rien ne va plus**), chips without a yes go back. The number is chance's alone; it doesn't matter who taps. While no ball runs you can push the ring of numbers with a finger. It changes nothing, and the house doesn't like it.
 
 After the spin a slip slides out beside the wheel, and the cloth looks back: the last spin's bets lie there again, those that won with a ring. **Bets** lists every bet and what it brought, **Results** what each player won or lost. Tap a line, and its chip comes to the top and the player lights up. The round arrow plays the last spin again. While somebody reads, the next spin waits. New bets go on meanwhile; they come into view when the slip is put away with the cross, or when somebody takes a chip. The small tab at the frame brings the slip back. A tap on a player's picture on the board shows how their evening goes, with the points after each spin.
 
 ## The end
 
-After the last spin a panel comes from the right: the winner, everybody's points, and whether the house won or lost tonight. Tap a player or the house for more. The cross puts it away, the tab at the frame brings it back; untouched it leaves by itself. So does the slip of the last spin on the left. **Awards & Results** has the rest.
+After the last spin a panel comes from the right: the winner, everybody's points, and whether the house won or lost tonight. Tap a player or the house for more, and the title at the top for the points of all players in one graph. The cross puts it away, the tab at the frame brings it back; untouched it leaves by itself. So does the slip of the last spin on the left. **Awards & Results** has the rest.
 
 ## When the points run out
 
@@ -59,7 +59,7 @@ You get a picture when you sit down. Tap it on your phone to choose another one 
 
 ## AI players
 
-Nobody plays roulette better than anybody else, so they have no levels, only habits: cautious, always red or black, hunting numbers, reading the wheel, doubling after a loss, betting high, following the others, or trusting in lucky numbers. They take their time, up to ten seconds, and now and then change their minds. On the last spin all but the cautious one, the number hunter and the wheel reader go for the win: whoever is behind bets what it takes to overtake the leader.
+Nobody plays roulette better than anybody else, so they have no levels, only habits: cautious, always red or black, hunting numbers, reading the wheel, doubling after a loss, betting high, following the others, or trusting in lucky numbers. They take their time, up to ten seconds, and now and then change their minds: as long as somebody still thinks, one of them may move a chip, take it back or put down another. On the last spin all but the cautious one, the number hunter and the wheel reader go for the win: whoever is behind bets what it takes to overtake the leader.
 
 ## Settings
 
