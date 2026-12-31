@@ -172,7 +172,10 @@ def main():
             twenty = mid(mira.locator(".cd-cloth [data-n='20']"))
             mira.mouse.click(*twenty)
             mira.locator(".cd-card p", has_text="You").first.wait_for()
+            mira.wait_for_timeout(350)
             mira.screenshot(path=f"{OUT}/card.png")
+            lies, field = mid(mira.locator(".cd-bets [data-at='2'] b")), mid(mira.locator(".cd-cloth [data-n='2']"))
+            assert abs(lies[0] - field[0]) < 2 and abs(lies[1] - field[1]) < 2, f"the chip lies beside its field: {lies} {field}"
             mira.click(".cd-card [data-take='20']")
             wait(lambda: int(view(mira)) == had + 40 and not mira.locator(".cd-card").is_visible(), 4, "the bet to come back")
             # On the board a tap on a field says what it is and who has bet there, also under chips.
