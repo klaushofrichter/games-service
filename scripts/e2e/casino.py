@@ -57,7 +57,7 @@ def main():
             # The music of the look, and the room; both go when the table wants none.
             board.mouse.click(960, 12)
             heard = lambda: board.evaluate("window.casinoMusic")
-            wait(lambda: heard() and heard()["track"] in {"velvet": ("salon", "riviera"), "silver": ("piano", "swing")}[os.environ.get("LOOK", "velvet")] and heard()["room"], 8, "the music")
+            wait(lambda: heard() and heard()["track"] in {"velvet": ("salon", "harbour", "midnight"), "silver": ("piano", "closing", "cafe")}[os.environ.get("LOOK", "velvet")] and heard()["room"], 8, "the music")
             t0 = heard()["at"]
             wait(lambda: heard()["at"] > t0 + 1, 8, "the music to go on")
             a("POST", "/game/prefs", {"prefs": {"background": "room"}})

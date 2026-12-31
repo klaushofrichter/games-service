@@ -33,13 +33,13 @@
         "labels": { "cautious": "Cautious", "colours": "Red or black", "numbers": "Number hunter", "sectors": "Wheel reader", "system": "System player", "roller": "High roller", "follower": "Follower", "lucky": "Superstitious" },
         "hints": {
           "cautious": "Small bets on dozens, columns and even chances.",
-          "colours": "Always red or black, and stays with a colour that wins.",
+          "colours": "Always red or black, and stays with a colour that wins. Goes for the win on the last spin.",
           "numbers": "A handful of single numbers in every round.",
           "sectors": "Numbers that lie side by side on the wheel.",
-          "system": "Doubles the bet after every loss, and begins again after a win.",
-          "roller": "Few bets, but large ones.",
-          "follower": "Bets where the others have put their chips.",
-          "lucky": "The same lucky numbers all evening, and whatever came last."
+          "system": "Doubles the bet after every loss, and begins again after a win. Goes for the win on the last spin.",
+          "roller": "Few bets, but large ones. Goes for the win on the last spin.",
+          "follower": "Bets where the others have put their chips. Goes for the win on the last spin.",
+          "lucky": "The same lucky numbers all evening, and whatever came last. Goes for the win on the last spin."
         }
       }
     ]

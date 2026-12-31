@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf } from "../games/casino/assets/spots.js";
 import { run, runTo, WHEELS } from "../games/casino/assets/physics.js";
 import { CHARACTERS, FACES } from "../games/casino/people.ts";
+import { betsOf } from "../games/casino/ai/agent.ts";
 import type { State } from "../games/casino/rules.ts";
 import { SPIN_MS } from "../games/casino/rules.ts";
 import { expectReplay, loadGame, seats, start } from "./harness.ts";
@@ -184,6 +185,19 @@ describe("people", () => {
     expect(FACES.length).toBe(2 * CHARACTERS.length);
     for (const look of ["velvet", "silver"]) for (const f of FACES) expect(existsSync(join(import.meta.dirname, `../games/casino/assets/${look}/${f}.webp`)), `${look} ${f}`).toBe(true);
   });
+});
+
+it("some characters go for the win on the last spin, with what it takes and no more; the leader rests, and the careful stay careful", () => {
+  const { rt } = start(game, 2, { rounds: 1 }, 5), v = rt.view(0) as any;
+  const at = (points: number, who: any, salt: number) => betsOf({ ...v, players: v.players.map((p: any) => (p.seat === 1 ? { ...p, points } : p)) }, 0, who, salt);
+  for (const who of ["colours", "roller", "system", "follower", "lucky"] as const) for (let salt = 0; salt < 40; salt++) for (const lead of [1000, 1240, 1700, 4000, 9000]) {
+    const bets = at(lead, who, salt), staked = bets.reduce((a, b) => a + b.amount, 0), spots = bets.map((b) => SPOTS.get(b.spot)!);
+    // Whichever of them comes, nobody is ahead any more; and no number lies under two of them.
+    for (const b of bets) expect(1000 - staked + b.amount * (pays(b.spot) + 1), `${who} ${lead} ${JSON.stringify(bets)}`).toBeGreaterThan(lead);
+    expect(new Set(spots.flatMap((s) => s.n)).size).toBe(spots.reduce((a, s) => a + s.n.length, 0));
+    expect(at(700, who, salt).reduce((a, b) => a + b.amount, 0)).toBe(10);
+  }
+  for (let salt = 0; salt < 40; salt++) expect(at(1700, "cautious", salt).reduce((a, b) => a + b.amount, 0)).toBeLessThanOrEqual(60);
 });
 
 it("AI players of every character play whole games that replay exactly", () => {

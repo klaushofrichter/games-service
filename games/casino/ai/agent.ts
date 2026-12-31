@@ -1,13 +1,40 @@
 // The AI players. Nobody can beat a wheel, so they don't play better or worse: each has a way to bet, for the company.
 // They read only what everybody sees: the numbers that came, the chips on the cloth, their own points.
 import { createRng } from "../../../packages/sdk/src/index.ts";
-import { ORDER, RED, SPOTS } from "../spots.ts";
+import { ORDER, pays, RED, SPOTS } from "../spots.ts";
 import type { CharacterId } from "../people.ts";
 import type { View } from "../rules.ts";
 
 const VALUES = [10, 50, 100, 500];
 const near = (x: number) => [...VALUES].reverse().find((v) => v <= x) ?? 10;
 const next = (n: number, by: number) => ORDER[(ORDER.indexOf(n) + by + 37) % 37]!;
+
+/** Who goes for the win on the last spin, and how: the first of these that would overtake the leader. The others stay as they are. */
+type Pick = <T>(l: readonly T[]) => T;
+const DOZENS = ["dozen1", "dozen2", "dozen3"], COLUMNS = ["column1", "column2", "column3"], EVENS = ["red", "black", "odd", "even", "low", "high"];
+const FINISH: Partial<Record<CharacterId, (pick: Pick, seat: number) => string[][]>> = {
+  colours: (pick) => [[pick(["red", "black"])], [pick(DOZENS)], line(pick), [String(pick(ORDER))]],
+  roller: (pick) => [[pick(EVENS)], [pick([...DOZENS, ...COLUMNS])], [String(pick(ORDER))]],
+  system: (pick) => { const l = pick([DOZENS, COLUMNS]), out = pick(l); return [l.filter((x) => x !== out), [pick(["odd", "high"])], [pick(l)], line(pick), [String(pick(ORDER))]]; },
+  follower: (pick) => [line(pick), [String(pick(ORDER))]],
+  lucky: (_, seat) => [luckyOf(seat).map(String), [String(luckyOf(seat)[0])]],
+};
+/** The lucky numbers of whoever sits there. */
+function luckyOf(seat: number): [number, number] { return [(seat * 7 + 11) % 37, (seat * 5 + 3) % 37]; }
+/** One bet on six numbers. */
+function line(pick: Pick): string[] { const n = pick([1, 7, 13, 19, 25, 31]); return [`${n}-${n + 5}`]; }
+/** The last spin: enough to be first if it comes, no more; whoever leads puts down as little as can be. Null: play as ever. */
+function finish(v: View, seat: number, who: CharacterId, pick: Pick): [string, number][] | null {
+  const ways = FINISH[who], me = v.players.find((p) => p.seat === seat), others = v.players.filter((p) => p.seat !== seat);
+  if (!ways || !me || !others.length || v.round < v.rounds) return null;
+  const all = ways(pick, seat), behind = Math.max(...others.map((p) => p.points - p.owed + p.staked)) - (me.points - me.owed);
+  if (behind < 0) return [[all.at(-2)![0]!, v.minBet]];
+  for (const spots of all) {
+    const each = Math.ceil((behind + 1) / (pays(spots[0]!) + 1 - spots.length) / 10) * 10;
+    if (each >= v.minBet && each <= v.maxBet && each * spots.length <= me.points) return spots.map((s) => [s, each]);
+  }
+  return null;
+}
 
 /** What the player puts down in this round. The same for the same view, so that an answer asked for twice doesn't differ. */
 export function betsOf(v: View, seat: number, who: CharacterId, salt: number): { spot: string; amount: number }[] {
@@ -27,13 +54,13 @@ export function betsOf(v: View, seat: number, who: CharacterId, salt: number): {
         const best = [...others].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 2);
         return best.length ? best.map(([s]) => [s, near(P / 20)]) : [[pick(["red", "black"]), unit]];
       }
-      case "lucky": { const a = (seat * 7 + 11) % 37, b = (seat * 5 + 3) % 37; return [[String(a), near(P / 40)], [String(b), near(P / 40)], ...(last && last.n !== a && last.n !== b ? [[String(last.n), 10] as [string, number]] : [])]; }
+      case "lucky": { const [a, b] = luckyOf(seat); return [[String(a), near(P / 40)], [String(b), near(P / 40)], ...(last && last.n !== a && last.n !== b ? [[String(last.n), 10] as [string, number]] : [])]; }
     }
   };
   // Together no more than there is, and no more than allowed on a spot.
   const out = new Map<string, number>();
   let left = P;
-  for (const [spot, want] of plan()) {
+  for (const [spot, want] of finish(v, seat, who, pick) ?? plan()) {
     const amount = Math.min(want, left, v.maxBet - (out.get(spot) ?? 0));
     if (amount < v.minBet || !SPOTS.has(spot)) continue;
     out.set(spot, (out.get(spot) ?? 0) + amount);

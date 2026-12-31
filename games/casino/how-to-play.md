@@ -51,7 +51,7 @@ You get a picture when you sit down. Tap it on your phone to choose another one 
 
 ## AI players
 
-Nobody plays roulette better than anybody else, so they have no levels, only habits: cautious, always red or black, hunting numbers, reading the wheel, doubling after a loss, betting high, following the others, or trusting in lucky numbers.
+Nobody plays roulette better than anybody else, so they have no levels, only habits: cautious, always red or black, hunting numbers, reading the wheel, doubling after a loss, betting high, following the others, or trusting in lucky numbers. On the last spin all but the cautious one, the number hunter and the wheel reader go for the win: whoever is behind bets what it takes to overtake the leader.
 
 ## Settings
 

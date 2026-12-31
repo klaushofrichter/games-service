@@ -1,19 +1,19 @@
-// What is heard in the background: two pieces of music for each look, one after the other, and the room itself. Through the
+// What is heard in the background: three slow pieces of music for each look, one after the other, and the room itself. Through the
 // board kit's audio, below the chips and the ball; lower while the ball runs. Silent when the table's sound is off. A board
 // that nobody has touched yet may not play (D-195): then it begins with the first touch.
 import { audio } from "/shared/board-kit.js";
-const TRACKS = { velvet: ["salon", "riviera"], silver: ["piano", "swing"] };
+const TRACKS = { velvet: ["salon", "harbour", "midnight"], silver: ["piano", "closing", "cafe"] };
 /** The room's file is a circle with a little of itself before and after, so that no seam is heard. */
-const PAD = 0.5, REST = 5, LEVEL = { quiet: 0.12, middle: 0.24, loud: 0.42 }, ROOM = 0.8;
+const PAD = 0.5, REST = 5, LEVEL = { quiet: 0.1, middle: 0.18, loud: 0.32 }, ROOM = 0.8;
 
 export function background(url, box) {
-  let want = null, look = null, playing = null, room = null, bus = null, rest = 0, gone = false, turn = Math.floor(Math.random() * 2);
+  let want = null, look = null, playing = null, room = null, bus = null, rest = 0, gone = false, turn = Math.floor(Math.random() * 3);
   const to = (g, v, s) => g.gain.setTargetAtTime(v, g.context.currentTime, s / 3);
   const tell = () => { window.casinoMusic = { track: playing?.name ?? null, room: room?.look ?? null, level: want?.level ?? 0, at: playing?.el.currentTime ?? 0 }; };
   function stopMusic(s = 1.5) { clearTimeout(rest); rest = 0; const p = playing; playing = null; if (p) { to(p.g, 0, s); setTimeout(() => { p.el.pause(); p.el.removeAttribute("src"); p.el.load(); p.src.disconnect(); p.g.disconnect(); }, s * 1000 + 300); } }
   function stopRoom(s = 1.5) { const r = room; room = null; if (r?.g) { to(r.g, 0, s); r.src.stop(r.g.context.currentTime + s + 0.3); } }
   function startMusic(ac) {
-    const name = TRACKS[look][turn++ % 2], el = new Audio(url(`music/${name}.mp3`)), src = ac.createMediaElementSource(el), g = ac.createGain(), p = { name, el, src, g };
+    const name = TRACKS[look][turn++ % TRACKS[look].length], el = new Audio(url(`music/${name}.mp3`)), src = ac.createMediaElementSource(el), g = ac.createGain(), p = { name, el, src, g };
     src.connect(g).connect(bus);
     playing = p;
     const on = () => { if (playing !== p) return; stopMusic(0.1); rest = setTimeout(() => { rest = 0; apply(); }, REST * 1000); tell(); };
@@ -34,7 +34,7 @@ export function background(url, box) {
   }
   function apply() {
     if (gone || !want) return;
-    if (want.look !== look) { stopMusic(); stopRoom(); look = want.look; turn = Math.floor(Math.random() * 2); }
+    if (want.look !== look) { stopMusic(); stopRoom(); look = want.look; turn = Math.floor(Math.random() * 3); }
     if (!want.level) { stopMusic(); stopRoom(); return tell(); }
     const ac = audio();
     if (!ac || ac.state !== "running") return;
