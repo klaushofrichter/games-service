@@ -505,6 +505,8 @@ export function mount(root, ctx) {
 - **Moves on the board:** list intent names in `boardIntents`; `ctx.act(seat, name, payload)` sends one for a seat in
   `info.controlSeats` (people at the table on the table's board; a remote board only for its own player) and resolves
   with `{ ok, reason }`; a rejection is shown as a toast by the platform. The rules decide as for any intent.
+  A game that shows the reason itself, say in the player's name field, sends with
+  `ctx.act(seat, name, payload, { quiet: true })`: no toast then.
 - **A game played on the board:** a solo game can be played on the board alone, like the built-in FreeCell
   (`games/freecell`): every move is a board intent, the phone only says where the game is, cards are dragged with
   pointer events (`touch-action: none`), and the board turns to the player (`info.rotation`), so the pointer's place is

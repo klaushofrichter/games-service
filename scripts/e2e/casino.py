@@ -73,6 +73,23 @@ def main():
             board.evaluate("window.casinoMusic.hurry()")
             wait(lambda: heard()["track"] is None, 12, "the piece to fade")
             wait(lambda: heard()["track"] not in (None, first), 8, "the next piece")
+            # The settings: no choice is cut off, whichever is on.
+            board.click("#settings-button")
+            asks = board.locator(".overlay.settings [data-setting=confirm]")
+            if asks.count() == 0:
+                asks = board.locator(".overlay.settings .row", has_text="Ask the phone").locator(".seg button")
+            asks.first.wait_for()
+            for text in ("Yes", "No", "Automatic"):
+                asks.filter(has_text=text).first.click()
+                board.wait_for_timeout(350)
+                cut = board.evaluate("() => [...document.querySelectorAll('.overlay.settings .seg')].flatMap((g) => { const o = g.getBoundingClientRect(); return [...g.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (b.scrollWidth > b.clientWidth + 1 || r.right > o.right + 1 || r.left < o.left - 1); }).map((b) => b.innerText); })")
+                assert not cut, f"with {text}: {cut} cut off"
+                board.locator(".overlay.settings .row", has_text="Ask the phone").first.scroll_into_view_if_needed()
+                board.screenshot(path=f"{OUT}/settings-{text}.png")
+            board.keyboard.press("Escape")
+            if board.locator(".overlay.settings").count():
+                board.locator(".overlay.settings").click(position={"x": 5, "y": 5})
+            board.locator(".overlay.settings").wait_for(state="detached")
             # Two people in the south: every number is printed once, as on a real table.
             assert board.locator(".cs-root").get_attribute("data-num") == "one" and not board.locator(".cs-cell[data-n='17'] i").is_visible()
             seat = {x["name"]: x["seat"] for x in a("GET", "/state")["players"]}
@@ -186,6 +203,18 @@ def main():
             wait(lambda: view(mira) == "1000", 4, "the bet to come back")
             # The phone bets with a tap; near a line it is for both numbers.
             mira.evaluate("scrollTo(0, document.querySelector('.cd-chips').getBoundingClientRect().top + scrollY - 90)")
+            # With an empty hand a tap only looks; the 10 is chosen at first, tapped again it is let go.
+            assert "sel" in mira.locator(".cd-chips [data-v='10']").get_attribute("class")
+            mira.click(".cd-chips [data-v='10']")
+            mira.click(".cd-cloth", position={"x": 150, "y": 120})
+            mira.locator(".cd-card .cd-few").wait_for()
+            assert view(mira) == "1000" and mira.locator(".cd-cell.on").count() > 0
+            mira.wait_for_timeout(300)
+            mira.screenshot(path=f"{OUT}/look.png")
+            mira.click(".cd-card h4 span")
+            wait(lambda: not mira.locator(".cd-card").is_visible(), 3, "a tap on the card to put it away")
+            assert view(mira) == "1000"
+            mira.click(".cd-chips [data-v='50']")
             r = mira.locator(".cd-cloth [data-n='20']").bounding_box()
             mira.mouse.click(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
             wait(lambda: view(mira) == "950", 4, "the phone's bet")
@@ -274,7 +303,7 @@ def main():
                 if n == 0:
                     board.wait_for_timeout(3500)
                     board.screenshot(path=f"{OUT}/run.png")
-                assert "No more bets" in klaus.locator(".cd-say").inner_text()
+                wait(lambda: cutoff in klaus.locator(".cd-say").inner_text(), 3, "the phone to say it, too")
                 assert board.locator(".cs-sign.near").inner_text().startswith(cutoff)
                 board.locator(".cs-number").wait_for(timeout=16000)
                 board.wait_for_timeout(500)
@@ -305,6 +334,8 @@ def main():
                 wait(lambda: board.locator(".cs-drawer.out").count() == 2, 3, "two players' evenings")
                 board.wait_for_timeout(700)
                 board.screenshot(path=f"{OUT}/people-{n}.png")
+                texts = board.locator(".cs-drawer.out .graph text").all_text_contents()
+                assert "1" in texts and any(len(t) > 2 for t in texts), f"the graph has no scale: {texts}"
                 for card in board.locator(".cs-drawer.out button").all()[::-1]:
                     card.click()
                 board.wait_for_timeout(100)
@@ -362,7 +393,7 @@ def main():
                 if k == "bank":
                     board.screenshot(path=f"{OUT}/final-bank.png")
                 final.locator(".cs-more").click(position={"x": 4, "y": 4})
-            final.locator(".cs-podium .top").click()
+            final.locator(".cs-podium .top").first.click()
             board.wait_for_timeout(300)
             board.screenshot(path=f"{OUT}/final-player.png")
             final.locator("[data-close]").click()
@@ -375,6 +406,12 @@ def main():
             board.locator("#stats-button").wait_for(timeout=15000)
             board.wait_for_timeout(500)
             board.screenshot(path=f"{OUT}/end.png")
+            # Nothing slid the board aside (the fan of the silver look is larger than the board).
+            board.evaluate("() => { for (const e of [document.querySelector('.cs-root'), ...document.querySelectorAll('.cs-slot')]) { e.scrollLeft = 200; e.scrollTop = 200; } }")
+            moved = board.evaluate("() => { const at = [...document.querySelectorAll('.cs-root, .cs-root *')].filter((e) => (e.scrollLeft || e.scrollTop) && getComputedStyle(e).overflowY !== 'auto').map((e) => e.className); return at.concat(document.querySelector('.cs-room').getBoundingClientRect().x ? ['the room'] : []); }")
+            assert not moved, f"scrolled: {moved}"
+            badge = board.locator(".cs-seats .cs-badge").first
+            assert badge.evaluate("(e) => Number(getComputedStyle(e).zIndex) > 0"), "the winner's badge lies on the ring"
             board.click("#stats-button")
             board.locator(".of-game .award").first.wait_for()
             board.wait_for_timeout(600)

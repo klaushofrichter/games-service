@@ -3,6 +3,7 @@
 // whose chips they are says yes on the phone. So everybody may reach over the table, and nobody can bet for another.
 import { esc, inkOn, localFrame, playerColor, playSound, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { cell, CH, colorOf, CW, DH, EVEN, SIZE, SPOTS, spotAt, whoBet, chipsOf, ZW, CO, pays } from "./assets/spots.js";
+import { graph } from "./assets/graph.js";
 import { wheel } from "./assets/wheel.js";
 import { background } from "./assets/music.js";
 import { back, bell, chip, cut, fanfare, no, number, payOut, rake, roll, run, stopRoll } from "./assets/sounds.js";
@@ -426,7 +427,6 @@ export function mount(root, ctx) {
       const e = p.evening, nets = view.log.map((r) => r.net[seat]), all = p.points - p.owed + p.staked, by = all - view.start;
       // The points after each spin, counted back from now.
       const line = [all]; for (const n of [...nets].reverse()) line.unshift(line[0] - (n ?? 0));
-      const lo = Math.min(...line, view.start), hi = Math.max(...line, view.start, lo + 1), X = (i) => 6 + (288 * i) / Math.max(1, line.length - 1), Y = (v) => 66 - (58 * (v - lo)) / (hi - lo);
       const last = view.log.map((r) => ({ n: r.n, net: r.net[seat] })).filter((r) => r.net !== undefined).slice(-4).reverse();
       // What lies on the cloth now, and what waits for a yes.
       const now = new Map(), wait = view.asks.filter((a) => a.seat === seat && a.to !== null), going = view.phase === "bet" || view.phase === "spin";
@@ -434,7 +434,7 @@ export function mount(root, ctx) {
       const bets = [...now].sort((a, b) => b[1] - a[1]).map(([id, n]) => `<b>${n}</b> on ${esc(SPOTS.get(id).name)}`), few = bets.length > 5 ? [...bets.slice(0, 4), `${bets.length - 4} more`] : bets;
       const card = el.querySelector("span");
       put(card, `<span class="cs-name">${esc(p.name)}${e.played ? plus(by) : ""}</span>`
-        + (e.played ? `<svg viewBox="0 0 300 74"><line x1="6" x2="294" y1="${Y(view.start)}" y2="${Y(view.start)}"/><polyline points="${line.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/><circle cx="${X(line.length - 1)}" cy="${Y(all)}" r="5"/></svg>`
+        + (e.played ? graph([{ values: line, color: color(seat), own: true }], { w: 290, h: 96, base: view.start, size: 11.5, most: 2 })
           + `<span class="cs-facts"><i><b>${e.won} of ${e.played}</b>spins won</i><i><b>${e.biggest ? `+${e.biggest}` : "–"}</b>best spin</i><i><b>${e.staked}</b>bet so far</i></span><span class="cs-last">${last.map((r) => `<i><u class="${colorOf(r.n)}">${r.n}</u>${plus(r.net)}</i>`).join("")}</span>` : "")
         + (going ? `<span class="cs-now">${bets.length ? `On the cloth: ${few.join(", ")}` : wait.length ? "" : p.done ? "Bets nothing on this spin." : e.played ? "No bet on this spin yet." : "Has not placed a bet."}${wait.length ? `${bets.length ? "<br>" : ""}<em>${wait.reduce((a, x) => a + x.amount, 0)} waiting for a yes</em>` : ""}</span>` : "")
         + (e.played ? "" : `<small>No results yet</small>`) + (p.owed ? `<small>${p.owed} lent by the house</small>` : ""));
@@ -475,7 +475,7 @@ export function mount(root, ctx) {
   const ranked = () => [...view.players].sort((a, b) => b.points - b.owed - (a.points - a.owed) || a.seat - b.seat);
   /** Curves over the evening: what somebody (or the bank) had after each spin, from 0. */
   const curve = (net) => { const out = [0]; for (const x of view.log) out.push(out.at(-1) + net(x)); return out; };
-  function chart(line, c) { const lo = Math.min(...line), hi = Math.max(...line, lo + 1), X = (i) => 8 + (544 * i) / Math.max(1, line.length - 1), Y = (v) => 100 - (92 * (v - lo)) / (hi - lo); return `<svg viewBox="0 0 560 108" style="--c:${c}"><line x1="8" x2="552" y1="${Y(0)}" y2="${Y(0)}"/><polyline points="${line.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/>${line.map((v, i) => (i ? `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4"/>` : "")).join("")}</svg>`; }
+  const chart = (line, c) => graph([{ values: line, color: c, own: true }], { w: 600, h: 104, base: 0, size: 13, most: 3 });
   function evening(open) {
     clearTimeout(final.gone);
     if (final.open === open) return;

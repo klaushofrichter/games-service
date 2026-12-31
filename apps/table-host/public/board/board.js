@@ -2925,8 +2925,10 @@ function controlSeats() {
   return state.players.filter((p) => p.kind === "human" && p.location === "local" && p.seat !== null).map((p) => p.seat);
 }
 
-/** Send an intent for the player in `seat`, made by touching the board. Resolves { ok, reason }; a rejection toasts. */
-/** `quiet`: the game says itself why something can't be, where it belongs (Casino: in the player's name field, D-565). */
+/**
+ * Send an intent for the player in `seat`, made by touching the board. Resolves { ok, reason }; a rejection toasts,
+ * unless `quiet`: then the game says why, where it belongs (Casino: in the player's name field, D-565).
+ */
 function boardAct(seat, name, payload, { quiet = false } = {}) {
   const p = state?.players.find((x) => x.seat === seat);
   if (!p) return Promise.resolve({ ok: false, reason: "nobody sits there" });
