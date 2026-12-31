@@ -175,7 +175,7 @@ export const LIGHTS_ON_FAQ: GameFaq = {
   ],
 };
 
-/** Leeward (extra-games E-284): the numbers come from its study, docs/leeward-players.md there. */
+/** Leeward (extra-games E-284): the numbers come from its studies, docs/leeward-players.md and docs/leeward-points.md there. */
 export const LEEWARD_FAQ: GameFaq = {
   lede: "What players ask before and while they play: how many should sit down, what the phone and the board show, and what pays.",
   groups: [
@@ -211,7 +211,7 @@ export const LEEWARD_FAQ: GameFaq = {
         {
           id: "best-way",
           q: "Is there a best way to win?",
-          a: "Not a single one. Islands bring about a third of all points, bridges a quarter, lighthouses and fishing grounds about a fifth each. In our trials a player who cared for only one of them, bridges or fishing, won clearly less often than one who took what the sea offered.",
+          a: "Not a single one, but watch the lighthouses. Islands bring the most points, about three in ten, lighthouses and bridges about a quarter each, and fishing a little less than a fifth. Winners get twice as many points from lighthouses as the others, though, and one flag there brings more than anywhere else. Still, take what the sea offers: in our trials AI players who cared most for bridges or islands won less often than balanced ones.",
         },
       ],
     },

@@ -61,6 +61,24 @@ const DECISIONS = `${GS}/blob/main/docs/decisions.md`;
 /** The entries, newest first. A new entry goes at the top. */
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-18-leeward-points",
+    date: "2027-01-18",
+    title: "Leeward: where do the points come from?",
+    image: { src: "/site/news/leeward-points.webp", alt: "The top of the study's picture, Leeward: where do the points come from? Four findings in boxes: lighthouses win, islands are the base, bridges are for all, fishing is a quiet extra; below, bars for the points in a game and for what one flag brings, for each of the four", width: 1200, height: 817 },
+    body: [
+      "In <a href=\"/games/leeward\">Leeward</a> four things pay: islands, bridges, lighthouses and fishing grounds. Which of them wins the game? We let AI players of equal strength play 4,000 games by the real rules, and looked up where every point came from. The numbers here are for four players.",
+      "<b>Islands bring the most.</b> A player ends with about 75 points: 23 from islands, 19 from lighthouses, 19 from bridges and 14 from fishing.",
+      "<b>But lighthouses make the winner.</b> Winners get 30 points from them, the others 15. From islands winners get hardly more than the others, and from bridges no more at all. Whoever has the most lighthouse points wins 56 of 100 games, where an even share would be 25.",
+      "<b>It is the flag that counts.</b> One on a lighthouse brings 11 or 12 points, one on a fishing ground 7, on an island 5 and on a bridge 4. Winners plant two or three flags on lighthouses in a game, the others one or two. Islands and bridges still have their place: they pay early, and their flags come back for the next plan.",
+      "Of course you need the right tile at the right time, and these are AI players: at your table somebody will want the same lighthouse. The whole picture, also with two, three and five players, is on the game's page.",
+    ],
+    links: [
+      { href: "/site/games/leeward/points.webp", text: "The whole picture" },
+      { href: "/games/leeward", text: "Leeward" },
+      { href: `${EXTRA}/blob/main/docs/leeward-points.md`, text: "The study's write-up in extra-games" },
+    ],
+  },
+  {
     id: "2027-01-15-one-table-many-screens",
     date: "2027-01-15",
     title: "One table, many screens: ways to set up your evening",
