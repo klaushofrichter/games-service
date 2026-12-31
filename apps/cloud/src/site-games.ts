@@ -67,8 +67,8 @@ export interface GamePage {
   dev?: DevPoint[];
   /** A video about the game (D-356), in a box under the links; none: no box. Several (D-428): one box each, in order. */
   video?: GameVideo | GameVideo[];
-  /** A picture about the game (D-413), in a box under the video; none: no box. */
-  picture?: GamePicture;
+  /** A picture about the game (D-413), in a box under the video; none: no box. Several (D-561): one box each, in order. */
+  picture?: GamePicture | GamePicture[];
   /** Questions and answers (D-430): a page of their own at /games/<id>/faq, linked first under "More about". */
   faq?: GameFaq;
 }
@@ -682,15 +682,13 @@ function oneVideoBox(v: GameVideo, i: number): string {
       </a>`;
 }
 
-/** The picture box (D-413): the small copy, its title and note; the whole box opens the whole picture in a new tab. */
+/** The picture boxes (D-413): the small copy, its title and note; the whole box opens the whole picture in a new tab. */
 function pictureBox(page: GamePage): string {
-  const p = page.picture;
-  if (!p) return "";
-  return `<a class="video-card picture-card rv" style="--d:.2s" id="picture" href="${esc(p.full)}" target="_blank" rel="noopener" aria-label="${esc(`${p.title}: open the whole picture`)}">
+  return [page.picture ?? []].flat().map((p, i) => `<a class="video-card picture-card rv" style="--d:.2s" id="picture${i ? `-${i + 1}` : ""}" href="${esc(p.full)}" target="_blank" rel="noopener" aria-label="${esc(`${p.title}: open the whole picture`)}">
         <span class="vc-head">${esc(p.head)}</span>
         <span class="pc-tile"><img src="${esc(p.src)}" alt="${esc(p.alt)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async"></span>
         <span class="vc-title">${esc(p.title)}</span>${p.note ? `\n        <span class="vc-note">${esc(p.note)}</span>` : ""}
-      </a>`;
+      </a>`).join("\n      ");
 }
 
 /** A picture's own width and height from its file: an SVG's width and height (or viewBox), a PNG's, GIF's or WebP's header. */
