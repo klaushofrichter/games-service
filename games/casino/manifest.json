@@ -1,7 +1,7 @@
 {
   "id": "casino",
   "name": "Casino",
-  "version": "2026.12.31.1",
+  "version": "2026.12.31.2",
   "sdk": "^0.1",
   "description": "Roulette for eight at a large table, in velvet and brass or as a black and white film. Drag your chips onto the cloth, and watch the ball. Points only, no real-world value.",
   "players": { "min": 1, "max": 8 },
@@ -19,7 +19,7 @@
     { "key": "rounds", "type": "int", "min": 1, "max": 50, "default": 10, "label": "Spins" },
     { "key": "startPoints", "type": "int", "min": 200, "max": 10000, "step": 100, "default": 1000, "label": "Starting points" },
     { "key": "maxBet", "type": "int", "min": 100, "max": 5000, "step": 100, "default": 500, "label": "Most on one spot, for each player" },
-    { "key": "bettingSeconds", "type": "int", "min": 0, "max": 180, "step": 5, "default": 0, "label": "Seconds to bet (0 = until all are ready)" },
+    { "key": "bettingSeconds", "type": "int", "min": 0, "max": 180, "step": 5, "default": 0, "label": "Seconds to bet (0 = until somebody taps Spin)" },
     { "key": "resultSeconds", "type": "int", "min": 0, "max": 60, "default": 12, "label": "Next spin after seconds (0 = wait)" },
     {
       "key": "confirm", "type": "enum", "values": ["auto", "yes", "no"], "default": "auto", "label": "Ask the phone about moved chips",
@@ -49,7 +49,7 @@
     ]
   },
   "simulation": { "supported": true, "headless": true },
-  "boardIntents": ["put", "move", "done", "spin", "next", "hold", "look", "trust", "confirm"],
+  "boardIntents": ["put", "move", "spin", "next", "hold", "look", "trust", "confirm"],
   "quietIntents": ["sit", "face", "look", "trust", "confirm"],
   "lobbyButton": "top-right",
   "viewer": { "columns": [{ "key": "round", "label": "Spin" }, { "key": "bet", "label": "Bet" }, { "key": "number", "label": "Number" }] },

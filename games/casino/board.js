@@ -252,8 +252,8 @@ export function mount(root, ctx) {
     layer.classList.toggle("show", !!s);
     if (!s) return;
     const fresh = !layer.dataset.at; layer.dataset.at = s.id;
-    const all = whoBet(s.id, seen(), slip.open ? [] : view.asks).filter((b) => view.players.some((p) => p.seat === b.seat));
-    put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span></h4>${all.map((b) => { const p = view.players.find((x) => x.seat === b.seat), more = [b.on && `on ${b.on}`, b.note].filter(Boolean).join(", "); return `<p class="${b.note ? "asks" : ""}" style="--c:${color(b.seat)}"><img src="${face(p.face)}" alt=""><span>${esc(p.name)}${more ? `<small>${esc(more)}</small>` : ""}</span><b>${b.amount}</b></p>`; }).join("") || "<p class=\"none\">Nobody has bet here.</p>"}`);
+    const n = slip.open ? view.bill.n : null, all = whoBet(s.id, seen(), slip.open ? [] : view.asks).filter((b) => view.players.some((p) => p.seat === b.seat));
+    put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span></h4>${all.map((b) => { const p = view.players.find((x) => x.seat === b.seat), more = [b.on && `on ${b.on}`, b.note].filter(Boolean).join(", "), won = SPOTS.get(b.spot).n.includes(n); return `<p class="${b.note ? "asks" : ""}" style="--c:${color(b.seat)}"><img src="${face(p.face)}" alt=""><span>${esc(p.name)}${more ? `<small>${esc(more)}</small>` : ""}</span><b>${b.amount}${n === null ? "" : `<small class="${won ? "won" : "lost"}">${won ? `won ${b.amount * pays(b.spot)}` : "lost"}</small>`}</b></p>`; }).join("") || "<p class=\"none\">Nobody has bet here.</p>"}`);
     const front = box.dataset.front, side = front === "east" || front === "west", hw = (side ? el.offsetHeight : el.offsetWidth) / 2, hh = (side ? el.offsetWidth : el.offsetHeight) / 2, x = CLOTH.x + s.x, y = CLOTH.y + s.y, within = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
     if (fresh) el.style.transition = "none";
     el.style.left = `${within(side ? x + (s.x < SIZE.w / 2 ? 1 : -1) * (40 + hw) : x, 840 + hw, 1712 - hw)}px`; el.style.top = `${within(side ? y : y + (s.y < SIZE.h / 2 ? 1 : -1) * (40 + Math.abs(lower(s)) + hh), 124 + hh, 956 - hh)}px`; el.style.rotate = `${TURN[front] ?? 0}deg`;
@@ -292,7 +292,7 @@ export function mount(root, ctx) {
     if (!b) return;
     look(false);
     const seat = Number(b.closest(".cs-tray").dataset.seat), p = view.players.find((x) => x.seat === seat);
-    if (b.dataset.do === "done") return void act(seat, "done", { done: b.dataset.on !== "1" });
+    if (b.dataset.do === "spin") return void act(seat, "spin", null);
     // The last chip back, or the same bets again: proposals like any other from the board.
     if (b.dataset.do === "again") { for (const x of p.before) if (!(await act(seat, "put", { to: x.spot, amount: x.amount })).ok) break; return; }
     const a = view.asks.filter((x) => x.seat === seat).at(-1), last = view.bets.filter((x) => x.seat === seat).at(-1);
@@ -308,7 +308,7 @@ export function mount(root, ctx) {
       const t = trayAt(p.seat), own = info.controlSeats.includes(p.seat) && !view.over, bets = view.phase === "bet" && !p.done, asks = view.asks.filter((a) => a.seat === p.seat), any = p.staked || asks.length, again = !any && p.before.length;
       const back = own ? `<button data-do="${again ? "again" : "undo"}" ${bets && (any || again) ? "" : "disabled"} aria-label="${again ? "The same bets again" : "Take the last chip back"}">${again ? ICON.again : ICON.undo}</button>` : "";
       // Ready is said on the phone; on the board only by those whose chips count there at once.
-      const done = !own ? "" : p.free ? `<button data-do="done" data-on="${p.done ? 1 : 0}" class="${p.done ? "on" : ""}" ${view.phase === "bet" && p.points + p.staked >= view.minBet ? "" : "disabled"} aria-label="${p.done ? "Bet more" : "Ready"}">${ICON.done}</button>` : `<span class="cs-phone ${asks.length ? "ask" : ""} ${p.done ? "on" : ""}">${p.done ? ICON.done : ICON.phone}</span>`;
+      const done = !own ? "" : p.free ? `<button data-do="spin" class="cs-go" ${view.phase === "bet" && !view.closing ? "" : "disabled"}>Spin</button>` : `<span class="cs-phone ${asks.length ? "ask" : ""} ${p.done ? "on" : ""}">${p.done ? ICON.done : ICON.phone}</span>`;
       return `<div class="cs-tray ${p.done ? "ready" : ""} ${own ? "own" : ""}" data-seat="${p.seat}" style="left:${t.x}px;top:${t.y}px;transform:translate(-50%,-50%) rotate(${t.rot}deg)">${back}${VALUES.map((v) => disc(p.seat, v, p.points < v ? "off" : "").replace("<div ", `<div data-v="${v}" `)).join("")}${done}</div>`;
     }).join(""));
     if (armed && (!mine(armed.it.seat) || view.phase !== "bet")) disarm();

@@ -24,7 +24,7 @@ const keep = (v) => { try { localStorage.setItem(KEY, v ?? "none"); } catch {} }
 
 export function mount(root, ctx) {
   useStyles("/games/casino/deck.css");
-  root.innerHTML = `<div class="cd" data-look="velvet"><div class="cd-top"><button type="button" class="cd-me" aria-label="Choose your picture"></button><div class="cd-pts"><b></b><span></span></div><button type="button" class="cd-spin" data-do="done"></button><div class="cd-say"><b></b><span></span></div></div>
+  root.innerHTML = `<div class="cd" data-look="velvet"><div class="cd-top"><button type="button" class="cd-me" aria-label="Choose your picture"></button><div class="cd-pts"><b></b><span></span></div><button type="button" class="cd-spin" data-do="spin"></button><div class="cd-say"><b></b><span></span></div></div>
     <div class="cd-ask" hidden></div>
     <div class="cd-play"><div class="cd-chips">${VALUES.map((v) => `<button type="button" data-v="${v}" class="cd-chip"><span>${v}</span></button>`).join("")}<button type="button" class="cd-small" data-do="undo">↶<small>Back</small></button><button type="button" class="cd-small" data-do="again">⟳<small>Again</small></button></div>
     <div class="cd-cloth">${cloth()}<div class="cd-bets"></div><div class="cd-card" hidden></div></div><div class="cd-foot"><div class="cd-hint"></div><button type="button" data-do="clear">Clear</button></div></div>
@@ -93,9 +93,9 @@ export function mount(root, ctx) {
     const el = $(".cd-card"), s = card && SPOTS.get(card);
     el.hidden = !s;
     if (!s) return;
-    const all = whoBet(s.id, view.bets, view.asks).filter((b) => view.players.some((p) => p.seat === b.seat)), [, t] = at(s.x, s.y), low = t > 50;
+    const n = (view.phase === "pay" || view.over) && view.last ? view.last.n : null, all = whoBet(s.id, view.bets, view.asks).filter((b) => view.players.some((p) => p.seat === b.seat)), [, t] = at(s.x, s.y), low = t > 50;
     el.style.top = low ? "auto" : `calc(${t}% + 20px)`; el.style.bottom = low ? `calc(${100 - t}% + 20px)` : "auto";
-    put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span><button type="button" data-shut aria-label="Close">✕</button></h4>${all.map((b) => `<p><i style="background:${playerColor(info, b.seat)}"></i>${b.seat === view.seat ? "You" : esc(view.players.find((p) => p.seat === b.seat).name)}${b.on || b.note ? ` <small>${esc([b.on && `on ${b.on}`, b.note].filter(Boolean).join(", "))}</small>` : ""}<b>${b.amount}</b></p>`).join("") || "<p>Nobody has bet here.</p>"}${can() ? `<div>${own(s.id) ? `<button type="button" data-take="${s.id}">Take it back</button>` : ""}${value !== null ? `<button type="button" class="primary" data-more="${s.id}" data-amount="${value}" ${view.points < value ? "disabled" : ""}>Put ${value}${own(s.id) ? " more" : " there"}</button>` : ""}</div>${value === null ? `<div class="cd-few"><span>${own(s.id) ? "Put more" : "Put there"}</span>${VALUES.map((v) => `<button type="button" class="cd-chip" data-more="${s.id}" data-amount="${v}" ${view.points < v ? "disabled" : ""}><span>${v}</span></button>`).join("")}</div>` : ""}` : ""}`);
+    put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span><button type="button" data-shut aria-label="Close">✕</button></h4>${all.map((b) => `<p><i style="background:${playerColor(info, b.seat)}"></i>${b.seat === view.seat ? "You" : esc(view.players.find((p) => p.seat === b.seat).name)}${b.on || b.note ? ` <small>${esc([b.on && `on ${b.on}`, b.note].filter(Boolean).join(", "))}</small>` : ""}<b>${b.amount}${n === null ? "" : SPOTS.get(b.spot).n.includes(n) ? `, won ${b.amount * pays(b.spot)}` : ", lost"}</b></p>`).join("") || "<p>Nobody has bet here.</p>"}${can() ? `<div>${own(s.id) ? `<button type="button" data-take="${s.id}">Take it back</button>` : ""}${value !== null ? `<button type="button" class="primary" data-more="${s.id}" data-amount="${value}" ${view.points < value ? "disabled" : ""}>Put ${value}${own(s.id) ? " more" : " there"}</button>` : ""}</div>${value === null ? `<div class="cd-few"><span>${own(s.id) ? "Put more" : "Put there"}</span>${VALUES.map((v) => `<button type="button" class="cd-chip" data-more="${s.id}" data-amount="${v}" ${view.points < v ? "disabled" : ""}><span>${v}</span></button>`).join("")}</div>` : ""}` : ""}`);
   }
   // Or a chip is pulled out of the row onto the cloth: held where it was taken, but on this small cloth it rises above a finger as it goes, so that the number is seen. Let go beside the cloth it glides back.
   $(".cd-chips").addEventListener("pointerdown", (e) => {
@@ -148,8 +148,8 @@ export function mount(root, ctx) {
     if (b.dataset.rest !== undefined) { all8 = true; return questions(); }
     if (b.dataset.v) { value = Number(b.dataset.v) === value ? null : Number(b.dataset.v); keep(value); return draw(); }
     if (b.dataset.yes) return void ctx.send(b.dataset.yes, { ...(b.dataset.ask ? { ask: Number(b.dataset.ask) } : {}) });
-    // Spin says it all: yes to what is still open from the board, and ready. (Once more: not yet.)
-    if (b.dataset.do === "done") return void (view.phase === "pay" ? ctx.send("next", null) : view.asks.some((a) => a.seat === view.seat) ? ctx.send("yes", { done: true }) : ctx.send("done", { done: !me().done }));
+    // Spin says yes to what is still open from the board, and sets the ball going.
+    if (b.dataset.do === "spin") return void (view.phase === "pay" ? ctx.send("next", null) : view.asks.some((a) => a.seat === view.seat) ? ctx.send("yes", { spin: true }) : ctx.send("spin", null));
     if (b.dataset.do) return void ctx.send(b.dataset.do, null);
     if (b.classList.contains("cd-locker")) return void ctx.send("trust", { on: !me().trusts });
     if (b.classList.contains("cd-me")) return sheet(true);
@@ -199,16 +199,16 @@ export function mount(root, ctx) {
     put($(".cd-me"), `<img src="/games/casino/assets/${view.look}/${p.face}.webp" alt="">`);
     $(".cd-pts b").textContent = p.points; $(".cd-pts span").textContent = p.owed ? `${p.owed} lent by the house` : p.staked ? `${p.staked} on the cloth` : "points";
     put($(".cd-say"), last ? `<b><u class="${colorOf(last.n)}">${last.n}</u>${net === undefined ? "" : `<em class="${net > 0 ? "up" : net < 0 ? "down" : ""}">${signed(net)}</em>`}</b><span>${net === undefined ? "You sat this one out" : net > 0 ? "You won" : net < 0 ? "The house takes it" : "Even"}</span>`
-      : `<b>${view.phase === "spin" ? (view.look === "silver" ? "Rien ne va plus" : "No more bets") : view.closing ? "Last bets" : p.done ? "You are ready" : "Your bets"}</b><span>${view.phase === "spin" ? "Watch the ball on the board" : view.closing ? "The ball is running" : p.done ? "Waiting for others" : `Spin ${view.round} of ${view.rounds}`}</span>`);
+      : `<b>${view.phase === "spin" ? (view.look === "silver" ? "Rien ne va plus" : "No more bets") : view.closing ? "Last bets" : "Your bets"}</b><span>${view.phase === "spin" ? "Watch the ball on the board" : view.closing ? "The ball is running" : `Spin ${view.round} of ${view.rounds}`}</span>`);
     questions();
     for (const b of box.querySelectorAll("[data-v]")) { b.classList.toggle("sel", Number(b.dataset.v) === value); b.setAttribute("aria-pressed", Number(b.dataset.v) === value); b.disabled = !can() || Number(b.dataset.v) > p.points; }
     $("[data-do=undo]").disabled = $("[data-do=clear]").disabled = !can() || !view.mine.length; $("[data-do=again]").disabled = !can() || !view.before.length;
     const go = $(".cd-spin"), open = view.asks.some((a) => a.seat === view.seat), next = view.phase === "pay" && view.wait;
-    go.disabled = !next && (view.phase !== "bet" || p.points + p.staked < view.minBet); go.classList.toggle("on", view.phase === "bet" && p.done);
+    go.disabled = !next && (view.phase !== "bet" || view.closing);
     // While the ball runs its rim empties: until then bets are taken.
     const left = view.phase === "bet" && view.closing ? remainingMs(info, "bets") : null;
     if (left === null) go.classList.remove("last"); else if (!go.classList.contains("last")) { go.style.setProperty("--gone", `${left - 8000}ms`); go.classList.add("last"); }
-    put(go, next ? "Next" : view.phase === "bet" && p.done ? "✓<small>Undo</small>" : view.mine.length || open ? "Spin" : "Spin<small>no bet</small>");
+    put(go, next ? "Next" : view.phase === "bet" && view.closing ? "Last<br>bets" : view.mine.length || open ? "Spin" : "Spin<small>no bet</small>");
     const sums = new Map(); for (const b of view.bets) { const s = sums.get(b.spot) ?? new Map(); s.set(b.seat, (s.get(b.seat) ?? 0) + b.amount); sums.set(b.spot, s); }
     put($(".cd-bets"), [...sums].map(([id, by]) => { const s = SPOTS.get(id), [l, t] = at(s.x, s.y), mine = by.get(view.seat), won = last && view.paid.some((x) => x.seat === view.seat && x.spot === id); return `<div data-at="${id}" style="left:${l}%;top:${t}%">${mine ? `<b class="${won ? "won" : last ? "lost" : ""}">${mine}</b>` : ""}<span>${[...by.keys()].filter((x) => x !== view.seat).map((x) => `<i style="background:${playerColor(info, x)}"></i>`).join("")}</span></div>`; }).join(""));
     moved();
