@@ -314,7 +314,7 @@ def main():
                     # A player's card tells what lies there now, and stays as it is when another one opens.
                     board.locator(f".cs-seats [data-of='{seat['Klaus']}'] .cs-face").click()
                     mine = board.locator(f".cs-people [data-of='{seat['Klaus']}'] button")
-                    assert "Has not placed a bet" in mine.inner_text(), mine.inner_text()
+                    assert "No bet on this spin yet" in mine.inner_text(), mine.inner_text()
                     mine.evaluate("(e) => (e.same = 1)")
                     board.locator(".cs-seats .cs-face").nth(5).click()
                     assert "On the cloth" in board.locator(".cs-people button").nth(1).inner_text()

@@ -372,7 +372,7 @@ export function mount(root, ctx) {
       put(el.firstElementChild, `<span class="cs-name">${esc(p.name)}${e.played ? plus(by) : ""}</span>`
         + (e.played ? `<svg viewBox="0 0 300 74"><line x1="6" x2="294" y1="${Y(view.start)}" y2="${Y(view.start)}"/><polyline points="${line.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/><circle cx="${X(line.length - 1)}" cy="${Y(all)}" r="5"/></svg>`
           + `<span class="cs-facts"><i><b>${e.won} of ${e.played}</b>spins won</i><i><b>${e.biggest ? `+${e.biggest}` : "–"}</b>best spin</i><i><b>${e.staked}</b>bet so far</i></span><span class="cs-last">${last.map((r) => `<i><u class="${colorOf(r.n)}">${r.n}</u>${plus(r.net)}</i>`).join("")}</span>` : "")
-        + (going ? `<span class="cs-now">${bets.length ? `On the cloth: ${few.join(", ")}` : wait.length ? "" : p.done ? "Bets nothing on this spin." : "Has not placed a bet."}${wait.length ? `${bets.length ? "<br>" : ""}<em>${wait.reduce((a, x) => a + x.amount, 0)} waiting for a yes</em>` : ""}</span>` : "")
+        + (going ? `<span class="cs-now">${bets.length ? `On the cloth: ${few.join(", ")}` : wait.length ? "" : p.done ? "Bets nothing on this spin." : e.played ? "No bet on this spin yet." : "Has not placed a bet."}${wait.length ? `${bets.length ? "<br>" : ""}<em>${wait.reduce((a, x) => a + x.amount, 0)} waiting for a yes</em>` : ""}</span>` : "")
         + (e.played ? "" : `<small>No results yet</small>`) + (p.owed ? `<small>${p.owed} lent by the house</small>` : ""));
     }
   }
