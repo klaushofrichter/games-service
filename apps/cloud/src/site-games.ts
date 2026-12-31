@@ -323,7 +323,7 @@ export const GAME_PAGES: GamePage[] = [
       alt: "Leeward: how many players? Best with three or four; six were tried and are too many, so the game seats up to five. Bars for two to six players: how many tiles everybody lays, how often the leader at half time wins, how many games are close, how much comes at the last count, how often a clever player wins among easy ones, and an expert among clever ones.",
       note: "Three or four is best. We played 1,000 simulated games with every number of players. Six was too many, so Leeward stops at five. A click or tap opens the whole picture.",
     }, {
-      src: "/site/games/leeward/points-small.webp", width: 720, height: @H@,
+      src: "/site/games/leeward/points-small.webp", width: 720, height: 974,
       full: "/site/games/leeward/points.webp",
       head: "Where do the points come from?",
       title: "Islands bring the most, lighthouses win",
