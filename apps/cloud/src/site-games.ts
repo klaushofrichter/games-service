@@ -194,6 +194,7 @@ export const GAME_PAGES: GamePage[] = [
     video: [
       { youtubeId: "pH4uM5NaCMs", title: "Nebula Express on the Game Table" },
       { youtubeId: "tRYmU8O3peA", title: "How to play Nebula Express" },
+      { youtubeId: "0hDpkBniQ6s", title: "Nebula Express: a match for three, with commentary" }, // (D-555)
     ],
     // The AI study's infographic (extra-games E-205, the study of 21 Dec 2026), like Copper Pipes' (D-413).
     picture: {
@@ -283,6 +284,7 @@ export const GAME_PAGES: GamePage[] = [
     video: [
       { youtubeId: "NcUQeGGW5jk", title: "Orbit Burn: a space race with no manners, on the Game Table" },
       { youtubeId: "DNGN2SpsXXc", title: "Orbit Burn: how it flies, on the Game Table" },
+      { youtubeId: "WurSKieK65c", title: "Orbit Burn: a race for four, with commentary" }, // (D-555)
     ],
     picture: {
       src: "/site/games/orbit-burn/ai-study-small.webp", width: 720, height: 1261,
