@@ -66,6 +66,12 @@ def main():
             wait(lambda: heard()["room"] is None and heard()["level"] == 0, 5, "silence")
             a("POST", "/game/prefs", {"prefs": {"background": "music"}})
             wait(lambda: heard()["track"], 5, "the music again")
+            # One piece fades into the next.
+            first = heard()["track"]
+            wait(lambda: heard()["at"] > 0.5, 5, "the piece to begin")
+            board.evaluate("window.casinoMusic.hurry()")
+            wait(lambda: heard()["track"] is None, 12, "the piece to fade")
+            wait(lambda: heard()["track"] not in (None, first), 8, "the next piece")
             # Two people in the south: every number is printed once, as on a real table.
             assert board.locator(".cs-root").get_attribute("data-num") == "one" and not board.locator(".cs-cell[data-n='17'] i").is_visible()
             seat = {x["name"]: x["seat"] for x in a("GET", "/state")["players"]}
@@ -171,6 +177,12 @@ def main():
             board.locator(".cs-root[data-num=both]").wait_for()
             board.locator(".cs-cell[data-n='17'] i").wait_for()
             board.screenshot(path=f"{OUT}/both.png")
+            for side in ("north", "south"):
+                a("POST", "/game/prefs", {"prefs": {"cloth": side}})
+                board.locator(f".cs-root[data-num=one][data-face={side}]").wait_for()
+                assert not board.locator(".cs-cell[data-n='17'] i").is_visible()
+                board.wait_for_timeout(300)
+                board.screenshot(path=f"{OUT}/cloth-{side}.png")
             a("POST", "/game/prefs", {"prefs": {"cloth": "auto"}})
 
             for n in range(2):

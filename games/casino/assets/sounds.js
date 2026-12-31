@@ -17,13 +17,23 @@ export const payOut = (a, t, out) => { for (let i = 0; i < 6; i++) clay(a, out, 
 export const tick = (a, t, out) => knock(a, out, t, { freq: 2400, q: 9, long: 0.03, gain: 0.2 });
 export const bell = (a, t, out) => { for (const [d, freq] of [[0, 1046], [0.18, 1318]]) ping(a, out, t + d, { freq, partials: [1, 2.01, 3], decay: 1, gain: 0.16 }); };
 export const number = (won) => (a, t, out) => (won ? [784, 988, 1175, 1568] : [880, 659]).forEach((freq, i) => ping(a, out, t + i * 0.11, { freq, partials: [1, 2.01, 3], decay: 0.9, gain: 0.17 }));
-/** The ball's run: it rolls, ever slower, then every stop, fret and hop as it happens. */
+/** A small ball on a wooden track (sounds/roll.mp3, half a second of itself before and after the circle that is played). */
+let rolling = null;
+fetch(new URL("./sounds/roll.mp3", import.meta.url)).then((r) => r.arrayBuffer()).then((b) => new OfflineAudioContext(1, 1, 44_100).decodeAudioData(b)).then((b) => (rolling = b)).catch(() => {});
+/** The ball's run: it rolls, ever slower, deeper and softer, a little nearer once in every lap; then every stop, fret and hop as it happens. */
 export const run = (r, late, old) => (a, t0, out) => {
-  const t = t0 - late, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), end = r.hits.find((h) => h[1] === "leave")?.[0] ?? r.seconds;
-  s.buffer = hiss(a); s.loop = true; f.type = "bandpass"; f.Q.value = 1.3;
-  g.gain.setValueAtTime(0.0001, t0);
-  for (let at = Math.max(0.1, late); at < end; at += 0.15) { const k = 4 * Math.floor(at * 120), v = Math.abs(r.samples[k] - r.samples[k - 4]) * 120; g.gain.linearRampToValueAtTime(Math.min(0.34, 0.03 * v), t + at); f.frequency.linearRampToValueAtTime((old ? 320 : 420) + v * 48, t + at); }
-  g.gain.linearRampToValueAtTime(0.0001, t + end + 0.5);
-  s.connect(f).connect(g).connect(out); s.start(t0); s.stop(Math.max(t0 + 0.1, t + end + 0.6));
-  for (const [at, what, v] of r.hits) if (at > late && v > 0.05 && what !== "leave") knock(a, out, t + at, { freq: { stud: 2500, fret: old ? 2900 : 3800, land: 1800, cone: 1500 }[what] ?? 2500, q: what === "land" ? 2 : 6, long: what === "stud" ? 0.09 : 0.055, gain: 0.05 + 0.6 * v });
+  const t = t0 - late, end = r.hits.find((h) => h[1] === "leave")?.[0] ?? r.seconds;
+  if (rolling && late < end) {
+    const s = a.createBufferSource(), g = a.createGain();
+    Object.assign(s, { buffer: rolling, loop: true, loopStart: 0.5, loopEnd: rolling.duration - 0.5 });
+    g.gain.setValueAtTime(0.0001, t0);
+    for (let at = late + 0.05; at < end; at += 0.05) {
+      const k = 4 * Math.floor(at * 120), v = Math.abs(r.samples[k + 4] - r.samples[k]) * 120;
+      g.gain.linearRampToValueAtTime(Math.min(1, at / 0.4) * 0.011 * v * (1 + 0.25 * Math.cos(r.samples[k])), t + at);
+      s.playbackRate.linearRampToValueAtTime((old ? 0.48 : 0.55) + 0.04 * v, t + at);
+    }
+    g.gain.linearRampToValueAtTime(0.0001, t + end + 0.4);
+    s.connect(g).connect(out); s.start(t0, 0.5); s.stop(t + end + 0.5);
+  }
+  for (const [at, what, v] of r.hits) if (at > late && v > 0.05 && what !== "leave") knock(a, out, t + at, { freq: { stud: 2500, fret: old ? 2900 : 3800, land: 1800, cone: 1500 }[what] ?? 2500, q: what === "land" ? 2 : 6, long: what === "stud" ? 0.09 : 0.055, gain: 0.03 + 0.4 * v });
 };

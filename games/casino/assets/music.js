@@ -1,25 +1,29 @@
-// What is heard in the background: three slow pieces of music for each look, one after the other, and the room itself. Through the
+// What is heard in the background: three slow pieces of music for each look, one fading into the next, and the room itself. Through the
 // board kit's audio, below the chips and the ball; lower while the ball runs. Silent when the table's sound is off. A board
 // that nobody has touched yet may not play (D-195): then it begins with the first touch.
 import { audio } from "/shared/board-kit.js";
 const TRACKS = { velvet: ["salon", "harbour", "midnight"], silver: ["piano", "closing", "cafe"] };
 /** The room's file is a circle with a little of itself before and after, so that no seam is heard. */
-const PAD = 0.5, REST = 5, LEVEL = { quiet: 0.05, middle: 0.1, loud: 0.18 }, ROOM = 0.8;
+const PAD = 0.5, OUT = 8, IN = 6, GAP = 3.5, LEVEL = { quiet: 0.1, middle: 0.18, loud: 0.32 }, ROOM = 0.8, MUSIC = 0.5;
 
 export function background(url, box) {
   let want = null, look = null, playing = null, room = null, bus = null, rest = 0, gone = false, turn = Math.floor(Math.random() * 3);
-  const to = (g, v, s) => g.gain.setTargetAtTime(v, g.context.currentTime, s / 3);
-  const tell = () => { window.casinoMusic = { track: playing?.name ?? null, room: room?.look ?? null, level: want?.level ?? 0, at: playing?.el.currentTime ?? 0 }; };
-  function stopMusic(s = 1.5) { clearTimeout(rest); rest = 0; const p = playing; playing = null; if (p) { to(p.g, 0, s); setTimeout(() => { p.el.pause(); p.el.removeAttribute("src"); p.el.load(); p.src.disconnect(); p.g.disconnect(); }, s * 1000 + 300); } }
+  const to = (g, v, s) => g.gain.setTargetAtTime(v, g.context.currentTime, s / 4);
+  const tell = () => { window.casinoMusic = { track: playing?.name ?? null, room: room?.look ?? null, level: want?.level ?? 0, at: playing?.el.currentTime ?? 0, hurry: () => { if (playing) playing.el.playbackRate = 16; } }; };
+  function stopMusic(s = 1.5) { clearTimeout(rest); rest = 0; const p = playing; playing = null; if (p) { to(p.fade, 0, s); setTimeout(() => { p.el.pause(); p.el.removeAttribute("src"); p.el.load(); p.src.disconnect(); p.g.disconnect(); }, s * 1200 + 200); } }
   function stopRoom(s = 1.5) { const r = room; room = null; if (r?.g) { to(r.g, 0, s); r.src.stop(r.g.context.currentTime + s + 0.3); } }
   function startMusic(ac) {
-    const name = TRACKS[look][turn++ % TRACKS[look].length], el = new Audio(url(`music/${name}.mp3`)), src = ac.createMediaElementSource(el), g = ac.createGain(), p = { name, el, src, g };
-    src.connect(g).connect(bus);
+    const name = TRACKS[look][turn++ % TRACKS[look].length], el = new Audio(url(`music/${name}.mp3`)), src = ac.createMediaElementSource(el), fade = ac.createGain(), g = ac.createGain(), p = { name, el, src, fade, g };
+    fade.gain.value = 0;
+    g.gain.value = MUSIC;
+    src.connect(fade).connect(g).connect(bus);
     playing = p;
-    const on = () => { if (playing !== p) return; stopMusic(0.1); rest = setTimeout(() => { rest = 0; apply(); }, REST * 1000); tell(); };
-    el.onended = on;
+    // Towards its end it fades, and the next comes in from under it, so that no piece breaks off and none begins at once (Klaus).
+    const next = () => { if (playing !== p) return; stopMusic(OUT); rest = setTimeout(() => { rest = 0; apply(); }, GAP * 1000); tell(); };
+    el.ontimeupdate = () => { if (el.duration - el.currentTime < OUT + 1) next(); };
+    el.onended = next;
     el.onerror = () => { if (playing === p) { playing = null; rest = setTimeout(() => { rest = 0; apply(); }, 30_000); } };
-    el.play().catch(() => { if (playing === p) { playing = null; src.disconnect(); } });
+    el.play().then(() => to(fade, 1, IN), () => { if (playing === p) { playing = null; src.disconnect(); } });
   }
   function startRoom(ac) {
     const r = (room = { look });
@@ -42,7 +46,7 @@ export function background(url, box) {
     to(bus, want.level, 0.6);
     if (!room) startRoom(ac);
     if (!want.music) stopMusic(); else if (!playing && !rest) startMusic(ac);
-    if (playing) to(playing.g, want.low ? 0.5 : 1, want.low ? 1.2 : 2.5);
+    if (playing) to(playing.g, want.low ? MUSIC / 2 : MUSIC, want.low ? 1.2 : 2.5);
     tell();
   }
   const touched = () => setTimeout(apply, 120);

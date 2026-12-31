@@ -43,10 +43,16 @@ export function mount(root, ctx) {
   const color = (seat) => playerColor(info, seat);
   const face = (f) => `/games/casino/assets/${view.look}/${f}.webp`;
   const disc = (seat, amount, cls = "") => `<div class="cs-chip ${cls}" style="--c:${color(seat)};--ink:${inkOn(color(seat))}"><span>${short(amount)}</span></div>`;
-  /** The numbers are printed once, as on a real table, facing the side the board faces; for both long sides when people sit at both (Klaus), or as set. */
-  const twice = () => { const how = info.prefs?.cloth ?? "auto", at = (edge) => info.players.some((p) => p.kind === "human" && p.location === "local" && p.seat !== null && info.seatEdges[p.seat] === edge); return how === "both" || (how === "auto" && !info.remote && at("north") && at("south")); };
+  /** How the cloth is printed (Klaus): for one side, as on a real table, or for north and south, every number twice. As set for this board, or by where people sit: AI players don't read. Nobody north or south: the side the board faces. */
+  const printed = () => {
+    const set = info.prefs?.cloth ?? "auto", front = info.frontEdge ?? "south";
+    if (set === "north" || set === "south") return { num: "one", face: set };
+    const at = (edge) => info.players.some((p) => p.kind === "human" && p.location === "local" && p.seat !== null && info.seatEdges[p.seat] === edge), n = at("north"), s = at("south");
+    if (set === "both" || (!info.remote && n && s)) return { num: "both", face: front };
+    return { num: "one", face: info.remote || n === s ? front : n ? "north" : "south" };
+  };
   /** With the number in the middle of its field a chip lies a little nearer to the reader, so that it can still be read. */
-  const lower = () => { if (box.dataset.num === "both") return [0, 0]; const a = ((info.rotation ?? 0) * Math.PI) / 180; return Math.abs(Math.sin(a)) > 0.5 ? [0, 0] : [0, 36 * Math.cos(a)]; };
+  const lower = () => (box.dataset.num === "both" ? [0, 0] : [0, { south: 36, north: -36 }[box.dataset.face] ?? 0]);
   const anyone = () => info.controlSeats.find((s) => view.players.some((p) => p.seat === s));
 
   // ---------- chips on the cloth: bets, and what fingers did that nobody has said yes to yet ----------
@@ -274,8 +280,7 @@ export function mount(root, ctx) {
       // A remote player's own board is touched by nobody else: there is nothing to ask.
       const me = i.remote ? v.players.find((p) => i.controlSeats.includes(p.seat)) : null;
       if (me && !me.free && !trusted) { trusted = true; ctx.act(me.seat, "trust", { on: true }); }
-      box.dataset.face = i.frontEdge ?? "south";
-      box.dataset.num = twice() ? "both" : "one";
+      Object.assign(box.dataset, printed());
       box.classList.toggle("still", i.prefs?.film === false);
       if (v.phase === "spin" && (first || was.phase !== "spin") && v.spin) {
         // The ball sets out; a board that comes in later finds it on its way.
@@ -300,7 +305,7 @@ export function mount(root, ctx) {
       const seat = anyone();
       return [
         ...(view && seat !== undefined ? [{ type: "choice", setting: "look", label: "Look", value: view.look, options: LOOKS, onChange: async (look) => { if ((await ctx.act(seat, "look", { look })).ok) remember?.({ look }); } }] : []),
-        { type: "choice", label: "Numbers on the cloth", value: i.prefs?.cloth ?? "auto", options: [{ value: "auto", label: "By who sits there", hint: "Printed once, as on a real table; for both sides when people sit north and south." }, { value: "one", label: "Once", hint: "As on a real table, facing the side the board faces." }, { value: "both", label: "For both sides", hint: "Every number twice, to be read from north and south." }], onChange: (cloth) => setPrefs({ cloth }) },
+        { type: "choice", label: "Numbers on the cloth", value: i.prefs?.cloth ?? "auto", options: [{ value: "auto", label: "By who sits there", hint: "For the side where people sit; for both when they sit north and south. AI players don't count." }, { value: "both", label: "North and south", hint: "Always every number twice, for both sides." }, { value: "north", label: "North", hint: "Always once, as on a real table, to be read from the north." }, { value: "south", label: "South", hint: "Always once, as on a real table, to be read from the south." }], onChange: (cloth) => setPrefs({ cloth }) },
         { type: "choice", label: "In the background", value: i.prefs?.background ?? "music", options: [{ value: "music", label: "Music and the room" }, { value: "room", label: "Only the room", hint: "Voices far away, a glass now and then." }, { value: "off", label: "Nothing" }], onChange: (b) => setPrefs({ background: b }) },
         ...(i.prefs?.background !== "off" ? [{ type: "choice", label: "How loud the background is", value: i.prefs?.musicLevel ?? "quiet", options: [{ value: "quiet", label: "Quiet" }, { value: "middle", label: "Middle" }, { value: "loud", label: "Loud" }], onChange: (musicLevel) => setPrefs({ musicLevel }) }] : []),
         ...(view?.look === "silver" ? [{ type: "toggle", label: "Fan and film grain", value: i.prefs?.film !== false, hint: "The shadow of the fan overhead, and the grain of an old film.", onChange: (film) => setPrefs({ film }) }] : []),
