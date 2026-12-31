@@ -62,7 +62,7 @@ describe("the public website (D-176)", () => {
     expect(faq).toContain("<title>Questions and answers · Game Table</title>");
     expect(faq.match(/<title>/g)).toHaveLength(1);
     // The ways to set up a table, where people ask for them (D-556), not from the foot alone.
-    expect(html).toContain('<a href="/screens">Details here</a>');
+    expect(html).toContain('<a href="/screens#remote-player">Details here</a>');
     expect(html).toContain('href="/screens#another-screen"'); // the board on a tablet (D-557)
     expect(faq.slice(faq.indexOf('id="faq-screens"'), faq.indexOf('id="faq-host"'))).toContain('href="/screens"');
     for (const page of [html, build, faq]) {
