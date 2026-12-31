@@ -10,6 +10,8 @@
     again for a seat doesn't.
   - D-328, D-443: the phones at the table rest with the board; a touch on a resting phone wakes the board too (the
     touch presses nothing), both come out, and the board's hour starts again.
+  - D-564: nothing is heard while it shows, neither Web Audio nor <audio>, new or already playing; waking brings back
+    the volume that was set.
 
   python3 scripts/e2e/screensaver.py out/
 """
@@ -21,6 +23,8 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
 PORT = 8149
 HOME = f"http://127.0.0.1:{PORT}"
+LEVEL = """async () => { const c = new OfflineAudioContext(1, 256, 8000); const s = c.createConstantSource();
+  s.connect(c.destination); s.start(); const b = await c.startRendering(); return b.getChannelData(0)[200]; }"""
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 
 proc = start_table(PORT, TABLE_KEY="saver-e2e-key", PUBLIC_URL=HOME)
@@ -35,6 +39,19 @@ try:
         page.wait_for_selector("button.tile")
         saver = page.locator("#gt-saver")
 
+        # Sound at 40 %: a tone that is playing, and an <audio> on the page.
+        page.evaluate("() => localStorage.setItem('gametable.volume', '0.4')")
+        page.reload()
+        page.wait_for_selector("button.tile")
+        page.mouse.click(5, 5)
+        page.evaluate("""() => {
+          const set = AudioParam.prototype.setTargetAtTime;
+          AudioParam.prototype.setTargetAtTime = function (v, ...rest) { window.lastGain = v; return set.call(this, v, ...rest); };
+          const c = new AudioContext(), o = c.createOscillator(); o.connect(c.destination); o.start();
+          const a = (window.tune = document.createElement("audio")); a.volume = 0.5; document.body.append(a); a.dispatchEvent(new Event("play")); }""")
+        heard = lambda: [round(x, 3) for x in (page.evaluate(LEVEL), page.evaluate("() => window.tune.volume"))]
+        assert heard() == [0.4, 0.2], heard()
+
         # Input resets the hour.
         page.clock.run_for("45:00")
         page.keyboard.press("Shift")
@@ -46,6 +63,7 @@ try:
         page.wait_for_function("document.documentElement.classList.contains('gt-saver-dark')")
         assert page.evaluate("() => getComputedStyle(document.getElementById('surface')).visibility") == "hidden", "the board is still painted under the screensaver"
         assert page.locator("#gt-saver .time").inner_text().strip(), "the screensaver shows no clock"
+        assert heard() == [0, 0] and page.evaluate("() => window.lastGain") == 0, f"there is sound under the screensaver: {heard()}"
         # D-420: the lobby's join QR code under the clock, and the zone's short name after the date.
         page.wait_for_function("() => { const i = document.querySelector('#gt-saver .saver-join img'); return i && i.complete && i.naturalWidth > 0 }")
         assert page.locator("#gt-saver .saver-join").is_visible(), "the screensaver shows no join QR code"
@@ -60,6 +78,7 @@ try:
         page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         assert saver.count() == 0, "a tap did not end the screensaver"
         assert not page.evaluate("() => document.documentElement.classList.contains('gt-saver-dark')")
+        assert heard() == [0.4, 0.2] and page.evaluate("() => window.lastGain") == 0.4, f"the volume did not come back: {heard()}"
         page.wait_for_timeout(500)
         page.screenshot(path=os.path.join(OUT, "screensaver-woken.png"))
         assert page.locator("#overlay-root > *").count() == 0, "the waking tap also opened " + page.locator("#overlay-root").inner_text()[:200]
