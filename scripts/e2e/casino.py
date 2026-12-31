@@ -76,7 +76,7 @@ def main():
             # A hand turns the ring of numbers for fun: it goes on a little, and stands; the middle and the rim don't.
             disc = board.locator(".cs-wheel").bounding_box()
             cx, cy, rad = disc["x"] + disc["width"] / 2, disc["y"] + disc["height"] / 2, disc["width"] / 2
-            pic = lambda: board.evaluate("document.querySelector('.cs-wheel').toDataURL().length + document.querySelector('.cs-wheel').toDataURL().slice(20000, 90000)")
+            pic = lambda: board.evaluate("getComputedStyle(document.querySelector('.cs-wheel .rotor')).transform")
             def still(sec):
                 end = time.time() + sec
                 was = pic()
