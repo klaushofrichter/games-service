@@ -2,7 +2,7 @@
 // has the wheel spun) the game's chance draws the number, the ball runs, and the bets are paid. Whoever has the most points
 // after the last spin wins. The cloth, its bets and what they pay: assets/spots.js.
 import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent, type StepDescription, type StepInfo } from "../../packages/sdk/src/index.ts";
-import { betsOf } from "./ai/agent.ts";
+import { planOf } from "./ai/agent.ts";
 import { CHARACTERS, faceFor, FACES, suits, type CharacterId } from "./people.ts";
 import { against, colorOf, pays, SPOTS } from "./spots.ts";
 
@@ -27,7 +27,13 @@ interface Player {
   /** The bets of the round before, for "the same again". */
   before: { spot: string; amount: number }[];
   feats: Feats;
+  /** An AI player: whether it looks at the table now, and what it is about to do, one step after the other. */
+  awake: boolean;
+  planned: boolean;
+  steps: Step[];
 }
+/** What an AI player does with its hands: a chip onto the cloth, from one bet to another (`from`), or off it (`to` null). */
+export interface Step { from?: string; to: string | null; amount: number }
 interface Feats { staked: number; played: number; won: number; streak: number; best: number; biggest: number; hits: number; kinds: Record<string, number>; zero: number; red: number; black: number; out: number; loans: number; low: number; allIn: number }
 export interface Round { n: number; net: Record<number, number> }
 type Confirm = "auto" | "yes" | "no";
@@ -55,16 +61,20 @@ export interface State {
   paid: { seat: number; spot: string; back: number }[];
   log: Round[];
   /** The last spin, bet by bet, the largest win first. */
-  bill: { round: number; n: number; bets: { seat: number; spot: string; amount: number; back: number }[] } | null;
+  bill: { round: number; n: number; seed: number; bets: { seat: number; spot: string; amount: number; back: number }[] } | null;
   /** Somebody reads what the spin brought: the next one waits until it is asked for. */
   held: boolean;
-  /** The wheel will be spun in a moment: the last bets. */
+  /** The ball runs, and the last bets are taken until it slows down. */
   closing: boolean;
 }
 
 /** From the last bet until the number is out: the ball needs up to 12.5 s, and everybody a moment to see where it lies. */
 export const SPIN_MS = 14_000;
-const CLOSING_MS = 8_000, MIN = 10;
+/** How long the ball runs before it slows down: until then bets are taken, as at a real table (Klaus). */
+export const CLOSING_MS = 8_000;
+/** So many questions wait on a phone at most. */
+export const MOST_ASKS = 8;
+const MIN = 10;
 const LOOKS = ["velvet", "silver"];
 const noFeats = (): Feats => ({ staked: 0, played: 0, won: 0, streak: 0, best: 0, biggest: 0, hits: 0, kinds: {}, zero: 0, red: 0, black: 0, out: 0, loans: 0, low: 1e9, allIn: 0 });
 const mine = (s: State, seat: number) => s.bets.filter((b) => b.seat === seat);
@@ -73,7 +83,7 @@ export const worth = (p: { points: number; owed: number }) => p.points - p.owed;
 const copy = (s: State): State => structuredClone(s);
 
 function sitDown(s: { players: Player[] }, x: { seat: number; name: string; kind: "human" | "ai" }, points: number): Player {
-  return { seat: x.seat, name: x.name, kind: x.kind, face: faceFor(x.name, x.seat, s.players.map((p) => p.face)), points, owed: 0, done: false, free: false, remote: false, before: [], feats: noFeats() };
+  return { seat: x.seat, name: x.name, kind: x.kind, face: faceFor(x.name, x.seat, s.players.map((p) => p.face)), points, owed: 0, done: false, free: false, remote: false, before: [], feats: noFeats(), awake: false, planned: false, steps: [] };
 }
 function openBets(s: State, ctx: GameContext, events: GameEvent[]) {
   Object.assign(s, { phase: "bet", bets: [], asks: [], spin: null, paid: [], closing: false, held: false });
@@ -85,18 +95,40 @@ function openBets(s: State, ctx: GameContext, events: GameEvent[]) {
     }
     p.done = p.points < s.minBet; // whoever has nothing to bet with is not waited for
   }
-  if (s.betMs) ctx.setTimer("bets", s.betMs);
+  if (s.betMs > CLOSING_MS) ctx.setTimer("roll", s.betMs - CLOSING_MS); else if (s.betMs) roll(s, ctx, events);
+  for (const p of s.players) if (p.kind === "ai" && !p.done) think(s, p, ctx);
   events.push({ name: "open", data: { round: s.round } });
+}
+/** AI players take their time, each in its own way (Klaus): from … to seconds until the first chip. */
+const PACE: Record<CharacterId, [number, number]> = { roller: [2, 4], colours: [2, 5], system: [3, 6], lucky: [3, 8], cautious: [4, 9], numbers: [3, 7], sectors: [4, 8], follower: [6, 9.5] };
+const waited = (s: State) => s.players.some((p) => p.kind === "human" && !p.done && p.points >= s.minBet);
+function think(s: State, p: Player, ctx: GameContext) {
+  Object.assign(p, { awake: false, planned: false, steps: [] });
+  const [a, b] = PACE[p.face.split("-")[0] as CharacterId] ?? [3, 8], k = s.betMs ? Math.min(1, s.betMs / 15_000) : 1;
+  ctx.setTimer(`ai${p.seat}`, s.closing ? ctx.randomInt(300, 1500) : ctx.randomInt(a * 1000 * k, b * 1000 * k));
+}
+/** Nobody has to wait for them: when all people are ready, or the ball runs, they hurry. */
+function hurry(s: State, ctx: GameContext) {
+  if (!s.closing && (waited(s) || !s.players.some((p) => p.kind === "human"))) return;
+  for (const p of s.players) if (p.kind === "ai" && !p.done && !p.awake) ctx.setTimer(`ai${p.seat}`, ctx.randomInt(150, 900));
+}
+/** The ball sets out; for a few seconds more bets are taken. */
+function roll(s: State, ctx: GameContext, events: GameEvent[]) {
+  ctx.clearTimer("roll");
+  s.closing = true;
+  ctx.setTimer("bets", CLOSING_MS);
+  events.push({ name: "closing" });
 }
 function closeBets(s: State, ctx: GameContext, events: GameEvent[]) {
   ctx.clearTimer("bets");
+  ctx.clearTimer("roll");
   s.closing = false;
   s.phase = "spin";
   // Nothing goes any more: what nobody said yes to never was.
-  if (s.asks.length) events.push({ name: "dropped", data: { seats: [...new Set(s.asks.map((a) => a.seat))] } });
+  if (s.asks.length) events.push({ name: "dropped", data: { seats: [...new Set(s.asks.map((a) => a.seat))], asks: s.asks } });
   s.asks = [];
   s.spin = { n: ctx.randomInt(0, 36), seed: ctx.randomInt(1, 2_000_000_000) };
-  for (const p of s.players) p.done = true;
+  for (const p of s.players) { if (p.kind === "ai") ctx.clearTimer(`ai${p.seat}`); Object.assign(p, { done: true, awake: false, planned: false, steps: [] }); }
   ctx.setTimer("land", SPIN_MS);
   events.push({ name: "spin" });
 }
@@ -105,7 +137,7 @@ function settle(s: State, ctx: GameContext, events: GameEvent[]) {
   const n = s.spin!.n, net: Record<number, number> = {};
   s.phase = "pay";
   s.paid = [];
-  s.bill = { round: s.round, n, bets: [] };
+  s.bill = { round: s.round, n, seed: s.spin!.seed, bets: [] };
   for (const p of s.players) {
     const spots = new Map<string, number>(), f = p.feats;
     for (const b of mine(s, p.seat)) spots.set(b.spot, (spots.get(b.spot) ?? 0) + b.amount);
@@ -158,7 +190,7 @@ function open(s: State) {
 }
 const viewOf = (s: State, seat: number) => {
   const p = s.players.find((x) => x.seat === seat);
-  return { ...open(s), seat, points: p?.points ?? 0, mine: mine(s, seat), before: p?.before ?? [], myTurn: s.phase === "bet" && !!p && !p.done };
+  return { ...open(s), seat, points: p?.points ?? 0, mine: mine(s, seat), before: p?.before ?? [], myTurn: s.phase === "bet" && !!p && !p.done && (p.kind === "human" || p.awake) };
 };
 export type View = ReturnType<typeof viewOf>;
 
@@ -210,6 +242,22 @@ function put(s: State, p: Player, bets: unknown): string | null {
   return null;
 }
 
+/** The next thing an AI player does, or it is ready. A step that can't be any more is left out. */
+function act(s: State, p: Player, ctx: GameContext, events: GameEvent[]) {
+  const x = p.steps.shift();
+  if (x) {
+    const a = { from: x.from ?? null, to: x.to, amount: x.from ? Math.min(x.amount, on(s, p.seat, x.from)) : x.amount };
+    if (!cant(s, p, a)) carryOut(s, p, a);
+  }
+  // A moment to think before it changes something, less between chips, and a last look before it is ready.
+  if (p.steps.length || x) {
+    const slow = !!p.steps[0]?.from;
+    return ctx.setTimer(`ai${p.seat}`, s.closing || (!waited(s) && s.players.some((q) => q.kind === "human")) ? ctx.randomInt(150, 450) : slow ? ctx.randomInt(1500, 3500) : ctx.randomInt(400, 1100));
+  }
+  p.done = true;
+  if (ready(s)) closeBets(s, ctx, events);
+}
+
 function describe({ intent, timer, accepted, reason, events, after }: StepInfo<State>): StepDescription | null {
   if (intent && !accepted) return { text: `Refused: ${reason}` };
   const landed = events.find((e) => e.name === "landed")?.data as { n: number } | undefined, round = after.round;
@@ -217,7 +265,7 @@ function describe({ intent, timer, accepted, reason, events, after }: StepInfo<S
   if (timer === "next") return { text: `Spin ${round} opens`, columns: { round } };
   if (!intent) return null;
   const p = intent.payload as { bets?: Bet[]; character?: string; face?: string; look?: string; on?: boolean } | null;
-  const said: Record<string, string> = { undo: "takes a bet back", again: "bets the same again", clear: "takes all bets back", take: "takes a bet back", done: "is ready", spin: "has the wheel spun", next: "goes on to the next spin", hold: "reads what the spin brought", confirm: "changes when the phones are asked", sit: `sits down: ${p?.character}`, face: `chooses a picture: ${p?.face}`, look: `changes the look: ${p?.look}`, trust: p?.on ? "lets the board count at once" : "wants to be asked about the board", put: "puts a chip on the cloth, on the board", move: "moves chips on the board", yes: "says yes to the board", no: "says no to the board" };
+  const said: Record<string, string> = { undo: "takes a bet back", again: "bets the same again", clear: "takes all bets back", take: "takes a bet back", plan: "thinks about its bets", done: "is ready", spin: "has the wheel spun", next: "goes on to the next spin", hold: "reads what the spin brought", confirm: "changes when the phones are asked", sit: `sits down: ${p?.character}`, face: `chooses a picture: ${p?.face}`, look: `changes the look: ${p?.look}`, trust: p?.on ? "lets the board count at once" : "wants to be asked about the board", put: "puts a chip on the cloth, on the board", move: "moves chips on the board", yes: "says yes to the board", no: "says no to the board" };
   if (intent.name === "bet") return { text: `bets ${list((p?.bets ?? []).map((b) => `${b.amount} on ${SPOTS.get(b.spot)?.name}`))}`, columns: { round, bet: sum(p?.bets ?? []) } };
   return { text: said[intent.name] ?? intent.name, columns: { round } };
 }
@@ -271,15 +319,15 @@ export default defineGame<State>({
     if (s.phase !== "bet") return { reject: s.phase === "spin" ? "No more bets: the ball is running." : "Wait for the next spin." };
     if (intent.name === "spin") {
       // Whoever still bets gets a last moment; with nobody else to wait for the wheel turns at once.
-      if (s.closing) return { reject: "The wheel turns in a moment." };
+      if (s.closing) return { reject: "The ball is running already." };
       if (!s.asks.length && s.players.every((x) => x === p || x.done)) closeBets(s, ctx, events);
-      else { s.closing = true; ctx.setTimer("bets", CLOSING_MS); events.push({ name: "closing" }); }
+      else { roll(s, ctx, events); hurry(s, ctx); }
       return { state: s, events };
     }
     if (intent.name === "done") {
       if (data.done !== false && asksOf(s, seat).length) return { reject: "Say yes or no to your chips on the board first." };
       p.done = data.done !== false;
-      if (ready(s)) closeBets(s, ctx, events);
+      if (ready(s)) closeBets(s, ctx, events); else hurry(s, ctx);
       return { state: s, events };
     }
     // ---------- by a finger on the board: a proposal, until the player's phone says yes ----------
@@ -291,6 +339,7 @@ export default defineGame<State>({
       if (p.free || !asking(s)) carryOut(s, p, a);
       else {
         const same = asksOf(s, seat).find((x) => x.from === a.from && x.to === a.to);
+        if (!same && asksOf(s, seat).length >= MOST_ASKS) return { reject: `First say yes on the phone: ${MOST_ASKS} are waiting.` };
         if (same) same.amount += a.amount; else s.asks.push({ id: ++s.asked, seat, ...a });
         events.push({ name: "asked", data: { seat } });
       }
@@ -313,7 +362,15 @@ export default defineGame<State>({
       if (!some.length) return { reject: "There is nothing to say yes or no to any more." };
       s.asks = s.asks.filter((a) => !some.includes(a));
       if (intent.name === "yes") for (const a of some) carryOut(s, p, a);
-      if (data.done === true && !asksOf(s, seat).length) { p.done = true; if (ready(s)) closeBets(s, ctx, events); }
+      if (data.done === true && !asksOf(s, seat).length) { p.done = true; if (ready(s)) closeBets(s, ctx, events); else hurry(s, ctx); }
+      return { state: s, events };
+    }
+    if (intent.name === "plan") {
+      // An AI player has made up its mind; the steps follow one after the other, so that they can be watched.
+      if (p.kind !== "ai" || !Array.isArray(data.steps) || data.steps.length > 40) return { reject: "That is no plan." };
+      p.steps = (data.steps as Step[]).map((x) => ({ ...(typeof x?.from === "string" ? { from: x.from } : {}), to: typeof x?.to === "string" ? x.to : null, amount: Number(x?.amount) || 0 }));
+      Object.assign(p, { awake: false, planned: true });
+      act(s, p, ctx, events);
       return { state: s, events };
     }
     if (intent.name === "bet") {
@@ -321,7 +378,7 @@ export default defineGame<State>({
       const why = put(s, p, data.bets);
       if (why) return { reject: why };
       prune(s, p);
-      if (data.done === true) { p.done = true; if (ready(s)) closeBets(s, ctx, events); }
+      if (data.done === true) { p.done = true; if (ready(s)) closeBets(s, ctx, events); else hurry(s, ctx); }
       return { state: s, events };
     }
     if (intent.name === "take") {
@@ -356,23 +413,28 @@ export default defineGame<State>({
 
   onTimer(state, id, ctx) {
     const s = copy(state), events: GameEvent[] = [];
-    if (id === "bets" && s.phase === "bet") closeBets(s, ctx, events);
+    const ai = id.startsWith("ai") ? s.players.find((p) => p.seat === Number(id.slice(2)) && p.kind === "ai") : undefined;
+    if (ai && s.phase === "bet" && !ai.done) { if (ai.planned) act(s, ai, ctx, events); else ai.awake = true; }
+    else if (id === "roll" && s.phase === "bet") { roll(s, ctx, events); hurry(s, ctx); }
+    else if (id === "bets" && s.phase === "bet") closeBets(s, ctx, events);
     else if (id === "land" && s.phase === "spin") settle(s, ctx, events);
     else if (id === "next" && s.phase === "pay") { s.round++; openBets(s, ctx, events); }
     else return { reject: "nothing to do" };
     return { state: s, events };
   },
 
-  onSeatJoined(state, info) {
+  onSeatJoined(state, info, ctx) {
     if (state.players.some((p) => p.seat === info.seat)) return { state };
     const s = copy(state), p = sitDown(s, info, s.start);
     p.done = s.phase !== "bet";
+    if (p.kind === "ai" && !p.done) think(s, p, ctx);
     s.players = [...s.players, p].sort((a, b) => a.seat - b.seat);
     return { state: s, events: [{ name: "joined", data: { seat: info.seat, name: info.name } }] };
   },
-  onSeatChanged(state, info) {
+  onSeatChanged(state, info, ctx) {
     const s = copy(state), p = s.players.find((x) => x.seat === info.seat);
     if (p) Object.assign(p, { name: info.name, kind: info.kind, free: false, remote: false });
+    if (p && s.phase === "bet" && !p.done) { ctx.clearTimer(`ai${p.seat}`); Object.assign(p, { awake: false, planned: false, steps: [] }); if (p.kind === "ai") think(s, p, ctx); }
     return { state: s };
   },
 
@@ -416,10 +478,8 @@ export default defineGame<State>({
     // The picture of its character, once; when somebody has that, it keeps what it got.
     const own = `${who}-${suits(me.name, seat)}`;
     if (me.face !== own && !v.players.some((p) => p.face === own)) return { name: "sit", payload: { character: who } };
-    if (v.phase !== "bet" || me.done) return null;
-    if (v.mine.length) return { name: "done", payload: null };
-    const bets = betsOf(v, seat, who, v.round * 101 + seat * 17 + Math.floor(ctx.random() * 1e6));
-    return bets.length ? { name: "bet", payload: { bets, done: true } } : { name: "done", payload: null };
+    if (!v.myTurn) return null;
+    return { name: "plan", payload: { steps: planOf(v, seat, who, v.round * 101 + seat * 17 + Math.floor(ctx.random() * 1e6)) } };
   },
   describe,
 });

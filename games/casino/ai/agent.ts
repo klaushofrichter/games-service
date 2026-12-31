@@ -3,7 +3,7 @@
 import { createRng } from "../../../packages/sdk/src/index.ts";
 import { against, ORDER, pays, RED, SPOTS } from "../spots.ts";
 import type { CharacterId } from "../people.ts";
-import type { View } from "../rules.ts";
+import type { Step, View } from "../rules.ts";
 
 const VALUES = [10, 50, 100, 500];
 const near = (x: number) => [...VALUES].reverse().find((v) => v <= x) ?? 10;
@@ -67,4 +67,19 @@ export function betsOf(v: View, seat: number, who: CharacterId, salt: number): {
     left -= amount;
   }
   return [...out].map(([spot, amount]) => ({ spot, amount }));
+}
+
+/** How often somebody changes their mind after the chips are down (Klaus): a system is a system. */
+const MOODS: Record<CharacterId, number> = { cautious: 0.14, colours: 0.12, numbers: 0.16, sectors: 0.1, system: 0, roller: 0.14, follower: 0.28, lucky: 0.3 };
+/** What the player does in this round, chip by chip: its bets, and now and then second thoughts. */
+export function planOf(v: View, seat: number, who: CharacterId, salt: number): Step[] {
+  const rnd = createRng(salt * 3 + 7), bets = betsOf(v, seat, who, salt), steps: Step[] = bets.map((b) => ({ to: b.spot, amount: b.amount }));
+  // (On the last spin those who go for the win mean what they bet.)
+  if (!bets.length || rnd() >= MOODS[who] || (v.round >= v.rounds && FINISH[who])) return steps;
+  const b = bets[Math.floor(rnd() * bets.length)]!, kind = SPOTS.get(b.spot)!.kind, held = new Set(bets.map((x) => x.spot));
+  // Another of the same kind, that goes with the rest; or, with several bets, one less.
+  const others = [...SPOTS.values()].filter((s) => s.kind === kind && !held.has(s.id) && !against(new Set([...held].filter((x) => x !== b.spot)), s.id));
+  if (bets.length > 1 && rnd() < 0.3) steps.push({ from: b.spot, to: null, amount: b.amount });
+  else if (others.length) steps.push({ from: b.spot, to: others[Math.floor(rnd() * others.length)]!.id, amount: b.amount });
+  return steps;
 }

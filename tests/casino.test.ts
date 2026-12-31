@@ -228,6 +228,52 @@ it("some characters go for the win on the last spin, with what it takes and no m
   for (let salt = 0; salt < 40; salt++) expect(at(1700, "cautious", salt).reduce((a, b) => a + b.amount, 0)).toBeLessThanOrEqual(60);
 });
 
+it("lets eight questions wait on a phone, not nine; what waits may still be moved", () => {
+  const { rt } = start(game, 2, {}, 6), go = (name: string, payload: unknown = null) => rt.submit(0, { name, payload }, "human") as any, s = () => state(rt);
+  go("bet", { bets: [{ spot: "red", amount: 50 }] });
+  for (let n = 1; n <= 8; n++) expect(go("put", { to: String(n), amount: 10 }).ok).toBe(true);
+  expect(go("put", { to: "9", amount: 10 }).reason).toMatch(/say yes on the phone/);
+  expect(go("move", { from: "red", to: "odd" }).ok).toBe(false);
+  expect(go("put", { to: "8", amount: 10 }).ok).toBe(true);
+  expect(go("move", { ask: s().asks[0]!.id, to: "20" }).ok).toBe(true);
+  expect(s().asks.length).toBe(8);
+  expect([go("yes").ok, s().asks.length, go("put", { to: "9", amount: 10 }).ok]).toEqual([true, 0, true]);
+});
+
+it("the ball is the clock: it sets out, takes last bets, and only then the number is drawn", () => {
+  const { rt, clock } = start(game, 2, { bettingSeconds: 20 }, 6), s = () => state(rt);
+  clock.advance(); // twelve seconds later, by itself
+  expect([s().phase, s().closing, s().spin]).toEqual(["bet", true, null]);
+  expect((rt.submit(0, { name: "bet", payload: { bets: [{ spot: "red", amount: 50 }] } }, "human") as any).ok).toBe(true);
+  rt.submit(0, { name: "put", payload: { to: "17", amount: 10 } }, "human");
+  clock.advance();
+  expect([s().phase, s().bets.length, s().asks.length, typeof s().spin?.n]).toEqual(["spin", 1, 0, "number"]);
+});
+
+it("AI players bet chip by chip, take their time, and hurry when nobody else is waited for", () => {
+  let moved = 0, first = Infinity, last = 0;
+  for (let seed = 1; seed < 60; seed++) {
+    const { rt, clock } = start(game, 8, { rounds: 2 }, seed, {}, [...seats(1), ...seats(8, "ai").slice(1)]), t0 = clock.now();
+    let most = 0;
+    for (let k = 0; k < 400 && state(rt).phase === "bet"; k++) {
+      const p = state(rt).players.find((x) => x.awake && !x.done);
+      const m = p && (game.def.ai!(rt.view(p.seat), p.seat, { random: () => (seed * 0.37 + p.seat * 0.11) % 1, randomInt: () => 1, signal: new AbortController().signal, deadline: 0 } as any, { character: CHARACTERS[p.seat] }) as any);
+      if (p && m) {
+        first = Math.min(first, clock.now() - t0);
+        const steps = m.payload.steps ?? [];
+        moved += steps.filter((x: any) => x.from).length;
+        expect((rt.submit(p.seat, m, "ai") as any).ok).toBe(true);
+      } else { if (state(rt).players.every((x) => x.done || x.kind === "human")) { last = Math.max(last, clock.now() - t0); break; } clock.advance(); }
+      const n = state(rt).bets.length; expect(n - most).toBeLessThan(2); most = n;
+    }
+    // The person is ready: the rest is quick.
+    const t1 = clock.now(); rt.submit(0, { name: "done", payload: null }, "human");
+    expect([state(rt).phase, clock.now() - t1], `seed ${seed}`).toEqual(["spin", 0]);
+  }
+  expect(first).toBeGreaterThan(1900); expect(last).toBeGreaterThan(9000); expect(last).toBeLessThan(22_000);
+  expect(moved / (59 * 7)).toBeGreaterThan(0.06); expect(moved / (59 * 7)).toBeLessThan(0.3);
+});
+
 it("says who has bet on a field, and on a number's lines", () => {
   const bets = [["16", 10], ["16-17", 50], ["16", 20], ["red", 100], ["dozen2", 10]].map(([spot, amount], i) => ({ seat: i % 2, spot: spot as string, amount: amount as number }));
   expect(whoBet("16", bets)).toEqual([{ seat: 0, amount: 30, on: "", note: "" }, { seat: 1, amount: 50, on: "16 and 17", note: "" }]);
@@ -270,7 +316,7 @@ it("AI players of every character play whole games that replay exactly", () => {
     const { rt, clock } = start(game, n, { rounds: 12 }, seed, {}, seats(n, "ai"));
     let k = 0;
     while (!rt.over && ++k < 4000) {
-      const p = state(rt).players.find((x) => state(rt).phase === "bet" && !x.done);
+      const p = state(rt).players.find((x) => state(rt).phase === "bet" && !x.done && x.awake);
       if (!p) { clock.advance(); continue; }
       const m = game.def.ai!(rt.view(p.seat), p.seat, { random: () => 0.37, randomInt: () => 1, signal: new AbortController().signal, deadline: 0 } as any, { character: CHARACTERS[p.seat % 8] }) as any;
       expect(m, `seat ${p.seat}`).toBeTruthy();
