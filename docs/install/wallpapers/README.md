@@ -12,6 +12,7 @@
 | `game-table-skat-court.jpg` | the Kings, Queens and Jacks of all four suits standing around the card table |
 | `game-table-freecell-castle.jpg` | a castle above the clouds, banners in the card styles, the table on the terrace showing FreeCell |
 | `game-table-roulette-noir.jpg` | roulette in a smoky 1940s club, black and white, with original period characters |
+| `game-table-roulette-velvet.jpg` | roulette in a private salon on the Riviera in the 1960s, in rich colours, just after everybody has left: crimson velvet, brass lamps, coloured chips, and on the table red gloves and a white carnation |
 | `game-table-backgammon.jpg` | backgammon seen from the board itself: towering checkers, two big dice and the doubling cube |
 | `game-table-chess.jpg` | chess seen from the board: black king and knight square off against the white queen and rook, cold and tense |
 | `game-table-copper-pipes.jpg` | Copper Pipes: copper pipes, valves, gauges and a geared crank machine in a dark brick room with steam and an oily floor |
