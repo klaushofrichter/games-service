@@ -34,7 +34,7 @@ def pull(page, frm, to, steps=10):
 
 
 def main():
-    proc = start_table(PORT, TABLE_KEY=KEY, SHOW_TEST_GAMES="1", GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
+    proc = start_table(PORT, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
     try:
         with sync_playwright() as p:
             br = p.chromium.launch()
