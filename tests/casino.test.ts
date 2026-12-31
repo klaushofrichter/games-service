@@ -89,8 +89,42 @@ describe("a round", () => {
     expect(go(1, "clear").ok).toBe(false);
     expect(go(0, "undo").ok).toBe(true);
     expect(state(rt).bets).toEqual([{ seat: 0, spot: "17", amount: 100 }]);
-    expect(go(0, "lock", { on: true }).ok).toBe(true);
-    expect((rt.boardView() as any).players[0].locked).toBe(true);
+  });
+  it("asks the phone about everything a finger does on the board, and leaves all as it was until then", () => {
+    const { rt } = start(game, 2, { maxBet: 200 }, 6), go = (seat: number, name: string, payload: unknown = null) => rt.submit(seat, { name, payload }, "human") as any, s = () => state(rt), p = () => s().players[0]!;
+    expect(go(0, "put", { to: "17", amount: 100 }).ok).toBe(true);
+    expect([s().bets, p().points, s().asks]).toEqual([[], 1000, [{ id: 1, seat: 0, from: null, to: "17", amount: 100 }]]);
+    // It may go on to another place, and back into the tray; more of the same is one question.
+    go(0, "move", { ask: 1, to: "black" }); go(0, "put", { to: "black", amount: 50 });
+    expect(s().asks).toEqual([{ id: 1, seat: 0, from: null, to: "black", amount: 150 }]);
+    expect(go(1, "yes", { ask: 1 }).ok).toBe(false); // only the player whose chips they are
+    expect(go(0, "done").reason).toMatch(/yes or no/);
+    expect(go(0, "yes", { ask: 1 }).ok).toBe(true);
+    expect([s().bets, p().points, s().asks]).toEqual([[{ seat: 0, spot: "black", amount: 150 }], 850, []]);
+    // From black to red, no: from there half of it, yes.
+    go(0, "move", { from: "black", to: "red" }); expect(s().bets[0]!.spot).toBe("black"); go(0, "no");
+    go(0, "move", { from: "black", to: "red", amount: 50 });
+    expect(go(0, "move", { from: "black", to: "odd", amount: 110 }).ok).toBe(false); // 50 of them are on their way already
+    go(0, "yes");
+    expect(s().bets).toEqual([{ seat: 0, spot: "black", amount: 100 }, { seat: 0, spot: "red", amount: 50 }]);
+    go(0, "move", { from: "red", to: null }); go(0, "yes");
+    expect([s().bets, p().points]).toEqual([[{ seat: 0, spot: "black", amount: 100 }], 900]);
+    for (const bad of [go(0, "put", { to: "black", amount: 110 }), go(0, "put", { to: "99", amount: 10 }), go(0, "put", { amount: 10 }), go(0, "move", { from: "red", to: "17" }), go(0, "move", { ask: 9, to: "17" }), go(0, "yes"), go(0, "no")]) expect(bad).toMatchObject({ ok: false, reason: expect.any(String) });
+    // What was moved of a bet the phone takes back is forgotten; whoever trusts the board isn't asked.
+    go(0, "move", { from: "black", to: "0" }); go(0, "clear");
+    expect([s().asks, s().bets, p().points]).toEqual([[], [], 1000]);
+    go(0, "trust", { on: true }); go(0, "put", { to: "0", amount: 10 });
+    expect([s().asks, s().bets]).toEqual([[], [{ seat: 0, spot: "0", amount: 10 }]]);
+  });
+  it("lets go of everything without a yes when no more bets are taken", () => {
+    const { rt, clock } = start(game, 2, {}, 6), go = (seat: number, name: string, payload: unknown = null) => rt.submit(seat, { name, payload }, "human") as any;
+    go(0, "bet", { bets: [{ spot: "17", amount: 100 }] });
+    go(0, "move", { from: "17", to: "18" }); go(1, "put", { to: "red", amount: 50 });
+    go(0, "spin");
+    expect(state(rt)).toMatchObject({ phase: "bet", closing: true });
+    clock.advance();
+    expect(state(rt)).toMatchObject({ phase: "spin", asks: [], bets: [{ seat: 0, spot: "17", amount: 100 }] });
+    expect(state(rt).players[1]!.points).toBe(1000);
   });
   it("gives a last moment to those who still bet when somebody has the wheel spun", () => {
     const { rt, clock } = start(game, 3, {}, 7);

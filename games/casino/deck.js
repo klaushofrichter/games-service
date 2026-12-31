@@ -19,12 +19,13 @@ const worth = (p) => p.points - p.owed, signed = (n) => `${n > 0 ? "+" : n < 0 ?
 export function mount(root, ctx) {
   useStyles("/games/casino/deck.css");
   root.innerHTML = `<div class="cd" data-look="velvet"><div class="cd-top"><button type="button" class="cd-me" aria-label="Choose your picture"></button><div class="cd-pts"><b></b><span></span></div><div class="cd-say"><b></b><span></span></div></div>
+    <div class="cd-ask" hidden></div>
     <div class="cd-play"><div class="cd-chips">${VALUES.map((v) => `<button type="button" data-v="${v}" class="cd-chip"><span>${v}</span></button>`).join("")}<button type="button" class="cd-small" data-do="undo">↶<small>Back</small></button><button type="button" class="cd-small" data-do="again">⟳<small>Again</small></button></div>
     <div class="cd-cloth">${cloth()}<div class="cd-bets"></div></div><div class="cd-hint"></div>
     <div class="cd-go"><button type="button" data-do="clear">Clear</button><button type="button" class="primary" data-do="done"></button></div></div>
     <div class="cd-stats"></div><button type="button" class="cd-locker"></button><div class="cd-sheet" hidden></div></div>`;
   const box = root.firstElementChild, $ = (s) => box.querySelector(s), field = $(".cd-cloth");
-  let view = null, info = null, value = 50, round = 0;
+  let view = null, info = null, value = 50, round = 0, asked = 0;
   const put = (el, html) => { if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } };
   const me = () => view.players.find((p) => p.seat === view.seat);
   for (const n of ["contextmenu", "selectstart", "dblclick"]) field.addEventListener(n, (e) => e.preventDefault());
@@ -47,9 +48,10 @@ export function mount(root, ctx) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.v) { value = Number(b.dataset.v); return draw(); }
+    if (b.dataset.yes) return void ctx.send(b.dataset.yes, { ...(b.dataset.ask ? { ask: Number(b.dataset.ask) } : {}), ...(b.dataset.ready ? { done: true } : {}) });
     if (b.dataset.do === "done") return void ctx.send("done", { done: !me().done });
     if (b.dataset.do) return void ctx.send(b.dataset.do, null);
-    if (b.classList.contains("cd-locker")) return void ctx.send("lock", { on: !me().locked });
+    if (b.classList.contains("cd-locker")) return void ctx.send("trust", { on: !me().free });
     if (b.classList.contains("cd-me")) return sheet(true);
     if (b.dataset.face) { sheet(false); return void ctx.send("face", { face: b.dataset.face }); }
     if (b.dataset.close !== undefined) sheet(false);
@@ -59,6 +61,16 @@ export function mount(root, ctx) {
     if (open) s.innerHTML = `<h3>Who are you tonight?</h3><div>${FACES.map((f) => { const who = view.players.find((p) => p.face === f), own = who?.seat === view.seat; return `<button type="button" data-face="${f}" class="${own ? "own" : ""}" ${who && !own ? "disabled" : ""}><img src="/games/casino/assets/${view.look}/${f}.webp" alt="${who ? esc(own ? "Your picture" : who.name) : "Free"}">${who && !own ? `<small>${esc(who.name)}</small>` : ""}</button>`; }).join("")}</div><button type="button" data-close>Close</button>`;
   }
 
+  // ---------- what fingers did on the board: does the player want that? ----------
+  const words = (a) => { const n = (id) => `<b>${esc(SPOTS.get(id).name)}</b>`; return a.from === null ? `<b>${a.amount}</b> on ${n(a.to)}?` : a.to === null ? `Take <b>${a.amount}</b> off ${n(a.from)}?` : `Move <b>${a.amount}</b> from ${n(a.from)} to ${n(a.to)}?`; };
+  function questions() {
+    const all = view.asks.filter((a) => a.seat === view.seat), el = $(".cd-ask");
+    el.hidden = !all.length;
+    put(el, all.length ? `<h3>From the board</h3>${all.map((a) => `<div><span>${words(a)}</span><button type="button" data-yes="no" data-ask="${a.id}">No</button><button type="button" class="primary" data-yes="yes" data-ask="${a.id}">Yes</button></div>`).join("")}<div class="cd-all">${all.length > 1 ? `<button type="button" data-yes="no">None of them</button><button type="button" class="primary" data-yes="yes">Yes to all</button>` : ""}<button type="button" data-yes="yes" data-ready="1">Yes, and I’m ready</button></div>` : "");
+    const newest = Math.max(0, ...all.map((a) => a.id));
+    if (newest > asked) { ctx.vibrate?.(40); if (scrollY > 80) scrollTo({ top: 0, behavior: "smooth" }); }
+    asked = Math.max(asked, newest);
+  }
   // ---------- what has been so far ----------
   function stats() {
     const log = view.log;
@@ -87,15 +99,16 @@ export function mount(root, ctx) {
     const ms = view.phase === "bet" ? remainingMs(info, "bets") : null, sec = ms === null ? "" : ` · ${Math.ceil(ms / 1000)} s`;
     put($(".cd-say"), last ? `<b><u class="${colorOf(last.n)}">${last.n}</u>${net === undefined ? "" : `<em class="${net > 0 ? "up" : net < 0 ? "down" : ""}">${signed(net)}</em>`}</b><span>${net === undefined ? "You sat this one out" : net > 0 ? "You won" : net < 0 ? "The house takes it" : "Even"}</span>`
       : `<b>${view.phase === "spin" ? "No more bets" : view.closing ? `Last bets${sec}` : p.done ? "You are ready" : `Your bets${sec}`}</b><span>${view.phase === "spin" ? "Watch the ball on the board" : p.done ? "Waiting for the others" : `Spin ${view.round} of ${view.rounds}`}</span>`);
+    questions();
     for (const b of box.querySelectorAll("[data-v]")) { b.classList.toggle("sel", Number(b.dataset.v) === value); b.disabled = !can() || Number(b.dataset.v) > p.points; }
     $("[data-do=undo]").disabled = $("[data-do=clear]").disabled = !can() || !view.mine.length; $("[data-do=again]").disabled = !can() || !view.before.length;
-    const go = $("[data-do=done]"); go.disabled = view.phase !== "bet" || p.points + p.staked < view.minBet; go.textContent = view.phase !== "bet" ? "No more bets" : p.done ? "Bet more" : view.mine.length ? "I’m ready" : "Skip this spin";
+    const go = $("[data-do=done]"); const open = view.asks.some((a) => a.seat === view.seat); go.disabled = view.phase !== "bet" || open || p.points + p.staked < view.minBet; go.textContent = view.phase !== "bet" ? "No more bets" : open ? "Yes or no first" : p.done ? "Bet more" : view.mine.length ? "I’m ready" : "Skip this spin";
     const sums = new Map(); for (const b of view.bets) { const s = sums.get(b.spot) ?? new Map(); s.set(b.seat, (s.get(b.seat) ?? 0) + b.amount); sums.set(b.spot, s); }
     put($(".cd-bets"), [...sums].map(([id, by]) => { const s = SPOTS.get(id), [l, t] = at(s.x, s.y), mine = by.get(view.seat), won = last && view.paid.some((x) => x.seat === view.seat && x.spot === id); return `<div style="left:${l}%;top:${t}%">${mine ? `<b class="${won ? "won" : last ? "lost" : ""}">${mine}</b>` : ""}<span>${[...by.keys()].filter((x) => x !== view.seat).map((x) => `<i style="background:${playerColor(info, x)}"></i>`).join("")}</span></div>`; }).join(""));
     for (const e of field.querySelectorAll("[data-n]")) e.classList.toggle("win", !!last && Number(e.dataset.n) === last.n);
     field.classList.toggle("off", !can()); hint();
     put($(".cd-stats"), stats());
-    const lock = $(".cd-locker"); lock.textContent = p.locked ? "🔒 Only this phone bets for you. Tap to open your chips on the board." : "🔓 Your chips on the board are open. Tap to bet from this phone only.";
+    const lock = $(".cd-locker"); lock.textContent = p.free ? "Your chips on the board count at once. Tap to be asked here first." : "This phone asks you about every chip moved on the board. Tap to let them count at once.";
   }
   const timer = setInterval(() => view?.phase === "bet" && remainingMs(info, "bets") !== null && draw(), 500);
   return {
@@ -103,6 +116,8 @@ export function mount(root, ctx) {
       view = v; info = i;
       if (value > v.points) value = [...VALUES].reverse().find((x) => x <= v.points) ?? 10;
       if (events.some((e) => e.name === "landed") && (v.last?.net[v.seat] ?? 0) > 0) ctx.vibrate?.([60, 40, 60]);
+      if (events.some((e) => e.name === "closing") && !v.players.find((p) => p.seat === v.seat)?.done) ctx.vibrate?.([80, 60, 80]);
+      if (events.some((e) => e.name === "dropped" && e.data.seats.includes(v.seat))) ctx.toast?.("No more bets: chips you had not said yes to went back.");
       if (v.phase === "bet" && v.round !== round) { round = v.round; if (round > 1) ctx.vibrate?.(30); }
       draw();
     },

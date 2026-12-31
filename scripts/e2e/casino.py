@@ -1,7 +1,7 @@
 """Browser check for Casino on a real Table Host: the board and two phones (390 and 320 px) with AI players.
 
-  - a chip dragged from a player's own tray lies where it is let go; chips on the cloth, another player's too, can't be moved;
-  - a tray locked on the phone bets no more on the board;
+  - a chip dragged or tapped onto the cloth, or on from there, waits for a yes on its player's phone; no leaves all as it was;
+  - two hands drag two chips at once; an AI player's chips stay where they are; whoever trusts the board isn't asked;
   - the ball runs and comes to rest in the pocket of the number that is then paid, in both looks;
   - a free seat on the board invites an AI player, and somebody with a phone, into the running game;
   - the phone keeps to its width, bets with a tap, and shows what has been; no error on any page.
@@ -62,30 +62,56 @@ def main():
             board.wait_for_timeout(900)
             before = board.evaluate(CHIPS)
 
-            # From the own tray onto a number. (The chip floats 46 px above the finger.)
+            # From the own tray onto a number: a proposal, until the phone says yes. (The chip floats 46 px above the finger.)
             x, y = mid(cell(17))
             pull(board, mid(tray("Klaus").locator("[data-v='100']")), (x, y + 46))
+            board.locator(".cs-chips .cs-chip.ask").wait_for()
+            klaus.locator(".cd-ask", has_text="100 on 17").wait_for()
+            assert view(klaus) == "1000", "a chip counts before the player said yes"
+            klaus.screenshot(path=f"{OUT}/ask.png")
+            klaus.click(".cd-ask [data-yes=yes][data-ask]")
             wait(lambda: view(klaus) == "900", 4, "the bet to count")
-            klaus.locator(".cd-hint").get_by_text("17").wait_for()
-            board.wait_for_timeout(400)
-            assert board.evaluate(CHIPS) == before + 1
-            # What lies there can't be taken off again, by nobody.
-            pull(board, (x, y), (x + 300, y + 200))
-            pull(board, mid(board.locator(".cs-chips .cs-chip").first), (900, 850))
+            wait(lambda: board.locator(".cs-chips .cs-chip.ask").count() == 0, 4, "the chip to lie still")
+            # Moved on to red by a finger, no; and again, yes. Meanwhile the old bet stays, faintly.
+            own = board.locator(f".cs-chips .cs-chip.own[data-seat='{seat['Klaus']}']")
+            red = mid(board.locator(".cs-cell em.red"))
+            for answer, lies in (("no", "17"), ("yes", "red")):
+                pull(board, mid(own), (red[0], red[1] + 46))
+                klaus.locator(".cd-ask", has_text="Move 100 from 17 to Red").wait_for()
+                wait(lambda: board.locator(".cs-chips .leaving").count() == 1, 3, "the old bet, faintly")
+                board.wait_for_timeout(300)
+                board.screenshot(path=f"{OUT}/asking.png")
+                klaus.click(f".cd-ask [data-yes={answer}][data-ask]")
+                wait(lambda: own.count() == 1 and own.get_attribute("data-spot") == lies, 4, f"the chip on {lies} after {answer}")
+            # Two hands at once: two players each drag a chip of their own.
+            cdp = board.context.new_cdp_session(board)
+            hands = [(mid(tray("Klaus").locator("[data-v='10']")), mid(cell(5))), (mid(tray("Mira").locator("[data-v='50']")), mid(cell(32)))]
+            at = lambda k: [{"x": a_[0] + (b_[0] - a_[0]) * k, "y": a_[1] + (b_[1] + 46 - a_[1]) * k, "id": i} for i, (a_, b_) in enumerate(hands)]
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": at(0)})
+            for k in range(1, 9):
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": at(k / 8)})
+                board.wait_for_timeout(16)
+            assert board.locator(".cs-held .cs-chip").count() == 2, "two chips in two hands"
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            klaus.locator(".cd-ask", has_text="10 on 5").wait_for()
+            mira.locator(".cd-ask", has_text="50 on 32").wait_for()
+            klaus.click(".cd-ask [data-yes=no][data-ask]")
+            mira.click(".cd-ask [data-yes=no][data-ask]")
+            wait(lambda: board.locator(".cs-chips .ask").count() == 0, 4, "both chips to go back")
+            # Another player's phone is not asked, and an AI player's chips stay where they are.
+            other = board.locator(".cs-chips .cs-chip:not(.own)").first
+            was = other.get_attribute("data-spot"), board.evaluate(CHIPS)
+            pull(board, mid(other), (900, 850))
             board.wait_for_timeout(300)
-            assert board.evaluate(CHIPS) == before + 1 and view(klaus) == "900", "a chip on the cloth was moved"
-            # A tap on a chip, then on the cloth; the arrow takes it back.
+            assert (other.get_attribute("data-spot"), board.evaluate(CHIPS)) == was, "an AI player's chip was moved"
+            # A tap on a chip, then on the cloth; whoever trusts the board isn't asked.
+            mira.locator(".cd-locker").click()
+            tray("Mira").locator("[data-do=done]").wait_for()
             tray("Mira").locator("[data-v='50']").click()
             cell(8).click()
             wait(lambda: view(mira) == "950", 4, "the tapped bet")
             tray("Mira").locator("[data-do=undo]").click()
             wait(lambda: view(mira) == "1000", 4, "the bet to come back")
-            # Locked on the phone: the tray does nothing on the board any more.
-            mira.locator(".cd-locker").click()
-            board.locator(".cs-lock").wait_for()
-            pull(board, mid(tray("Mira").locator("[data-v='50']")), (x, y + 46))
-            board.wait_for_timeout(300)
-            assert view(mira) == "1000", "a locked tray bet all the same"
             # The phone bets with a tap; near a line it is for both numbers.
             mira.locator(".cd-cloth").scroll_into_view_if_needed()
             r = mira.locator(".cd-cloth [data-n='20']").bounding_box()
@@ -130,7 +156,7 @@ def main():
 
             for n in range(2):
                 board.locator(".cs-hub [data-do=spin]").click()
-                board.locator(".cs-sign.near", has_text="No more bets").wait_for(timeout=9000)
+                board.locator(".cs-sign.near", has_text="No more bets").wait_for(timeout=12000)
                 if n == 0:
                     board.wait_for_timeout(3500)
                     board.screenshot(path=f"{OUT}/run.png")

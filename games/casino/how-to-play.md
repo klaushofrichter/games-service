@@ -4,16 +4,16 @@ Roulette for up to eight: whoever has the most points after the last spin wins. 
 
 ## In short
 
-- Drag chips from your tray onto the cloth, or tap them on your phone. Everybody bets at the same time.
-- Tap the tick when you are ready. When all are ready the wheel turns and the ball runs.
+- Drag chips on the board, several of you at once, and say **Yes** on your phone. Or bet on the phone alone.
+- Tap **I’m ready**. When all are ready the wheel turns and the ball runs.
 - One number pays 35 to 1, red or black 1 to 1. The fewer numbers a bet covers, the more it pays.
 - Most points after the last spin wins.
 
 ## Your bets
 
-**On the board** your chips lie in the tray in front of you. Drag one onto the cloth; the numbers it is for light up. Or tap a chip, then the cloth. The arrow in your tray takes your last chip back, or puts down the same bets as in the round before when you have none yet.
+**On the board** your chips lie in the tray in front of you. Drag one onto the cloth; the numbers it is for light up. Changed your mind? Drag a chip that lies there to another place, or off the cloth. Two taps do the same: on the chip, then where it should go. The arrow in your tray takes your last chip back, or puts down the bets of the round before.
 
-**What lies on the cloth can't be touched on the board**, so nobody moves another player's chips. If you want to be quite sure, lock your tray on your phone: then only your phone bets for you.
+**Your phone asks** about everything that was done with your chips on the board: *Move 50 from Black to Red?* Until you say yes the chip only lies there in a pulsing ring, and all stays as it was. So everybody may reach across the table, and nobody can bet for you. If you don't want to be asked, turn it off at the bottom of the phone's page.
 
 **On your phone** choose a chip, then tap the cloth. Hold your finger down to see what a chip there is for.
 
@@ -31,7 +31,7 @@ A bet that wins comes back with what it pays. **Zero** is neither red nor black,
 
 ## The spin
 
-When everybody is ready the ball sets out by itself. **Spin** in the middle of the wheel does it sooner: whoever still bets has five seconds more. The number is chance's alone; it doesn't matter who taps.
+When everybody is ready the ball sets out by itself. **Spin** in the middle of the wheel does it sooner: whoever still bets has eight seconds more. When the board says **No more bets**, chips without a yes go back. The number is chance's alone; it doesn't matter who taps.
 
 ## When the points run out
 
@@ -63,4 +63,5 @@ Nobody plays roulette better than anybody else, so they have no levels, only hab
 | Most on one spot, for each player | 500 | The largest bet |
 | Seconds to bet (0 = until all are ready) | 0 | With a time, the wheel turns when it is over |
 | Next spin after seconds (0 = wait) | 6 | With 0, somebody taps *Next spin* |
+| Chips moved on the board need a yes on the phone | on | Off: they count at once, for everybody |
 | The house lends points to whoever runs out | on | See *When the points run out* |

@@ -49,7 +49,12 @@
 .cs-tray.own { pointer-events: auto; } .cs-tray .cs-chip { position: static; margin: 0; width: 56px; height: 56px; touch-action: none; flex: none; } .cs-tray .cs-chip span { font-size: 16px; } .cs-tray.own .cs-chip { cursor: grab; }
 .cs-tray .cs-chip.off { opacity: .25; } .cs-tray.ready .cs-chip { filter: brightness(.55); } .cs-chip.armed { outline: 4px solid var(--hi); outline-offset: 3px; }
 .cs-tray button { width: 50px; height: 50px; min-height: 50px; padding: 0; border-radius: 50%; border: 1.5px solid var(--gold); background: rgba(0, 0, 0, .45); color: var(--hi); display: grid; place-items: center; box-shadow: none; } .cs-tray button:disabled { opacity: .3; } .cs-tray button.on { background: var(--gold); color: #17100a; opacity: 1; }
-.cs-lock { width: 50px; display: grid; place-items: center; color: var(--gold); }
+.cs-phone { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); opacity: .7; } .cs-phone.on { background: var(--gold); color: #17100a; opacity: 1; } .cs-phone.ask { opacity: 1; color: var(--hi); animation: cs-ask 1s ease-in-out infinite alternate; }
+/* What a finger did waits for the player's yes: half there, in a pulsing ring. */
+.cs-chips .cs-chip.own { pointer-events: auto; cursor: grab; touch-action: none; } .cs-chips .cs-chip.taken { opacity: .25; }
+.cs-chips .cs-chip.ask { opacity: .72; box-shadow: none; } .cs-chips .cs-chip.ask::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px dashed var(--c); filter: drop-shadow(0 0 3px #000); animation: cs-ask .8s ease-in-out infinite alternate, cs-turn 6s linear infinite; }
+.cs-chips .cs-chip.leaving { opacity: .3; filter: grayscale(.4); } .cs-asks { animation: cs-ask .8s ease-in-out infinite alternate; }
+@keyframes cs-ask { from { opacity: 1; scale: 1.08; } to { opacity: .45; scale: .96; } } @keyframes cs-turn { to { rotate: 360deg; } }
 .cs-held .cs-chip { width: 62px; height: 62px; margin: -31px 0 0 -31px; box-shadow: 0 22px 26px rgba(0, 0, 0, .55), inset 0 2px 5px rgba(255, 255, 255, .5); } .cs-held .cs-chip span { font-size: 18px; } .cs-held { z-index: 9; }
 .cs-seats .kit-plate { min-width: 300px; padding: 9px 20px 9px 112px; text-align: left; border: 1.5px solid var(--gold); background: var(--plate); border-radius: 50px; box-shadow: 0 6px 18px rgba(0, 0, 0, .6); }
 .cs-seats .kit-plate.away { border-style: dashed; }
