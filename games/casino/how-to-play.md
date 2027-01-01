@@ -51,7 +51,7 @@ New players can sit down during the game: a tap on a free seat on the board invi
 
 ## Your picture
 
-You get a picture when you sit down. Tap it on your phone to choose another one that nobody has.
+You get a picture when you sit down. Tap it on your phone to choose another one that nobody has; each look has its own twenty-two guests.
 
 ## Two looks
 

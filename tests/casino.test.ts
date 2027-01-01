@@ -1,10 +1,10 @@
 // Casino: the cloth, the ball's run, the rules, the AI players, and people who come later.
 import { beforeAll, describe, expect, it } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf, whoBet } from "../games/casino/assets/spots.js";
 import { PUSHED, rollAngle, rollSpeed, run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
-import { CHARACTERS, FACES } from "../games/casino/people.ts";
+import { CHARACTERS, faceFor, FACES, suits } from "../games/casino/people.ts";
 import { betsOf } from "../games/casino/ai/agent.ts";
 import type { State } from "../games/casino/rules.ts";
 import { SPIN_MS } from "../games/casino/rules.ts";
@@ -233,9 +233,32 @@ describe("people", () => {
     expect(expectReplay(game, rt)).toBe(true);
   });
   it("have a picture in each look for every way to bet, a man and a woman", () => {
-    expect(FACES.length).toBe(2 * CHARACTERS.length);
+    expect(FACES.length).toBe(2 * CHARACTERS.length + 6); // six characters have a second one (D-578)
+    expect(new Set(FACES).size).toBe(FACES.length);
+    // The phone offers the same ones.
+    const phone = readFileSync(join(import.meta.dirname, "../games/casino/deck.js"), "utf8"); for (const f of FACES.filter((x) => x.endsWith("2"))) expect(phone, f).toContain(`"${f}"`);
+    // Among the names the table gives, each of them sits down, in its own character and as its name suits.
+    const names = "Anna Bea Ben Bob Cleo Emma Finn Ida Jack Lena Leo Lisa Max Mia Nora Noah Otto Paul Rosa Sam Sara Theo Tom Zoe".split(" ");
+    const came = new Set(names.flatMap((n) => CHARACTERS.map((c) => { const f = faceFor(`${n} (AI)`, 0, [], c); expect(f.startsWith(`${c}-${suits(n, 0)}`), `${n} ${f}`).toBe(true); return f; })));
+    expect([...came].sort()).toEqual([...FACES].sort());
     for (const look of ["velvet", "silver"]) for (const f of FACES) expect(existsSync(join(import.meta.dirname, `../games/casino/assets/${look}/${f}.webp`)), `${look} ${f}`).toBe(true);
   });
+});
+
+it("an AI player asks for its picture once, whichever of its character's it gets, and then bets", () => {
+  const names = "Anna Bea Ben Bob Cleo Emma Finn Ida Jack Lena Leo Lisa Max Mia Nora Noah Otto Paul Rosa Sam Sara Theo Tom Zoe".split(" ");
+  const got = new Set<string>();
+  for (const name of names) for (const character of CHARACTERS) {
+    const { rt, clock } = start(game, 2, { rounds: 1 }, 3, {}, [seats(1)[0]!, { ...seats(2, "ai")[1]!, name: `${name} (AI)` }]);
+    const answer = () => game.def.ai!(rt.view(1), 1, { random: () => 0.5, randomInt: () => 1, signal: new AbortController().signal, deadline: 0 } as any, { character }) as any;
+    let asked = 0;
+    for (let m = answer(); m?.name === "sit" && asked < 3; m = answer()) { asked++; expect((rt.submit(1, m, "ai") as any).ok).toBe(true); }
+    expect(asked, `${name}, ${character}`).toBeLessThan(2);
+    while (!state(rt).players[1]!.awake && clock.advance());
+    expect(answer().name, `${name}, ${character}`).toBe("plan");
+    got.add(state(rt).players[1]!.face);
+  }
+  expect([...got].filter((f) => f.endsWith("2")).length).toBeGreaterThan(4); // (the person at the table has one of all the pictures)
 });
 
 it("some characters go for the win on the last spin, with what it takes and no more; the leader rests, and the careful stay careful", () => {

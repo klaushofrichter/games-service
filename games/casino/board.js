@@ -239,6 +239,8 @@ export function mount(root, ctx) {
     clearTimeout(forget);
     asking = spot && spot.id !== asking ? spot.id : null;
     if (!asking) delete $(".cs-info").dataset.at;
+    // One thing at a time stands out: what was tapped in the slip gives way to the field (Klaus; the other way round the note goes).
+    if (asking && slip.at !== null) { slip.at = null; bill(); }
     glow();
     if (asking) forget = setTimeout(() => tell(null), 5000);
     drawInfo();
