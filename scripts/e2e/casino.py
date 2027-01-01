@@ -276,7 +276,7 @@ def main():
             free = klaus.locator(".cd-sheet [data-face]:not([disabled]):not(.own)").first
             face = free.get_attribute("data-face")
             free.click()
-            board.locator(f".cs-face[src*='{face}']").wait_for()
+            board.locator(f".cs-face[src*='{face}.webp']").wait_for()
             for d, n in ((klaus, "klaus"), (mira, "mira")):
                 d.evaluate("scrollTo(0, 0)")
                 d.screenshot(path=f"{OUT}/{n}-bets.png", full_page=True)

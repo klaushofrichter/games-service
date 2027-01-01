@@ -245,6 +245,22 @@ describe("people", () => {
   });
 });
 
+it("an AI player asks for its picture once, whichever of its character's it gets, and then bets", () => {
+  const names = "Anna Bea Ben Bob Cleo Emma Finn Ida Jack Lena Leo Lisa Max Mia Nora Noah Otto Paul Rosa Sam Sara Theo Tom Zoe".split(" ");
+  const got = new Set<string>();
+  for (const name of names) for (const character of CHARACTERS) {
+    const { rt, clock } = start(game, 2, { rounds: 1 }, 3, {}, [seats(1)[0]!, { ...seats(2, "ai")[1]!, name: `${name} (AI)` }]);
+    const answer = () => game.def.ai!(rt.view(1), 1, { random: () => 0.5, randomInt: () => 1, signal: new AbortController().signal, deadline: 0 } as any, { character }) as any;
+    let asked = 0;
+    for (let m = answer(); m?.name === "sit" && asked < 3; m = answer()) { asked++; expect((rt.submit(1, m, "ai") as any).ok).toBe(true); }
+    expect(asked, `${name}, ${character}`).toBeLessThan(2);
+    while (!state(rt).players[1]!.awake && clock.advance());
+    expect(answer().name, `${name}, ${character}`).toBe("plan");
+    got.add(state(rt).players[1]!.face);
+  }
+  expect([...got].filter((f) => f.endsWith("2")).length).toBeGreaterThan(4); // (the person at the table has one of all the pictures)
+});
+
 it("some characters go for the win on the last spin, with what it takes and no more; the leader rests, and the careful stay careful", () => {
   const { rt } = start(game, 2, { rounds: 1 }, 5), v = rt.view(0) as any;
   const at = (points: number, who: any, salt: number) => betsOf({ ...v, players: v.players.map((p: any) => (p.seat === 1 ? { ...p, points } : p)) }, 0, who, salt);

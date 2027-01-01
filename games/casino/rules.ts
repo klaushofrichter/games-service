@@ -483,9 +483,9 @@ export default defineGame<State>({
   ai(view, seat, ctx, options) {
     const v = view as View, me = v.players.find((p) => p.seat === seat), who = CHARACTERS.includes(options.character as CharacterId) ? (options.character as CharacterId) : "cautious";
     if (!me) return null;
-    // The picture of its character, once; when somebody has that, it keeps what it got.
+    // A picture of its character (the first or the second one), once; when others have those, it keeps what it got.
     const own = `${who}-${suits(me.name, seat)}`;
-    if (me.face !== own && !v.players.some((p) => p.face === own)) return { name: "sit", payload: { character: who } };
+    if (!me.face.startsWith(own) && FACES.some((f) => f.startsWith(own) && !v.players.some((p) => p.face === f))) return { name: "sit", payload: { character: who } };
     if (!v.myTurn) return null;
     const salt = v.round * 101 + seat * 17 + Math.floor(ctx.random() * 1e6);
     return { name: "plan", payload: { steps: v.mine.length ? thoughtOf(v, seat, who, salt) : planOf(v, seat, who, salt) } };
