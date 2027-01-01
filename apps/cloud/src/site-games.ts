@@ -342,7 +342,7 @@ export const GAME_PAGES: GamePage[] = [
   },
   {
     id: "casino", from: "built-in",
-    video: { youtubeId: "DRfDKwZBevI", title: "Casino in one minute" }, // (D-571)
+    video: { youtubeId: "DRfDKwZBevI", title: "Casino in one minute, on the Game Table" }, // (D-571)
     line: "Roulette for eight, in velvet and brass or as a black and white film.",
     lede: "An evening at a large roulette table, for up to eight. Drag your chips onto the cloth, several of you at once, or bet on your phone. Then the ball runs: past the stops, down to the wheel, over the frets and into a pocket, by the laws of physics. After every spin the cloth looks back at who bet what and won what, and at the end of the evening a panel shows the winner, everybody's points and what the house made of it. There are two looks to choose from: Velvet, a salon on the Riviera in the 1960s, and Silver screen, a night club in a film of the 1940s, each with its own wheel, guests and music. AI players with eight characters take the empty seats, and people can still sit down while the game runs. Points only, never money. The art and the music are AI generated, made with Higgsfield.",
     links: [{ href: `${W}Roulette`, label: "Roulette on Wikipedia", note: "The wheel, the bets and what each pays." }],
