@@ -5,7 +5,7 @@ phone that opens it gets the name form. It also may not warn that the address do
 """
 import json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
-from common import REPO, call, start_table, wait, wait_http, watch, errors
+from common import REPO, call, start_table, wait_http, watch, errors
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)

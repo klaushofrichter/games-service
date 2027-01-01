@@ -37,14 +37,14 @@ import { answered, handedOver, handOver, platforms } from "./platform-update.ts"
 const OWNER = "klaushofrichter";
 /** Downloaded at every start, no sign-in (D-284): extra-games, minor-games, and synth-game (FM-1 Synth, a solo game). */
 /** Public game repositories, downloaded without a sign-in and shown as public; ge150pro-game since D-365, smartbox-game since D-388, minor-games since D-458. */
-const ALL_PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/minor-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`, `${OWNER}/smartbox-game`];
+export const ALL_PUBLIC_REPOS = [`${OWNER}/extra-games`, `${OWNER}/minor-games`, `${OWNER}/synth-game`, `${OWNER}/ge150pro-game`, `${OWNER}/smartbox-game`];
 /**
  * The public repositories a start downloads: all of them, or only those GAME_TABLE_PUBLIC_REPOS names (owner/name,
  * separated by spaces or commas), as a table image with a fixed set of games does (the USB stick, D-414). It can only
  * leave public repositories out, never add one; the others stay public (shown and linked as public).
  */
 /** On the USB stick (GAME_TABLE_ON=usb-stick): this list, which comes with the platform, not the stick's own (D-502). */
-export const STICK_REPOS = ["extra-games", "minor-games", "synth-game", "ge150pro-game", "smartbox-game"].map((r) => `${OWNER}/${r}`);
+export const STICK_REPOS = ALL_PUBLIC_REPOS;
 export function publicRepos(named = process.env.GAME_TABLE_ON === "usb-stick" ? STICK_REPOS.join(" ") : process.env.GAME_TABLE_PUBLIC_REPOS): string[] {
   const want = (named ?? "").split(/[\s,]+/).filter(Boolean).map((r) => r.toLowerCase());
   return want.length ? ALL_PUBLIC_REPOS.filter((r) => want.includes(r.toLowerCase())) : [...ALL_PUBLIC_REPOS];
@@ -279,7 +279,7 @@ async function getNew(url: string, headers: Record<string, string> = {}, etag?: 
     } catch (e) {
       last = e;
       if ((e as { final?: boolean }).final) break;
-      await new Promise((ok) => setTimeout(ok, 2000 * attempt));
+      if (attempt < 3) await new Promise((ok) => setTimeout(ok, 2000 * attempt));
     }
   }
   throw last;

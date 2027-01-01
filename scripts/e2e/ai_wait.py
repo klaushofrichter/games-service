@@ -10,9 +10,9 @@ A Table Host of its own on port 8093 with the test games. A board and one phone;
   - no browser console error.
   python3 scripts/e2e/ai_wait.py out/
 """
-import os, sys, time
+import os, sys
 from playwright.sync_api import sync_playwright
-from common import REPO, errors, join_deck, start_table, table_api, wait, watch
+from common import REPO, errors, join_deck, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -38,9 +38,7 @@ def start_race(board, deck, think_ms, target):
     a("POST", "/game/select", {"gameId": "think-race", "settings": {"target": target}})
     ai = a("POST", "/ai", {})["playerId"]
     a("POST", f"/players/{ai}/ai-options", {"options": {"thinkMs": think_ms}})
-    deck.click("#ready")
-    wait(lambda: all(p["ready"] for p in a("GET", "/state")["players"]), 5, "everyone ready")
-    a("POST", "/game/start", {})
+    start_game([deck], a, 5)
     return ai
 
 

@@ -6,6 +6,7 @@
 //   - GAME_PAGES below: what the website says about each game in its own words, and its links.
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { rasterSize } from "../../../packages/protocol/src/picture-size.ts";
 import { esc } from "./auth.ts";
 import { newsDate, newsHref, publishedNews } from "./site-news.ts";
 import { FOUR_IN_A_ROW_PROMPT, type Prompt, promptHtml } from "./site-prompts.ts";
@@ -57,6 +58,8 @@ export interface GamePage {
   lede: string;
   /** What the game keeps on the table (its data, `storage` in the manifest), in a few words. */
   keeps?: string;
+  /** What the repository holds besides the game's code, manifest and rules: added to its link's note. */
+  repoNote?: string;
   /** Links to other websites about the game, beside its repository. */
   links: GameLink[];
   /** News articles about it (their ids): linked once they are out, by themselves (D-495). */
@@ -372,6 +375,7 @@ export const GAME_PAGES: GamePage[] = [
   },
   {
     id: "fm1-synth", from: "synth",
+    repoNote: ", with the emulator built in",
     // Klaus's own video (D-366), like Skat's.
     video: { youtubeId: "1TUPg8MP-4A", title: "FM-1 Synth on the Game Table" },
     line: "Not quite a game: the M-VAVE FM-1 or the SMK-37 synthesizer, emulated on the board.",
@@ -635,7 +639,7 @@ function carousel(name: string, shots: Shot[]): string {
 }
 
 function linkList(d: SiteGameData, page: GamePage): string {
-  const repo: GameLink = { href: `${GH}${d.repo}/tree/main/${d.path}`, label: `${d.name} on GitHub`, note: `The game's code, manifest and rules in ${d.repo}${page.id === "fm1-synth" ? ", with the emulator built in" : ""}.` };
+  const repo: GameLink = { href: `${GH}${d.repo}/tree/main/${d.path}`, label: `${d.name} on GitHub`, note: `The game's code, manifest and rules in ${d.repo}${page.repoNote ?? ""}.` };
   // The game's questions and answers on this website first (D-430): a link of the same tab, without the arrow.
   const faq = page.faq ? [`<li><a href="${faqPath(page.id)}">Questions and answers</a><p>${esc(`What players ask about ${d.name}: what the phone shows, and what happens on the board.`)}</p></li>`] : [];
   const news = publishedNews().filter((e) => page.news?.includes(e.id)).map((e) => `<li><a href="${newsHref(e)}">${esc(e.title)}</a><p>${esc(`An article in the news of ${newsDate(e.date)}.`)}</p></li>`);
@@ -727,23 +731,8 @@ export function pictureSize(file: Buffer, name: string): { width: number; height
     else if (!width) width = (height * bw) / bh;
     return width > 0 && height > 0 ? { width: Math.round(width), height: Math.round(height) } : null;
   }
-  if (file.subarray(1, 4).toString("latin1") === "PNG") return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
-  if (file[0] === 0xff && file[1] === 0xd8) {
-    // JPEG: from marker to marker to the frame's header (SOF0 to SOF15, without the tables C4, C8 and CC).
-    for (let i = 2; i + 9 < file.length && file[i] === 0xff; i += 2 + file.readUInt16BE(i + 2)) {
-      const m = file[i + 1]!;
-      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { width: file.readUInt16BE(i + 7), height: file.readUInt16BE(i + 5) };
-    }
-    return null;
-  }
   if (file.subarray(0, 3).toString("latin1") === "GIF") return { width: file.readUInt16LE(6), height: file.readUInt16LE(8) };
-  if (file.subarray(8, 12).toString("latin1") === "WEBP") {
-    const kind = file.subarray(12, 16).toString("latin1");
-    if (kind === "VP8X") return { width: 1 + file.readUIntLE(24, 3), height: 1 + file.readUIntLE(27, 3) };
-    if (kind === "VP8 ") return { width: file.readUInt16LE(26) & 0x3fff, height: file.readUInt16LE(28) & 0x3fff };
-    if (kind === "VP8L") { const b = file.readUInt32LE(21); return { width: 1 + (b & 0x3fff), height: 1 + ((b >> 14) & 0x3fff) }; }
-  }
-  return null;
+  return rasterSize(file);
 }
 
 /** The tallest a picture of the rules stands on the page, in CSS pixels. */

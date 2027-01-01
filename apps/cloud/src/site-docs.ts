@@ -38,7 +38,7 @@ async function siteDoc(path: SiteDocPath): Promise<SiteDoc> {
   return compileDoc(path, await readFile(docFile(path), "utf8"));
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 /** The page site-pages/doc.html with a guide in it. */
 export async function fillDoc(path: SiteDocPath, page: string): Promise<string> {
   const doc = await siteDoc(path), file = SITE_DOCS[path]!.get;

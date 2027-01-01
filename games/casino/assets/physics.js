@@ -8,6 +8,7 @@ export const WHEELS = {
 };
 const STEP = (2 * Math.PI) / 37, DT = 1 / 480, BALL = 0.021, TAU = 2 * Math.PI;
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const STUDS = Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) * (TAU / 8); return [Math.cos(a), Math.sin(a)]; });
 const mod = (x, m) => ((x % m) + m) % m;
 
 /** One run on a wheel. `rotor0`: how it stands; `from`: a ball that runs already, { th, w }. Gives a sample every 1/120 s: [ball angle, radius, height, rotor angle], and what was hit. */
@@ -33,13 +34,17 @@ export function run(seed, rotor0, wheel = "velvet", from = null) {
       // Down the slope, past the studs.
       vr += (r * w * w * 0.75 - G * 0.62) * DT;
       w -= 0.25 * w * DT;
-      for (let i = 0; i < 8; i++) {
-        const a = (i + 0.5) * (TAU / 8), dx = r * Math.cos(th) - R.stud * Math.cos(a), dy = r * Math.sin(th) - R.stud * Math.sin(a), d = Math.hypot(dx, dy), min = BALL + 0.017;
+      // (Only a ball beside their ring, and low, is looked at: this runs hundreds of times for one spin.)
+      const min = BALL + 0.017;
+      if (z < 0.05 && Math.abs(r - R.stud) < min + 0.001) for (const [ca, sa] of STUDS) {
+        const dx = r * Math.cos(th) - R.stud * ca, dy = r * Math.sin(th) - R.stud * sa;
+        if (Math.abs(dx) > min || Math.abs(dy) > min) continue;
+        const d = Math.hypot(dx, dy);
         if (d < min && z < 0.05) {
           let vx = vr * Math.cos(th) - r * w * Math.sin(th), vy = vr * Math.sin(th) + r * w * Math.cos(th);
           const j = (rnd() - 0.5) * 0.9, nx = (dx * Math.cos(j) - dy * Math.sin(j)) / d, ny = (dx * Math.sin(j) + dy * Math.cos(j)) / d, vn = vx * nx + vy * ny;
           if (vn < 0) { const e = 1.45 + rnd() * 0.2; vx -= e * vn * nx; vy -= e * vn * ny; vz = Math.min(0.7, 0.12 + Math.abs(vn) * 0.28); z = Math.max(z, 0.003); hits.push([t, "stud", Math.min(1, Math.abs(vn) / 1.6)]); }
-          const x = R.stud * Math.cos(a) + (dx / d) * min, y = R.stud * Math.sin(a) + (dy / d) * min;
+          const x = R.stud * ca + (dx / d) * min, y = R.stud * sa + (dy / d) * min;
           r = Math.hypot(x, y); th = Math.atan2(y, x); vr = (vx * x + vy * y) / r; w = (vy * x - vx * y) / (r * r);
         }
       }

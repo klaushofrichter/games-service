@@ -10,7 +10,7 @@ Starts its own table host.
 """
 import json, os, sys, tempfile, zipfile
 from playwright.sync_api import sync_playwright
-from common import api, errors, join_deck, start_table, wait, watch
+from common import api, errors, join_deck, start_game, start_table, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -44,9 +44,7 @@ try:
         join_deck(phone, t("GET", "/join")["url"], "Ann")
         t("POST", "/ai", {})
         t("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 3, "roundSeconds": 0}})
-        phone.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in t("GET", "/state")["players"]), 10, "everyone ready")
-        t("POST", "/game/start", {})
+        start_game([phone], t)
         for rnd in range(1, 4):
             phone.wait_for_selector("[data-guess=heads]:not([disabled])", timeout=15000)
             phone.click("[data-guess=heads]")

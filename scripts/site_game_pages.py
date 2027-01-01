@@ -26,7 +26,8 @@ REPO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(HERE, "e2e"))
 from PIL import Image  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import call, join_phone, pick_game, public_games, reset as reset_table, start_table, wait  # noqa: E402
+from common import join_phone, pick_game, public_games, reset as reset_table, start_table, table_api, wait  # noqa: E402
+from site_recipes import HIDE_DEV, cp_turn, ne_order  # noqa: E402
 
 ARGS = [x for x in sys.argv[3:] if not x.startswith("--")]
 OPTS = dict(x[2:].split("=", 1) for x in sys.argv[3:] if x.startswith("--") and "=" in x)
@@ -49,16 +50,7 @@ BASE = f"http://127.0.0.1:{PORT}"
 FIRMWARE_MIRRORS = {
     "https://genkigenki.github.io/smk37/firmware/": "https://raw.githubusercontent.com/genkigenki/smk37/main/firmware/",
 }
-
-
-def a(method, path, body=None):
-    return call(BASE, method, "/api/v1" + path, body, {"x-table-key": "k"})
-
-
-# The board as on a table without the developer setting (D-118), which the AI-only games need here: no DEV tag on the
-# tools button and none of its brass; and no "Tap to turn the sound on" (D-195), which no one taps here.
-HIDE_DEV = """#tools-button.dev::after, #sound-hint { display: none !important; }
-  #tools-button.dev:not(:hover) { opacity: .6; color: var(--ink-soft, #cfd8d3); border-color: var(--felt-line); }"""
+a = table_api(BASE, "k")
 
 
 class Game:
@@ -453,7 +445,7 @@ def skat(g):
     g.reuse("skat-phone.webp", "Up to four rows of large cards on the phone; push one off the top.", "phone")
     g.prefs({"design": "english", "colours": "tournament", "back": "skylar"})
     g.start(0)
-    ph, end, shot = g.phones[0], time.time() + 300, False
+    ph, end = g.phones[0], time.time() + 300
     while time.time() < end:
         nxt = g.board.locator(".sk-go")
         if nxt.count():
@@ -581,23 +573,6 @@ def ge150_pro(g):
     g.new_board()
 
 
-def cp_turn(ph, place=True):
-    """Copper Pipes: on this phone's turn, pick a fitting and turn it until the preview keeps the front in play and out of the Boiler (else
-    the last one tried); then Place unless `place` is False (the route stays on show). As in site-screenshots.py."""
-    for i in range(ph.locator(".cpd-fit").count()):
-        ph.locator(".cpd-fit").nth(i).click()  # pick it (a second tap would turn it)
-        for _ in range(6):
-            time.sleep(0.25)  # the turn's animation, then the preview
-            say = ph.locator(".cpd-say").get_attribute("class") or ""
-            if not any(end in say for end in ("vented", "burst", "sealed")):  # (in play: no Boiler yet either)
-                if place:
-                    ph.locator(".cpd-place").click()
-                return
-            ph.locator(".cpd-right").click()
-    if place:
-        ph.locator(".cpd-place").click()
-
-
 def cp_laid(g):
     return g.board.locator(".cp-tiles > *").count()
 
@@ -674,45 +649,6 @@ def copper_pipes(g):
         time.sleep(0.4)
     time.sleep(2.5)
     g.shot("solo", "One player, for points: Klaus begins at once; the pile thermometer stands beside his scale.")
-
-
-def ne_order(ph):
-    """Nebula Express (extra-games): this phone's order for the round, as a simple player gives it: Fly the passengers
-    it can afford, else claim the first lane offered, else Recruit from the deck (Pass when booked out). False when the
-    phone has nothing to choose (locked in, or between rounds)."""
-    if not ph.locator(".ned-change").count() and ph.locator(".ned-back").count():
-        ph.locator(".ned-back").click()  # (a lock the rules refused leaves the phone on its order)
-    if ph.locator(".ned-change").count() or not ph.locator(".ned-tile").count():
-        return False
-    fly = ph.locator(".ned-tile.t-fly")
-    if fly.count() and fly.is_enabled():
-        fly.click()
-        pick = ph.locator(".ned-pickbtn:not([disabled])")
-        for i in range(min(pick.count(), 2)):
-            if pick.nth(i).is_enabled():
-                pick.nth(i).click()
-        if ph.locator(".ned-lock").is_enabled():
-            ph.locator(".ned-lock").click()
-            return True
-        ph.locator(".ned-back").click()
-    build = ph.locator(".ned-tile.t-build")
-    if build.count() and build.is_enabled():
-        build.click()
-        if ph.locator(".ned-lanerow").count():
-            ph.locator(".ned-lanerow").first.click()
-            if ph.locator(".ned-lock").is_enabled():
-                ph.locator(".ned-lock").click()
-                return True
-        ph.locator(".ned-back").click()
-    if ph.locator(".ned-tile.t-pass").count():
-        ph.locator(".ned-tile.t-pass").click()
-    else:
-        ph.locator(".ned-tile.t-recruit").click()
-        take = int(re.search(r"take (\d+)", ph.locator(".ned-h").inner_text()).group(1))
-        for _ in range(take):
-            ph.locator(".ned-port.deck").click()
-    ph.locator(".ned-lock").click()
-    return True
 
 
 def ne_round(ph):

@@ -33,7 +33,7 @@ fail the run; one that is gone does, so that this file and the document are brou
 """
 import json, os, sys, tempfile, time
 from playwright.sync_api import sync_playwright
-from common import device_relay, errors, join_deck, open_invite, pair_table, start_cloud, start_table, table_api, table_down, wait, watch
+from common import device_relay, errors, join_deck, open_invite, pair_table, start_cloud, start_game, start_table, table_api, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -134,9 +134,7 @@ class Table:
         for _ in range(ai):
             self.a("POST", "/ai", {})
         self.a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": rounds, "roundSeconds": 0}})
-        phone.locator("#ready").click()
-        wait(lambda: all(q["ready"] for q in self.a("GET", "/state")["players"] if q["seat"] is not None), 10, "everyone ready")
-        self.a("POST", "/game/start", {})
+        start_game([phone], self.a)
         phone.wait_for_selector("[data-guess=heads]")
 
     def ai_game(self):
@@ -251,8 +249,8 @@ def game(t):
 
 def end(t):
     # Twice: the board is on the screen when the game ends, and it moves there after the end.
+    home = t.home()
     for when in ("before", "after"):
-        home = t.home() if when == "before" else home
         if when == "before":
             ann = t.phone("Ann")
             screen = t.screen()
@@ -310,7 +308,6 @@ def handback(t):
     home.close()
     time.sleep(6)  # (a window that asked in the last 5 s counts as waiting)
     hand_back(screen, nobody="cancel")
-    asked = screen.locator(".dialog").inner_text() if screen.locator(".dialog").count() else ""
     time.sleep(0.5)
     assert what(screen) == "game", f"Cancel handed the board back: {shows(screen)}"
     if screen.locator(".overlay.settings [data-close-overlay]").count():
@@ -440,7 +437,7 @@ def restart(t):
     # The screen comes back by itself; the computer's window waits for "Show the board here" or a hand-back.
     wait(lambda: sum(has_board(x) for x in (home, screen)) == 1, 25, "one of the two to show the board after the restart")
     time.sleep(2)
-    seen = t.nobody_stuck("the table was started again", home, screen)
+    t.nobody_stuck("the table was started again", home, screen)
     print(f"  after a restart the board is on {'the screen' if has_board(screen) else 'the computer'}")
     # Finding D: a window the starter opens at a start would ask for the board too, and the first one has it.
     fresh = t.home()
@@ -684,7 +681,7 @@ def windows(t):
 
 
 def quit(t):
-    home = t.home()
+    t.home()
     screen = t.screen()
     wait(lambda: what(screen) == "lobby", 15, "the lobby on the screen")
     with table_down(grace=5):

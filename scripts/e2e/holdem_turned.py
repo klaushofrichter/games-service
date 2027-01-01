@@ -7,16 +7,16 @@ are covered by the shared cards or the words, everything is on the board, and wh
 """
 import json, os, sys
 from playwright.sync_api import sync_playwright
+from common import REPO
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MIME = {".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".mp3": "audio/mpeg"}
 
 
 def serve(route):
     path = route.request.url.split("x.test")[1].split("?")[0]
-    file = ROOT + (path if path.startswith("/games/") else "/apps/table-host/public" + path)
+    file = REPO + (path if path.startswith("/games/") else "/apps/table-host/public" + path)
     if path == "/":
         route.fulfill(body='<!doctype html><link rel=stylesheet href=/shared/theme.css><body style="margin:0"><div id=b style="position:absolute;inset:0;width:1920px;height:1080px"></div>', content_type="text/html")
     elif os.path.isfile(file):

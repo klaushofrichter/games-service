@@ -114,7 +114,7 @@ export function mount(root, ctx) {
         s.textContent = ai ? `${nameOf(v.turnSeat)} is thinking…` : `${nameOf(v.turnSeat)} to move`;
       }
     }
-    $(".ch-hint").textContent = v.result ? v.result.text : v.clockMissing ? "This table's software is too old for chess clocks: the game is played without." : v.color === null ? "" : "Move on the board: tap a piece, then where it goes.";
+    $(".ch-hint").textContent = v.result ? v.result.text : v.color === null ? "" : "Move on the board: tap a piece, then where it goes.";
     drawActions();
     const pairs = movePairs(v.sans, v.engines);
     const last = v.sans.length - 1;

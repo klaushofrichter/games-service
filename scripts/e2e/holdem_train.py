@@ -11,7 +11,7 @@ A Table Host of its own (port 8152): Ann and Ben with a phone each, nobody else,
 - The result says who won and why to both sides of the table; the pot goes home; a player shows cards after a fold.
 - The players' window has the ranking; a portrait chosen on the phone is on the board; the card design goes to the phones.
 """
-import os, sys, time
+import os, sys
 from playwright.sync_api import sync_playwright
 from common import errors, join_phone, start_game, start_table, table_api, wait, watch
 

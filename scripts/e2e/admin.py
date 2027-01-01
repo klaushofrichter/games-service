@@ -21,7 +21,6 @@ PORT = int(os.environ.get("ADMIN_E2E_PORT", "8093"))
 CLOUD = f"http://127.0.0.1:{PORT}"
 SECRET = "e2e-cookie-secret-" + "0" * 40
 ADMIN_EMAIL = "admin@example.com"
-errors = []
 
 
 def b64u(b):

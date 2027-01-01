@@ -8,7 +8,7 @@ The east arrow faces the game east: the table's facing and the game's `info.fron
 """
 import os, sys, re
 from playwright.sync_api import sync_playwright
-from common import REPO, errors, join_deck, start_table, table_api, wait, watch
+from common import REPO, errors, join_deck, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -40,9 +40,7 @@ try:
         join_deck(ann, a("GET", "/join")["url"], "Ann")
         a("POST", "/game/select", {"gameId": "duel"})
         a("POST", "/ai", {})
-        ann.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in a("GET", "/state")["players"]), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([ann], a)
         wait(lambda: a("GET", "/state")["phase"] == "active", 10, "the game running")
         board.wait_for_selector("#lobby-button:not([hidden])")
 

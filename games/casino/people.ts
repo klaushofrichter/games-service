@@ -1,11 +1,9 @@
 // Who sits at the table: eight ways to bet, each with a man and a woman, six of them with a second one (D-578), once for
 // each look (assets/velvet, assets/silver). The state keeps "<character>-m", "-w", "-m2" or "-w2"; the look says which
 // of the two pictures that is.
-export const CHARACTERS = ["cautious", "colours", "numbers", "sectors", "system", "roller", "follower", "lucky"] as const;
+import { CHARACTERS, FACES } from "./assets/table.js";
+export { CHARACTERS, FACES };
 export type CharacterId = (typeof CHARACTERS)[number];
-/** The second ones, three men and three women; the phone's list has them, too (deck.js). */
-const SECOND = ["cautious-m2", "numbers-m2", "lucky-m2", "system-w2", "roller-w2", "follower-w2"];
-export const FACES: readonly string[] = [...CHARACTERS.flatMap((c) => [`${c}-m`, `${c}-w`]), ...SECOND];
 
 /** First names, those the table gives its AI players and many that people have: only for a picture that suits. */
 const HERS = new Set("anna ann anne annie bea beate cleo emma ida lena lisa mia mira nora rosa sara sarah zoe eva eve ella clara julia maria marie sofia sophia sophie alice grace alexandra amelia amy andrea angela anja barbara birgit carla carmen caroline charlotte christina christine claudia daniela diana elena elisabeth elizabeth emily erika fay frieda gabi greta hanna hannah heidi helen helga ingrid irene isabella jane jennifer jessica johanna kate katharina katrin kim laura lea leonie linda lucy luisa margaret martha martina melanie monika nadine natalie nicole olivia paula petra rachel rebecca renate rita ruth sabine sandra silvia simone stefanie susan susanne tanja teresa theresa ursula ute vera victoria".split(" "));

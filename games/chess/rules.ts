@@ -10,6 +10,7 @@ import { BLACK, F_CAPTURE, F_CASTLE, Position, WHITE, moveFlags, moveFrom, moveP
 import { ELO_MAX, ELO_MIN, Engine, MATE, level, pickMove } from "./engine.ts";
 import { ONLINE_MS, askOnline, serviceOf, type Eval, type Source } from "./online.ts";
 import { chessAwards } from "./stats.ts";
+import { clockText } from "./assets/pieces.js";
 
 export type Color = 0 | 1;
 export type Reason = "checkmate" | "resignation" | "time" | "stalemate" | "repetition" | "fifty" | "material" | "agreement" | "timeVsMaterial";
@@ -41,8 +42,6 @@ export interface State {
   names: Record<number, string>;
   moves: MoveRecord[];
   clock: ClockState | null;
-  /** A clock was asked for but this table's software has no game time (games-service before D-126). */
-  clockMissing: boolean;
   timeControl: string;
   /** The seat that offered a draw, until it is answered or the other side moves. */
   drawOffer: number | null;
@@ -114,9 +113,6 @@ function startFlag(s: State, ctx: GameContext) {
   ctx.setTimer("flag", Math.max(0, s.clock.left[turnOf(s.fen)]));
 }
 
-/** The game time now, or 0 on a table without it (then there is no clock either). */
-const now = (ctx: GameContext) => (typeof ctx.now === "function" ? ctx.now() : 0);
-
 /** End by the flag: the side to move loses, unless the other side couldn't mate at all. */
 function flagFalls(s: State, color: Color): State["result"] {
   const p = Position.fromFen(s.fen);
@@ -131,7 +127,7 @@ function play(s: State, m: number, ctx: GameContext, engine: MoveRecord["engine"
   let clock = s.clock;
   let time: number | null = null;
   if (clock) {
-    const t = now(ctx);
+    const t = ctx.now();
     const left = clock.left[color] - (t - clock.since);
     if (left <= 0) {
       // The flag fell before the move came in: the move doesn't count.
@@ -247,7 +243,6 @@ function publicView(s: State) {
     times: s.moves.map((m) => m.time),
     moveCount: s.moves.length,
     clock: s.clock ? { base: s.clock.base, inc: s.clock.inc, left: s.clock.left, running: s.result ? null : turn } : null,
-    clockMissing: s.clockMissing,
     timeControl: s.timeControl,
     drawOffer: s.drawOffer,
     captured: captured(p),
@@ -319,7 +314,6 @@ export default defineGame<State>({
     const white = whiteFirst ? south : north;
     const black = whiteFirst ? north : south;
     const tc = parseTimeControl(settings.timeControl);
-    const hasTime = typeof ctx.now === "function";
     const p = Position.fromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     const s: State = {
       fen: p.fen(),
@@ -327,8 +321,7 @@ export default defineGame<State>({
       seats: [white.seat, black.seat],
       names: Object.fromEntries(seats.map((x) => [x.seat, x.name])),
       moves: [],
-      clock: tc && hasTime ? { ...tc, left: [tc.base, tc.base], since: now(ctx) } : null,
-      clockMissing: !!tc && !hasTime,
+      clock: tc ? { ...tc, left: [tc.base, tc.base], since: ctx.now() } : null,
       timeControl: String(settings.timeControl ?? "no clock"),
       drawOffer: null,
       result: null,
@@ -385,13 +378,13 @@ export default defineGame<State>({
     const color = turnOf(s.fen);
     if (id === "flag" && s.clock) {
       // The timer may be late or early by a hair; trust the game time.
-      const left = s.clock.left[color] - (now(ctx) - s.clock.since);
+      const left = s.clock.left[color] - (ctx.now() - s.clock.since);
       if (left > 0) {
         ctx.setTimer("flag", left);
         return { state: s };
       }
       const result = flagFalls(s, color);
-      const clock = { ...s.clock, left: setLeft(s.clock.left, color, 0), since: now(ctx) };
+      const clock = { ...s.clock, left: setLeft(s.clock.left, color, 0), since: ctx.now() };
       return { state: { ...s, clock, result }, events: [{ name: "flag", data: { seat: s.seats[color] } }, { name: "over", data: result }] };
     }
     return { state: s };
@@ -507,15 +500,4 @@ export default defineGame<State>({
 function agree(s: State) {
   const result = { winner: null, reason: "agreement" as const };
   return { state: { ...s, drawOffer: null, result }, events: [{ name: "over", data: result }] };
-}
-
-/** "4:05", or "0:09.3" under ten seconds. */
-export function clockText(ms: number): string {
-  const t = Math.max(0, ms);
-  if (t < 10_000) return `0:0${(Math.floor(t / 100) / 10).toFixed(1)}`;
-  const s = Math.floor(t / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = String(s % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }

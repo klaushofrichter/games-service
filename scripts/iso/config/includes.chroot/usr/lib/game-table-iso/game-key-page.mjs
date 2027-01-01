@@ -21,6 +21,9 @@ export const cleanKey = (text) => String(text ?? "").replace(/\s+/g, "");
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+/** "Hold'em 1.2": a game as the starter lists it. */
+const gameName = (g) => `${g.name ?? g.id} ${g.version ?? ""}`.trim();
+
 /** The starter's JSON on stdout (download-games, installed-games): one object; null when there is none. */
 export function parseStarterJson(text) {
   const s = String(text ?? "");
@@ -97,7 +100,7 @@ export function downloads(starter, { env = process.env, now = Date.now, prepare 
         .then(() => runStarter(starter, ["download-games", "--save-game-key", "--json"], { key: k, env }))
         .then(({ code, out }) => {
         const j = parseStarterJson(out);
-        const packages = (j?.packages ?? []).map((p) => ({ repository: p.repository, downloadedNow: !!p.downloadedNow, games: (p.games ?? []).map((g) => `${g.name ?? g.id} ${g.version ?? ""}`.trim()) }));
+        const packages = (j?.packages ?? []).map((p) => ({ repository: p.repository, downloadedNow: !!p.downloadedNow, games: (p.games ?? []).map(gameName) }));
         Object.assign(mine, {
           running: false,
           finished: now(),
@@ -126,10 +129,10 @@ export function downloads(starter, { env = process.env, now = Date.now, prepare 
  */
 export function phoneTokens({ ttlMs = 5 * 60_000, now = Date.now, random = () => randomBytes(18).toString("base64url") } = {}) {
   let cur = null;
-  const live = () => (cur && !cur.used && now() < cur.expires ? cur : null);
+  const live = () => (cur && now() < cur.expires ? cur : null);
   return {
     create() {
-      cur = { token: random(), expires: now() + ttlMs, used: false };
+      cur = { token: random(), expires: now() + ttlMs };
       return { token: cur.token, expires: cur.expires };
     },
     /** Whether `token` is the current one, unused and in time (compared in constant time). */
@@ -143,7 +146,7 @@ export function phoneTokens({ ttlMs = 5 * 60_000, now = Date.now, random = () =>
     /** Takes the token: true once, for the valid one. */
     use(token) {
       if (!this.valid(token)) return false;
-      cur.used = true;
+      cur = null;
       return true;
     },
     cancel: () => void (cur = null),
@@ -248,12 +251,11 @@ export function phoneServer({ tokens, dl, limit = rateLimit(), onUsed = () => {}
       server?.closeAllConnections?.();
       server = null;
     },
-    isOpen: () => !!server,
   };
 }
 
 /** "Hold'em 1.2, Skat 3.4" for the games of installed packages (installed-games --json). */
-const gameNames = (packages) => (packages ?? []).flatMap((p) => (p.games ?? []).map((x) => `${x.name ?? x.id} ${x.version ?? ""}`.trim()));
+const gameNames = (packages) => (packages ?? []).flatMap((p) => (p.games ?? []).map(gameName));
 
 /**
  * The private games' part of the page (D-417): the key, the download, the phone's code, what is installed. `g` is
@@ -264,7 +266,7 @@ export function gamesSection(g, { confirm = "", said = "", keep, place }) {
   const keyLine = inst?.savedKey
     ? `A game key is saved: <b>${esc(inst.key?.prefix ?? "gtk_")}…</b>${inst.key?.expiresAt ? `, it may download until ${esc(String(inst.key.expiresAt).slice(0, 10))}` : ""}.`
     : "No game key is saved.";
-  const pk = (inst?.packages ?? []).map((p) => `<li><b>${esc(p.repository.split("/").pop())}</b>: ${esc((p.games ?? []).map((x) => `${x.name ?? x.id} ${x.version ?? ""}`.trim()).join(", ") || "no games")}</li>`).join("");
+  const pk = (inst?.packages ?? []).map((p) => `<li><b>${esc(p.repository.split("/").pop())}</b>: ${esc((p.games ?? []).map(gameName).join(", ") || "no games")}</li>`).join("");
   const job = g.job;
   let jobHtml = "";
   if (job?.running) jobHtml = `<div class="msg" data-running>Downloading the private games for ${esc(job.key)} … <span class="faint">(this takes a moment)</span></div>`;

@@ -2,7 +2,6 @@
 // host serving how-to-play.md and images, the lobby state pointing at them, and every built-in game shipping rules.
 import { mkdtemp, readdir, readFile, rm, cp } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // The renderer is the browser module itself: plain ESM with no DOM, so the tests run the code phones run.

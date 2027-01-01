@@ -19,7 +19,7 @@ Screenshots: request-join-code.png, -sheet.png, -taken.png, -board-south.png, -b
 """
 import os, re, sys, time
 from playwright.sync_api import sync_playwright
-from common import errors, join_deck, start_table, table_api, wait, watch
+from common import errors, join_deck, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -95,9 +95,7 @@ try:
         cleo.wait_for_selector("#ask-join:visible", timeout=8000)
         # Only in the lobby: not during a game, back after it.
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 20, "roundSeconds": 0}})
-        ann.locator("#ready").click()
-        wait(lambda: all(pl["ready"] for pl in a("GET", "/state")["players"]), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([ann], a)
         cleo.wait_for_selector("#ask-join", state="hidden", timeout=8000)
         a("POST", "/game/end", {})
         wait(lambda: a("GET", "/state")["phase"] == "finished", 10, "the game to end")

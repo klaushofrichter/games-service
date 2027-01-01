@@ -21,7 +21,7 @@ that reaches Den from 127.0.0.2, through common.device_relay).
 """
 import os, re, socket, sys, tempfile, time
 from playwright.sync_api import sync_playwright
-from common import call, device_relay, errors, pair_table, qr_text, start_cloud, start_table, table_api, table_down, wait, watch
+from common import call, device_relay, errors, pair_table, qr_text, start_cloud, start_game, start_table, table_api, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -273,10 +273,7 @@ try:
         dan.click("button[type=submit]")
         dan.wait_for_selector(".who h1 >> text=Dan")
         assert {x["name"]: x["location"] for x in state()["players"] if x["kind"] == "human"} == {"Ann": "local", "Dan": "local"}
-        deck.locator("#ready").click()
-        dan.click("#ready")
-        wait(lambda: all(x["ready"] for x in state()["players"] if x["seat"] is not None), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([deck, dan], a)
         deck.locator("[data-guess=heads]:not([disabled])").wait_for(timeout=20000)
         deck.locator("[data-guess=heads]").click()
         dan.click("[data-guess=tails]")
