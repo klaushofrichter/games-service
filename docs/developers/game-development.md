@@ -17,7 +17,8 @@ request.
   (the smallest complete game: simultaneous turns, timers, statistics, players joining mid-game); in this repository
   `games/four-in-a-row` (two players, moves by touch on a board that turns to the next one), `games/chess` (pieces
   tapped or dragged, clocks, an AI engine in a worker), `games/pachisi` (turns, dice, moves made by touching the
-  board), `games/holdem` (private cards, AI styles, a skippable wait, sounds), `games/roulette` (simultaneous betting, AI styles). Read one of them next to this page.
+  board), `games/holdem` (private cards, AI styles, a skippable wait, sounds), `games/casino`
+  (everybody at once with several hands on the board, confirmed on the phone, AI characters). Read one of them next to this page.
 
 ## Contents
 

@@ -111,7 +111,7 @@ try:
         write(stamp(28.9, "Downloading someone/secret-game (3 of 3) ..."))
         now_is("Downloading private games (3 of 3)…")
         assert "secret" not in page.inner_text("body")
-        write(stamp(29.3, "Games from games-service: four-in-a-row, freecell, holdem, pachisi, roulette"))
+        write(stamp(29.3, "Games from games-service: casino, chess, four-in-a-row, freecell, holdem, pachisi"))
         write(stamp(29.4, "Game Table v2026.12.20.6 (177f85f) on this computer"))
         now_is("Starting the table…")
         assert page.get_attribute("body", "data-state") == "done,done,now"

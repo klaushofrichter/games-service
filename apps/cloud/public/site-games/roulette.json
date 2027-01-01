@@ -1,8 +1,8 @@
 {
  "id": "roulette",
  "name": "Roulette",
- "version": "2026.12.29.1",
- "repo": "klaushofrichter/games-service",
+ "version": "2026.12.31.1",
+ "repo": "klaushofrichter/minor-games",
  "path": "games/roulette",
  "licence": "MIT",
  "players": {

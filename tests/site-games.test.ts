@@ -86,6 +86,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/Iq3e5jkBL_w", // Lights On, a match with commentary (D-554)
   "https://youtu.be/WurSKieK65c", // Orbit Burn, a race with commentary (D-555)
   "https://youtu.be/0hDpkBniQ6s", // Nebula Express, a match with commentary (D-555)
+  "https://youtu.be/DRfDKwZBevI", // Casino in one minute (D-571)
   "https://youtu.be/pz2sNI6OlaE", // Hold'em on the night train, the introduction (D-471)
 ]);
 
@@ -259,7 +260,7 @@ describe("the games' pages (D-344)", () => {
 
   it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "holdem", "leeward", "lights-on", "mahjong", "nebula-express", "orbit-burn", "skat"]);
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "casino", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "holdem", "leeward", "lights-on", "mahjong", "nebula-express", "orbit-burn", "skat"]);
     expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
@@ -406,9 +407,9 @@ describe("the counts and lists of games (D-393)", () => {
     const c = gameCounts();
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
     expect(c.GameCountWord).toBe("Twenty-two");
-    expect(c.builtInWord).toBe("seven");
+    expect(c.builtInWord).toBe("six");
     expect(c.extraWord).toBe("eight");
-    expect(c.minorWord).toBe("four");
+    expect(c.minorWord).toBe("five");
     await start();
     const home = await (await get("/")).text();
     const dir = await (await get("/games")).text();
