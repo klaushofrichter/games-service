@@ -86,6 +86,7 @@ const EXTERNAL = new Set([
   "https://youtu.be/Iq3e5jkBL_w", // Lights On, a match with commentary (D-554)
   "https://youtu.be/WurSKieK65c", // Orbit Burn, a race with commentary (D-555)
   "https://youtu.be/0hDpkBniQ6s", // Nebula Express, a match with commentary (D-555)
+  "https://youtu.be/DRfDKwZBevI", // Casino in one minute (D-571)
   "https://youtu.be/pz2sNI6OlaE", // Hold'em on the night train, the introduction (D-471)
 ]);
 
