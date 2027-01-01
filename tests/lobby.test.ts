@@ -262,8 +262,8 @@ describe("game selection gating", () => {
 
   it("lists featured games first, then standard ones, then developer examples, then test games; by name in each (D-425)", async () => {
     const games = await t.ok("GET", "/games");
-    expect(games.map((g: any) => g.id)).toEqual(["chess", "four-in-a-row", "freecell", "holdem", "pachisi", "roulette", "coin-flip", "card-sling", "lamps", "quartet"]);
-    expect(games.map((g: any) => g.lobby)).toEqual(["standard", "standard", "standard", "standard", "standard", "standard", "example", "standard", "standard", "standard"]);
+    expect(games.map((g: any) => g.id)).toEqual(["casino", "chess", "four-in-a-row", "freecell", "holdem", "pachisi", "roulette", "coin-flip", "card-sling", "lamps", "quartet"]);
+    expect(games.map((g: any) => g.lobby)).toEqual(["standard", "standard", "standard", "standard", "standard", "standard", "standard", "example", "standard", "standard", "standard"]);
   });
 
   it("marks test games as such and no other game (D-437)", async () => {
@@ -535,7 +535,7 @@ describe("ready flow and play", () => {
     await t.ok("POST", "/game/start");
     expect((await t.api("POST", "/seats/move", { playerId: a.playerId, seat: 2 })).status).toBe(409);
     expect((await t.api("POST", "/layout", { seats: 6 })).status).toBe(409);
-    expect((await t.api("POST", "/ai", {})).status).toBe(409);
+    expect((await t.api("POST", "/ai", {})).status).toBe(201); // Coin Flip takes players as it goes on (D-562); other games refuse (open-seats.test.ts)
   });
 
   it("seats a newcomer into a running game that allows dynamic players", async () => {

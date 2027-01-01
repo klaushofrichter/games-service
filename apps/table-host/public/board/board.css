@@ -121,6 +121,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 /* Player management sits on the right; when the row is full it wraps as a group, still right-aligned. */
 .toolbar .right { margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; }
 .toolbar button { font-size: 0.78em; }
+.row > .seg { flex: none; } /* never cut off by a long hint beside it (D-565) */
 .seg { display: inline-flex; border: 1px solid var(--felt-line); border-radius: 999px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; padding: 0.5em 0.9em; }
 .seg button.on { background: var(--brass); color: #1b1407; }

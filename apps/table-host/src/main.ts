@@ -94,8 +94,8 @@ console.log(`[table-host] ${host.table.config.tableName} on port ${host.port}`);
 console.log(`[table-host] board:  http://localhost:${host.port}/board/`);
 console.log(`[table-host] join:   ${host.table.currentJoin().url}`);
 {
-  // Test games (manifest "test": true: quartet, card-sling and lamps) exist for the automated tests; the board shows them only
-  // with SHOW_TEST_GAMES=1.
+  // Test games (manifest "test": true: quartet, card-sling and lamps, for the automated tests; games that are still
+  // tried out): the board shows them only with SHOW_TEST_GAMES=1.
   // Experiments ("lobby": "preview", D-426) only with SHOW_PREVIEW_GAMES=1, which scripts/local-table.sh sets.
   const all = [...host.table.games.values()].map((g) => g.manifest);
   const hideTest = (m: Manifest) => !!m.test && env.SHOW_TEST_GAMES !== "1";

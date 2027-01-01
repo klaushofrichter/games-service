@@ -137,7 +137,8 @@ try:
         # The ribbon follows the pointer 1:1; a redraw of the lobby meanwhile keeps its cards and its place.
         settled(board, "before the drag")
         x0 = ribbon(board)["x"]
-        board.evaluate("document.querySelector('.sc-card').dataset.kept = '1'")
+        # (Chess: what it needs doesn't change with one AI player, as Casino's would, whose card is then drawn anew.)
+        board.evaluate("document.querySelector('.sc-card[data-tile=chess]').dataset.kept = '1'")
         px, py = drag(board, -300, release=False)
         mid = ribbon(board)
         assert abs(mid["x"] - (x0 + 300)) < 2, f"the ribbon does not follow the pointer: {x0} -> {mid['x']}"
@@ -146,7 +147,7 @@ try:
         wait(lambda: board.locator(".seat.ai").count(), 5, "the AI player's seat")
         board.wait_for_timeout(200)
         again = ribbon(board)
-        assert abs(again["x"] - mid["x"]) < 2 and board.evaluate("document.querySelector('.sc-card').dataset.kept") == "1", f"a redraw mid-drag lost the ribbon: {mid['x']} -> {again['x']}"
+        assert abs(again["x"] - mid["x"]) < 2 and board.evaluate("document.querySelector('.sc-card[data-tile=chess]').dataset.kept") == "1", f"a redraw mid-drag lost the ribbon: {mid['x']} -> {again['x']}"
         board.mouse.move(px - 380, py, steps=4)
         assert abs(ribbon(board)["x"] - (x0 + 380)) < 2, "after a redraw the ribbon no longer follows the pointer"
         board.wait_for_timeout(150)  # held still: no flick

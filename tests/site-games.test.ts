@@ -90,11 +90,11 @@ const EXTERNAL = new Set([
 ]);
 
 describe("the games' pages (D-344)", () => {
-  it("has the landing page's cards in step with GAME_PAGES: the 21 public games, their names, players and sources", async () => {
+  it("has the landing page's cards in step with GAME_PAGES: the 22 public games, their names, players and sources", async () => {
     const home = await readFile(join(ROOT, "apps/cloud/public/site-pages/home.html"), "utf8");
     const cards = [...home.slice(home.indexOf("const GAMES = [")).matchAll(/\{ id: "([a-z0-9-]+)", name: "([^"]+)", players: "([^"]+)", src: "([a-z0-9-]+)"/g)];
     expect(cards.map((m) => m[1])).toEqual(GAME_PAGES.map((g) => g.id));
-    expect(cards).toHaveLength(21);
+    expect(cards).toHaveLength(22);
     for (const [, id, name, players, src] of cards) {
       const d = JSON.parse(await readFile(join(SITE_GAMES_DIR, `${id}.json`), "utf8"));
       const page = GAME_PAGES.find((g) => g.id === id)!;
@@ -156,7 +156,7 @@ describe("the games' pages (D-344)", () => {
     const dir = await (await get("/games")).text();
     expect(dir).toContain("<title>Games · Game Table</title>");
     for (const { id } of GAME_PAGES) expect(dir, id).toContain(`href="/games/${id}"`);
-    expect(dir.match(/class="gcard /g)).toHaveLength(21);
+    expect(dir.match(/class="gcard /g)).toHaveLength(22);
     expect((await get("/games/no-such-game")).status).toBe(404);
     expect((await get("/games/")).status).toBe(404);
     const all = await shots();
@@ -340,24 +340,26 @@ describe("the games' pages (D-344)", () => {
     expect(GAME_PAGES.filter((g) => g.picture).map((g) => g.id)).toEqual(["copper-pipes", "nebula-express", "lights-on", "orbit-burn", "leeward"]);
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
-      const at = html.indexOf('id="picture"');
-      const p = page.picture;
-      if (!p) { expect(at, page.id).toBe(-1); continue; }
-      // Under the video, in the side column; on this website, not a link to GitHub.
-      expect(at).toBeGreaterThan(html.indexOf('id="video"'));
-      const a = html.slice(html.lastIndexOf("<a ", at), html.indexOf("</a>", at));
-      for (const src of [p.src, p.full]) {
-        expect(src).toMatch(new RegExp(`^/site/games/${page.id}/[a-z0-9-]+\\.webp$`));
-        const file = await readFile(join(ROOT, "apps/cloud/public", src));
-        if (src === p.src) expect(pictureSize(file, src)).toEqual({ width: p.width, height: p.height });
-        expect((await get(src)).status, src).toBe(200);
+      const all = [page.picture ?? []].flat();
+      expect(html.match(/ id="picture(-\d+)?"/g)?.length ?? 0, page.id).toBe(all.length);
+      for (const [i, p] of all.entries()) {
+        const at = html.indexOf(`id="picture${i ? `-${i + 1}` : ""}"`);
+        // Under the video, in the side column; on this website, not a link to GitHub.
+        expect(at).toBeGreaterThan(html.indexOf('id="video"'));
+        const a = html.slice(html.lastIndexOf("<a ", at), html.indexOf("</a>", at));
+        for (const src of [p.src, p.full]) {
+          expect(src).toMatch(new RegExp(`^/site/games/${page.id}/[a-z0-9-]+\\.webp$`));
+          const file = await readFile(join(ROOT, "apps/cloud/public", src));
+          if (src === p.src) expect(pictureSize(file, src)).toEqual({ width: p.width, height: p.height });
+          expect((await get(src)).status, src).toBe(200);
+        }
+        expect(a).toContain(`href="${p.full}"`);
+        expect(a).toContain(`src="${p.src}"`);
+        expect(a).toContain(`width="${p.width}" height="${p.height}"`);
+        expect(a).toContain('target="_blank"');
+        expect(a).toContain(p.title);
+        }
       }
-      expect(a).toContain(`href="${p.full}"`);
-      expect(a).toContain(`src="${p.src}"`);
-      expect(a).toContain(`width="${p.width}" height="${p.height}"`);
-      expect(a).toContain('target="_blank"');
-      expect(a).toContain(p.title);
-    }
   });
   it("gives every picture on a game's page its width and height, so nothing moves when it loads (D-359)", async () => {
     await start();
@@ -403,8 +405,8 @@ describe("the counts and lists of games (D-393)", () => {
   it("says how many games there are, counted from GAME_PAGES", async () => {
     const c = gameCounts();
     expect(c.gameCount).toBe(String(GAME_PAGES.length));
-    expect(c.GameCountWord).toBe("Twenty-one");
-    expect(c.builtInWord).toBe("six");
+    expect(c.GameCountWord).toBe("Twenty-two");
+    expect(c.builtInWord).toBe("seven");
     expect(c.extraWord).toBe("eight");
     expect(c.minorWord).toBe("four");
     await start();

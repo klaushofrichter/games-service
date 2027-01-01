@@ -1,0 +1,40 @@
+# Posts approved news on Bluesky and Instagram at their time (D-567). The approved posts are data on the branch
+# feat/social-posts (social/approved.json), their pictures on instagram-pictures; the script is main's. GitHub starts a
+# schedule late now and then, so each time of day has two more runs; what an account has already isn't posted again.
+name: Social posts
+on:
+  schedule:
+    - cron: "31,46 15,17,19,21 * * *"
+    - cron: "11 16,18,20,22 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: social-posts # one at a time, so that nothing is posted twice
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: feat/social-posts
+          path: posts
+          sparse-checkout: social
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      # Started by hand: the accounts first, reading only.
+      - if: github.event_name == 'workflow_dispatch'
+        run: node scripts/social-post.ts check
+        env:
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+      - run: node scripts/social-post.ts due posts/social/approved.json
+        env:
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}

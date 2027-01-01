@@ -21,7 +21,7 @@ export type LogRecord =
   // manifest lists in `quietIntents`, not a move (D-403): replayed like any intent, left out of the moves and their times.
   | { t: "intent"; at: number; gt: number; seat: number; by: "human" | "ai" | "board"; intent: Intent; accepted: boolean; reason?: string; events?: GameEvent[]; ai?: AiMoveMeta; error?: LoggedError; quiet?: true }
   | { t: "timer"; at: number; gt: number; id: string; early?: boolean; events?: GameEvent[]; error?: LoggedError }
-  | { t: "seatJoined"; at: number; gt: number; seat: SeatInfo; events?: GameEvent[]; error?: LoggedError }
+  | { t: "seatJoined"; at: number; gt: number; seat: SeatInfo; aiOptions?: Record<string, unknown>; events?: GameEvent[]; error?: LoggedError }
   // Another player took over a seat (D-159): an input (the game's onSeatChanged may change its state); `aiOptions` when
   // the new player is an AI.
   | { t: "seatChanged"; at: number; gt: number; seat: SeatInfo; aiOptions?: Record<string, unknown>; events?: GameEvent[]; error?: LoggedError }
@@ -517,15 +517,18 @@ export class GameRuntime {
     this.afterStep(events);
   }
 
-  seatJoined(seat: SeatInfo) {
+  /** Somebody takes a free seat during the game; `aiOptions` when it is an AI player (D-562). */
+  seatJoined(seat: SeatInfo, aiOptions?: Record<string, unknown>) {
     if (this.over) return;
     const gt = this.beginStep();
     this.seats = [...this.seats.filter((s) => s.seat !== seat.seat), seat].sort((a, b) => a.seat - b.seat);
+    if (aiOptions) this.setSeatAiOptions(seat.seat, aiOptions);
+    const extra = aiOptions ? { aiOptions } : {};
     const events = this.guarded(
       () => (this.def.onSeatJoined ? this.apply(this.def.onSeatJoined(this.state, seat, this.ctx())) : []),
-      (error) => ({ t: "seatJoined", at: this.clock.now(), gt, seat, error }),
+      (error) => ({ t: "seatJoined", at: this.clock.now(), gt, seat, ...extra, error }),
     );
-    this.record({ t: "seatJoined", at: this.clock.now(), gt, seat, events });
+    this.record({ t: "seatJoined", at: this.clock.now(), gt, seat, ...extra, events });
     this.inputDone();
     this.afterStep(events);
   }
@@ -711,7 +714,7 @@ export function feedInput(rt: GameRuntime, r: LogRecord) {
     if (isInput(r)) rt.setReplayTime(r.gt);
     if (r.t === "intent") rt.submit(r.seat, r.intent, r.by); // rejected ones too: a rule may draw randomness before rejecting
     else if (r.t === "timer") rt.fireTimer(r.id);
-    else if (r.t === "seatJoined") rt.seatJoined(r.seat);
+    else if (r.t === "seatJoined") rt.seatJoined(r.seat, r.aiOptions);
     else if (r.t === "seatChanged") rt.seatChanged(r.seat, r.aiOptions);
   } catch {
     // the same exception the game threw when it was played

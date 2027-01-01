@@ -6,6 +6,7 @@
   python3 scripts/site-screenshots.py ../extra-games pages mahjong            # Mahjong alone (solo, then four players)
   python3 scripts/site-screenshots.py ../extra-games pages lights-on          # Lights On alone (six players, two rounds)
   python3 scripts/site-screenshots.py ../extra-games pages orbit-burn         # Orbit Burn alone (four pilots over three races, then eight)
+  python3 scripts/site-screenshots.py ../extra-games pages casino             # Casino alone (an evening of six spins, then the other look)
   python3 scripts/site-screenshots.py ../extra-games pages --minor=../minor-games --synth=../synth-game --ge150=../ge150pro-game
 A Table Host with the nineteen public games (built in, extra-games, minor-games, synth-game, ge150pro-game) plays each game with
 AI players, and a phone where it has one, and saves 3 to 12 pictures per game for the carousel on its page: the
@@ -38,7 +39,7 @@ SHOTS = os.path.join(REPO, "apps", "cloud", "public", "site-games", "shots.json"
 OUT = os.environ.get("SITE_PAGES_OUT") or tempfile.mkdtemp(prefix="site-pages-")
 GAMES = tempfile.mkdtemp(prefix="site-pages-games-")
 ROOTS = {"built-in": REPO, "extra": EXTRA, "minor": MINOR, "synth": SYNTH, "ge150": GE150}
-SOURCES = {g["id"]: os.path.join(ROOTS[g["from"]], "games", g["id"]) for g in public_games()}
+SOURCES = {g["id"]: os.path.join(ROOTS[g["from"]], "games", g["id"]) for g in public_games() if g["from"] in ROOTS}  # (Smart Box's pictures have no recipe here)
 for g, path in SOURCES.items():
     os.symlink(path, os.path.join(GAMES, g))
 PORT = 8177
@@ -1460,9 +1461,112 @@ def orbit_burn(g):
     g.list.sort(key=lambda s: order.index(s.get("name", s.get("reuse"))))
 
 
+def casino(g):
+    """Two evenings: in velvet with two people and six AI players, to the end; then a look at the silver screen."""
+    b = g.board
+    sign = lambda text, secs=20: b.locator(".cs-sign.near", has_text=text).wait_for(timeout=secs * 1000)
+    chip = lambda name, v: b.locator(f".cs-tray[data-seat='{seat(name)}'] [data-v='{v}']")
+    seat = lambda name: next(p["seat"] for p in a("GET", "/state")["players"] if p["name"] == name)
+
+    def mid(e):
+        """The middle of an element; the board may be drawing it anew just now."""
+        for _ in range(20):
+            r = e.bounding_box()
+            if r:
+                return r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+            time.sleep(0.1)
+        raise AssertionError(f"not there: {e}")
+
+    def tap(ph, to):
+        """A tap on the phone's cloth; its fields lie under the chips."""
+        ph.locator(f".cd-cloth [{to}]").scroll_into_view_if_needed()
+        ph.mouse.click(*mid(ph.locator(f".cd-cloth [{to}]")))
+        time.sleep(0.5)
+
+    def drag(name, v, to, let_go=True):
+        x, y = mid(chip(name, v))
+        tx, ty = mid(b.locator(f".cs-cell[{to}]"))
+        b.mouse.move(x, y)
+        b.mouse.down()
+        b.mouse.move(tx, ty, steps=14)
+        if let_go:
+            b.mouse.up()
+            time.sleep(0.8)
+
+    settings = {"rounds": 6, "resultSeconds": 0}
+    g.setup(8, ["Klaus", "Emma"], 6, settings, dialog="Casino's settings window: the look, spins, points, the largest bet, times, and how new AI players bet.")
+    g.shot("lobby", "Up next: eight at the table, Klaus and Emma by phone and six AI players.")
+    g.start(3)
+    klaus, emma = g.phones
+    for to, v in (("data-s=red", 100), ("data-n='17'", 50), ("data-s=dozen2", 50)):
+        drag("Klaus", v, to)
+    g.shot("ask", "Chips moved on the board ask their player's phone: yes or no? So nobody bets for somebody else.", klaus, "phone")
+    klaus.click(".cd-ask [data-yes=yes]:not([data-ask])")
+    emma.click(".cd-chips [data-v='50']")
+    for box in ("data-n='8'", "data-n='22'"):
+        tap(emma, box)
+    time.sleep(9)  # the AI players put down their chips
+    drag("Emma", 100, "data-s=even", let_go=False)
+    time.sleep(0.4)
+    g.landing("casino.webp")
+    g.reuse("casino.webp", "Place your bets: everybody at once, by dragging chips onto the cloth. The numbers a chip is for light up.")
+    b.mouse.up()
+    time.sleep(0.5)
+    emma.click(".cd-ask [data-yes=yes][data-ask]")
+    time.sleep(1)
+    g.landing("casino-phone.webp", klaus, "phone")
+    g.reuse("casino-phone.webp", "Betting on the phone: choose a chip, tap the cloth. The dots are the others' bets, and Spin sets the ball going.", "phone")
+    for n in range(6):
+        b.locator(".cs-hub [data-do=spin]").click()
+        sign("No more bets")
+        if n == 0:
+            time.sleep(2.2)
+            g.shot("ball", "No more bets: the ball leaves the rim and finds its way past the stops.")
+        if n == 5:
+            break
+        b.locator(".cs-bill.out").wait_for(timeout=40000)
+        time.sleep(1.2)
+        if n == 1:
+            won = b.locator(".cs-chips .past.won").first
+            x, y = mid(won if won.count() else b.locator(".cs-chips .past").first)
+            b.mouse.click(x, y)
+            time.sleep(1)
+            g.shot("back", "After the spin the cloth looks back: what everybody won or lost, and who had bet on a field.")
+            b.mouse.click(520, 1010)
+        b.locator(".cs-bill [data-slip=close]").click()
+        klaus.locator("[data-do=again]").wait_for()
+        time.sleep(1)
+        tap(klaus, ('data-s=black', 'data-s=red', 'data-s=odd', 'data-s=red')[n % 4])
+        tap(emma, f"data-n='{(8, 22, 5, 30, 11)[n]}'")
+        time.sleep(10)
+        if n == 3:
+            klaus.evaluate("scrollTo(0, document.querySelector('.graph').getBoundingClientRect().top + scrollY - 330)")
+            time.sleep(0.6)
+            g.shot("evening", "Further down on the phone: what the wheel did, everybody's points after each spin, and who won what.", klaus, "phone")
+            klaus.evaluate("scrollTo(0, 0)")
+    b.locator(".cs-final.out").wait_for(timeout=50000)
+    time.sleep(7)
+    b.locator(".cs-final [data-key=all]").click()
+    time.sleep(0.8)
+    g.shot("end", "The end of the evening: the winner, and everybody's points spin by spin.")
+    g.finish(40)
+    g.stats("results", "Awards and Results: from Jackpot to Wallflower, whoever stood out gets one.")
+    # The other look.
+    g.setup(8, ["Klaus"], 7, {**settings, "look": "silver", "rounds": 2})
+    g.start(16)
+    for to, v in (("data-s=black", 100), ("data-n='23'", 10)):
+        drag("Klaus", v, to)
+    b.mouse.move(960, 1070)
+    b.locator(".cs-hub [data-do=spin]").click()
+    time.sleep(4)
+    g.shot("silver", "Silver screen, the other look: a night club in a film of the 1940s, where only the chips are in colour.")
+    order = ["casino.webp", "casino-phone.webp", "ball", "back", "silver", "ask", "evening", "end", "results", "lobby", "settings"]
+    g.list.sort(key=lambda s: order.index(s.get("name", s.get("reuse"))))
+
+
 RECIPES = {"holdem": holdem, "roulette": roulette, "pachisi": pachisi, "freecell": freecell, "four-in-a-row": four_in_a_row, "coin-flip": coin_flip,
            "backgammon": backgammon, "liars-dice": liars_dice, "chess": chess, "mexican-train": mexican_train,
-           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "mahjong": mahjong, "lights-on": lights_on, "orbit-burn": orbit_burn, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
+           "last-card": last_card, "skat": skat, "copper-pipes": copper_pipes, "nebula-express": nebula_express, "mahjong": mahjong, "lights-on": lights_on, "orbit-burn": orbit_burn, "casino": casino, "fm1-synth": fm1_synth, "ge150-pro": ge150_pro}
 
 
 def save(g):
@@ -1517,7 +1621,7 @@ try:
             shots[gid] = save(g)
             os.makedirs(os.path.dirname(SHOTS), exist_ok=True)
             with open(SHOTS, "w") as f:
-                json.dump({k: shots[k] for k in RECIPES if k in shots}, f, indent=1, ensure_ascii=False)
+                json.dump({k: shots[k] for k in [*(k for k in RECIPES if k in shots), *(k for k in shots if k not in RECIPES)]}, f, indent=1, ensure_ascii=False)
                 f.write("\n")
             print("saved", gid, len(shots[gid]))
         browser.close()

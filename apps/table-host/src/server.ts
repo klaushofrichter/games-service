@@ -560,6 +560,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     if (m === "POST" && path === "/remote") return (table.setRemoteBoardControl(!!body.boardControl), ok());
     // The board answers a phone's request to join (D-379): Yes seats it as the join code would, No declines.
     if (m === "POST" && (match = path.match(/^\/join-requests\/([a-f0-9]{16})$/))) return json(res, 200, { ...table.answerJoinRequest(match[1], body.allow === true), state: table.state() });
+    // The free seat of a running game the board invites somebody to (D-562); null: no longer.
+    if (m === "POST" && path === "/open-seat") return (table.wantSeat(body.seat ?? null), ok());
     if (m === "POST" && path === "/invites") {
       const watch = body.watch === true; // an invite to watch (D-168): the board only, no seat
       const noSeat = table.noFreeSeat(); // an invite with no seat to offer only disappoints (D-129)
@@ -598,7 +600,7 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
     if (m === "POST" && path === "/face") return (table.face(String(body.edge)), ok());
     if (m === "POST" && path === "/seats/move") return (table.moveSeat(String(body.playerId), Number(body.seat)), ok());
     if (m === "POST" && path === "/ai") {
-      const id = table.addAi(body.seat === undefined ? undefined : Number(body.seat));
+      const id = table.addAi(body.seat === undefined ? undefined : Number(body.seat), body.aiOptions);
       return json(res, 201, { playerId: id });
     }
     if (m === "POST" && (match = path.match(/^\/players\/([\w-]+)\/ai-options$/))) {
