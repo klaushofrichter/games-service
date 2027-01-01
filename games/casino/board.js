@@ -369,7 +369,7 @@ export function mount(root, ctx) {
     mark(open ? view.bill.n : view.phase === "bet" || view.phase === "spin" ? null : (view.last?.n ?? null));
     layChips(view, false); draw();
   }
-  const plus = (n) => `<b class="${n > 0 ? "up" : n < 0 ? "down" : ""}">${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}</b>`;
+  const sign = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`, plus = (n) => `<b class="${n > 0 ? "up" : n < 0 ? "down" : ""}">${sign(n)}</b>`;
   /** What was tapped in the slip: bets of the last spin. */
   const picked = () => (!slip.open || slip.at === null ? [] : slip.at[0] === "b" ? [view.bill.bets[Number(slip.at.slice(1))]] : view.bill.bets.filter((x) => x.seat === Number(slip.at.slice(1))));
   function bill() {
@@ -379,11 +379,19 @@ export function mount(root, ctx) {
     $(".cs-slot").classList.toggle("in", view.players.some((p) => info.seatEdges[p.seat] === "west"));
     if (ready) {
       const one = (s, text, n, key) => `<button type="button" data-key="${key}" class="${slip.at === key ? "sel" : ""}" style="--c:${color(s)}"><img src="${face(who(s).face)}" alt="" draggable="false"><span>${esc(who(s).name)}${text}</span>${n === null ? "<b>–</b>" : plus(n)}</button>`;
-      const net = view.log.at(-1)?.net ?? {}, rows = slip.by === "bets"
+      // Where everybody stands after the spin: what they have, with what lies on the cloth again by now, without what the house lent; and the places they went up or down.
+      const standing = () => {
+        const has = new Map(view.players.map((p) => [p.seat, p.points - p.owed + p.staked])), was = new Map([...has].map(([s, n]) => [s, n - (net[s] ?? 0)])), place = (m, s) => 1 + [...m.values()].filter((n) => n > m.get(s)).length;
+        return [...view.players].sort((p, q) => has.get(q.seat) - has.get(p.seat) || p.seat - q.seat).map((p) => {
+          const now = place(has, p.seat), by = b.round > 1 && net[p.seat] !== undefined ? place(was, p.seat) - now : 0;
+          return `<button type="button" data-key="s${p.seat}" class="cs-place ${now === 1 ? "first" : ""} ${slip.at === `s${p.seat}` ? "sel" : ""}" style="--c:${color(p.seat)}"><i>${now}</i><img src="${face(p.face)}" alt="" draggable="false"><span>${esc(p.name)}<small>${by ? `<em class="${by > 0 ? "up" : "down"}">${by > 0 ? "▲" : "▼"} ${Math.abs(by)}</em> · ` : ""}${net[p.seat] === undefined ? "no bet" : sign(net[p.seat])}</small></span><b>${has.get(p.seat)}</b></button>`;
+        });
+      };
+      const net = view.log.at(-1)?.net ?? {}, rows = slip.by === "place" ? standing() : slip.by === "bets"
         ? b.bets.map((x, i) => who(x.seat) ? one(x.seat, `<small>${x.amount} on ${esc(SPOTS.get(x.spot).name)}</small>`, x.back - x.amount, `b${i}`) : "")
         : [...view.players].sort((p, q) => (net[q.seat] ?? -1e9) - (net[p.seat] ?? -1e9)).map((p) => { const m = b.bets.filter((x) => x.seat === p.seat); return one(p.seat, `<small>${m.length ? `${m.length} ${m.length === 1 ? "bet" : "bets"}, ${m.reduce((a, x) => a + x.amount, 0)} in all` : "no bet"}</small>`, net[p.seat] ?? null, `s${p.seat}`); });
       const inner = el.firstElementChild;
-      const html = `<header><u class="${colorOf(b.n)}">${b.n}</u><span>Spin ${b.round}</span><button type="button" data-slip="again" aria-label="See this spin once more">${ICON.replay}</button><button type="button" data-slip="close" aria-label="Put it away">${ICON.close}</button></header><nav><button type="button" data-by="bets" class="${slip.by === "bets" ? "on" : ""}">Bets</button><button type="button" data-by="net" class="${slip.by === "net" ? "on" : ""}">Results</button></nav><div class="cs-rows">${rows.join("") || "<p>Nobody bet.</p>"}</div>`;
+      const html = `<header><u class="${colorOf(b.n)}">${b.n}</u><span>Spin ${b.round}</span><button type="button" data-slip="again" aria-label="See this spin once more">${ICON.replay}</button><button type="button" data-slip="close" aria-label="Put it away">${ICON.close}</button></header><nav><button type="button" data-by="bets" class="${slip.by === "bets" ? "on" : ""}">Bets</button><button type="button" data-by="net" class="${slip.by === "net" ? "on" : ""}">Results</button><button type="button" data-by="place" class="${slip.by === "place" ? "on" : ""}">Standings</button></nav><div class="cs-rows">${rows.join("") || "<p>Nobody bet.</p>"}</div>`;
       inner.dataset.to = box.dataset.front;
       if (inner.dataset.html !== html) { const top = inner.querySelector(".cs-rows")?.scrollTop ?? 0, same = inner.dataset.by === `${b.round}${slip.by}`; put(inner, html); inner.dataset.by = `${b.round}${slip.by}`; const r = inner.querySelector(".cs-rows"); touchScroll(r); if (same) r.scrollTop = top; }
     }

@@ -356,6 +356,14 @@ def main():
                 slip.locator(".cs-rows > button", has_text="Klaus").click()
                 board.wait_for_timeout(300)
                 board.screenshot(path=f"{OUT}/slip-net-{n}.png")
+                # The standings: everybody, by what they have; the three choices fit their buttons.
+                slip.locator("[data-by=place]").click()
+                has = [int(x) for x in slip.locator(".cs-place > b").all_inner_texts()]
+                assert has == sorted((x["points"] - x["owed"] + x["staked"] for x in a("GET", "/game/board")["view"]["players"]), reverse=True), has
+                assert slip.locator(".cs-place > i").first.inner_text() == "1"
+                assert slip.locator("nav button").evaluate_all("(l) => l.every((e) => e.scrollWidth <= e.clientWidth)"), "a choice is cut off"
+                board.wait_for_timeout(300)
+                board.screenshot(path=f"{OUT}/slip-place-{n}.png")
                 # A tap on somebody's picture shows their evening; another one puts it away.
                 board.locator(f".cs-seats [data-of='{seat['Klaus']}'] .cs-face").click()
                 board.locator(".cs-seats .cs-face").nth(4).click()
