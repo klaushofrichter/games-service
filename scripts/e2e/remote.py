@@ -5,7 +5,7 @@ data channel to the table. Also checks the board-control switch and reconnecting
 """
 import os, re, sys, time
 from playwright.sync_api import sync_playwright
-from common import errors, games_with, join_deck, open_invite, pair_table, pick_game, start_cloud, start_game, start_table, table_api, wait, watch
+from common import errors, games_with, join_deck, open_invite, pair_table, pick_game, start_cloud, start_game, start_table, table_api, wait, watch, show_game
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -65,6 +65,26 @@ try:
         board.locator(".toast >> text=Rita joined through the invite").wait_for(timeout=5000)
         remote.wait_for_timeout(600)
         remote.screenshot(path=os.path.join(OUT, "remote-player.png"))
+
+        # Make room asks before a remote player becomes a watcher, and not for an AI player (D-579).
+        for _ in range(2):
+            a("POST", "/ai", {})
+        wait(lambda: len(state()["players"]) == 3, 5, "two AI players")
+        show_game(board, "four-in-a-row")
+        board.click(".sc-cta [data-room=four-in-a-row]")
+        room = board.locator(".dialog.room")
+        room.locator(".row", has_text="Rita").locator("[data-out]").click()
+        asks = board.locator(".dialog", has_text="Make Rita a watcher?")
+        asks.wait_for()
+        assert "keeps watching the board" in asks.inner_text(), asks.inner_text()
+        board.screenshot(path=os.path.join(OUT, "remote-make-room.png"))
+        asks.locator("[data-x=no]").click()
+        asks.wait_for(state="detached")
+        assert any(x["name"] == "Rita" and x["seat"] is not None for x in state()["players"]), "cancelled, and Rita lost the seat"
+        for left in (2, 1):
+            room.locator(".row", has_text="(AI)").first.locator("[data-out]").click()
+            wait(lambda: len(state()["players"]) == left, 5, f"{left} at the table")
+        room.locator("[data-x=no]").click()
 
         # D-095: the deck window sits top right and is as tall as its content, so it has no scrollbar when the
         # window has room; in a short window it stops at the window and scrolls.

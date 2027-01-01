@@ -1064,6 +1064,12 @@ function makeRoom(id) {
       if (d.isConnected) draw();
     }
     if (b?.dataset.out) {
+      // An AI player goes just like that; a person only when the board's question is answered (D-579).
+      const who = state.players.find((x) => x.id === b.dataset.out);
+      if (who && who.kind !== "ai" && !(await (who.location === "remote"
+        ? confirmDialog(`Make ${who.name} a watcher?`, `${who.name} gives up the seat and keeps watching the board.`, "Make a watcher")
+        : confirmDialog(`Remove ${who.name}?`, whyRemoved(who), "Remove")))) return;
+      if (!d.isConnected) return;
       b.disabled = true;
       if (selectedPlayer === b.dataset.out) selectedPlayer = null;
       await act("DELETE", `/players/${b.dataset.out}`);
@@ -3033,6 +3039,7 @@ function genericBoard(root) {
 
 // ---------- events ----------
 const REMOVE_PHONE = "Their phone is disconnected and must scan the QR code again to rejoin.";
+const whyRemoved = (p) => (p.kind === "ai" ? "The AI player leaves its seat." : p.connected ? REMOVE_PHONE : "Their phone is offline; the seat is freed now instead of after the waiting time.");
 /** Remove a player from the lobby once the board asked (`why`: what it means for them); not the last one at the table. */
 async function removePlayer(p, why) {
   if (cannotRemove(p) || !(await confirmDialog(`Remove ${p.name}?`, why, "Remove"))) return;
@@ -3050,7 +3057,7 @@ const onLobbyButton = async (e) => {
   else if ("addAi" in d) act("POST", "/ai", {});
   else if (d.remove) {
     const p = state.players.find((x) => x.id === d.remove);
-    if (p) removePlayer(p, p.kind === "ai" ? "The AI player leaves its seat." : p.connected ? REMOVE_PHONE : "Their phone is offline; the seat is freed now instead of after the waiting time.");
+    if (p) removePlayer(p, whyRemoved(p));
   } else if ("start" in d) act("POST", "/game/start");
   else if ("close" in d) act("POST", "/game/close");
   else if ("stats" in d) showStatistics();
