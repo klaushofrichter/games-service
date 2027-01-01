@@ -260,7 +260,7 @@ describe("the games' pages (D-344)", () => {
 
   it("shows a video box under More about, only on the pages with a video, one link to YouTube (D-356)", async () => {
     await start();
-    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "holdem", "leeward", "lights-on", "mahjong", "nebula-express", "orbit-burn", "skat"]);
+    expect(GAME_PAGES.filter((g) => g.video).map((g) => g.id).sort()).toEqual(["backgammon", "casino", "copper-pipes", "fm1-synth", "freecell", "ge150-pro", "holdem", "leeward", "lights-on", "mahjong", "nebula-express", "orbit-burn", "skat"]);
     expect(youtubeUrl("D-wh7wDRM4Q")).toBe("https://youtu.be/D-wh7wDRM4Q"); // the short link (D-366)
     for (const page of GAME_PAGES) {
       const html = await (await get(`/games/${page.id}`)).text();
