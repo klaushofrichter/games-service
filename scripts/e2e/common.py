@@ -276,8 +276,9 @@ def show_game(page, game_id):
     """Bring a game into view in the lobby (D-509): a tap on its card on the ribbon, wherever that is. `page` may be a frame."""
     card = page.locator(f"button.tile[data-tile={game_id}]")
     card.first.wait_for(state="attached")
-    if card.get_attribute("aria-pressed") != "true":
-        card.evaluate("(e) => e.click()")
+    # Found and tapped in one step: the ribbon draws a card anew when somebody joins, and a tap on the old one is lost.
+    page.locator("body").evaluate("""(b, id) => { const e = b.querySelector(`button.tile[data-tile="${id}"]`);
+      if (e.getAttribute("aria-pressed") !== "true") e.click(); }""", game_id)
     page.locator(f"button.tile[data-tile={game_id}].on").wait_for(state="attached")
 
 

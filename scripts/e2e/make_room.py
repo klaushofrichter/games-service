@@ -1,7 +1,8 @@
 """Browser check of a table that has removed one player too many (D-519), as Klaus had it.
   python3 scripts/e2e/make_room.py out/
 
-Four players; one goes by the window beside their name, two more in Make room for Four in a Row, which takes exactly two:
+Five players; one goes by the window beside their name, two more in Make room for Four in a Row, which takes exactly two:
+- Make room asks before a person goes, and not for an AI player (D-579);
 - Make room says that one more is needed, and + AI player there adds one; removed again, the game can be chosen all the same;
 - the phone says why it can't start although its player is ready, and the chosen game's screen offers + AI player in brass;
 - *Start game*, tapped or held, says that a player is missing and can add an AI player;
@@ -23,21 +24,36 @@ try:
         br = p.chromium.launch()
         board = br.new_page(viewport={"width": 1920, "height": 1080})
         watch(board, "board")
+        a("POST", "/layout", {"seats": 6})
         board.goto(BASE + "/board/")
         phone = br.new_context(viewport={"width": 390, "height": 844}, has_touch=True).new_page()
         watch(phone, "phone")
         join_deck(phone, a("GET", "/join")["url"], "Ann")
+        ben = br.new_context(viewport={"width": 390, "height": 844}, has_touch=True).new_page()
+        watch(ben, "ben")
+        join_deck(ben, a("GET", "/join")["url"], "Ben")
         for _ in range(3):
             a("POST", "/ai", {})
         wait(lambda: board.locator(".seat.ai").count() == 3, 5, "three AI players at the table")
         board.locator(".seat.ai").first.click()
         board.click("#seat-menu [data-remove]")
         board.click(".dialog [data-x=yes]")
-        wait(lambda: seated() == 3, 5, "the first to be gone")
+        wait(lambda: seated() == 4, 5, "the first to be gone")
 
         show_game(board, "four-in-a-row")
         board.click(".sc-cta [data-room=four-in-a-row]")
         room = board.locator(".dialog.room")
+
+        # A person: asked first. Cancelled, they stay; confirmed, they go.
+        for answer, left in (("no", 4), ("yes", 3)):
+            room.locator(".row", has_text="Ben").locator("[data-out]").click()
+            asks = board.locator(".dialog", has_text="Remove Ben?")
+            asks.wait_for()
+            assert seated() == 4 and "scan the QR code again" in asks.inner_text(), asks.inner_text()
+            board.screenshot(path=os.path.join(OUT, "make-room-asks.png"))
+            asks.locator(f"[data-x={answer}]").click()
+            asks.wait_for(state="detached")
+            wait(lambda: seated() == left and room.locator("[data-out]").count() == left, 5, f"{left} at the table")
 
         def out(left):
             room.locator("[data-out]").last.click()
