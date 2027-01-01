@@ -273,6 +273,19 @@ it("the ball is the clock: it sets out, takes last bets, and only then the numbe
   expect([s().phase, s().bets.length, s().asks.length, typeof s().spin?.n]).toEqual(["spin", 1, 0, "number"]);
 });
 
+it("every Spin does the same: the wheel's, a tray's and the phone's, also with a yes still open", () => {
+  for (const [name, payload] of [["spin", null], ["yes", { spin: true }]] as const) for (const seat of [0, 1]) {
+    const { rt, clock } = start(game, 2, { confirm: "yes" }, 6), s = () => state(rt), from = clock.now();
+    rt.submit(seat, { name: "put", payload: { to: "17", amount: 10 } }, "human");
+    expect((rt.submit(seat, { name, payload }, "human") as any).ok).toBe(true);
+    expect([s().phase, s().closing, s().spin]).toEqual(["bet", true, null]); // last bets, and no number yet
+    clock.advance();
+    expect([s().phase, clock.now() - from]).toEqual(["spin", 8000]); // no more bets
+    clock.advance();
+    expect([s().phase, clock.now() - from]).toEqual(["pay", 22_000]); // the number
+  }
+});
+
 it("AI players bet chip by chip, take their time, and hurry when nobody else is waited for", () => {
   let moved = 0, first = Infinity, last = 0;
   for (let seed = 1; seed < 60; seed++) {
