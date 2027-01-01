@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import QRCode from "qrcode";
 // (The part shared with the stick, at the same place in a package's runtime as in a checkout.)
 // @ts-expect-error: a plain ES module without types (it runs on the stick, too)
-import { esc, gamesControl, gamesSection, lanAddress, WATCH_SCRIPT } from "../iso/config/includes.chroot/usr/lib/game-table-iso/game-key-page.mjs";
+import { back, esc, gamesControl, gamesPart, gamesSection, lanAddress, WATCH_SCRIPT } from "../iso/config/includes.chroot/usr/lib/game-table-iso/game-key-page.mjs";
 
 /** Only this page's own address (no DNS rebinding), and forms only from this page (no CSRF). */
 export function allowed(q: { method?: string; host?: string; origin?: string }, port: number): boolean {
@@ -77,7 +77,7 @@ export async function gamesPage(o: { starter: { program: string[]; options: stri
       if (url.pathname === "/games/restart") return await restartTable(), games.restarted(), go("/restarting");
       const said: string | undefined = await games.post(url.pathname, Object.fromEntries(new URLSearchParams(text)));
       if (said === undefined) return send(404, "text/plain", "not found");
-      return go(table.up ? `/?m=${encodeURIComponent(said)}` : "/restarting"); // (forgetting the key's games starts the table again)
+      return go(table.up ? back(said, gamesPart(url.pathname, said)) : "/restarting"); // (forgetting the key's games starts the table again)
     } catch (e) {
       console.error(`private games: ${req.method} ${url.pathname}: ${(e as Error).message}`);
       return send(500, "text/plain", "Something went wrong on this page. Go back and try again.");

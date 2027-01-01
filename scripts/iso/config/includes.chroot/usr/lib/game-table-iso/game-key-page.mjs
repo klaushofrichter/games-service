@@ -259,7 +259,7 @@ const gameNames = (packages) => (packages ?? []).flatMap((p) => (p.games ?? []).
  * The private games' part of the page (D-417): the key, the download, the phone's code, what is installed. `g` is
  * gamesControl's `state()`; `keep` says where the key and the games are kept, `place` names the computer.
  */
-export function gamesSection(g, { confirm = "", keep, place }) {
+export function gamesSection(g, { confirm = "", said = "", keep, place }) {
   const inst = g.installed;
   const keyLine = inst?.savedKey
     ? `A game key is saved: <b>${esc(inst.key?.prefix ?? "gtk_")}…</b>${inst.key?.expiresAt ? `, it may download until ${esc(String(inst.key.expiresAt).slice(0, 10))}` : ""}.`
@@ -288,14 +288,19 @@ export function gamesSection(g, { confirm = "", keep, place }) {
         ${names.length ? `<ul>${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><div class="faint">Only the games that came with a game key are removed; the others stay. The table restarts without them (a game that is on ends).</div>` : ""}
         <div class="row" style="margin-top:10px"><form method="post" action="/games/forget"><button>${names.length ? "Forget the key and remove the games" : "Forget the key"}</button></form><a class="btn quiet-link" href="/#games">Keep them</a></div></div>`
     : "";
-  return `<h2 id="games" data-drawn="${esc(g.drawn)}">Private games</h2>
+  return `<h2 id="games" data-drawn="${esc(g.drawn)}">Private games</h2>${said ? `<div class="msg">${esc(said)}</div>` : ""}
 <p class="faint">A game key (it starts with gtk_) downloads the private games it covers from games.skylar.technology, without a GitHub account. ${keep}</p>
 <p class="faint">A game key comes from whoever runs the Game Table service: for games.skylar.technology, ask Klaus, who makes one in the console under <i>Game keys</i>.</p>
 <p>${keyLine}</p>${pk ? `<ul>${pk}</ul>` : ""}
 ${ask}${jobHtml}${phone}
 ${job?.running ? "" : `<form method="post" action="/games/download" class="net"><input class="pw" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="gtk_…" required><button>Download</button></form>
-<div class="row">${g.phone ? "" : `<form method="post" action="/phone-key"><button class="quiet">Type it on a phone…</button></form>`}${(inst?.savedKey || inst?.packages?.length) && confirm !== "forget" ? `<form method="get" action="/"><input type="hidden" name="confirm" value="forget"><button class="quiet">Forget the key…</button></form>` : ""}</div>`}`;
+<div class="row">${g.phone ? "" : `<form method="post" action="/phone-key"><button class="quiet">Type it on a phone…</button></form>`}${(inst?.savedKey || inst?.packages?.length) && confirm !== "forget" ? `<form method="get" action="/#confirm"><input type="hidden" name="confirm" value="forget"><button class="quiet">Forget the key…</button></form>` : ""}</div>`}`;
 }
+
+/** Where a form of the private games leads back to (D-575): the phone's code when it was asked for and is shown, else this part. */
+export const gamesPart = (path, said) => (path === "/phone-key" && !said ? "phone" : "games");
+/** The page again after a form, at one of its parts, with what there is to say. */
+export const back = (said, part) => `/?m=${encodeURIComponent(said)}&at=${part}#${part}`;
 
 /**
  * What a page with the private games does (D-417): the download, the phone's one-time page, forgetting the key.

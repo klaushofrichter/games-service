@@ -18,7 +18,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bootStatus, statusJson } from "./boot-progress.mjs";
-import { clockState, gamesControl, gamesSection, waitForClock, WATCH_SCRIPT } from "./game-key-page.mjs";
+import { back, clockState, gamesControl, gamesPart, gamesSection, waitForClock, WATCH_SCRIPT } from "./game-key-page.mjs";
 
 /** The table's starter (the Linux package), for the private games (D-417). */
 const STARTER_DEFAULT = "/opt/game-table/game-table";
@@ -346,7 +346,11 @@ async function status(ctx) {
   return { timeZone, sound, brightness, about, clock, memory, devices: devices.filter((d) => d.type === "ethernet" || d.type === "wifi"), wifiDevice, list, saved, addresses: addr.out.trim().split(/\s+/).filter((a) => a && !a.includes(":")), layout, games: await ctx.games.state() };
 }
 
-function page(s, board, message, confirm = "") {
+/** The page is long: each form leads back to its own part, where its answer stands (D-575). */
+const PART = { "/connect": "wifi", "/forget": "wifi", "/time-zone": "time-zone", "/sound": "sound", "/sound/test": "sound", "/brightness": "brightness", "/keyboard": "keyboard" };
+const PARTS = [...new Set(Object.values(PART)), "games", "phone"];
+function page(s, board, message, confirm = "", at = "") {
+  const says = (m) => (m ? `<div class="msg">${esc(m)}</div>` : ""), here = (part) => (at === part ? says(message) : "");
   const conn = s.devices.map((d) => `<li><b>${d.type === "wifi" ? "Wi-Fi" : "Ethernet"}</b> (${esc(d.device)}): ${esc(d.state)}${d.connection && d.connection !== "--" ? `, ${esc(d.connection)}` : ""}</li>`).join("") || "<li>No network adapter found.</li>";
   const nets = !s.wifiDevice
     ? `<p class="faint">This computer has no Wi-Fi adapter that works with this stick. Ethernet works with a cable, nothing to set.</p>`
@@ -373,7 +377,7 @@ main{max-width:980px;margin:0 auto;padding:24px 16px 360px}h1{font-size:34px;mar
 .top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 a,button{font:inherit}button,.btn{background:var(--accent);color:#1b1408;border:0;border-radius:12px;padding:12px 22px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
 button.quiet{background:transparent;color:var(--ink);border:2px solid var(--line)}
-.faint{color:var(--soft);font-size:.85em}a.quiet-link{background:transparent;color:var(--ink);border:2px solid var(--line)}.msg{background:var(--panel);border-left:6px solid var(--accent);padding:12px 16px;border-radius:8px;margin:16px 0}
+h2,#phone,#confirm{scroll-margin-top:20px}.faint{color:var(--soft);font-size:.85em}a.quiet-link{background:transparent;color:var(--ink);border:2px solid var(--line)}.msg{background:var(--panel);border-left:6px solid var(--accent);padding:12px 16px;border-radius:8px;margin:16px 0}
 .net{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
 .net.on{border-color:var(--accent)}.net .name{flex:1 1 260px;font-weight:600;overflow-wrap:anywhere}
 input.pw,select{font:inherit;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:#0e1813;color:var(--ink);min-width:0;flex:1 1 220px}
@@ -384,22 +388,22 @@ ul{padding-left:22px;margin:6px 0}.row{display:flex;gap:12px;flex-wrap:wrap;alig
 #osk button.wide{max-width:160px;flex:2 1 0}#osk button.on{background:var(--accent);color:#1b1408}
 </style></head><body><main>
 <div class="top"><div><h1>This computer</h1><div class="faint">Game Table on a USB stick</div></div><a class="btn" href="${esc(board)}">Back to the board</a></div>
-${message ? `<div class="msg">${esc(message)}</div>` : ""}
+${PARTS.includes(at) ? "" : says(message)}
 <h2>Network</h2><ul>${conn}</ul>${s.addresses.length ? `<div class="faint">Address: ${s.addresses.map(esc).join(", ")}</div>` : ""}
 ${s.clock ? `<div class="faint">Clock: ${esc(s.clock)}. It is set from the internet; the computer's own (hardware) clock is never changed.</div>` : ""}
-<h2>Wi-Fi</h2><p class="faint">Choose a network and type its password once: it is kept on the stick and used at every start. Phones must be on the same network to join.</p>
+<h2 id="wifi">Wi-Fi</h2>${here("wifi")}<p class="faint">Choose a network and type its password once: it is kept on the stick and used at every start. Phones must be on the same network to join.</p>
 ${nets}
 ${saved}
-${timeZoneSection(s.timeZone)}
-${gamesSection(s.games, { confirm, place: "this stick", keep: s.memory.on ? "The key and the games are kept on the stick." : "<b>Without memory</b> the key and the games last until power off." })}
+<div id="time-zone">${timeZoneSection(s.timeZone)}</div>${here("time-zone")}
+${gamesSection(s.games, { confirm, said: at === "games" || at === "phone" ? message : "", place: "this stick", keep: s.memory.on ? "The key and the games are kept on the stick." : "<b>Without memory</b> the key and the games last until power off." })}
 <h2>Memory</h2><p>${s.memory.on ? "On: the table's data and the Wi-Fi networks are kept on the stick." : "Off: nothing is kept after power off."}</p>${s.memory.last ? `<div class="faint">${esc(s.memory.last)}</div>` : ""}
-<h2>Sound</h2>${s.sound
+<h2 id="sound">Sound</h2>${here("sound")}${s.sound
     ? `<form method="post" action="/sound" class="row"><input type="range" name="volume" min="0" max="100" step="5" value="${Math.round(s.sound.volume * 100)}" style="flex:1 1 260px" onchange="this.form.requestSubmit()"><span class="faint">${Math.round(s.sound.volume * 100)} %${s.sound.muted ? ", muted" : ""}</span></form>
 <div class="row" style="margin-top:8px"><form method="post" action="/sound"><input type="hidden" name="mute" value="${s.sound.muted ? "off" : "on"}"><button class="quiet">${s.sound.muted ? "Unmute" : "Mute"}</button></form><form method="post" action="/sound/test"><button class="quiet">Test sound</button></form></div>
 <p class="faint">The laptop's volume keys do the same. A game's own volume comes on top of this.</p>`
     : `<p class="faint">No sound output found on this computer.</p>`}
-${s.brightness ? `<h2>Screen brightness</h2><form method="post" action="/brightness" class="row"><input type="range" name="percent" min="5" max="100" step="5" value="${s.brightness.percent}" style="flex:1 1 260px" onchange="this.form.requestSubmit()"><span class="faint">${s.brightness.percent} %</span></form>` : ""}
-<h2>Keyboard</h2><form method="post" action="/keyboard" class="row"><select name="layout">${LAYOUTS.map(([id, name]) => `<option value="${id}"${id === s.layout ? " selected" : ""}>${esc(name)}</option>`).join("")}</select><button>Use</button></form>
+${s.brightness ? `<h2 id="brightness">Screen brightness</h2>${here("brightness")}<form method="post" action="/brightness" class="row"><input type="range" name="percent" min="5" max="100" step="5" value="${s.brightness.percent}" style="flex:1 1 260px" onchange="this.form.requestSubmit()"><span class="faint">${s.brightness.percent} %</span></form>` : ""}
+<h2 id="keyboard">Keyboard</h2>${here("keyboard")}<form method="post" action="/keyboard" class="row"><select name="layout">${LAYOUTS.map(([id, name]) => `<option value="${id}"${id === s.layout ? " selected" : ""}>${esc(name)}</option>`).join("")}</select><button>Use</button></form>
 <details style="margin-top:28px"><summary style="font-size:24px;font-weight:600;cursor:pointer">About this computer</summary>
 <p class="faint">For finding problems with this computer's hardware: a photo of this list helps.</p>
 <ul>${(s.about ?? []).map((l) => { const i = l.indexOf(": "); return `<li><b>${esc(l.slice(0, i))}</b>: ${esc(l.slice(i + 2)) || "–"}</li>`; }).join("")}</ul></details>
@@ -521,7 +525,7 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
         if (drawn && url.searchParams.has("drawn")) await writeFile(drawn, `${(Number(url.searchParams.get("drawn")) || 0) / 1000} s\n`).catch((e) => console.log(`starting page: ${e.message}`));
         return send(200, "application/json", await bootStatusJson(progress, publicRepos), { "access-control-allow-origin": "*" });
       }
-      if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? "", url.searchParams.get("confirm") ?? ""));
+      if (req.method === "GET" && url.pathname === "/") return send(200, "text/html; charset=utf-8", page(await status(ctx), board, url.searchParams.get("m") ?? "", url.searchParams.get("confirm") ?? "", url.searchParams.get("at") ?? ""));
       // What the page watches while a download runs or the phone's code is shown (never the key).
       if (req.method === "GET" && url.pathname === "/status") {
         return send(200, "application/json", JSON.stringify(games.watch()));
@@ -592,7 +596,8 @@ export function start(port, board, { starter = STARTER_DEFAULT, phonePort = PHON
         if (said === undefined) return send(404, "text/plain", "not found");
         m = said;
       }
-      return send(303, "text/plain", "", { location: `/?m=${encodeURIComponent(m)}` });
+      // Back to the part of the page that was used, not to its top: the answer stands there (D-575).
+      return send(303, "text/plain", "", { location: back(m, PART[url.pathname] ?? gamesPart(url.pathname, m)) });
     } catch (e) {
       // (in this page's log only: the answer says nothing about the program)
       console.error(`computer page: ${req.method} ${url.pathname}: ${e?.message ?? e}`);
