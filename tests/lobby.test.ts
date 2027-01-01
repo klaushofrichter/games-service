@@ -273,11 +273,11 @@ describe("game selection gating", () => {
   });
 
   it("a local preview is listed last, after test games, only on a table that shows previews; elsewhere it can't be chosen (D-426)", async () => {
-    // Copies of Roulette beside games/ (its rules import the SDK by relative path): an experiment and a standard game.
+    // Copies of Casino beside games/ (its rules import the SDK by relative path): an experiment and a standard game.
     const dir = await mkdtemp(join(GAMES, "../.test-games-"));
     try {
       for (const [id, extra] of [["trial", { name: "Aardvark Trial", lobby: "preview" }], ["plain", { name: "Plain", lobby: "standard" }]] as const) {
-        await cp(join(GAMES, "roulette"), join(dir, id), { recursive: true });
+        await cp(join(GAMES, "casino"), join(dir, id), { recursive: true });
         const mf = join(dir, id, "manifest.json");
         await writeFile(mf, JSON.stringify({ ...JSON.parse(await readFile(mf, "utf8")), id, ...extra }));
       }

@@ -143,7 +143,7 @@ def start_cloud(port, **env):
 
 
 def test_games(copy=False):
-    """The built-in games and the tests' own (tests/games: Coin Flip, D-491) in one folder, links or copies."""
+    """The built-in games and the tests' own (tests/games: Coin Flip, D-491, and Roulette, D-570) in one folder, links or copies."""
     root = os.path.join(tempfile.mkdtemp(prefix="e2e-games-"), "games")
     os.mkdir(root)
     for folder in (os.path.join(REPO, "games"), os.path.join(REPO, "tests", "games")):
