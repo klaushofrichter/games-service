@@ -40,14 +40,6 @@ interface SeatStats {
   fastestWin: number | null;
 }
 
-interface GameRecord {
-  game: number;
-  starter: number;
-  winner: number | null;
-  drops: number;
-  winCells: number[] | null;
-}
-
 interface MoveLogEntry {
   game: number;
   seat?: number;
@@ -60,7 +52,6 @@ interface MoveLogEntry {
 interface State {
   seats: [number, number];
   names: Record<number, string>;
-  edges: Record<number, string>;
   emblems: Record<number, Emblem>;
   board: (number | null)[];
   turn: number;
@@ -76,7 +67,6 @@ interface State {
   totalMoves: number;
   scores: Record<number, number>;
   draws: number;
-  history: GameRecord[];
   recentMoves: MoveLogEntry[];
   stats: Record<number, SeatStats>;
 }
@@ -110,7 +100,6 @@ export interface FourInARowView {
   players: PlayerSummary[];
   legalCols: number[];
   draws: number;
-  turnMs: number;
 }
 
 function emptyBoard(): (number | null)[] {
@@ -271,10 +260,6 @@ function applyDrop(state: State, seat: number, col: number, ctx: GameContext, au
     }
 
     const stats = { ...state.stats, [seat]: nextSeatStats };
-    const history: GameRecord[] = [
-      ...state.history,
-      { game: state.gameNum, starter: state.starter, winner: gameWinner, drops: moveCount, winCells: win ? win.cells : null },
-    ];
     const endEntry: MoveLogEntry =
       gameWinner !== null ? { game: state.gameNum, seat: gameWinner, meta: "win" } : { game: state.gameNum, meta: "draw" };
     const recentMoves = [endEntry, moveEntry, ...state.recentMoves].slice(0, 8);
@@ -295,7 +280,6 @@ function applyDrop(state: State, seat: number, col: number, ctx: GameContext, au
         lastMove,
         scores,
         draws,
-        history,
         recentMoves,
         stats,
         phase,
@@ -572,6 +556,30 @@ function describeStep(step: StepInfo<State>): StepDescription | null {
   return null;
 }
 
+/** What the board and the phones see alike. */
+function common(state: State) {
+  const { winner, isDraw } = overallWinner(state);
+  return {
+    turn: state.turn,
+    turnName: state.names[state.turn] ?? "",
+    phase: state.phase,
+    board: state.board.slice(),
+    winCells: state.winCells ? state.winCells.slice() : null,
+    gameNum: state.gameNum,
+    games: state.games,
+    starter: state.starter,
+    gameWinner: state.gameWinner,
+    gameWinnerName: state.gameWinner !== null ? state.names[state.gameWinner] : null,
+    winner,
+    winnerName: winner !== null ? state.names[winner] : null,
+    isDraw,
+    over: state.phase === "over",
+    lastMove: state.lastMove ? { ...state.lastMove } : null,
+    players: buildPlayers(state),
+    draws: state.draws,
+  };
+}
+
 // ---------- Game Definition ----------
 
 export default defineGame<State>({
@@ -581,7 +589,6 @@ export default defineGame<State>({
     const s1 = ctx.seats[1];
     const seats: [number, number] = [s0.seat, s1.seat];
     const names: Record<number, string> = { [s0.seat]: s0.name, [s1.seat]: s1.name };
-    const edges: Record<number, string> = { [s0.seat]: s0.edge ?? "south", [s1.seat]: s1.edge ?? "north" };
     const emblems: Record<number, Emblem> = { [s0.seat]: "star", [s1.seat]: "ring" };
 
     const firstSeatSetting = String(settings.firstSeat ?? "south");
@@ -597,7 +604,6 @@ export default defineGame<State>({
     const state: State = {
       seats,
       names,
-      edges,
       emblems,
       board: emptyBoard(),
       turn: starter,
@@ -613,7 +619,6 @@ export default defineGame<State>({
       totalMoves: 0,
       scores: { [s0.seat]: 0, [s1.seat]: 0 },
       draws: 0,
-      history: [],
       recentMoves: [],
       stats: { [s0.seat]: emptyStats(), [s1.seat]: emptyStats() },
     };
@@ -664,58 +669,22 @@ export default defineGame<State>({
 
   view(state, seat): FourInARowView {
     const myTurn = state.phase === "playing" && state.turn === seat;
-    const { winner, isDraw } = overallWinner(state);
     return {
+      ...common(state),
       seat,
       myEmblem: state.emblems[seat] ?? "star",
       myTurn,
-      turn: state.turn,
-      turnName: state.names[state.turn] ?? "",
-      phase: state.phase,
-      board: state.board.slice(),
-      winCells: state.winCells ? state.winCells.slice() : null,
-      gameNum: state.gameNum,
-      games: state.games,
-      starter: state.starter,
-      gameWinner: state.gameWinner,
-      gameWinnerName: state.gameWinner !== null ? state.names[state.gameWinner] : null,
-      winner,
-      winnerName: winner !== null ? state.names[winner] : null,
-      isDraw,
-      over: state.phase === "over",
-      lastMove: state.lastMove ? { ...state.lastMove } : null,
-      players: buildPlayers(state),
       legalCols: myTurn ? openColumns(state.board) : [],
-      draws: state.draws,
-      turnMs: state.turnMs,
     };
   },
 
   boardView(state) {
-    const { winner, isDraw } = overallWinner(state);
     return {
-      board: state.board.slice(),
-      phase: state.phase,
-      turn: state.turn,
-      turnName: state.names[state.turn] ?? "",
-      starter: state.starter,
-      winCells: state.winCells ? state.winCells.slice() : null,
-      gameNum: state.gameNum,
-      games: state.games,
-      gameWinner: state.gameWinner,
-      gameWinnerName: state.gameWinner !== null ? state.names[state.gameWinner] : null,
-      winner,
-      winnerName: winner !== null ? state.names[winner] : null,
-      isDraw,
-      over: state.phase === "over",
-      lastMove: state.lastMove ? { ...state.lastMove } : null,
-      players: buildPlayers(state),
+      ...common(state),
       recentMoves: state.recentMoves.map((m) => ({
         ...m,
         ...(m.seat !== undefined ? { name: state.names[m.seat] ?? "?" } : {}),
       })),
-      draws: state.draws,
-      turnMs: state.turnMs,
     };
   },
 

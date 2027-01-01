@@ -11,7 +11,7 @@ note goes, and the next game starts.
 """
 import json, os, sys, tempfile, urllib.error
 from playwright.sync_api import sync_playwright
-from common import errors, join_phone, pair_table, start_cloud, start_table, table_api, wait, watch
+from common import errors, join_phone, pair_table, start_cloud, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -47,9 +47,7 @@ try:
         join_phone(phone, "Ann", base=TABLE, key="k")
         a("POST", "/ai", {})
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 2, "roundSeconds": 30}})
-        phone.click("#ready")
-        wait(lambda: all(x["ready"] for x in state()["players"] if x["seat"] is not None), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([phone], a)
         phone.locator("[data-guess=heads]:not([disabled])").wait_for(timeout=20000)
         assert board.locator("#service-note").is_hidden(), "no note while the service is there"
 

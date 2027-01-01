@@ -4,7 +4,7 @@
 Writes docs/cards/README.md, a page and a sheet for each design, and the backs. Run it after a change of the library's looks.
 Needs: playwright with Chromium, Pillow.
 """
-import io, os, sys
+import io, os
 from PIL import Image
 from playwright.sync_api import sync_playwright
 

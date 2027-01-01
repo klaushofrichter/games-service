@@ -3,9 +3,9 @@
 import { createRng } from "../../../packages/sdk/src/index.ts";
 import { against, ORDER, pays, RED, SPOTS } from "../spots.ts";
 import type { CharacterId } from "../people.ts";
+import { VALUES } from "../assets/table.js";
 import type { Step, View } from "../rules.ts";
 
-const VALUES = [10, 50, 100, 500];
 const near = (x: number) => [...VALUES].reverse().find((v) => v <= x) ?? 10;
 const next = (n: number, by: number) => ORDER[(ORDER.indexOf(n) + by + 37) % 37]!;
 

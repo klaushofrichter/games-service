@@ -13,7 +13,7 @@ Starts its own fake GitHub, cloud service (development sign-in with ADMIN_TOKEN)
 """
 import http.server, io, os, re, sys, tarfile, threading, time
 from playwright.sync_api import sync_playwright
-from common import api, call, errors, join_deck, pick_game, REPO, show_game, start_cloud, start_table, wait, watch
+from common import api, call, errors, join_deck, open_invite, pick_game, REPO, show_game, start_cloud, start_game, start_table, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -170,12 +170,7 @@ try:
         board.wait_for_selector(".invite-body .code")
         invite = board.inner_text(".invite-body .code").strip()
         board.click(".invite button[data-x=close]")
-        remote = b.new_context(viewport={"width": 1440, "height": 900}).new_page()
-        watch(remote, "remote")
-        remote.goto(f"{CLOUD}/i/{invite}")
-        remote.fill("#join input[name=name]", "Rita")
-        remote.click("#join button[type=submit]")
-        remote.wait_for_selector("#play:not([hidden])", timeout=30000)
+        remote = open_invite(b.new_context(viewport={"width": 1440, "height": 900}), f"{CLOUD}/i/{invite}", "Rita", "remote")
         # The remote board is a frame of the invite page, filled over the WebRTC channel.
         rboard = remote.frame_locator("#board")
         rboard.locator("text=Pick a game").wait_for(timeout=30000)
@@ -193,10 +188,7 @@ try:
         wait(lambda: rdeck.locator(".rules-modal .md img").evaluate("i => i.complete && i.naturalWidth > 0"), 15, "the rules image on the remote phone")
         shot(remote, "remote-rules")
         rdeck.locator(".rules-modal .rules-close").click()
-        rdeck.locator("#ready").click()
-        local.click("#ready")
-        wait(lambda: all(p_["ready"] for p_ in t("GET", "/state")["players"] if p_["seat"] is not None), 10, "everyone ready")
-        t("POST", "/game/start")
+        start_game([rdeck, local], t)
         rdeck.locator(".dd-roll").click(timeout=20000)
         local.locator(".dd-roll").click(timeout=20000)
         wait(lambda: t("GET", "/state")["phase"] == "finished", 20, "the game to finish")

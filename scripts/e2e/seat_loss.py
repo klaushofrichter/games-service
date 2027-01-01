@@ -8,7 +8,7 @@ Exchange (no Remove) for Ben, and an AI player takes his seat; the game goes on 
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import REPO, errors, join_deck, start_table, table_api, table_down, wait, watch
+from common import REPO, errors, join_deck, start_game, start_table, table_api, table_down, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -37,10 +37,7 @@ try:
         a("POST", "/ai", {})
         a("POST", "/ai", {})
         a("POST", "/game/select", {"gameId": "partners", "settings": {"mode": "teams"}})
-        ann.click("#ready")
-        ben.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in a("GET", "/state")["players"]), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([ann, ben], a)
         board.wait_for_selector(".partners [data-score]")
 
         # Ann's phone goes away: the game waits for her, past the waiting time (1.5 s here). Her page's requests and

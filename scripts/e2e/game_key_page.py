@@ -9,14 +9,13 @@
 - the key is in no page, no log and no address; Quit the table still ends the starter, after two restarts.
 The package's folder is made by scripts/package/build.ts (--os platform) in a temporary folder. Screenshots: game-key-*.png.
 """
-import os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+import os, re, shutil, subprocess, sys, tempfile
 from playwright.sync_api import sync_playwright
-from common import errors, wait, watch
+from common import REPO, errors, wait_http, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
 PORT, SERVICE = 8174, 8175
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BASE, KEY = f"http://localhost:{PORT}", "gtk_" + "PaperBoats" * 4 + "abc"
 work = tempfile.mkdtemp(prefix="game-key-page-")
 
@@ -46,25 +45,18 @@ createServer((q, r) => {
 """
 
 
-def up():
-    try:
-        return urllib.request.urlopen(f"{BASE}/health", timeout=1).status == 200
-    except OSError:
-        return False
-
-
 procs = []
 log = open(os.path.join(work, "starter.log"), "w+")
 try:
-    subprocess.run(["node", "scripts/package/build.ts", "--os", "platform", "--out", work], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["node", "scripts/package/build.ts", "--os", "platform", "--out", work], cwd=REPO, check=True, stdout=subprocess.DEVNULL)
     with open(os.path.join(work, "service.mjs"), "w") as f:
         f.write(SERVICE_JS)
-    procs.append(subprocess.Popen(["node", os.path.join(work, "service.mjs"), ROOT, work, str(SERVICE), KEY]))
+    procs.append(subprocess.Popen(["node", os.path.join(work, "service.mjs"), REPO, work, str(SERVICE), KEY]))
     env = {**os.environ, "GAME_KEY_SERVICE_URL": f"http://127.0.0.1:{SERVICE}", "GAME_TABLE_NO_PLATFORM_UPDATE": "1", "PUBLIC_URL": f"http://127.0.0.1:{PORT}"}
     env.pop("GAME_KEY", None)
     starter = subprocess.Popen(["node", os.path.join(work, "platform/runtime/scripts/package/launch.ts"), "--no-open", "--no-update", "--repos", "none", "--port", str(PORT), "--home", os.path.join(work, "home")], env=env, stdout=log, stderr=log)
     procs.append(starter)
-    wait(up, 40, "the table")
+    wait_http(f"{BASE}/health", 40)
     with sync_playwright() as p:
         br = p.chromium.launch()
         board = br.new_context(viewport={"width": 1920, "height": 1080}, reduced_motion="reduce").new_page()

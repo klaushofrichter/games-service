@@ -1,8 +1,5 @@
 // Pre-approved access codes (D-113): created in the console, used by one table, approving it without a pairing code.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { startCloud } from "../apps/cloud/src/server.ts";
 import { check, expiryFor, normalizeCode, parseScope, stale, type AccessCode } from "../apps/cloud/src/access-codes.ts";
 import { readFileSync } from "node:fs";
@@ -354,7 +351,7 @@ describe("access codes: tables", () => {
 
   it("removes codes that ended more than a year ago, unless a table still uses one", async () => {
     const used = await newCode({ validity: "week" });
-    const unused = await newCode({ validity: "week" });
+    await newCode({ validity: "week" });
     const revoked = await newCode({ validity: "forever" });
     await admin("POST", `/admin/api/codes/${revoked.id}/revoke`);
     const t = await host({ accessCode: used.code });

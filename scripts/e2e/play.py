@@ -975,7 +975,7 @@ def main():
         reset()
         open_board(board, BASE + "/board/")  # once more only if the network changed under it (#311)
         time.sleep(0.8)
-        decks = SCENARIOS[GAME](browser, board)
+        SCENARIOS[GAME](browser, board)
         time.sleep(0.3)
         browser.close()
     reset()

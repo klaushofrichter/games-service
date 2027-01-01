@@ -6,7 +6,7 @@ choice made during the game shows on the phone's result, and still does when the
 """
 import json, sys
 from playwright.sync_api import sync_playwright
-from common import errors, games_with, join_deck, start_table, table_api, wait, watch
+from common import errors, games_with, join_deck, start_game, start_table, table_api, wait, watch
 
 BASE = "http://127.0.0.1:8128"
 KEY = "looksk"
@@ -22,9 +22,7 @@ try:
         join_deck(phone, a("GET", "/join")["url"], "Ann")
         a("POST", "/ai", {})
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 1, "roundSeconds": 5}})
-        phone.click("#ready")
-        wait(lambda: next(x for x in a("GET", "/state")["players"] if x["name"] == "Ann")["ready"], 5, "Ann to be ready")
-        a("POST", "/game/start")
+        start_game([phone], a, 5)
         a("POST", "/game/prefs", {"prefs": {"field": "glass"}})
         wait(lambda: a("GET", "/state")["phase"] == "finished", 40, "the round to end")
         shown = lambda: json.loads(phone.locator("#looks").inner_text(timeout=8000))

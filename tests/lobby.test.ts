@@ -870,4 +870,21 @@ describe("the games list's key (D-347)", () => {
     await t.ok("POST", "/developer", { allowNoLocalPlayer: true }); // the needs change
     expect(await key()).not.toBe(k1);
   });
+
+  it("changes when a game's data is imported or deleted: how its new AI players start comes with it", async () => {
+    const key = async () => (await t.ok("GET", "/state")).gamesKey as string;
+    const start = async () => ((await t.ok("GET", "/games")) as any[]).find((g) => g.id === "pachisi").newAiOptions;
+    const was = await start();
+    await t.ok("POST", "/game/select", { gameId: "pachisi", newAiOptions: { level: "beginner" } });
+    await t.ok("POST", "/game/close");
+    const file = await t.ok("GET", "/game-data/pachisi");
+    const k0 = await key();
+    await t.ok("DELETE", "/game-data/pachisi");
+    expect(await start()).toEqual(was);
+    const k1 = await key();
+    expect(k1).not.toBe(k0);
+    await t.ok("POST", "/game-data/import", { file });
+    expect(await start()).toMatchObject({ level: "beginner" });
+    expect(await key()).not.toBe(k1);
+  });
 });

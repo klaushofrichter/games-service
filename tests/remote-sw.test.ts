@@ -26,7 +26,7 @@ function worker() {
 describe("the remote service worker", () => {
   const routes = worker();
   it("leaves the website's own pages alone when opened in the window (D-346)", () => {
-    for (const p of ["/games", "/games/", "/games/skat", "/games/ge150-pro/"]) expect(routes(p, true), p).toBe(false);
+    for (const p of ["/games", "/games/", "/games/skat", "/games/ge150-pro/", "/games/holdem/faq"]) expect(routes(p, true), p).toBe(false);
     for (const p of ["/", "/terms", "/site/x.css"]) expect(routes(p, true), p).toBe(false);
   });
 

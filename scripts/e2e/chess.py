@@ -22,7 +22,7 @@ Starts its own Table Host. Came from extra-games with the game (D-532).
 import os, sys, time
 
 from playwright.sync_api import sync_playwright
-from common import errors, pick_game, start_table, watch, wait
+from common import errors, pick_game, start_game, start_table, wait, watch
 from game_check import CHECK, PATH_WATCH, SLOW_INTENTS, TableCheck, settles_smoothly
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
@@ -108,15 +108,26 @@ def main():
             wait(lambda: a("GET", "/state")["game"]["settings"]["timeControl"] == "3+2", 5, "the time control to become 3+2")
             board.locator(".overlay.settings [data-close-overlay]").click()
             a("POST", "/game/settings", {"settings": {"whiteSeat": "south"}})
-            for d in (ann, ben):
-                d.click("#ready")
-            time.sleep(0.4)
-            a("POST", "/game/start")
+            start_game([ann, ben], a)
             board.wait_for_selector(".ch-pc")
             for d in (ann, ben):
                 d.wait_for_selector(".ch-moves")
             time.sleep(0.6)
             shot(board, "board-opening")
+
+            # What the game says about its AI players also stands where a seat is exchanged for one.
+            board.click("#settings-button")
+            board.locator(".overlay.settings [data-exchange]").first.click()
+            board.locator(".overlay.exchange [data-ex=ai]").click()
+            form = board.locator(".dialog.form", has_text="for an AI player")
+            form.wait_for()
+            assert form.locator(".form-note").count() == 1, "the note about the AI players is missing in the exchange window"
+            form.locator("[data-x=no]").click()
+            board.locator(".overlay.exchange [data-close-overlay]").first.click()
+            board.locator(".overlay.exchange").wait_for(state="detached")
+            if board.locator(".overlay.settings").count():
+                board.locator(".overlay.settings [data-close-overlay]").click()
+            wait(lambda: a("GET", "/state")["phase"] == "active", 5, "the game to go on")
 
             # The set-up: 32 pieces, White at the south edge, Black's pieces facing north.
             assert board.locator(".ch-pc").count() == 32, "32 pieces on the board"

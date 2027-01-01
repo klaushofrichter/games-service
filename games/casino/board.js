@@ -1,18 +1,19 @@
 // Casino's board: a long roulette table for eight, the wheel at one end and the cloth beside it. Each player's chips lie in a
 // tray at their seat. Fingers may put chips down and move them, several at once; what they did waits, pulsing, until the player
 // whose chips they are says yes on the phone. So everybody may reach over the table, and nobody can bet for another.
-import { esc, inkOn, localFrame, playerColor, playSound, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
+import { esc, inkOn, localFrame, playerColor, playSound, remainingMs, ROT, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { cell, CH, colorOf, CW, DH, EVEN, SIZE, SPOTS, spotAt, whoBet, ZW, CO, pays } from "./assets/spots.js";
 import { graph } from "./assets/graph.js";
+import { CLOSING_MS, SPIN_MS, VALUES } from "./assets/table.js";
 import { wheel } from "./assets/wheel.js";
 import { background } from "./assets/music.js";
 import { back, bell, chip, cut, fanfare, no, number, payOut, rake, roll, run, stopRoll } from "./assets/sounds.js";
 
-/** Degrees by which something turns to be read from a side. */
-const TURN = { south: 0, north: 180, east: -90, west: 90 };
-const VALUES = [10, 50, 100, 500], CLOTH = { x: 822, y: 227 }, HUB = { x: 518, y: 540 }, SPIN_MS = 14_000, CLOSING_MS = 8_000; // as in rules.ts
+const CLOTH = { x: 822, y: 227 }, HUB = { x: 518, y: 540 };
 const TRAY = { south: [0, 902], north: [0, 178], west: [184, 540], east: [1736, 540] };
 const EDGE = 60; // px from the board's edge to the middle of a name card: nearer than the platform's, so that the cloth can be large (Klaus)
+/** The points without what the house lent. */
+const worth = (p) => p.points - p.owed;
 const short = (n) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : String(n));
 /** How chips move by themselves: they gather speed and slow down as they arrive, and longer ways take longer. */
 const MOVE = "cubic-bezier(.45,.05,.2,1)", span = (dx, dy) => Math.min(850, 190 + 0.55 * Math.hypot(dx, dy));
@@ -258,18 +259,17 @@ export function mount(root, ctx) {
     put(el, `<h4>${s.kind === "number" ? `<u class="${colorOf(s.n[0])}">${s.n[0]}</u>` : `<b>${esc(s.name)}</b>`}<span>pays ${pays(s.id)} to 1</span></h4>${all.map((b) => { const p = view.players.find((x) => x.seat === b.seat), more = [b.on && `on ${b.on}`, b.note].filter(Boolean).join(", "), won = SPOTS.get(b.spot).n.includes(n); return `<p class="${b.note ? "asks" : ""}" style="--c:${color(b.seat)}"><img src="${face(p.face)}" alt=""><span>${esc(p.name)}${more ? `<small>${esc(more)}</small>` : ""}</span><b>${b.amount}${n === null ? "" : `<small class="${won ? "won" : "lost"}">${won ? `won ${b.amount * pays(b.spot)}` : "lost"}</small>`}</b></p>`; }).join("") || "<p class=\"none\">Nobody has bet here.</p>"}`);
     const front = box.dataset.front, side = front === "east" || front === "west", hw = (side ? el.offsetHeight : el.offsetWidth) / 2, hh = (side ? el.offsetWidth : el.offsetHeight) / 2, x = CLOTH.x + s.x, y = CLOTH.y + s.y, within = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
     if (fresh) el.style.transition = "none";
-    el.style.left = `${within(side ? x + (s.x < SIZE.w / 2 ? 1 : -1) * (40 + hw) : x, 840 + hw, 1712 - hw)}px`; el.style.top = `${within(side ? y : y + (s.y < SIZE.h / 2 ? 1 : -1) * (40 + Math.abs(lower(s)) + hh), 124 + hh, 956 - hh)}px`; el.style.rotate = `${TURN[front] ?? 0}deg`;
+    el.style.left = `${within(side ? x + (s.x < SIZE.w / 2 ? 1 : -1) * (40 + hw) : x, 840 + hw, 1712 - hw)}px`; el.style.top = `${within(side ? y : y + (s.y < SIZE.h / 2 ? 1 : -1) * (40 + Math.abs(lower(s)) + hh), 124 + hh, 956 - hh)}px`; el.style.rotate = `${ROT[front] ?? 0}deg`;
     if (fresh) { el.offsetWidth; el.style.transition = ""; }
   }
   function toCloth(e) {
-    const r0 = clothEl.getBoundingClientRect(), f0 = localFrame(box), d0 = f0(e.clientX - (r0.left + r0.width / 2), e.clientY - (r0.top + r0.height / 2)), x0 = SIZE.w / 2 + d0.x, y0 = SIZE.h / 2 + d0.y;
+    const r = clothEl.getBoundingClientRect(), d = localFrame(box)(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)), x = SIZE.w / 2 + d.x, y = SIZE.h / 2 + d.y, spot = spotAt(x, y);
     if (!ready4()) {
       disarm();
       // On a line without a bet the number beside it is meant.
-      const near = spotAt(x0, y0), line = near && near.n.length > 1 && near.n.length < 7 && !seen().some((b) => b.spot === near.id) && (slip.open || !view.asks.some((a) => a.to === near.id));
-      return tell(line ? near.n.map((n) => SPOTS.get(String(n))).sort((a, b) => Math.hypot(a.x - x0, a.y - y0) - Math.hypot(b.x - x0, b.y - y0))[0] : near);
+      const line = spot && spot.n.length > 1 && spot.n.length < 7 && !seen().some((b) => b.spot === spot.id) && (slip.open || !view.asks.some((a) => a.to === spot.id));
+      return tell(line ? spot.n.map((n) => SPOTS.get(String(n))).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] : spot);
     }
-    const r = clothEl.getBoundingClientRect(), f = localFrame(box), d = f(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)), spot = spotAt(SIZE.w / 2 + d.x, SIZE.h / 2 + d.y);
     if (!spot) return;
     armed.at = Date.now();
     send(armed.it, spot);
@@ -318,18 +318,18 @@ export function mount(root, ctx) {
   }
   /** Whose name field is lit: whose bets were tapped in the slip, or who won the evening. */
   const lit = () => {
-    if (final.open) { if (final.at?.[0] === "s") return [Number(final.at.slice(1))]; const all = ranked(), top = all[0].points - all[0].owed; return all.filter((p) => p.points - p.owed === top).map((p) => p.seat); }
+    if (final.open) { if (final.at?.[0] === "s") return [Number(final.at.slice(1))]; const all = ranked(), top = worth(all[0]); return all.filter((p) => worth(p) === top).map((p) => p.seat); }
     return slip.open && slip.at !== null ? (slip.at[0] === "s" ? [Number(slip.at.slice(1))] : picked().map((x) => x.seat)) : [];
   };
   const points = (p) => (held ? (held.get(p.seat) ?? p.points) : p.points);
   function plates() {
-    const best = view.over && !held ? Math.max(...view.players.map((p) => p.points - p.owed)) : null, layer = $(".cs-seats");
+    const best = view.over && !held ? Math.max(...view.players.map(worth)) : null, layer = $(".cs-seats");
     seatPlates(layer, { ...info, seatPositions: info.seatPositions.map((_, s) => seatOf(s)) }, (seat) => {
       const p = view.players.find((x) => x.seat === seat);
       if (!p) return "sits down";
       const past = slip.open && view.bill, note = notes.get(seat), sign = (n) => `<em class="${n > 0 ? "up" : n < 0 ? "down" : ""}">${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}</em>`;
       if (note) return `<span class="cs-why">${esc(note.why)}</span>`;
-      const badge = best !== null && p.points - p.owed === best ? `<span class="cs-badge">Winner</span>` : "";
+      const badge = best !== null && worth(p) === best ? `<span class="cs-badge">Winner</span>` : "";
       // Looking back, the fields do, too: what the spin brought, and what was there after it (Klaus).
       if (past) { const net = view.log.at(-1)?.net[seat]; return `${badge}<b>${p.points + (view.phase === "bet" ? p.staked : 0)}</b>${net === undefined ? "<small>no bet</small>" : sign(net)}`; }
       const won = view.last && !held ? view.last.net[seat] : undefined, wait = view.asks.some((a) => a.seat === seat);
@@ -366,7 +366,7 @@ export function mount(root, ctx) {
   function look(open) {
     if (slip.open === open || (open && !view.bill)) return;
     Object.assign(slip, { open, at: null, read: false });
-    clearTimeout(again); again = 0; $(".cs-bill").classList.remove("tuck");
+    untuck();
     tell(null);
     mark(open ? view.bill.n : view.phase === "bet" || view.phase === "spin" ? null : (view.last?.n ?? null));
     layChips(view, false); draw();
@@ -383,7 +383,7 @@ export function mount(root, ctx) {
       const one = (s, text, n, key) => `<button type="button" data-key="${key}" class="${slip.at === key ? "sel" : ""}" style="--c:${color(s)}"><img src="${face(who(s).face)}" alt="" draggable="false"><span>${esc(who(s).name)}${text}</span>${n === null ? "<b>–</b>" : plus(n)}</button>`;
       // Where everybody stands after the spin: what they have, with what lies on the cloth again by now, without what the house lent; and the places they went up or down.
       const standing = () => {
-        const has = new Map(view.players.map((p) => [p.seat, p.points - p.owed + p.staked])), was = new Map([...has].map(([s, n]) => [s, n - (net[s] ?? 0)])), place = (m, s) => 1 + [...m.values()].filter((n) => n > m.get(s)).length;
+        const has = new Map(view.players.map((p) => [p.seat, worth(p) + p.staked])), was = new Map([...has].map(([s, n]) => [s, n - (net[s] ?? 0)])), place = (m, s) => 1 + [...m.values()].filter((n) => n > m.get(s)).length;
         return [...view.players].sort((p, q) => has.get(q.seat) - has.get(p.seat) || p.seat - q.seat).map((p) => {
           const now = place(has, p.seat), by = b.round > 1 && net[p.seat] !== undefined ? place(was, p.seat) - now : 0;
           return `<button type="button" data-key="s${p.seat}" class="cs-place ${now === 1 ? "first" : ""} ${slip.at === `s${p.seat}` ? "sel" : ""}" style="--c:${color(p.seat)}"><i>${now}</i><img src="${face(p.face)}" alt="" draggable="false"><span>${esc(p.name)}<small>${by ? `<em class="${by > 0 ? "up" : "down"}">${by > 0 ? "▲" : "▼"} ${Math.abs(by)}</em> · ` : ""}${net[p.seat] === undefined ? "no bet" : sign(net[p.seat])}</small></span><b>${has.get(p.seat)}</b></button>`;
@@ -408,12 +408,13 @@ export function mount(root, ctx) {
   }
   /** The last spin once more: the slip makes way, and the ball runs as it did. */
   let again = 0;
+  const untuck = () => { clearTimeout(again); $(".cs-bill").classList.remove("tuck"); };
   function replay() {
     const b = view.bill, r = !w.running && (view.phase !== "bet" || !view.closing) && w.spin(b.n, b.seed);
     if (!r) return;
     clearTimeout(again); $(".cs-bill").classList.add("tuck"); mark(null);
     playSound(info, "casino-run", run(r, 0, view.look === "silver"));
-    again = setTimeout(() => { again = 0; $(".cs-bill").classList.remove("tuck"); if (slip.open) { mark(view.bill.n); playSound(info, "casino-number", number(view.bill.bets.some((x) => x.back))); } }, r.seconds * 1000 + 900);
+    again = setTimeout(() => { untuck(); if (slip.open) { mark(view.bill.n); playSound(info, "casino-number", number(view.bill.bets.some((x) => x.back))); } }, r.seconds * 1000 + 900);
   }
   // ---------- a tap on somebody's picture: how their evening goes, to be read from their side (Klaus) ----------
   const shownOf = new Map(); // seat → when it goes by itself
@@ -435,7 +436,7 @@ export function mount(root, ctx) {
       if (fresh) { layer.insertAdjacentHTML("beforeend", `<div class="cs-drawer" data-of="${seat}" data-at="${at.edge}"><button type="button"><span></span></button></div>`); el = layer.lastElementChild; }
       el.style.setProperty("--c", color(seat));
       if (at.edge === "south" || at.edge === "north") el.style.left = `${at.x}px`; else el.style.top = `${at.y}px`;
-      const e = p.evening, nets = view.log.map((r) => r.net[seat]), all = p.points - p.owed + p.staked, by = all - view.start;
+      const e = p.evening, nets = view.log.map((r) => r.net[seat]), all = worth(p) + p.staked, by = all - view.start;
       // The points after each spin, counted back from now.
       const line = [all]; for (const n of [...nets].reverse()) line.unshift(line[0] - (n ?? 0));
       const last = view.log.map((r) => ({ n: r.n, net: r.net[seat] })).filter((r) => r.net !== undefined).slice(-4).reverse();
@@ -452,7 +453,7 @@ export function mount(root, ctx) {
       // It turns with the board (Klaus); the drawer takes the room that needs.
       const side = box.dataset.front === "east" || box.dataset.front === "west", room = el.firstElementChild;
       room.style.width = `${side ? card.offsetHeight : card.offsetWidth}px`; room.style.height = `${side ? card.offsetWidth : card.offsetHeight}px`;
-      card.style.rotate = `${TURN[box.dataset.front] ?? 0}deg`;
+      card.style.rotate = `${ROT[box.dataset.front] ?? 0}deg`;
       if (fresh) { el.offsetWidth; el.classList.add("out"); }
     }
   }
@@ -483,7 +484,7 @@ export function mount(root, ctx) {
   });
   // ---------- the evening is over: a larger slip from the right, with the winner, everybody, and the bank (Klaus) ----------
   const final = { open: false, at: null, gone: 0, read: false };
-  const ranked = () => [...view.players].sort((a, b) => b.points - b.owed - (a.points - a.owed) || a.seat - b.seat);
+  const ranked = () => [...view.players].sort((a, b) => worth(b) - worth(a) || a.seat - b.seat);
   /** Curves over the evening: what somebody (or the bank) had after each spin, from 0. */
   const curve = (net) => { const out = [0]; for (const x of view.log) out.push(out.at(-1) + net(x)); return out; };
   const chart = (line, c) => graph([{ values: line, color: c, own: true }], { w: 600, h: 104, base: 0, size: 13, most: 3 });
@@ -508,7 +509,7 @@ export function mount(root, ctx) {
     el.classList.toggle("out", final.open); $(".cs-pull.right").classList.toggle("show", over && !final.open);
     $(".cs-slot.right").classList.toggle("in", view.players.some((p) => info.seatEdges[p.seat] === "east"));
     if (!over) return;
-    const all = ranked(), worth = (p) => p.points - p.owed, best = all.filter((p) => worth(p) === worth(all[0])), bank = -view.log.reduce((n, x) => n + Object.values(x.net).reduce((a, b) => a + b, 0), 0);
+    const all = ranked(), best = all.filter((p) => worth(p) === worth(all[0])), bank = -view.log.reduce((n, x) => n + Object.values(x.net).reduce((a, b) => a + b, 0), 0);
     const one = (p, cls, n) => `<button type="button" data-key="s${p.seat}" class="${cls} ${final.at === `s${p.seat}` ? "sel" : ""}" style="--c:${color(p.seat)}">${cls === "top" ? "<i></i>" : ""}<img src="${face(p.face)}" alt="" draggable="false"><span>${esc(p.name)}</span><b ${cls === "top" && all[0] === p ? "data-up" : ""}>${worth(p)}</b>${cls === "rest" ? "" : `<small>${n}</small>`}</button>`;
     const places = best.length > 1 ? best.slice(0, 3).map((p) => one(p, "top", "Winner")) : [all[1] && one(all[1], "", "2nd"), one(all[0], "top", "Winner"), all[2] && one(all[2], "", "3rd")].filter(Boolean);
     const rest = all.filter((p) => !(best.length > 1 ? best.slice(0, 3) : all.slice(0, 3)).includes(p));
@@ -598,7 +599,7 @@ export function mount(root, ctx) {
       if (v.phase === "bet" && v.closing && (first || !was.closing || was.phase !== "bet")) {
         // Last bets: the ball is under way, and is told its number when they are over.
         const gone8 = Math.max(0, CLOSING_MS - (remainingMs(i, "bets") ?? CLOSING_MS));
-        clearTimeout(again); again = 0; $(".cs-bill").classList.remove("tuck");
+        untuck();
         w.roll(gone8); playSound(i, "casino-roll", roll((CLOSING_MS - gone8) / 1000 + 0.6, v.look, gone8 / 1000));
       }
       if (v.phase === "spin" && (first || was.phase !== "spin") && v.spin) {

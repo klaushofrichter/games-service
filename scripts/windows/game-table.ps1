@@ -558,11 +558,27 @@ if (-not $NoShortcut) {
   }
 }
 
+# Which of two copies of a game is newer (D-502), number by number as packages/protocol/src/game-version.ts: above 0
+# when $A is, below 0 when $B is, 0 when they are the same.
+function Compare-GameVersion([string]$A, [string]$B) {
+  $x = @($A -split "[.+-]" | ForEach-Object { if ($_ -match "^[0-9]+$") { [double]$_ } else { -1 } })
+  $y = @($B -split "[.+-]" | ForEach-Object { if ($_ -match "^[0-9]+$") { [double]$_ } else { -1 } })
+  for ($n = 0; $n -lt [Math]::Max($x.Count, $y.Count); $n++) {
+    $p = 0
+    $q = 0
+    if ($n -lt $x.Count) { $p = $x[$n] }
+    if ($n -lt $y.Count) { $q = $y[$n] }
+    if ($p -ne $q) { return ($p - $q) }
+  }
+  return 0
+}
+
 # All games in one folder inside games-service: its own games reach the SDK by a relative path (../../packages).
 $gamesDir = Join-Path $gs "table-games"
 if (Test-Path $gamesDir) { Remove-Item -Recurse -Force $gamesDir }
 New-Item -ItemType Directory -Force -Path $gamesDir | Out-Null
 $from = @{}
+$versions = @{}
 $sources = @{} # .sources.json for the table host: the packages' games say "via": "package" (D-362)
 $folders = @($have | ForEach-Object { [pscustomobject]@{ Repo = $_; Src = (Join-Path (Get-RepoFolder $_) "games"); Info = $null } })
 $folders += @($keyPackages | ForEach-Object { [pscustomobject]@{ Repo = $_.Info.repository; Src = (Join-Path $_.Dir "games"); Info = $_.Info } })
@@ -574,10 +590,19 @@ foreach ($fo in $folders) {
   foreach ($g in Get-ChildItem -Path $src -Directory) {
     if (-not (Test-Path (Join-Path $g.FullName "manifest.json"))) { continue }
     $dest = Join-Path $gamesDir $g.Name
+    $version = ""
+    try { $version = "$((Get-Content -Raw -Encoding UTF8 (Join-Path $g.FullName "manifest.json") | ConvertFrom-Json).version)" } catch { }
+    # In two repositories, as while it moves from one to the other: the newer version is used, the older one left out (D-502).
     if ($from.ContainsKey($g.Name)) {
-      Note "$($g.Name) is in $($from[$g.Name]) and in $r; the one from $r is used."
+      $had = $from[$g.Name]
+      $newer = (Compare-GameVersion $version $versions[$g.Name]) -gt 0
+      $used = $had
+      if ($newer) { $used = $r }
+      Note "$($g.Name) is in $had ($($versions[$g.Name])) and in $r ($version); the one from $used is used."
+      if (-not $newer) { continue }
       Remove-Item -Recurse -Force $dest
     }
+    $versions[$g.Name] = $version
     Copy-Item -Recurse -Path $g.FullName -Destination $dest
     $from[$g.Name] = $r
     $ids += $g.Name

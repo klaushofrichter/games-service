@@ -5,7 +5,7 @@ import { esc, html, playerColor, playSound, remainingMs, ROT, seatPlates, useSty
 import { slingBoard } from "/shared/sling.js";
 import { CARDS } from "/games/holdem/assets/cards.js";
 import { CAST, coin, COINS, DISMAY, heap, JOY, nth, pile, portrait } from "/games/holdem/assets/table.js";
-import { announcement, headline, pictured } from "/games/holdem/assets/finale.js";
+import { announcement, headline, pictured, together } from "/games/holdem/assets/finale.js";
 import { betsNow, betsNext, placeAt, sceneAt, upIn } from "/games/holdem/assets/journey.js";
 import { explained, puzzling } from "/games/holdem/assets/explain.js";
 import { lineUp } from "/games/holdem/assets/odds.js";
@@ -202,7 +202,7 @@ export function mount(root, ctx = {}) {
     // Two hands of the same name need not be equal: then each names the card that makes the difference (D-478).
     // What nobody matched went back: said where there is room for it, so that nobody wonders about the points.
     const returned = over && !v.result.byFold && v.result.back ? `${v.result.back.amount} back to ${esc(short(v.result.back.seat))}: nobody matched them` : "", and = (why) => [esc(why ?? ""), returned].filter(Boolean).join(" · ");
-    const verdict = alike ? `<div class="he-won"><h3>${names.slice(0, -1).join(", ")} and ${names.at(-1)} share ${wins.reduce((n, w) => n + w.amount, 0)} <span>with ${esc(wins[0].says)}</span></h3><p>${and("their hands are equal")}</p></div>` : wins.slice(0, 2).map((w) => `<div class="he-won" style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(short(w.seat))}</b> wins ${w.side ? "the side pot of " : ""}${w.amount}${w.says ? ` <span>with ${esc(w.says)}${w.beside ? ` and ${esc(w.beside)}` : ""}</span>` : ""}</h3>${wins.length === 1 && and(w.why) ? `<p>${and(w.why)}</p>` : ""}</div>`).join("");
+    const verdict = alike ? `<div class="he-won"><h3>${together(names)} share ${wins.reduce((n, w) => n + w.amount, 0)} <span>with ${esc(wins[0].says)}</span></h3><p>${and("their hands are equal")}</p></div>` : wins.slice(0, 2).map((w) => `<div class="he-won" style="--seat:${playerColor(info, w.seat)}"><h3><b>${esc(short(w.seat))}</b> wins ${w.side ? "the side pot of " : ""}${w.amount}${w.says ? ` <span>with ${esc(w.says)}${w.beside ? ` and ${esc(w.beside)}` : ""}</span>` : ""}</h3>${wins.length === 1 && and(w.why) ? `<p>${and(w.why)}</p>` : ""}</div>`).join("");
     $(".he-after.far").hidden = !over;
     center.classList.toggle("two", wins.length > 1 && !alike);
     center.classList.toggle("long", alike);

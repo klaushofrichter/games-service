@@ -305,8 +305,7 @@
   color: #7c5816;
 }
 
-.fiar-match-pill,
-.fiar-moves-box {
+.fiar-match-pill {
   background: var(--panel-bg, rgba(8, 20, 17, 0.72));
   border: 1px solid var(--panel-border, rgba(214, 169, 74, 0.24));
   border-radius: 20px;
@@ -315,8 +314,7 @@
   backdrop-filter: blur(6px);
 }
 
-.fiar-game-label,
-.fiar-moves-head {
+.fiar-game-label {
   font-size: 15px;
   margin-bottom: 12px;
 }

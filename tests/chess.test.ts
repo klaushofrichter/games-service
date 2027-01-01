@@ -3,9 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { Position, START_FEN, perft, uci } from "../games/chess/chess.ts";
 import { Engine, level, pickMove } from "../games/chess/engine.ts";
-import { clockText, parseTimeControl, positionOf, thinkBudget, type State } from "../games/chess/rules.ts";
+import { parseTimeControl, positionOf, thinkBudget, type State } from "../games/chess/rules.ts";
 // @ts-ignore: a plain browser module of the game, with no types
-import { clockText as boardClockText } from "../games/chess/assets/pieces.js";
+import { clockText } from "../games/chess/assets/pieces.js";
 import { GameRuntime, VirtualClock, loadGame, expectReplay, seats, settingsWithDefaults, type Game, type SeatInfo } from "./harness.ts";
 
 const game = await loadGame("chess");
@@ -186,11 +186,6 @@ describe("clocks", () => {
     expect(clockText(65_000)).toBe("1:05");
     expect(clockText(3_725_000)).toBe("1:02:05");
     expect(clockText(9_340)).toBe("0:09.3");
-  });
-
-  it("writes a clock as the board and phones do (rules.ts and assets/pieces.js keep twin copies)", () => {
-    // The rules can't import the browser module, so the two copies are held equal here (E-067).
-    for (const ms of [-5, 0, 99, 100, 9_340, 9_999, 10_000, 59_999, 65_000, 599_000, 3_599_999, 3_600_000, 3_725_000, 36_000_000]) expect(clockText(ms), String(ms)).toBe(boardClockText(ms));
   });
 
   it("charges each move's thinking time, adds the increment, and leaves pauses out", () => {

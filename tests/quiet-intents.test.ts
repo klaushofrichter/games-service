@@ -210,7 +210,6 @@ describe("quiet intents on the table", () => {
     return ann;
   }
   const rt = () => t!.host.table.runtime!;
-  const placed = () => (rt().state as { row: unknown[] }).row.length;
 
   it("an AI player's move is not put off by a player picking again and again", async () => {
     const ann = await lamps({ aiDelayMs: 150 });

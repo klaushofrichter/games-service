@@ -9,14 +9,13 @@
 The computer page on port 8246 (with a stand-in for the time zone), a stand-in table on port 8247.
   python3 scripts/e2e/stick_starting.py out/
 """
-import http.server, os, subprocess, sys, tempfile, threading, time
+import http.server, os, subprocess, sys, tempfile, threading
 from playwright.sync_api import sync_playwright
-from common import wait, wait_http
+from common import REPO, wait, wait_http
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ISO = os.path.join(ROOT, "scripts/iso/config/includes.chroot/usr/lib/game-table-iso")
+ISO = os.path.join(REPO, "scripts/iso/config/includes.chroot/usr/lib/game-table-iso")
 PAGE_PORT, TABLE_PORT = 8246, 8247
 PUBLIC = "klaushofrichter/extra-games klaushofrichter/minor-games klaushofrichter/synth-game klaushofrichter/ge150pro-game"
 work = tempfile.mkdtemp(prefix="stick-starting-")
@@ -41,7 +40,7 @@ start({PAGE_PORT}, "http://127.0.0.1:{TABLE_PORT}/board/", {{
   progress: {repr(progress)}, env: {{ GAME_TABLE_PUBLIC_REPOS: {repr(PUBLIC)} }}, phonePort: 8248,
 }});
 """
-page_proc = subprocess.Popen(["node", "--input-type=module", "-e", script], cwd=ROOT, stdout=open(page_log, "w"), stderr=subprocess.STDOUT)
+page_proc = subprocess.Popen(["node", "--input-type=module", "-e", script], cwd=REPO, stdout=open(page_log, "w"), stderr=subprocess.STDOUT)
 
 
 class Table(http.server.BaseHTTPRequestHandler):

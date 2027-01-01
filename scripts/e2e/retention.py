@@ -9,7 +9,7 @@ new pairing code brings the table back.
 """
 import json, os, sqlite3, sys, tempfile, time
 from playwright.sync_api import sync_playwright
-from common import call, errors, open_board, start_cloud, start_table, table_api, wait, watch
+from common import call, errors, open_board, pair_table, start_cloud, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -50,9 +50,7 @@ def age_database(*table_ids):
 cloud = cloud_up()
 host = start_table(TABLE_PORT, TABLE_KEY="k", TABLE_NAME="Den", CLOUD_URL=CLOUD)
 try:
-    code = wait(lambda: a("GET", "/state")["cloud"].get("pairingCode"), 20, "the pairing code")
-    call(CLOUD, "POST", f"/admin/api/tables/pair/{code}", {}, {"authorization": f"Bearer {ADMIN}"})
-    wait(lambda: a("GET", "/state")["cloud"]["status"] == "online", 20, "the table to be online")
+    code = pair_table(CLOUD, ADMIN, a, settle=0)
     table_id = call(CLOUD, "GET", "/admin/api/tables", None, {"authorization": f"Bearer {ADMIN}"})[0]["tableId"]
     # A table approved with an access code, then disconnected by an admin.
     auth = {"authorization": f"Bearer {ADMIN}"}
