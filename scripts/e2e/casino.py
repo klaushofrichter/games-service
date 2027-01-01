@@ -379,7 +379,15 @@ def main():
                 if n == 0:
                     klaus.screenshot(path=f"{OUT}/klaus-stats.png", full_page=True)
                     assert board.locator(".cs-cell.win").get_attribute("data-n") == won
-                    # A tapped field says what each bet brought.
+                    # A tapped field says what each bet brought, and takes the place of what was tapped in the slip (D-577).
+                    slip.locator("[data-by=bets]").click()
+                    slip.locator(".cs-rows > button", has_text="Mira").first.click()
+                    board.locator(".cs-chips .past.sel").wait_for()
+                    board.locator(".cs-cell[data-s=red]").click(position={"x": 6, "y": 6})
+                    assert board.locator(".cs-chips .past.sel, .cs-chips .past.dim, .cs-rows > .sel, .cs-seats .kit-plate.lit").count() == 0, "two things are chosen at the same time"
+                    assert board.locator(".cs-cell.on[data-s=red]").count() == 1
+                    slip.locator(".cs-rows > button", has_text="Mira").first.click()
+                    assert board.locator(".cs-info.show").count() == 0 and board.locator(".cs-chips .past.sel").count() == 1, "the note stays beside the slip's choice"
                     board.locator(".cs-cell[data-s=red]").click(position={"x": 6, "y": 6})
                     said = board.locator(".cs-info.show p", has_text="Klaus").locator("b small").inner_text()
                     assert said == ("won 100" if board.locator(f".cs-cell.red[data-n='{won}']").count() else "lost"), said
