@@ -772,7 +772,10 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
         const noSeat = table.noFreeSeat();
         // The name to start with (D-244). Through the service also the table's own address (D-405): a phone that
         // turns out to be on the table's network goes there directly.
-        return json(res, 200, { free: !noSeat, message: noSeat, name: table.suggestedName(), ...(via ? { local: table.config.publicUrl } : {}) });
+        // `held`: no seat is free, but one waits for somebody, who gets it back with their name (D-172, D-222): the phone
+        // takes the name all the same, and another name is refused with the reason.
+        const held = !!noSeat && table.seatHeld();
+        return json(res, 200, { free: !noSeat || held, message: held ? null : noSeat, ...(held ? { held } : {}), name: table.suggestedName(), ...(via ? { local: table.config.publicUrl } : {}) });
       }
       // Request to join (D-379): a phone without the code asks the board. Like the code screen, only at the table:
       // never over remote play, only from the table's own network.

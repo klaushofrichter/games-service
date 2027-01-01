@@ -700,7 +700,7 @@ export class Table extends EventEmitter {
     }
     if (typeof o.boardDeck === "boolean" && o.boardDeck !== this.boardDeck) {
       this.boardDeck = o.boardDeck;
-      if (this.boardDeck && this.exchangeOpen?.kind === "local") this.exchangeOpen = null;
+      if (this.boardDeck && this.exchangeOpen?.kind === "local") this.setExchange(null);
       changed = true;
     }
     if (changed) this.changed();
@@ -943,7 +943,7 @@ export class Table extends EventEmitter {
     const v = this.visitors.get(s)!;
     v.banned = true;
     v.promoted = false;
-    if (this.exchangeOpen?.session === s) this.exchangeOpen = null;
+    if (this.exchangeOpen?.session === s) this.setExchange(null);
     this.emit("remote-evict", s);
     this.changed();
   }
@@ -1081,7 +1081,7 @@ export class Table extends EventEmitter {
   private joinRequestNameError(raw: unknown, client?: string): string | null {
     if (!trimName(raw)) return "Type your name first.";
     try {
-      const n = this.cleanName(raw);
+      const n = this.cleanName(raw, this.leftPlayerNamed(raw)?.id); // who left the game before may have their name back
       if (this.joinRequests.nameAsked((x) => nameKey(x) === nameKey(n), client)) return `${n} is asking to join already; choose another name.`;
       return null;
     } catch (e) {
@@ -1217,11 +1217,16 @@ export class Table extends EventEmitter {
     return { playerId: p.id, sessionToken: p.sessionToken! };
   }
 
-  /** A player at the table who left the running game and whose seat still waits, by name (ignoring case), D-172. */
+  /** Whether a seat waits for somebody by name, also with every seat taken: a player who left (D-172), or one an AI player stands in for (D-222). */
+  seatHeld(): boolean {
+    return this.seated().some((p) => (p.leftGame && p.kind === "human" && p.location === "local") || (p.kind === "ai" && p.standsInFor !== undefined));
+  }
+
+  /** A player at the table who left the game and whose seat still waits, by name (ignoring case), D-172; after its end for the waiting time. */
   private leftPlayerNamed(raw: unknown) {
     const k = nameKey(trimName(raw));
     if (!k) return undefined;
-    for (const p of this.players.values()) if (p.leftGame && p.kind === "human" && p.location === "local" && this.inRunningGame(p) && nameKey(p.name) === k) return p;
+    for (const p of this.players.values()) if (p.leftGame && p.kind === "human" && p.location === "local" && p.seat !== null && nameKey(p.name) === k) return p;
     return undefined;
   }
 
@@ -1995,6 +2000,7 @@ export class Table extends EventEmitter {
     const seen = this.dataCall(() => this.data.inspect(raw));
     this.assertNotRunning(seen.gameId);
     const f = this.dataCall(() => this.data.import(raw));
+    this.newAiRev++; // how its new AI players start comes with it (D-392)
     if (Object.keys(f.prefs).length) this.prefs.set(f.gameId, JSON.parse(JSON.stringify(f.prefs)));
     else this.prefs.delete(f.gameId);
     this.emit("store", { gameId: f.gameId, reset: true });
@@ -2005,6 +2011,7 @@ export class Table extends EventEmitter {
   gameDataDelete(gameId: string) {
     this.assertNotRunning(gameId);
     if (!this.data.delete(gameId)) throw new TableError(404, "this game keeps no data here");
+    this.newAiRev++;
     this.prefs.delete(gameId);
     this.emit("store", { gameId, reset: true });
     this.changed();
@@ -2105,13 +2112,13 @@ export class Table extends EventEmitter {
     }
     if (kind === "watcher") {
       // A watcher takes the seat (D-168): their page opens the deck, and their deck's hello takes it.
-      this.exchangeOpen = { seat, kind: "remote", token: "", url: "", since: Date.now(), session };
+      this.setExchange({ seat, kind: "remote", token: "", url: "", since: Date.now(), session });
       this.changed();
       return {};
     }
     const token = kind === "local" ? this.freshToken() : "";
     const link = kind === "local" ? `${this.config.publicUrl}/j/${token}` : url!;
-    this.exchangeOpen = { seat, kind, token, url: link, since: Date.now(), ...(kind === "local" ? { key: longToken(JOIN_KEY_LENGTH) } : {}) };
+    this.setExchange({ seat, kind, token, url: link, since: Date.now(), ...(kind === "local" ? { key: longToken(JOIN_KEY_LENGTH) } : {}) });
     this.changed();
     return { url: link };
   }
@@ -2135,9 +2142,14 @@ export class Table extends EventEmitter {
 
   cancelExchange() {
     if (!this.exchangeOpen) return;
-    this.exchangeOpen = null;
+    this.setExchange(null);
     this.changed();
-    this.awayToAiAfterExchange();
+  }
+
+  /** Another exchange is open, or none: the away players the one before postponed are looked at again (D-357). */
+  private setExchange(x: typeof this.exchangeOpen) {
+    this.exchangeOpen = x;
+    queueMicrotask(() => this.awayToAiAfterExchange()); // after the step that changes it
   }
 
   // ---------- the game holds while an exchange window is open (D-352) ----------
@@ -2286,7 +2298,7 @@ export class Table extends EventEmitter {
     newcomer.seat = seat;
     newcomer.ready = true;
     inheritColor(newcomer, color);
-    if (this.exchangeOpen?.seat === seat) this.exchangeOpen = null;
+    if (this.exchangeOpen?.seat === seat) this.setExchange(null);
     try {
       rt.seatChanged(this.seatInfo(newcomer), newcomer.kind === "ai" ? (newcomer.aiOptions ?? {}) : undefined);
     } catch (e) {

@@ -539,6 +539,12 @@ describe("game keys on Windows (static: no Windows runner for the script in thes
     expect(ps1).not.toContain("if errorlevel 1 if not defined CI pause");
   });
 
+  it("uses the newer one of two copies of a game, as the starter does (D-502, D-581)", () => {
+    const loop = ps1.slice(ps1.indexOf("foreach ($fo in $folders)"), ps1.indexOf("if ($sources.Count -gt 0)"));
+    const at = ["$newer = (Compare-GameVersion $version $versions[$g.Name]) -gt 0", "if (-not $newer) { continue }", "Remove-Item -Recurse -Force $dest", "$versions[$g.Name] = $version", "Copy-Item -Recurse"].map((l) => loop.indexOf(l));
+    expect(at.every((x, i) => x > (at[i - 1] ?? 0)), at.join()).toBe(true);
+  });
+
   it("the help names the commands, options, exit codes and where to get a key", () => {
     for (const s of [".PARAMETER Command", ".PARAMETER GameKey", ".PARAMETER GameKeyFile", ".PARAMETER SaveGameKey", ".PARAMETER ForgetGameKey", ".PARAMETER Json", "download-games", "installed-games", "Exit codes", "Klaus Hofrichter", "GAME_KEY"]) expect(ps1).toContain(s);
   });

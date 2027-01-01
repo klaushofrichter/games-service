@@ -5,8 +5,8 @@
 // The page behind a board's QR code (/t/REF, D-405) holds such a channel too, for a phone's deck alone; its seat check
 // (/j/<key>/seat) goes the same way.
 const ROUTED = /^\/(board|deck|shared|games|api\/v1)(\/|$)|^\/qr\.svg$|^\/j\/[A-Za-z0-9]{4,32}\/seat$/;
-/** The website's pages under a routed path: the game directory and a game's page (D-346). */
-const WEBSITE = /^\/games(\/[\w-]+)?\/?$/;
+/** The website's pages under a routed path: the game directory, a game's page (D-346) and its questions and answers (D-430). */
+const WEBSITE = /^\/games(\/[\w-]+(\/faq)?)?\/?$/;
 const pages = new Map(); // page id -> client id of its invite page
 const owners = new Map(); // client id of a board/deck frame -> page id
 
@@ -22,7 +22,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin || !ROUTED.test(url.pathname)) return;
   // The website's own pages opened in the browser's window (/games, the game directory, and /games/<id>, a game's
-  // page, D-346) are not the table's. Any other page under these paths opened there is the table's, such as the deck's
+  // page, with its /faq, D-346) are not the table's. Any other page under these paths opened there is the table's, such as the deck's
   // Terms (/deck/terms.html) opened in a new tab during remote play (D-357).
   if (e.request.mode === "navigate" && e.request.destination === "document" && WEBSITE.test(url.pathname)) return;
   e.respondWith(route(e, url));

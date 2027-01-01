@@ -180,7 +180,8 @@ export function mount(root, ctx = {}) {
   }, 250);
 
   function build(players) {
-    const key = players.map((p) => `${p.seat}:${p.side}:${p.tokens.length}:${playerColor(info, p.seat)}`).join("|") + (iconsOn(info.prefs) ? ":icons" : "");
+    // (the name too: an exchange puts another player on the seat, D-159)
+    const key = players.map((p) => `${p.seat}:${p.side}:${p.tokens.length}:${playerColor(info, p.seat)}:${p.name}`).join("|") + (iconsOn(info.prefs) ? ":icons" : "");
     if (key === built) return;
     built = key;
     board.innerHTML = "";
