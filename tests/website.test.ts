@@ -333,7 +333,8 @@ describe("the public website (D-176)", () => {
     // 3 000 (800).
     // The twentieth (Leeward, D-493) brings it to 119 668 bytes; they grow by 2 000 (600).
     // The boxes' downloads (D-513) bring it to 121 463 bytes; that bound grows by 1 500.
-    const most = { "/": { text: 122_500, gzip: 33_300 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 17_000 }, "/news": { text: 74_000, gzip: 22_300 } };
+    // The twenty-second game (Casino, D-569) brings it to 123 179 bytes; it grows by 1 500.
+    const most = { "/": { text: 124_000, gzip: 33_300 }, "/build": { text: 76_000, gzip: 23_000 }, "/faq": { text: 40_000, gzip: 13_000 }, "/games": { text: 40_000, gzip: 12_000 }, "/games/skat": { text: 55_000, gzip: 17_000 }, "/news": { text: 74_000, gzip: 22_300 } };
     for (const [path, max] of Object.entries(most)) {
       expect(size[path]!.text, `${path}: bytes`).toBeLessThan(max.text);
       expect(size[path]!.gzip, `${path}: bytes compressed`).toBeLessThan(max.gzip);

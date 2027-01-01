@@ -1071,6 +1071,85 @@
    "caption": "Awards and Results, as a sea chart: who had the largest island, the longest bridge, the best turn, and more."
   }
  ],
+ "casino": [
+  {
+   "src": "/site/casino.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Place your bets: everybody at once, by dragging chips onto the cloth. The numbers a chip is for light up."
+  },
+  {
+   "src": "/site/casino-phone.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Betting on the phone: choose a chip, tap the cloth. The dots are the others' bets, and Spin sets the ball going."
+  },
+  {
+   "src": "/site/games/casino/ball.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "No more bets: the ball leaves the rim and finds its way past the stops."
+  },
+  {
+   "src": "/site/games/casino/back.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "After the spin the cloth looks back: what everybody won or lost, and who had bet on a field."
+  },
+  {
+   "src": "/site/games/casino/silver.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Silver screen, the other look: a night club in a film of the 1940s, where only the chips are in colour."
+  },
+  {
+   "src": "/site/games/casino/ask.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Chips moved on the board ask their player's phone: yes or no? So nobody bets for somebody else."
+  },
+  {
+   "src": "/site/games/casino/evening.webp",
+   "width": 500,
+   "height": 1082,
+   "kind": "phone",
+   "caption": "Further down on the phone: what the wheel did, everybody's points after each spin, and who won what."
+  },
+  {
+   "src": "/site/games/casino/end.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "The end of the evening: the winner, and everybody's points spin by spin."
+  },
+  {
+   "src": "/site/games/casino/results.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Awards and Results: from Jackpot to Wallflower, whoever stood out gets one."
+  },
+  {
+   "src": "/site/games/casino/lobby.webp",
+   "width": 1600,
+   "height": 900,
+   "kind": "board",
+   "caption": "Up next: eight at the table, Klaus and Emma by phone and six AI players."
+  },
+  {
+   "src": "/site/games/casino/settings.webp",
+   "width": 1521,
+   "height": 856,
+   "kind": "window",
+   "caption": "Casino's settings window: the look, spins, points, the largest bet, times, and how new AI players bet."
+  }
+ ],
  "fm1-synth": [
   {
    "src": "/site/fm1-synth.webp",
