@@ -356,6 +356,14 @@ def main():
                 slip.locator(".cs-rows > button", has_text="Klaus").click()
                 board.wait_for_timeout(300)
                 board.screenshot(path=f"{OUT}/slip-net-{n}.png")
+                # The standings: everybody, by what they have; the three choices fit their buttons.
+                slip.locator("[data-by=place]").click()
+                has = [int(x) for x in slip.locator(".cs-place > b").all_inner_texts()]
+                assert has == sorted((x["points"] - x["owed"] + x["staked"] for x in a("GET", "/game/board")["view"]["players"]), reverse=True), has
+                assert slip.locator(".cs-place > i").first.inner_text() == "1"
+                assert slip.locator("nav button").evaluate_all("(l) => l.every((e) => e.scrollWidth <= e.clientWidth)"), "a choice is cut off"
+                board.wait_for_timeout(300)
+                board.screenshot(path=f"{OUT}/slip-place-{n}.png")
                 # A tap on somebody's picture shows their evening; another one puts it away.
                 board.locator(f".cs-seats [data-of='{seat['Klaus']}'] .cs-face").click()
                 board.locator(".cs-seats .cs-face").nth(4).click()
@@ -428,6 +436,17 @@ def main():
                 if k == "bank":
                     board.screenshot(path=f"{OUT}/final-bank.png")
                 final.locator(".cs-more").click(position={"x": 4, "y": 4})
+            # The look can still be changed when the evening is over (D-574), and back.
+            now = os.environ.get("LOOK", "velvet")
+            for other in ("silver" if now == "velvet" else "velvet", now):
+                board.click("#settings-button")
+                board.locator(".overlay.settings .row", has_text="Look").locator("button", has_text="Silver" if other == "silver" else "Velvet").first.click()
+                board.locator(f".cs-root[data-look={other}]").wait_for(timeout=3000)
+                board.locator(".overlay.settings [data-close-overlay]").click()
+                assert f"/{other}/" in final.locator(".cs-podium img").first.get_attribute("src"), "the winner's picture is of the other look"
+                wait(lambda: a("GET", "/game-data/casino")["settings"]["look"] == other, 3, "the next game to begin with this look")
+                board.wait_for_timeout(900)
+                board.screenshot(path=f"{OUT}/final-{other}.png")
             final.locator("[data-key=all]").click()
             board.wait_for_timeout(300)
             assert final.locator(".graph polyline").count() == 8, "everybody's points in one graph"

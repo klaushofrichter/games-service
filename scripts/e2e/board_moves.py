@@ -461,7 +461,16 @@ def places(t):
 def invite(t, board, name, watcher=False):
     """An invite made on `board` (the lobby's window is open there, or the lobby shows), opened by `name` in a browser of
     their own."""
-    board.locator("button[data-invite=watch]" if watcher else "button[data-invite]:not([data-invite=watch])").first.click()
+    # A game that takes players as it goes on (Coin Flip) invites a player first; watching is a choice there (D-562).
+    only_watch = board.locator("button[data-invite=watch]")
+    board.locator("button[data-invite]").first.wait_for()
+    if watcher and only_watch.count():
+        only_watch.first.click()
+    else:
+        board.locator("button[data-invite]:not([data-invite=watch])").first.click()
+        if watcher:
+            board.check(".panel.invite input[name=watch]", force=True)
+            board.wait_for_selector(".panel.invite input[name=watch]:checked")
     board.locator(".invite-body .url").wait_for()
     link = board.inner_text(".invite-body .url").strip()
     page = open_invite(t.chromium.new_context(viewport={"width": 1440, "height": 900}), link, name, f"{t.name}: {name}")
