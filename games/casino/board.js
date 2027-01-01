@@ -568,13 +568,25 @@ export function mount(root, ctx) {
   }
   const timer = setInterval(() => { if (view && !held) middle(); }, 500);
 
+  // The look is the game's, and a game that is over takes no more moves: what is chosen then is this board's, and the next game's.
+  let after = null;
+  function dress() {
+    if (box.dataset.look !== view.look) { box.dataset.look = view.look; $(".cs-trays").dataset.html = ""; }
+    w.look(view.look);
+    sound.set(view, info);
+  }
+  async function choose(look, remember) {
+    if (view.over) { after = look; view = { ...view, look }; dress(); draw(); }
+    else if (!(await ctx.act(anyone(), "look", { look })).ok) return;
+    remember?.({ look });
+  }
+
   return {
     update(v, events, i) {
       const was = view, first = !was;
+      if (!v.over) after = null; else if (after) v = { ...v, look: after };
       view = v; info = i;
-      if (box.dataset.look !== v.look) { box.dataset.look = v.look; $(".cs-trays").dataset.html = ""; }
-      w.look(v.look);
-      sound.set(v, i);
+      dress();
       // A remote player's own board is touched by nobody else: there is nothing to ask.
       const me = i.remote ? v.players.find((p) => i.controlSeats.includes(p.seat)) : null;
       if (me && !me.remote && trusted !== me.name) { trusted = me.name; ctx.act(me.seat, "trust", { on: true, remote: true }); }
@@ -613,7 +625,7 @@ export function mount(root, ctx) {
     settings({ info: i, setPrefs, remember }) {
       const seat = anyone();
       return [
-        ...(view && seat !== undefined ? [{ type: "choice", setting: "look", label: "Look", value: view.look, options: LOOKS, onChange: async (look) => { if ((await ctx.act(seat, "look", { look })).ok) remember?.({ look }); } }] : []),
+        ...(view && seat !== undefined ? [{ type: "choice", setting: "look", label: "Look", value: view.look, options: LOOKS, onChange: (look) => choose(look, remember) }] : []),
         ...(view && seat !== undefined && !view.over ? [{ type: "choice", setting: "confirm", label: "Ask the phone about moved chips", value: view.confirm, options: [{ value: "auto", label: "Automatic", hint: "Only with two or more people at the table." }, { value: "yes", label: "Yes", hint: "Always, also when you play alone." }, { value: "no", label: "No", hint: "Never: chips count at once." }], onChange: async (mode) => { if ((await ctx.act(seat, "confirm", { mode })).ok) remember?.({ confirm: mode }); } }] : []),
         { type: "choice", label: "Numbers on the cloth", value: i.prefs?.cloth ?? "auto", options: [{ value: "auto", label: "By who sits there", hint: "For both sides when people sit north and south, else as the board is turned. AI players don't count." }, { value: "both", label: "North and south", hint: "Always every number twice, for both sides." }, { value: "north", label: "North", hint: "Always once, as on a real table, to be read from the north." }, { value: "south", label: "South", hint: "Always once, as on a real table, to be read from the south." }], onChange: (cloth) => setPrefs({ cloth }) },
         ...[["music", "Music"], ["room", "Room sounds"]].map(([key, label]) => ({ type: "choice", label, value: i.prefs?.[key] ?? "quiet", options: [{ value: "off", label: "Off" }, { value: "quiet", label: "Quiet" }, { value: "middle", label: "Middle" }, { value: "loud", label: "Loud" }], onChange: (x) => setPrefs({ [key]: x }) })),

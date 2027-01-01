@@ -436,6 +436,17 @@ def main():
                 if k == "bank":
                     board.screenshot(path=f"{OUT}/final-bank.png")
                 final.locator(".cs-more").click(position={"x": 4, "y": 4})
+            # The look can still be changed when the evening is over (D-574), and back.
+            now = os.environ.get("LOOK", "velvet")
+            for other in ("silver" if now == "velvet" else "velvet", now):
+                board.click("#settings-button")
+                board.locator(".overlay.settings .row", has_text="Look").locator("button", has_text="Silver" if other == "silver" else "Velvet").first.click()
+                board.locator(f".cs-root[data-look={other}]").wait_for(timeout=3000)
+                board.locator(".overlay.settings [data-close-overlay]").click()
+                assert f"/{other}/" in final.locator(".cs-podium img").first.get_attribute("src"), "the winner's picture is of the other look"
+                wait(lambda: a("GET", "/game-data/casino")["settings"]["look"] == other, 3, "the next game to begin with this look")
+                board.wait_for_timeout(900)
+                board.screenshot(path=f"{OUT}/final-{other}.png")
             final.locator("[data-key=all]").click()
             board.wait_for_timeout(300)
             assert final.locator(".graph polyline").count() == 8, "everybody's points in one graph"
