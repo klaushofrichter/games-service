@@ -4,7 +4,7 @@ import { cell, CH, colorOf, CO, CW, DH, EVEN, pays, SIZE, SPOTS, spotAt, whoBet,
 import { graph } from "./assets/graph.js";
 
 const VALUES = [10, 50, 100, 500];
-const CHARACTERS = ["cautious", "colours", "numbers", "sectors", "system", "roller", "follower", "lucky"], FACES = CHARACTERS.flatMap((c) => [`${c}-m`, `${c}-w`]);
+const CHARACTERS = ["cautious", "colours", "numbers", "sectors", "system", "roller", "follower", "lucky"], FACES = [...CHARACTERS.flatMap((c) => [`${c}-m`, `${c}-w`]), "cautious-m2", "numbers-m2", "lucky-m2", "system-w2", "roller-w2", "follower-w2"]; // as in people.ts
 // The board's cloth, turned a quarter: zero on top, the numbers downwards. In percent of the phone's cloth.
 const at = (x, y) => [100 * (1 - y / SIZE.h), (100 * x) / SIZE.w];
 const rect = ([x, y, w, h]) => { const [l, t] = at(x, y + h); return `left:${l}%;top:${t}%;width:${(100 * h) / SIZE.h}%;height:${(100 * w) / SIZE.w}%`; };
