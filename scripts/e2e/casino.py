@@ -430,6 +430,9 @@ def main():
             board.wait_for_timeout(2600)
             board.screenshot(path=f"{OUT}/final.png")
             assert "tonight" in final.locator(".cs-bank").inner_text()
+            # Shifted in for the player at the east side, the panel covers the cloth's edge and leaves the tray free (D-576).
+            edge = [board.locator(q).evaluate("(e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }") for q in (".cs-cloth", ".cs-final.out", f".cs-tray[data-seat='{next(x['seat'] for x in a('GET', '/state')['players'] if a('GET', '/state')['seatEdges'][x['seat']] == 'east')}']")]
+            assert edge[0][1] <= edge[1][1] < edge[2][0], edge
             for k in ("bank", "top", "fav"):
                 final.locator(f"[data-key={k}]").click()
                 final.locator(".cs-more").wait_for()
