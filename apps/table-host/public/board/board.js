@@ -60,19 +60,10 @@ const lobby = createLobby({
   remote: REMOTE,
   get state() { return state; },
   get games() { return games; },
-  render: () => render(),
-  drawCenter: (html) => drawCenter(html),
+  render, drawCenter, viewOnly, toolbar, joinPanel, codeWarning, cloudNotice, remoteNote, withSettings, playersLabel, tileHint,
   sideways: () => center.classList.contains("sideways"),
-  viewOnly: () => viewOnly(),
-  toolbar: () => toolbar(),
-  joinPanel: () => joinPanel(),
-  codeWarning: () => codeWarning(),
-  cloudNotice: () => cloudNotice(),
-  remoteNote: () => remoteNote(),
-  withSettings: (...a) => withSettings(...a),
-  playersLabel: (p) => playersLabel(p),
+  // (constants of further down, which are not there yet)
   placeMark: (g) => placeMark(g),
-  tileHint: (g) => tileHint(g),
   roomTile: (g) => roomTile(g),
   reduceMotion: () => reduceMotion(),
 });
@@ -806,10 +797,10 @@ function withSettings(text, fields = [], values = {}, { hints = true } = {}) {
 /** Settings whose meaning the description shows as `{key.hint}` (D-249): no second copy under the field. */
 const hintsInText = (text) => new Set([...String(text ?? "").matchAll(/\{(\w+)\.hint\}/g)].map((m) => m[1]));
 
-function formDialog(title, intro, fields, values = {}, okLabel = "OK", note = "", game = null) {
+function formDialog(title, intro, fields, values = {}, { okLabel = "OK", note = "", game = null } = {}) {
   // Pictures of a picture choice (D-373) come from the game's assets: the game being chosen, else the chosen game's
   // (an AI player's options).
-  const pictureGame = game ?? games.find((x) => x.id === state?.game?.id) ?? null;
+  const pictureGame = game ?? chosenGame();
   return new Promise((resolve) => {
     const d = document.createElement("div");
     d.className = `dialog-backdrop ${game ? "choosing" : ""}`;
@@ -998,7 +989,7 @@ async function chooseGame(id) {
   const g = games.find((x) => x.id === id);
   if (!g) return;
   const ai = newAiFields(g);
-  const out = await formDialog(g.name, g.description, [...(g.settings ?? []), ...ai.fields], ai.values, "Choose this game", "", g);
+  const out = await formDialog(g.name, g.description, [...(g.settings ?? []), ...ai.fields], ai.values, { okLabel: "Choose this game", game: g });
   if (!out) return;
   const settings = {};
   const newAiOptions = {};
@@ -1116,9 +1107,9 @@ function newAiOptions(g, exceptPlayerId) {
 /** How an AI player plays, from the settings: in a running game from its next move on (D-159, D-226). */
 async function editAiOptions(playerId) {
   const p = state.players.find((x) => x.id === playerId);
-  const g = games.find((q) => q.id === state.game?.id);
+  const g = chosenGame();
   if (!p || !g) return;
-  const opts = await formDialog(`${p.name} · ${g.name}`, inRunningGame() ? "How this AI player plays from its next move on." : "How this AI player plays.", withRandom(g.aiOptions ?? []), p.aiOptions ?? {}, "Save", g.aiNotice);
+  const opts = await formDialog(`${p.name} · ${g.name}`, inRunningGame() ? "How this AI player plays from its next move on." : "How this AI player plays.", withRandom(g.aiOptions ?? []), p.aiOptions ?? {}, { okLabel: "Save", note: g.aiNotice });
   if (opts) act("POST", `/players/${p.id}/ai-options`, { options: playedOut(opts, g.aiOptions ?? [], p) });
 }
 
@@ -1203,7 +1194,7 @@ fit();
 // How an AI player plays in the chosen game (D-226): its option values ("trader", "own engine · 1200"), and with each
 // label for a hover ("Character: Trader"). Null for a person, or a game without AI options.
 function aiPlays(p) {
-  const g = games.find((x) => x.id === state.game?.id);
+  const g = chosenGame();
   if (p?.kind !== "ai" || !g?.aiOptions?.length) return null;
   // As people read them: the manifest's labels, where it has some.
   const value = (o) => { const v = p.aiOptions?.[o.key] ?? o.default; return o.labels?.[v] ?? v; };
@@ -1269,7 +1260,7 @@ function renderSeatMenu() {
   seatMenu.hidden = !at;
   if (!at) return void putHtml(seatMenu, "");
   const swap = swapping === sel.id;
-  const g = sel.kind === "ai" && !swap ? aiGame() : null;
+  const g = sel.kind === "ai" && !swap ? chosenGame() : null;
   const fields = (g?.aiOptions ?? []).filter((f) => settingActive(f, sel.aiOptions ?? {}, g.aiOptions));
   const field = (f) => {
     const v = sel.aiOptions?.[f.key] ?? f.default, hint = hintFor(f, v), label = esc(f.label ?? f.key);
@@ -1296,8 +1287,8 @@ function renderSeatMenu() {
   }
   placeSeatMenu(at);
 }
-/** The chosen game as the board knows it, whose AI options an AI player at the table has. */
-const aiGame = () => (state.game ? games.find((x) => x.id === state.game.id) : null);
+/** The chosen game as the board knows it (its settings and its AI players' options); null without one. */
+const chosenGame = () => games.find((x) => x.id === state?.game?.id) ?? null;
 let seatMenuSeen = null;
 const seatMenuSize = new ResizeObserver(() => {
   const p = state?.players.find((x) => x.id === selectedPlayer && x.seat !== null);
@@ -1343,7 +1334,7 @@ function sendAiOption(playerId, key, value) {
   });
 }
 seatMenu.addEventListener("change", (e) => {
-  const el = e.target, f = aiGame()?.aiOptions?.find((x) => x.key === el.name);
+  const el = e.target, f = chosenGame()?.aiOptions?.find((x) => x.key === el.name);
   const id = el.closest(".seat-menu-box")?.dataset.player;
   const p = state.players.find((x) => x.id === id);
   if (f && p) sendAiOption(id, f.key, el.value === RANDOM_START ? drawn(f, p) : f.type === "bool" ? el.checked : f.type === "int" || f.type === "number" ? Number(el.value) : el.value);
@@ -1352,7 +1343,7 @@ seatMenu.addEventListener("click", (e) => {
   const s = e.target.closest("[data-swap]");
   if (s) return (swapping = s.dataset.swap || null), render();
   const b = e.target.closest("[data-ai-pictures]"), id = b?.closest(".seat-menu-box").dataset.player;
-  const g = aiGame(), f = b && g?.aiOptions?.find((x) => x.key === b.dataset.aiPictures);
+  const g = chosenGame(), f = b && g?.aiOptions?.find((x) => x.key === b.dataset.aiPictures);
   if (!f) return;
   openPictureChoice(f, state.players.find((p) => p.id === id)?.aiOptions?.[f.key] ?? f.default, { game: g, valid: () => selectedPlayer === id && lobbyPhase() && state.game?.id === g.id, onPick: (v) => sendAiOption(id, f.key, v) });
 });
@@ -1679,7 +1670,7 @@ const SEG_MAX = 3;
 const pulldown = (attr, options, label) =>
   pickWrap(`<select class="pulldown" ${attr} aria-label="${esc(label)}">${options.map((op) => `<option value="${esc(op.value)}" ${op.on ? "selected" : ""}>${esc(op.label)}</option>`).join("")}</select>`);
 /** The chosen game's settings fields from its manifest (D-090), or none. */
-const gameFields = () => (state.game && games.find((x) => x.id === state.game.id)?.settings) || [];
+const gameFields = () => chosenGame()?.settings ?? [];
 /** Draw now, and once what was started (a promise, or nothing) has come to its end. */
 function redrawAfter(started, draw) {
   draw();
@@ -2199,7 +2190,7 @@ function render() {
   const focus = localQrFocus();
   if (state.phase === "finished") renderFinished();
   else if (state.phase === "ready") renderReady();
-  else renderLobby();
+  else lobby.drawLobby();
   restoreLocalQrFocus(focus);
 }
 
@@ -2274,7 +2265,7 @@ function inviteButton(label) {
     return `<button data-invite disabled title="Remote play needs the connection to the Game Table service">${label}</button>`;
   if (remotePlaces().full) return `<button data-invite disabled title="All remote places are taken (players and watchers)">${label}</button>`;
   // During a game a person comes in only through an exchange (D-159), so the lobby's invite is for watching.
-  const why = inRunningGame() && !state.openSeats?.length ? "During a game, a remote player comes in through an exchange" : state.noSeat;
+  const why = closedToNewcomers() ? "During a game, a remote player comes in through an exchange" : state.noSeat;
   return why ? `<button data-invite="watch" title="${esc(why)}: invite someone to watch">Invite a watcher…</button>` : `<button data-invite>${label}</button>`;
 }
 
@@ -2286,7 +2277,7 @@ function remoteJoinText() {
   if (state.cloud?.status !== "online") return `Someone remote, with an invite link <span class="faint">· needs the Game Table service</span>`;
   const what = r.full
     ? "Someone remote, with an invite link"
-    : inRunningGame() && !state.openSeats?.length
+    : closedToNewcomers()
       ? "Someone remote, as a watcher; tap a player's name below to give them a seat"
       : state.noSeat
         ? "Someone remote, as a watcher: every seat is taken"
@@ -2441,7 +2432,6 @@ function drawCenter(html) {
   return true;
 }
 
-const renderLobby = () => lobby.drawLobby();
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** A remote board that may not operate the table: a watcher, or board control switched off (D-167, D-170). */
@@ -2513,7 +2503,7 @@ async function sayMissing() {
   if (!needs.length) return;
   const text = `${state.game.name} ${needs.join(", and ")}.`;
   const players = needs.some((n) => /\bmore\b/.test(n));
-  if (!players || REMOTE || !games.find((x) => x.id === state.game.id)?.ai) return toast(text);
+  if (!players || REMOTE || !chosenGame()?.ai) return toast(text);
   if (await confirmDialog("A player is missing", `${text} Add an AI player, or let someone scan the code.`, "+ AI player")) act("POST", "/ai", {});
 }
 async function forceStart() {
@@ -2534,7 +2524,7 @@ function renderReady() {
   // Only people hold it up, no need of the game itself: a long press starts it all the same (D-499).
   const held = !all && !REMOTE && needs.length === 0 && humans.length > 0;
   const seated = state.players.filter((p) => p.seat !== null).length;
-  const g = games.find((x) => x.id === state.game.id);
+  const g = chosenGame();
   const roomForAi = g?.ai && seated < Math.max(...state.game.players);
   drawCenter(`<section class="main waiting">
       <div><div class="eyebrow">Up next · ${playersLabel(state.game.players)} · ${seated} seated</div><h1>${esc(state.game.name)}</h1>
@@ -2654,6 +2644,8 @@ function exchangeButtons(list) {
 }
 
 const inRunningGame = () => state.phase === "active" || state.phase === "paused";
+/** A running game nobody new comes into but through an exchange: it has no seat to take (D-562). */
+const closedToNewcomers = () => inRunningGame() && !state.openSeats?.length;
 /** Who may be exchanged here (D-159): a seated player of the running game; a remote board only with board control. */
 const canExchange = (p) => inRunningGame() && p.seat !== null && (!REMOTE || !!state.remote?.boardControl);
 /** This board connection's id from the table's welcome (D-357): the table's own board names it when it holds the game. */
@@ -2717,7 +2709,7 @@ function openExchange(playerId) {
       waiting = false;
     }
     if (x) waiting = true;
-    const g = games.find((q) => q.id === state.game?.id);
+    const g = chosenGame();
     const cur = now ?? first;
     const dot = `<span class="pdot" style="background:${esc(cur.color ?? "")}"></span>`;
     const head = `<h2>${dot}Exchange ${esc(cur.name)}</h2>`;
@@ -2770,11 +2762,11 @@ function openExchange(playerId) {
     const kind = b.dataset.ex;
     if (!kind) return;
     const cur = state.players.find((q) => q.seat === seat) ?? first;
-    const g = games.find((q) => q.id === state.game?.id);
+    const g = chosenGame();
     const aiFields = g?.aiOptions ?? [];
     // An AI player's seat: the same choices, preset to how it plays now (D-352); it plays so from its next move.
     if (kind === "ai-options") {
-      const opts = await formDialog(`${cur.name} · ${g?.name ?? ""}`, "How this AI player plays from its next move on.", aiFields, { ...newAiOptions(g, cur.id), ...(cur.aiOptions ?? {}) }, "Save", null, g?.aiNotice);
+      const opts = await formDialog(`${cur.name} · ${g?.name ?? ""}`, "How this AI player plays from its next move on.", aiFields, { ...newAiOptions(g, cur.id), ...(cur.aiOptions ?? {}) }, { okLabel: "Save", note: g?.aiNotice });
       if (!opts || closed) return;
       const r = await api("POST", "/exchange", { seat, kind: "ai", aiOptions: opts }).catch((err) => ((error = err?.message ?? "That did not work"), null));
       if (r) return close();
@@ -2795,7 +2787,7 @@ function openExchange(playerId) {
     let aiOptions;
     if (kind === "ai" && aiFields.length) {
       const lastNote = last ? ` ${REMOTE ? "Without a player at the table, the next game can start only once the table's board allows games without one." : "Without a player at the table, the next game needs the developer setting “Games without a player at the table”, so it is switched on now."}` : "";
-      aiOptions = await formDialog(`Exchange ${cur.name} for an AI player`, `An AI player takes over ${cur.name}'s seat for the rest of this game. How it plays:${lastNote}`, aiFields, newAiOptions(g, cur.id), "Exchange", null, g?.aiNotice);
+      aiOptions = await formDialog(`Exchange ${cur.name} for an AI player`, `An AI player takes over ${cur.name}'s seat for the rest of this game. How it plays:${lastNote}`, aiFields, newAiOptions(g, cur.id), { okLabel: "Exchange", note: g?.aiNotice });
       if (!aiOptions || closed) return;
     }
     error = "";
@@ -2837,7 +2829,7 @@ function openFreeSeat(seat) {
       return close();
     }
     if (!state.openSeats?.includes(seat)) return close();
-    const g = games.find((q) => q.id === state.game?.id), online = state.cloud?.status === "online", full = remotePlaces().full;
+    const g = chosenGame(), online = state.cloud?.status === "online", full = remotePlaces().full;
     if (scan)
       return setPanel(o, `<div class="panel exchange-panel"><h2>Join the game</h2>
         <div class="join-big"><img src="/qr.svg?u=${qrKey()}" alt="QR code to join this table">${joinNote()}<div>${linkLine(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(state.joinUrl.split("/").pop())}</div></div></div>
@@ -2868,10 +2860,10 @@ function openFreeSeat(seat) {
     if (what === "local") { if (await ask("/open-seat", { seat })) scan = true; return draw(); }
     if (what === "remote") { if (!(await ask("/open-seat", { seat }))) return draw(); close(); await api("POST", "/open-seat", { seat }, { quiet: [409] }).catch(() => {}); return openInvite(); }
     if (what.startsWith("watcher:")) { if (await ask("/open-seat", { seat })) await ask(`/watchers/${what.slice(8)}/play`, {}); return draw(); }
-    const g = games.find((q) => q.id === state.game?.id), fields = g?.aiOptions ?? [];
+    const g = chosenGame(), fields = g?.aiOptions ?? [];
     let aiOptions;
     if (fields.length) {
-      aiOptions = await formDialog("An AI player sits down", "How it plays:", fields, newAiOptions(g), "Sit down", null, g?.aiNotice);
+      aiOptions = await formDialog("An AI player sits down", "How it plays:", fields, newAiOptions(g), { okLabel: "Sit down", note: g?.aiNotice });
       if (!aiOptions || freeSeatOpen !== close) return;
     }
     await ask("/ai", { seat, ...(aiOptions ? { aiOptions } : {}) });

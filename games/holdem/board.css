@@ -31,7 +31,6 @@
 .he-msg { text-align: center; font-size: 28px; line-height: 1.2; color: var(--ink); text-shadow: 0 2px 4px rgba(0,0,0,.6); }
 .he-msg b { font-weight: 700; }
 .he-below.he-end { gap: 22px; }
-.he-clock { font-family: var(--mono); color: #f2c65c; }
 .he-next { flex: none; width: 214px; height: 54px; padding: 0 8px; font-size: 21px; line-height: 1.05; } .he-next span, .he-next small { display: block; white-space: nowrap; } .he-next small { font: 700 14px/1.2 var(--text); letter-spacing: 0; }
 /* The buttons: brass and burgundy, as the train's doors; the platform's Lobby button and its neighbours too (looks only). */
 .he-table button, body:has(.he-table) :is(#lobby-button, #result-button, #stats-button) { border: 2px solid #b98a43; border-radius: 10px; background: linear-gradient(180deg, #5c1f2b, #3a0f1a); color: #f6dfae; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 700; letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0,0,0,.6); box-shadow: inset 0 0 0 3px #3a0f1a, inset 0 0 0 4px rgba(242,198,92,.45), 0 4px 12px rgba(0,0,0,.5); }
@@ -124,7 +123,6 @@
 .he-hands .folded { opacity: .72; } .he-hands .folded em { color: #cfdcea; }
 .he-look { position: absolute; z-index: 9; left: 960px; top: 540px; box-sizing: border-box; width: 1420px; max-height: 1000px; padding: 20px 26px 24px; border-radius: 24px; background: rgba(16,30,50,.98); border: 3px solid #b98a43; box-shadow: 0 24px 90px #000; transition: transform .5s; }
 .he-look[hidden] { display: none; } .he-look header { display: flex; align-items: center; gap: 12px; } .he-look h2 { flex: 1; margin: 0; font: 700 38px/1.1 var(--display); color: #ffe3a0; } .he-look header button { min-height: 56px; padding: 0 24px; font-size: 21px; } .he-look > p { font-size: 26px; }
-.he-shared { display: flex; align-items: center; gap: 12px; margin: 14px 0; --w: 96px; font-size: 22px; color: #cfdcea; } .he-shared > span { width: 150px; }
 .he-hands { display: grid; gap: 10px; } .he-hands section { display: grid; grid-template-columns: 232px 1fr auto; gap: 22px; align-items: center; padding: 10px 16px; border-radius: 16px; background: rgba(255,255,255,.06); border-left: 8px solid var(--seat); } .he-hands section.won { background: rgba(242,198,92,.2); }
 .he-two { display: flex; gap: 8px; --w: 108px; } .he-five { display: flex; gap: 7px; --w: 88px; } .he-five .gtc.dim { filter: brightness(.5); } .he-five .own { box-shadow: 0 0 0 4px var(--seat); }
 .he-tell b { display: block; font: 700 32px/1.15 var(--display); color: #fff3d6; } .he-tell > span { display: block; font-size: 25px; line-height: 1.2; color: #f2c65c; } .he-tell em { display: inline-block; margin-top: 4px; font: 700 22px/1.2 var(--text); color: #fff; }
@@ -132,7 +130,7 @@
 .he-why { display: grid; gap: 12px; margin-top: 16px; max-height: 860px; overflow-y: auto; } .he-why section { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: center; padding: 14px 20px; border-radius: 16px; background: rgba(255,255,255,.06); }
 .he-why h3 { margin: 0; font: 700 28px/1.15 var(--display); color: #ffe3a0; } .he-why h3 em { display: block; font: 800 44px/1.1 var(--text); color: #fff; } .he-why p { margin: 0; font-size: 25px; line-height: 1.32; color: #dfe6ee; } .he-why p + p { margin-top: 6px; } .he-why .who { color: #f2c65c; }
 /* Five hands and more: two columns, the words above the five cards. */
-.he-look.many { width: 1660px; } .he-look.many .he-shared { margin: 10px 0; --w: 86px; } .he-look.many .he-hands { grid-template-columns: 1fr 1fr; } .he-look.many section { grid-template: auto auto / auto 1fr; padding: 8px 14px; gap: 5px 18px; } .he-look.many .he-two { grid-row: 1 / 3; --w: 104px; } .he-look.many .he-five { --w: 64px; }
+.he-look.many { width: 1660px; } .he-look.many .he-hands { grid-template-columns: 1fr 1fr; } .he-look.many section { grid-template: auto auto / auto 1fr; padding: 8px 14px; gap: 5px 18px; } .he-look.many .he-two { grid-row: 1 / 3; --w: 104px; } .he-look.many .he-five { --w: 64px; }
 .he-look.many .he-tell { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; } .he-look.many .he-tell b { font-size: 25px; } .he-look.many .he-tell > span { font-size: 20px; } .he-look.many .he-tell em { margin: 0; font-size: 20px; }
 /* Seen from a short side (a remote player's board, turned by a quarter): one column of cards, the words below it. */
 .quarter .he-center { width: 418px; height: 1276px; } .quarter .he-street { top: 1020px; }

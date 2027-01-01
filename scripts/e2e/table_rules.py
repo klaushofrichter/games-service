@@ -8,7 +8,7 @@ Ann's phone goes away: after three "minutes" an AI player, "Ann (AI)", takes her
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import errors, join_deck, start_table, table_api, wait, watch
+from common import errors, join_deck, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -46,9 +46,7 @@ try:
 
         # During the game: locked, with the values.
         a("POST", "/ai", {})
-        ann.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in a("GET", "/state")["players"]), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([ann], a)
         wait(lambda: a("GET", "/state")["phase"] == "active", 10, "the game running")
         board.click("#settings-button")
         board.wait_for_selector(".overlay.settings .table-rules.locked")

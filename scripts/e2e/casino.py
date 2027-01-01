@@ -10,18 +10,28 @@
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import errors, join_deck, start_table, table_api, wait, watch
+from common import REPO, errors, join_deck, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
 PORT = int(os.environ.get("PORT", "8371"))
 BASE, KEY = f"http://127.0.0.1:{PORT}", "k"
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 a = table_api(BASE, KEY)
-mid = lambda e: (lambda b: (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2))(e.bounding_box())
+
+
+def mid(e):
+    """The middle of an element; looked up again when the board has just drawn it anew."""
+    b = e.bounding_box()
+    for _ in range(20):
+        if b:
+            break
+        time.sleep(0.05)
+        b = e.bounding_box()
+    return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+
 WIDE = "() => [...document.querySelectorAll('.cd *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => e.className || e.tagName).concat(document.documentElement.scrollWidth > innerWidth ? ['the page'] : [])"
 ONE = ".cs-chips > .cs-chip[data-seat='SEAT'], .cs-wait > .cs-chip[data-seat='SEAT'], .cs-held > .cs-chip[data-seat='SEAT']"
-CHIPS = "() => [...document.querySelectorAll('.cs-chips .cs-chip')].length"
 
 
 def pull(page, frm, to, steps=10):
@@ -34,7 +44,7 @@ def pull(page, frm, to, steps=10):
 
 
 def main():
-    proc = start_table(PORT, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
+    proc = start_table(PORT, TABLE_KEY=KEY, GAMES_DIR=os.path.join(REPO, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
     try:
         with sync_playwright() as p:
             br = p.chromium.launch()
@@ -50,10 +60,7 @@ def main():
             a("POST", "/game/select", {"gameId": "casino", "settings": {"rounds": 2, "resultSeconds": 0, "look": os.environ.get("LOOK", "velvet")}})
             for _ in range(4):
                 a("POST", "/ai", {})
-            for d in phones:
-                d.click("#ready")
-            wait(lambda: all(x["ready"] for x in a("GET", "/state")["players"]), 5, "everyone to be ready")
-            a("POST", "/game/start")
+            start_game(phones, a, 5)
             board.wait_for_selector(".cs-tray.own")
             # The music of the look, and the room; both go when the table wants none.
             board.mouse.click(960, 12)
@@ -126,7 +133,6 @@ def main():
             view = lambda d: d.locator(".cd-pts b").inner_text()
             wait(lambda: board.locator(".cs-tray.ready").count() == 4, 30, "the AI players to bet, one chip after the other")
             board.wait_for_timeout(900)
-            before = board.evaluate(CHIPS)
 
             # From the own tray onto a number: a proposal, until the phone says yes. The chip stays under the pointer as it was taken.
             x, y = mid(cell(17))

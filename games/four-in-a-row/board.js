@@ -57,7 +57,7 @@ function computeDropPhysics(row) {
     { transform: `translateY(${endY}px)`, offset: 1 },
   ];
 
-  return { startY, endY, tFall, tHit2: tFall + tB1, total, keyframes };
+  return { tFall, tHit2: tFall + tB1, total, keyframes };
 }
 
 // ---------- Material-aware Web Audio synthesis ----------
@@ -220,17 +220,14 @@ export function mount(root, ctx = {}) {
   let lastAnimatedMoveId = 0;
 
   // Orientation, win-reveal & pacing timers
-  let displayedEdge = "south";
-  let initializedEdge = false;
+  let displayedEdge = null; // null until the first update
   let turnTimer = null;
   let turnUnlockTimer = null;
   let scheduledTurnEdge = null;
   let turnBusy = false; // true ONLY while turning 180deg between two opposite local humans
-  let revealTimer = null;
-  let revealDeferred = false; // hides winning rings / winner text until the winning disc lands
+  let revealTimer = null; // runs: winning rings / winner text stay hidden until the winning disc lands
   let idleTimer = null;
   let idleResolvers = [];
-  let dropAnimating = false;
   let fullShakeTimer = null;
   let lastFullSoundAt = -Infinity;
 
@@ -241,11 +238,8 @@ export function mount(root, ctx = {}) {
   let pendingDrop = false;
 
   function clearIdleWait() {
-    if (idleTimer !== null) {
-      clearTimeout(idleTimer);
-      idleTimer = null;
-    }
-    dropAnimating = false;
+    clearTimeout(idleTimer);
+    idleTimer = null;
     box.dataset.busy = "0";
     const list = idleResolvers;
     idleResolvers = [];
@@ -257,9 +251,8 @@ export function mount(root, ctx = {}) {
       clearIdleWait();
       return;
     }
-    dropAnimating = true;
     box.dataset.busy = "1";
-    if (idleTimer !== null) clearTimeout(idleTimer);
+    clearTimeout(idleTimer);
     idleTimer = setTimeout(clearIdleWait, ms);
   }
 
@@ -300,7 +293,7 @@ export function mount(root, ctx = {}) {
       lastFullSoundAt = now;
       playSound(info, "fiar-full", fullColSound);
     }
-    if (fullShakeTimer !== null) clearTimeout(fullShakeTimer);
+    clearTimeout(fullShakeTimer);
     fullShakeTimer = setTimeout(() => {
       fullBadgeEl.hidden = true;
     }, 850);
@@ -334,6 +327,20 @@ export function mount(root, ctx = {}) {
     ghostEl.style.height = `${HOLE_R * 2}px`;
     ghostEl.style.setProperty("--ghost-color", colColor);
     ghostEl.hidden = false;
+  }
+
+  const turnMs = () => (prefersReducedMotion() ? 0 : 460);
+  /** Turn the field to face a side; input waits until it has turned, and a finger that is down goes on then. */
+  function turnNow(edge) {
+    applyEdge(edge, true);
+    const done = () => {
+      turnUnlockTimer = null;
+      turnBusy = false;
+      wakeHeldPointer();
+    };
+    if (!turnMs()) return done();
+    turnBusy = true;
+    turnUnlockTimer = setTimeout(done, turnMs());
   }
 
   /** Activate aiming for a finger that was already resting on the board when the turn arrived. */
@@ -662,18 +669,13 @@ export function mount(root, ctx = {}) {
 
       // Defer win/draw reveal until the winning disc physically strikes its resting spot!
       if (v.phase === "playing") {
-        if (revealTimer !== null) {
-          clearTimeout(revealTimer);
-          revealTimer = null;
-        }
-        revealDeferred = false;
+        clearTimeout(revealTimer);
+        revealTimer = null;
       } else if (dropPhys && (ended || v.over || v.phase === "between")) {
-        if (revealTimer !== null) clearTimeout(revealTimer);
-        revealDeferred = true;
+        clearTimeout(revealTimer);
         const revealAt = dropPhys.tFall + 35;
         revealTimer = setTimeout(() => {
           revealTimer = null;
-          revealDeferred = false;
           if (view && info) renderChrome(view, info, currentLook, true);
         }, revealAt);
       }
@@ -695,63 +697,38 @@ export function mount(root, ctx = {}) {
       // Only block input (`turnBusy`) during an actual 180deg flip; against AI or with autoTurn off, input stays instant!
       const desiredEdge = targetFacingEdge(v, i, look.autoTurn);
 
-      if (!initializedEdge) {
-        initializedEdge = true;
+      if (displayedEdge === null) {
         turnBusy = false;
         applyEdge(desiredEdge, false);
       } else if (dropPhys && desiredEdge !== displayedEdge) {
-        if (turnTimer !== null) clearTimeout(turnTimer);
-        if (turnUnlockTimer !== null) clearTimeout(turnUnlockTimer);
+        clearTimeout(turnTimer);
+        clearTimeout(turnUnlockTimer);
         scheduledTurnEdge = desiredEdge;
         turnBusy = true;
         const waitBeforeTurn = dropPhys.tFall + 60;
-        const turnDuration = prefersReducedMotion() ? 0 : 460;
-        holdIdle(waitBeforeTurn + turnDuration);
+        holdIdle(waitBeforeTurn + turnMs());
         turnTimer = setTimeout(() => {
           turnTimer = null;
           scheduledTurnEdge = null;
-          applyEdge(desiredEdge, true);
-          if (turnDuration === 0) {
-            turnBusy = false;
-            wakeHeldPointer();
-          } else {
-            turnUnlockTimer = setTimeout(() => {
-              turnUnlockTimer = null;
-              turnBusy = false;
-              wakeHeldPointer();
-            }, turnDuration);
-          }
+          turnNow(desiredEdge);
         }, waitBeforeTurn);
       } else if (turnTimer !== null && scheduledTurnEdge === desiredEdge) {
         // Keep the scheduled post-drop turn running undisturbed
       } else {
-        if (turnTimer !== null) {
-          clearTimeout(turnTimer);
-          turnTimer = null;
-          scheduledTurnEdge = null;
-        }
+        clearTimeout(turnTimer);
+        turnTimer = null;
+        scheduledTurnEdge = null;
         if (desiredEdge !== displayedEdge) {
-          if (turnUnlockTimer !== null) clearTimeout(turnUnlockTimer);
-          const turnDuration = prefersReducedMotion() ? 0 : 460;
-          applyEdge(desiredEdge, true);
-          if (turnDuration > 0) {
-            turnBusy = true;
-            if (!dropPhys) holdIdle(turnDuration);
-            turnUnlockTimer = setTimeout(() => {
-              turnUnlockTimer = null;
-              turnBusy = false;
-              wakeHeldPointer();
-            }, turnDuration);
-          } else {
-            turnBusy = false;
-          }
+          clearTimeout(turnUnlockTimer);
+          if (turnMs()) holdIdle(turnMs());
+          turnNow(desiredEdge);
         }
         if (dropPhys) {
           holdIdle(dropPhys.total + (ended ? 220 : 60));
         }
       }
 
-      renderChrome(v, i, look, !revealDeferred);
+      renderChrome(v, i, look, revealTimer === null);
 
       // Update touch state: clear aim if it's no longer our turn, or immediately wake an already-down finger!
       if (!canInteract()) {
@@ -763,7 +740,7 @@ export function mount(root, ctx = {}) {
     },
 
     whenIdle() {
-      if (idleTimer === null && !dropAnimating) return Promise.resolve();
+      if (idleTimer === null) return Promise.resolve();
       return new Promise((resolve) => idleResolvers.push(resolve));
     },
 
@@ -803,10 +780,10 @@ export function mount(root, ctx = {}) {
 
     destroy() {
       clearInterval(tick);
-      if (turnTimer !== null) clearTimeout(turnTimer);
-      if (turnUnlockTimer !== null) clearTimeout(turnUnlockTimer);
-      if (revealTimer !== null) clearTimeout(revealTimer);
-      if (fullShakeTimer !== null) clearTimeout(fullShakeTimer);
+      clearTimeout(turnTimer);
+      clearTimeout(turnUnlockTimer);
+      clearTimeout(revealTimer);
+      clearTimeout(fullShakeTimer);
       clearIdleWait();
     },
   };

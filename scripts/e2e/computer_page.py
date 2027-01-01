@@ -5,14 +5,13 @@ without a stick: no Wi-Fi, no sound; the starter is a stand-in.
 - *Type it on a phone* brings the QR code into view at once, whole (D-575);
 - every other form leads back to its own part of the page, with its answer in view.
 """
-import os, subprocess, sys, tempfile, time, urllib.request
+import os, subprocess, sys, tempfile
 from playwright.sync_api import sync_playwright
-from common import errors, wait, watch
+from common import REPO, errors, wait_http, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PAGE = os.path.join(ROOT, "scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs")
+PAGE = os.path.join(REPO, "scripts/iso/config/includes.chroot/usr/lib/game-table-iso/computer-page.mjs")
 PORT = 8176
 work = tempfile.mkdtemp(prefix="computer-page-")
 starter = os.path.join(work, "starter")
@@ -26,16 +25,9 @@ with open(net, "w") as f:
 proc = subprocess.Popen(["node", "--import", net, PAGE, "--port", str(PORT), "--phone-port", str(PORT + 1), "--starter", starter], env={**os.environ, "HOME": work})
 
 
-def up():
-    try:
-        return urllib.request.urlopen(f"http://127.0.0.1:{PORT}/", timeout=5).status == 200
-    except OSError:
-        return False
-
-
 IN_VIEW = "(e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.height > 0; }"
 try:
-    wait(up, 20, "the page")
+    wait_http(f"http://127.0.0.1:{PORT}/", 20)
     with sync_playwright() as p:
         page = p.chromium.launch().new_page(viewport={"width": 1366, "height": 768})
         watch(page, "computer page")

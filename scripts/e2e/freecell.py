@@ -17,7 +17,7 @@ A Table Host of its own (port 8154).
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import errors, join_deck, open_board, start_table, table_api, wait, watch
+from common import errors, join_deck, open_board, start_game, start_table, table_api, wait, watch
 
 HOME_PACE = 125  # ms between two cards going home by themselves (games/freecell/assets/pace.js)
 
@@ -64,9 +64,7 @@ try:
         watch(phone, "phone")
         join_deck(phone, a("GET", "/join")["url"], "Klaus")
         a("POST", "/game/select", {"gameId": "freecell"})
-        phone.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in a("GET", "/state")["players"]), 5, "the player to be ready")
-        a("POST", "/game/start")
+        start_game([phone], a, 5)
         board.wait_for_selector(".fc-root .fc-card")
         board.wait_for_timeout(1800)  # (the deal is dealt out)
         board.screenshot(path=os.path.join(OUT, "freecell-deal.png"))

@@ -3,6 +3,7 @@
 // after the last spin wins. The cloth, its bets and what they pay: assets/spots.js.
 import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent, type StepDescription, type StepInfo } from "../../packages/sdk/src/index.ts";
 import { planOf, thoughtOf } from "./ai/agent.ts";
+import { CLOSING_MS, SPIN_MS } from "./assets/table.js";
 import { CHARACTERS, faceFor, FACES, suits, type CharacterId } from "./people.ts";
 import { against, colorOf, pays, SPOTS } from "./spots.ts";
 
@@ -70,10 +71,6 @@ export interface State {
   minds: number;
 }
 
-/** From the last bet until the number is out: the ball needs up to 12.5 s, and everybody a moment to see where it lies. */
-export const SPIN_MS = 14_000;
-/** How long the ball runs before it slows down: until then bets are taken, as at a real table (Klaus). */
-export const CLOSING_MS = 8_000;
 /** So many questions wait on a phone at most. */
 export const MOST_ASKS = 8;
 const MIN = 10;
@@ -102,6 +99,7 @@ function openBets(s: State, ctx: GameContext, events: GameEvent[]) {
   wonder(s, ctx);
   events.push({ name: "open", data: { round: s.round } });
 }
+const nextRound = (s: State, ctx: GameContext, events: GameEvent[]) => { s.round++; openBets(s, ctx, events); };
 /** AI players take their time, each in its own way (Klaus): from … to seconds until the first chip. */
 const PACE: Record<CharacterId, [number, number]> = { roller: [2, 4], colours: [2, 5], system: [3, 6], lucky: [3, 8], cautious: [4, 9], numbers: [3, 7], sectors: [4, 8], follower: [6, 9.5] };
 const waited = (s: State) => s.players.some((p) => p.kind === "human" && !p.done && p.points >= s.minBet);
@@ -210,6 +208,8 @@ export type View = ReturnType<typeof viewOf>;
 /** What a player has on a spot, or (null) altogether. */
 const on = (s: State, seat: number, spot: string | null) => sum(mine(s, seat).filter((b) => spot === null || b.spot === spot));
 const asksOf = (s: State, seat: number) => s.asks.filter((a) => a.seat === seat);
+/** A question that waits already about the same way: more chips join it. */
+const sameAsk = (s: State, seat: number, from: string | null, to: string | null) => asksOf(s, seat).find((a) => a.from === from && a.to === to);
 /** What of a bet has not been moved by a finger already. */
 const still = (s: State, seat: number, spot: string) => on(s, seat, spot) - sum(asksOf(s, seat).filter((a) => a.from === spot));
 /** Where a player has bets, or has moved chips that wait for a yes; chips that would leave their place wholly don't count there. */
@@ -327,8 +327,7 @@ export default defineGame<State>({
     if (intent.name === "next") {
       if (s.phase !== "pay") return { reject: "The next spin comes after this one." };
       ctx.clearTimer("next");
-      s.round++;
-      openBets(s, ctx, events);
+      nextRound(s, ctx, events);
       return { state: s, events };
     }
     if (s.phase !== "bet") return { reject: s.phase === "spin" ? "No more bets: the ball is running." : "Wait for the next spin." };
@@ -346,7 +345,7 @@ export default defineGame<State>({
       if (why) return { reject: why };
       if (p.free || !asking(s)) carryOut(s, p, a);
       else {
-        const same = asksOf(s, seat).find((x) => x.from === a.from && x.to === a.to);
+        const same = sameAsk(s, seat, a.from, a.to);
         if (!same && asksOf(s, seat).length >= MOST_ASKS) return { reject: `First say yes on the phone: ${MOST_ASKS} are waiting.` };
         if (same) same.amount += a.amount; else s.asks.push({ id: ++s.asked, seat, ...a });
         events.push({ name: "asked", data: { seat } });
@@ -361,7 +360,7 @@ export default defineGame<State>({
       if (to === a.from) return { state: s };
       const why = cant(s, p, { ...a, to });
       if (why) return { reject: why };
-      const same = asksOf(s, seat).find((x) => x.from === a.from && x.to === to);
+      const same = sameAsk(s, seat, a.from, to);
       if (same) same.amount += a.amount; else s.asks.push({ ...a, to });
       return { state: s };
     }
@@ -426,7 +425,7 @@ export default defineGame<State>({
     else if (id === "mind" && s.phase === "bet") rethink(s, ctx);
     else if (id === "bets" && s.phase === "bet") closeBets(s, ctx, events);
     else if (id === "land" && s.phase === "spin") settle(s, ctx, events);
-    else if (id === "next" && s.phase === "pay") { s.round++; openBets(s, ctx, events); }
+    else if (id === "next" && s.phase === "pay") nextRound(s, ctx, events);
     else return { reject: "nothing to do" };
     return { state: s, events };
   },

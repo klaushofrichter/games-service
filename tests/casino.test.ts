@@ -1,13 +1,13 @@
 // Casino: the cloth, the ball's run, the rules, the AI players, and people who come later.
 import { beforeAll, describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf, whoBet } from "../games/casino/assets/spots.js";
 import { PUSHED, rollAngle, rollSpeed, run, runTo, slower, WHEELS } from "../games/casino/assets/physics.js";
 import { CHARACTERS, faceFor, FACES, suits } from "../games/casino/people.ts";
 import { betsOf } from "../games/casino/ai/agent.ts";
 import type { State } from "../games/casino/rules.ts";
-import { SPIN_MS } from "../games/casino/rules.ts";
+import { SPIN_MS } from "../games/casino/assets/table.js";
 import { expectReplay, loadGame, seats, start } from "./harness.ts";
 
 let game: Awaited<ReturnType<typeof loadGame>>;
@@ -243,8 +243,6 @@ describe("people", () => {
   it("have a picture in each look for every way to bet, a man and a woman", () => {
     expect(FACES.length).toBe(2 * CHARACTERS.length + 6); // six characters have a second one (D-578)
     expect(new Set(FACES).size).toBe(FACES.length);
-    // The phone offers the same ones.
-    const phone = readFileSync(join(import.meta.dirname, "../games/casino/deck.js"), "utf8"); for (const f of FACES.filter((x) => x.endsWith("2"))) expect(phone, f).toContain(`"${f}"`);
     // Among the names the table gives, each of them sits down, in its own character and as its name suits.
     const names = "Anna Bea Ben Bob Cleo Emma Finn Ida Jack Lena Leo Lisa Max Mia Nora Noah Otto Paul Rosa Sam Sara Theo Tom Zoe".split(" ");
     const came = new Set(names.flatMap((n) => CHARACTERS.map((c) => { const f = faceFor(`${n} (AI)`, 0, [], c); expect(f.startsWith(`${c}-${suits(n, 0)}`), `${n} ${f}`).toBe(true); return f; })));

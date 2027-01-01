@@ -2,11 +2,10 @@
 // built and in a checkout.
 import { Marked, type Token, type Tokens } from "marked";
 import { posix } from "node:path";
-import { SITE_DOCS, type SiteDoc } from "./site-docs.ts";
+import { esc, SITE_DOCS, type SiteDoc } from "./site-docs.ts";
 
 const BLOB = "https://github.com/klaushofrichter/games-service/blob/main";
 const PAGE_OF = new Map(Object.entries(SITE_DOCS).map(([path, d]) => [d.file, path]));
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 /** The words of parsed Markdown, without their markup. */
 const words = (tokens: Token[]): string => tokens.map((t) => ("tokens" in t && t.tokens ? words(t.tokens) : t.type === "br" ? " " : "text" in t ? String(t.text) : "")).join("");
 /** A heading's address as GitHub makes it, so that "#options" works in both places. */

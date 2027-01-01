@@ -18,7 +18,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bootStatus, statusJson } from "./boot-progress.mjs";
-import { back, clockState, gamesControl, gamesPart, gamesSection, waitForClock, WATCH_SCRIPT } from "./game-key-page.mjs";
+import { back, clockState, esc, gamesControl, gamesPart, gamesSection, waitForClock, WATCH_SCRIPT } from "./game-key-page.mjs";
 
 /** The table's starter (the Linux package), for the private games (D-417). */
 const STARTER_DEFAULT = "/opt/game-table/game-table";
@@ -288,8 +288,6 @@ function timeZoneSection(tz) {
 <button>Use</button></form>
 ${tz.source === "manual" ? `<form method="post" action="/time-zone" style="margin-top:10px"><input type="hidden" name="zone" value="auto"><button class="quiet">Use the phones' time zone</button></form>` : ""}`;
 }
-
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function run(cmd, args, timeout = 30000) {
   return new Promise((done) => {

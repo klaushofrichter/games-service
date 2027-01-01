@@ -1,7 +1,7 @@
 {
   "id": "four-in-a-row",
   "name": "Four in a Row",
-  "version": "2026.12.29.1",
+  "version": "2027.01.01.1",
   "sdk": "^0.1",
   "description": "Drop discs into a 7×6 grid and line up four in any direction. Play a {games}-game match against a friend or an AI.",
   "players": [2],

@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { posterSchema } from "../packages/protocol/src/index.ts";
+import { rasterSize } from "../packages/protocol/src/picture-size.ts";
 
 /** What each picture should be: its shape, the least width that looks right today, the advised one, and the most bytes. */
 export const POSTER_PICTURES = {
@@ -13,26 +14,6 @@ export const POSTER_PICTURES = {
   square: { ratio: 1, shape: "1:1", least: 1000, advised: "1400 × 1400", bytes: 700_000 },
   card: { ratio: 16 / 9, shape: "16:9", least: 400, advised: "480 × 270", bytes: 80_000 },
 } as const;
-
-/** A WebP, PNG or JPEG picture's size in pixels, from its first bytes; null when it is none of them. */
-export function pictureSize(b: Buffer): { width: number; height: number } | null {
-  if (b.length < 30) return null;
-  if (b.toString("latin1", 1, 4) === "PNG") return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
-  if (b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") {
-    const kind = b.toString("latin1", 12, 16);
-    if (kind === "VP8X") return { width: 1 + b.readUIntLE(24, 3), height: 1 + b.readUIntLE(27, 3) };
-    if (kind === "VP8L") return { width: 1 + (b.readUInt32LE(21) & 0x3fff), height: 1 + ((b.readUInt32LE(21) >>> 14) & 0x3fff) };
-    return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
-  }
-  if (b[0] !== 0xff || b[1] !== 0xd8) return null;
-  for (let i = 2; i + 9 < b.length; ) {
-    if (b[i] !== 0xff) return null;
-    const mark = b[i + 1]!;
-    if (mark >= 0xc0 && mark <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(mark)) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
-    i += 2 + b.readUInt16BE(i + 2);
-  }
-  return null;
-}
 
 /** What is wrong with a game's poster, in words; empty when nothing is, or when it has none. */
 export function posterProblems(gameDir: string): string[] {
@@ -47,7 +28,7 @@ export function posterProblems(gameDir: string): string[] {
     const say = (what: string) => problems.push(`poster.${part}: ${file} ${what}`);
     const want = POSTER_PICTURES[part];
     if (!existsSync(join(gameDir, file))) { say("is not there"); continue; }
-    const size = pictureSize(readFileSync(join(gameDir, file)));
+    const size = rasterSize(readFileSync(join(gameDir, file)));
     if (!size) { say("is not a WebP, PNG or JPEG picture"); continue; }
     if (Math.abs(size.width / size.height / want.ratio - 1) > 0.02) say(`is ${size.width} × ${size.height}, not ${want.shape} (${want.advised})`);
     if (size.width < want.least) say(`is only ${size.width} px wide (${want.advised} is advised, ${want.least} the least)`);

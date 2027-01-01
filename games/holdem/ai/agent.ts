@@ -10,7 +10,7 @@ import type { SeatView } from "../rules.ts";
 import { CHARACTERS, type Character } from "./characters.ts";
 import { blindAt, legOf } from "../journey.ts";
 import { evaluate, toNumber } from "../assets/odds.js";
-import { ALL, CALL, FOLD, HALF, MOVES, POT, retell, Table } from "./table.ts";
+import { ALL, CALL, FOLD, HALF, POT, retell, Table } from "./table.ts";
 import { allowed, chances, look, seen, type Lean } from "./usual.ts";
 
 /** How long an AI player thinks. The hand is played out in rounds, until one move is clearly best (`sure`: by how many times the

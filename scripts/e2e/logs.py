@@ -6,7 +6,7 @@ phone reaches the console with its players and end; a game the table stops in th
 table's next start, marked interrupted. The console's filters narrow the list, and a downloaded zip has its README.
 Starts its own cloud service and table host.
 """
-import io, json, os, sys, tempfile, urllib.request, zipfile
+import io, json, os, sys, tempfile, zipfile
 from playwright.sync_api import sync_playwright
 from common import call, errors, join_deck, pair_table, start_cloud, start_game, start_table, table_api, wait, watch
 

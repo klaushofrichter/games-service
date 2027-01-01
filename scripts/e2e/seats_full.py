@@ -11,7 +11,7 @@ seat once it ended, and gets the form when the board chooses four seats.
 """
 import os, sys
 from playwright.sync_api import sync_playwright
-from common import errors, join_deck, start_table, table_api, wait, watch
+from common import errors, join_deck, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -79,10 +79,7 @@ try:
         # During a full game: a third phone is told to join after it; the game ends and the seats stay taken; more
         # seats on the board, and the phone shows the form by itself.
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {"rounds": 20, "roundSeconds": 0}})
-        ann.click("#ready")
-        ben.click("#ready")
-        wait(lambda: all(pl["ready"] for pl in a("GET", "/state")["players"]), 10, "everyone ready")
-        a("POST", "/game/start", {})
+        start_game([ann, ben], a)
         cleo = br.new_context(viewport={"width": 390, "height": 844}).new_page()
         watch(cleo, "Cleo", ignore=("409",))
         cleo.goto(url)

@@ -6,7 +6,7 @@ Viewer's log shows the quiet intents as unnumbered rows and counts only the move
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
-from common import errors, join_deck, start_table, table_api, wait, watch
+from common import errors, join_deck, start_game, start_table, table_api, wait, watch
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -31,9 +31,7 @@ try:
         a("POST", "/layout", {"seats": 2})
         a("POST", "/ai", {})
         a("POST", "/game/select", {"gameId": "lamps", "settings": {"rounds": 1, "turnSeconds": 8}})
-        phone.click("#ready")
-        time.sleep(0.4)
-        a("POST", "/game/start", {})
+        start_game([phone], a)
         seat = next(x["seat"] for x in a("GET", "/state")["players"] if x["name"] == "Klaus")
         lamp = f'.lp-lamp[data-seat="{seat}"]'
         phone.wait_for_selector(".lp-light")

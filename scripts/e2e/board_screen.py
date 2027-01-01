@@ -17,7 +17,7 @@ table's own window says where it went and takes it back. The iPad is a browser r
 
   python3 scripts/e2e/board_screen.py out/
 """
-import os, sys, time, urllib.request, urllib.error
+import os, sys, urllib.request, urllib.error
 from playwright.sync_api import sync_playwright
 from common import device_relay, errors, start_table, table_down, watch
 

@@ -8,10 +8,11 @@ whole. One sheet of each design goes to OUT, for a look at them all.
 import io, os, sys
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
+from common import REPO
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-PUBLIC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "apps", "table-host", "public"))
+PUBLIC = os.path.join(REPO, "apps", "table-host", "public")
 MIME = {".js": "text/javascript", ".css": "text/css", ".webp": "image/webp"}
 W, GAP = 120, 10
 missing, failed = [], []

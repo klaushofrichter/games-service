@@ -34,7 +34,7 @@ export function pieceSvg(letter, size = 80) {
 /** Piece values for the material edge (pawn 1, knight and bishop 3, rook 5, queen 9). */
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
-/** "4:05", or "0:09.3" under ten seconds (the same as the rules' clockText). */
+/** "4:05", or "0:09.3" under ten seconds; the rules write a clock like this, too. */
 export function clockText(ms) {
   const t = Math.max(0, ms);
   if (t < 10_000) return `0:0${(Math.floor(t / 100) / 10).toFixed(1)}`;

@@ -161,7 +161,7 @@ export function mount(root, ctx) {
       : `<span class="muted" style="grid-column:1/-1">No moves yet</span>`;
     return `<div class="ch-who"><span class="ch-dot" style="background:${playerColor(info, seat)}"></span>
         <span class="ch-name">${esc(name)}</span><span class="ch-color ${color ? "b" : "w"}">${color ? "Black" : "White"}</span></div>
-      <div class="ch-clock ${running ? "running" : ""} ${low ? "low" : ""}">${left === null ? (v.clockMissing ? "<small>no clock on this table</small>" : "<small>no clock</small>") : clockText(left)}</div>
+      <div class="ch-clock ${running ? "running" : ""} ${low ? "low" : ""}">${left === null ? "<small>no clock</small>" : clockText(left)}</div>
       <div class="ch-status">${status}</div>${ai ? engineLine(v.notes[seat]) : ""}${offer}
       <div class="ch-took">${took}${edge > 0 ? `<span class="ch-edge">+${edge}</span>` : ""}</div>
       <div class="ch-moves">${moves}</div>`;

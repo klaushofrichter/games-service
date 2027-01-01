@@ -6,7 +6,7 @@ and started over the API: the window goes, Coin Flip runs, and the window's sett
 """
 import sys
 from playwright.sync_api import sync_playwright
-from common import errors, join_deck, pick_game, start_table, table_api, wait, watch
+from common import errors, join_deck, pick_game, start_game, start_table, table_api, wait, watch
 
 BASE = "http://127.0.0.1:8127"
 KEY = "choosek"
@@ -27,9 +27,7 @@ try:
         window.wait_for()
         a("POST", "/game/select", {"gameId": "coin-flip", "settings": {}})
         assert window.count() == 1, "the window went before the game started"
-        phone.click("#ready")
-        wait(lambda: next(x for x in a("GET", "/state")["players"] if x["name"] == "Ann")["ready"], 5, "Ann to be ready")
-        a("POST", "/game/start")
+        start_game([phone], a, 5)
         wait(lambda: window.count() == 0, 5, "the choosing window to close over the running game")
         st = a("GET", "/state")
         assert (st["phase"], st["game"]["id"]) == ("active", "coin-flip"), st["phase"]

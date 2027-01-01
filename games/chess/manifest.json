@@ -1,7 +1,7 @@
 {
   "id": "chess",
   "name": "Chess",
-  "version": "2026.12.30.1",
+  "version": "2027.01.01.1",
   "sdk": "^0.1",
   "description": "Classic chess for two, played on the board: tap a piece, then its square, or drag it there. Chess clocks from bullet to classical, or none. AI players at a strength you choose, with the game's own engine, Stockfish or the Lichess cloud.",
   "players": [2],

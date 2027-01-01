@@ -11,12 +11,11 @@ The computer page on port 8249. Needs Xvfb; without it the check is skipped, exc
 import os, shutil, subprocess, sys, tempfile, time
 from PIL import ImageGrab
 from playwright.sync_api import sync_playwright
-from common import wait_http
+from common import REPO, wait_http
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ISO = os.path.join(ROOT, "scripts/iso/config/includes.chroot/usr/lib/game-table-iso")
+ISO = os.path.join(REPO, "scripts/iso/config/includes.chroot/usr/lib/game-table-iso")
 PORT, FELT = 8249, (10, 29, 25)
 if not shutil.which("Xvfb"):
     assert not os.environ.get("CI"), "Xvfb is missing"
@@ -60,7 +59,7 @@ try:
     import {{ start }} from {repr('file://' + os.path.join(ISO, 'computer-page.mjs'))};
     start({PORT}, "http://127.0.0.1:8250/board/", {{ zones: {{ restore: async () => {{}}, state: async () => ({{}}), report: async () => {{}} }}, drawn: {repr(drawn)}, env: {{}}, phonePort: 8251 }});
     """
-    procs.append(subprocess.Popen(["node", "--input-type=module", "-e", script], cwd=ROOT, stdout=log, stderr=log))
+    procs.append(subprocess.Popen(["node", "--input-type=module", "-e", script], cwd=REPO, stdout=log, stderr=log))
     wait_http(f"http://127.0.0.1:{PORT}/boot-status.json")
     p = cover("--until", drawn)
     with sync_playwright() as pw:
