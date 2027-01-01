@@ -1,6 +1,6 @@
 // Pachisi: geometry, movement and capture rules, timers, leaving players, AI strength, replay, host play.
 import { beforeAll, describe, expect, it } from "vitest";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assignSides, cellOf, FINISH, legalMoves, SAFE, startCell, type State } from "../games/pachisi/rules.ts";
@@ -22,6 +22,11 @@ function position(st: State, tokens: Record<number, number[]>, turn: number, die
 }
 
 describe("board geometry", () => {
+  it("draws its players anew when another one takes a seat over (D-159): the name is part of what it compares", async () => {
+    const board = await readFile(join(import.meta.dirname, "../games/pachisi/board.js"), "utf8");
+    expect(board.match(/const key = players\.map\(.*/)?.[0]).toContain("${p.name}");
+  });
+
   it("starts each side just after its midpoint and wraps around 40 cells", () => {
     expect([0, 1, 2, 3].map(startCell)).toEqual([6, 16, 26, 36]);
     expect(cellOf(2, 0)).toBe(26);

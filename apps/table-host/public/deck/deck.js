@@ -90,6 +90,8 @@ let joinError = "";
 let noSeat = null;
 /** The table is played from its board (D-175): no phone joins at the table, and the page says so in place of a name (D-397). */
 let boardOnly = false;
+/** No seat is free, but one waits for a name (D-172, D-222): the form shows, and another name is refused in it. */
+let seatHeld = false;
 let suggested = ""; // "Player N" from the table (D-244)
 /**
  * The name this phone's player gave themselves (D-307): kept in this phone's browser, and put into the name field
@@ -156,6 +158,7 @@ async function checkSeat(opened = false) {
     }
     const was = noSeat;
     noSeat = b.free ? null : b.message;
+    seatHeld = !!b.held;
     boardOnly = !b.free && !!b.boardDeck;
     if (noSeat) watchSeat();
     if (was !== noSeat && !me) render();
@@ -260,10 +263,11 @@ function connect(hello) {
             boardOnly = true;
             watchSeat();
           }
-        } else if (!me && (m.payload.code === "name-taken" || m.payload.code === "name-invalid")) {
+        } else if (!me && (m.payload.code === "name-taken" || m.payload.code === "name-invalid" || (m.payload.code === "no-seat" && seatHeld && !REMOTE))) {
           joinError = msg; // the form stays, with the reason under the name (D-148)
           const el = body.querySelector("#join-error");
           if (el) el.textContent = msg;
+          if (m.payload.code === "no-seat") void checkSeat(); // the seat may not wait for anybody any more
         } else if (m.payload.code === "no-seat") {
           // Taken by someone else just now (D-129): say why, and look again. A remote player's invite page shows it.
           if (REMOTE) banner = msg;

@@ -442,6 +442,8 @@ export default defineGame<State>({
   onSeatChanged(state, info, ctx) {
     const s = copy(state), p = s.players.find((x) => x.seat === info.seat);
     if (p) Object.assign(p, { name: info.name, kind: info.kind, free: false, remote: false });
+    // An AI player that was ready makes way for a person: they may still bet in this round.
+    if (p && s.phase === "bet" && p.kind === "human") p.done = p.points + sum(mine(s, p.seat)) < s.minBet;
     if (p && s.phase === "bet" && !p.done) { ctx.clearTimer(`ai${p.seat}`); Object.assign(p, { awake: false, planned: false, steps: [] }); if (p.kind === "ai") think(s, p, ctx); }
     return { state: s };
   },

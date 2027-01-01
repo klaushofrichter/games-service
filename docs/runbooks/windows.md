@@ -80,7 +80,7 @@ With the shortcut's starter: `game-table.cmd -NoUpdate`.
 | `private-repos.txt` | The private repositories you named |
 | `tools\node`, `tools\gh` | Node.js and the GitHub CLI, when the script installed them |
 | `repos\<name>`, `repos\<name>.commit` | Each repository's `production` branch, and the commit it is at |
-| `repos\games-service\table-games` | All games in one folder: games-service's own first, then each repository's. A game in two repositories is taken from the later one |
+| `repos\games-service\table-games` | All games in one folder: games-service's own first, then each repository's. Of a game in two repositories the newer version is used (D-502) |
 | `repos\<owner>\<name>`, `repos\<owner>\<name>.json` | A private repository's games installed with a game key, and where they came from (`"via": "game-key"`) |
 | `game-key`, `game-key.json` | The saved game key (`-SaveGameKey`), and its expiry as the service last said it |
 | `data\` | The table's key, logs and saved games |

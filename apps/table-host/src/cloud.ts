@@ -227,7 +227,7 @@ export class CloudLink {
       } catch {
         return;
       }
-      if (msg.type !== "offer" || !this.gateway) return;
+      if (msg?.type !== "offer" || !this.gateway) return;
       try {
         if (this.table.remoteBanned(String(msg.session))) throw new Error("you were removed from this table"); // D-168
         // A phone that joins through the service (D-405): only while this table lets phones in that way. What it may

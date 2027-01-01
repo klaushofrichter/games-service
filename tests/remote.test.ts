@@ -133,6 +133,19 @@ afterEach(async () => {
 
 // werift waits up to 5 s for its STUN probe (unreachable in CI), on both sides of every connection.
 describe("remote play", { timeout: 60_000 }, () => {
+  it("a socket message that is JSON but no object ends nothing: the service goes on", async () => {
+    const t = await pairedHost();
+    const inv = await t.ok("POST", "/invites");
+    const ws = new WebSocket(`${base.replace("http", "ws")}/api/remote/ws?invite=${inv.token}`);
+    await new Promise((r) => ws.once("message", r)); // its hello
+    const table = (t.host.cloud as any).socket as WebSocket;
+    for (const s of [ws, table]) for (const bad of ["null", "1", "[]", '"x"']) s.send(bad);
+    await sleep(100);
+    expect((await fetch(`${base}/health`)).status).toBe(200);
+    expect([ws.readyState, table.readyState]).toEqual([WebSocket.OPEN, WebSocket.OPEN]);
+    ws.close();
+  });
+
   it("needs the cloud to create an invite", async () => {
     const t = await testHost();
     cleanup.push(() => t.close());

@@ -232,6 +232,14 @@ describe("people", () => {
     for (let k = 0; !rt.over && k < 40; k++) clock.advance();
     expect(expectReplay(game, rt)).toBe(true);
   });
+  it("who takes over from an AI player that had placed its bets may bet in the same round", () => {
+    const at = seats(2);
+    at[1] = { ...at[1]!, name: "Mia (AI)", kind: "ai" };
+    const { rt } = start(game, 2, { rounds: 2 }, 8, {}, at);
+    rt.state = { ...state(rt), players: state(rt).players.map((p) => (p.seat === 1 ? { ...p, done: true } : p)) }; // it is ready
+    rt.seatChanged({ seat: 1, playerId: "z", name: "Bea", kind: "human", edge: "north" });
+    expect(rt.submit(1, { name: "bet", payload: { bets: [{ spot: "17", amount: 10 }] } }, "human")).toEqual({ ok: true });
+  });
   it("have a picture in each look for every way to bet, a man and a woman", () => {
     expect(FACES.length).toBe(2 * CHARACTERS.length + 6); // six characters have a second one (D-578)
     expect(new Set(FACES).size).toBe(FACES.length);

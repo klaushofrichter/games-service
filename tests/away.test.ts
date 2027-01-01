@@ -177,6 +177,31 @@ describe("players away during a game (D-144)", () => {
     expect(after.players.some((p: any) => p.name === "Ann (AI)")).toBe(false);
   });
 
+  it("a phone may type its name while a seat waits for somebody, with every seat taken (D-172, D-222)", async () => {
+    const { ann } = await partners("free");
+    const check = async () => (await fetch(`${t.base}/j/${t.host.table.currentJoin().token}/seat`)).json();
+    expect(await check()).toMatchObject({ free: false }); // nobody left: a full table
+    const seat = (await state()).players.find((p: any) => p.id === ann.playerId).seat;
+    await ann.request("lobby", "leave", {});
+    expect(await check()).toMatchObject({ free: true, held: true });
+    await t.ok("POST", "/exchange", { seat, kind: "ai" });
+    expect(await check()).toMatchObject({ free: true, held: true }); // "Ann (AI)" gives it back, too
+    await t.joinDeck("Ann");
+    expect(await check()).toMatchObject({ free: false });
+    await expect(t.joinDeck("Dora")).rejects.toThrow(/seat/);
+  });
+
+  it("a player who left comes back with their name after the game has ended, too", async () => {
+    const { ann } = await partners("free");
+    (t.host.table.config as any).graceMs = 60_000;
+    await ann.request("lobby", "leave", {});
+    await t.ok("POST", "/game/end");
+    await until(async () => ((await state()).phase === "finished" ? true : null));
+    const back = await t.joinDeck("Ann");
+    expect(back.playerId).toBe(ann.playerId);
+    expect((await state()).players.filter((p: any) => p.name === "Ann")).toMatchObject([{ connected: true }]);
+  });
+
   it("coming back to a waiting seat also ends the pause of a game that can't go on without the player (D-172)", async () => {
     const { ann } = await partners("teams");
     await ann.request("lobby", "leave", {});
@@ -255,6 +280,17 @@ describe("an away player replaced by an AI player (D-236)", () => {
     expect((await state()).players.find((p: any) => p.seat === seat)).toMatchObject({ id: ann.playerId, kind: "human" });
     expect((await state()).exchange).toMatchObject({ seat }); // the open exchange won
     await t.ok("DELETE", "/exchange");
+    await until(async () => ((await state()).players.find((p: any) => p.seat === seat && p.kind === "ai") ? true : null));
+  });
+
+  it("replaces the player also when the open exchange gives way to one for another seat", async () => {
+    const { ann, ben } = await partnersWithRule(3);
+    const seat = seatOf(await state(), ann.playerId);
+    await t.ok("POST", "/exchange", { seat, kind: "local" });
+    ann.close();
+    await sleep(600); // past the 300 ms
+    expect((await state()).players.find((p: any) => p.seat === seat)).toMatchObject({ id: ann.playerId });
+    await t.ok("POST", "/exchange", { seat: seatOf(await state(), ben.playerId), kind: "local" });
     await until(async () => ((await state()).players.find((p: any) => p.seat === seat && p.kind === "ai") ? true : null));
   });
 

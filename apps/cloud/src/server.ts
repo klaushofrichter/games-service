@@ -1707,6 +1707,15 @@ export function startCloud(o: CloudOptions) {
   // A connection that breaks, or a message that is no WebSocket frame, ends that connection only (D-483): without a
   // listener its "error" would end the service. (ws closes the socket itself.)
   wss.on("connection", (ws) => ws.on("error", () => {}));
+  /** A message of a signaling socket: a JSON object; null for anything else (`null` parses too, and reading its type ended the service). */
+  const socketMessage = (raw: unknown): any => {
+    try {
+      const v = JSON.parse(String(raw));
+      return v && typeof v === "object" ? v : null;
+    } catch {
+      return null;
+    }
+  };
   const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer, then: (ws: WebSocket) => void) =>
     wss.handleUpgrade(req, socket, head, (ws) => (wss.emit("connection", ws, req), then(ws)));
   server.on("upgrade", (req, socket, head) => {
@@ -1794,12 +1803,8 @@ export function startCloud(o: CloudOptions) {
     tableSockets.get(t.tableId)?.close(4000, "replaced");
     tableSockets.set(t.tableId, ws);
     ws.on("message", (raw) => {
-      let msg: any;
-      try {
-        msg = JSON.parse(String(raw));
-      } catch {
-        return;
-      }
+      const msg = socketMessage(raw);
+      if (!msg) return;
       const s = remoteSessions.get(tokenKey(String(msg.session)));
       if (!s || s.tableId !== t.tableId) return;
       if (msg.type === "answer" && typeof msg.sdp === "string") {
@@ -1822,12 +1827,8 @@ export function startCloud(o: CloudOptions) {
       if (ws.readyState === ws.OPEN) sendJson(ws, { type: "hello", session: id, iceServers, tableName: t?.name ?? "Game Table", ...(s.join ? { table: joinScope(s.tableId) } : {}) });
     });
     ws.on("message", (raw) => {
-      let msg: any;
-      try {
-        msg = JSON.parse(String(raw));
-      } catch {
-        return;
-      }
+      const msg = socketMessage(raw);
+      if (!msg) return;
       if (msg.type !== "offer" || typeof msg.sdp !== "string" || msg.sdp.length > 100_000) return;
       const tws = tableSockets.get(s.tableId);
       if (!tws || t?.status !== "approved") return sendJson(ws, { type: "error", message: "The table is not connected right now. Try again in a moment." });
