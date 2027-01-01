@@ -238,7 +238,7 @@ describe("the finger's speed", () => {
 });
 
 describe("a game's poster (manifest, D-509)", () => {
-  const manifest = JSON.parse(readFileSync(join(root, "games/roulette/manifest.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(root, "games/casino/manifest.json"), "utf8"));
   it("is optional, and a wrong one is left out, never the game", () => {
     const { poster: _, ...bare } = manifest;
     expect(manifestSchema.parse(bare).poster).toBeUndefined();
@@ -251,7 +251,7 @@ describe("a game's poster (manifest, D-509)", () => {
     const dir = mkdtempSync(join(tmpdir(), "posters-"));
     try {
       const make = (id: string, poster?: unknown) => {
-        cpSync(join(root, "games/roulette"), join(dir, id), { recursive: true, filter: (f) => !f.includes("assets") });
+        cpSync(join(root, "games/casino"), join(dir, id), { recursive: true, filter: (f) => !f.includes("assets") });
         writeFileSync(join(dir, id, "rules.ts"), "export default { setup: () => ({}) };\n");
         const { poster: _, ...bare } = manifest;
         writeFileSync(join(dir, id, "manifest.json"), JSON.stringify({ ...bare, id, ...(poster ? { poster } : {}) }));
@@ -271,7 +271,7 @@ describe("a game's poster (manifest, D-509)", () => {
 
   it("the built-in games' posters are as the developer guide asks", () => {
     for (const id of readdirSync(join(root, "games"))) expect(posterProblems(join(root, "games", id)), id).toEqual([]);
-    for (const id of ["holdem", "freecell", "roulette", "pachisi", "four-in-a-row"])
+    for (const id of ["holdem", "freecell", "casino", "pachisi", "four-in-a-row"])
       expect(Object.keys(JSON.parse(readFileSync(join(root, "games", id, "manifest.json"), "utf8")).poster), id).toEqual(["wide", "square", "card", "tagline"]);
   });
 });

@@ -80,11 +80,11 @@ finally:
 # As the packages' starter and the USB stick start it (D-551): all games in one folder, with where each came from. The
 # notice says how many there are; the versions unfold, the built-in games among them.
 one = tempfile.mkdtemp(prefix="e2e-one-folder-")
-for g in ("chess", "holdem", "roulette", "pachisi"):
+for g in ("chess", "holdem", "casino", "pachisi"):
     shutil.copytree(os.path.join(REPO, "games", g), os.path.join(one, "games", g))
 os.symlink(os.path.join(REPO, "packages"), os.path.join(one, "packages"))
 with open(os.path.join(one, "games", ".sources.json"), "w") as f:
-    json.dump({"roulette": {"repo": "someone/extra-games", "private": False, "branch": "production", "commit": "abc1234"}, "pachisi": {"repo": "someone/key-game", "private": True, "branch": "production", "via": "package"}}, f)
+    json.dump({"casino": {"repo": "someone/extra-games", "private": False, "branch": "production", "commit": "abc1234"}, "pachisi": {"repo": "someone/key-game", "private": True, "branch": "production", "via": "package"}}, f)
 proc = start_table(PORT + 1, GAMES_DIR=os.path.join(one, "games"), LOCAL_TABLE="1", CLOUD_URL="")
 try:
     with sync_playwright() as p:

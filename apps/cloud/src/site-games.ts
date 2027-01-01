@@ -453,7 +453,7 @@ export const GAME_PAGES: GamePage[] = [
     ],
   },
   {
-    id: "roulette", from: "built-in",
+    id: "roulette", from: "minor",
     line: "European single-zero roulette: everyone bets at once from their phone.",
     lede: "European single-zero roulette for one to six. Everyone bets at once from their phone, chips in their colour appear on the board's layout, then the wheel spins. AI players bet in three styles. Points only, never money.",
     links: [{ href: `${W}Roulette`, label: "Roulette on Wikipedia", note: "The wheel, the bets and what each pays." }],

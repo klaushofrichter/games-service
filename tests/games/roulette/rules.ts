@@ -1,6 +1,6 @@
 // Roulette rules. Everyone bets at the same time during a betting window; the wheel then spins
 // (one seeded random draw), bets are settled, and after a short result display the next round starts.
-import { count, defineGame, list, mostAward, type GameAward, type GameContext } from "../../packages/sdk/src/index.ts";
+import { count, defineGame, list, mostAward, type GameAward, type GameContext } from "../../../packages/sdk/src/index.ts";
 import { betKey, colorOf, returnFor, validBet, type Bet, type BetType, type Color } from "./wheel.ts";
 
 export interface SeatResult {

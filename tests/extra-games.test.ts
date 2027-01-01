@@ -700,11 +700,11 @@ describe("the service, edge cases", () => {
     const dir = await mkdtemp(join(GAMES_DIR_FOR_SOURCES, "../.test-games-"));
     try {
       await cp(join(GAMES_DIR_FOR_SOURCES, "pachisi"), join(dir, "pachisi"), { recursive: true });
-      await cp(join(GAMES_DIR_FOR_SOURCES, "roulette"), join(dir, "roulette"), { recursive: true });
-      await writeFile(join(dir, ".sources.json"), JSON.stringify({ roulette: { repo: "someone/secret-games", private: true, branch: "main", commit: "0123456789abcdef" }, nope: { repo: 1 } }));
+      await cp(join(GAMES_DIR_FOR_SOURCES, "casino"), join(dir, "casino"), { recursive: true });
+      await writeFile(join(dir, ".sources.json"), JSON.stringify({ casino: { repo: "someone/secret-games", private: true, branch: "main", commit: "0123456789abcdef" }, nope: { repo: 1 } }));
       const { loadGames } = await import("../apps/table-host/src/games.ts");
       const games = await loadGames(dir);
-      expect(games.get("roulette")!.from).toEqual({ repo: "someone/secret-games", private: true, branch: "main", commit: "0123456", via: "download" });
+      expect(games.get("casino")!.from).toEqual({ repo: "someone/secret-games", private: true, branch: "main", commit: "0123456", via: "download" });
       expect(games.get("pachisi")!.from).toBeUndefined();
     } finally {
       await rm(dir, { recursive: true, force: true });
