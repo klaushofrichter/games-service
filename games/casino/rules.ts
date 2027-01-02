@@ -36,7 +36,8 @@ interface Player {
 /** What an AI player does with its hands: a chip onto the cloth, from one bet to another (`from`), or off it (`to` null). */
 export interface Step { from?: string; to: string | null; amount: number }
 interface Feats { staked: number; played: number; won: number; streak: number; best: number; biggest: number; hits: number; kinds: Record<string, number>; zero: number; red: number; black: number; out: number; loans: number; low: number; allIn: number }
-export interface Round { n: number; net: Record<number, number> }
+/** One spin: its number, what it brought everybody, and (`gone`) what it brought players who have left since. */
+export interface Round { n: number; net: Record<number, number>; gone?: number }
 type Confirm = "auto" | "yes" | "no";
 export interface State {
   phase: "bet" | "spin" | "pay" | "over";
@@ -191,7 +192,7 @@ const asking = (s: State) => s.confirm === "yes" || (s.confirm === "auto" && s.p
 /** Who won the evening: the most points, if that is more than there was at the start. Else nobody did, and the house wins (Klaus, D-584). */
 const winnersOf = (s: State) => { const best = Math.max(...s.players.map(worth)); return best > s.start ? s.players.filter((p) => worth(p) === best) : []; };
 /** What the house has won in the evening. */
-const houseWon = (s: State) => 0 - sum(s.log.flatMap((r) => Object.values(r.net)).map((amount) => ({ amount })));
+const houseWon = (s: State) => 0 - sum(s.log.flatMap((r) => [...Object.values(r.net), r.gone ?? 0]).map((amount) => ({ amount })));
 const ready = (s: State) => s.players.every((p) => p.done);
 
 /** What everyone may see. The number that is coming is the boards' alone: the phones wait for the ball. */
@@ -441,6 +442,17 @@ export default defineGame<State>({
     if (p.kind === "ai" && !p.done) think(s, p, ctx);
     s.players = [...s.players, p].sort((a, b) => a.seat - b.seat);
     return { state: s, events: [{ name: "joined", data: { seat: info.seat, name: info.name } }] };
+  },
+  /** An AI player goes, with the chips it has on the cloth. Its spins are forgotten, too: somebody else may sit down there. */
+  onSeatLeft(state, info, ctx) {
+    const s = copy(state), seat = info.seat, events: GameEvent[] = [{ name: "left", data: { seat, name: info.name } }], others = <T extends { seat: number }>(x: T[]) => x.filter((y) => y.seat !== seat);
+    ctx.clearTimer(`ai${seat}`);
+    Object.assign(s, { players: others(s.players), bets: others(s.bets), asks: others(s.asks), paid: others(s.paid) });
+    if (s.bill) s.bill.bets = others(s.bill.bets);
+    for (const r of s.log) { if (r.net[seat]) r.gone = (r.gone ?? 0) + r.net[seat]; delete r.net[seat]; } // (the house keeps its count)
+    // (The others were ready, and waited for this one.)
+    if (s.phase === "bet" && ready(s) && !s.closing) roll(s, ctx, events);
+    return { state: s, events };
   },
   onSeatChanged(state, info, ctx) {
     const s = copy(state), p = s.players.find((x) => x.seat === info.seat);

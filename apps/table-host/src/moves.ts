@@ -5,7 +5,7 @@ import type { GameDefinition, GameEvent, Intent, StepDescription, StepInfo } fro
 import { OLD_LOG_NOTE, type Manifest } from "../../../packages/protocol/src/index.ts";
 import { assertCurrentLog, feedInput, GameRuntime, isCurrentLog, isInput, stateHash, VirtualClock, type AiMoveMeta, type InputRecord, type LogRecord } from "./runtime.ts";
 
-type RowKind = "start" | "move" | "quiet" | "timer" | "seatJoined" | "disconnected" | "reconnected" | "seatChanged" | "aiOptions" | "pause" | "resume" | "error" | "snapshot" | "gap" | "end";
+type RowKind = "start" | "move" | "quiet" | "timer" | "seatJoined" | "seatLeft" | "disconnected" | "reconnected" | "seatChanged" | "aiOptions" | "pause" | "resume" | "error" | "snapshot" | "gap" | "end";
 
 export interface MoveRow {
   /** Player moves (intents, refused ones too) are numbered from 1; every other row has null, quiet intents too (D-403). */
@@ -88,6 +88,8 @@ function genericText(r: LogRecord, names: Record<number, string>): string {
       return r.error ? `timer ${r.id} · the rules threw: ${r.error.message}` : `timer ${r.id}${r.events?.length ? ` · ${r.events.map((e) => e.name).join(", ")}` : ""}`;
     case "seatJoined":
       return `${r.seat.name} took seat ${r.seat.seat}`;
+    case "seatLeft":
+      return `${r.seat.name} left the game (removed on the board)`;
     case "disconnected":
       return `${who(r.seat)}'s phone went away${r.waiting ? ` · the game waits: ${r.waiting}` : ""}`;
     case "reconnected":
@@ -121,7 +123,7 @@ function genericText(r: LogRecord, names: Record<number, string>): string {
 /** The seat a record belongs to, for the player column. */
 function seatOf(r: LogRecord): number | null {
   if (r.t === "intent" || r.t === "disconnected" || r.t === "reconnected" || r.t === "aiOptions") return r.seat;
-  if (r.t === "seatJoined" || r.t === "seatChanged") return r.seat.seat;
+  if (r.t === "seatJoined" || r.t === "seatChanged" || r.t === "seatLeft") return r.seat.seat;
   if (r.t === "pause" || r.t === "error") return r.seat ?? null;
   return null;
 }
@@ -132,6 +134,7 @@ const KIND: Record<Exclude<LogRecord["t"], "delivered">, RowKind> = {
   intent: "move",
   timer: "timer",
   seatJoined: "seatJoined",
+  seatLeft: "seatLeft",
   disconnected: "disconnected",
   reconnected: "reconnected",
   seatChanged: "seatChanged",

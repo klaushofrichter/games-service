@@ -295,7 +295,15 @@ export const manifestSchema = z.object({
    * front side, e.g. Chess, where the remote players' boards turn to them by themselves (D-059).
    */
   localSeat: z.enum(["north", "east", "south", "west"]).optional(),
+  /** People and AI players may take a free seat while the game runs (D-562): the game's `onSeatJoined`. */
   dynamicPlayers: z.boolean().default(false),
+  /**
+   * AI players may be taken out of the running game on the board (D-586): the game's `onSeatLeft` says what becomes of
+   * what they have, and the game goes on with one seat fewer, but never with a number of players that
+   * `players` doesn't allow. A choice of its
+   * own, apart from `dynamicPlayers`: in many games a seat can't simply go (its cards, its pieces, a fixed number).
+   */
+  removablePlayers: z.boolean().default(false),
   saveGame: z.boolean().default(false),
   settings: z.array(settingSchema).superRefine(checkFields).superRefine(checkPictures).superRefine(checkGroups).transform(resolveSettingGroups).default([]),
   ai: z
@@ -614,6 +622,8 @@ export interface LobbyState {
   noSeat: string | null;
   /** Free seats of the running game that a newcomer may take now (D-562); empty between games and in games with fixed players. */
   openSeats: number[];
+  /** AI players that may be taken out of the running game now (D-586), by id; empty unless the game allows it. */
+  removable: string[];
   /** "Player N" for someone joining without a name (D-244): the deck's name field and the invite start with it. */
   suggestedName: string;
   /**

@@ -39,6 +39,7 @@ function playersOf(log: readonly LogRecord[]) {
   for (const r of log) {
     if (r.t === "start") for (const s of r.seats) out.set(s.seat, { seat: s.seat, name: s.name, ai: s.kind === "ai" });
     else if (r.t === "seatJoined") out.set(r.seat.seat, { seat: r.seat.seat, name: r.seat.name, ai: r.seat.kind === "ai" });
+    else if (r.t === "seatLeft") out.delete(r.seat.seat); // (taken out of the game, D-586)
     else if (r.t === "seatChanged") out.set(r.seat.seat, { seat: r.seat.seat, name: r.seat.name, ai: r.seat.kind === "ai", changed: true });
   }
   return [...out.values()].sort((a, b) => a.seat - b.seat);
@@ -109,14 +110,14 @@ function paceOf(log: readonly LogRecord[], players: { seat: number; name: string
       awayNow.set(r.seat, a);
       away.set(r.seat, [...(away.get(r.seat) ?? []), a]);
     } else if (r.t === "reconnected") back(r.seat, r.at);
-    else if (r.t === "seatJoined" || r.t === "seatChanged") back(r.seat.seat, r.at);
+    else if (r.t === "seatJoined" || r.t === "seatChanged" || r.t === "seatLeft") back(r.seat.seat, r.at);
   }
 
   const moves = new Map<number, number[]>();
   let last: number | null = null; // the previous step
   const shown = new Map<number, number>(); // when each seat's phone last caught up with the board (D-143)
   for (const r of log) {
-    if (r.t === "start" || r.t === "timer" || r.t === "seatJoined" || r.t === "seatChanged") {
+    if (r.t === "start" || r.t === "timer" || r.t === "seatJoined" || r.t === "seatChanged" || r.t === "seatLeft") {
       last = r.at;
       continue;
     }

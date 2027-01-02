@@ -63,7 +63,8 @@ replay, statistics, rules for players, settings and remote play.
 1. **One way for the same thing, in every game.** The platform owns everything about players: joining, leaving, a
    phone that goes away, replacing a player, names, colours, turning the board, pausing. A game never invents its own
    timeout, its own "replace a player" or its own lobby. It reacts to the hooks below.
-2. **A running game keeps all its players.** The number of seats never changes during a game; a seat is never emptied.
+2. **A running game keeps all its players,** unless it chooses otherwise. Only a game that says so takes newcomers
+   (`dynamicPlayers`) or lets its AI players be removed (`removablePlayers`); in all others the seats never change.
    Who plays a seat can change (the board *exchanges* a player for another person or an AI); the game is told.
 3. **Rules are deterministic and pure.** Same state, same inputs, same random numbers: same result. Every game can be
    replayed exactly from its log, and the tests check it.
@@ -162,6 +163,7 @@ the SDK by path (`../../packages/sdk/src/index.ts`); games in other repositories
 | `edges` | Edges seats may be on; must include `north` and `south`. |
 | `localSeat` | Optional edge for a single person at the table when everyone else is remote or AI (they are moved there at the start). For games whose board has a front, like chess. |
 | `dynamicPlayers` | `true`: people who join during a game, and AI players the board adds then, get a free seat and `onSeatJoined` is called; offer the free seats with `ctx.invite` (section 9, D-562). Default `false`: newcomers wait for the next game. |
+| `removablePlayers` | `true`: the board's settings offer **Remove** for an AI player during a game, as long as `players` allows one fewer; `onSeatLeft` is called (section 6, D-586). Default `false`. A choice of its own, apart from `dynamicPlayers`: say `true` only if the game plays on well without the seat, its cards, pieces or points. |
 | `settings` | Game settings chosen on the board before the start: `{ key, type: "int" \| "number" \| "string" \| "bool" \| "enum", min?, max?, step?, values?, default, label?, when?, random?, hints?, labels?, pictures?, group? }`. Give every setting a `default`: the schema doesn't ask for it, but without one an `int`, `number` or `enum` setting keeps the game from being chosen, and the others reach the rules as `undefined`. `when: { other: value \| [values] }` makes a setting apply only with those values of others (hidden otherwise, kept at its default); `random: true` gives an int a fresh value from max(min, 1) to max whenever it comes to apply (a board's seed). `hints: { value: text }` says what each value means; the text for the one chosen shows under the setting (a board's description). In the description, `{key.hint}` adds that text as a paragraph when choosing the game (`\n\n{board.hint}`). `labels: { value: text }` says how each value reads ("Beginner" for `beginner`); the rules still get the value. `pictures: { value: { image?, detail? } }` makes a choice a picture choice: a window of cards instead of a pulldown (section 9, *Settings: the table's and the game's*). `group: { id, title, note? }` on a setting starts a group of settings, with a heading and a line between groups; the group runs to the next one, and later settings may name it again by its `id` (section 9, *Groups of settings*). On the board every number is typed on its number pad and every text on its keyboard (D-252), by touch or a keyboard: a whole number takes at most the digits of `max` and stays in range, a `number` has a decimal point, a `string` takes up to `max` characters (48 by default). The settings window steps a narrow whole number with − and +. The rules get them in `setup`. |
 | `ai` | `{ supported, options, timeoutSeconds = 20 (1–600), worker = false, hostConfig = [], notice? }`. `options` uses the settings format (a `level`, a `character`), plus `random: true` on an enum to give each new AI player a random value (D-226); each AI player has its own values, shown beside its name in the board's settings. `notice` (up to 600 characters, plain text, `https://` links become links) shows under the AI player's options on the board: credit and licence for an engine the AI uses (D-224). Section 7. |
 | `simulation` | `{ supported, headless }`: AI-only games for testing, without a board. |
@@ -226,6 +228,7 @@ export default defineGame<State>({
   onTimer(state, id, ctx) { … },      // optional
   onSeatChanged(state, seatInfo, ctx) { … }, // optional: another player plays this seat now
   onSeatJoined(state, seatInfo, ctx) { … },  // optional: only with "dynamicPlayers": true
+  onSeatLeft(state, seatInfo, ctx) { … },    // only with "removablePlayers": true: an AI player was taken out
   canContinueWithout(state, seat) { … }, // optional: can the game go on while this player's phone is away?
   ai(view, seat, ctx, options) { … },     // optional: an AI player's move
   aiFallback(view, seat, ctx, options) { … }, // optional: a quick move when an AI is out of time
@@ -296,6 +299,13 @@ position stay. Logged and replayed like an intent.
 **`onSeatJoined(state, seatInfo, ctx)`** → `{ state, events? }`, with `seatInfo` as above; only with `"dynamicPlayers": true`: someone took a free seat during the game.
 Add them to the state.
 
+**`onSeatLeft(state, seatInfo, ctx)`** → `{ state, events? }`, with the player who goes; needed with
+`"removablePlayers": true` (without it the board offers no removal). An AI player was taken out of the running game.
+Take the seat out of everything the state keeps by seat (hands, bets, scores by round, the order of turns), decide what
+becomes of what it had, clear its timers, and go on if the game waited for it or it was its turn. `ctx.seats` is without
+it already. In a game with `dynamicPlayers` somebody else may sit down there next, who must not inherit anything.
+Casino's is an example.
+
 **`canContinueWithout(state, seat)`** → `true` (the default) or `{ wait: "text for the board" }`. Asked often
 (whenever the table's state is sent, and when a phone goes away), so keep it cheap; the text is cut to 300
 characters, and an error counts as `true`. With `{ wait }` the game pauses until the phone is back or the board exchanges the player;
@@ -330,7 +340,7 @@ The platform owns everything about players. A game must not reimplement any of t
 | Every seat is taken | Nobody else joins: phones with the join code, + AI player and player invites are refused with the reason. During a game the way in is an exchange; someone remote can still come as a watcher. | — |
 | Someone remote watches | They see the board only, take no seat and have no phone page; remote players and watchers together use at most the table's remote places (4 by default). | Nothing. |
 | An AI player's options change during the game (Settings › Players, its options beside its name, or the exchange window) | From its next move. | Nothing (options reach `ai()` as its `options`). |
-| Removing a player during a game | **Not possible.** The game always has the same players' seats. | — |
+| The board removes an AI player during a game (Settings › Players › tap the name › **Remove**, D-586) | Only if the manifest says `"removablePlayers": true` and `players` allows one fewer. The seat is free from then on. Never offered for people: they leave on their phone. In other games it is **not possible**; the seat can be exchanged. | `onSeatLeft`. |
 | A timeout that hands a seat to an AI | **Not up to the game.** Only the table's own rule above (off by default) does it; otherwise replacing a player is a choice made at the table. | — |
 | An AI runs over its time, or the board's exchange window is open | The game pauses (timers stop, nobody moves) and resumes by itself or from the board. | Nothing. |
 | The table loses its service connection | **Nothing pauses** (D-431): the game, its timers and its AI players go on to the end; phones that are in stay in. Only joining or coming back through the service waits until it returns; the board says so. A **new** game on a table set up with the service waits for the connection (D-432): it can be chosen and the players can tap Ready, but it starts only once the service is back (a local table without the service is not affected). | Nothing. |
@@ -946,7 +956,7 @@ table's settings (by their manifest labels) on top.
   (`apps/table-host/src/log-format.md`). `node scripts/game-log.ts <zip>` reads one from the command line (`info`,
   `moves 40-45`, `move 43` with the state before and after); `--games DIR` adds game folders from other repositories.
 - **`describe(step)`** (optional) says what a step meant, for the Game Viewer on the board, the move list and readers
-  of logs. `step` has `kind` (`intent`, `timer`, `seatJoined`, `seatChanged`), `seat`, `intent` and `by`
+  of logs. `step` has `kind` (`intent`, `timer`, `seatJoined`, `seatChanged`, `seatLeft`), `seat`, `intent` and `by`
   (`human`, `ai`, `board`), `quiet` (one of the manifest's `quietIntents`, D-403), `timer`, `accepted`, `reason`, `events`, `names` (seat → name) and the state `before` and
   `after`. Return `{ text, columns?, details?, steps? }` or `null` for the generic line: `text` without the player's
   name ("plays a Seven: 4 steps for marble 3"); `columns` for the manifest's `viewer.columns`; `steps` for things that
@@ -966,7 +976,7 @@ Tests use Vitest and run against the real host code.
 
 - **Rules:** `tests/harness.ts` in this repository loads a game folder and runs it on the real runtime with virtual
   time: `const { rt, clock } = start(await loadGame("my-game"), 3, settings, seed)` (three seats: Ann, Ben, Cleo); drive it with `rt.submit(seat, intent, "human")`,
-  `clock.advance()` (fires due timers) and `rt.seatChanged(seatInfo)`, read `rt.view(seat)`, `rt.boardView()`,
+  `clock.advance()` (fires due timers), `rt.seatChanged(seatInfo)` and `rt.seatLeft(seat)`, read `rt.view(seat)`, `rt.boardView()`,
   `rt.state`, `rt.over` (true once the game has ended) and `rt.summary` (what `isOver` returned), and check
   `expect(expectReplay(game, rt)).toBe(true)` at the end. `rt.submit` returns `{ ok: true }` or `{ ok: false, reason }`.
 - **Host:** `tests/helpers.ts` starts a real Table Host (`testHost()`) with fake phones (`joinDeck(name)`,

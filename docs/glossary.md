@@ -78,6 +78,7 @@ buttons turn them to north, east, south or west (D-080). In code: `seatEdges(lay
 | **Away** | A player whose phone has gone (locked, out of range, closed). The seat waits; after 15 s the board says so at the seat. | `away` | disconnected, offline, dropped |
 | **Leave** | A player taps *Leave the game* on their phone: handled like away, at once. | `leftGame`, `away[].left` | quit |
 | **Exchange** | Hand a seat to someone else during a game (a person at the table, a remote player, a watcher or an AI player, with its level and character chosen); the game carries on with its score, and holds while the exchange window is open (D-352). | `exchange`, `onSeatChanged` | replace, swap, kick |
+| **Remove** | Take an AI player out of a running game on the board, in games that allow it (D-586); the seat is free then. In the lobby: anyone. People leave by themselves. | `removable`, `removablePlayers`, `onSeatLeft` | kick, delete |
 | **Stand-in** | A game's own AI playing for an away player until the seat is exchanged (Chess, and Backgammon in extra-games; not a platform feature). | `standIn` | — |
 
 ## Joining and running a table

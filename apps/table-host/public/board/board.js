@@ -1759,7 +1759,7 @@ function openSettings() {
           : `<span class="ai-style faint" title="${esc(full)}">${esc(text)}</span>`;
       };
       return `<div class="group player-colors"><div class="eyebrow">${inRunningGame() ? "Players" : "Player colours"}</div>
-        ${manage ? `<div class="faint group-note">Tap a player's name to exchange them for someone at the table, a remote player or an AI player, or to change how an AI player plays.</div>` : ""}
+        ${manage ? `<div class="faint group-note">Tap a player's name to exchange them for someone at the table, a remote player or an AI player, or to change how an AI player plays${state.removable?.length ? " or remove it" : ""}.</div>` : ""}
         ${seated.map((p) => `<div class="row">${name(p)}${aiStyle(p)}<span class="swatches">${SEAT_COLORS.map((c, i) =>
           `<button class="swatch ${c === p.color ? "on" : ""}" style="--c:${c}" data-color-player="${esc(p.id)}" data-color="${c}" aria-label="${esc(p.name)}: colour ${i + 1}"></button>`).join("")}</span></div>`).join("")}
         <div class="faint" style="font-size:.7em;margin-top:6px">Picking a colour someone else has swaps the two.</div></div>`;
@@ -2352,18 +2352,41 @@ function joinPanel() {
  */
 const QR_ICON = `<svg class="qr-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></g><g fill="currentColor"><rect x="5.5" y="5.5" width="2" height="2"/><rect x="16.5" y="5.5" width="2" height="2"/><rect x="5.5" y="16.5" width="2" height="2"/><rect x="14" y="14" width="3" height="3"/><rect x="18" y="18" width="3" height="3"/><rect x="18" y="14" width="3" height="2"/><rect x="14" y="18" width="2" height="3"/></g></svg>`;
 /** The table's address as a button that opens its QR code, with the copy button beside it. */
-const localLinkLine = (url) =>
-  `<div class="url-line"><button type="button" class="url local-qr-open" data-local-qr aria-haspopup="dialog" aria-expanded="${localQr.isOpen()}" aria-label="Show the QR code of the table's local address, ${esc(url)}" title="Show this address as a QR code">${QR_ICON}<span>${breakable(url)}</span></button><button type="button" class="copy" data-copy="${esc(url)}" title="Copy link" aria-label="Copy link">${COPY_ICON}</button></div>`;
-function localQrPanel() {
+const localLinkLine = (url, open = localQr.isOpen()) =>
+  `<div class="url-line"><button type="button" class="url local-qr-open" data-local-qr aria-haspopup="dialog" aria-expanded="${open}" aria-label="Show the QR code of the table's local address, ${esc(url)}" title="Show this address as a QR code">${QR_ICON}<span>${breakable(url)}</span></button><button type="button" class="copy" data-copy="${esc(url)}" title="Copy link" aria-label="Copy link">${COPY_ICON}</button></div>`;
+function localQrPanel(url = state.joinUrl, of = {}) {
   return `<div class="local-qr" role="dialog" aria-label="QR code of the table's local address">
       <button type="button" class="local-qr-x" data-local-qr-close aria-label="Close the local QR code" title="Close">✕</button>
       <div class="eyebrow">Scan to join locally</div>
-      <img src="${localQrSrc(state.joinUrl)}" data-local-qr-close alt="QR code of the table's local address: ${esc(state.joinUrl)}">
+      <img src="${localQrSrc(url, of)}" data-local-qr-close alt="QR code of the table's local address: ${esc(url)}">
       <div class="local-qr-text">
         <div class="local-qr-note">Local address: for phones on the same Wi-Fi as this table</div>
-        <div class="url">${breakable(state.joinUrl)}</div>
+        <div class="url">${breakable(url)}</div>
       </div>
     </div>`;
+}
+/**
+ * The same in a window that shows the code to join (D-585): Join the table, a free seat, an exchange. `draw` draws the
+ * window `o` again; `link(url)` is the address, which can be tapped where the lobby's can, and `panel(url)` what lies
+ * over the QR code meanwhile.
+ */
+function windowLocalQr(o, draw, of = {}) {
+  const w = localQrWindow({ onClose: () => o.isConnected && draw() });
+  const offered = () => {
+    const yes = localQrOffered(state, { remote: REMOTE, seat: !!of.exchange });
+    w.sync(yes); // closed when the address is not offered any more
+    return yes;
+  };
+  o.addEventListener("click", (e) => {
+    const opener = e.target.closest("[data-local-qr]");
+    if (!opener && (!w.isOpen() || (e.target.closest(".local-qr") && !e.target.closest("[data-local-qr-close]")))) return;
+    if (opener && !w.isOpen()) w.open();
+    else w.close();
+    if (opener || e.target === o || e.target.closest("[data-local-qr-close]")) e.stopImmediatePropagation(); // (the window itself stays)
+    draw();
+    if (e.detail === 0) o.querySelector(w.isOpen() ? ".local-qr-x" : "[data-local-qr]")?.focus({ preventScroll: true });
+  }, { capture: true });
+  return { link: (url) => (offered() ? localLinkLine(url, w.isOpen()) : linkLine(url)), panel: (url) => (offered() && w.isOpen() ? localQrPanel(url, of) : "") };
 }
 function closeLocalQr() {
   if (localQr.close()) render();
@@ -2665,6 +2688,7 @@ function openExchange(playerId) {
   const seat = first.seat;
   const o = document.createElement("div");
   o.className = "overlay exchange";
+  const qr = windowLocalQr(o, () => draw(), { exchange: true });
   let waiting = false; // an exchange for a person is open
   let error = "";
   // While this window is open the game holds (D-352): the table holds it for this window's id, renewed every 15 s (the
@@ -2725,6 +2749,8 @@ function openExchange(playerId) {
           ? `<button class="choice" data-ex="ai"><b>An AI player</b><span>${g.aiOptions?.length ? `Choose how it plays (${esc(g.aiOptions.map((f) => (f.label ?? f.key).toLowerCase()).join(", "))}); it takes over at once` : "Takes over at once"}${state.developer?.protectedPlayer === cur.id && !REMOTE ? `. ${esc(cur.name)} is the last player at the table, so this also switches on the developer setting “Games without a player at the table”` : ""}</span></button>`
           : "",
         cur.kind === "ai" && (g?.aiOptions?.length ?? 0) ? `<button class="choice" data-ex="ai-options"><b>How ${esc(cur.name)} plays</b><span>${esc(aiPlays(cur)?.full ?? "Change this AI player's settings")}</span></button>` : "",
+        // Only where the game allows it, and only an AI player (D-586): people leave on their phone.
+        state.removable?.includes(cur.id) ? `<button class="choice" data-ex="remove"><b>Remove ${esc(cur.name)}</b><span>Leaves the game; the seat is free from now on</span></button>` : "",
       ].join("");
       setPanel(o, `<div class="panel exchange-panel">${head}
         <p class="muted">The seat keeps its cards and score; from now on another player plays it.${cur.kind === "human" && cur.connected ? ` ${esc(cur.name)}'s phone is connected: ${esc(cur.name)} loses the seat.` : ""}</p>
@@ -2740,7 +2766,7 @@ function openExchange(playerId) {
         <p class="exchange-wait"><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span> Waiting for ${esc(x.watcher.name)}…</p>
         <div class="actions settings-actions"><button data-ex-cancel>Cancel</button></div></div>`);
       setPanel(o, `<div class="panel exchange-panel">${head}
-        ${local ? `<div class="join-big"><img src="/qr.svg?exchange=1&s=${x.since}" alt="QR code to take over this seat">${linkLine(x.url)}</div>
+        ${local ? `<div class="join-big">${qr.panel(x.url)}<img src="/qr.svg?exchange=1&s=${x.since}" alt="QR code to take over this seat">${qr.link(x.url)}</div>
           <p class="muted">Scan this with the new player's phone. They type their name and take over ${esc(cur.name)}'s seat.</p>`
           : `${x.url ? `<div class="join-big"><img src="/qr.svg?exchange=1&s=${x.since}" alt="QR code of the invite">${linkLine(x.url)}</div>` : ""}
           <p class="muted">Send this invite to the remote player, or let them scan the code. When they open it, they take over ${esc(cur.name)}'s seat.</p>`}
@@ -2764,6 +2790,12 @@ function openExchange(playerId) {
     const cur = state.players.find((q) => q.seat === seat) ?? first;
     const g = chosenGame();
     const aiFields = g?.aiOptions ?? [];
+    if (kind === "remove") {
+      const gone = await api("DELETE", `/players/${cur.id}`).then(() => true, (err) => ((error = err?.message ?? "That did not work"), false));
+      if (!gone) return void draw();
+      toast(`${cur.name} left the game`);
+      return close();
+    }
     // An AI player's seat: the same choices, preset to how it plays now (D-352); it plays so from its next move.
     if (kind === "ai-options") {
       const opts = await formDialog(`${cur.name} · ${g?.name ?? ""}`, "How this AI player plays from its next move on.", aiFields, { ...newAiOptions(g, cur.id), ...(cur.aiOptions ?? {}) }, { okLabel: "Save", note: g?.aiNotice });
@@ -2812,6 +2844,7 @@ function openFreeSeat(seat) {
   if (freeSeatOpen || !state?.openSeats?.includes(seat)) return;
   const o = document.createElement("div");
   o.className = "overlay exchange free-seat";
+  const qr = windowLocalQr(o, () => draw());
   let scan = false, error = "";
   const here = new Set(state.players.map((p) => p.id));
   const close = () => {
@@ -2832,7 +2865,7 @@ function openFreeSeat(seat) {
     const g = chosenGame(), online = state.cloud?.status === "online", full = remotePlaces().full;
     if (scan)
       return setPanel(o, `<div class="panel exchange-panel"><h2>Join the game</h2>
-        <div class="join-big"><img src="/qr.svg?u=${qrKey()}" alt="QR code to join this table">${joinNote()}<div>${linkLine(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(state.joinUrl.split("/").pop())}</div></div></div>
+        <div class="join-big">${qr.panel(state.joinUrl)}<img src="/qr.svg?u=${qrKey()}" alt="QR code to join this table">${joinNote()}<div>${qr.link(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(state.joinUrl.split("/").pop())}</div></div></div>
         <p class="muted">Scan this with the new player's phone. They type their name and play from this seat.</p>
         <div class="actions settings-actions"><button data-back>Back</button><button class="primary" data-close-overlay>Close</button></div></div>`);
     const choice = (id, title, text, off = false) => `<button class="choice" data-in="${id}" ${off ? "disabled" : ""}><b>${title}</b><span>${text}</span></button>`;
@@ -3145,16 +3178,17 @@ function openLobbyOverlay() {
 function openJoinCode() {
   const o = document.createElement("div");
   o.className = "overlay join-code";
+  const qr = windowLocalQr(o, () => draw());
   const draw = () => {
     if (!state) return;
     const code = state.joinUrl.split("/").pop();
     if (offNetwork()) return setPanel(o, `<div class="panel"><h2>Join the table</h2><div class="join-big no-network">${noNetworkNote()}</div>
       <div class="actions settings-actions"><button class="primary" data-close-overlay>Done</button></div></div>`);
     setPanel(o, `<div class="panel"><h2>Join the table</h2>
-      <div class="join-big">
+      <div class="join-big">${qr.panel(state.joinUrl)}
         <img src="/qr.svg?u=${qrKey()}" alt="QR code to join this table" class="${state.noSeat ? "dimmed" : ""}">
         ${joinNote()}
-        <div>${linkLine(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(code)}</div></div>
+        <div>${qr.link(state.joinUrl)}<div class="code" style="text-align:center;margin-top:6px">${esc(code)}</div></div>
         ${state.noSeat ? `<div class="full-note">${esc(state.noSeat)}</div>` : `<div class="faint" style="font-size:.75em;text-align:center">Scan with the phone's camera to join, or to rejoin after the phone lost its seat.</div>`}
         <div class="offline-note">Connecting to the table… The code shows again once it answers.</div>
       </div>

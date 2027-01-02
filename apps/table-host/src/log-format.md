@@ -39,7 +39,7 @@ happened in a game, why a rule misbehaved, or why an AI made a move.
 ## Records (`game-NNN.jsonl`)
 
 Every record has `t` (its type) and `at` (milliseconds: epoch time in a played game, virtual time from 0 in a
-simulation). Inputs (`intent`, `timer`, `seatJoined`, `seatChanged`) also have `gt`: the game time the rules saw, ms
+simulation). Inputs (`intent`, `timer`, `seatJoined`, `seatChanged`, `seatLeft`) also have `gt`: the game time the rules saw, ms
 since the start with paused time left out, and the time the board showed an AI player's move before the phones got it (D-396; games use it for clocks; replay uses it). Seats are numbers from 0; the `start` record maps them to players, and `run.json` lists the players.
 
 - `start`: `logFormat` (3: the format described here), `gameId`, `version`, `seed` (all randomness in the rules comes from it), `settings`, `seats` (`seat`,
@@ -55,8 +55,10 @@ since the start with paused time left out, and the time the board showed an AI p
   record: the table let it take the place of the one before when, replayed alone from the state before that one, it
   gives the same state, with no randomness and no timers in either; so replay is exact.
 - `timer`: a timer the game set fired (`id`), with `events`, or `error`.
-- `seatJoined`: a player took a seat during the game (`seat` as in `start`, `aiOptions` when it is an AI player). Nobody leaves a running game: who plays a
-  seat is exchanged instead (`seatChanged`).
+- `seatJoined`: a player took a seat during the game (`seat` as in `start`, `aiOptions` when it is an AI player). People never leave a
+  running game: who plays a seat is exchanged instead (`seatChanged`).
+- `seatLeft`: an AI player was taken out of the game on the board (D-586; `seat` as in `start`), with the game's
+  `events` (its `onSeatLeft`) or `error`. The seat is free; somebody else may take it later (`seatJoined`).
 - `seatChanged`: another player took over a seat (D-159, the board's exchange): `seat` as in `start` with the new
   player's `playerId`, `name` and `kind`, `aiOptions` when the new player is an AI, and the game's `events` (its
   `onSeatChanged`) or `error`. The seat's cards and score stay.
@@ -81,7 +83,7 @@ since the start with paused time left out, and the time the board showed an AI p
 ## Reading a log
 
 The state after any record can be rebuilt exactly: start the game's rules with the `start` record's seed, settings
-and seats, and feed the `intent`, `timer`, `seatJoined` and `seatChanged` records in order (the refused ones too). The
+and seats, and feed the `intent`, `timer`, `seatJoined`, `seatChanged` and `seatLeft` records in order (the refused ones too). The
 table does this to verify every log. To understand a game without the rules, follow the records: who moved what, what
 was refused and why, which events followed, and compare with `game-NNN.state.json` at the end.
 
@@ -97,7 +99,7 @@ The same game as rows a person or an LLM can follow, one JSON object per line, a
 Each row has:
 
 - `line`: the record's line in `game-NNN.jsonl` (the `start` record is line 1), to find the raw record.
-- `kind`: `move`, `quiet` (a quiet intent: not a move), `timer`, `seatJoined`, `seatChanged`, `disconnected`, `reconnected`, `aiOptions`, `pause`, `resume`, `error`,
+- `kind`: `move`, `quiet` (a quiet intent: not a move), `timer`, `seatJoined`, `seatChanged`, `seatLeft`, `disconnected`, `reconnected`, `aiOptions`, `pause`, `resume`, `error`,
   `snapshot`, `start`, `end`, or `gap`: no record for at least two minutes without a pause to explain it (its `line` is
   the record after the silence).
 - `at` (as in the record) and `t` (milliseconds since the start); `seat` and `player` (name); for moves `by`, `intent`,

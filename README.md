@@ -181,7 +181,7 @@ of your own, with a checklist. [`klaushofrichter/extra-games`](https://github.co
 for LLMs, served at `https://games.skylar.technology/llms.txt` (and the whole guide at `/llms-full.txt`).
 
 In short: a game is a folder with `manifest.json`, `rules.ts` (pure, deterministic functions on a JSON state:
-`setup`, `onIntent`, `view`, `boardView`, `isOver`, optional `onTimer`, `onSeatChanged`, `onSeatJoined`,
+`setup`, `onIntent`, `view`, `boardView`, `isOver`, optional `onTimer`, `onSeatChanged`, `onSeatJoined`, `onSeatLeft`,
 `canContinueWithout`, `ai`, `aiFallback`, `describe`), optional `board.js` and `deck.js` UI modules
 (`mount(root, ctx)` → `{ update(view, events, info), destroy(), whenIdle? }`), `how-to-play.md` and `assets/`. The
 platform owns the lobby, seats, names, colours, away and leaving players, exchanges, pauses, AI scheduling, logs and
