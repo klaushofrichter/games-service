@@ -171,6 +171,8 @@ function watchSeat() {
   seatTimer = setInterval(() => (me || !noSeat ? (clearInterval(seatTimer), (seatTimer = null)) : checkSeat()), 4000);
 }
 const pending = new Map(); // seq -> resolve
+/** What a tap is told while the phone has no connection to the table. */
+const NO_TABLE = "No connection to the table just now. Trying again…";
 
 const storage = {
   get: () => { try { return localStorage.getItem(SESSION_KEY); } catch { return null; } },
@@ -181,7 +183,7 @@ const storage = {
 function send(ch, type, payload) {
   const s = ++seq;
   if (ws?.readyState === 1) ws.send(JSON.stringify({ v: 1, ch, type, seq: s, payload }));
-  else return Promise.resolve({ ok: false, reason: "not connected" });
+  else return Promise.resolve({ ok: false, reason: NO_TABLE });
   return new Promise((resolve) => {
     pending.set(s, resolve);
     setTimeout(() => pending.delete(s) && resolve({ ok: false, reason: "no answer from the table" }), 5000);
@@ -205,16 +207,19 @@ function say(text) {
   if (text === said) return;
   sayEl.textContent = said = text;
 }
+let toastTimer = 0;
 function toast(msg) {
   banner = msg;
   toastEl.textContent = msg;
   toastEl.classList.add("on");
-  setTimeout(() => {
-    if (banner === msg) {
-      banner = "";
-      toastEl.classList.remove("on");
-    }
-  }, 3000);
+  clearTimeout(toastTimer);
+  // (It goes by itself whatever the banner says by then: the phone may have connected again meanwhile.)
+  toastTimer = setTimeout(hideToast, 3000);
+}
+function hideToast() {
+  clearTimeout(toastTimer);
+  if (banner === toastEl.textContent) banner = "";
+  toastEl.classList.remove("on");
 }
 
 function connect(hello) {
@@ -236,6 +241,7 @@ function connect(hello) {
         if (m.payload.sessionToken) storage.set(m.payload.sessionToken);
         retry = 0;
         banner = "";
+        if (toastEl.textContent === NO_TABLE) hideToast(); // (not true any more)
         // Keep the join code out of the address bar and history. (Through the service this page is a frame: its
         // address is not shown, and it says which page carries it.)
         if (joinToken && !ANYWHERE) history.replaceState(null, "", "/deck/");

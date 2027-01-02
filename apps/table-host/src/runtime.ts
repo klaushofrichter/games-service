@@ -25,6 +25,8 @@ export type LogRecord =
   // Another player took over a seat (D-159): an input (the game's onSeatChanged may change its state); `aiOptions` when
   // the new player is an AI.
   | { t: "seatChanged"; at: number; gt: number; seat: SeatInfo; aiOptions?: Record<string, unknown>; events?: GameEvent[]; error?: LoggedError }
+  // An AI player was taken out of the game (D-586): an input, the game's onSeatLeft takes the seat out of its state.
+  | { t: "seatLeft"; at: number; gt: number; seat: SeatInfo; events?: GameEvent[]; error?: LoggedError }
   // Not inputs: replay skips them (D-116). An error outside the input steps (a view, the end check); a copy of the state.
   | { t: "error"; at: number; where: string; seat?: number; error: LoggedError }
   | { t: "snapshot"; at: number; inputs: number; state: unknown }
@@ -550,6 +552,28 @@ export class GameRuntime {
     this.afterStep(events);
   }
 
+  /** Whether the game lets its AI players be taken out while it runs (D-586): it says so, and knows what to do then. */
+  get removablePlayers(): boolean {
+    return this.manifest.removablePlayers && !!this.def.onSeatLeft;
+  }
+
+  /** The player of this seat is taken out of the game (D-586): the seat list, the AI options, and the game's onSeatLeft. */
+  seatLeft(seat: number) {
+    const info = this.seats.find((s) => s.seat === seat);
+    if (this.over || !info) return;
+    const gt = this.beginStep();
+    this.seats = this.seats.filter((s) => s !== info);
+    const { [seat]: _gone, ...aiOptions } = this.opts.aiOptions ?? {};
+    this.opts.aiOptions = aiOptions;
+    const events = this.guarded(
+      () => (this.def.onSeatLeft ? this.apply(this.def.onSeatLeft(this.state, info, this.ctx())) : []),
+      (error) => ({ t: "seatLeft", at: this.clock.now(), gt, seat: info, error }),
+    );
+    this.record({ t: "seatLeft", at: this.clock.now(), gt, seat: info, events });
+    this.inputDone();
+    this.afterStep(events);
+  }
+
   /** An AI player's options changed during the game (D-159): not an input, only what it decides from now on. */
   setAiOptions(seat: number, aiOptions: Record<string, unknown>) {
     this.setSeatAiOptions(seat, aiOptions);
@@ -702,8 +726,8 @@ export function replayLog(manifest: Manifest, def: GameDefinition<any>, log: Log
 }
 
 /** The records replay feeds to the rules: everything else in a log is for reading only. */
-export type InputRecord = Extract<LogRecord, { t: "intent" | "timer" | "seatJoined" | "seatChanged" }>;
-export const isInput = (r: LogRecord): r is InputRecord => r.t === "intent" || r.t === "timer" || r.t === "seatJoined" || r.t === "seatChanged";
+export type InputRecord = Extract<LogRecord, { t: "intent" | "timer" | "seatJoined" | "seatChanged" | "seatLeft" }>;
+export const isInput = (r: LogRecord): r is InputRecord => r.t === "intent" || r.t === "timer" || r.t === "seatJoined" || r.t === "seatChanged" || r.t === "seatLeft";
 
 /**
  * Feed one logged record to a replaying runtime as the table did; records that are not inputs are skipped. An exception
@@ -716,6 +740,7 @@ export function feedInput(rt: GameRuntime, r: LogRecord) {
     else if (r.t === "timer") rt.fireTimer(r.id);
     else if (r.t === "seatJoined") rt.seatJoined(r.seat, r.aiOptions);
     else if (r.t === "seatChanged") rt.seatChanged(r.seat, r.aiOptions);
+    else if (r.t === "seatLeft") rt.seatLeft(r.seat.seat);
   } catch {
     // the same exception the game threw when it was played
   }

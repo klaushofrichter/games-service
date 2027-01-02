@@ -82,6 +82,7 @@ CHECKS=(
   "2   28  pace.py"
   "3   20  quiet.py"
   "3   62  join_anywhere.py"
+  "4   10  local_qr_windows.py"
   "2   15  service_lost.py"
   "4    8  setting_groups.py"
   "4    6  stick_starting.py"

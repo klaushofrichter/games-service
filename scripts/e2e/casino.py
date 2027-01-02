@@ -279,6 +279,13 @@ def main():
             # Another picture, one nobody has.
             klaus.click(".cd-me")
             klaus.screenshot(path=f"{OUT}/faces.png")
+            # The pictures to choose from follow the look, also while they are open (D-585).
+            own_look = os.environ.get("LOOK", "velvet")
+            for look in ("silver" if own_look == "velvet" else "velvet", own_look):
+                board.click("#settings-button")
+                board.locator(".overlay.settings .row", has_text="Look").locator("button", has_text="Silver" if look == "silver" else "Velvet").first.click()
+                board.locator(".overlay.settings [data-close-overlay]").click()
+                wait(lambda: klaus.evaluate("(l) => [...document.querySelectorAll('.cd-sheet img')].every((i) => i.getAttribute('src').includes(`/${l}/`) && i.complete && i.naturalWidth)", look), 5, f"the pictures of the look {look}")
             free = klaus.locator(".cd-sheet [data-face]:not([disabled]):not(.own)").first
             face = free.get_attribute("data-face")
             free.click()
@@ -299,6 +306,26 @@ def main():
             board.get_by_role("button", name="Sit down").click()
             wait(lambda: len(a("GET", "/state")["players"]) == 7, 5, "the AI player to sit down")
             wait(lambda: board.locator(".cs-free button").count() == 1, 5, "one free seat")
+            # It goes again, in the settings (D-586): only AI players can be removed, a person has no such choice.
+            before = {x["id"] for x in a("GET", "/state")["players"]}
+            board.click("#settings-button")
+            person = next(x for x in a("GET", "/state")["players"] if x["kind"] == "human")
+            board.click(f".overlay.settings [data-exchange='{person['id']}']")
+            board.locator(".overlay.exchange [data-ex=ai]").wait_for()
+            assert board.locator(".overlay.exchange [data-ex=remove]").count() == 0, "a person can be removed"
+            board.click(".overlay.exchange [data-close-overlay]")
+            gone = a("GET", "/state")["removable"][-1]
+            board.click(f".overlay.settings [data-exchange='{gone}']")
+            board.locator(".overlay.exchange [data-ex=remove]").wait_for()
+            board.screenshot(path=f"{OUT}/remove.png")
+            board.click(".overlay.exchange [data-ex=remove]")
+            wait(lambda: {x["id"] for x in a("GET", "/state")["players"]} == before - {gone}, 5, "the AI player to leave")
+            board.locator(".overlay.exchange").wait_for(state="detached")
+            board.click(".overlay.settings [data-close-overlay]")
+            wait(lambda: board.locator(".cs-free button").count() == 2 and board.locator(".cs-tray").count() == 6, 5, "its seat to be free")
+            board.screenshot(path=f"{OUT}/removed.png")
+            a("POST", "/ai", {})
+            wait(lambda: board.locator(".cs-free button").count() == 1, 5, "one free seat again")
             board.locator(".cs-free button").click()
             board.click(".free-seat [data-in=local]")
             board.locator(".free-seat .join-big img").wait_for()

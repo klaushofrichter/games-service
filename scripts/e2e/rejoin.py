@@ -50,6 +50,7 @@ try:
         # A new phone page: Ben is told where the code is.
         ben = phone().new_page()
         watch(ben, "Ben again")
+        ben.add_init_script("window.sockets = []; const W = WebSocket; window.WebSocket = class extends W { constructor(...x) { super(...x); window.sockets.push(this); } };")
         ben.goto(BASE + "/deck/")
         ben.wait_for_selector("text=Settings › Show join code")
 
@@ -77,6 +78,15 @@ try:
         assert a("GET", "/state")["phase"] == "active"
         ben.wait_for_selector("[data-guess=heads]", timeout=10000)
         ben.screenshot(path=os.path.join(OUT, "rejoin-phone.png"))
+
+        # His connection drops for a moment while he taps (D-585): the phone says so, and no longer once it is back.
+        ben.evaluate("""() => { window.toasts = []; const t = document.querySelector('.deck-toast');
+          new MutationObserver(() => window.toasts.push([t.classList.contains('on'), t.textContent])).observe(t, { attributes: true, childList: true }); }""")
+        ben.evaluate("""() => { const ws = window.sockets.at(-1); Object.defineProperty(ws, 'readyState', { configurable: true, value: 3 });
+          document.querySelector('[data-guess=heads]').click(); ws.close(); }""")
+        ben.wait_for_function("() => window.toasts.some(([on, t]) => on && /No connection to the table/.test(t))")
+        wait(lambda: not ben.evaluate("document.querySelector('.deck-toast').classList.contains('on')"), 10, "the message to go once the phone is connected again")
+        wait(lambda: players(a)["Ben"]["connected"], 10, "Ben connected")
 
         board.click(".overlay.settings [data-close-overlay]")
         br.close()

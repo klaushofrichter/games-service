@@ -30,6 +30,17 @@ describe("when the board offers the local address's QR code", () => {
     expect(localQrOffered(null)).toBe(false);
   });
 
+  it("in an exchange's window also while no seat is free: its seat is for who comes (D-585)", () => {
+    const full = { ...connected, noSeat: "All seats are taken" };
+    expect(localQrOffered(full, { seat: true })).toBe(true);
+    expect(localQrOffered(full, { seat: true, remote: true })).toBe(false);
+    expect(localQrOffered({ ...full, cloud: { status: "offline" } }, { seat: true })).toBe(false);
+  });
+
+  it("draws the open exchange's own address in its window (D-585)", () => {
+    expect(localQrSrc("http://192.168.1.60:8080/j/x7", { exchange: true })).toBe("/qr.svg?local&exchange&u=http%3A%2F%2F192.168.1.60%3A8080%2Fj%2Fx7");
+  });
+
   it("draws a new picture for a new code", () => {
     expect(localQrSrc(connected.joinUrl)).toBe("/qr.svg?local&u=http%3A%2F%2F192.168.1.60%3A8080%2Fj%2F4821");
     expect(localQrSrc("http://192.168.1.60:8080/j/0007")).not.toBe(localQrSrc(connected.joinUrl));

@@ -27,6 +27,42 @@ describe("free seats of a running game", () => {
       expect((await t.ok("GET", "/state")).players).toHaveLength(3);
     } finally { await t.close(); }
   });
+  it("come from AI players that are taken out, where the game allows it, and never from people (D-586)", async () => {
+    const t = await testHost();
+    try {
+      const ann = await t.joinDeck("Ann");
+      await t.ok("POST", "/ai", {});
+      await t.ok("POST", "/game/select", { gameId: "casino" });
+      expect((await t.ok("GET", "/state")).removable).toEqual([]);
+      await t.ok("POST", "/game/start", { force: true, evenNotReady: true });
+      const s = await t.ok("GET", "/state"), ai = s.players.find((p: any) => p.kind === "ai"), human = s.players.find((p: any) => p.kind === "human");
+      expect(s.removable).toEqual([ai.id]);
+      await t.ok("POST", "/exchange", { seat: ai.seat, kind: "local" });
+      expect((await t.api("DELETE", `/players/${human.id}`)).status).toBe(409);
+      await t.ok("DELETE", `/players/${ai.id}`);
+      await ann.waitView((m: any) => m.view?.players?.length === 1);
+      const after = await t.ok("GET", "/state");
+      expect(after).toMatchObject({ phase: "active", exchange: null, removable: [] });
+      expect(after.players.map((p: any) => p.name)).toEqual(["Ann"]);
+      expect(after.openSeats).toContain(ai.seat);
+      expect(t.host.table.runtime!.log.findLast((r: any) => r.t === "seatLeft")).toMatchObject({ seat: { seat: ai.seat, name: ai.name } });
+      const { playerId } = await t.ok("POST", "/ai", { seat: ai.seat });
+      expect((await t.ok("GET", "/state")).removable).toEqual([playerId]);
+    } finally { await t.close(); }
+  });
+  it("don't come about in a game that doesn't allow it, though people may join it", async () => {
+    const t = await testHost();
+    try {
+      await t.joinDeck("Ann");
+      const { playerId } = await t.ok("POST", "/ai", {});
+      await t.ok("POST", "/game/select", { gameId: "roulette" });
+      await t.ok("POST", "/game/start", { force: true, evenNotReady: true });
+      const s = await t.ok("GET", "/state");
+      expect(s.openSeats.length).toBeGreaterThan(0);
+      expect(s.removable).toEqual([]);
+      expect((await t.api("DELETE", `/players/${playerId}`)).status).toBe(409);
+    } finally { await t.close(); }
+  });
   it("are none in a game with fixed players", async () => {
     const t = await testHost();
     try {

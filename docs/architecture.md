@@ -95,7 +95,7 @@ import the SDK by name (`@game-table/sdk`), and the host provides it.
 | The platform | The game |
 | --- | --- |
 | Lobby, seats, seat layouts, names, colours, the QR code, joining | Which seat layouts and edges suit it (`manifest.json`) |
-| Phones going away and coming back, *Leave*, exchanging a player, watchers | `onSeatChanged` (names and a person-or-AI flag kept in the state), `canContinueWithout` (only if the game truly cannot go on), `onSeatJoined` (with `dynamicPlayers`) |
+| Phones going away and coming back, *Leave*, exchanging a player, watchers | `onSeatChanged` (names and a person-or-AI flag kept in the state), `canContinueWithout` (only if the game truly cannot go on), `onSeatJoined` (with `dynamicPlayers`), `onSeatLeft` (with `removablePlayers`) |
 | Remote players and watchers (invites, WebRTC), the remote board's turning | Nothing: it draws for `info.frontEdge` like any board |
 | AI scheduling, its time limit, pausing when something is wrong | `ai()`: one intent for one seat, from that seat's view |
 | Timers' clock, pauses, the turn countdown in `info.timers` | Which timers exist and what happens when they fire |
