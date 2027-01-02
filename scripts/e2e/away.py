@@ -2,7 +2,7 @@
   python3 scripts/e2e/away.py out/
 
 A Table Host of its own (port 8131, a 1.5 s waiting time, which is off by default). Ann and Ben play Coin Flip; Ben's
-phone goes away. His seat waits past the waiting time; after a moment the board shows a card at his seat, "Ben is away",
+phone goes away. His seat waits past the waiting time; after a moment the board shows a card at his seat, "Ben, connection lost",
 with "Exchange Ben…". In it, "An AI player" asks first; confirmed, "Ben (AI)" takes the seat and the card is gone. Then Ann
 leaves from her phone (D-158), and the board shows "Ann left the game" at once.
 """

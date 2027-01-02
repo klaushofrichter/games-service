@@ -2593,9 +2593,13 @@ function renderPause() {
   if (p.reason === "player") return renderPlayerWait(p);
 }
 
-/** Where a waiting card goes: from the seat a little toward the middle, so it covers the seat's corner of the game, not the table's edge. */
-function nearSeat(seat) {
+/**
+ * Where a waiting card goes: from the seat a little toward the middle, so it covers the seat's corner of the game, not
+ * the table's edge. `several` (D-588): cards at more than one seat stay straight before their seats, clear of each other.
+ */
+function nearSeat(seat, several = false) {
   const at = seatPositions(state.seatEdges)[seat] ?? { x: W / 2, y: H / 2 };
+  if (several) return { x: Math.min(W - 216, Math.max(216, at.x)), y: at.y + (H / 2 - at.y) * 0.42 };
   return { x: at.x + (W / 2 - at.x) * 0.22, y: at.y + (H / 2 - at.y) * 0.42 };
 }
 
@@ -2603,8 +2607,8 @@ function nearSeat(seat) {
 const whoLine = (color, name) =>
   `<span class="dot" style="background:${color ?? "var(--brass)"}"></span><span style="color:${color ?? "inherit"}">${esc(name)}</span>`;
 /** The opening tag of a card near a seat, turned with the board (the AI-wait, player-wait and away cards). */
-const seatCardOpen = (cls, attrs, seat) => {
-  const { x, y } = nearSeat(seat);
+const seatCardOpen = (cls, attrs, seat, several = false) => {
+  const { x, y } = nearSeat(seat, several);
   return `<div class="ai-wait-card${cls ? ` ${cls}` : ""}" ${attrs} style="left:${x}px;top:${y}px;transform:translate(-50%,-50%) rotate(${ROT[gameEdge()]}deg)">`;
 };
 
@@ -2632,14 +2636,12 @@ function renderPlayerWait(p) {
   const list = p.players ?? [];
   const first = list[0];
   const control = !viewOnly();
-  const names = list.map((w) => {
-    const who = state.players.find((x) => x.id === w.playerId);
-    return whoLine(who?.color, w.name);
-  }).join(" · ");
+  const names = (of) => of.map((w) => w.name).join(", ");
+  const who = list.map((w) => whoLine(state.players.find((x) => x.id === w.playerId)?.color, w.name)).join(" · ");
   const reasons = [...new Set(list.map((w) => w.text).filter(Boolean))];
   putHtml(pauseLayer, `${seatCardOpen("player-wait", `data-player-wait="${esc(list.map((w) => w.playerId).join(" "))}"`, first?.seat)}
-    <div class="who">${names || "A player"}</div>
-    <div class="what">${list.every((w) => w.left) ? "left the game" : `<span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span> ${list.length > 1 ? "are" : "is"} away`}</div>
+    <div class="who">${who || "A player"}</div>
+    <div class="what">${list.every((w) => w.left) ? "left the game" : `<span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span> ${list.some((w) => w.left) ? `${esc(names(list.filter((w) => w.left)))} left the game, connection lost for ${esc(names(list.filter((w) => !w.left)))}` : "connection lost"}`}</div>
     ${reasons.map((r) => `<p>${esc(r)}</p>`).join("")}
     <p>${list.every((w) => w.left) ? "The game is paused. They come back by scanning the join code with their name; or exchange them for another player, or end the game." : `The game is paused and goes on as soon as ${list.length > 1 ? "they are" : `${esc(first?.name ?? "they")} is`} back, or when they are exchanged.`}</p>
     ${control ? `<div class="row">${exchangeButtons(list)}<button class="danger" data-pause="end">End game</button></div>` : ""}
@@ -2907,8 +2909,8 @@ function openFreeSeat(seat) {
 }
 
 /**
- * Players away during a game whose seat waits for them (D-144): a card at the seat says so and offers to exchange them
- * (D-159). The game is not paused; it waits by itself when it is their move.
+ * Players away during a game whose seat waits for them (D-144): a card at each of their seats says whether they left the
+ * game or only lost the connection (D-588), and offers to exchange them (D-159). The game is not paused; it waits by itself when it is their move.
  */
 function renderAway() {
   const list = state.phase === "active" && !viewOnly() ? (state.away ?? []) : [];
@@ -2916,10 +2918,10 @@ function renderAway() {
   const html = list
     .map((w) => {
       const who = state.players.find((x) => x.id === w.playerId);
-      return `${seatCardOpen("away-card", `data-away="${esc(w.playerId)}"`, w.seat)}
+      return `${seatCardOpen(`away-card${list.length > 1 ? " several" : ""}`, `data-away="${esc(w.playerId)}"`, w.seat, list.length > 1)}
     <div class="who">${whoLine(who?.color, w.name)}</div>
-    <div class="what">${w.left ? "left the game" : "is away"}</div>
-    <p>${w.left ? "The seat waits: they come back by scanning the join code with their name. Or exchange them for another player." : "The seat waits for them. Or exchange them for another player, and the game goes on."}</p>
+    <div class="what">${w.left ? "left the game" : "connection lost"}</div>
+    <p>${w.left ? "The seat waits: they can come back with the join code and their name. Or exchange them for another player." : "The phone is locked, closed or out of range. The seat waits for it. Or exchange them for another player."}</p>
     ${exchangeButtons([w]) ? `<div class="row">${exchangeButtons([w])}</div>` : ""}
   </div>`;
     })
