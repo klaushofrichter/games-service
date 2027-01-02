@@ -190,6 +190,28 @@ describe("a round", () => {
     expect((both.submit(0, { name: "yes", payload: { spin: true } }, "human") as any).ok).toBe(true);
     expect(state(both)).toMatchObject({ closing: true, asks: [], bets: [{ seat: 0, spot: "17", amount: 100 }] });
   });
+  it("has a winner only if somebody is ahead of the start; else the house wins (D-584)", () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed < 60; seed++) {
+      const { rt, clock } = start(game, 2, { rounds: 1 }, seed);
+      rt.submit(0, { name: "bet", payload: { bets: [{ spot: "red", amount: 100 }] } }, "human");
+      if (seed % 2) rt.submit(1, { name: "bet", payload: { bets: [{ spot: "dozen1", amount: 50 }] } }, "human");
+      rt.submit(0, { name: "spin", payload: null }, "human");
+      while (!rt.over && clock.advance());
+      const points = state(rt).players.map((p) => p.points), top = Math.max(...points), sum = rt.summary as any, house = 2000 - points[0]! - points[1]!;
+      const winners = top > 1000 ? points.flatMap((p, i) => (p === top ? [i] : [])) : [];
+      expect(sum.highlights.winners).toEqual(winners);
+      expect(rt.boardView()).toMatchObject({ over: true, winners, house });
+      if (winners.length) expect(sum.text).toMatch(/leaves? the table with/); else expect(sum.text).toContain(`Nobody leaves the table ahead: the house wins ${house} points.`);
+      seen.add(`${winners.length > 0}`);
+    }
+    expect(seen.size).toBe(2);
+    // Nobody bet at all: nobody won, and the house didn't either.
+    const { rt, clock } = start(game, 2, { rounds: 1 }, 1);
+    rt.submit(0, { name: "spin", payload: null }, "human");
+    while (!rt.over && clock.advance());
+    expect((rt.summary as any).text).toContain("Nobody won tonight, and the house came out even.");
+  });
   it("lends points to whoever runs out, and takes them off at the end; without credit they look on", () => {
     for (const credit of [true, false]) {
       let broke = false;

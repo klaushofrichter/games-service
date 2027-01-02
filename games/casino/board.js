@@ -7,13 +7,15 @@ import { graph } from "./assets/graph.js";
 import { CLOSING_MS, SPIN_MS, VALUES } from "./assets/table.js";
 import { wheel } from "./assets/wheel.js";
 import { background } from "./assets/music.js";
-import { back, bell, chip, cut, fanfare, no, number, payOut, rake, roll, run, stopRoll } from "./assets/sounds.js";
+import { back, bell, chip, cut, fanfare, no, number, payOut, rake, roll, run, sigh, stopRoll } from "./assets/sounds.js";
 
 const CLOTH = { x: 822, y: 227 }, HUB = { x: 518, y: 540 };
 const TRAY = { south: [0, 902], north: [0, 178], west: [184, 540], east: [1736, 540] };
 const EDGE = 60; // px from the board's edge to the middle of a name card: nearer than the platform's, so that the cloth can be large (Klaus)
 /** The points without what the house lent. */
 const worth = (p) => p.points - p.owed;
+/** So much further apart lie the chips of a pile that has won, so that everybody's colour is seen. */
+const FAN = 1.45;
 const short = (n) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : String(n));
 /** How chips move by themselves: they gather speed and slow down as they arrive, and longer ways take longer. */
 const MOVE = "cubic-bezier(.45,.05,.2,1)", span = (dx, dy) => Math.min(850, 190 + 0.55 * Math.hypot(dx, dy));
@@ -33,7 +35,7 @@ export function mount(root, ctx) {
   useStyles("/games/casino/board.css");
   root.insertAdjacentHTML("beforeend", `<div class="cs-root" data-look="velvet"><div class="cs-room"></div><div class="cs-fan"></div>
     <div class="cs-table"><div class="cs-felt"></div></div><div class="cs-bowl"></div>
-    <div class="cs-cloth" style="left:${CLOTH.x}px;top:${CLOTH.y}px;width:${SIZE.w}px;height:${SIZE.h}px">${cloth()}<div class="cs-chips"></div><div class="cs-marker"></div></div><div class="cs-wait" style="left:${CLOTH.x}px;top:${CLOTH.y}px"></div>
+    <div class="cs-cloth" style="left:${CLOTH.x}px;top:${CLOTH.y}px;width:${SIZE.w}px;height:${SIZE.h}px">${cloth()}<div class="cs-chips"></div><div class="cs-pays"></div><div class="cs-marker"></div></div><div class="cs-wait" style="left:${CLOTH.x}px;top:${CLOTH.y}px"></div>
     <div class="cs-wheel"></div><div class="cs-hub" style="left:${HUB.x}px;top:${HUB.y}px"></div>
     <div class="cs-trays"></div><div class="cs-slot"><button type="button" class="cs-pull" aria-label="What the last spin brought">${ICON.list}</button><div class="cs-bill"><div></div></div></div><div class="cs-slot right"><button type="button" class="cs-pull right" aria-label="How the evening ended">${ICON.cup}</button><div class="cs-final"><div></div></div></div><div class="cs-rain"></div><div class="cs-people"></div><div class="cs-info"><div></div></div><div class="cs-sign far"></div><div class="cs-sign near"></div><div class="cs-seats"></div><div class="cs-free"></div><div class="cs-grain"></div><div class="cs-held"></div></div>`);
   const box = root.lastElementChild, $ = (s) => box.querySelector(s), chipsEl = $(".cs-chips"), waitEl = $(".cs-wait"), hub = $(".cs-hub"), clothEl = $(".cs-cloth"), marker = $(".cs-marker");
@@ -43,6 +45,8 @@ export function mount(root, ctx) {
   let view = null, info = null, gone = false, told = false, trusted = null, late = null, busy = Promise.resolve(), armed = null, lastSec = null;
   /** The points while the bets are still being paid; null: as they are. */
   let held = null;
+  /** The chips of the spin that just ended still lie there, with what became of them (D-583); and while they are cleared away, until when. */
+  let due = false, cleaning = null, line = false;
   const shown = new Map(); // chips on the cloth: "seat|spot" → { el, amount }
   const seatOf = (seat) => { const p = info.seatPositions[seat]; return p && (p.edge === "south" ? { ...p, y: 1080 - EDGE } : p.edge === "north" ? { ...p, y: EDGE } : { ...p, x: p.edge === "west" ? EDGE : 1920 - EDGE }); };
   const trayAt = (seat) => { const p = seatOf(seat), [x, y] = TRAY[p.edge]; return { x: x || p.x, y, rot: p.rot }; };
@@ -90,11 +94,12 @@ export function mount(root, ctx) {
   /** Beside the tray, on the table's side: where a chip waits that was taken off the cloth. */
   const besideTray = (seat, nth) => { const t = trayAt(seat), a = (t.rot * Math.PI) / 180, along = (nth - 0.5) * 48; return { x: t.x + Math.sin(a) * 64 + Math.cos(a) * along - CLOTH.x, y: t.y - Math.cos(a) * 64 + Math.sin(a) * along - CLOTH.y }; };
   function layChips(v, quiet) {
+    if (cleaning) return; // (they are laid when the last round's are gone)
     const now = piles(v), at = new Map(), place = new Map();
     for (const [k, p] of now) if (p.spot !== null) at.set(p.spot, [...(at.get(p.spot) ?? []), k]); else place.set(k, besideTray(p.seat, p.nth));
     for (const [spot, keys] of at) {
-      const s = SPOTS.get(spot), m = keys.length, wide = s.kind === "even" || s.kind === "dozen", rad = m === 1 || wide ? 0 : 13 + 2.3 * m;
-      keys.sort((a, b) => (a.slice(2) < b.slice(2) ? -1 : 1)).forEach((k, j) => { const a = (j / m) * 6.283 + 0.6; place.set(k, { x: s.x + beside(s) + (wide ? (j - (m - 1) / 2) * Math.min(30, (s.kind === "even" ? 78 : 46) / m) : Math.cos(a) * rad), y: s.y + (wide ? 0 : Math.sin(a) * rad) + lower(s) }); });
+      const s = SPOTS.get(spot), m = keys.length, wide = s.kind === "even" || s.kind === "dozen", apart = now.get(keys[0]).won ? FAN : 1, rad = m === 1 || wide ? 0 : (13 + 2.3 * m) * apart;
+      keys.sort((a, b) => (a.slice(2) < b.slice(2) ? -1 : 1)).forEach((k, j) => { const a = (j / m) * 6.283 + 0.6; place.set(k, { x: s.x + beside(s) + (wide ? (j - (m - 1) / 2) * Math.min(30 * apart, ((s.kind === "even" ? 78 : 46) / m) * apart) : Math.cos(a) * rad), y: s.y + (wide ? 0 : Math.sin(a) * rad) + lower(s) }); });
     }
     let i = 0, fell = false, up = false;
     const gone = [...shown].filter(([k]) => !now.has(k)), past = (p) => p.how === "past", find = (f) => { const at = gone.findIndex(([, c]) => c.how !== "ring" && !past(c) && f(c)); return at < 0 ? null : gone.splice(at, 1)[0]; };
@@ -145,7 +150,7 @@ export function mount(root, ctx) {
           if (![...born.values()].length) { chipsEl.insertAdjacentHTML("beforeend", disc(p.seat, n)); const e = chipsEl.lastElementChild; Object.assign(e.style, { left: `${x}px`, top: `${y}px` }); if (less) up = true; else fell = true; fly(e, { x, y }, h, span(x - h.x, y - h.y), !less).then(() => e.remove()); }
         }
       }
-      c.el.classList.toggle("won", !!p.won);
+      c.el.classList.toggle("won", !!p.won); c.el.classList.toggle("lost", p.won === false);
       c.el.classList.toggle("own", p.how !== "past" && mine(p.seat) && v.phase === "bet");
       Object.assign(c, { how: undefined, from: undefined, ask: undefined, ...p, x, y });
     }
@@ -318,31 +323,31 @@ export function mount(root, ctx) {
   }
   /** Whose name field is lit: whose bets were tapped in the slip, or who won the evening. */
   const lit = () => {
-    if (final.open) { if (final.at?.[0] === "s") return [Number(final.at.slice(1))]; const all = ranked(), top = worth(all[0]); return all.filter((p) => worth(p) === top).map((p) => p.seat); }
+    if (final.open) { if (final.at?.[0] === "s") return [Number(final.at.slice(1))]; return view.winners; }
     return slip.open && slip.at !== null ? (slip.at[0] === "s" ? [Number(slip.at.slice(1))] : picked().map((x) => x.seat)) : [];
   };
   const points = (p) => (held ? (held.get(p.seat) ?? p.points) : p.points);
   function plates() {
-    const best = view.over && !held ? Math.max(...view.players.map(worth)) : null, layer = $(".cs-seats");
+    const layer = $(".cs-seats");
     seatPlates(layer, { ...info, seatPositions: info.seatPositions.map((_, s) => seatOf(s)) }, (seat) => {
       const p = view.players.find((x) => x.seat === seat);
       if (!p) return "sits down";
       const past = slip.open && view.bill, note = notes.get(seat), sign = (n) => `<em class="${n > 0 ? "up" : n < 0 ? "down" : ""}">${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}</em>`;
       if (note) return `<span class="cs-why">${esc(note.why)}</span>`;
-      const badge = best !== null && worth(p) === best ? `<span class="cs-badge">Winner</span>` : "";
+      const badge = view.over && !held && !line && view.winners.includes(seat) ? `<span class="cs-badge">Winner</span>` : "";
       // Looking back, the fields do, too: what the spin brought, and what was there after it (Klaus).
       if (past) { const net = view.log.at(-1)?.net[seat]; return `${badge}<b>${p.points + (view.phase === "bet" ? p.staked : 0)}</b>${net === undefined ? "<small>no bet</small>" : sign(net)}`; }
       const won = view.last && !held ? view.last.net[seat] : undefined, wait = view.asks.some((a) => a.seat === seat);
       return `${badge}<b>${points(p)}</b>${p.owed ? `<small title="Lent by the house">− ${p.owed} lent</small>` : ""}${won ? sign(won) : wait ? `<small class="cs-asks">asks the phone</small>` : p.staked ? `<small>${p.staked} on the cloth</small>` : ""}`;
     });
-    layer.querySelectorAll(".kit-plate").forEach((e, i) => { const who = info.players.filter((p) => p.seat !== null && seatOf(p.seat))[i], p = view.players.find((x) => x.seat === who?.seat); if (!p) return; e.dataset.of = p.seat; e.classList.toggle("lit", lit().includes(p.seat)); e.style.setProperty("--c", color(p.seat)); e.style.setProperty("--h", `${e.offsetHeight}px`); if (!e.querySelector(".cs-face")) e.insertAdjacentHTML("afterbegin", `<img class="cs-face" alt="" draggable="false">`); const g = e.querySelector(".cs-face"); if (g.getAttribute("src") !== face(p.face)) g.src = face(p.face); });
+    layer.querySelectorAll(".kit-plate").forEach((e, i) => { const who = info.players.filter((p) => p.seat !== null && seatOf(p.seat))[i], p = view.players.find((x) => x.seat === who?.seat); if (!p) return; e.dataset.of = p.seat; e.classList.toggle("lit", lit().includes(p.seat)); const told2 = slip.open && line && slip.at === null, net = view.log.at(-1)?.net[p.seat] ?? 0; e.classList.toggle("win", told2 && net > 0); e.classList.toggle("top", told2 && spinBest().seats.includes(p.seat)); e.style.setProperty("--c", color(p.seat)); e.style.setProperty("--h", `${e.offsetHeight}px`); if (!e.querySelector(".cs-face")) e.insertAdjacentHTML("afterbegin", `<img class="cs-face" alt="" draggable="false">`); const g = e.querySelector(".cs-face"); if (g.getAttribute("src") !== face(p.face)) g.src = face(p.face); });
     put($(".cs-free"), ctx.invite && !view.over ? (info.openSeats ?? []).filter((s) => seatOf(s)).map((s) => { const p = seatOf(s); return `<button data-seat="${s}" style="left:${p.x}px;top:${p.y}px;transform:translate(-50%,-50%) rotate(${p.rot}deg)">${ICON.seat}<span>Free seat</span></button>`; }).join("") : "");
   }
   function signs() {
     const past = slip.open && view.phase === "bet", n = past ? view.bill.n : view.last && (!held || told) ? view.last.n : null, open = view.phase === "bet";
-    const say = past ? "Looking back" : view.over && !held ? (view.look === "silver" ? "The End" : "Good night") : open ? (view.closing ? "Last bets" : "Place your bets") : view.phase === "spin" ? (view.look === "silver" ? "Rien ne va plus" : "No more bets") : n !== null ? `${n === 0 ? "Zero" : `${colorOf(n) === "red" ? "Red" : "Black"}, ${n % 2 ? "odd" : "even"}`}` : "";
+    const say = past ? "Looking back" : line && verdict() ? verdict() : view.over && !held ? (view.look === "silver" ? "The End" : "Good night") : open ? (view.closing ? "Last bets" : "Place your bets") : view.phase === "spin" ? (view.look === "silver" ? "Rien ne va plus" : "No more bets") : n !== null ? `${n === 0 ? "Zero" : `${colorOf(n) === "red" ? "Red" : "Black"}, ${n % 2 ? "odd" : "even"}`}` : "";
     const log = (view.phase === "pay" || view.over) && held && !told ? view.log.slice(0, -1) : view.log;
-    const html = `<div class="cs-say">${n !== null ? `<u class="${colorOf(n)}">${n}</u>` : ""}<b>${say}</b></div><div class="cs-log"><small>Spin ${past ? view.bill.round : `${view.round} of ${view.rounds}`}</small>${log.slice(-5).reverse().map((r) => `<u class="${colorOf(r.n)}">${r.n}</u>`).join("")}</div>`;
+    const html = `<div class="cs-say">${n !== null ? `<u class="${colorOf(n)}">${n}</u>` : ""}<b class="${line && say.length > (view.look === "silver" ? 12 : 15) ? "long" : ""}">${say}</b></div><div class="cs-log"><small>Spin ${past ? view.bill.round : `${view.round} of ${view.rounds}`}</small>${log.slice(-5).reverse().map((r) => `<u class="${colorOf(r.n)}">${r.n}</u>`).join("")}</div>`;
     for (const e of box.querySelectorAll(".cs-sign")) put(e, html);
   }
   function middle() {
@@ -368,8 +373,60 @@ export function mount(root, ctx) {
     Object.assign(slip, { open, at: null, read: false });
     untuck();
     tell(null);
-    mark(open ? view.bill.n : view.phase === "bet" || view.phase === "spin" ? null : (view.last?.n ?? null));
+    if (!open && due) clean();
+    if (!cleaning) mark(marking());
     layChips(view, false); draw();
+  }
+  /** Which number is marked on the cloth: that of the spin that is looked at. */
+  const marking = () => (slip.open ? view.bill.n : view.phase === "bet" || view.phase === "spin" ? null : (view.last?.n ?? null));
+  /** The one clean-up after a spin (D-583): what is lost goes to the bank, which pays what is won; then the winners' chips go to their players. */
+  function clean() {
+    due = line = false;
+    const bank = { x: HUB.x + 270 - CLOTH.x, y: HUB.y - CLOTH.y }, all = [...shown].map(([, c]) => c), won = all.filter((c) => c.won), lost = all.filter((c) => !c.won);
+    shown.clear();
+    for (const c of all) { c.el.classList.remove("sel", "dim", "own"); c.el.querySelector(".cs-gain")?.remove(); }
+    const pays2 = (c) => { chipsEl.insertAdjacentHTML("beforeend", disc(c.seat, view.bill.bets.find((b) => b.seat === c.seat && b.spot === c.spot).back - c.amount, "gain")); const el = chipsEl.lastElementChild; Object.assign(el.style, { left: `${c.x + 30}px`, top: `${c.y - 6}px` }); c.gain = el; return fly(el, { x: c.x + 30, y: c.y - 6 }, bank, 620, true); };
+    busy = cleaning = (async () => {
+      if (lost.length) playSound(info, "casino-rake", rake); if (won.length) playSound(info, "casino-pay", payOut);
+      await Promise.all([...lost.map((c) => fly(c.el, c, bank, 700).then(() => c.el.remove())), ...won.map(pays2)]);
+      if (won.length) await wait(180);
+      if (!gone) await Promise.all(won.flatMap((c) => [c.el, c.gain].map((el, i) => fly(el, { x: c.x + 30 * i, y: c.y - 6 * i }, home(c.seat), 640).then(() => el.remove()))));
+    })().catch((e) => console.error(e)).then(() => { cleaning = null; if (gone) return; mark(marking()); layChips(view, false); draw(); });
+  }
+  /** What each field that won pays, once for all who bet there (D-583), beside its chips and never over another such note, the chips or the marker. */
+  function odds() {
+    const layer = $(".cs-pays"), front = box.dataset.front, side = front === "east" || front === "west";
+    if (!slip.open || slip.at !== null || cleaning) return put(layer, "");
+    const here = [...shown.values()].filter((c) => c.won), spots = [...new Set(here.map((c) => c.spot))], full = (b) => ({ l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - b.h / 2, b: b.y + b.h / 2 });
+    // What a note should leave free, and how much so: chips and the marker, then what is printed on the cloth.
+    const taken = [...shown.values()].map((c) => ({ ...full({ x: c.x, y: c.y, w: 48, h: 48 }), much: 4 }));
+    if (marked !== null) taken.push({ ...full({ x: parseFloat(marker.style.left), y: parseFloat(marker.style.top), w: 34, h: 50 }), much: 4 });
+    for (const e of clothEl.querySelectorAll(".cs-cell > *")) if (e.offsetWidth) { const c = e.parentElement; taken.push({ l: c.offsetLeft + e.offsetLeft, t: c.offsetTop + e.offsetTop, r: c.offsetLeft + e.offsetLeft + e.offsetWidth, b: c.offsetTop + e.offsetTop + e.offsetHeight, much: 1 }); }
+    put(layer, spots.map((id) => {
+      const text = `${pays(id)} : 1`, long = text.length * 7 + 12, [w, h] = side ? [26, long] : [long, 26], own = here.filter((c) => c.spot === id), box4 = { l: Math.min(...own.map((c) => c.x)) - 24, r: Math.max(...own.map((c) => c.x)) + 24, t: Math.min(...own.map((c) => c.y)) - 24, b: Math.max(...own.map((c) => c.y)) + 24 }, x = (box4.l + box4.r) / 2, y = (box4.t + box4.b) / 2;
+      const places = [0, 14, 30, 54].flatMap((d) => [{ x: box4.r + w / 2 + 3 + d, y }, { x, y: box4.b + h / 2 + 3 + d }, { x, y: box4.t - h / 2 - 3 - d }, { x: box4.l - w / 2 - 3 - d, y }]).map((p) => ({ ...p, w, h }));
+      const over = (p) => { const a = full(p); return taken.reduce((n, b) => n + b.much * Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t)), 0) + (a.l < 0 || a.r > SIZE.w || a.t < 0 || a.b > SIZE.h ? 9000 : 0); };
+      const at = places.reduce((m, p) => (over(p) < over(m) ? p : m));
+      taken.push({ ...full(at), much: 4 });
+      return `<span data-spot="${id}" style="left:${at.x.toFixed(1)}px;top:${at.y.toFixed(1)}px;rotate:${ROT[front] ?? 0}deg">${text}</span>`;
+    }).join(""));
+  }
+  /** Who won most in the spin that just ended, and how it is said. */
+  const spinBest = () => { const net = Object.entries(view.log.at(-1)?.net ?? {}).filter(([s]) => view.players.some((p) => p.seat === Number(s))), top = Math.max(0, ...net.map(([, n]) => n)); return { top, seats: top ? net.filter(([, n]) => n === top).map(([s]) => Number(s)) : [], lost: net.some(([, n]) => n < 0) }; };
+  function verdict() {
+    const { top, seats, lost } = spinBest(), names = seats.map((s) => esc(view.players.find((p) => p.seat === s).name.replace(/ \(AI\)$/, "")));
+    return !top ? (lost ? "The house wins" : "") : names.length > 2 ? `${names.length} players win ${top}` : `${names.join(" and ")} ${names.length > 1 ? "win" : "wins"} ${top}`;
+  }
+  /** The winners' amounts run up in their name fields. */
+  function runUp() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t0 = performance.now(), net = view.log.at(-1)?.net ?? {}, step = () => {
+      if (gone || !slip.open || !due) return;
+      const k = Math.min(1, (performance.now() - t0) / 1000);
+      for (const e of box.querySelectorAll(".kit-plate.win em.up")) { const n = net[e.closest("[data-of]").dataset.of]; e.textContent = `+${Math.round(n * (1 - (1 - k) ** 3))}`; }
+      if (k < 1) requestAnimationFrame(step);
+    };
+    step();
   }
   const sign = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`, plus = (n) => `<b class="${n > 0 ? "up" : n < 0 ? "down" : ""}">${sign(n)}</b>`;
   /** What was tapped in the slip: bets of the last spin. */
@@ -404,15 +461,15 @@ export function mount(root, ctx) {
       c.el.classList.toggle("sel", !!x); c.el.classList.toggle("dim", slip.at !== null && !x);
       if (x && !tag) c.el.insertAdjacentHTML("beforeend", `<em class="cs-gain ${x.back > x.amount ? "up" : "down"}">${x.back > x.amount ? "+" : "−"}${Math.abs(x.back - x.amount)}</em>`); else if (!x) tag?.remove();
     }
-    glow(); plates();
+    glow(); plates(); odds();
   }
   /** The last spin once more: the slip makes way, and the ball runs as it did. */
   let again = 0;
-  const untuck = () => { clearTimeout(again); $(".cs-bill").classList.remove("tuck"); };
+  const untuck = () => { clearTimeout(again); $(".cs-bill").classList.remove("tuck"); box.classList.remove("rerun"); };
   function replay() {
     const b = view.bill, r = !w.running && (view.phase !== "bet" || !view.closing) && w.spin(b.n, b.seed);
     if (!r) return;
-    clearTimeout(again); $(".cs-bill").classList.add("tuck"); mark(null);
+    clearTimeout(again); $(".cs-bill").classList.add("tuck"); box.classList.add("rerun"); mark(null);
     playSound(info, "casino-run", run(r, 0, view.look === "silver"));
     again = setTimeout(() => { untuck(); if (slip.open) { mark(view.bill.n); playSound(info, "casino-number", number(view.bill.bets.some((x) => x.back))); } }, r.seconds * 1000 + 900);
   }
@@ -495,11 +552,12 @@ export function mount(root, ctx) {
     drawFinal(); plates();
     if (!open) return;
     final.gone = setTimeout(() => { if (!final.read) evening(false); }, 15_000);
-    // The winner's points run up, chips rain, and the band plays.
-    playSound(info, "casino-fanfare", fanfare(view.look));
-    const t0 = performance.now(), goal = ranked()[0], up = () => { const e = box.querySelector(".cs-podium [data-up]"), k = Math.min(1, (performance.now() - t0 - 500) / 1600); if (!e || !final.open || gone) return; e.textContent = Math.round(Math.max(0, 1 - (1 - k) ** 3) * (goal.points - goal.owed)); if (k < 1) requestAnimationFrame(up); };
+    // The winner's points run up, chips rain, and the band plays; when the house wins, its own run up, and nobody cheers (D-584).
+    const house = !view.winners.length;
+    playSound(info, "casino-fanfare", house ? sigh(view.look) : fanfare(view.look));
+    const t0 = performance.now(), goal = ranked()[0], most = house ? view.house : worth(goal), up = () => { const e = box.querySelector(".cs-podium [data-up]"), k = Math.min(1, (performance.now() - t0 - 500) / 1600); if (!e || !final.open || gone) return; e.textContent = Math.round(Math.max(0, 1 - (1 - k) ** 3) * most); if (k < 1) requestAnimationFrame(up); };
     requestAnimationFrame(up);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (house || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const rain = $(".cs-rain"), some = Array.from({ length: 46 }, (_, i) => `<b style="left:${Math.random() * 100}%;--c:${i % 3 ? "var(--gold)" : color(goal.seat)};--s:${0.55 + Math.random() * 0.75};animation-delay:${(Math.random() * 1.9).toFixed(2)}s;animation-duration:${(1.9 + Math.random() * 1.6).toFixed(2)}s"></b>`).join("");
     rain.innerHTML = `<div>${some}</div>`; setTimeout(() => { rain.innerHTML = ""; }, 5600);
   }
@@ -509,10 +567,10 @@ export function mount(root, ctx) {
     el.classList.toggle("out", final.open); $(".cs-pull.right").classList.toggle("show", over && !final.open);
     $(".cs-slot.right").classList.toggle("in", view.players.some((p) => info.seatEdges[p.seat] === "east"));
     if (!over) return;
-    const all = ranked(), best = all.filter((p) => worth(p) === worth(all[0])), bank = -view.log.reduce((n, x) => n + Object.values(x.net).reduce((a, b) => a + b, 0), 0);
-    const one = (p, cls, n) => `<button type="button" data-key="s${p.seat}" class="${cls} ${final.at === `s${p.seat}` ? "sel" : ""}" style="--c:${color(p.seat)}">${cls === "top" ? "<i></i>" : ""}<img src="${face(p.face)}" alt="" draggable="false"><span>${esc(p.name)}</span><b ${cls === "top" && all[0] === p ? "data-up" : ""}>${worth(p)}</b>${cls === "rest" ? "" : `<small>${n}</small>`}</button>`;
-    const places = best.length > 1 ? best.slice(0, 3).map((p) => one(p, "top", "Winner")) : [all[1] && one(all[1], "", "2nd"), one(all[0], "top", "Winner"), all[2] && one(all[2], "", "3rd")].filter(Boolean);
-    const rest = all.filter((p) => !(best.length > 1 ? best.slice(0, 3) : all.slice(0, 3)).includes(p));
+    const all = ranked(), best = all.filter((p) => view.winners.includes(p.seat)), bank = view.house, house = !best.length;
+    const one = (p, cls, n) => `<button type="button" data-key="s${p.seat}" class="${cls} ${final.at === `s${p.seat}` ? "sel" : ""}" style="--c:${color(p.seat)}">${cls === "top" ? "<i></i>" : ""}<img src="${face(p.face)}" alt="" draggable="false"><span>${esc(house ? p.name.replace(/ \(AI\)$/, "") : p.name)}</span><b ${cls === "top" && all[0] === p ? "data-up" : ""}>${worth(p)}</b>${cls === "rest" ? "" : `<small>${n}</small>`}</button>`;
+    const places = house ? [`<button type="button" class="house ${final.at === "bank" ? "sel" : ""}" data-key="bank">${ICON.bank}<span>${bank > 0 ? "The house wins tonight" : "Nobody won tonight"}</span>${bank > 0 ? `<b data-up>${bank}</b>` : "<small>The house came out even, too.</small>"}</button>`] : best.length > 1 ? best.slice(0, 3).map((p) => one(p, "top", "Winner")) : [all[1] && one(all[1], "", "2nd"), one(all[0], "top", "Winner"), all[2] && one(all[2], "", "3rd")].filter(Boolean);
+    const rest = house ? all : all.filter((p) => !(best.length > 1 ? best.slice(0, 3) : all.slice(0, 3)).includes(p));
     // Three small things worth telling.
     let top = null, run = { n: 0 }; const often = new Map();
     view.log.forEach((x, i) => { often.set(x.n, (often.get(x.n) ?? 0) + 1); for (const [s, n] of Object.entries(x.net)) if (n > 0 && (!top || n > top.n)) top = { n, seat: Number(s), i }; });
@@ -523,13 +581,13 @@ export function mount(root, ctx) {
     const at = final.at, who = at?.[0] === "s" ? view.players.find((p) => p.seat === Number(at.slice(1))) : null; let more = "";
     if (who) { const nets = view.log.map((x) => x.net[who.seat]).filter((n) => n !== undefined); more = `<p>${esc(who.name)}: best spin <b>${nets.length ? plus(Math.max(...nets)) : "–"}</b>, worst <b>${nets.length ? plus(Math.min(...nets)) : "–"}</b>, ${who.evening.won} of ${who.evening.played} spins won</p>${chart(curve((x) => x.net[who.seat] ?? 0), color(who.seat))}`; }
     // Everybody together, each in their colour, the winner on top (Klaus); the bank makes room for it.
-    else if (at === "all") more = graph([...all].reverse().map((p) => { const c = curve((x) => x.net[p.seat] ?? 0); return { values: c.map((v) => v + view.start), color: color(p.seat), own: p === all[0] }; }), { w: 600, h: 184, base: view.start, size: 13, most: 4 });
+    else if (at === "all") more = graph([...all].reverse().map((p) => { const c = curve((x) => x.net[p.seat] ?? 0); return { values: c.map((v) => v + view.start), color: color(p.seat), own: !house && p === all[0] }; }), { w: 600, h: 184, base: view.start, size: 13, most: 4 });
     else if (at === "bank") more = `<p>The bank after each spin</p>${chart(curve((x) => -Object.values(x.net).reduce((a, b) => a + b, 0)), "var(--gold)")}`;
     else if (at === "top") { const x = view.log[top.i]; more = `<p>Spin ${top.i + 1}: the ball lay on <u class="${colorOf(x.n)}">${x.n}</u>, and ${name(top.seat)} won ${plus(top.n)}</p><p>${Object.entries(x.net).filter(([s]) => Number(s) !== top.seat).map(([s, n]) => `${name(Number(s))} ${plus(n)}`).join(" · ") || "Nobody else had bet."}</p>`; }
     else if (at === "run") more = `<p>${esc(run.p.name)} came out ahead ${run.n} times in a row.</p>${chart(curve((x) => x.net[run.p.seat] ?? 0), color(run.p.seat))}`;
     else if (at === "fav") more = `<p>All the numbers of the evening</p><p class="cs-nums">${view.log.map((x) => `<u class="${colorOf(x.n)}">${x.n}</u>`).join("")}</p>`;
     inner.dataset.to = box.dataset.front;
-    put(inner, `<header><button type="button" data-key="all" class="cs-title ${at === "all" ? "sel" : ""}" title="Everybody’s points">${view.look === "silver" ? "The End" : "The evening"}<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4v16h16M7 15l4-5 3 3 5-7"/></svg></button><button type="button" data-close aria-label="Put it away">${ICON.close}</button></header><div class="cs-podium">${places.join("")}</div>${rest.length ? `<div class="cs-rest">${rest.map((p) => one(p, "rest", "")).join("")}</div>` : ""}${at === "all" ? "" : `<button type="button" class="cs-bank ${at === "bank" ? "sel" : ""}" data-key="bank">${bank === 0 ? "The house came out even tonight" : `The house ${bank > 0 ? "won" : "lost"} <b>${Math.abs(bank)}</b> tonight`}</button>`}${more ? `<div class="cs-more ${at === "all" ? "all" : ""}">${more}</div>` : `<div class="cs-tales">${facts}</div>`}`);
+    put(inner, `<header><button type="button" data-key="all" class="cs-title ${at === "all" ? "sel" : ""}" title="Everybody’s points">${view.look === "silver" ? "The End" : "The evening"}<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4v16h16M7 15l4-5 3 3 5-7"/></svg></button><button type="button" data-close aria-label="Put it away">${ICON.close}</button></header><div class="cs-podium">${places.join("")}</div>${rest.length ? `<div class="cs-rest">${rest.map((p) => one(p, "rest", "")).join("")}</div>` : ""}${at === "all" || house ? "" : `<button type="button" class="cs-bank ${at === "bank" ? "sel" : ""}" data-key="bank">${bank === 0 ? "The house came out even tonight" : `The house ${bank > 0 ? "won" : "lost"} <b>${Math.abs(bank)}</b> tonight`}</button>`}${more ? `<div class="cs-more ${at === "all" ? "all" : ""}">${more}</div>` : `<div class="cs-tales">${facts}</div>`}`);
   }
   $(".cs-pull.right").addEventListener("click", () => evening(true));
   $(".cs-final").addEventListener("click", (e) => {
@@ -543,7 +601,7 @@ export function mount(root, ctx) {
   });
   function draw() { trays(); plates(); signs(); middle(); bill(); people(); drawFinal(); paint(); if (asking) drawInfo(); }
 
-  /** The ball lies: the marker, the chips that are lost, then those that are won, to their players. */
+  /** The ball lies: the marker; then the chips that lie there say who won (D-583). They go when the slip does, all at once. */
   async function pay(v, was) {
     held = new Map(was.players.map((p) => [p.seat, p.points]));
     const n = v.last.n, wins = v.paid.some((p) => p.back > 0);
@@ -553,21 +611,15 @@ export function mount(root, ctx) {
     put(hub, `<div class="cs-number ${colorOf(n)}">${n}${n === 6 || n === 9 ? "<i></i>" : ""}</div>`);
     mark(n); signs();
     playSound(info, "casino-number", number(wins));
-    await wait(900); if (gone) return;
-    const lost = [...shown].filter(([k]) => !v.paid.some((p) => `b|${p.seat}|${p.spot}` === k));
-    if (lost.length) { playSound(info, "casino-rake", rake); await Promise.all(lost.map(([k, c]) => { shown.delete(k); return fly(c.el, c, { x: HUB.x + 270 - CLOTH.x, y: HUB.y - CLOTH.y }, 720).then(() => c.el.remove()); })); }
-    if (gone) return;
-    if (wins) {
-      playSound(info, "casino-pay", payOut);
-      const heaps = v.paid.filter((p) => shown.has(`b|${p.seat}|${p.spot}`));
-      await Promise.all(heaps.map((p) => { const c = shown.get(`b|${p.seat}|${p.spot}`); chipsEl.insertAdjacentHTML("beforeend", disc(p.seat, p.back, "gain")); const el = chipsEl.lastElementChild, x = c.x + 30, y = c.y - 6; Object.assign(el.style, { left: `${x}px`, top: `${y}px` }); c.gain = el; return fly(el, { x, y }, { x: HUB.x + 270 - CLOTH.x, y: HUB.y - CLOTH.y }, 600, true); }));
-      await wait(750); if (gone) return;
-      await Promise.all(heaps.flatMap((p) => { const k = `b|${p.seat}|${p.spot}`, c = shown.get(k); shown.delete(k); return [c.el, c.gain].map((el, i) => fly(el, { x: c.x + 30 * i, y: c.y - 6 * i }, home(p.seat), 640).then(() => el.remove())); }));
-    }
+    await wait(1100); if (gone) return;
     held = null; told = false;
-    draw();
-    if (view.phase === "pay" || view.over) { if (view.bill?.bets.length) look(true); }
-    if (view.over) setTimeout(() => { if (!gone && view.over) evening(true); }, 2200);
+    if ((view.phase === "pay" || view.over) && view.bill?.bets.length) { stay(); look(true); runUp(); } else draw();
+    if (view.over) setTimeout(() => { if (gone || !view.over) return; line = false; signs(); evening(true); }, 3200);
+  }
+  /** The bets stay where they are and become those of the spin that is looked at. */
+  function stay() {
+    due = line = true;
+    for (const [k, c] of [...shown]) if (k.startsWith("b|") && view.bill.bets.some((b) => b.seat === c.seat && b.spot === c.spot)) { shown.delete(k); shown.set(`h${k.slice(1)}`, c); c.el.classList.remove("own"); c.el.classList.add("past"); }
   }
   const timer = setInterval(() => { if (view && !held) middle(); }, 500);
 
@@ -613,14 +665,15 @@ export function mount(root, ctx) {
       const landed = events.some((e) => e.name === "landed") && !first;
       if (v.phase === "bet" || v.phase === "spin") {
         // The look back ends with the last bets, and by itself when the next round opens and nobody has touched the slip.
-        if (slip.open && (v.phase === "spin" || v.closing || (was?.phase !== "bet" && !slip.read))) { Object.assign(slip, { open: false, at: null }); tell(null); mark(null); }
-        if (was && was.phase !== v.phase && v.phase === "bet") { if (!slip.open) mark(null); playSound(i, "casino-open", bell); }
+        if (slip.open && (v.phase === "spin" || v.closing || (was?.phase !== "bet" && !slip.read))) look(false);
+        if (was && was.phase !== v.phase && v.phase === "bet") { line = false; if (!slip.open && !cleaning) mark(null); playSound(i, "casino-open", bell); }
         // (The heaps of the last round may still be on their way.)
         const show = () => { if (!gone && (view.phase === "bet" || view.phase === "spin")) { layChips(view, first); draw(); } };
         if (held) { if (!late) late = busy.then(() => { late = null; show(); }); } else show();
         return;
       }
       if (landed && !held && (was.phase === "spin" || was.phase === "bet")) { busy = pay(v, was).catch((e) => { console.error(e); held = null; told = false; draw(); }); return; }
+      if (first && v.phase === "pay" && v.bill?.bets.length) { due = line = true; slip.open = true; }
       if (!held) { const n = v.last?.n ?? null; layChips(v, first); mark(n); if (n !== null && first) w.rest(n); draw(); }
     },
     // The ball's run isn't waited for (the rules' own timer spans it); chips that are paid are.
@@ -641,7 +694,7 @@ export function mount(root, ctx) {
 const svg = (d) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), again: svg('<path d="M20 11a8 8 0 1 0-2.3 6"/><path d="M20 4v7h-7"/>'),
-  cup: svg('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3.5 4M17 6h3a3 3 0 0 1-3.5 4M12 14v4M8 20h8"/>'), replay: svg('<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.500"/><path d="M4 3.500v5h5"/>'),
+  bank: svg('<path d="M3 9l9-5 9 5v1H3zM5 10v7M10 10v7M14 10v7M19 10v7M3 20h18M4 17h16"/>'), cup: svg('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3.5 4M17 6h3a3 3 0 0 1-3.5 4M12 14v4M8 20h8"/>'), replay: svg('<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.500"/><path d="M4 3.500v5h5"/>'),
   list: svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'), close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   phone: svg('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'), seat: svg('<path d="M12 5v14M5 12h14"/>'),
 };
