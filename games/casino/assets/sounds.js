@@ -24,6 +24,8 @@ const file = (name, gain) => (a, t, out) => { if (!files[name]) return; const s 
 /** That can't be: a knock on the wood and two falling tones, or a muted trumpet. */
 export const no = (look) => look === "silver" ? file("no-silver", 0.5) : (a, t, out) => { file("no-velvet", 0.8)(a, t, out); for (const [d, freq] of [[0.26, 233], [0.4, 185]]) ping(a, out, t + d, { freq, partials: [1, 2, 3.01], decay: 0.3, gain: 0.16 }); };
 export const fanfare = (look) => file(`fanfare-${look}`, 0.55);
+/** Nobody is ahead: four tones that sink, the last one long. */
+export const sigh = (look) => (a, t, out) => [[0, 392], [0.34, 370], [0.68, 349], [1.02, 311]].forEach(([d, freq], i) => ping(a, out, t + d, { freq: freq / (look === "silver" ? 2 : 1), partials: [1, 2, 3.01, 4.02], decay: i === 3 ? 2 : 0.6, gain: 0.2 }));
 export const cut = (a, t, out) => ping(a, out, t, { freq: 784, partials: [1, 2.01, 3], decay: 1.2, gain: 0.2 });
 /** The ball at the rim while last bets are taken: `left` seconds. It ends when `stopRoll` says so, or by itself. */
 let circling = null;

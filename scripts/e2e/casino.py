@@ -339,14 +339,26 @@ def main():
                     board.screenshot(path=f"{OUT}/run.png")
                 wait(lambda: cutoff in klaus.locator(".cd-say").inner_text(), 3, "the phone to say it, too")
                 assert board.locator(".cs-sign.near").inner_text().startswith(cutoff)
+                bets = board.evaluate("() => { const n = () => document.querySelectorAll('.cs-chips > .cs-chip').length; window.fewest = n(); clearInterval(window.counting); window.counting = setInterval(() => (window.fewest = Math.min(window.fewest, n())), 30); return n(); }")
                 board.locator(".cs-number").wait_for(timeout=16000)
-                board.wait_for_timeout(500)
-                board.screenshot(path=f"{OUT}/number-{n}.png")
                 won = board.locator(".cs-number").inner_text()
+                board.wait_for_timeout(300)
+                board.screenshot(path=f"{OUT}/number-{n}.png")
                 # The slip: bet by bet, and what each player won or lost; a tapped line shows its chips and whose they were.
                 slip = board.locator(".cs-bill.out")
                 slip.wait_for(timeout=9000)
                 assert board.locator(".cs-seats em").count() >= 5, "the name fields say what the spin brought"
+                # The chips never left: they tell who won, and go once, with the slip (D-583).
+                assert board.evaluate("() => window.fewest") >= bets, f"{bets} chips lay there, and for a while only {board.evaluate('() => window.fewest')}"
+                net = a("GET", "/game/board")["view"]["log"][-1]["net"]
+                best = max([0, *net.values()])
+                up = [s for s, x in net.items() if x > 0]
+                assert board.locator(".cs-seats .kit-plate.win").count() == len(up) and board.locator(".cs-seats .kit-plate.top").count() == sum(x == best for x in net.values() if x > 0), net
+                say = board.locator(".cs-sign.near .cs-say").inner_text()
+                assert (f"{best}" in say and "win" in say) if best else "house wins" in say, say
+                wins = a("GET", "/game/board")["view"]["paid"]
+                assert board.locator(".cs-chips .past.won").count() == len(wins) and board.locator(".cs-chips .past.lost").count() == len(a("GET", "/game/board")["view"]["bill"]["bets"]) - len(wins)
+                assert board.locator(".cs-pays span").count() == len({w["spot"] for w in wins}), "one note for each field that won"
                 board.wait_for_timeout(800)
                 slip.locator("[data-by=bets]").click()
                 line = slip.locator(".cs-rows > button", has_text="Klaus" if n == 0 else "").first
@@ -443,7 +455,11 @@ def main():
             final.wait_for(timeout=9000)
             board.wait_for_timeout(2600)
             board.screenshot(path=f"{OUT}/final.png")
-            assert "tonight" in final.locator(".cs-bank").inner_text()
+            evening = a("GET", "/game/board")["view"]
+            assert "tonight" in final.locator("[data-key=bank]").inner_text()
+            # Nobody is the winner who has no more than at the start: then it is the house (D-584).
+            ahead = max(x["points"] - x["owed"] for x in evening["players"]) > evening["start"]
+            assert (len(evening["winners"]) > 0) == ahead == (board.locator(".cs-badge").count() > 0) == (final.locator(".house").count() == 0), evening["winners"]
             # Shifted in for the player at the east side, the panel covers the cloth's edge and leaves the tray free (D-576).
             edge = [board.locator(q).evaluate("(e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }") for q in (".cs-cloth", ".cs-final.out", f".cs-tray[data-seat='{next(x['seat'] for x in a('GET', '/state')['players'] if a('GET', '/state')['seatEdges'][x['seat']] == 'east')}']")]
             assert edge[0][1] <= edge[1][1] < edge[2][0], edge
@@ -460,7 +476,7 @@ def main():
                 board.locator(".overlay.settings .row", has_text="Look").locator("button", has_text="Silver" if other == "silver" else "Velvet").first.click()
                 board.locator(f".cs-root[data-look={other}]").wait_for(timeout=3000)
                 board.locator(".overlay.settings [data-close-overlay]").click()
-                assert f"/{other}/" in final.locator(".cs-podium img").first.get_attribute("src"), "the winner's picture is of the other look"
+                assert f"/{other}/" in final.locator("img").first.get_attribute("src"), "the winner's picture is of the other look"
                 wait(lambda: a("GET", "/game-data/casino")["settings"]["look"] == other, 3, "the next game to begin with this look")
                 board.wait_for_timeout(900)
                 board.screenshot(path=f"{OUT}/final-{other}.png")
@@ -469,7 +485,7 @@ def main():
             assert final.locator(".graph polyline").count() == 8, "everybody's points in one graph"
             assert final.locator(".sel").count() == 1
             board.screenshot(path=f"{OUT}/final-all.png")
-            final.locator(".cs-podium .top").first.click()
+            final.locator("[data-key^=s]").first.click()
             board.wait_for_timeout(300)
             board.screenshot(path=f"{OUT}/final-player.png")
             final.locator("[data-close]").click()
@@ -479,9 +495,9 @@ def main():
             board.locator(".cs-root[data-front=north]").wait_for()
             board.locator(".cs-pull.right.show").click()
             board.wait_for_timeout(1900)
-            turned = board.evaluate("() => ['.cs-pull svg', '.cs-pull.right svg', '.cs-rain > div'].map((q) => getComputedStyle(document.querySelector(q)).rotate)")
+            turned = board.evaluate("() => ['.cs-pull svg', '.cs-pull.right svg', '.cs-rain > div'].filter((q) => document.querySelector(q)).map((q) => getComputedStyle(document.querySelector(q)).rotate)")
             board.screenshot(path=f"{OUT}/final-north.png")
-            assert turned == ["180deg"] * 3, turned
+            assert turned == ["180deg"] * (3 if ahead else 2), turned
             final.locator("[data-close]").click()
             a("POST", "/face", {"edge": "south"})
             board.locator(".cs-root[data-front=south]").wait_for()

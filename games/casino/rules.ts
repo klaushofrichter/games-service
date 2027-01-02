@@ -188,6 +188,10 @@ function settle(s: State, ctx: GameContext, events: GameEvent[]) {
 const CONFIRM: readonly unknown[] = ["auto", "yes", "no"];
 /** Are players asked about what a finger does with their chips? */
 const asking = (s: State) => s.confirm === "yes" || (s.confirm === "auto" && s.players.filter((p) => p.kind === "human" && !p.remote).length > 1);
+/** Who won the evening: the most points, if that is more than there was at the start. Else nobody did, and the house wins (Klaus, D-584). */
+const winnersOf = (s: State) => { const best = Math.max(...s.players.map(worth)); return best > s.start ? s.players.filter((p) => worth(p) === best) : []; };
+/** What the house has won in the evening. */
+const houseWon = (s: State) => 0 - sum(s.log.flatMap((r) => Object.values(r.net)).map((amount) => ({ amount })));
 const ready = (s: State) => s.players.every((p) => p.done);
 
 /** What everyone may see. The number that is coming is the boards' alone: the phones wait for the ball. */
@@ -196,7 +200,7 @@ function open(s: State) {
   return {
     phase: s.phase, look: s.look, round: s.round, rounds: s.rounds, minBet: s.minBet, maxBet: s.maxBet, credit: s.credit, start: s.start, confirm: s.confirm, asking: asking(s), closing: s.closing, wait: !s.payMs || s.held,
     players: s.players.map((p) => ({ seat: p.seat, name: p.name, kind: p.kind, face: p.face, points: p.points, owed: p.owed, done: p.done, free: p.free || !asking(s), trusts: p.free, remote: p.remote, evening: { staked: p.feats.staked, played: p.feats.played, won: p.feats.won, biggest: p.feats.biggest, streak: p.feats.best }, staked: s.phase === "bet" || s.phase === "spin" ? sum(mine(s, p.seat)) : 0, before: p.before })),
-    bets: s.bets, asks: s.asks, paid: s.paid, last, bill: s.phase === "spin" ? null : s.bill, log: s.log, over: s.phase === "over",
+    bets: s.bets, asks: s.asks, paid: s.paid, last, bill: s.phase === "spin" ? null : s.bill, log: s.log, over: s.phase === "over", winners: s.phase === "over" ? winnersOf(s).map((p) => p.seat) : [], house: houseWon(s),
   };
 }
 const viewOf = (s: State, seat: number) => {
@@ -452,12 +456,12 @@ export default defineGame<State>({
 
   isOver(s) {
     if (s.phase !== "over") return null;
-    const rank = [...s.players].sort((a, b) => worth(b) - worth(a)), best = worth(rank[0]!), winners = rank.filter((p) => worth(p) === best);
+    const rank = [...s.players].sort((a, b) => worth(b) - worth(a)), best = worth(rank[0]!), winners = winnersOf(s), house = houseWon(s);
     const top = (id: string, icon: string, title: string, blurb: string, of: (f: Feats, p: Player) => number, say: (n: number) => string) => mostAward({ id, icon, title, blurb }, s.players.map((p) => ({ seat: p.seat, score: of(p.feats, p) })), say);
     const bets = (n: number) => count(n, "bet"), kind = (...k: string[]) => (f: Feats) => k.reduce((a, x) => a + (f.kinds[x] ?? 0), 0);
     const ns = s.log.map((r) => r.n), red = ns.filter((n) => colorOf(n) === "red").length, black = ns.filter((n) => colorOf(n) === "black").length;
     return {
-      text: `${winners.length === 1 ? `${winners[0]!.name} leaves the table with ${count(best, "point")}.` : `${list(winners.map((p) => p.name))} leave the table with ${count(best, "point")} each.`} The wheel: ${red} red, ${black} black${ns.length - red - black ? `, ${ns.length - red - black} zero` : ""}.`,
+      text: `${!winners.length ? (house > 0 ? `Nobody leaves the table ahead: the house wins ${count(house, "point")}.` : "Nobody won tonight, and the house came out even.") : winners.length === 1 ? `${winners[0]!.name} leaves the table with ${count(best, "point")}.` : `${list(winners.map((p) => p.name))} leave the table with ${count(best, "point")} each.`} The wheel: ${red} red, ${black} black${ns.length - red - black ? `, ${ns.length - red - black} zero` : ""}.`,
       highlights: { winners: winners.map((p) => p.seat), points: Object.fromEntries(s.players.map((p) => [p.seat, worth(p)])), faces: Object.fromEntries(s.players.map((p) => [p.seat, p.face])), look: s.look, spins: ns },
       table: { columns: ["Player", "Points", "Won or lost", "Bet in all", "Spins won", "Best spin", "From the house"], rows: rank.map((p) => [p.name, worth(p), `${worth(p) > s.start ? "+" : ""}${worth(p) - s.start}`, p.feats.staked, `${p.feats.won} of ${p.feats.played}`, p.feats.biggest ? `+${p.feats.biggest}` : "–", p.owed || "–"]) },
       awards: [
