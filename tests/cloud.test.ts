@@ -60,6 +60,12 @@ describe("cloud service", () => {
     expect((await fetch(`${base}/docs/cloud-state-reset.md`)).status).toBe(404); // the cluster runbooks stay unpublished
     const full = await (await fetch(`${base}/llms-full.txt`)).text();
     expect(full.startsWith(text) && full.includes(guide) && full.includes(local)).toBe(true);
+    // Players who come and go during a game (D-589): found from llms.txt and in the one file, as Markdown and as a page.
+    expect(text).toContain("https://games.skylar.technology/docs/players-come-and-go.md");
+    const players = await (await fetch(`${base}/docs/players-come-and-go.md`)).text();
+    expect(players).toMatch(/^# Players who come and go during a game/);
+    expect(full).toContain(players);
+    expect(await (await fetch(`${base}/docs/players-come-and-go`)).text()).toContain("<title>Players who come and go during a game · Game Table</title>");
     // The install guides of the packages for one computer (D-257): served, linked from llms.txt and the website, each
     // with a section for an agent.
     const guides: string[] = [];
