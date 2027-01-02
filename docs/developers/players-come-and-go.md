@@ -1,5 +1,7 @@
 # Players who come and go during a game
 
+![A salon with red damask walls and warm lamps: eight guests of different origins and ages at a roulette table; a man in a cream dinner jacket has got up with a few chips in his hand, a woman in a red dress pulls out an empty chair, and the others play on](https://games.skylar.technology/site/news/casino-come-and-go.webp)
+
 At a real table somebody arrives late, pulls up a chair and plays along. Somebody else gets up, and the game goes on.
 On Game Table that is possible, too, but only in a game that says it can take it. This page explains what adding and
 removing players during a game means, which games should allow it, and what a game has to do. The exact contract is in
