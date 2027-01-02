@@ -1,19 +1,27 @@
-// What is heard in the background: three slow pieces of music for each look, one fading into the next, and the room itself. Through the
+// What is heard in the background: seven slow pieces of music for each look, in an order drawn anew each time, one fading into the next, and the room itself. Through the
 // board kit's audio, below the chips and the ball; lower while the ball runs. Silent when the table's sound is off. A board
 // that nobody has touched yet may not play (D-195): then it begins with the first touch.
 import { audio } from "/shared/board-kit.js";
-const TRACKS = { velvet: ["salon", "harbour", "midnight"], silver: ["piano", "closing", "cafe"] };
+export const TRACKS = { velvet: ["salon", "harbour", "midnight", "terrace", "vibes", "trio", "flute"], silver: ["piano", "closing", "cafe", "clarinet", "cello", "waltz", "trumpet"] };
+/** All pieces in a random order (Klaus), the one that was heard last not first: each comes once before any comes again. */
+export function shuffled(names, last = null, random = Math.random) {
+  const a = [...names];
+  for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; }
+  if (a.length > 1 && a[0] === last) a.push(a.shift());
+  return a;
+}
 /** The room's file is a circle with a little of itself before and after, so that no seam is heard. */
 const PAD = 0.5, OUT = 8, IN = 6, GAP = 3.5, MUSIC = { off: 0, quiet: 0.05, middle: 0.09, loud: 0.16 }, ROOM = { off: 0, quiet: 0.08, middle: 0.145, loud: 0.26 };
 
 export function background(url, box) {
-  let want = null, look = null, playing = null, room = null, bus = null, rest = 0, gone = false, turn = Math.floor(Math.random() * 3);
+  let want = null, look = null, playing = null, room = null, bus = null, rest = 0, gone = false, order = [], last = null;
   const to = (g, v, s) => g.gain.setTargetAtTime(v, g.context.currentTime, s / 4);
   const tell = () => { window.casinoMusic = { track: playing?.name ?? null, room: room?.look ?? null, music: want?.music ?? 0, roomLevel: want?.room ?? 0, at: playing?.el.currentTime ?? 0, hurry: () => { if (playing) playing.el.playbackRate = 16; } }; };
   function stopMusic(s = 1.5) { clearTimeout(rest); rest = 0; const p = playing; playing = null; if (p) { to(p.fade, 0, s); setTimeout(() => { p.el.pause(); p.el.removeAttribute("src"); p.el.load(); p.src.disconnect(); p.g.disconnect(); }, s * 1200 + 200); } }
   function stopRoom(s = 1.5) { const r = room; room = null; if (r?.g) { to(r.g, 0, s); r.src.stop(r.g.context.currentTime + s + 0.3); } }
   function startMusic(ac) {
-    const name = TRACKS[look][turn++ % TRACKS[look].length], el = new Audio(url(`music/${name}.mp3`)), src = ac.createMediaElementSource(el), fade = ac.createGain(), g = ac.createGain(), p = { name, el, src, fade, g };
+    if (!order.length) order = shuffled(TRACKS[look], last);
+    const name = (last = order.shift()), el = new Audio(url(`music/${name}.mp3`)), src = ac.createMediaElementSource(el), fade = ac.createGain(), g = ac.createGain(), p = { name, el, src, fade, g };
     fade.gain.value = 0;
     g.gain.value = want.music;
     src.connect(fade).connect(g).connect(bus);
@@ -38,7 +46,7 @@ export function background(url, box) {
   }
   function apply() {
     if (gone || !want) return;
-    if (want.look !== look) { stopMusic(); stopRoom(); look = want.look; turn = Math.floor(Math.random() * 3); }
+    if (want.look !== look) { stopMusic(); stopRoom(); look = want.look; order = []; }
     if (!want.music) stopMusic();
     if (!want.room) stopRoom();
     if (!want.music && !want.room) return tell();

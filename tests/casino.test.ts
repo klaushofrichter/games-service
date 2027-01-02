@@ -1,5 +1,5 @@
 // Casino: the cloth, the ball's run, the rules, the AI players, and people who come later.
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ORDER, pays, SPOTS, spotAt, SIZE, colorOf, whoBet } from "../games/casino/assets/spots.js";
@@ -476,4 +476,26 @@ it("AI players of every character play whole games that replay exactly", () => {
     expect(state(rt).log.every((r) => colorOf(r.n))).toBe(true);
     expect(expectReplay(game, rt)).toBe(true);
   }
+});
+
+describe("the music", () => {
+  it("has seven pieces for each look, in a random order: each once before any comes again, and never the same twice in a row", async () => {
+    vi.doMock("/shared/board-kit.js", () => ({ audio: () => null }));
+    // @ts-expect-error plain browser module without type declarations
+    const { TRACKS, shuffled } = await import("../games/casino/assets/music.js");
+    for (const names of Object.values(TRACKS) as string[][]) {
+      expect(new Set(names).size).toBe(7);
+      for (const n of names) expect(existsSync(join(import.meta.dirname, "../games/casino/assets/music", `${n}.mp3`)), n).toBe(true);
+      const firsts = new Set<string>();
+      let last: string | null = null;
+      for (let k = 0; k < 200; k++) {
+        const order: string[] = shuffled(names, last);
+        expect([...order].sort()).toEqual([...names].sort());
+        expect(order[0]).not.toBe(last);
+        firsts.add(order[0]!);
+        last = order.at(-1)!;
+      }
+      expect(firsts.size).toBe(7);
+    }
+  });
 });
