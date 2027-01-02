@@ -49,7 +49,7 @@ export function compileDoc(path: string, md: string): SiteDoc {
   });
   const parsed = marked.lexer(md);
   const html = marked.parser(parsed);
-  const intro = parsed.find((t) => t.type === "paragraph");
+  const intro = parsed.find((t) => t.type === "paragraph" && !t.raw.startsWith("![")); // (a picture at the top is no description)
   const first = (intro ? words([intro]) : "").replace(/\s+/g, " ");
   const description = first.length > 180 ? `${first.slice(0, 180).replace(/\s+\S*$/, "")} …` : first;
   return { title, description, sections, html };

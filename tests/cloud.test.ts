@@ -66,6 +66,7 @@ describe("cloud service", () => {
     expect(players).toMatch(/^# Players who come and go during a game/);
     expect(full).toContain(players);
     expect(await (await fetch(`${base}/docs/players-come-and-go`)).text()).toContain("<title>Players who come and go during a game · Game Table</title>");
+    expect(await (await fetch(`${base}/docs/players-come-and-go`)).text()).toContain('<meta name="description" content="At a real table');
     // The install guides of the packages for one computer (D-257): served, linked from llms.txt and the website, each
     // with a section for an agent.
     const guides: string[] = [];

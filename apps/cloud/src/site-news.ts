@@ -118,7 +118,7 @@ export const NEWS: NewsEntry[] = [
     id: "2027-01-13-players-come-and-go",
     date: "2027-01-13",
     title: "Casino: take a seat, or leave, in the middle of the game",
-    image: { src: "/site/news/players-come-and-go.webp", alt: "A salon with red damask walls and warm lamps: guests in evening wear play at a roulette table, a man in a cream dinner jacket has got up with a few chips in his hand, and a woman in a dark green dress pulls out an empty chair", width: 1600, height: 900 },
+    image: { src: "/site/news/casino-come-and-go.webp", alt: "A salon with red damask walls and warm lamps: eight guests of different origins and ages at a roulette table; a man in a cream dinner jacket has got up with a few chips in his hand, a woman in a red dress pulls out an empty chair, and the others play on", width: 1600, height: 900 },
     body: [
       "At a real table somebody arrives late, pulls up a chair and plays along. Somebody else gets up, and the others play on. In <a href=\"/games/casino\">Casino</a> that works on Game Table, too.",
       "<b>Sit down at any time.</b> Free seats stay on the board during the game. Tap one, and a friend scans the code with their phone, somebody far away gets an invite, or an AI player sits down. Newcomers get the starting points and bet at once, or after the ball has landed if it is running.",
