@@ -1,6 +1,6 @@
 # Casino
 
-Roulette for up to eight: whoever has the most points after the last spin wins. The points have no value outside this game.
+Roulette for up to eight: whoever has the most points after the last spin wins, if anybody is ahead of the house. The points have no value outside this game.
 
 ## In short
 
@@ -35,11 +35,15 @@ A bet that wins comes back with what it pays. **Zero** is neither red nor black,
 
 **Spin** in the middle of the wheel, in a tray or on a phone sets the ball going; anybody may. As at a real table you may all still bet while the ball runs, for about eight seconds: the ball is the clock. When the board says **No more bets** (in the night club **Rien ne va plus**), chips without a yes go back. The number is chance's alone; it doesn't matter who taps. While no ball runs you can push the ring of numbers with a finger. It changes nothing, and the house doesn't like it.
 
-After the spin a slip slides out beside the wheel, and the cloth looks back: the last spin's bets lie there again, those that won with a ring. **Bets** lists every bet and what it brought, **Results** what each player won or lost, **Standings** who has the most points now and who went up or down. Tap a line, and its chip comes to the top and the player lights up. A tap on a field says who had bet there, and what each bet won or that it was lost. The round arrow plays the last spin again. While somebody reads, the next spin waits. New bets go on meanwhile; they come into view when the slip is put away with the cross, or when somebody takes a chip. The small tab at the frame brings the slip back. A tap on a player's picture on the board shows how their evening goes, with the points after each spin.
+After the spin the chips stay where they are and show who won. Those that won glow, and a note at their field says what it pays, such as *35 : 1*; those that lost are pale. Every name field says what its player won or lost in all, and whoever won most gets a gold frame. If nobody is ahead, the house wins. The chips go all at once when the slip is put away or the next round begins: the lost ones to the bank, the others to their players with what they won.
+
+The slip slides out beside the wheel. **Bets** lists every bet and what it brought, **Results** what each player won or lost, **Standings** who has the most points now and who went up or down. Tap a line, and its chip comes to the top and the player lights up. A tap on a field says who had bet there, and what each bet won or that it was lost. The round arrow plays the last spin again. While somebody reads, the next spin waits. New bets go on meanwhile; they come into view when the slip is put away with the cross, or when somebody takes a chip. The small tab at the frame brings the slip back, and with it the last spin's chips. A tap on a player's picture on the board shows how their evening goes, with the points after each spin.
 
 ## The end
 
 After the last spin a panel comes from the right: the winner, everybody's points, and whether the house won or lost tonight. Tap a player or the house for more, and the title at the top for the points of all players in one graph. The cross puts it away, the tab at the frame brings it back; untouched it leaves by itself. So does the slip of the last spin on the left. **Awards & Results** has the rest.
+
+The winner is whoever has the most points, if that is more than everybody had at the start. If nobody has more, there is no winner: the house wins tonight.
 
 ## When the points run out
 
