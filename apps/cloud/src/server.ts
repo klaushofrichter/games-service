@@ -31,6 +31,8 @@ const REMOTE_PAGE = fileURLToPath(new URL("../public/remote.html", import.meta.u
 // The developer guide for game authors and language models (D-160): llms.txt, the guide, and both in one file.
 const LLMS_TXT = fileURLToPath(new URL("../../../llms.txt", import.meta.url));
 const GAME_GUIDE = fileURLToPath(new URL("../../../docs/developers/game-development.md", import.meta.url));
+// Players who join or are removed during a game: when a game should allow it, and how (D-587, D-589).
+const PLAYERS_GUIDE = fileURLToPath(new URL("../../../docs/developers/players-come-and-go.md", import.meta.url));
 // The runbook for a local installation, which llms.txt points to (D-174).
 const LOCAL_RUNBOOK = fileURLToPath(new URL("../../../docs/runbooks/local-docker.md", import.meta.url));
 // The install guides of the packages for one computer, which the website and llms.txt point to (D-256, D-257).
@@ -1005,15 +1007,16 @@ export function startCloud(o: CloudOptions) {
         res.writeHead(200, { "content-type": ICONS[p], "cache-control": "public, max-age=86400" });
         return res.end(await readFile(PUBLIC_DIR + p.slice(1)));
       }
-      if (m === "GET" && (p === "/llms.txt" || p === "/llms-full.txt" || p === "/docs/game-development.md" || p === "/docs/local-docker.md" || INSTALL_GUIDES[p])) {
+      if (m === "GET" && (p === "/llms.txt" || p === "/llms-full.txt" || p === "/docs/game-development.md" || p === "/docs/players-come-and-go.md" || p === "/docs/local-docker.md" || INSTALL_GUIDES[p])) {
         // Public: what anyone (a person or a language model) needs to write a game for Game Table (D-160) or to install
         // it locally (D-174, the packages D-257).
         const text =
           INSTALL_GUIDES[p] ? await readFile(INSTALL_GUIDES[p], "utf8")
           : p === "/llms.txt" ? await readFile(LLMS_TXT, "utf8")
           : p === "/docs/game-development.md" ? await readFile(GAME_GUIDE, "utf8")
+          : p === "/docs/players-come-and-go.md" ? await readFile(PLAYERS_GUIDE, "utf8")
           : p === "/docs/local-docker.md" ? await readFile(LOCAL_RUNBOOK, "utf8")
-          : [await readFile(LLMS_TXT, "utf8"), await readFile(GAME_GUIDE, "utf8"), await readFile(LOCAL_RUNBOOK, "utf8")].join("\n\n---\n\n");
+          : [await readFile(LLMS_TXT, "utf8"), await readFile(GAME_GUIDE, "utf8"), await readFile(PLAYERS_GUIDE, "utf8"), await readFile(LOCAL_RUNBOOK, "utf8")].join("\n\n---\n\n");
         res.writeHead(200, { "content-type": `${p.endsWith(".md") ? "text/markdown" : "text/plain"}; charset=utf-8`, "cache-control": "public, max-age=300", "access-control-allow-origin": "*" });
         return res.end(text);
       }

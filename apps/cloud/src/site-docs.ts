@@ -18,6 +18,7 @@ export const SITE_DOCS: Record<string, Doc> = {
   "/docs/install/private-games": { file: "docs/install/private-games.md" },
   "/docs/local-docker": { file: "docs/runbooks/local-docker.md" },
   "/docs/game-development": { file: "docs/developers/game-development.md" },
+  "/docs/players-come-and-go": { file: "docs/developers/players-come-and-go.md" },
 };
 export type SiteDocPath = `/docs/${string}`;
 export const isSiteDoc = (path: string): path is SiteDocPath => Object.hasOwn(SITE_DOCS, path);
