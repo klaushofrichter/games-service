@@ -1600,6 +1600,7 @@ export class Table extends EventEmitter {
       location: p.location,
       seat: p.seat,
       connected: p.connected,
+      ...(p.leftGame ? { left: true as const } : {}),
       ready: p.ready,
       ...(p.aiOptions !== undefined ? { aiOptions: p.aiOptions } : {}),
       color: colors.get(p.id) ?? null,
