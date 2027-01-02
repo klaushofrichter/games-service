@@ -54,8 +54,9 @@ off; the exchange is always there.
   game goes on meanwhile.
 - **Removing.** In the settings, under *Players*, a tap on an AI player's name opens the window for the seat. In a game
   that allows it, *Remove* is the last choice there. The player goes at once.
-- **People are never removed by others.** They have *Leave the game* on their phone. Their seat then waits, so that they
-  can come back, and the board offers to exchange them.
+- **People are never removed by others.** They have *Leave the game* on their phone. Their seat is not free then: it waits, so that
+  they can come back. A panel at the seat says that they left the game, as one does when a phone's connection is lost,
+  and offers to exchange them for somebody else or an AI player. If several leave, each seat has its panel.
 
 *Remove* only appears while the game would still have a number of players it allows.
 

@@ -426,6 +426,8 @@ export interface PlayerInfo {
   location: "local" | "remote";
   seat: number | null;
   connected: boolean;
+  /** Left the running game on their phone (D-158, D-588); the seat waits for them or for somebody else. */
+  left?: true;
   ready: boolean;
   /** AI players: options chosen on the board (e.g. play style); manifest defaults fill the rest at start. */
   aiOptions?: Record<string, unknown>;

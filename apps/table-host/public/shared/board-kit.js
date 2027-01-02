@@ -234,7 +234,7 @@ export function seatPlates(layer, info, extra = () => "", opts = {}) {
       const active = opts.active === p.seat;
       return `<div class="kit-plate ${active ? "active" : ""} ${p.connected ? "" : "away"}" style="left:${at.x}px;top:${at.y}px;transform:translate(-50%,-50%) rotate(${at.rot}deg);--seat:${playerColor(info, p.seat)}">
         <div class="kit-name"><span class="kit-dot" aria-hidden="true"></span>${esc(p.name)}</div>
-        <div class="kit-extra">${p.connected ? extra(p.seat, p) : "Reconnecting…"}</div></div>`;
+        <div class="kit-extra">${p.connected ? extra(p.seat, p) : p.left ? "Left the game" : "Reconnecting…"}</div></div>`;
     })
     .join("");
   // Written only when it changed: boards call this on every update, and a rewrite restarts the plates' animations.
