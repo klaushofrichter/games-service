@@ -156,8 +156,13 @@ export function mount(root, ctx) {
     if (b.dataset.close !== undefined) sheet(false);
   });
   function sheet(open) {
-    const s = $(".cd-sheet"); s.hidden = !open;
-    if (open) s.innerHTML = `<h3>Who are you tonight?</h3><div>${FACES.map((f) => { const who = view.players.find((p) => p.face === f), own = who?.seat === view.seat; return `<button type="button" data-face="${f}" class="${own ? "own" : ""}" ${who && !own ? "disabled" : ""}><img src="/games/casino/assets/${view.look}/${f}.webp" alt="${who ? esc(own ? "Your picture" : who.name) : "Free"}">${who && !own ? `<small>${esc(who.name)}</small>` : ""}</button>`; }).join("")}</div><button type="button" data-close>Close</button>`;
+    $(".cd-sheet").hidden = !open;
+    pictures();
+  }
+  /** Who sits in which picture, in the look of now: also while the sheet is open and the look or a picture changes. */
+  function pictures() {
+    const s = $(".cd-sheet");
+    if (!s.hidden) put(s, `<h3>Who are you tonight?</h3><div>${FACES.map((f) => { const who = view.players.find((p) => p.face === f), own = who?.seat === view.seat; return `<button type="button" data-face="${f}" class="${own ? "own" : ""}" ${who && !own ? "disabled" : ""}><img src="/games/casino/assets/${view.look}/${f}.webp" alt="${who ? esc(own ? "Your picture" : who.name) : "Free"}">${who && !own ? `<small>${esc(who.name)}</small>` : ""}</button>`; }).join("")}</div><button type="button" data-close>Close</button>`);
   }
 
   // ---------- what fingers did on the board: does the player want that? ----------
@@ -195,6 +200,7 @@ export function mount(root, ctx) {
     if (!p) return;
     const own = playerColor(info, view.seat), last = view.last, net = last?.net[view.seat];
     box.style.setProperty("--c", own); box.style.setProperty("--ink", inkOn(own)); box.dataset.look = view.look; box.dataset.phase = view.phase;
+    pictures();
     put($(".cd-me"), `<img src="/games/casino/assets/${view.look}/${p.face}.webp" alt="">`);
     $(".cd-pts b").textContent = p.points; $(".cd-pts span").textContent = p.owed ? `${p.owed} lent by the house` : p.staked ? `${p.staked} on the cloth` : "points";
     put($(".cd-say"), last ? `<b><u class="${colorOf(last.n)}">${last.n}</u>${net === undefined ? "" : `<em class="${net > 0 ? "up" : net < 0 ? "down" : ""}">${signed(net)}</em>`}</b><span>${net === undefined ? "You sat this one out" : net > 0 ? "You won" : net < 0 ? "The house takes it" : "Even"}</span>`

@@ -823,8 +823,8 @@ export function startServer(table: Table, logs: LogStore, opts: ServerOptions) {
         }
         if (!boardAllowed(req)) return json(res, 403, { error: "board only" });
         // ?local: the table's own address with the 4 digits, what the QR code of a table without the service holds;
-        // a connected table's board shows it when its address is tapped (D-409).
-        if (url.searchParams.get("local") !== null) return await qrSvg(res, table.currentJoin().url);
+        // a connected table's board shows it when its address is tapped (D-409); with &exchange the open exchange's.
+        if (url.searchParams.get("local") !== null) return await qrSvg(res, url.searchParams.get("exchange") !== null && ex?.kind === "local" ? ex.url : table.currentJoin().url);
         // Through the game service on a table connected to it (D-405), else the table's own address.
         if (url.searchParams.get("exchange") !== null) return ex?.kind === "local" ? await qrSvg(res, table.exchangeQrLink() ?? ex.url) : json(res, 404, { error: "no exchange is open" });
         return await qrSvg(res, table.qrLink());

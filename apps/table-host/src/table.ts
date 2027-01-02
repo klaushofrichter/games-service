@@ -474,6 +474,7 @@ export class Table extends EventEmitter {
       ...(this.config.screen ? { screen: { start: this.startedAt, ...this.config.screen } } : {}),
       noSeat: this.noFreeSeat(),
       openSeats: this.openSeats(),
+      removable: this.removable().map((p) => p.id),
       suggestedName: this.suggestedName(),
       joinRequest: this.joinRequests.boardView(),
       localTable: this.localTable,
@@ -1633,7 +1634,8 @@ export class Table extends EventEmitter {
   /** Evict a human (revokes the session) or remove an AI. */
   removePlayer(playerId: string, reason: "evicted" | "left" = "evicted") {
     const p = this.mustPlayer(playerId);
-    // A running game keeps its players (D-159): a seat is exchanged, never emptied.
+    if (reason === "evicted" && this.removable().includes(p)) return this.takeOut(p);
+    // Else a running game keeps its players (D-159): a seat is exchanged, never emptied.
     if (this.inRunningGame(p)) throw new TableError(409, `${p.name} plays in the running game; exchange them in the settings instead`, "in-game");
     if (reason === "evicted" && this.protectedPlayer()?.id === p.id)
       throw new TableError(409, `${p.name} is the last player at the table; a game needs one (the developer setting under Advanced on the board allows games without)`);
@@ -1644,6 +1646,44 @@ export class Table extends EventEmitter {
     this.emit("removed", playerId, reason);
     if (this.phase === "ready") this.revalidateSelection();
     this.changed();
+  }
+
+  /**
+   * The AI players that may be taken out of the running game now (D-586): in a game that allows it (`removablePlayers`)
+   * and has more players than it needs. Never people: they leave on their phone (`leave`).
+   */
+  private removable(): Player[] {
+    const rt = this.runtime;
+    if (!this.inGame || !rt || rt.over || !rt.removablePlayers) return [];
+    const takes = this.runningGame!.manifest.players, left = this.seated().length - 1;
+    if (Array.isArray(takes) ? !takes.includes(left) : left < takes.min) return [];
+    return this.seated().filter((p) => p.kind === "ai" && this.inRunningGame(p));
+  }
+
+  /** Takes an AI player out of the running game (D-586): the seat is free, and the game goes on without it. */
+  private takeOut(p: Player) {
+    const seat = p.seat!;
+    this.dropAi(p);
+    this.players.delete(p.id);
+    if (this.exchangeOpen?.seat === seat) this.setExchange(null);
+    this.emit("removed", p.id, "evicted");
+    try {
+      this.runtime!.seatLeft(seat);
+    } catch (e) {
+      console.error(`[game] onSeatLeft for seat ${seat}: ${(e as Error)?.message ?? e}`); // (logged with the input, as in takeSeat)
+    }
+    this.scheduleAi();
+    this.changed();
+  }
+
+  /** An AI player's seat is another's, or nobody's, from now on: what it was thinking about ends. */
+  private dropAi(p: Player) {
+    const mv = this.aiMoves.get(p.id);
+    if (mv) this.cancelAiMove(p.id, mv);
+    this.aiWorkers.get(p.id)?.terminate();
+    this.aiWorkers.delete(p.id);
+    // The game waited for this AI (D-112): nobody waits for an AI that has gone.
+    if (this.pause?.reason === "ai" && this.pause.ai?.playerId === p.id) this.resumeAfter("ai");
   }
 
   private mustPlayer(id: string): Player {
@@ -2280,12 +2320,7 @@ export class Table extends EventEmitter {
     if (old) {
       if (old.graceTimer) clearTimeout(old.graceTimer);
       if (old.kind === "ai") {
-        const mv = this.aiMoves.get(old.id);
-        if (mv) this.cancelAiMove(old.id, mv);
-        this.aiWorkers.get(old.id)?.terminate();
-        this.aiWorkers.delete(old.id);
-        // The game waited for this AI (D-112): nobody waits for an AI that has gone.
-        if (this.pause?.reason === "ai" && this.pause.ai?.playerId === old.id) this.resumeAfter("ai");
+        this.dropAi(old);
       } else if (old.sessionToken && !this.endedSessions.has(old.sessionToken)) {
         // Handed to an AI player, it is theirs again when they join with their name (D-222).
         this.endedSessions.set(old.sessionToken, newcomer.kind === "ai" ? `your seat was handed to ${newcomer.name}; scan the QR code and join as ${old.name} to take it back` : `your seat was handed to ${newcomer.name}; scan the QR code to join the next game`);

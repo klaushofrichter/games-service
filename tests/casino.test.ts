@@ -254,6 +254,43 @@ describe("people", () => {
     for (let k = 0; !rt.over && k < 40; k++) clock.advance();
     expect(expectReplay(game, rt)).toBe(true);
   });
+  it("leave as AI players do, with their chips; the house keeps its count, and whoever comes next begins anew (D-586)", () => {
+    const at = seats(3);
+    at[1] = { ...at[1]!, name: "Mia (AI)", kind: "ai" };
+    at[2] = { ...at[2]!, name: "Tom (AI)", kind: "ai" };
+    const { rt, clock } = start(game, 3, { rounds: 4, resultSeconds: 0 }, 8, {}, at);
+    const bet = (seat: number, by: "human" | "ai") => expect(rt.submit(seat, { name: "bet", payload: { bets: [{ spot: "red", amount: 50 }, { spot: "17", amount: 10 }] } }, by).ok).toBe(true);
+    bet(0, "human"); bet(1, "ai"); bet(2, "ai");
+    rt.submit(0, { name: "spin", payload: null }, "human");
+    for (let k = 0; state(rt).phase !== "pay" && k < 40; k++) clock.advance();
+    const house = (rt.boardView() as any).house;
+    rt.seatLeft(1);
+    let v = rt.boardView() as any;
+    expect(v.players.map((p: any) => p.seat)).toEqual([0, 2]);
+    expect(v.house).toBe(house);
+    for (const list of [v.bets, v.paid, v.bill.bets]) expect(list.some((b: any) => b.seat === 1)).toBe(false);
+    expect(v.last.net[1]).toBeUndefined();
+    // In the middle of the bets: its chips go, and nothing of it is waited for.
+    rt.submit(0, { name: "next", payload: null }, "human");
+    bet(2, "ai");
+    rt.seatLeft(2);
+    expect(state(rt).bets).toEqual([]);
+    expect(state(rt).phase).toBe("bet");
+    // Somebody new on its seat has no spins behind them.
+    rt.seatJoined({ seat: 1, playerId: "x", name: "Klaus", kind: "human", edge: "north" });
+    v = rt.boardView() as any;
+    expect(v.players[1]).toMatchObject({ name: "Klaus", points: 1000, evening: { played: 0 } });
+    expect(v.log[0].net[1]).toBeUndefined();
+    for (let k = 0; !rt.over && k < 40; k++) { rt.submit(0, { name: state(rt).phase === "pay" ? "next" : "spin", payload: null }, "human"); clock.advance(); }
+    expect(rt.over).toBe(true);
+    expect(expectReplay(game, rt)).toBe(true);
+  });
+  it("the ball runs when the only player it waited for has left", () => {
+    const { rt } = start(game, 2, { rounds: 2 }, 8, {}, seats(2).map((s) => ({ ...s, kind: "ai" as const })));
+    rt.state = { ...state(rt), players: state(rt).players.map((p) => (p.seat === 0 ? { ...p, done: true } : p)) };
+    rt.seatLeft(1);
+    expect(state(rt).closing).toBe(true);
+  });
   it("who takes over from an AI player that had placed its bets may bet in the same round", () => {
     const at = seats(2);
     at[1] = { ...at[1]!, name: "Mia (AI)", kind: "ai" };

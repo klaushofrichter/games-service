@@ -66,8 +66,8 @@ export type StepResult<S> = { state: S; events?: GameEvent[] } | { reject: strin
  * finished games, so it may reveal everything. `names` maps seats to player names.
  */
 export interface StepInfo<S = unknown> {
-  kind: "intent" | "timer" | "seatJoined" | "seatChanged";
-  /** The seat that moved, joined or was taken over; null for a timer. */
+  kind: "intent" | "timer" | "seatJoined" | "seatChanged" | "seatLeft";
+  /** The seat that moved, joined, was taken over or left; null for a timer. */
   seat: number | null;
   intent?: Intent;
   by?: "human" | "ai" | "board";
@@ -109,6 +109,12 @@ export interface GameDefinition<S = unknown> {
   isOver(state: S): GameSummary | null;
   onTimer?(state: S, id: string, ctx: GameContext): StepResult<S>;
   onSeatJoined?(state: S, seat: SeatInfo, ctx: GameContext): StepResult<S>;
+  /**
+   * An AI player was taken out of the running game on the board (D-586), only with the manifest's `removablePlayers`:
+   * the game takes the seat out of its state, decides what becomes of what it had, and goes on if it waited for it.
+   * `ctx.seats` is without it already. Somebody new may sit down there later (`dynamicPlayers`). An input like any other.
+   */
+  onSeatLeft?(state: S, seat: SeatInfo, ctx: GameContext): StepResult<S>;
   /**
    * Another player took over a seat during the game (D-159): the board exchanged them for a person at the table, a
    * remote player or an AI player. The seat, its cards and its score stay; `seat` has the new player's name and kind.

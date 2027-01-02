@@ -218,6 +218,7 @@ about a player for a while. Every game draws them the same way (D-235), so ask f
 - `players` (how many), `seatLayouts` (2, 4, 6 or 8 seats) and `edges` (which edges of the table may have seats).
 - `localSeat`: for a game with a front, like chess, where a single person at the table sits.
 - `dynamicPlayers`: whether people can join during a game.
+- `removablePlayers`: whether AI players can be removed during a game, a separate choice (D-586).
 - Which way the board faces, and that text faces the player it is for. The seat names: glossary, *Seats and their
   names*.
 
